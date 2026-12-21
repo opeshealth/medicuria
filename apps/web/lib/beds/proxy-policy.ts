@@ -43,6 +43,11 @@ export function policy(method:"GET"|"POST",route:string){
  if(method==="POST"&&/^ward-observation-settings\/[1-9][0-9]{0,8}\/decision$/.test(route))return true;
  // Doctor order search (clinical-core OrderSearchHttpHandler): read only; the service keeps it to the caller's own patients and facility.
  if(route==="order-search")return method==="GET";
+ // V1163 admission requests: the list "Waiting for a bed" (encounter.worklist or bed:read), and the ward asked with the reason (encounter.write).
+ if(route==="admission-requests")return method==="GET";
+ if(new RegExp("^admission-request/"+U+"$","i").test(route))return method==="POST";
+ // V1164 bodies sent to the mortuary: read only (death:mortuary_read on the server), no cause of death.
+ if(route==="death-confirmations/sent-to-mortuary")return method==="GET";
  // Deaths register (V518 GET, drawn 10-emergency "Deaths register"): read only; clinical-core lists only patients in the reader's care scope.
  return method==="GET"?route==="occupancy"||route==="death-confirmations"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
 }
@@ -63,6 +68,9 @@ export function upstreamRoute(route:string){
  if(route==="order-search")return base+"/orders/search";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";
+ if(route==="death-confirmations/sent-to-mortuary")return base+"/death-confirmations/sent-to-mortuary";
+ if(route==="admission-requests")return base+"/adt/admission-requests";
+ {const q=route.match(new RegExp("^admission-request/("+U+")$","i"));if(q)return base+"/adt/encounters/"+q[1].toLowerCase()+"/admission-request";}
  if(route===GET_MY_ASSIGNMENTS)return base+"/nurse-assignments/mine";
  if(NURSE_ASSIGNMENTS.test(route))return base+"/wards/"+route.split("/")[1].toLowerCase()+"/nurse-assignments";
  if(NURSE_ASSIGNMENT_END.test(route))return base+"/nurse-assignments/"+route.split("/")[1].toLowerCase()+"/end";

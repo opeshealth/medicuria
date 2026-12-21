@@ -1,7 +1,7 @@
 "use client";
 /**
  * The drawn Team & Tasks, Laboratory settings and Stock requests pages (6-laboratory.html).
- * Team: the signed-in person's own nursing tasks and a ward-task assignment form through the nursing proxy the
+ * Team: the signed-in person's own nursing tasks, the tasks they gave to others with who has each and its state, and a ward-task assignment form through the nursing proxy the
  * nurse screens use; the timetable is the published M24 roster of the laboratory department read through the
  * HR proxy, a shift is set on the week's draft roster there and the draft is sent for approval (submit) there.
  * Settings: the hospital choices the laboratory service enforces (STAT target and stop-on-failed-control,
@@ -39,12 +39,16 @@ const addDays=(iso:string,n:number):string=>{
 const dayOf=(iso:string)=>s(iso).slice(0,10);
 /** Timetable marker for a day of approved HR leave (drawn cell "Leave"). */
 const LEAVE="#LEAVE";
+/** Task states still waiting for their outcome (nursing task service). */
+const OPEN_TASK=new Set(["PLANNED","ASSIGNED"]);
 
 // ---------------- Team and tasks ----------------
 export function Team({t}:{t:LabPageText}){
  const {lang,t:lt,confirm}=useLab();
  const [tab,setTab]=useState<"tasks"|"timetable"|"technicians">("tasks");
  const [tasks,setTasks]=useState<Row[]|null>(null),[tasksFailed,setTasksFailed]=useState(false);
+ // What this person gave to others. A person who may not assign is refused this read (403) and sees no such list; any other failure is said.
+ const [given,setGiven]=useState<Row[]|null>(null),[givenState,setGivenState]=useState<"loading"|"ready"|"denied"|"failed">("loading");
  const [assigning,setAssigning]=useState(false);
  const cmds=useRef(commandIds(()=>crypto.randomUUID())).current;
  const directory=useStaffDirectory();
@@ -52,12 +56,14 @@ export function Team({t}:{t:LabPageText}){
  const [what,setWhat]=useState(""),[taskName,setTaskName]=useState(""),[note,setNote]=useState(""),[priority,setPriority]=useState("ROUTINE"),[due,setDue]=useState(""),[assignee,setAssignee]=useState("");
  const [assignErr,setAssignErr]=useState(""),[saved,setSaved]=useState(false);
  const loadTasks=useCallback(async()=>{
-  const r=await nursingCall("GET","my-tasks",undefined,"limit=100");
+  const [r,g]=await Promise.all([nursingCall("GET","my-tasks",undefined,"limit=100"),nursingCall("GET","tasks-assigned-by-me",undefined,"limit=100")]);
+  if(g.ok&&Array.isArray(g.data.tasks)){setGiven(g.data.tasks as Row[]);setGivenState("ready");}
+  else{setGiven(null);setGivenState(!g.ok&&g.status===403?"denied":"failed");}
   if(r.ok&&Array.isArray(r.data.tasks)){setTasks(r.data.tasks as Row[]);setTasksFailed(false);}
   else{setTasks(null);setTasksFailed(true);}
  },[]);
  useEffect(()=>{void loadTasks();},[loadTasks]);
- const patientName=usePatientNames((tasks??[]).map(r=>s(r.patientId)));
+ const patientName=usePatientNames([...(tasks??[]),...(given??[])].map(r=>s(r.patientId)));
  useEffect(()=>{if(!assigning)return;let live=true;
   void nursingCall("GET","policies").then(r=>{if(live)setPolicies(r.ok&&Array.isArray(r.data.policies)?(r.data.policies as Row[]).filter(p=>p.status==="ACTIVE"):[]);});
   return()=>{live=false;};},[assigning]);
@@ -122,7 +128,14 @@ export function Team({t}:{t:LabPageText}){
   }
   return {monday,days,people:[...byStaff.values()].sort((a,b)=>a.name.localeCompare(b.name))};
  },[published,leave]);
- const openTasksFor=(staffId:string)=>(tasks??[]).filter(x=>s(x.assignedTo).toLowerCase()===staffId.toLowerCase()&&x.status==="ASSIGNED").length;
+ /** Own tasks and tasks given to others, each once. */
+ const known=[...new Map([...(tasks??[]),...(given??[])].map(x=>[s(x.taskId),x])).values()];
+ /** A task names the account of the person; the timetable names their staff record. The staff directory holds both. */
+ const openTasksFor=(staffId:string)=>{
+  const account=s(directory.find(staffId)?.userRef).toLowerCase();
+  return account?known.filter(x=>s(x.assignedTo).toLowerCase()===account&&OPEN_TASK.has(s(x.status))).length:0;
+ };
+ const personName=(ref:unknown)=>directory.find(s(ref))?.displayName||"—";
  const submitShift=async()=>{
   if(!draft){setShiftErr(t.teamNoDraft);return;}
   setShiftErr("");setShiftSaved(false);
@@ -188,8 +201,19 @@ export function Team({t}:{t:LabPageText}){
       <span key="d">{t.teamTaskDue} {when(r.dueAt)}</span>,
       <span key="p">{plainCode(s(r.priority),lang)||"—"}</span>,
       <span key="s" className={css.pill+" "+(r.overdue===true?css.bad:r.status==="ASSIGNED"?css.info:css.ok)}>{plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
-      <span key="st" className={css.muted}>{s(r.assignedTo)?"":""}</span>]}/>)
+      <span key="st" className={css.muted}>{s(r.assignedTo)?personName(r.assignedTo):""}</span>]}/>)
     :<EmptyLine>{t.teamMyTasksEmpty}</EmptyLine>}
+   {givenState!=="denied"&&<section aria-label={lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}>
+    <h3 className={css.secTitle}>{lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}</h3>
+    {!given?<EmptyLine>{givenState==="failed"?(lang==="fr"?"Les tâches que vous avez attribuées n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.":"The tasks you assigned could not be read. This does not mean there are none."):lt.loading}</EmptyLine>
+     :given.length?given.map(r=><DrawnRow key={s(r.taskId)} c="1fr 220px 150px 140px 90px" children={[
+       <b key="n">{[s(r.categoryDisplay),s(r.description)].filter(Boolean).join(" — ")||"—"}{r.patientId?<small>{patientName(r.patientId)}</small>:<small>{t.teamWard}</small>}</b>,
+       <span key="w">{personName(r.assignedTo)}</span>,
+       <span key="d">{t.teamTaskDue} {when(r.dueAt)}</span>,
+       <span key="s" className={css.pill+" "+(r.overdue===true||r.status==="NOT_DONE"?css.bad:OPEN_TASK.has(s(r.status))?css.info:css.ok)}>{plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
+       <span key="p">{plainCode(s(r.priority),lang)||"—"}</span>]}/>)
+     :<EmptyLine>{lang==="fr"?"Vous n’avez attribué aucune tâche.":"You have not assigned any task."}</EmptyLine>}
+   </section>}
   </>}
   {tab==="timetable"&&<>
    <div className={css.bar}>

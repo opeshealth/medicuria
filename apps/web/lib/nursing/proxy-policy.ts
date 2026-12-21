@@ -30,7 +30,9 @@ const GET_ROUTES=[
  // 19 Dec: the caller's own work totals for a period (My reports)
  "my-work-totals",
  // V1153: who may reopen a task marked done (read by staff; changed by an administrator with clinical:workflow_rules on the hospital settings screen)
- "task-reopen-settings"
+ "task-reopen-settings",
+ // V1165/V1166: a report to the doctor and whether it arrived, the report behind a notification, and who receives them
+ "doctor-reports/"+U,"doctor-reports/by-message/"+U,"doctor-report-settings"
 ];
 const POST_ROUTES=[
  "policies","policies/"+U+"/review","policies/"+U+"/retire",
@@ -50,7 +52,9 @@ const POST_ROUTES=[
  // V613: change the reminder lead time (administrator), run the reminder sweep (service identity)
  "task-reminder-settings","tasks/reminder-sweep",
  // V1153: change who may reopen a task marked done (hospital settings screen)
- "task-reopen-settings"
+ "task-reopen-settings",
+ // V1165: the nurse tells the doctor; V1166: change who receives it (hospital settings screen)
+ "doctor-reports","doctor-report-settings"
 ];
 const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
 const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);

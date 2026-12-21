@@ -772,7 +772,8 @@
                 "stage": {
                   "enum": [
                     "TRIAGE",
-                    "CONSULTATION"
+                    "CONSULTATION",
+                    "LABORATORY"
                   ]
                 },
                 "calledAt": {

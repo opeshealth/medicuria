@@ -62,5 +62,21 @@
     "screenId": "M12-S05",
     "permission": "imaging:settings-admin",
     "effect": "immediate"
+  },
+  {
+    "key": "m12.workflow.scanAfterArrival",
+    "labelEn": "The scanning queue lists a patient only after check-in",
+    "labelFr": "La file d'examen n'affiche un patient qu'après son arrivée enregistrée",
+    "default": true,
+    "basis": "Approved drawing 8-imaging.html, Scanning queue: \"Arrived, identity checked and safety cleared\". Off, booked and walk-in examinations are listed before the check-in.",
+    "module": "M12",
+    "type": "boolean",
+    "scope": "facility",
+    "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
+    "screenId": "M12-S05",
+    "permission": "imaging:settings-admin",
+    "effect": "immediate"
   }
 ]

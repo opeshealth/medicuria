@@ -51,7 +51,8 @@
        "CORRECTION"
       ]
      }
-    ]
+    ],
+    "versionFrom": "version"
    }
   }
  },
@@ -107,7 +108,134 @@
        "CORRECTION"
       ]
      }
-    ]
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.analyserSecondPerson",
+  "module": "M11",
+  "labelEn": "Second person validates an accepted analyser result",
+  "labelFr": "Une seconde personne valide un résultat d’automate accepté",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn (6-laboratory.html, Accept the analyser result: it then waits for validation by another person). Default ON. While on, an analyser result is verified only after somebody else accepted it; the laboratory service and the database (V1167) read the same lab_settings_versions row. Off: one qualified person may accept and verify in one step; the verification row records that the acceptance was waived. The person who accepted never verifies, whatever the setting.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "The laboratory settings form sets the STAT target and the laboratory switches together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et les choix du laboratoire, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "analyserSecondPerson",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "analyserSecondPerson",
+      "labelEn": "A second person validates each accepted analyser result (tick = on)",
+      "labelFr": "Une seconde personne valide chaque résultat d’automate accepté (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.criticalPhoneAcknowledgement",
+  "module": "M11",
+  "labelEn": "Laboratory may record a critical result read back by telephone",
+  "labelFr": "Le laboratoire peut enregistrer un résultat critique relu au téléphone",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn (6-laboratory.html, Tell the doctor: critical result: the clinician read the result back correctly, Record acknowledgement). Default ON. The record names the clinician told and the laboratory recorder, two different people, and rests on a recorded call that reached the clinician; before the escalation only the requesting doctor counts (service and V1167 database guard). Off: only the doctor's own session, or a holder of the escalated alert, may acknowledge.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "The laboratory settings form sets the STAT target and the laboratory switches together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et les choix du laboratoire, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "phoneAcknowledgement",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "phoneAcknowledgement",
+      "labelEn": "The laboratory may record a critical result read back by telephone (tick = on)",
+      "labelFr": "Le laboratoire peut enregistrer un résultat critique relu au téléphone (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
    }
   }
  }

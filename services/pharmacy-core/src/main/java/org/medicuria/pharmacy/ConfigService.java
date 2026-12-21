@@ -44,6 +44,7 @@ public class ConfigService {
     if(body.keySet().equals(Set.of("required"))){if(!(body.get("required") instanceof Boolean))throw new Violation("invalid_configuration");return;}
     if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.isEmpty()||l.size()>64)throw new Violation("invalid_configuration");
     for(Object c:l)if(!(c instanceof String s)||s.length()>40)throw new Violation("invalid_configuration");else Domain.code(s,"invalid_configuration");
+    // SECOND_CHECK_SCOPE takes {"codes":["CONTROLLED"]} or {"codes":["ALL"]} (checked with the key in propose). There is no "none": a controlled medicine always needs two people.
    }
    case "RELEASE_TIMING"->{
     if(!body.keySet().equals(Set.of("unconfirmedExceptionSeconds","escalationSeconds"))
@@ -62,7 +63,8 @@ public class ConfigService {
   String ck=Domain.code(b.key(),"invalid_code");
   if(StatisticsService.LISTS_KIND.equals(kind)&&!STATISTICS_KEYS.contains(ck))throw new Violation("invalid_code");
   // The wait time and the lists are different shapes under one kind: each key takes only its own shape.
-  if(DispenseService.DISPENSING_KIND.equals(kind)&&!(DispenseService.PARTIAL_REASON_REQUIRED.equals(ck)?b.body().containsKey("required"):DispenseService.PARTIAL_REASONS_KEY.equals(ck)&&b.body().containsKey("codes")))throw new Violation("invalid_code");
+  if(DispenseService.DISPENSING_KIND.equals(kind)&&!(DispenseService.PARTIAL_REASON_REQUIRED.equals(ck)?b.body().containsKey("required"):(DispenseService.PARTIAL_REASONS_KEY.equals(ck)||DispenseService.SECOND_CHECK_SCOPE.equals(ck))&&b.body().containsKey("codes")))throw new Violation("invalid_code");
+  if(DispenseService.SECOND_CHECK_SCOPE.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!(b.body().get("codes") instanceof List<?> scope&&scope.size()==1&&DispenseService.SECOND_CHECK_SCOPES.contains(String.valueOf(scope.getFirst()))))throw new Violation("invalid_configuration");
   if(StatisticsService.LISTS_KIND.equals(kind)&&(StatisticsService.RELEASE_WAIT_HOURS.equals(ck)||StatisticsService.MOVEMENT_WAIT_HOURS.equals(ck))!=b.body().containsKey("hours"))throw new Violation("invalid_configuration");
   Domain.text(b.sourceCitation(),3,400,"invalid_text");
   return db.command(a,key,"config.propose."+kind,b,()->{

@@ -179,6 +179,7 @@ const REFUSALS:Record<string,[string,string]>={
  resolver_must_be_independent:["The person who proposed this outcome cannot confirm it. Ask a different authorised person.","La personne qui a proposé ce résultat ne peut pas le confirmer. Demandez à une autre personne autorisée."],
  reconciler_must_be_independent:["The person who handed this over cannot reconcile it. Ask a different authorised person.","La personne qui a effectué la remise ne peut pas la rapprocher. Demandez à une autre personne autorisée."],
  witness_must_be_independent:["The witness must be a different person from the one handing over.","Le témoin doit être une autre personne que celle qui effectue la remise."],
+ release_approver_must_be_independent:["The person who prepared this medicine cannot check it. Ask a different authorised person.","La personne qui a préparé ce médicament ne peut pas le contrôler. Demandez à une autre personne autorisée."],
  witness_required:["This product needs a witness. Enter the witness before handing over.","Ce produit exige un témoin. Indiquez le témoin avant la remise."],
  already_handed_over:["This dispense was already handed over.","Cette dispensation a déjà été remise."],
  unresolved_exception:["There is an open exception on this dispense. Resolve it first.","Une exception est ouverte pour cette dispensation. Résolvez-la d’abord."],
@@ -476,6 +477,8 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
   const record=<Link key="r" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.openRecord+": "+who}><FileText {...I}/>{t.openRecord}</Link>;
   const step=(href:string,icon:ReactNode,text:string)=><div key="o" className={BAR}><Link className="button-open" href={href} onClick={()=>stashDispense(dispense)} aria-label={text+": "+who}>{icon}{text}</Link>{record}</div>;
   if(one)return <div key="o" className={BAR}>{one}{record}</div>;
+  // Stopped by the doctor before the release: the prescription's own page asks what was done and frees the stock.
+  if(uuid.test(s(r.orderStopId)))return <Link key="o" className="button-open" href={prescriptionHref(r.orderRef)??screenPath("M13-S01")} aria-label={t.stageAction.exception+": "+who}><TriangleAlert {...I}/>{t.stageAction.exception}</Link>;
   if(uuid.test(dispense)&&stage==="check")return step(screenPath("M13-S03"),<ShieldCheck {...I}/>,t.stageAction.check);
   if(uuid.test(dispense)&&stage==="exception")return step(screenPath("M13-S05"),<TriangleAlert {...I}/>,t.stageAction.exception);
   return <Link key="o" className="button-open" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)} aria-label={t.stageAction[stage]+": "+who}><ArrowRight {...I}/>{t.stageAction[stage]}</Link>;

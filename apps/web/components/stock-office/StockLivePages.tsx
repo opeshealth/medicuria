@@ -17,6 +17,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {Chips,Empty,Head,Kpis,NotBuilt,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
+import {ShortDeliveries} from "../stores/ShortDeliveries";
 import {StockFormBar} from "./StockDrawnForms";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
@@ -169,6 +170,7 @@ export function StockLivePage({page}:{page:LivePage}){
       cells:selectable?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPg(i+1)}>{i+1}</button>)}</div>}
   </section>
+  {page==="adjustments"&&<ShortDeliveries/>}
   {page==="stock-counts"&&<><FreezePanel lang={lang}/><CountPlanPanel lang={lang}/></>}
   {(spec.lists?.length??0)>1&&spec.lists!.slice(1).map((l,i)=><section key={i} className={cx(css.card,css.flush)} aria-label={l.title??spec.title}>
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}

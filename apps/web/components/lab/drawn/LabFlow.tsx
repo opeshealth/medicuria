@@ -19,8 +19,9 @@ import {showTime} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {bff,reason,uuid} from "../../../lib/clinical-bff";
 import {classifyQuery,phoneSearchRequest,searchRequest} from "../../../lib/registry/patient-search";
+import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
-import {useStaffNames} from "../../notes/use-staff-names";
+import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {useLab,useLabList,usePatientLabel,useTestNames,rows,s,when,words,type Row} from "../lab-kit";
 import {canCallPatient,labStepFor,type LabStep} from "../lab-workflow";
 import {asCode,plainCode,type Lang} from "../lab-text";
@@ -161,7 +162,12 @@ export function OrderPanel({id,problem}:{id:string;problem:string}){
  useEffect(()=>{void load();},[load]);
  if(failed)return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("This order could not be read. Nothing was changed.","Cette demande n’a pas pu être lue. Rien n’a été modifié.")}</W></>;
  if(!order)return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><p className={pages.empty} role="status">{say("Loading…","Chargement…")}</p></>;
- const step:LabStep|"report"=order.status==="VERIFIED"&&reports.length?"report":labStepFor(order,results,staff);
+ // A correction of a released report leaves the order VERIFIED, so the step is read from its results: an entered value waits for a second person
+ // first; then, when the latest report does not carry every current value, the corrected report is released; only then is the report shown.
+ const latest=reports[reports.length-1],entered=results.filter(r=>r.status==="ENTERED"),inReport=new Set(words(latest?.resultIds));
+ const step:LabStep|"report"|"releaseCorrection"=(order.status==="PROCESSED"||order.status==="VERIFIED")&&entered.length?(entered.every(r=>mineToCheck(r,staff))?"awaitVerify":"verify")
+  :order.status==="VERIFIED"&&latest?(results.some(r=>r.status==="VERIFIED"&&!inReport.has(s(r.resultId)))?"releaseCorrection":"report")
+  :labStepFor(order,results,staff);
  const props={order,results,reports,problem};
  switch(step){
   case "accept":return <Accept {...props}/>;
@@ -169,13 +175,16 @@ export function OrderPanel({id,problem}:{id:string;problem:string}){
   case "awaitReceipt":return <Waiting {...props} title={say("Receive sample","Réceptionner l’échantillon")} now={2} text={say("You collected this sample, so another member of the laboratory team must receive it.","Vous avez prélevé cet échantillon : un autre membre du laboratoire doit le réceptionner.")}/>;
   case "receive":return <Receive {...props}/>;
   case "enter":return <Enter {...props}/>;
-  case "awaitVerify":return <Waiting {...props} title={say("Validate result","Valider le résultat")} now={4} text={say("You entered these results, so another qualified person must validate them.","Vous avez saisi ces résultats : une autre personne qualifiée doit les valider.")}/>;
+  case "awaitVerify":return <Waiting {...props} title={say("Validate result","Valider le résultat")} now={4} text={say("You entered or accepted these results, so another qualified person must validate them.","Vous avez saisi ou accepté ces résultats : une autre personne qualifiée doit les valider.")}/>;
   case "verify":return <Validate {...props}/>;
   case "release":return <Release {...props}/>;
+  case "releaseCorrection":return <ReleaseCorrection {...props}/>;
   case "report":return <Report {...props}/>;
   default:return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><Ident patientId={order.patientId} detail={stateLabel(order.status,lang)}/><p className={pages.empty}>{say("There is nothing more to do on this order.","Il n’y a plus rien à faire sur cette demande.")}</p></>;
  }
 }
+/** A value the reader entered, or accepted from an analyser: somebody else must validate it. The laboratory service and the database refuse it too. */
+function mineToCheck(r:Row,staff:string|null|undefined){const me=(staff??"").toLowerCase();return !!me&&(s(r.enteredBy).toLowerCase()===me||s(r.acceptedBy).toLowerCase()===me);}
 type P={order:Row;results:Row[];reports:Row[];problem:string};
 function Head({title,now,order}:{title:string;now:number;order:Row}){
  const testNames=useTestNames();
@@ -185,6 +194,24 @@ function Waiting({order,title,now,text}:P&{title:string;now:number;text:string})
 
 /** Reasons a laboratory gives when it returns a request to the doctor (POST orders/{id}/return, V860). */
 const RETURN_WHY:[string,string,string][]=[["INCOMPLETE_REQUEST","Request incomplete","Demande incomplète"],["TEST_NOT_OFFERED","Test not offered here","Examen non réalisé ici"],["DUPLICATE_REQUEST","Duplicate request","Demande en double"],["WRONG_PATIENT_OR_TEST","Wrong patient or test","Mauvais patient ou examen"]];
+/** Drawn "Payment: cleared": the cashier's state of the ordered tests, read from billing. Information only; a failed read is said, never shown as unpaid. */
+function PaymentLine({order}:{order:Row}){
+ const {lang}=useLab();const say=L(lang);
+ const [state,setState]=useState("loading");
+ const items=(Array.isArray(order.itemIds)?order.itemIds:[]).map(s).join(",");
+ useEffect(()=>{let live=true;setState("loading");
+  void Promise.all(items.split(",").filter(Boolean).map(item=>billingCall<{paymentState:string}>("GET","lab-payment",{query:{item}}))).then(all=>{
+   if(!live)return;
+   if(!all.length||all.some(r=>!r.ok)){setState(all.some(r=>!r.ok&&r.status===403)?"denied":"failed");return;}
+   const states=all.map(r=>r.ok?s(r.data?.paymentState):"");
+   const clear=states.filter(x=>x==="PAID"||x==="NOTHING_DUE").length;
+   setState(clear===states.length?"cleared":clear||states.includes("PART_PAID")?"part":states.includes("UNPAID")?"unpaid":"uncharged");
+  });
+  return()=>{live=false;};},[items]);
+ const words:Record<string,[string,string]>={loading:["reading…","lecture…"],cleared:["cleared","réglé"],part:["part paid","réglé en partie"],unpaid:["not paid yet","pas encore réglé"],
+  uncharged:["not charged yet","pas encore facturé"],denied:["your account may not see it","votre compte ne peut pas le voir"],failed:["could not be read","n’a pas pu être lu"]};
+ return <W tone="b" icon={<Info aria-hidden="true"/>}>{say("Payment: ","Paiement : ")}{say(...words[state]!)}{say(". Urgent and STAT are never held for payment.",". Les urgences et les STAT ne sont jamais retenues pour paiement.")}</W>;
+}
 function Accept({order,problem}:P){
  const {lang,post}=useLab();const say=L(lang);const {toast,close}=useSteps();
  const [returning,setReturning]=useState(false),[why,setWhy]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
@@ -196,7 +223,7 @@ function Accept({order,problem}:P){
  };
  return <><Head title={say("Accept request","Accepter la demande")} now={0} order={order}/>
   <div className={f.m}><b>{say("Requested by","Demandé par")} {s(order.requestedByName)||"—"}</b><small>{when(order.requestedAt)}{s(order.indication)?" · “"+s(order.indication)+"”":""}</small></div>
-  <W tone="b" icon={<Info aria-hidden="true"/>}>{say("Payment status is not shown here yet. Urgent and STAT are never held for payment.","L’état du paiement n’est pas encore affiché ici. Les urgences et les STAT ne sont jamais retenues pour paiement.")}</W>
+  <PaymentLine order={order}/>
   {returning&&<><label htmlFor="lr-why">{say("Why it goes back","Motif du renvoi")}</label><select id="lr-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{RETURN_WHY.map(o=><option key={o[0]} value={o[0]}>{lang==="fr"?o[2]:o[1]}</option>)}</select>
    <label htmlFor="lr-note">{say("Note for the doctor","Note pour le médecin")}</label><input id="lr-note" className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></>}
   <Problem text={err||problem}/>
@@ -298,9 +325,9 @@ function Enter({order,results,problem}:P){
  const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzer,setAnalyzer]=useState("");
  useEffect(()=>{void get<{analyzers:Row[]}>("analyzers",true).then(r=>setAnalyzers(r?rows(r.analyzers):[]));},[get]);
  useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE")m[s(v.testCode)+"|"+s(v.analyteCode)]=v;setRanges(m);});},[get]);
- const val=(l:Line)=>vals[l.key]??{value:l.current&&l.current.status!=="VERIFIED"?s(l.current.value):"",unit:s(l.current?.unit)||s(ranges[l.key]?.unit)};
+ const val=(l:Line)=>vals[l.key]??{value:l.current&&l.current.status!=="VERIFIED"?rawValue(l.current):"",unit:s(l.current?.unit)||s(ranges[l.key]?.unit)};
  const submit=async()=>{
-  const todo=lines.filter(l=>l.current?.status!=="VERIFIED"&&val(l).value.trim()&&(!l.current||val(l).value.trim()!==s(l.current.value)||val(l).unit.trim()!==s(l.current.unit)));
+  const todo=lines.filter(l=>l.current?.status!=="VERIFIED"&&val(l).value.trim()&&(!l.current||val(l).value.trim()!==rawValue(l.current)||val(l).unit.trim()!==s(l.current.unit)));
   if(!specimen)return setErr(say("No received sample on this order.","Aucun échantillon reçu sur cette demande."));
   if(!todo.length)return setErr(say("Type at least one result.","Saisissez au moins un résultat."));
   if(!fromLocal(at))return setErr(say("Give the time it was measured.","Indiquez l’heure de la mesure."));
@@ -329,40 +356,81 @@ function Enter({order,results,problem}:P){
   <div className={f.acts}><Act primary onClick={()=>void submit()}><Send aria-hidden="true"/>{say("Submit for verification","Envoyer pour vérification")}</Act></div></>;
 }
 
-function resultLine(r:Row,testNames:(c:unknown)=>string,lang:Lang){return [testNames(r.testCode),plainCode(s(r.analyteCode),lang)+":",s(r.value),s(r.unit)].filter(Boolean).join(" ");}
+/** The stored value: the results reads give valueNumeric or valueText by kind; the critical list gives one text, value. */
+export function rawValue(r:Row){return s(r.value??(r.valueKind==="QUANTITY"?r.valueNumeric:r.valueText)??r.valueNumeric);}
+/** The value as a person reads it, with its unit. A test that was not done shows its reason in words. */
+export function valueWords(r:Row,lang:Lang){
+ if(r.valueKind==="NOT_PERFORMED")return L(lang)("Not done","Non réalisé")+(rawValue(r)?" ("+plainCode(rawValue(r),lang)+")":"");
+ return [rawValue(r),s(r.unit)].filter(Boolean).join(" ")||"—";
+}
+export function resultLine(r:Row,testNames:(c:unknown)=>string,lang:Lang){return [testNames(r.testCode),plainCode(s(r.analyteCode),lang)+":",valueWords(r,lang)].join(" ");}
+const rangeText=(r:Row)=>r.referenceLower!=null||r.referenceUpper!=null?s(r.referenceLower??"…")+"–"+s(r.referenceUpper??"…"):"";
+/** The reason of a correction in the drawn words; any other stored code is read as words. */
+const amendWhy=(code:unknown,lang:Lang)=>{const x=AMEND.find(([en])=>asCode(en)===s(code));return x?L(lang)(x[0],x[1]):plainCode(s(code),lang);};
 function Flag({r}:{r:Row}){const {lang}=useLab();const v=s(r.interpretation);if(!v||v==="NOT_EVALUATED")return null;return <span className={v.startsWith("CRITICAL")?pages.red:undefined}> · {stateLabel(v,lang)}</span>;}
 function Validate({order,results,problem}:P){
- const {lang,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const staff=useCurrentStaff();
+ const {lang,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const staff=useCurrentStaff();const names=useStaffNames();
  const entered=results.filter(r=>r.status==="ENTERED");
+ // What this person may send back, and what they may validate: never their own value, never an analyser value nobody accepted yet.
+ const others=entered.filter(r=>!mineToCheck(r,staff)),ready=others.filter(r=>r.acceptanceRequired!==true);
  const [returning,setReturning]=useState(false),[why,setWhy]=useState(""),[err,setErr]=useState("");
  const verify=async(list:Row[])=>{for(const r of list)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))return false;return true;};
  const all=async()=>{
   const open=await get<{orders:Row[]}>("orders/status/PROCESSED");if(!open)return setErr(say("The orders waiting for validation could not be read.","Les demandes à valider n’ont pas pu être lues."));
   let n=0;
-  for(const o of rows(open.orders)){const r=await get<{results:Row[]}>("orders/"+s(o.orderId)+"/results");const mine=rows(r?.results).filter(x=>x.status==="ENTERED"&&s(x.enteredBy).toLowerCase()!==(staff??"").toLowerCase());
+  for(const o of rows(open.orders)){const r=await get<{results:Row[]}>("orders/"+s(o.orderId)+"/results");const mine=rows(r?.results).filter(x=>x.status==="ENTERED"&&!mineToCheck(x,staff)&&x.acceptanceRequired!==true);
    if(!await verify(mine))break;n+=mine.length;}
   toast(n+" "+say("results verified","résultats vérifiés"));
  };
  const back=async()=>{if(!why.trim())return setErr(say("Say what must be entered again.","Indiquez ce qui doit être ressaisi."));
-  for(const r of entered)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"RETURNED",note:why.trim()}))return;toast(say("Sent back to the bench","Renvoyé à la paillasse"));};
+  for(const r of others)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"RETURNED",note:why.trim()}))return;toast(say("Sent back to the bench","Renvoyé à la paillasse"));};
  return <><Head title={say("Validate result","Valider le résultat")} now={4} order={order}/>
-  {entered.map(r=><div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><small>{say("Entered by","Saisi par")} {s(r.enteredByName)||"—"} · {when(r.observedAt)}</small></div>)}
+  {entered.map(r=>{const old=r.amendsResultId?results.find(x=>s(x.resultId)===s(r.amendsResultId)):undefined;
+   const before={valueKind:r.valueKind,valueNumeric:r.previousValueNumeric,valueText:r.previousValueText,unit:r.previousUnit};
+   return <div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b>
+    {!!r.amendsResultId&&<small>{say("Correction of","Correction de")} {old?valueWords(old,lang):"—"} · {amendWhy(r.amendmentReasonCode,lang)}</small>}
+    <small>{rangeText(r)?say("Range","Intervalle")+" "+rangeText(r)+" · ":""}{say("previous","précédent")}: {r.previousObservedAt?valueWords(before,lang)+" ("+when(r.previousObservedAt)+")":say("none","aucun")}</small>
+    <small>{r.source==="INBOUND_SUBMISSION"?say("From the analyser","De l’automate")+" "+s(r.sourceSystem)+(r.acceptedBy?" · "+say("accepted by","accepté par")+" "+staffName(names,s(r.acceptedBy),lang):"")
+     :say("Entered by","Saisi par")+" "+staffName(names,s(r.enteredBy),lang)} · {when(r.observedAt)}</small>
+    {s(r.criticalToldTo)&&<small>{say("Critical value told to","Valeur critique signalée à")} {s(r.criticalToldTo)}</small>}
+    {s(r.acceptanceNote)&&<small>{say("Comment","Commentaire")}: {s(r.acceptanceNote)}</small>}
+    {r.acceptanceRequired===true?<small>{say("Not accepted yet. Accept it on the Analyser results page; another person then validates it here.","Pas encore accepté. Acceptez-le sur la page Résultats des automates ; une autre personne le valide ensuite ici.")}</small>
+     :mineToCheck(r,staff)&&<small>{say("You entered or accepted this one: another person validates it.","Vous avez saisi ou accepté celui-ci : une autre personne le valide.")}</small>}</div>;})}
   <W tone="y" icon={<Users aria-hidden="true"/>}>{say("A second person validates.","Une seconde personne valide.")}</W>
   {returning&&<><label htmlFor="lv-why">{say("What must be entered again","Ce qui doit être ressaisi")}</label><input id="lv-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}/></>}
   <Problem text={err||problem}/>
-  <div className={f.acts}><Act primary off={!entered.length} onClick={()=>void verify(entered).then(ok=>ok&&toast(say("Result verified","Résultat vérifié")))}><ClipboardCheck aria-hidden="true"/>{say("Verify","Vérifier")}</Act>
+  <div className={f.acts}><Act primary off={!ready.length} onClick={()=>void verify(ready).then(ok=>ok&&toast(say("Result verified","Résultat vérifié")))}><ClipboardCheck aria-hidden="true"/>{say("Verify","Vérifier")}</Act>
    <Act onClick={()=>void all()}><CircleCheck aria-hidden="true"/>{say("Verify all entered results","Vérifier tous les résultats saisis")}</Act>
-   <Act off={!entered.length} onClick={()=>returning?void back():setReturning(true)}><RefreshCw aria-hidden="true"/>{say("Return for re-entry","Renvoyer pour ressaisie")}</Act></div></>;
+   <Act off={!others.length} onClick={()=>returning?void back():setReturning(true)}><RefreshCw aria-hidden="true"/>{say("Return for re-entry","Renvoyer pour ressaisie")}</Act></div></>;
 }
 
 function Release({order,results,problem}:P){
- const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();
+ const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
  const verified=results.filter(r=>r.status==="VERIFIED");
  return <><Head title={say("Release result","Libérer le résultat")} now={5} order={order}/>
-  {verified.map(r=><div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><small>{say("Validated by","Validé par")} {s(r.verifiedByName)||"—"}</small></div>)}
+  {verified.map(r=><div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)}</small></div>)}
   <W tone="b" icon={<Send aria-hidden="true"/>}>{say("The doctor sees it at once. The patient sees it when the hospital allows it.","Le médecin le voit aussitôt. Le patient le voit quand l’hôpital le permet.")}</W>
   <Problem text={problem}/>
   <div className={f.acts}><Act primary onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceQueueChanged();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act></div></>;
+}
+
+/**
+ * Second half of a correction (drawing: the first report is kept, the new one is marked "Corrected" and the doctor is told). A second person has
+ * validated the corrected value; this releases it as a new report version (POST reports/{id}/amendments), which sends the doctor's message.
+ */
+function ReleaseCorrection({order,results,reports,problem}:P){
+ const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
+ const latest=reports[reports.length-1],inReport=new Set(words(latest?.resultIds));
+ const changed=results.filter(r=>r.status==="VERIFIED"&&!inReport.has(s(r.resultId)));
+ const why=s(changed.find(r=>r.amendmentReasonCode)?.amendmentReasonCode);
+ const release=()=>void post("reports/"+s(latest?.reportId)+"/amendments",{reasonCode:why}).then(ok=>{if(ok){announceQueueChanged();toast(say("Corrected report released to the doctor","Compte rendu corrigé libéré au médecin"));}});
+ return <><Head title={say("Release the corrected report","Libérer le compte rendu corrigé")} now={5} order={order}/>
+  {changed.map(r=>{const old=results.find(x=>s(x.resultId)===s(r.amendsResultId));return <div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b>
+   <small>{say("Correction of","Correction de")} {old?valueWords(old,lang):"—"} · {amendWhy(r.amendmentReasonCode,lang)}</small>
+   <small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)} · {when(r.verifiedAt)}</small></div>;})}
+  <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The first report is kept. The new one is marked “Corrected” and the doctor is told.","Le premier compte rendu est conservé. Le nouveau est marqué « Corrigé » et le médecin est prévenu.")}</W>
+  <Problem text={problem}/>
+  <div className={f.acts}><Act primary off={!latest||!why} onClick={release}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act></div></>;
 }
 
 const AMEND:[string,string][]=[["Wrong value typed","Valeur mal saisie"],["Repeated analysis","Analyse répétée"],["Wrong patient sample","Échantillon du mauvais patient"]];
@@ -378,8 +446,8 @@ function Report({order,results,reports,problem}:P){
  };
  return <><Head title={fixing?say("Correct a released report","Corriger un compte rendu libéré"):say("Result report","Compte rendu de résultats")} now={6} order={order}/>
   {!fixing?<>
-   <div className={f.m}><b>{say("Released","Libéré")} {when(latest?.releasedAt??latest?.createdAt)}</b><small>{reports.length>1?say("Corrected report","Compte rendu corrigé"):say("First report","Premier compte rendu")}</small></div>
-   {verified.map(x=><div key={s(x.resultId)} className={f.m}><b>{resultLine(x,testNames,lang)}<Flag r={x}/></b><small>{x.referenceLower!=null||x.referenceUpper!=null?say("Range","Intervalle")+" "+s(x.referenceLower??"…")+"–"+s(x.referenceUpper??"…"):""}</small></div>)}
+   <div className={f.m}><b>{say("Released","Libéré")} {when(latest?.releasedAt??latest?.createdAt)}</b><small>{reports.length>1?say("Corrected report","Compte rendu corrigé")+(latest?.amendmentReasonCode?" · "+amendWhy(latest.amendmentReasonCode,lang):""):say("First report","Premier compte rendu")}</small></div>
+   {verified.map(x=><div key={s(x.resultId)} className={f.m}><b>{resultLine(x,testNames,lang)}<Flag r={x}/></b><small>{rangeText(x)?say("Range","Intervalle")+" "+rangeText(x):""}</small></div>)}
    <Problem text={problem}/>
    <div className={f.acts}><Act onClick={()=>window.print()}><Printer aria-hidden="true"/>{say("Print","Imprimer")}</Act><Act primary off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct","Corriger")}</Act></div>
   </>:<>
@@ -401,21 +469,34 @@ export function CriticalPanel({id,problem}:{id:string;problem:string}){
  const [who,setWho]=useState(""),[how,setHow]=useState(""),[what,setWhat]=useState(""),[readBack,setReadBack]=useState(false),[err,setErr]=useState("");
  if(!list.rows)return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3><p className={pages.empty} role="status">{list.failed?t.listFailedTitle:t.loading}</p></>;
  if(!row)return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3><p className={pages.empty}>{say("This critical result is no longer waiting.","Ce résultat critique n’est plus en attente.")}</p></>;
- const finding=resultLine(row,testNames,lang);
- const attempt=()=>{if(!how||!what)return setErr(say("Say how you tried and what happened.","Indiquez comment vous avez essayé et ce qui s’est passé."));if(what==="REACHED"&&!uuid.test(who))return setErr(say("Name the clinician who was reached.","Nommez le clinicien joint."));
-  setErr("");void post("critical/"+id+"/attempts",{methodCode:how,outcomeCode:what,...(what==="REACHED"?{reachedStaffId:who}:{})}).then(ok=>ok&&toast(say("Contact attempt recorded","Tentative de contact enregistrée")));};
+ const finding=resultLine(row,testNames,lang),log=rows(row.attemptLog),recipient=s(row.recipientId).toLowerCase();
+ // The requesting doctor is proposed first, as drawn. The last recorded call that reached somebody also serves for the read-back.
+ const reachedBefore=[...log].reverse().find(a=>a.outcomeCode==="REACHED"),person=(who||recipient).toLowerCase();
+ // The doctor acknowledges in their own name; the laboratory records what the doctor read back on the telephone. The service says which one applies.
+ const own=row.canAcknowledge===true,byPhone=!own&&row.canRecordPhoneAcknowledgement===true;
+ const attempt=()=>{if(!how||!what)return setErr(say("Say how you tried and what happened.","Indiquez comment vous avez essayé et ce qui s’est passé."));if(what==="REACHED"&&!uuid.test(person))return setErr(say("Name the clinician who was reached.","Nommez le clinicien joint."));
+  setErr("");void post("critical/"+id+"/attempts",{methodCode:how,outcomeCode:what,...(what==="REACHED"?{reachedStaffId:person}:{})}).then(ok=>ok&&toast(say("Contact attempt recorded","Tentative de contact enregistrée")));};
  const ack=()=>{if(!readBack)return setErr(say("The clinician must read the result back.","Le clinicien doit relire le résultat."));
-  setErr("");void post("critical/"+id+"/acknowledge",{readBackConfirmed:true}).then(ok=>{if(ok){toast(say("Critical result recorded","Résultat critique enregistré"));close();}});};
+  let told:Record<string,string>={};
+  if(byPhone){
+   if(what==="REACHED"&&how&&uuid.test(person))told={methodCode:how,reachedStaffId:person};
+   else if(!what&&!how&&reachedBefore)told={reachedStaffId:s(reachedBefore.reachedStaffId)};
+   else return setErr(say("Say who was reached, how, and that the clinician was reached.","Indiquez qui a été joint, comment, et que le clinicien a été joint."));
+   if(!row.escalatedAt&&told.reachedStaffId!.toLowerCase()!==recipient)return setErr(say("The requesting doctor must be told. Another clinician can take the result only after it has escalated. You can still record this attempt.","Le médecin demandeur doit être prévenu. Un autre clinicien ne peut prendre le résultat qu’après l’escalade. Vous pouvez quand même enregistrer cette tentative."));
+  }
+  setErr("");void post("critical/"+id+"/acknowledge",{readBackConfirmed:true,...told}).then(ok=>{if(ok){toast(say("Critical result recorded","Résultat critique enregistré"));close();}});};
  return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3>
   <Ident patientId={row.patientId} detail={testNames(row.testCode)}/>
   <CriticalAlerts label={say("Critical result","Résultat critique")}><CriticalAlert title={finding} detail={stateLabel(row.interpretation,lang)}/></CriticalAlerts>
-  <div className={f.m}><b>{say("Call back by","Rappeler avant")} {when(row.dueAt)}</b><small>{say("Contact attempts","Tentatives de contact")}: {s(row.attempts)||"0"}</small></div>
-  <label htmlFor="lk-who">{say("Who was reached","Personne jointe")}</label><select id="lk-who" className={f.in} value={who} onChange={e=>setWho(e.target.value)}><option value="">{staff.state==="loading"?say("Loading…","Chargement…"):say("Choose…","Choisir…")}</option>{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select>
+  <div className={f.m}><b>{say("Call back by","Rappeler avant")} {when(row.dueAt)}</b><small>{say("Contact attempts","Tentatives de contact")}: {s(row.attempts)||"0"}</small>
+   {log.map((a,i)=><small key={i}>{when(a.attemptedAt)} {t.attemptMethods[s(a.methodCode)]??plainCode(s(a.methodCode),lang)}: {t.attemptOutcomes[s(a.outcomeCode)]??plainCode(s(a.outcomeCode),lang)}{a.reachedStaffId?" ("+staffName(staff,s(a.reachedStaffId),lang)+")":""}</small>)}</div>
+  <label htmlFor="lk-who">{say("Who was reached","Personne jointe")}</label><select id="lk-who" className={f.in} value={person} onChange={e=>setWho(e.target.value)}>{!staff.people.some(p=>p.practitionerId.toLowerCase()===recipient)&&<option value={recipient}>{staffName(staff,recipient,lang)}</option>}{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId.toLowerCase()}>{p.displayName}{p.practitionerId.toLowerCase()===recipient?" ("+say("requesting doctor","médecin demandeur")+")":""}</option>)}</select>
   <label htmlFor="lk-how">{say("How you tried","Moyen utilisé")}</label><select id="lk-how" className={f.in} value={how} onChange={e=>setHow(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{METHODS.map(m=><option key={m} value={m}>{t.attemptMethods[m]}</option>)}</select>
   <label htmlFor="lk-what">{say("What happened","Ce qui s’est passé")}</label><select id="lk-what" className={f.in} value={what} onChange={e=>setWhat(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{OUTCOMES.map(m=><option key={m} value={m}>{t.attemptOutcomes[m]}</option>)}</select>
   <label className={f.check}><input type="checkbox" checked={readBack} onChange={e=>setReadBack(e.target.checked)}/>{say("The clinician read the result back correctly","Le clinicien a relu correctement le résultat")}</label>
+  {!own&&!byPhone&&<W tone="y" icon={<Info aria-hidden="true"/>}>{say("Only the requesting doctor, or a person allowed to record the doctor’s telephone read-back, can acknowledge this result.","Seul le médecin demandeur, ou une personne autorisée à enregistrer sa relecture au téléphone, peut accuser réception de ce résultat.")}</W>}
   <Problem text={err||problem}/>
-  <div className={f.acts}><Act onClick={attempt}><Phone aria-hidden="true"/>{say("Record attempt","Enregistrer la tentative")}</Act><Act primary onClick={ack}><Check aria-hidden="true"/>{say("Record acknowledgement","Enregistrer l’accusé")}</Act></div></>;
+  <div className={f.acts}><Act off={row.canRecordCall!==true} onClick={attempt}><Phone aria-hidden="true"/>{say("Record attempt","Enregistrer la tentative")}</Act><Act primary off={!own&&!byPhone} onClick={ack}><Check aria-hidden="true"/>{say("Record acknowledgement","Enregistrer l’accusé")}</Act></div></>;
 }
 
 /** The drawn patient panel: allergy, today's laboratory orders of this patient with their step. Earlier results have no read here yet. */

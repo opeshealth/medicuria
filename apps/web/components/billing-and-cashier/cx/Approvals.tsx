@@ -4,12 +4,13 @@
  * Amount, Reason, Asked by, State; chips Waiting, Approved, Refused) and the chosen request's panel with Decide (Decision, Note; a refusal
  * needs a note). The person who asked can never decide: the billing service refuses it, and the panel says so before anyone tries.
  * The requests come from the service's own reads: refunds of a payment and of a deposit, discount requests, credit and
- * exemption (coverage) requests and invoice cancellation requests, each decided through its own service route.
+ * exemption (coverage) requests and invoice cancellation requests, each decided through its own service route. The write-offs of
+ * refused claims come from the insurance service (M20), which also decides them and has billing give the share back to the patient.
  */
 import {useEffect,useState} from "react";
 import {CheckCheck,Clock,FileText,Flag,Settings,ShieldCheck,Tags} from "lucide-react";
 import {call} from "../../../lib/billing-and-cashier/client";
-import {useBillingFlow} from "../ui";
+import {useBilling,useBillingFlow} from "../ui";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
@@ -18,27 +19,33 @@ import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {WrittenOff,useIns} from "./Insurance";
+import {api as insApi} from "../../../lib/insurance/client";
+import {insuranceRefusal} from "../../../lib/insurance/settings";
 import {useW} from "./words";
 
-type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"Exemption";path:string};
+type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"Exemption"|"Write-off";path:string};
 export function Approvals(){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const toast=useToast();
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const {lang}=useBilling();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
  const a=useGet<R[]>("refunds",undefined,[tick]);const b=useGet<R[]>("deposit-refunds",undefined,[tick]);
  const d=useGet<R[]>(flow.can("m19:discount_approve")?"worklists/discount-requests":null,undefined,[tick]);
  const cxReq=useGet<R[]>("worklists/cancellation-requests",undefined,[tick]);
  const covR=useGet<R[]>(flow.can("m19:coverage_approve")?"worklists/coverage-requests":null,undefined,[tick]);
+ // A person with no insurance grant is refused this read: then there is no write-off for them to decide, and nothing is said. Any other failure is shown.
+ const wo=useIns("claim-writeoffs",{limit:100},[tick]);const woFailed=!!wo.failure&&!["permission_denied","grant_denied","identity_denied","module_not_authorized","insurance_not_configured"].includes(wo.failure);
  const invAll=useGet<R[]>("invoices",{limit:100},[tick]);const invById=new Map(listOf(invAll.data).map(x=>[str(x.invoiceId),x]));
   // The drawn shortcut row (PAGES["Approvals"], after the head): shifts counted, draft invoices, disputes, price changes and setup proposals, each counted from its own read and opening its page. A count that could not be read shows a dash, never a number.
   const sh=useGet<R[]>("shifts",{status:"SUBMITTED"},[tick]);const inv=useGet<R[]>("invoices",{status:"DRAFT",limit:100},[tick]);const dsp=useGet<R[]>("disputes",undefined,[tick]);
   const tp=useGet<R[]>("config/tariff-prices",undefined,[tick]);const sv=useGet<R[]>("config/service-tariffs",undefined,[tick]);
   const [setupN,setSetupN]=useState<number|null>(null);
   useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>call("GET",k==="print-templates"?"print/templates":"config/"+k)));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;n+=listOf(r.value.data).filter(x=>str(x.status)==="DRAFT").length;}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
- const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data)].map(x=>str(x.patientRef)));
+ const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data)].map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
  const rows:Req[]=[...listOf(a.data).map(r=>({...r,kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
   ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
   ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
-  ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)}))];
+  ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
+  ...wo.rows.map(x=>({...x,refundId:x.claim_id,amountMinor:x.amount_minor,patientName:(()=>{const n=names(x.patient_ref);return n&&n!=="—"?n:"";})(),requestedBy:x.requested_by,requestedByMe:x.requested_by_me===true,decisionNote:x.decision_note,kind:"Write-off" as const,path:"claim-writeoff-decision/"+str(x.id)}))];
  const st=(r:R)=>stateWord(r.status);const dir=useStaffDirectory();
  const asker=(r:R)=>r.requestedByMe===true||r.capturedByMe===true?w("You"):dir.find(str(r.requestedBy))?.displayName?.trim()||"—";
  const cols:Col<Req>[]=[{t:w("Request"),f:r=><><b>{w(r.kind)}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></>,sort:r=>r.kind},
@@ -46,10 +53,13 @@ export function Approvals(){
   {t:w("Reason"),f:r=>str(r.reason)||"—"},{t:w("Asked by"),f:r=>asker(r)},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
  const panel=(r:Req)=>{const mine=r.requestedByMe===true||r.capturedByMe===true;const perm=r.kind==="Discount"?"m19:discount_approve":r.kind==="Credit"||r.kind==="Exemption"?"m19:coverage_approve":"m19:refund_approve";
   const noPerm=r.kind==="Credit"||r.kind==="Exemption"?w("Your job does not decide credit or exemptions."):w("Your job does not decide refunds.");
-  const dec:Act={id:"dec",label:w("Decide"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:mine?w("You asked for it: another person decides."):flow.can(perm)?undefined:noPerm,
+  const dec:Act={id:"dec",label:w("Decide"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",// The billing permissions say nothing about insurance: for a write-off the insurance service answers when the job may not decide.
+   disabled:mine?w("You asked for it: another person decides."):r.kind==="Write-off"||flow.can(perm)?undefined:noPerm,
    form:{title:w("Decide"),ok:w("Save decision"),info:w("The person who asked can never decide."),icon:<ShieldCheck aria-hidden="true"/>,
     fields:[{k:"d",label:w("Decision"),type:"select",options:[{v:"APPROVE",l:w("Approve")},{v:"REJECT",l:w("Refuse")}]},{k:"n",label:w("Note"),type:"area",optional:true}],
-    run:async v=>{if(v.d==="REJECT"&&!v.n?.trim())return w("Give the reason for refusing");const x=await call("POST",r.path+"/decision",{body:{decision:v.d,note:v.n?.trim()||undefined,...(r.kind!=="Refund"&&r.kind!=="Deposit refund"?{expectedVersion:r.version}:{})}});
+    run:async v=>{if(v.d==="REJECT"&&!v.n?.trim())return w("Give the reason for refusing");
+     if(r.kind==="Write-off"){const y=await insApi("POST",r.path,{body:{expectedVersion:numv(r.version),decision:v.d,note:v.n?.trim()||null}});if(!y.ok)return insuranceRefusal(y.error,lang);setTick(t=>t+1);return "";}
+     const x=await call("POST",r.path+"/decision",{body:{decision:v.d,note:v.n?.trim()||undefined,...(r.kind!=="Refund"&&r.kind!=="Deposit refund"?{expectedVersion:r.version}:{})}});
      if(!x.ok)return refusal(w,x.code);setTick(t=>t+1);return "";}}};
   const revoke:Act={id:"revoke",label:w("Revoke"),icon:<CheckCheck aria-hidden="true"/>,disabled:mine?w("You asked for it: another person decides."):flow.can("m19:coverage_approve")?undefined:w("Your job does not decide credit or exemptions."),
    form:{title:w("Revoke this credit or exemption"),ok:w("Revoke"),info:w("The coverage stops. The debt is owed again from the account figures."),
@@ -59,6 +69,8 @@ export function Approvals(){
    <Who n={str(r.patientName)||w(r.kind)} sub={str(r.refundId).slice(0,8).toUpperCase()+" · "+w(r.kind)}/>
    <Amount label={w(r.kind)}>{r.amountMinor==null?"—":f.money(r.amountMinor,r.currency)}</Amount>
    <KV rows={[[w("Reason"),str(r.reason)||"—"],[w("Asked by"),asker(r)],[w("State"),<Badge key="s" s={st(r)}/>],...(str(r.decisionNote)?[[w("Note"),str(r.decisionNote)] as [string,string]]:[])]}/>
+   {r.kind==="Write-off"&&st(r)==="Waiting"&&<Note>{w("If you approve, the claim is closed and the insurer's share goes back to what the patient owes.")}</Note>}
+   {r.kind==="Write-off"&&st(r)==="Approved"&&<WrittenOff r={r}/>}
    <Actions items={[st(r)==="Waiting"&&dec,(r.kind==="Credit"||r.kind==="Exemption")&&st(r)==="Approved"&&revoke]} open={open} setOpen={setOpen} onDone={m=>{setTick(t=>t+1);toast.show(m);}}/>
   </>;};
  const withN=(label:string,n:number|null)=>label+": "+(n===null?"—":n);
@@ -76,6 +88,7 @@ export function Approvals(){
     <Btn label={withN(w("Setup proposals"),setupN)} icon={<Settings aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/prices-and-billing-setup";}}/>
    </Row>
   {(a.failure||b.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {woFailed&&<Note tone="warn">{w("The write-offs of refused claims could not be read.")}</Note>}
   <List label={w("Approvals")} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
    chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>
   <MobileCheckCard tick={tick} done={m=>{setTick(t=>t+1);toast.show(m);}}/>

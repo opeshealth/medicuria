@@ -72,7 +72,7 @@ function strictGrant(dto,proof,{issuer,expectedTenantId,expectedFacilityId,nowMs
     !validUuid(dto.shiftId)||dto.tenantId!==expectedTenantId||
     dto.facilityId!==expectedFacilityId||typeof dto.role!=="string"||!ROLE.test(dto.role)||
     !Number.isSafeInteger(dto.revision)||dto.revision<1||dto.revision>2147483647||
-    !Array.isArray(dto.capabilities)||dto.capabilities.length<1||dto.capabilities.length>64||
+    !Array.isArray(dto.capabilities)||dto.capabilities.length<1||dto.capabilities.length>128||
     new Set(dto.capabilities).size!==dto.capabilities.length||
     !dto.capabilities.every(x=>typeof x==="string"&&SCOPE.test(x) &&
        Array.isArray(proof.accessScopes)&&proof.accessScopes.includes(x)))deny();
@@ -90,7 +90,7 @@ export async function resolveStaffWorkforceGrant(proof,accessToken,config,{
  fetcher=fetch,nowMs=Date.now()
 }={}){
  if(!proof||typeof proof!=="object"||!SUBJECT.test(proof.subject)||
-    !Array.isArray(proof.accessScopes)||proof.accessScopes.length>64||
+    !Array.isArray(proof.accessScopes)||proof.accessScopes.length>128||
     !Number.isSafeInteger(nowMs)||!config||typeof config!=="object"||
     typeof config.issuer!=="string"||!config.issuer||
     !validUuid(config.expectedTenantId)||!validUuid(config.expectedFacilityId)||

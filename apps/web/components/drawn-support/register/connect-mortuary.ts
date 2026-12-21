@@ -9,6 +9,7 @@ import {b,day,getRows,short,str,upper} from "./connect-util";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {bff} from "../../../lib/clinical-bff";
+import {facilityZone} from "../../../lib/facility-profile";
 import type {ActFn,ActResult,Bi,Connector,Connectors,Input,ReadResult,RegRow} from "./types";
 
 const PROXY="/api/operations/proxy/M27/";
@@ -110,6 +111,38 @@ const releaseMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claim
  f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")});
 const handoverMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"releaseReference"),f2:f(r,"recipient"),f3:f(r,"belongingsReturned"),f4:f(r,"witness"),f5:f(r,"time")});
 const f=(r:Rec,k:string)=>str(fieldsOf(r)[k]);
+/** Bodies the doctors sent (clinical V1164) that no intake names yet. They show first, as New; an unreadable list adds nothing and hides nothing. */
+const deathRef=(id:unknown)=>"Death record "+str(id).slice(0,8).toUpperCase();
+async function expected(known:RegRow[]):Promise<RegRow[]>{
+ const r=await bff<{items?:Rec[]}>("beds","GET","death-confirmations/sent-to-mortuary");
+ if(!r.ok)return [];
+ const named=known.map(x=>(x.v.f3??"").toUpperCase());
+ return (r.data.items??[]).filter(x=>!named.some(n=>n.includes(str(x.confirmationId).slice(0,8).toUpperCase()))).map((x):RegRow=>({
+  id:str(x.confirmationId).slice(0,8).toUpperCase(),key:str(x.confirmationId),st:"NEW",raw:{expected:true,...x},patientRef:str(x.patientId)||undefined,at:str(x.confirmedAt)||null,
+  v:{f0:"",f1:SEX[upper(x.sex)]??"",f2:str(x.ward),f3:deathRef(x.confirmationId),f4:x.belongingsListed?"Listed by the ward":"",f5:"",f6:""},log:[]}));
+}
+const isExpected=(row:RegRow)=>!!row.raw&&typeof row.raw==="object"&&(row.raw as Rec).expected===true;
+/** Receive the body: an expected one is first written in the register (its command id is the death confirmation, so a retry makes no second one). */
+const receive:ActFn=async(row,input,ctx)=>{
+ if(!isExpected(row))return step("RECEIVE")(row,input,ctx);
+ const x=row.raw as Rec,sex=upper(x.sex);
+ if(sex!=="MALE"&&sex!=="FEMALE")return {ok:false,error:"sex_not_recorded",status:422};
+ const who=await bff<{legalName:string|null}>("registry","GET","read/"+str(x.patientId)),name=who.ok?str(who.data.legalName).trim():"";
+ // The hospital's clock, not the device's: HH:MM as the register expects.
+ const zone=facilityZone(),time=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",...(zone?{timeZone:zone}:{})}).format(new Date());
+ const fields:Record<string,string>={sex,from:str(x.ward)||"Hospital",authorisingDocument:deathRef(x.confirmationId),
+  belongings:x.belongingsListed?"Listed by the ward":"Not listed by the ward",timeReceived:time,...(name?{name,identityEvidence:"Hospital record "+str(x.recordNumber)}:{})};
+ let made:Rec;
+ try{
+  const res=await fetch(PROXY+"registers",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},
+   body:JSON.stringify({commandId:str(x.confirmationId),kind:"INTAKE",fields})});
+  const v=await res.json() as Rec;
+  if(!res.ok)return {ok:false,error:str(v.error)||"request_failed",status:res.status};
+  made=v;
+ }catch{return {ok:false,error:"operations_unavailable",status:0};}
+ if(upper(made.status)==="DONE")return {ok:true};
+ return send("registers/"+str(made.recordId)+"/step",{expectedVersion:Number(made.version),action:"RECEIVE",reason:null});
+};
 
 export const MORTUARY:Connectors={
  register:{reasonAct:WHY,classic:base+"mortuary-register?classic=1",detail,one:oneWith(regMap),
@@ -118,11 +151,14 @@ export const MORTUARY:Connectors={
    {f0:f(r,"name"),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"}),
    (c,s)=>caseRow(c,s==="RECEIVED"?"PROGRESS":s==="RELEASED"?"DONE":"OK",{f0:"",f1:short(c.caseId),f2:day(c.receivedAt),f3:str(c.currentStorage),f4:IDENT.includes(s)?"Identified":"Unidentified"}))},
  mintake:{reasonAct:WHY,classic:base+"mortuary-intake?classic=1",detail,one:oneWith(intakeMap),
-  act:{a0:step("RECEIVE"),a1:step("REFUSE")},
+  act:{a0:receive,a1:step("REFUSE")},
   create:(i:Input)=>send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
    belongings:str(i.f4).trim(),identityEvidence:str(i.f5).trim(),timeReceived:str(i.f6).trim()}}),
-  read:()=>both("INTAKE",intakeMap,
-   c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}))},
+  read:async()=>{
+   const all=await both("INTAKE",intakeMap,
+    c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}));
+   return all.phase==="ready"?{...all,rows:[...await expected(all.rows),...all.rows]}:all;
+  }},
  storage:{reasonAct:WHY,classic:base+"storage-and-custody-transfer?classic=1",detail,one:oneWith(moveMap),
   act:{a0:step("CONFIRM")},
   create:(i:Input)=>send("registers",{kind:"MOVE",fields:{name:str(i.f0).trim(),from:str(i.f1).trim(),to:str(i.f2).trim(),sealNumber:str(i.f3).trim(),condition:str(i.f4).trim()}}),

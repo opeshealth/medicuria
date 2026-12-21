@@ -325,6 +325,14 @@ public final class SyntheticTestCompositionRoot {
    Map<String,String> reminders=new HashMap<>();
    for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.nursing.NursingTaskReminderRelay.PREFIX+k);if(v!=null&&!v.isBlank())reminders.put(org.medicuria.nursing.NursingTaskReminderRelay.PREFIX+k,v);}
    if(cell!=null&&tenant!=null){var taskReminders=org.medicuria.nursing.NursingTaskReminderRelay.configured(reminders,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(taskReminders!=null)taskReminders.start(java.time.Duration.ofSeconds(5));}
+   // Critical imaging findings to the M37 inbox, as in production; off unless MEDICURIA_M06_ALERTS_* is set.
+   Map<String,String> imagingAlertEnv=new HashMap<>();
+   for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.imaging.ImagingAlertRelay.PREFIX+k);if(v!=null&&!v.isBlank())imagingAlertEnv.put(org.medicuria.imaging.ImagingAlertRelay.PREFIX+k,v);}
+   if(cell!=null&&tenant!=null){var imagingAlerts=org.medicuria.imaging.ImagingAlertRelay.configured(imagingAlertEnv,dispatcher,a->()->scoped.forActor(a).open(),UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(imagingAlerts!=null)imagingAlerts.start(java.time.Duration.ofSeconds(5));}
+   // What a nurse reports to the doctor (V1165), as in production, over the same MEDICURIA_M06_ALERTS_* connection. The M10 switch and its reference are copied as configured.
+   Map<String,String> doctorReportEnv=new HashMap<>(imagingAlertEnv);
+   for(String k:List.of(org.medicuria.nursing.NursingModuleGate.ENABLED_ENV,org.medicuria.nursing.NursingModuleGate.REF_ENV)){String v=env.apply(k);if(v!=null&&!v.isBlank())doctorReportEnv.put(k,v);}
+   if(cell!=null&&tenant!=null){var doctorReports=org.medicuria.nursing.NurseDoctorReportRelay.configured(doctorReportEnv,dispatcher,a->()->scoped.forActor(a).open(),UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(doctorReports!=null)doctorReports.start(java.time.Duration.ofSeconds(5));}
   }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
   projection.worker(outbox);
   // Endpoints served by Spring MVC, with the same synthetic marking as marked() (ADR-clinical-core-spring-mvc-2026-12-19).

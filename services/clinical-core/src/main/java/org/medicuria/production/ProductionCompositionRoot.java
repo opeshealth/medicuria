@@ -476,6 +476,12 @@ public final class ProductionCompositionRoot {
    // Off unless MEDICURIA_M10_REMINDERS_* is set: task reminders then stay on the task and no M37 inbox message is sent.
    var taskReminders=org.medicuria.nursing.NursingTaskReminderRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    if(taskReminders!=null)taskReminders.start(Duration.ofSeconds(5));
+   // Critical imaging findings and their escalation become M37 staff messages, over the alert connection MEDICURIA_M06_ALERTS_*.
+   var imagingAlerts=org.medicuria.imaging.ImagingAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(imagingAlerts!=null)imagingAlerts.start(Duration.ofSeconds(5));
+   // What a nurse reports to the doctor (V1165): sent to M37 over the MEDICURIA_M06_ALERTS_* connection. Without it the reports are kept and stay "not delivered".
+   var doctorReports=org.medicuria.nursing.NurseDoctorReportRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(doctorReports!=null)doctorReports.start(Duration.ofSeconds(5));
    var queueCallMessages=org.medicuria.triage.QueueCallRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    if(queueCallMessages!=null)queueCallMessages.start(Duration.ofSeconds(5));
    // Off unless MEDICURIA_M11_PROGRAMMES_* is configured: verified results then stay pending and nothing reaches the programmes service.

@@ -1,0 +1,22 @@
+[
+ {
+  "key": "m13.dispensing.secondCheckScope",
+  "module": "M13",
+  "labelEn": "Medicines that need a second person before release",
+  "labelFr": "Médicaments qui exigent une seconde personne avant la libération",
+  "type": "LIST",
+  "default": ["CONTROLLED"],
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": true,
+  "allowed": "exactly one code: CONTROLLED or ALL (config key SECOND_CHECK_SCOPE, body {\"codes\":[\"CONTROLLED\"]}). A controlled medicine always needs two people; there is no value that removes it.",
+  "basis": "Default follows the drawn pharmacy screen (5-pharmacy.html): a controlled medicine waits for a second, different person, the others go straight to the hand-over. Stamped on each dispense when the stock is reserved, so a change applies to later dispenses; the database refuses the preparer as the second person (V564).",
+  "table": "medicuria_pharmacy.governed_config_versions"
+ }
+]

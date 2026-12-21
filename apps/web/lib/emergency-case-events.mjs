@@ -9,8 +9,8 @@ import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 
 const BASE="/api/v1/triage/emergency";
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
-const REFUSALS=["command_id_reused","case_closed","bed_in_use","stale_version","not_a_setting","already_decided","own_proposal","own_outcome","no_outcome","outcome_changed","already_confirmed","second_person_required","constraint_violation","conflict","serialization_conflict"];
-export const KINDS=["ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED"];
+const REFUSALS=["own_handover","already_sent","already_accepted","no_handover","wrong_outcome","not_confirmed","command_id_reused","case_closed","bed_in_use","stale_version","not_a_setting","already_decided","own_proposal","own_outcome","no_outcome","outcome_changed","already_confirmed","second_person_required","constraint_violation","conflict","serialization_conflict"];
+export const KINDS=["ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED","HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT"];
 const CODE=/^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$/;
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
@@ -39,22 +39,26 @@ export function parseCaseEventCommand(action,v){
  if(!v||typeof v!=="object"||Array.isArray(v)||!lower(v.commandId))return null;
  if(action==="event"){
   const keys=Object.keys(v);
-  if(!["commandId","patientId","kind"].every(k=>keys.includes(k))||!keys.every(k=>["commandId","patientId","kind","code","note"].includes(k)))return null;
+  if(!["commandId","patientId","kind"].every(k=>keys.includes(k))||!keys.every(k=>["commandId","patientId","kind","code","note","party","sealNumber","dueMinutes"].includes(k)))return null;
   if(!lower(v.patientId)||!KINDS.includes(v.kind))return null;
   const out={commandId:v.commandId,patientId:v.patientId,kind:v.kind};
   if(v.code!==undefined&&v.code!==null){if(typeof v.code!=="string"||!CODE.test(v.code))return null;out.code=v.code;}
   if(v.note!==undefined&&v.note!==null){if(typeof v.note!=="string")return null;const n=v.note.trim();if(!n||n.length>2000||CONTROL.test(n))return null;out.note=n;}
+  // V1169: who receives, the mortuary seal, and the minutes until the next observation review; clinical-core checks them against the kind.
+  for(const [k,max] of [["party",160],["sealNumber",60]])if(v[k]!==undefined&&v[k]!==null){if(typeof v[k]!=="string")return null;const x=v[k].trim();if(!x||x.length>max||/[\u0000-\u001f\u007f]/.test(x))return null;out[k]=x;}
+  if(v.dueMinutes!==undefined&&v.dueMinutes!==null){if(!Number.isInteger(v.dueMinutes)||v.dueMinutes<1||v.dueMinutes>1440)return null;out.dueMinutes=v.dueMinutes;}
   return out;
  }
  if(action==="settings"){
-  const base=Object.keys(v).filter(k=>k!=="preAlertMaxMinutes"&&k!=="twoPerson").sort().join(",");
+  const base=Object.keys(v).filter(k=>k!=="preAlertMaxMinutes"&&k!=="twoPerson"&&k!=="observationReviewMinutes").sort().join(",");
   if(base!=="arrivalModes,commandId,commonConcerns,expectedVersion,observationBeds,reason")return null;
   if(v.preAlertMaxMinutes!==undefined&&(!Number.isInteger(v.preAlertMaxMinutes)||v.preAlertMaxMinutes<1||v.preAlertMaxMinutes>1440))return null;
   if(v.twoPerson!==undefined&&typeof v.twoPerson!=="boolean")return null;
+  if(v.observationReviewMinutes!==undefined&&(!Number.isInteger(v.observationReviewMinutes)||v.observationReviewMinutes<5||v.observationReviewMinutes>1440))return null;
   if(!Number.isSafeInteger(v.expectedVersion)||v.expectedVersion<0||typeof v.reason!=="string"||!/^[A-Z][A-Z0-9_]{2,63}$/.test(v.reason))return null;
   if(!lines(v.observationBeds,60,x=>CODE.test(x))||!lines(v.arrivalModes,30,x=>CODE.test(x))||v.arrivalModes===""||!lines(v.commonConcerns,60,x=>x.trim()===x&&x.length>=1&&x.length<=120&&!CONTROL.test(x)))return null;
   return {commandId:v.commandId,expectedVersion:v.expectedVersion,observationBeds:v.observationBeds,arrivalModes:v.arrivalModes,commonConcerns:v.commonConcerns,reason:v.reason,
-   ...(v.preAlertMaxMinutes!==undefined?{preAlertMaxMinutes:v.preAlertMaxMinutes}:{}),...(v.twoPerson!==undefined?{twoPerson:v.twoPerson}:{})};
+   ...(v.preAlertMaxMinutes!==undefined?{preAlertMaxMinutes:v.preAlertMaxMinutes}:{}),...(v.twoPerson!==undefined?{twoPerson:v.twoPerson}:{}),...(v.observationReviewMinutes!==undefined?{observationReviewMinutes:v.observationReviewMinutes}:{})};
  }
  if(action==="decision"){
   if(Object.keys(v).sort().join(",")!=="commandId,decision"||(v.decision!=="APPROVED"&&v.decision!=="REJECTED"))return null;
@@ -86,7 +90,9 @@ export async function caseEvents(request,segments,options={}){
   body=parseCaseEventCommand(route.action,await readBounded(request,16384));
   if(!body)return reject(400,"invalid_request");
  }
- const scope=await admission(request,{...options,capability:route.capability});
+ // An outcome can be confirmed by a person who holds only triage:confirm_outcome; clinical-core decides, so here reading the board is enough.
+ const capability=route.action==="event"&&body?.kind==="OUTCOME_CONFIRMED"?"triage:read":route.capability;
+ const scope=await admission(request,{...options,capability});
  if(scope.error)return scope.error;
  const r=await safeFetch(scope.origin,route.path,scope.staff.bearer,scope.fetcher,
   route.write?{method:"POST",body,maxBytes:262144,acceptStatus:[200,201,202],passthroughStatuses:[400],refusalCodes:REFUSALS}:{method:"GET",maxBytes:2097152});

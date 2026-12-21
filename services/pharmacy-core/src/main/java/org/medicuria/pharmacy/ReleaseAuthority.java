@@ -59,6 +59,11 @@ public interface ReleaseAuthority {
   * Display only; the automatic allergy check at release (M08) is unchanged.
   */
  default String allergyState(Actor actor,UUID patient){return "UNKNOWN";}
+ /**
+  * Whether this person may open this prescription in the medication service (care scope, consent and permission are decided there, not here).
+  * Asked for people outside the pharmacy before they read or answer anything on an order. Fails closed: no answer refuses.
+  */
+ default boolean prescriptionVisible(Actor actor,UUID order){throw new Violation("release_authority_unavailable");}
  /** Idempotent per command id: a repeat returns the same ticket. */
  Ticket requestTicket(Actor actor,TicketRequest request);
  /** One use. M08 locks safety state then order and records the decision: the protocol's serialization point. */

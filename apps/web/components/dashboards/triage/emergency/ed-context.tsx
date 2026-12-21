@@ -12,6 +12,7 @@ import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type
 import type {EmText,Lang} from "./emergency-text";
 import type {Role,View} from "./ed-config";
 import type {Loaded} from "./useEmergencyReads";
+import {OUTCOME_WORDS,STAGE_WORDS,finished,word,type EdBoard,type EdCaseState,type Loaded as LoadedBoard} from "./ed-events";
 
 export type Nav=(view:View,params?:Record<string,string|null>)=>void;
 export type EdValue={
@@ -19,6 +20,8 @@ export type EdValue={
  loaded:Loaded;labels:AcuityLabel[]|null|undefined;queue:QueueRow[];handovers:QueueRow[];queueState:StateProps|null;handoverState:StateProps|null;
  nameOf:(patientId:string)=>string;labelOf:(r:QueueRow)=>string;priorityName:(code:string|null)=>string|null;now:Date;
  params:URLSearchParams;go:Nav;reload:()=>void;person:string|null;
+ /** The department board (V710 case events) and the current step of each case, by case id. */
+ board:{value:LoadedBoard<EdBoard>};states:Map<string,EdCaseState>;
 };
 const Ctx=createContext<EdValue|null>(null);
 export const EdProvider=({value,children}:{value:EdValue;children:ReactNode})=><Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -29,6 +32,11 @@ export const TRIAGE_STAGES=new Set(["ARRIVED","WAITING","CALLED"]);
 export const BEING_STAGES=new Set(["ASSESSING","ASSESSED"]);
 export const DOCTOR_STAGES=new Set(["PRIORITIZED","ASSIGNED"]);
 export const LEFT=new Set(["HANDED_OVER","CLOSED"]);
+
+/** Gone from the department: handed over with no emergency step since, closed, or the outcome confirmed and handed on. */
+export function hasLeft(r:QueueRow,c:EdCaseState|undefined):boolean{
+ return finished(c)||(LEFT.has(r.stage)&&!(c&&(c.stage||c.outcome)));
+}
 
 /** Colour from what is stored: the emergency flag, else the rank of the priority in the hospital's own policy. Never from the word. */
 export function priorityTone(r:QueueRow,labels:AcuityLabel[]|null|undefined):PillTone{
@@ -68,7 +76,11 @@ export function PriorityPill({r}:{r:QueueRow}){
  return r.emergency||r.priorityCode?<Pill tone={priorityTone(r,ed.labels)} icon={r.emergency?Siren:undefined}>{r.emergency&&!r.priorityCode?ed.t.emergencyWord:ed.priorityName(r.priorityCode)}</Pill>:<Pill tone="warn">{ed.t.notTriaged}</Pill>;
 }
 export function StagePill({r}:{r:QueueRow}){
- const {t}=useEd();
+ const {t,L,states}=useEd();
+ // Once the doctor has the patient, the emergency step says where the patient is; the triage stage would only say "handed over".
+ const c=states.get(r.caseId);
+ if(!r.safetyHold&&!r.manualEscalation&&c&&(c.outcome||(LEFT.has(r.stage)&&c.stage)))
+  return <Pill tone={c.outcome?(c.outcomeConfirmedAt?"ok":"warn"):"rou"}>{c.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr"):word(STAGE_WORDS,c.stage,L==="fr")}</Pill>;
  return r.safetyHold?<Pill tone="urg" icon={Lock}>{t.hold}</Pill>:r.manualEscalation?<Pill tone="urg" icon={AlertTriangle}>{t.escalated}</Pill>:<Pill tone={stageTone(r)}>{t[("st"+r.stage) as keyof EmText] as string}</Pill>;
 }
 export function Wait({r}:{r:QueueRow}){

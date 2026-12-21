@@ -20,6 +20,10 @@ import org.medicuria.security.TrustedAccessContext;
  * Escalation timing is governed configuration (ESCALATION_TIMER, empty by default). It is COPIED into the notification when the critical result is verified.
  * With no timer configured the notification has none: the clock can never escalate it. A timer only records escalated_at and the outbox event.
  * Acknowledgement is by the addressed recipient, or by any holder of lab:critical_ack once the escalation has been recorded, and needs the read-back confirmation.
+ *
+ * Told by telephone (V1167, drawing "Tell the doctor: critical result"): laboratory staff with lab:critical_call record the calls and, when the clinician
+ * read the result back on the telephone, the acknowledgement. The row then names the clinician told and the recorder, two different people, and rests on
+ * a recorded REACHED call. Before the escalation only the requesting doctor counts as told. The setting lab.criticalPhoneAcknowledgement can switch it off.
  */
 public final class LabCriticalService {
  private final LabKernel k;
@@ -58,9 +62,10 @@ public final class LabCriticalService {
  }
  /** A call that reached someone names the clinician who received the result (AC-05); any other outcome names nobody. */
  public Result recordAttempt(TrustedAccessContext a, UUID command, UUID notificationId, String methodCode, String outcomeCode, UUID reachedStaffId, Instant now) {
-  String ref = k.guard(a, "lab:critical_ack");
+  String ref = a.capabilities().contains("lab:critical_call") ? k.guard(a, "lab:critical_call") : k.guard(a, "lab:critical_ack");
   if (methodCode == null || !REASON.matcher(methodCode).matches() || outcomeCode == null || !REASON.matcher(outcomeCode).matches()) throw new Refused("invalid_attempt");
   if ("REACHED".equals(outcomeCode) != (reachedStaffId != null)) throw new Refused("receiver_required");
+  if (a.actorId().equals(reachedStaffId)) throw new Refused("separation_of_duties"); // nobody records a call to themselves
   String d = digest("lab.critical.attempt", notificationId.toString(), methodCode, outcomeCode, String.valueOf(reachedStaffId));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.critical.attempt", d);
@@ -68,12 +73,50 @@ public final class LabCriticalService {
    Object[] n = one(c, "SELECT status, patient_id, recipient_id, escalated_at FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class), r.getTimestamp(4)}, notificationId);
    if (n == null || !visible(a, (UUID) n[1], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
    if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
-   UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_critical_attempts (tenant_id,facility_id,attempt_id,command_id,notification_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, notificationId, methodCode, outcomeCode, a.actorId(), now, reachedStaffId);
-   k.outbox(c, a, "lab_critical", id, 1, "lab.critical.attempted", command, Map.of("notificationId", notificationId.toString()));
+   UUID id = insertAttempt(c, a, command, notificationId, methodCode, outcomeCode, reachedStaffId, now);
    k.audit(c, a, ref, command, "lab.critical.attempt", "lab_critical", notificationId, id, d);
    return new Result(id, false);
+  });
+ }
+
+ private UUID insertAttempt(Connection c, TrustedAccessContext a, UUID command, UUID notificationId, String methodCode, String outcomeCode, UUID reachedStaffId, Instant at) throws SQLException {
+  UUID id = UUID.randomUUID();
+  exec(c, "INSERT INTO lab_critical_attempts (tenant_id,facility_id,attempt_id,command_id,notification_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+   a.tenantId(), a.facilityId(), id, command, notificationId, methodCode, outcomeCode, a.actorId(), at, reachedStaffId);
+  k.outbox(c, a, "lab_critical", id, 1, "lab.critical.attempted", command, Map.of("notificationId", notificationId.toString()));
+  return id;
+ }
+
+ /**
+  * Acknowledgement recorded by the laboratory after the clinician read the result back on the telephone. With a method the call is recorded in the same
+  * transaction as REACHED; without one, an earlier recorded call that reached this clinician is needed. No reachedStaffId = the clinician's own acknowledgement.
+  */
+ public Result acknowledge(TrustedAccessContext a, UUID command, UUID notificationId, boolean readBackConfirmed, String note, String methodCode, UUID reachedStaffId, Instant now) {
+  if (reachedStaffId == null) {
+   if (methodCode != null) throw new Refused("receiver_required");
+   return acknowledge(a, command, notificationId, readBackConfirmed, note, now);
+  }
+  String ref = k.guard(a, "lab:critical_call");
+  if (!readBackConfirmed) throw new Refused("read_back_required");
+  if ((note != null && (note.isBlank() || note.length() > 300)) || (methodCode != null && !REASON.matcher(methodCode).matches())) throw new Refused("invalid_attempt");
+  if (a.actorId().equals(reachedStaffId)) throw new Refused("separation_of_duties");
+  String d = digest("lab.critical.acknowledge", notificationId.toString(), String.valueOf(note), String.valueOf(methodCode), reachedStaffId.toString());
+  Instant at = now.truncatedTo(ChronoUnit.MICROS);
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.critical.acknowledge", d);
+   if (done != null) return new Result(done, true);
+   Object[] n = one(c, "SELECT status, version, recipient_id, escalated_at, patient_id FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class), r.getTimestamp(4), r.getObject(5, UUID.class)}, notificationId);
+   if (n == null || !visible(a, (UUID) n[4], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
+   if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
+   if (!LabSettingsService.current(c).phoneAcknowledgement()) throw new Refused("phone_ack_off");
+   if (n[3] == null && !reachedStaffId.equals(n[2])) throw new Refused("not_recipient");
+   if (methodCode != null) insertAttempt(c, a, command, notificationId, methodCode, "REACHED", reachedStaffId, at);
+   else if (one(c, "SELECT 1 FROM lab_critical_attempts WHERE notification_id = ? AND outcome_code = 'REACHED' AND reached_staff_id = ? LIMIT 1", r -> 1, notificationId, reachedStaffId) == null) throw new Refused("receiver_required");
+   if (exec(c, "UPDATE lab_critical_notifications SET status='ACKNOWLEDGED', version=version+1, acknowledged_by=?, acknowledged_at=?, read_back_confirmed=true, ack_note=?, ack_channel='PHONE_READ_BACK', told_staff_id=? WHERE notification_id=? AND status='OPEN' AND version=?",
+     a.actorId(), at, note, reachedStaffId, notificationId, n[1]) != 1) throw new Refused("notification_closed");
+   k.outbox(c, a, "lab_critical", notificationId, ((Integer) n[1]) + 1, "lab.critical.acknowledged", command, Map.of("notificationId", notificationId.toString()));
+   k.audit(c, a, ref, command, "lab.critical.acknowledge", "lab_critical", notificationId, notificationId, d);
+   return new Result(notificationId, false);
   });
  }
 
@@ -91,8 +134,8 @@ public final class LabCriticalService {
    if (n == null || !visible(a, (UUID) n[4], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
    if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
    if (!a.actorId().equals(n[2]) && n[3] == null) throw new Refused("not_recipient");
-   if (exec(c, "UPDATE lab_critical_notifications SET status='ACKNOWLEDGED', version=version+1, acknowledged_by=?, acknowledged_at=?, read_back_confirmed=true, ack_note=? WHERE notification_id=? AND status='OPEN' AND version=?",
-     a.actorId(), at, note, notificationId, n[1]) != 1) throw new Refused("notification_closed");
+   if (exec(c, "UPDATE lab_critical_notifications SET status='ACKNOWLEDGED', version=version+1, acknowledged_by=?, acknowledged_at=?, read_back_confirmed=true, ack_note=?, ack_channel=? WHERE notification_id=? AND status='OPEN' AND version=?",
+     a.actorId(), at, note, a.actorId().equals(n[2]) ? "RECIPIENT" : "ESCALATED", notificationId, n[1]) != 1) throw new Refused("notification_closed");
    k.outbox(c, a, "lab_critical", notificationId, ((Integer) n[1]) + 1, "lab.critical.acknowledged", command, Map.of("notificationId", notificationId.toString()));
    k.audit(c, a, ref, command, "lab.critical.acknowledge", "lab_critical", notificationId, notificationId, d);
    return new Result(notificationId, false);
@@ -135,14 +178,35 @@ public final class LabCriticalService {
   });
  }
 
- /** Open and escalated notifications first (S08), oldest first; closed ones stay readable by id. */
+ /**
+  * Open and escalated notifications first (S08), oldest first; closed ones stay readable by id. Each row carries its calls (attemptLog, oldest first) and
+  * what this reader may record, so the page offers only a button the service will accept: canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge.
+  */
  public List<Map<String, Object>> list(TrustedAccessContext a, boolean openOnly) {
   k.guard(a, "lab:read");
-  return k.tx(c -> query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
-    + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id), r.test_code, r.analyte_code, coalesce(r.value_numeric::text, r.value_text), r.unit FROM lab_critical_notifications n "
+  return k.tx(c -> {
+   List<Map<String, Object>> rows = query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
+    + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id), r.test_code, r.analyte_code, coalesce(r.value_numeric::text, r.value_text), r.unit, n.ack_channel, n.told_staff_id FROM lab_critical_notifications n "
     + "LEFT JOIN lab_results r ON r.tenant_id = n.tenant_id AND r.facility_id = n.facility_id AND r.result_id = n.result_id "
     + "WHERE (? OR n.patient_id = ANY(?) OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
-    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts", "testCode", "analyteCode", "value", "unit"),
-    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack")));
+    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts", "testCode", "analyteCode", "value", "unit", "ackChannel", "toldStaffId"),
+    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack"));
+   if (rows.isEmpty()) return rows;
+   Map<String, List<Map<String, Object>>> calls = new HashMap<>();
+   Object[] ids = rows.stream().map(m -> UUID.fromString((String) m.get("notificationId"))).toArray();
+   for (var t : query(c, "SELECT notification_id,method_code,outcome_code,reached_staff_id,attempted_by,attempted_at FROM lab_critical_attempts WHERE notification_id = ANY(?) ORDER BY attempted_at, attempt_id",
+     LabRows.map("notificationId", "methodCode", "outcomeCode", "reachedStaffId", "attemptedBy", "attemptedAt"), c.createArrayOf("uuid", ids)))
+    calls.computeIfAbsent((String) t.remove("notificationId"), x -> new ArrayList<>()).add(t);
+   boolean call = a.capabilities().contains("lab:critical_call"), ack = a.capabilities().contains("lab:critical_ack");
+   boolean phone = call && LabSettingsService.current(c).phoneAcknowledgement();
+   for (var m : rows) {
+    boolean open = "OPEN".equals(m.get("status"));
+    m.put("attemptLog", calls.getOrDefault(m.get("notificationId"), List.of()));
+    m.put("canRecordCall", open && (call || ack));
+    m.put("canRecordPhoneAcknowledgement", open && phone);
+    m.put("canAcknowledge", open && ack && (a.actorId().toString().equals(m.get("recipientId")) || m.get("escalatedAt") != null));
+   }
+   return rows;
+  });
  }
 }

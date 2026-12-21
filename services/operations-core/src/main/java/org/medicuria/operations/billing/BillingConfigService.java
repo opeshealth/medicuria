@@ -223,6 +223,28 @@ public class BillingConfigService {
    "WHERE st.cell_id=? AND st.facility_id=? AND st.source_kind='LAB_TEST' AND st.status='ACTIVE' ORDER BY st.source_code, tp.effective_from DESC LIMIT 1000",
    a.cell(),a.facility()));
  }
+ /** Payment state of one ordered laboratory test, for the laboratory's Accept panel (drawing 6: "Payment: cleared"). The state only, never an amount.
+  * Same narrow grant as the price read. Information, never a hold: the laboratory service does not ask for it before accepting. */
+ public Map<String,Object> labPayment(OperationWorkflow.Actor a,UUID item){
+  if(!a.permissions().contains("m19:lab_price_read"))a.require("m19:read");
+  return core.scoped(a,()->{
+   var r=core.jdbc.queryForList("SELECT b.status AS item_status,c.status AS charge_status,c.net_minor+c.tax_minor AS amount,i.status AS invoice_status,i.paid_minor "+
+    "FROM medicuria_operations.m19_billable_items b LEFT JOIN medicuria_operations.m19_charges c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.charge_id=b.charge_id "+
+    "LEFT JOIN medicuria_operations.m19_invoices i ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.invoice_id=c.invoice_id "+
+    "WHERE b.cell_id=? AND b.facility_id=? AND b.source_kind='LAB_TEST' AND b.source_ref=?",a.cell(),a.facility(),item);
+   String state;
+   if(r.isEmpty())state="NOT_CAPTURED";
+   else{
+    var m=r.getFirst();Object inv=m.get("invoice_status");
+    if(!"CHARGED".equals(m.get("item_status")))state="UNPRICED";
+    else if("REVERSED".equals(m.get("charge_status")))state="REVERSED";
+    else if("SETTLED".equals(inv))state="PAID";
+    else if(m.get("amount") instanceof Number n&&n.longValue()==0)state="NOTHING_DUE";
+    else state="ISSUED".equals(inv)&&m.get("paid_minor") instanceof Number p&&p.longValue()>0?"PART_PAID":"UNPAID";
+   }
+   return Map.<String,Object>of("paymentState",state);
+  });
+ }
  /** Laboratory money report (drawing 6-laboratory.html, Reports > Money: Tests billed, Paid, Free programmes) for one window: per charge code
   * of LAB_TEST charges not reversed, the tests billed and their net amount, the amount on SETTLED invoices (paid), and the tests charged at
   * zero (exempted or free programme). Same narrow grant as the price read; nothing else of billing is returned. */

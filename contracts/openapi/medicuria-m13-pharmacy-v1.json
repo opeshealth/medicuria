@@ -607,7 +607,7 @@
     "operationId": "configList",
     "parameters": [
      {
-      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean} and PARTIAL_REASONS {\"codes\":[...]}; defaults apply until a version is approved).",
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]} and SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,
@@ -641,7 +641,7 @@
     "operationId": "configPropose",
     "parameters": [
      {
-      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean} and PARTIAL_REASONS {\"codes\":[...]}; defaults apply until a version is approved).",
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]} and SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,
@@ -1651,6 +1651,7 @@
   },
   "/api/v1/pharmacy/dispenses/{id}/release-consumption": {
    "post": {
+    "description": "Takes the one-use release decision. 403 release_approver_must_be_independent when a controlled medicine (or every medicine, setting DISPENSING/SECOND_CHECK_SCOPE) was prepared by the same person.",
     "operationId": "consume",
     "parameters": [
      {
@@ -2205,6 +2206,12 @@
            "null"
           ]
          },
+         "sourceStatus": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
          "status": {
           "type": "string"
          },
@@ -2561,6 +2568,42 @@
      },
      "409": {
       "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/orders/{order}/care": {
+   "get": {
+    "description": "The pharmacy side of one prescription: holds, substitutions, questions with answers, and stops with what was done. Permission pharmacy.read; or pharmacy.question.reply / pharmacy.order_care.read when the medication service lets the same person open the prescription (404 otherwise, 503 when it cannot be asked).",
+    "operationId": "orderCare",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "order",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
      },
      "503": {
       "description": "module_not_authorized"
@@ -3166,8 +3209,36 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    }
   },
+  "/api/v1/pharmacy/questions/open": {
+   "get": {
+    "description": "Prescriptions with a question waiting for the prescriber: questionId, orderRef and askedAt only. Permission pharmacy.read or pharmacy.question.reply.",
+    "operationId": "openQuestions",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
   "/api/v1/pharmacy/questions/{id}/reply": {
    "post": {
+    "description": "The prescriber's answer. Permission pharmacy.question.reply on a prescription this person may open in the medication service, or pharmacy.feed for the prescribing service. A question is answered once.",
     "operationId": "replyQuestion",
     "parameters": [
      {
@@ -3261,8 +3332,52 @@
             ],
             "type": "string"
            },
+           "approvedSubstituteCode": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "approvedSubstitutionId": {
+            "description": "approved change of medicine for this order version; send it with the reservation",
+            "format": "uuid",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
            "counsellingRequired": {
             "description": "the patient has counselling WAITING at the pharmacy (drawn chip Counselling)",
+            "type": "boolean"
+           },
+           "orderStopId": {
+            "description": "stop to confirm with POST /stops/{id}/confirmation; null when the stop is a STOP_REQUESTED exception settled by two people",
+            "format": "uuid",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "sourceStatus": {
+            "description": "the prescriber's own word: HELD, CANCELLED, DISCONTINUED or COMPLETED",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "stopReceivedAt": {
+            "format": "date-time",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "stopRequested": {
+            "description": "the prescriber stopped this order or a release already given; it cannot be handed over",
+            "type": "boolean"
+           },
+           "substitutionWaiting": {
+            "description": "a proposed change of medicine waits for its approver",
             "type": "boolean"
            }
           },
@@ -3272,7 +3387,7 @@
         }
        }
       },
-      "description": "OK: ACTIVE orders with their latest dispense, hold, question and review state, plus the queue flags"
+      "description": "OK: ACTIVE orders, and orders the prescriber stopped until the stop is settled, with their latest dispense, hold, question and review state, plus the queue flags"
      },
      "401": {
       "description": "identity_denied"
@@ -3353,6 +3468,100 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    }
   },
+  "/api/v1/pharmacy/stops/{id}/confirmation": {
+   "post": {
+    "description": "The pharmacist writes what was done after the prescriber stopped the order: the reserved stock is freed and the prescriber reads it on the order. 409 outcome_unknown_use_status_lookup while a release answer is missing.",
+    "operationId": "confirmStop",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "whatWasDone": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "whatWasDone"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "409": {
+      "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/substitutions": {
+   "get": {
+    "description": "Substitutions on prescriptions still to be given, the ones waiting for approval first. requestedBy is the proposer, who can never decide it (403 approver_must_be_independent).",
+    "operationId": "substitutionList",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
   "/api/v1/pharmacy/substitutions/{id}/decision": {
    "post": {
     "operationId": "decideSubstitution",
@@ -3406,6 +3615,32 @@
      },
      "409": {
       "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/supplier-returns": {
+   "get": {
+    "operationId": "supplierReturnList",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
      },
      "503": {
       "description": "module_not_authorized"

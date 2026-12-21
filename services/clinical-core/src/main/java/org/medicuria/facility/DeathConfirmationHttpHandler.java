@@ -33,6 +33,8 @@ public final class DeathConfirmationHttpHandler {
  @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
 
  private static final String PATH="/api/v1/clinical/death-confirmations";
+ /** GET: the bodies sent to the mortuary (V1164), read by the mortuary with its own right; no cause of death. */
+ private static final String TO_MORTUARY=PATH+"/sent-to-mortuary";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private final BearerAdmission bearer;
  private final BedOccupancyHttpHandler.ScopedConnections connections;
@@ -72,8 +74,8 @@ public final class DeathConfirmationHttpHandler {
   return b.append('"').toString();
  }
 
- /** GET: the deaths register, the last 90 days, newest first; patients outside the reader's coverage are counted in notShown, never listed. */
- private void register(ClinicalExchange x,UUID rid)throws IOException{
+ /** GET: the deaths register, or with {@code mortuary} the bodies sent to the mortuary: the last 90 days, newest first; patients outside the reader's coverage are counted in notShown, never listed. */
+ private void register(ClinicalExchange x,UUID rid,boolean mortuary)throws IOException{
   var h=x.getRequestHeaders();
   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
@@ -81,8 +83,19 @@ public final class DeathConfirmationHttpHandler {
   Optional<TrustedAccessContext> identity=bearer.admit(h,now);
   if(identity.isEmpty()){send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
   var a=identity.get();
+  Instant since=now.minus(java.time.Duration.ofDays(90));
   try{
-   var rows=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).deathRegister(a,now.minus(java.time.Duration.ofDays(90)));
+   if(mortuary){
+    var j=new StringJoiner(",","[","]");int hidden=0;
+    for(var r:new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).sentToMortuary(a,since)){
+     if(!a.permittedPatientIds().contains(r.patientId())){hidden++;continue;}
+     j.add("{\"confirmationId\":"+json(r.confirmationId().toString())+",\"patientId\":"+json(r.patientId().toString())
+      +",\"recordNumber\":"+json(org.medicuria.registration.api.PatientRecordNumbers.of(r.patientId()))+",\"sex\":"+json(r.administrativeSex())+",\"ward\":"+json(r.ward())
+      +",\"confirmedAt\":"+json(r.confirmedAt().toString())+",\"belongingsListed\":"+r.belongingsListed()+"}");
+    }
+    send(x,200,"{\"items\":"+j+",\"notShown\":"+hidden+"}",rid);return;
+   }
+   var rows=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).deathRegister(a,since);
    var j=new StringJoiner(",","[","]");int hidden=0;
    for(var r:rows){
     if(!a.permittedPatientIds().contains(r.patientId())){hidden++;continue;}
@@ -97,9 +110,10 @@ public final class DeathConfirmationHttpHandler {
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();
-   if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null||!PATH.equals(uri.getRawPath())){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
-   if("GET".equals(x.getRequestMethod())){register(x,rid);return;}
-   if(!"POST".equals(x.getRequestMethod())){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+   if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null||!(PATH.equals(uri.getRawPath())||TO_MORTUARY.equals(uri.getRawPath()))){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   boolean mortuary=TO_MORTUARY.equals(uri.getRawPath());
+   if("GET".equals(x.getRequestMethod())){register(x,rid,mortuary);return;}
+   if(mortuary||!"POST".equals(x.getRequestMethod())){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
     if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
@@ -115,16 +129,17 @@ public final class DeathConfirmationHttpHandler {
    byte[] raw=x.getRequestBody().readNBytes(8193);
    if(raw.length>8192||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    Map<String,Object> body;
-   try{body=StrictJson.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   try{body=StrictJson.parse(raw,20,1000);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    try{
     allow(body,Set.of("commandId","patientId","encounterId","identityConfirmed","examined","noSignsOfLife","causeDirect","manner","witnessName"),
-     Set.of("causeDueTo","causeUnderlying","familyTold","familyNextSteps"));
+     Set.of("causeDueTo","causeUnderlying","familyTold","familyNextSteps","sentToMortuary","belongingsListed"));
     var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients);
     var req=new AdtWorkflowJdbc.DeathRequest(
      uuid(body.get("patientId")),uuid(body.get("encounterId")),
      bool(body,"identityConfirmed"),bool(body,"examined"),bool(body,"noSignsOfLife"),
      text(body,"causeDirect"),optText(body,"causeDueTo"),optText(body,"causeUnderlying"),
-     text(body,"manner"),optBool(body,"familyTold"),optText(body,"familyNextSteps"),text(body,"witnessName"));
+     text(body,"manner"),optBool(body,"familyTold"),optText(body,"familyNextSteps"),text(body,"witnessName"),
+     optBool(body,"sentToMortuary"),optBool(body,"belongingsListed"));
     var r=svc.confirmDeath(a,uuid(body.get("commandId")),req,now);
     send(x,r.replayed()?200:201,"{\"confirmationId\":"+json(r.confirmationId().toString())+",\"encounterId\":"+json(r.encounterId().toString())+",\"status\":"+json(r.status())+",\"replay\":"+r.replayed()+"}",rid);
    }catch(BedOccupancyJdbc.Refused rf){

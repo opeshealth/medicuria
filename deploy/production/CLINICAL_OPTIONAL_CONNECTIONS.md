@@ -83,7 +83,7 @@ A missing or expired token does not stop clinical-core. M08 answers `formulary_u
 
 1. clinical-core receives `MEDICURIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/medicuria/m11-alerts`).
 2. Tokens follow the steps above. The store path is `clinical-core/m11-alerts/<facility UUID>/token`. The permission list is exactly `m37:create`.
-3. In M37, register, approve and activate the templates `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT` and `M11_CRITICAL_ESCALATED`.
+3. In M37, register, approve and activate the templates `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT`, `M11_CRITICAL_ESCALATED`, `M11_ORDER_RETURNED`, `M11_SPECIMEN_REJECTED`, `M11_OUTSIDE_RESULT` and `M11_ANALYSER_FAULT`, and a role route for `MAINTENANCE_TEAM` (who hears of an analyser fault).
 4. Nothing has to be decided about events that are already pending. On its first start in a facility the relay compares each one with the current report version and the acknowledgement. It closes a report message that a later amendment replaced, and a critical alert that was already acknowledged, and records both event ids in `lab_alert_suppressions`. Everything else is sent once, unacknowledged critical results first. A critical alert nobody acknowledged is never closed, also not after repeated refusals; the database refuses it too.
 
 A missing or expired token keeps the event pending with `last_error_class` `M37_UNAVAILABLE` and an ERROR log line. Alert on that line and on dead-lettered `lab_report` and `lab_critical` events.

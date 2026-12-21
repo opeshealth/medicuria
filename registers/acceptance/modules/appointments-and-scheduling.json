@@ -549,6 +549,7 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified: not compiled, not browser-checked, tests not run by owner order): Reception's New appointment and Add to the waiting list forms choose the patient in one search-and-pick field as drawn (PatientCombobox in shared-pickers: entries 'name · record number', empty 'Choose', keyboard and screen reader list box, English and French). It replaces the search box above a separate list; other screens keep PatientPicker. Typing takes the earlier choice away, so the form saves only the patient shown. tests/e2e_nav_m02_browser.cjs chooses the patient by keyboard; its stale 'default OFF' comments on m02.reception.mayPublishSlots are corrected."
-    }
+    },
+    {"date": "2026-12-20", "note": "Engineering only, no requirement status changed (second reading; nothing compiled, no test or migration run): reception sees the reason and phone of a follow-up a doctor asked for, sees follow-ups asked at discharge under Waiting list, books them from there, and the new appointment is linked to the follow-up. A follow-up booked by accepting a waiting-list offer is not linked yet."}
   ]
 }

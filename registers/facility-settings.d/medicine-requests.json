@@ -1,0 +1,52 @@
+[
+ {
+  "key": "medicine_request_units",
+  "module": "M22",
+  "labelEn": "Departments that may request medicines from the stores",
+  "labelFr": "Services pouvant demander des médicaments au magasin",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "PHARMACY",
+    "en": "Pharmacy",
+    "fr": "Pharmacie"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "5-pharmacy.html, Procurement, draws \"Request from stores\" for the pharmacy only; the general stock office keeps refusing medicines as stock items. Read by MedicineRequestService and by the V1289 trigger, so PostgreSQL refuses a request from any other unit.",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=medicine_request_units.value",
+   "write": {
+    "path": "/api/operations/proxy/M22/facility-settings/medicine_request_units",
+    "command": true,
+    "versionFrom": "settings.key=medicine_request_units.version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Request units (one per line: code|English|French)",
+      "labelFr": "Services demandeurs (un par ligne : code|anglais|français)",
+      "type": "codes",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  }
+ }
+]

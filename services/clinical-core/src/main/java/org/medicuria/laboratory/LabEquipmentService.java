@@ -13,7 +13,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * The laboratory's own analyzer registry and equipment log (V512): the hospital registers each analyzer it runs, faults
  * and maintenance are recorded as append-only events, and a fault that makes the machine unusable takes it out of service.
- * This is the laboratory's register of its machines; preventive-maintenance planning stays with the maintenance service
+ * A fault also leaves a message for the maintenance role. This is the laboratory's register of its machines; preventive-maintenance planning stays with the maintenance service
  * (M23) - the next-service date recorded here is the laboratory's own note, shown as recorded.
  */
 public final class LabEquipmentService {
@@ -84,7 +84,7 @@ public final class LabEquipmentService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
-   Object[] row = one(c, "SELECT qc_failed FROM lab_analyzers WHERE analyzer_id = ? FOR UPDATE", r -> new Object[]{r.getBoolean(1)}, analyzerId);
+   Object[] row = one(c, "SELECT qc_failed, analyzer_code FROM lab_analyzers WHERE analyzer_id = ? FOR UPDATE", r -> new Object[]{r.getBoolean(1), r.getString(2)}, analyzerId);
    if (row == null) throw new Refused("not_found");
    boolean qcFailed = (Boolean) row[0];
    UUID id = UUID.randomUUID();
@@ -99,6 +99,9 @@ public final class LabEquipmentService {
     else exec(c, "UPDATE lab_analyzers SET status='ONLINE', next_service_on=coalesce(?, next_service_on), version=version+1 WHERE analyzer_id=?", next, analyzerId);
    }
    k.outbox(c, a, "lab_equipment_event", id, 1, "lab.equipment.event", command, Map.of("eventId", id.toString(), "analyzerId", analyzerId.toString(), "eventKind", kind));
+   // A fault is handed to maintenance as a message to the hospital's maintenance role (LabNotificationRelay to M37). The machine's code only, never the note.
+   if ("FAULT_REPORTED".equals(kind))
+    k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.analyser_fault", command, Map.of("eventId", id.toString(), "analyzerId", analyzerId.toString(), "analyzerCode", (String) row[1], "usable", String.valueOf(!Boolean.FALSE.equals(usable))));
    k.audit(c, a, ref, command, op, "lab_equipment_event", id, id, d);
    return new Result(id, false);
   });

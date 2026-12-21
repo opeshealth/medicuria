@@ -6,7 +6,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {callText,readPatientStatus} from "../../lib/queue-calls/queue-call-text.mjs";
 import styles from "./patient-portal.module.css";
 
-type Status={queueNumber:number|null;call:{queueNumber:number|null;door:string|null;outcome:"CALLED"|"RECALLED";stage:"TRIAGE"|"CONSULTATION";calledAt:string}|null};
+type Status={queueNumber:number|null;call:{queueNumber:number|null;door:string|null;outcome:"CALLED"|"RECALLED";stage:"TRIAGE"|"CONSULTATION"|"LABORATORY";calledAt:string}|null};
 const TEXT={
  en:{number:"Your queue number today",called:"You are being called"},
  fr:{number:"Votre numéro de file aujourd’hui",called:"Vous êtes appelé"}

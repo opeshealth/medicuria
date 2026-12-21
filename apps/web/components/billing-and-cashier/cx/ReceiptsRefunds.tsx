@@ -3,21 +3,24 @@
  * Receipts & refunds, as drawn (PAGES["Receipts & refunds"]): the receipts list (Receipt, Patient, Category, How, Amount, State) and,
  * for the chosen one, the receipt itself, then its steps: Ask for a refund (amount, why) -> a supervisor decides on Approvals (never the
  * person who asked: the service refuses it) -> Pay back (reference) -> Print credit note / cash pay-out slip. Receipts are never edited.
+ * A deposit (or a direct payment kept as an advance) is a receipt of this list too, as drawn: category Deposit, its own deposit receipt, and the
+ * same refund steps through the deposit routes; what it still holds can be used on a bill of the same account.
  */
 import {useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
-import {Banknote,Checks,FileMinus,FileText,Printer,Receipt,Send,Undo2} from "./icons";
+import {Banknote,Checks,FileMinus,FileText,PiggyBank,Printer,Receipt,Send,Undo2} from "./icons";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {journalItems,journalLines} from "../../../lib/billing-and-cashier/journal";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useBilling,useBillingFlow} from "../ui";
-import {Actions,Btn,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
+import {Actions,Btn,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CAT_ICON,CATS,isToday,listOf,numv,shareByCategory,str,useFmt,useGet,useTenders} from "./data";
+import {CAT_ICON,CATS,isToday,listOf,numv,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
 import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
@@ -31,6 +34,14 @@ export function receiptState(p:R,refunds:R[]){
  return str(r.status)==="REQUESTED"?"Refund requested":str(r.status)==="APPROVED"?"Refund approved":str(r.status)==="SETTLED"?"Refunded":"Paid";
 }
 
+/** The drawn state of a deposit receipt: its refund that is under way, Refunded once everything was given back, otherwise Paid. */
+function depositState(d:R,refunds:R[]){
+ const r=openDepositRefund(d,refunds);if(r)return str(r.status)==="APPROVED"?"Refund approved":"Refund requested";
+ return numv(d.amountMinor)>0&&numv(d.refundedMinor)>=numv(d.amountMinor)?"Refunded":"Paid";
+}
+/** The one refund of a deposit still under way (the service allows one at a time). */
+const openDepositRefund=(d:R,refunds:R[])=>refunds.find(x=>str(x.depositId)===str(d.depositId)&&["REQUESTED","APPROVED"].includes(str(x.status)));
+
 /** What a receipt paid for, by drawn category: its amount shared over the categories of the bill it paid; empty when the read gives none. */
 const catsOf=(p:R):[Cat,number][]=>shareByCategory(p.categories,numv(p.amountMinor));
 
@@ -39,24 +50,29 @@ export function ReceiptsRefunds(){
  const [tick,setTick]=useState(0);
  const pays=useGet<R[]>("payments",{status:"CONFIRMED"},[tick]);
  const refunds=useGet<R[]>("refunds",undefined,[tick]);
+ const deps=usePaged("deposits",{},[tick],200);const depRefunds=useGet<R[]>("deposit-refunds",undefined,[tick]);const drf=listOf(depRefunds.data);
  const [sel,setSel]=useState<string|null>(flow.carry.paymentId??null);const [open,setOpen]=useState<string|null>(null);
- const rows=listOf(pays.data);const rf=listOf(refunds.data);
+ // Payments and deposits in one list, newest first; a deposit row is marked, and its key can never be a payment's.
+ const rows:R[]=[...listOf(pays.data),...deps.items.map(d=>({...d,isDeposit:true,paymentId:"DEP-"+str(d.depositId),createdAt:d.issuedAt}) as R)].sort((x,y)=>Date.parse(str(y.createdAt))-Date.parse(str(x.createdAt)));
+ const stateOf=(p:R)=>p.isDeposit===true?depositState(p,drf):receiptState(p,rf);
+ const rf=listOf(refunds.data);
  const names=usePatientNames(rows.map(p=>str(p.patientRef)));
  const nameOf=(p:R)=>str(p.patientName)||(p.patientRef?names(p.patientRef):"");
  const cols:Col<R>[]=[
   {t:w("Receipt"),f:p=><><b>{str(p.receiptNumber)||"—"}</b><small>{f.day(p.createdAt)} {f.time(p.createdAt)}</small></>,sort:p=>numv(p.receiptNumber)},
   {t:w("Patient"),f:p=>nameOf(p)?<Who n={nameOf(p)}/>:"—",sort:nameOf},
-  {t:w("Category"),f:p=>{const k=catsOf(p);return k.length?<>{k.map(([c])=><span key={c} className="cx-cat">{CAT_ICON[c]}{w(c)}</span>)}</>:"—";}},
+  {t:w("Category"),f:p=>{if(p.isDeposit===true)return <span className="cx-cat"><PiggyBank aria-hidden="true"/>{w("Deposit")}</span>;const k=catsOf(p);return k.length?<>{k.map(([c])=><span key={c} className="cx-cat">{CAT_ICON[c]}{w(c)}</span>)}</>:"—";}},
   {t:w("How"),f:p=><>{tenders.name(p.tenderCode)}{p.verified===false&&<small>{w("Not yet checked")}</small>}</>,sort:p=>str(p.tenderCode)},
   {t:w("Amount"),num:true,f:p=><b>{f.money(p.amountMinor,p.currency)}</b>,sort:p=>numv(p.amountMinor)},
-  {t:w("State"),f:p=><Badge s={receiptState(p,rf)}/>}];
+  {t:w("State"),f:p=><Badge s={stateOf(p)}/>}];
  return <Page>
   <Head icon={<Receipt/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
   {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
-  <List label={w("Receipts & refunds")} rows={rows} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+str(p.externalRef)+" "+nameOf(p)}
-   chips={CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)}))} chipIcons={CAT_ICON}
-   chipOf={p=>catsOf(p).map(c=>c[0])} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
-   panel={p=><ReceiptPanel key={str(p.paymentId)} p={p} name={nameOf(p)} refund={rf.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED")} state={receiptState(p,rf)} open={open} setOpen={setOpen}
+  {(deps.failure||depRefunds.failure)&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
+  <List label={w("Receipts & refunds")} rows={rows} total={rows.length+Math.max(0,deps.total-deps.items.length)} more={deps.more} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+str(p.externalRef)+" "+nameOf(p)}
+   chips={[...CATS.filter(k=>k!=="Other"),"Deposit","Refund approved"].map(k=>({key:k,label:w(k)}))} chipIcons={{...CAT_ICON,Deposit:<PiggyBank aria-hidden="true"/>,"Refund approved":<Undo2 aria-hidden="true"/>}}
+   chipOf={p=>[...(p.isDeposit===true?["Deposit"]:catsOf(p).map(c=>c[0])),...(stateOf(p)==="Refund approved"?["Refund approved"]:[])]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
+   panel={p=>p.isDeposit===true?<DepositPanel key={str(p.paymentId)} d={p} name={nameOf(p)} refund={openDepositRefund(p,drf)} state={stateOf(p)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:<ReceiptPanel key={str(p.paymentId)} p={p} name={nameOf(p)} refund={rf.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED")} state={receiptState(p,rf)} open={open} setOpen={setOpen}
     done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <ReceiptCharts rows={rows}/>
   {toast.node}
@@ -73,10 +89,41 @@ function ReceiptCharts({rows}:{rows:R[]}){
   <Chart title={w("By category")} sub={w("What was paid for")}><HBars rows={cats} fmt={n=>f.money(n,catCur)} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>;
 }
 
-/** The drawn QR code of the receipt: the address of the document check with this receipt's number ("RC-" says it is a receipt, not an invoice). */
-function ReceiptQr({no}:{no:string}){
- const src=useMemo(()=>{try{const q=qrcode(0,"M");q.addData(window.location.origin+"/verify?doc=RC-"+encodeURIComponent(no));q.make();return q.createDataURL(4,8);}catch{return "";}},[no]);
- return src?<img src={src} width={84} height={84} alt={"QR RC-"+no}/>:null;
+/** The drawn QR code of the receipt: the address of the document check with this receipt's number ("RC-" says it is a receipt, "DEP-" a deposit, not an invoice). */
+function ReceiptQr({no,kind="RC"}:{no:string;kind?:"RC"|"DEP"}){
+ const src=useMemo(()=>{try{const q=qrcode(0,"M");q.addData(window.location.origin+"/verify?doc="+kind+"-"+encodeURIComponent(no));q.make();return q.createDataURL(4,8);}catch{return "";}},[no,kind]);
+ return src?<img src={src} width={84} height={84} alt={"QR "+kind+"-"+no}/>:null;
+}
+
+/** The chosen deposit: its receipt as drawn, what is used, given back and still held, then its steps. */
+function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
+ const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const pr=usePrint();const [err,setErr]=useState("");
+ const cur=str(d.currency).trim();const dec=decimalsFor(digits,cur);const no=str(d.receiptNumber);const id=str(d.depositId);
+ const folio=useGet<R>(d.accountId?"folios/"+str(d.accountId):null).data;
+ const jr=useGet<unknown>("ledger/journals",{kind:"DEPOSIT",sourceId:id});const entry=journalItems(jr.data).flatMap(j=>journalLines(j.lines));
+ const words=dec===null?"":frenchWords(Math.round(numv(d.amountMinor)/Math.pow(10,dec)));const left=numv(d.availableMinor);
+ const inWords=cur==="XAF"||cur==="XOF"?"francs CFA":currencyName(cur)||cur;
+ const common={w,money:f.money,digits,can:flow.can,done:()=>undefined};
+ return <>
+  <div className="rsheet cx-receipt">
+   <Brand title="REÇU DE CAUTION · DEPOSIT RECEIPT" no={no} at={f.day(d.issuedAt)+" "+f.time(d.issuedAt)}/>
+   <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(d.tenderCode)}{str(d.externalRef)?" · "+str(d.externalRef):""}</b></div>
+   <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(d.amountMinor,cur)}</b></div>
+   {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {inWords}</b>.</p>}
+   {entry.length>0&&<table className="cx-items acc"><thead><tr><th>Écriture SYSCOHADA</th><th className="n">Débit</th><th className="n">Crédit</th></tr></thead>
+    <tbody>{entry.map((l,k)=><tr key={k}><td>{l.accountCode}</td><td className="n">{l.debitMinor?f.bare(l.debitMinor,cur):""}</td><td className="n">{l.creditMinor?f.bare(l.creditMinor,cur):""}</td></tr>)}</tbody></table>}
+   <div className="cx-foot">{no&&<ReceiptQr no={no} kind="DEP"/>}<div><small>Scannez pour vérifier · Scan to verify</small><div className="sign">Cachet et signature</div></div></div>
+   {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
+  </div>
+  {numv(d.appliedMinor)>0&&<Line a={w("Used on bills")} b={f.money(d.appliedMinor,cur)}/>}
+  {numv(d.refundedMinor)>0&&<Line a={w("Refunded")} b={f.money(d.refundedMinor,cur)}/>}
+  {refund&&<Line a={w(state)} b={f.money(refund.amountMinor,cur)}/>}
+  <Line a={w("Left of the deposit")} b={f.money(left,cur)} t/>
+  <Actions items={[state==="Refund approved"&&!!refund&&payDepositRefundAct({...common,refund}),left>0&&depositToBillAct({...common,deposits:[d],bills:dueBills(folio)}),!refund&&left>0&&askDepositRefundAct({...common,deposit:d})]} open={open} setOpen={setOpen} onDone={done}/>
+  <Row><Btn label={w("Print deposit receipt")} icon={<Printer aria-hidden="true"/>} onClick={()=>{setErr("");void pr.print("print/deposits/"+id,w("Deposit receipt")).then(e=>{if(e)setErr(refusal(w,e));});}}/></Row>
+  {err&&<div role="alert" className="cx-note urg">{err}</div>}
+  {pr.node}
+ </>;
 }
 
 function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){

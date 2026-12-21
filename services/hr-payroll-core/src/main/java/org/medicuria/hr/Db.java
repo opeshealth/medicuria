@@ -72,9 +72,12 @@ public class Db {
    // One round trip: the role check and the transaction-local scope together (they were 6 separate queries per transaction).
    // authenticated actor for the database-level maker-checker triggers (V002); transaction-local like the scope
    java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS safe,current_user::text AS principal,"+
-    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.actor',?,true),set_config('medicuria.hr_conf',?,true)",actor.cell().toString(),actor.facility().toString(),actor.id().toString(),confidentialAllowed(actor)?"on":"off");
+    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.actor',?,true),set_config('medicuria.hr_conf','off',true)",actor.cell().toString(),actor.facility().toString(),actor.id().toString());
    Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
+   // Confidential files stay hidden until the scope above is set: the hospital's own setting is only readable inside it. Asked in the
+   // same statement as the scope, the setting was never found and "hide from HR" had no effect.
+   if(confidentialAllowed(actor))jdbc.queryForObject("SELECT set_config('medicuria.hr_conf','on',true)",String.class);
    return op.get();
   }));
  }

@@ -1123,6 +1123,30 @@
   }
  },
  {
+  "module": "M03",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/emergency/settings",
+  "writeApi": "POST /api/v1/triage/emergency/settings",
+  "screenId": "M03-S02",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "emergency.observation_review_minutes",
+  "type": "integer",
+  "table": "emergency_settings (V1169)",
+  "labelEn": "Next observation review after (minutes)",
+  "labelFr": "Prochaine revue d’observation après (minutes)",
+  "helpEn": "The time the observation form proposes until the next review of a patient in an emergency observation bed. The nurse or doctor can enter another time for the patient; past it the bed, the file and My work say the review is overdue.",
+  "helpFr": "Délai proposé avant la prochaine revue d’un patient en lit d’observation des urgences. L’infirmier ou le médecin peut saisir un autre délai ; une fois dépassé, le lit, le dossier et Mon travail signalent la revue en retard.",
+  "default": 60,
+  "basis": "The approved drawing (10-emergency.html, Observe and Observation review) proposes 60 minutes; a hospital chooses 5-1440.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "orderFlow.triageSecondCheck",
   "module": "M03",
   "labelEn": "Second clinician sets the triage priority",
@@ -2797,6 +2821,144 @@
   }
  },
  {
+  "key": "m10.doctorReport.receiver",
+  "module": "M10",
+  "labelEn": "Who receives what a nurse reports to the doctor",
+  "labelFr": "Qui reçoit ce qu’une infirmière signale au médecin",
+  "type": "enum",
+  "values": [
+   "ON_DUTY",
+   "PRESCRIBER_FOR_MEDICINES"
+  ],
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "receiver",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "receiver",
+      "labelEn": "Who receives it",
+      "labelFr": "Destinataire",
+      "type": "select",
+      "required": true,
+      "options": [
+       "ON_DUTY",
+       "PRESCRIBER_FOR_MEDICINES"
+      ]
+     },
+     {
+      "name": "doseNotGiven",
+      "labelEn": "Doses told to the doctor",
+      "labelFr": "Doses signalées au médecin",
+      "type": "select",
+      "required": true,
+      "options": [
+       "ALL",
+       "HELD_ONLY",
+       "OFF"
+      ]
+     },
+     {
+      "name": "lateLimit",
+      "labelEn": "Late limit (hours)",
+      "labelFr": "Limite de retard (heures)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "ON_DUTY",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 3-nurse.html: the doctor on duty is called. ON_DUTY uses the role in m37.doctorOnDutyRole. PRESCRIBER_FOR_MEDICINES sends a dose not given, a side effect and a medicine order that cannot be done to the prescriber instead, who may be off duty; death, ward worries and vital signs always go to the doctor on duty.",
+  "table": "nurse_doctor_report_settings (V1166)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+ },
+ {
+  "key": "m10.doctorReport.doseNotGiven",
+  "module": "M10",
+  "labelEn": "Doses not given that are told to the doctor",
+  "labelFr": "Doses non administrées signalées au médecin",
+  "type": "enum",
+  "values": [
+   "ALL",
+   "HELD_ONLY",
+   "OFF"
+  ],
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "doseNotGiven"
+  },
+  "default": "ALL",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 3-nurse.html: Not given, doctor told. HELD_ONLY tells the doctor only when the nurse holds the dose; OFF tells nobody (the dose record is kept in every case).",
+  "table": "nurse_doctor_report_settings (V1166)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+ },
+ {
+  "key": "m10.doctorReport.lateLimit",
+  "module": "M10",
+  "labelEn": "Hours after which an old dose event is no longer sent to the doctor",
+  "labelFr": "Heures après lesquelles une ancienne dose n’est plus signalée au médecin",
+  "type": "integer",
+  "min": 1,
+  "max": 168,
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "lateLimit"
+  },
+  "default": 24,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "One day: after an upgrade or a long outage, yesterday's missed doses must not arrive as if they were new. The server accepts 1 to 168 hours.",
+  "table": "nurse_doctor_report_settings (V1166)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+ },
+ {
   "key": "m10.tasks.reminderLeadMinutes",
   "module": "M10",
   "labelEn": "Minutes before a task is due that its assignee is reminded",
@@ -3424,7 +3586,8 @@
        "CORRECTION"
       ]
      }
-    ]
+    ],
+    "versionFrom": "version"
    }
   }
  },
@@ -3480,7 +3643,134 @@
        "CORRECTION"
       ]
      }
-    ]
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.analyserSecondPerson",
+  "module": "M11",
+  "labelEn": "Second person validates an accepted analyser result",
+  "labelFr": "Une seconde personne valide un résultat d’automate accepté",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn (6-laboratory.html, Accept the analyser result: it then waits for validation by another person). Default ON. While on, an analyser result is verified only after somebody else accepted it; the laboratory service and the database (V1167) read the same lab_settings_versions row. Off: one qualified person may accept and verify in one step; the verification row records that the acceptance was waived. The person who accepted never verifies, whatever the setting.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "The laboratory settings form sets the STAT target and the laboratory switches together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et les choix du laboratoire, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "analyserSecondPerson",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "analyserSecondPerson",
+      "labelEn": "A second person validates each accepted analyser result (tick = on)",
+      "labelFr": "Une seconde personne valide chaque résultat d’automate accepté (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.criticalPhoneAcknowledgement",
+  "module": "M11",
+  "labelEn": "Laboratory may record a critical result read back by telephone",
+  "labelFr": "Le laboratoire peut enregistrer un résultat critique relu au téléphone",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawn (6-laboratory.html, Tell the doctor: critical result: the clinician read the result back correctly, Record acknowledgement). Default ON. The record names the clinician told and the laboratory recorder, two different people, and rests on a recorded call that reached the clinician; before the escalation only the requesting doctor counts (service and V1167 database guard). Off: only the doctor's own session, or a holder of the escalated alert, may acknowledge.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "The laboratory settings form sets the STAT target and the laboratory switches together, with a reason.",
+  "helpFr": "Le formulaire des paramètres du laboratoire règle ensemble le délai STAT et les choix du laboratoire, avec un motif.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "phoneAcknowledgement",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "phoneAcknowledgement",
+      "labelEn": "The laboratory may record a critical result read back by telephone (tick = on)",
+      "labelFr": "Le laboratoire peut enregistrer un résultat critique relu au téléphone (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
    }
   }
  },
@@ -3827,6 +4117,26 @@
   }
  },
  {
+  "key": "m12.workflow.scanAfterArrival",
+  "labelEn": "The scanning queue lists a patient only after check-in",
+  "labelFr": "La file d'examen n'affiche un patient qu'après son arrivée enregistrée",
+  "default": true,
+  "basis": "Approved drawing 8-imaging.html, Scanning queue: \"Arrived, identity checked and safety cleared\". Off, booked and walk-in examinations are listed before the check-in.",
+  "module": "M12",
+  "type": "boolean",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/settings",
+  "writeApi": "POST /api/v1/imaging/settings",
+  "screenId": "M12-S05",
+  "permission": "imaging:settings-admin",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "read": "/api/imaging/proxy/settings"
+  }
+ },
+ {
   "key": "m12.pacs.viewerUrl",
   "module": "M12",
   "labelEn": "Viewer address",
@@ -4120,6 +4430,31 @@
   "clinical": true,
   "allowed": "1 to 64 codes, each up to 40 characters A-Z 0-9 _ . - (config key PARTIAL_REASONS, body {\"codes\":[...]})",
   "basis": "Defaults are the four give-less reasons on the drawn pharmacy screen (5-pharmacy.html). Maker-checker governed configuration kind DISPENSING (V562); until a version is approved the defaults apply.",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m13.dispensing.secondCheckScope",
+  "module": "M13",
+  "labelEn": "Medicines that need a second person before release",
+  "labelFr": "Médicaments qui exigent une seconde personne avant la libération",
+  "type": "LIST",
+  "default": [
+   "CONTROLLED"
+  ],
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": true,
+  "allowed": "exactly one code: CONTROLLED or ALL (config key SECOND_CHECK_SCOPE, body {\"codes\":[\"CONTROLLED\"]}). A controlled medicine always needs two people; there is no value that removes it.",
+  "basis": "Default follows the drawn pharmacy screen (5-pharmacy.html): a controlled medicine waits for a second, different person, the others go straight to the hand-over. Stamped on each dispense when the stock is reserved, so a change applies to later dispenses; the database refuses the preparer as the second person (V564).",
   "table": "medicuria_pharmacy.governed_config_versions",
   "web": {
    "read": ""
@@ -5634,6 +5969,60 @@
   }
  },
  {
+  "key": "cashier_collects_posted_charges",
+  "module": "M19",
+  "labelEn": "The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no)",
+  "labelFr": "La caisse encaisse les actes comptabilisés aussitôt, sans attendre que la facturation émette la facture (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 (Cashier desk): the balance of an account is every posted charge, shown as soon as it is posted. The two-person rule stays in both cases: whoever drafted the invoice or posted the charge cannot issue it.",
+  "helpEn": "1: a posted charge or a draft is on the cashier desk at once; the invoice is issued when the cashier takes the money. 0: only an invoice that a second person issued is listed; the consultation fee of an arrival is still listed.",
+  "helpFr": "1 : un acte comptabilisé ou un brouillon est aussitôt à la caisse ; la facture est émise quand le caissier encaisse. 0 : seule une facture émise par une seconde personne est listée ; les frais de consultation d'une arrivée restent listés.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=cashier_collects_posted_charges.value"
+  }
+ },
+ {
+  "key": "insurance_checked_clears_queue",
+  "module": "M19",
+  "labelEn": "A patient whose insurance card reception checked joins the queue without paying first (1 = yes, 0 = no)",
+  "labelFr": "Un patient dont l'accueil a vérifié la carte d'assurance rejoint la file sans payer d'abord (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 4 (reception, Visit and payment): \"Insurance card checked\" sends the patient straight to the waiting queue. It applies only while the clearance policy accepts insurance; the fee stays owed for the insurer's share.",
+  "helpEn": "1: the patient goes to the queue; the fee stays on the cashier desk, marked as insurance checked. 0: the patient waits until the fee is paid or an insurer's share is recorded.",
+  "helpFr": "1 : le patient va dans la file ; les frais restent à la caisse, avec la mention assurance vérifiée. 0 : le patient attend que les frais soient payés ou qu'une part d'assureur soit enregistrée.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=insurance_checked_clears_queue.value"
+  }
+ },
+ {
   "key": "consultation_fee_charge_point",
   "module": "M19",
   "labelEn": "Where the consultation fee is charged: at triage arrival or when reception confirms identity",
@@ -7090,6 +7479,56 @@
   "clinical": false,
   "web": {
    "read": "/api/operations/proxy/M22/stores/reports/reorder"
+  }
+ },
+ {
+  "key": "medicine_request_units",
+  "module": "M22",
+  "labelEn": "Departments that may request medicines from the stores",
+  "labelFr": "Services pouvant demander des médicaments au magasin",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "PHARMACY",
+    "en": "Pharmacy",
+    "fr": "Pharmacie"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "5-pharmacy.html, Procurement, draws \"Request from stores\" for the pharmacy only; the general stock office keeps refusing medicines as stock items. Read by MedicineRequestService and by the V1289 trigger, so PostgreSQL refuses a request from any other unit.",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=medicine_request_units.value",
+   "write": {
+    "path": "/api/operations/proxy/M22/facility-settings/medicine_request_units",
+    "command": true,
+    "versionFrom": "settings.key=medicine_request_units.version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Request units (one per line: code|English|French)",
+      "labelFr": "Services demandeurs (un par ligne : code|anglais|français)",
+      "type": "codes",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
   }
  },
  {

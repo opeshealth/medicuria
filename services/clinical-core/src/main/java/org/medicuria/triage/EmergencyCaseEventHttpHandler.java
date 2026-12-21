@@ -22,7 +22,8 @@ import org.medicuria.security.TrustedAccessContext;
  * verified bearer; an event or case of a patient the reader has no evidence for is left out (counted in casesNotShown / eventsNotShown).
  *   GET  /api/v1/triage/emergency/board                    the department today: cases, arrivals by mode, outcomes by sex, beds, deaths (triage:read)
  *   GET  /api/v1/triage/emergency/cases/{caseId}/events    the per-casualty history (triage:read)
- *   POST /api/v1/triage/emergency/cases/{caseId}/events    {commandId,patientId,kind,code,note} (triage:assess); the case must be open for the patient
+ *   POST /api/v1/triage/emergency/cases/{caseId}/events    {commandId,patientId,kind,code,note,party,sealNumber,dueMinutes} (triage:assess); the case must be open
+ *                                                          for the patient, or already have emergency steps recorded (handed over to the doctor)
  *   GET  /api/v1/triage/emergency/settings                 observation beds, arrival modes, common concerns in force (triage:read)
  *   POST /api/v1/triage/emergency/settings                 {commandId,expectedVersion,observationBeds,arrivalModes,commonConcerns,reason}, lists one value per line (clinical:workflow_rules)
  * Writes answer 201 (200 for a replay of the same command).
@@ -37,7 +38,7 @@ public final class EmergencyCaseEventHttpHandler {
  /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
  @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
 
- public static final String READ="triage:read",WRITE="triage:assess";
+ public static final String READ="triage:read",WRITE="triage:assess",CONFIRM="triage:confirm_outcome";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/emergency/(?:board|(settings)(/proposals(?:/("+U+")/decision)?)?|cases/("+U+")/events)$");
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
@@ -64,6 +65,7 @@ public final class EmergencyCaseEventHttpHandler {
   return switch(code){
    case "permission_denied","forbidden"->403;case "not_found"->404;
    case "not_a_setting"->422;
+   case "own_handover"->403;case "wrong_outcome","not_confirmed","no_handover","already_sent","already_accepted"->409;
    case "own_proposal","own_outcome"->403;case "no_outcome","outcome_changed","already_confirmed"->409;case "second_person_required"->409;
    case "command_id_reused","case_closed","bed_in_use","stale_version","already_decided","conflict","serialization_conflict","lock_timeout"->409;
    case "constraint_violation"->422;
@@ -76,16 +78,22 @@ public final class EmergencyCaseEventHttpHandler {
   String s=administrative.strip().toUpperCase(Locale.ROOT);
   return s.equals("MALE")||s.equals("M")?"MALE":s.equals("FEMALE")||s.equals("F")?"FEMALE":null;
  }
+ private static String text(Object v){return v==null?null:v.toString();}
  static Map<String,Object> view(EmergencyCaseEvents.Event e){
   var m=new LinkedHashMap<String,Object>();
   m.put("eventId",e.eventId().toString());m.put("caseId",e.caseId().toString());m.put("patientId",e.patientId().toString());m.put("kind",e.kind());
   m.put("code",e.code());m.put("note",e.note());m.put("recordedBy",e.recordedBy().toString());m.put("recordedAt",e.recordedAt().toString());
+  m.put("party",e.party());m.put("sealNumber",e.sealNumber());m.put("dueAt",text(e.dueAt()));
   return m;
  }
  static Map<String,Object> view(EmergencyCaseEvents.CaseState s){
   var m=new LinkedHashMap<String,Object>();
   m.put("caseId",s.caseId().toString());m.put("patientId",s.patientId().toString());m.put("arrivalMode",s.arrivalMode());m.put("stage",s.stage());
   m.put("observationBed",s.observationBed());m.put("outcome",s.outcome());m.put("outcomeAt",s.outcomeAt()==null?null:s.outcomeAt().toString());m.put("lastAt",s.lastAt().toString());
+  m.put("outcomeBy",text(s.outcomeBy()));m.put("outcomeConfirmedAt",text(s.outcomeConfirmedAt()));m.put("outcomeConfirmedBy",text(s.outcomeConfirmedBy()));
+  m.put("secondOpinion",s.secondOpinion());m.put("secondOpinionAt",text(s.secondOpinionAt()));m.put("secondOpinionBy",text(s.secondOpinionBy()));
+  m.put("reviewDueAt",text(s.reviewDueAt()));m.put("handoverTo",s.handoverTo());m.put("handoverSentAt",text(s.handoverSentAt()));m.put("handoverSentBy",text(s.handoverSentBy()));
+  m.put("handoverAcceptedAt",text(s.handoverAcceptedAt()));m.put("mortuarySentAt",text(s.mortuarySentAt()));
   return m;
  }
  static Map<String,Object> view(EmergencySettings.Values v){
@@ -93,12 +101,13 @@ public final class EmergencyCaseEventHttpHandler {
   m.put("version",v.version());m.put("observationBeds",v.observationBeds());m.put("arrivalModes",v.arrivalModes());m.put("commonConcerns",v.commonConcerns());
   m.put("changedBy",v.changedBy()==null?null:v.changedBy().toString());m.put("changedAt",v.changedAt()==null?null:v.changedAt().toString());
   m.put("preAlertMaxMinutes",v.preAlertMaxMinutes());m.put("twoPerson",v.twoPerson());m.put("approvedBy",v.approvedBy()==null?null:v.approvedBy().toString());
+  m.put("observationReviewMinutes",v.observationReviewMinutes());
   return m;
  }
  static Map<String,Object> view(EmergencySettings.Proposal p){
   var m=new LinkedHashMap<String,Object>();
   m.put("proposalId",p.proposalId().toString());m.put("expectedVersion",p.expectedVersion());m.put("observationBeds",p.observationBeds());m.put("arrivalModes",p.arrivalModes());
-  m.put("commonConcerns",p.commonConcerns());m.put("preAlertMaxMinutes",p.preAlertMaxMinutes());m.put("twoPerson",p.twoPerson());m.put("reason",p.reason());
+  m.put("commonConcerns",p.commonConcerns());m.put("preAlertMaxMinutes",p.preAlertMaxMinutes());m.put("twoPerson",p.twoPerson());m.put("observationReviewMinutes",p.observationReviewMinutes());m.put("reason",p.reason());
   m.put("proposedBy",p.proposedBy().toString());m.put("proposedAt",p.proposedAt().toString());m.put("decision",p.decision());
   m.put("decidedBy",p.decidedBy()==null?null:p.decidedBy().toString());m.put("decidedAt",p.decidedAt()==null?null:p.decidedAt().toString());
   return m;
@@ -118,6 +127,8 @@ public final class EmergencyCaseEventHttpHandler {
  private static void refuse(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static String opt(Map<String,Object> b,String k){Object v=b.get(k);if(v==null)return null;if(!(v instanceof String s))throw new IllegalArgumentException(k);return s;}
+
+ private static Integer whole(Map<String,Object> b,String k){Object v=b.get(k);if(v==null)return null;if(!(v instanceof Number n)||n.doubleValue()!=n.intValue())throw new IllegalArgumentException(k);return n.intValue();}
 
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
@@ -160,13 +171,13 @@ public final class EmergencyCaseEventHttpHandler {
      }
      if(!write){need(a,READ);send(x,200,Map.of("settings",view(st.read())),rid);return;}
      need(a,EmergencySettings.CHANGE);
-     var keys=new HashSet<>(b.keySet());keys.remove("preAlertMaxMinutes");keys.remove("twoPerson");
+     var keys=new HashSet<>(b.keySet());keys.remove("preAlertMaxMinutes");keys.remove("twoPerson");keys.remove("observationReviewMinutes");
      if(!keys.equals(Set.of("commandId","expectedVersion","observationBeds","arrivalModes","commonConcerns","reason")))throw new IllegalArgumentException("fields");
      if(!(b.get("expectedVersion") instanceof Number n)||n.longValue()<0||n.doubleValue()!=n.longValue())throw new IllegalArgumentException("expectedVersion");
      Integer max=null;Boolean two=null;
      if(b.containsKey("preAlertMaxMinutes")){if(!(b.get("preAlertMaxMinutes") instanceof Number q)||q.doubleValue()!=q.intValue())throw new IllegalArgumentException("preAlertMaxMinutes");max=q.intValue();}
      if(b.containsKey("twoPerson")){if(!(b.get("twoPerson") instanceof Boolean t2))throw new IllegalArgumentException("twoPerson");two=t2;}
-     var o=st.change(a,uuid(b.get("commandId")),n.longValue(),strings(b.get("observationBeds")),strings(b.get("arrivalModes")),strings(b.get("commonConcerns")),max,two,opt(b,"reason"),now);
+     var o=st.change(a,uuid(b.get("commandId")),n.longValue(),strings(b.get("observationBeds")),strings(b.get("arrivalModes")),strings(b.get("commonConcerns")),max,two,whole(b,"observationReviewMinutes"),opt(b,"reason"),now);
      send(x,o.applied()!=null?200:202,outcome(o),rid);return;
     }
     if(!write){
@@ -194,14 +205,17 @@ public final class EmergencyCaseEventHttpHandler {
      for(var e:db.history(UUID.fromString(caseText))){if(visible.test(e.patientId()))rows.add(view(e));else hidden++;}
      send(x,200,Map.of("events",rows,"eventsNotShown",hidden),rid);return;
     }
-    need(a,WRITE);
-    if(!b.keySet().containsAll(Set.of("commandId","patientId","kind"))||!Set.of("commandId","patientId","kind","code","note").containsAll(b.keySet()))throw new IllegalArgumentException("fields");
+    // Confirming an outcome may also be done by a person who holds only that right (the medical director); every other record needs WRITE.
+    if(!("OUTCOME_CONFIRMED".equals(b.get("kind"))&&a.capabilities().contains(CONFIRM)))need(a,WRITE);
+    if(!b.keySet().containsAll(Set.of("commandId","patientId","kind"))||!Set.of("commandId","patientId","kind","code","note","party","sealNumber","dueMinutes").containsAll(b.keySet()))throw new IllegalArgumentException("fields");
     UUID caseId=UUID.fromString(caseText);UUID patient=uuid(b.get("patientId"));
     if(!covered(a,patient,now))throw new ConsultationJdbc.Refused("not_found");
     var open=openCases.of(a.tenantId(),a.facilityId(),patient);
-    if(open==null||!open.contains(caseId))throw new ConsultationJdbc.Refused("not_found");
+    // A handed-over case is no open triage work any more, but its treatment, outcome and hand-off are still recorded on it.
+    if((open==null||!open.contains(caseId))&&!db.known(caseId,patient))throw new ConsultationJdbc.Refused("not_found");
     Object kind=b.get("kind");if(!(kind instanceof String k))throw new IllegalArgumentException("kind");
-    var r=db.record(a,uuid(b.get("commandId")),caseId,patient,k,opt(b,"code"),opt(b,"note"),now);
+    var r=db.record(a,uuid(b.get("commandId")),caseId,patient,k,opt(b,"code"),opt(b,"note"),
+     new EmergencyCaseEvents.Extra(opt(b,"party"),opt(b,"sealNumber"),whole(b,"dueMinutes")),now);
     send(x,r.replayed()?200:201,Map.of("event",view(r.event())),rid);
    }catch(ConsultationJdbc.Refused e){refuse(x,status(e.code()),e.code(),rid);}
    catch(IllegalArgumentException|NullPointerException e){refuse(x,400,"invalid_request",rid);}

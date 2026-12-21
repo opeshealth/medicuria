@@ -36,7 +36,7 @@
 .tab.tab[aria-selected="true"]:hover{background:var(--navy-hover-drawn)}
 .tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .tabIcon{flex:0 0 auto;width:14px;height:14px;color:var(--navy)}
-.tab[aria-selected="true"] .tabIcon{color:var(--surface)}
+.tab:is([aria-selected="true"],[aria-current="page"]) .tabIcon{color:var(--surface)}
 /* 17 Dec (drawing mc-ui): filters are 32px pills, unselected white with navy text and icon, the selected one solid navy; screens are underlined tabs. */
 /* 19 Dec measured: chips keep 32px (HANDOVER 3.4) with the drawing's .tab shape: radius 6, 0 16px, 14px medium, 8px apart. */
 .chips{gap:8px}

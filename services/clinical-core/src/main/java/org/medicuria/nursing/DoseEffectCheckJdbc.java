@@ -4,6 +4,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.doseadministration.api.DoseEffectChecks;
+import org.medicuria.doseadministration.api.DoseReportReads;
 import org.medicuria.nursing.NursingDb.Refused;
 import org.medicuria.security.TrustedAccessContext;
 
@@ -11,6 +12,7 @@ import org.medicuria.security.TrustedAccessContext;
  * V601: the effect check after a dose (drawn medication round "Effect after 30 minutes"). Append-only and linked to an
  * ADMINISTERED dose record of the same patient (database trigger + FK). Idempotent by command id; the check, its
  * hash-chained audit row and the outbox event (nursing_effect.checked, PHI-free) are written in one transaction.
+ * A side effect is also reported to the doctor in the same transaction (V1165, NurseDoctorReportJdbc).
  * The check is accepted whenever the nurse records it (a late check is still a true record of what was seen); its own
  * time is the server clock, never the client's.
  */
@@ -44,6 +46,11 @@ public final class DoseEffectCheckJdbc {
    DoseEffectChecks.insert(c,a.tenantId(),a.facilityId(),id,command,doseId,patient,effect,n,a.actorId(),now,authRef);
    NursingDb.outbox(c,a,"medication_effect_check",id,1,"nursing_effect.checked",command,authRef,
     "\"doseId\":"+NursingJson.quote(doseId.toString())+",\"effectCode\":"+NursingJson.quote(effect));
+   if("SIDE_EFFECT".equals(effect)){
+    // drawn hand-off "Side effect after a dose": the doctor is told which medicine and what the nurse wrote
+    var given=DoseReportReads.find(c,a.tenantId(),a.facilityId(),doseId).orElseThrow(()->new Refused("not_found"));
+    NurseDoctorReportJdbc.raise(c,a,authRef,command,new NurseDoctorReportJdbc.New("SIDE_EFFECT",patient,null,doseId,given.orderId(),null,null,NurseDoctorReportJdbc.subject(given.medication()),n,a.actorId(),now),now);
+   }
    return new Result(id,false);
   });
  }

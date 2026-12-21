@@ -61,12 +61,25 @@ public class ReceptionArrivalCharges {
  interface Opener{Connection open()throws SQLException;}
  /** Charges the arrivals identified after the cursor (charge point RECEPTION only); returns how many were new. */
  int read(ChargeCaptureWorker.Settings s,Opener source)throws SQLException{return scan(s,source,CURSOR,a->store(s.cell(),s.facility(),a));}
- /** Marks the arrivals identified after the cursor as emergency or not, for the cashier's unpaid list, whatever the charge point; returns how many were new. */
+ /** Marks the arrivals identified after the cursor (emergency or not, insurance card checked or not), whatever the charge point; returns how many were new. */
  int marks(ChargeCaptureWorker.Settings s,Opener source)throws SQLException{return scan(s,source,MARKS,a->mark(s.cell(),s.facility(),a));}
- /** Stores the mark of one arrival, once. It charges nothing and changes no debt. */
+ /**
+  * Stores the mark of one arrival, once. It charges nothing and changes no debt. "Insurance card checked" also lets the patient into the queue
+  * ({@link PaymentClearance#visit}), so that mark writes its audit row, with who checked the card, in the same transaction.
+  */
  boolean mark(UUID cell,UUID facility,Arrival a){
-  return core.scoped(ChargeCaptureService.principal(cell,facility),()->core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_arrivals(cell_id,facility_id,arrival_ref,patient_ref,emergency,identified_at) "+
-   "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,a.arrivalRef(),a.patientRef(),"EMERGENCY_PAY_LATER".equals(a.intent()),Timestamp.from(a.identifiedAt())))==1;
+  OperationWorkflow.Actor actor=ChargeCaptureService.principal(cell,facility);boolean insured="INSURANCE_CHECKED".equals(a.intent());
+  return core.scoped(actor,()->{
+   boolean stored=core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_arrivals(cell_id,facility_id,arrival_ref,patient_ref,emergency,insurance_checked,identified_at) "+
+    "VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,a.arrivalRef(),a.patientRef(),"EMERGENCY_PAY_LATER".equals(a.intent()),insured,Timestamp.from(a.identifiedAt()))==1;
+   if(stored&&insured){
+    Map<String,Object> detail=new LinkedHashMap<>();detail.put("arrivalRef",a.arrivalRef().toString());
+    if(a.decidedBy()!=null)detail.put("decidedBy",a.decidedBy().toString());
+    core.event(new Cmd(actor,UUID.nameUUIDFromBytes(("m19-arrival-insurance|"+a.arrivalRef()).getBytes(java.nio.charset.StandardCharsets.UTF_8))),
+     "ARRIVAL_PAYMENT",a.arrivalRef(),"INSURANCE_CHECK_NOTED",null,"INSURANCE_CHECKED",null,detail);
+   }
+   return stored;
+  });
  }
  /** Reads arrivals identified after the cursor (less the governed overlap) through {@code source} and hands each to {@code keep}; returns how many were new. */
  private int scan(ChargeCaptureWorker.Settings s,Opener source,String cursor,java.util.function.Predicate<Arrival> keep)throws SQLException{

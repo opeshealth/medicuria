@@ -31,6 +31,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {DrawnHead,kit} from "./NurseKit";
+import {NurseTellDoctor} from "./NurseTellDoctor";
 import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -43,7 +44,7 @@ export const VITALS_RECORD_TEXT={
   temp:"Temperature (°C)",sys:"BP top (mmHg)",dia:"BP bottom (mmHg)",hr:"Pulse (per minute)",rr:"Breathing (per minute)",o2:"SpO₂ (%)",pain:"Pain (0 to 10)",
   weight:"Weight (kg)",comment:"Comment",oxygen:"SpO₂ taken on",air:"Room air",onOxygen:"Oxygen",avpu:"Consciousness",choose:"Choose",
   avpuOpts:[["A","Alert"],["C","New confusion"],["V","Responds to voice"],["P","Responds to pain"],["U","Unresponsive"]],
-  cancel:"Cancel",save:"Save readings",saving:"Saving…",outside:"Outside normal range: {l}",
+  cancel:"Cancel",toList:"Back to the list",save:"Save readings",saving:"Saving…",outside:"Outside normal range: {l}",
   news:"NEWS2 {n}",newsWard:"NEWS2 {n}: keep observing",
   eVital:"Enter {l}",eWrong:"{l} looks wrong. Check and retype.",eBp:"BP bottom must be lower than BP top",ePain:"Pain is 0 to 10",eWeight:"Weight looks wrong. Check and retype.",
   eOxygen:"Say whether SpO₂ was taken on room air or oxygen",eAvpu:"Choose the level of consciousness",
@@ -56,7 +57,7 @@ export const VITALS_RECORD_TEXT={
   temp:"Température (°C)",sys:"TA systolique (mmHg)",dia:"TA diastolique (mmHg)",hr:"Pouls (par minute)",rr:"Respiration (par minute)",o2:"SpO₂ (%)",pain:"Douleur (0 à 10)",
   weight:"Poids (kg)",comment:"Commentaire",oxygen:"SpO₂ prise sous",air:"Air ambiant",onOxygen:"Oxygène",avpu:"Conscience",choose:"Choisir",
   avpuOpts:[["A","Éveillé"],["C","Confusion nouvelle"],["V","Répond à la voix"],["P","Répond à la douleur"],["U","Ne répond pas"]],
-  cancel:"Annuler",save:"Enregistrer les mesures",saving:"Enregistrement…",outside:"Hors de la plage normale : {l}",
+  cancel:"Annuler",toList:"Retour à la liste",save:"Enregistrer les mesures",saving:"Enregistrement…",outside:"Hors de la plage normale : {l}",
   news:"NEWS2 {n}",newsWard:"NEWS2 {n} : poursuivre la surveillance",
   eVital:"Saisissez {l}",eWrong:"{l} semble faux. Vérifiez et ressaisissez.",eBp:"La diastolique doit être inférieure à la systolique",ePain:"La douleur va de 0 à 10",eWeight:"Le poids semble faux. Vérifiez et ressaisissez.",
   eOxygen:"Indiquez si la SpO₂ a été prise à l’air ambiant ou sous oxygène",eAvpu:"Choisissez le niveau de conscience",
@@ -86,6 +87,8 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  const who=usePatientIdentities(UUID.test(patientId)?[patientId.toLowerCase()]:[])[patientId.toLowerCase()];
  const allergy=usePatientAllergyStatus(patientId,L);
  const [f,setF]=useState<Form>(BLANK),[bad,setBad]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false);
+ // Saved readings outside the range for which the hospital's limits raised no alert: the nurse tells the doctor from here (V1165).
+ const [flagged,setFlagged]=useState<{note:string;line:string}|null>(null);
  const batch=useRef<{key:string;commands:ReturnType<typeof vitalsCommands>;next:number;revision:number|null}|null>(null);
  const mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
@@ -137,12 +140,16 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    // The observation service's own alert register: any alert raised for these readings means the doctor is to be told.
    const scored=[...new Set(b.commands.filter(x=>x.operation.startsWith("observation.capture")).map(x=>x.observationId))];
    const alerts=await Promise.all(scored.map(id=>fetch("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}})
-    .then(async r=>r.status===200?((await r.json()) as {items?:unknown[]}).items?.length??0:0).catch(()=>0)));
-   const raised=alerts.some(n=>n>0)||news?.response==="urgent"||news?.response==="emergency"||outside.length>0;
+    .then(async r=>r.status===200?((await r.json()) as {items?:{kind?:string}[]}).items??[]:[]).catch(()=>[] as {kind?:string}[])));
+   const worrying=news?.response==="urgent"||news?.response==="emergency"||outside.length>0;
+   const raised=alerts.some(a=>a.length>0)||worrying;
    batch.current=null;
    flash=raised?t.flagged:t.saved;
    const word=(label:string)=>label.replace(/ \(.*/,"").toLowerCase();
-   onClose(flash,[clean(f.t)+" °C",clean(f.sys)+"/"+clean(f.dia),word(t.hr)+" "+clean(f.hr),word(t.rr)+" "+clean(f.rr),"SpO₂ "+clean(f.o2)+"%"].join(" · "));
+   const line=[clean(f.t)+" °C",clean(f.sys)+"/"+clean(f.dia),word(t.hr)+" "+clean(f.hr),word(t.rr)+" "+clean(f.rr),"SpO₂ "+clean(f.o2)+"%"].join(" · ");
+   // A critical alert stands in the list with its own Tell doctor. Without one the list has no row to press, so the button is offered here.
+   if(worrying&&!alerts.some(a=>a.some(x=>x?.kind==="CRITICAL"))){setFlagged({line,note:[outside.length?outside.join(", "):line,news?t.news.replace("{n}",String(news.total)):""].filter(Boolean).join(" · ")});window.scrollTo(0,0);return;}
+   onClose(flash,line);
   }catch{setToast(t.lost);}
   finally{if(mounted.current)setBusy(false);}
  }
@@ -161,7 +168,13 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    {demo?<div className={s.g}>{demo}</div>:null}
    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>:null}
   </section>
-  <form className={s.card} noValidate onSubmit={e=>{e.preventDefault();void save();}} data-nurse-vitals-card="">
+  {flagged?<section className={s.card} data-nurse-vitals-flagged="">
+   <div className={s.pill+" "+s.warn} data-tone="urg" role="alert"><TriangleAlert aria-hidden="true"/>{t.flagged} {flagged.note}</div>
+   <div className={s.end}>
+    <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose(flash,flagged.line)}><ArrowLeft aria-hidden="true"/>{t.toList}</button>
+    <NurseTellDoctor patientId={patientId} direct={{note:flagged.note,encounterId}}/>
+   </div>
+  </section>:<form className={s.card} noValidate onSubmit={e=>{e.preventDefault();void save();}} data-nurse-vitals-card="">
    <div className={s.row}>
     {VITALS.map(v=>fld(v.id,t[v.label],v.icon,{inputMode:"decimal"}))}
     {fld("pain",t.pain,Smile,{inputMode:"numeric"})}
@@ -182,7 +195,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
     <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>
     <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} data-nurse-vitals-save=""><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>
    </div>
-  </form>
+  </form>}
   <p className={s.toast} role="status" aria-live="polite" data-nurse-vitals-toast="">{toast}</p>
  </Dw3Page>;
 }

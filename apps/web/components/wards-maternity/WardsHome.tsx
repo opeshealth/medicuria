@@ -3,7 +3,8 @@
  * "My work" of the five ward roles of 14-wards-maternity.html (Ward nurse, Ward manager, Ward doctor, Midwife, Admissions clerk), drawn as the
  * drawing does: welcome block with three big buttons, four count tiles, the role's main list, then "Beds used by ward" and "Needs attention".
  * Beds, patients and overdue rounds are read from the bed board (occupancy and board reads); discharges to authorise from M04 adt/outcomes and
- * vital-sign alerts from M06 observation alerts. Women in labour (midwife) come from the maternity service. Requests waiting for a bed have no service that lists them yet: their tiles keep the drawn place and show "—" with one honest line. Nothing is made up.
+ * vital-sign alerts from M06 observation alerts. Women in labour (midwife) come from the maternity service. Requests
+ * waiting for a bed come from M04 adt/admission-requests (V1163): approval first (Open), then Give a bed. A list that cannot be read says so.
  */
 import {Baby,Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {facilityDay} from "../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {maternity,type Labour} from "../../lib/maternity/client";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Card,Empty,Kpis,Pill,Table,glassClass} from "../drawn-work/DrawnWork";
@@ -28,6 +30,8 @@ const roleWord:Record<WardRole,[string,string]>={nurse:["Ward nurse","Infirmier 
 
 type WardRow={wardId:string;ward:string;name?:string;occupied:number;free:number;bedsInService:number};
 type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;encounterId:string|null;assignedAt:string|null;nextRoundDueAt?:string|null;lastNews2?:number|null};
+/** One admission waiting for approval or for a bed (GET adt/admission-requests). */
+type BedRequest={encounterId:string;patientId:string;state:"AWAITING_APPROVAL"|"WAITING_FOR_BED";wardAsked:string|null;reason:string|null;ownRequest:boolean};
 type Phase="loading"|"ready"|"denied"|"unavailable";
 
 export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
@@ -65,6 +69,14 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   })();
   return()=>{live=false;};
  },[]);
+ /* Admissions asked for and not yet in a bed. "off": not readable for this role or not answered; never shown as nobody waiting. */
+ const [requests,setRequests]=useState<BedRequest[]|"off"|null>(null);
+ useEffect(()=>{
+  let live=true;
+  void bff<{items:BedRequest[]}>("beds","GET","admission-requests").then(r=>{if(live)setRequests(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});
+  return()=>{live=false;};
+ },[]);
+ const requestWho=usePatientIdentities(role==="clerk"&&Array.isArray(requests)?requests.map(x=>x.patientId):[]);
  /* Midwife: the women in labour, from the maternity service (V524/V900). A refusal or failure keeps the drawn place with one honest line. */
  const [labours,setLabours]=useState<Labour[]|"off"|null>(null);
  useEffect(()=>{
@@ -84,7 +96,6 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=facilityDay(Date.now(),profile.timeZone).split("-").reverse().join("/");
  const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><WardShell glass={glassClass}>{c}</WardShell></div>;
- const reason=(what:string)=>pick(l,`${what} has no service that lists it yet, so nothing is shown here.`,`${what} n'a pas encore de service qui le liste : rien n'est affiché ici.`);
  if(phase==="loading")return frame(<StateMessage kind="loading" message={pick(l,"Loading the wards…","Chargement des services…")} lang={l}/>);
  if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"Your role cannot view the wards.","Votre rôle ne permet pas de consulter les services.")} lang={l}/>);
  if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={pick(l,"The wards could not be loaded. Nothing was changed.","Les services n'ont pas pu être chargés. Rien n'a été modifié.")} lang={l} onRetry={()=>{setPhase("loading");void load();}} retryLabel={pick(l,"Try again","Réessayer")}/>);
@@ -105,7 +116,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   <Kpis label={w("On the wards")} items={[
    {key:"on",icon:Users,label:w("On the wards"),value:occupied.length,href:screenPath("M04-S01")},
    {key:"free",icon:Bed,label:w("Free beds"),value:freeBeds,tone:"ok",href:screenPath("M04-S04")},
-   {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:"—",tone:"warn",href:screenPath("M04-S03")},
+   {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:Array.isArray(requests)?requests.length:"—",tone:"warn",href:screenPath("M04-S03")},
    m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:Array.isArray(labours)?labours.length:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:screenPath("M04-S07")}]}/>
   <Stack>
    {m?<Card id="wh-labour" title={w("In labour")}>
@@ -117,7 +128,16 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
        x.lastAlert?<Pill key="s" tone="waiting">{pick(l,"Out of range","Hors limites")}</Pill>:x.theatreCalledAt?<Pill key="s" tone="waiting">{w("Sent to theatre")}</Pill>:<Pill key="s" tone="info">{w("In labour")}</Pill>,
        <Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={WARD_ROUTES.maternity+"?view=labour"}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>]}))}/>}
     </Card>
-   :c?<Card id="wh-wait" title={w("Waiting for a bed")}><Table caption={w("Waiting for a bed")} cols={[w("Patient"),w("Ward asked"),w("Reason"),""]} rows={[]}/><Empty>{reason(pick(l,"The list of admission requests","La liste des demandes d'admission"))}</Empty></Card>
+   :c?<Card id="wh-wait" title={w("Waiting for a bed")}>
+     {requests===null?<StateMessage kind="loading" message={pick(l,"Loading…","Chargement…")} lang={l}/>:
+      requests==="off"?<NotConnected lang={l} why={pick(l,"The admission requests could not be read. This does not mean that nobody is waiting.","Les demandes d'admission n'ont pas pu être lues. Cela ne veut pas dire que personne n'attend.")}/>:
+      requests.length===0?<Empty>{w("Nobody is waiting.")}</Empty>:
+      <Table caption={w("Waiting for a bed")} cols={[w("Patient"),w("Ward asked"),w("Reason"),""]} rows={requests.map(x=>({key:x.encounterId,cells:[
+       <b key="p">{patientLabel(requestWho[x.patientId],l)}</b>,x.wardAsked??"—",
+       <span key="r">{x.reason??"—"}{x.state==="AWAITING_APPROVAL"&&<> <Pill tone="waiting">{x.ownRequest?pick(l,"Another person must approve","Une autre personne doit approuver"):pick(l,"To approve","À approuver")}</Pill></>}</span>,
+       <span key="a" className="cx-row"><PatientTaskLink screen="M04-S03" patient={x.patientId} encounter={x.encounterId} className="button-secondary b"><Play aria-hidden="true"/><span>{w("Open")}</span></PatientTaskLink>
+        {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/>}
+    </Card>
    :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?<Empty>{w("Nobody here.")}</Empty>:<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}</Card>}
    <Grid2>
     <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>

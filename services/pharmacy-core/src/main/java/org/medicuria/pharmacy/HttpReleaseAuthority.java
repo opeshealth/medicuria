@@ -176,6 +176,20 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   catch(RuntimeException|IOException e){return "UNKNOWN";}
  }
 
+ /** GET /api/v1/medication/orders/{id} with the acting user's exchanged token. Only the status is used: 200 is yes, 403 and 404 are no, anything else refuses. */
+ @Override public boolean prescriptionVisible(Actor actor,UUID order){
+  gate.require();
+  HttpRequest request=HttpRequest.newBuilder(base.resolve(PREFIX+"/orders/"+order)).timeout(Duration.ofSeconds(5))
+   .header("Authorization","Bearer "+exchange.tokenFor(actor)).header("Accept","application/json").GET().build();
+  int status;
+  try{status=client.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();}
+  catch(InterruptedException e){Thread.currentThread().interrupt();throw new Violation("release_authority_unavailable");}
+  catch(IOException e){throw new Violation("release_authority_unavailable");}
+  if(status==200)return true;
+  if(status==403||status==404)return false;
+  throw new Violation(status==401?"identity_denied":"release_authority_unavailable");
+ }
+
  @Override public Ticket requestTicket(Actor actor,TicketRequest r){
   Reply reply=expectOk(actor,"POST","/orders/"+r.orderRef()+"/release-tickets",Db.m("commandId",r.commandId().toString(),"dispenseId",r.dispenseId().toString(),"orderVersion",r.orderVersion(),
    "patientId",r.patientRef().toString(),"reservationDigest",r.reservationDigest(),"proposedQuantity",q(r.quantity())));

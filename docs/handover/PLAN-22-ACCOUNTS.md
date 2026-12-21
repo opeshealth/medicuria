@@ -55,8 +55,8 @@ Result per account: compared, matching, corrected, kept different and why, still
 | # | Account | Corrections found | Compared | Corrected | Merged | Demo | Compared again, open items | Live |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Reception | 324 | yes | yes; ID document codes and reminders remain | yes | yes | first run done: only small style items open, lists without rows still to be seen | yes, 20 December 23:33 |
-| 2 | Nurse | 141 | yes | yes, not compiled yet; 9 hand-offs open | | | | |
-| 3 | Cashier, billing, finance | 179 | yes | yes, not compiled yet; 10 hand-offs open | | | | |
+| 2 | Nurse | 141 | yes | yes | #689, #690 | 20 December 23:40 | yes: see "After release" | 20 December 23:46 |
+| 3 | Cashier, billing, finance | 179 | yes | yes | #689, #690 | 20 December 23:40 | yes, all three roles: see "After release" | 20 December 23:46 |
 | 4 | Doctor | 268 | yes | | | | | |
 | 5 | Laboratory | 74 | yes | | | | | |
 | 6 | Pharmacy | 184 | yes | | | | | |
@@ -81,7 +81,14 @@ The corrections found come from reading the code beside the drawing. Looking at 
 
 ## Hand-offs between accounts
 
-Writing the workflow pages from the drawings showed 100 places, in eight accounts, where one person's work does not reach the next person's screen: Nurse 9, Cashier 10, Doctor 15, Laboratory 12, Pharmacy 12, Stock office 18, Emergency 10, Imaging 14. They were found by reading the code, not by testing. Each is listed on its account page in `docs/knowledge/accounts/`. An account is not finished while one of its hand-offs is open. They come before wording and spacing.
+Writing the workflow pages from the drawings showed 159 places, in twelve accounts, where one person's work does not reach the next person's screen: Nurse 9, Cashier 10, Doctor 15, Laboratory 12, Pharmacy 12, Stock office 18, Emergency 10, Imaging 14, Wards 15, Theatre 13, Blood bank 14, Insurance 17. They were found by reading the code. PR #690 repairs most of those of the first eight accounts; the repairs are compiled and released but not walked through one by one on screen. Wards, Theatre, Blood bank and Insurance (59) are not started. An account is not finished while one of its hand-offs is open. They come before wording and spacing.
+
+### After release: Nurse and Cashier, still open
+
+- Lists without rows show no table headings, so the program counts their columns as missing. They have to be seen with rows.
+- French: the build keeps better words than the drawing where the drawing's French is machine-made ("Montant" for a dose, "Examiner" for a review).
+- Finance manager: New bill, New reconciliation, Propose new and Change settings are drawn as usable but the job has no permission for them. This is a money permission: the owner decides.
+- Hand-offs left open: 02-H5, 02-H12 to 02-H15, 01-H7, 03-H9, 05-H9, 05-H10, 06-H11 and the menu entries of 10-H8.
 
 ## Steps for each pair of accounts
 
@@ -103,7 +110,7 @@ Writing the workflow pages from the drawings showed 100 places, in eight account
 | No second comparison | Passes 2 and 3 |
 | Server gaps found halfway | Step 2 |
 | Agents waiting while something builds | Step 8 |
-| The same code built three times (GitHub, this PC, live server) | Open: needs permission to read the GitHub packages |
+| The same code built three times (GitHub, this PC, live server) | The demo now downloads what GitHub built. The live server still builds its own copy, in about 7 minutes, so that no GitHub password is kept there |
 | Agents opening browsers and choking the PC | Forbidden. Only the main session runs the program, one browser |
 
 ## Time
@@ -121,6 +128,7 @@ Writing the workflow pages from the drawings showed 100 places, in eight account
 |---|---|
 | Reception, from start of the comparison to merged | about 1.5 hours |
 | Nurse and Cashier, corrections and read-through (started the old way) | 46 minutes, 22:14 to 23:00 on 20 December 2026 |
+| Nurse and Cashier, live switch-over with backup | under 3 minutes, 20 December 23:43 to 23:46 |
 | Doctor and Laboratory (first pair done fully the new way) | not started |
 
 Missing server work does not shrink as much as page work. Accounts with much of it (Stock office, Health programmes, Support services, patient portal and staff phone) may miss the target. If the Doctor and Laboratory pair misses it, this table is corrected with the real number the same day.
@@ -128,5 +136,4 @@ Missing server work does not shrink as much as page work. Accounts with much of 
 ## What stops the work
 
 - The PC off or the app closed: nothing runs.
-- Building on this PC and on the server what GitHub has already built. The fix is permission to read the GitHub packages.
 - Anything else that blocks becomes a hospital setting whose default follows the drawing, and work goes on. Safety rules in AGENTS.md section 5 are the exception.

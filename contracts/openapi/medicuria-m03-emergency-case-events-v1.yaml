@@ -1,16 +1,17 @@
 openapi: 3.1.0
 info:
   title: Medicuria M03 emergency case events
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     The steps of an emergency case drawn in 10-emergency.html: arrival mode, list stage (Treatment, Observation, Leaving), observation bed,
     observation review, outcome and documents, the per-casualty timeline, and the department board (observation beds in use, arrivals by mode,
     outcomes by sex, today's deaths). Served by clinical-core EmergencyCaseEventHttpHandler over V710 (append-only table emergency_case_events,
     FORCE row-level security, R710 grants). Tenant, facility and actor come only from the verified bearer. Every write is idempotent by commandId
     and writes its consultation_audit row and a references-only outbox event in the same transaction. A write needs an open emergency case of a
-    patient the writer has evidence for; once a case has its outcome only documents and a corrected outcome are added. Readers see only patients
+    patient the writer has evidence for, or a case of that patient that already has emergency steps (handed over to the doctor); once a case has its
+    outcome only documents, a corrected outcome, its confirmation and the hand-off steps are added. Readers see only patients
     they have evidence for; the rest are counted. Arrival mode codes and observation bed labels are the hospital's settings
-    (emergency.arrival_modes, emergency.observation_beds). Permissions reuse M03 capabilities triage:read and triage:assess. No clinical approval
+    (emergency.arrival_modes, emergency.observation_beds). Permissions reuse M03 capabilities triage:read and triage:assess; triage:confirm_outcome allows OUTCOME_CONFIRMED only. No clinical approval
     is implied.
   license: {name: Proprietary}
 servers:
@@ -80,8 +81,11 @@ paths:
       tags: [Emergency case events]
       summary: Record one step of an open emergency case
       description: >-
-        Requires triage:assess. A replay of the same commandId answers 200 with the stored event; the same id with other content answers 409
-        command_id_reused. After the outcome, anything but DOCUMENT or OUTCOME answers 409 case_closed.
+        Requires triage:assess, or triage:confirm_outcome when kind is OUTCOME_CONFIRMED. A replay of the same commandId answers 200 with the stored event; the same id with other content answers 409
+        command_id_reused. After the outcome, anything but DOCUMENT, OUTCOME, OUTCOME_CONFIRMED or a hand-off step answers 409 case_closed.
+        Hand-off steps (V1169): HANDOVER_SENT and HANDOVER_ACCEPTED need an ADMITTED or TRANSFERRED outcome (409 wrong_outcome, no_outcome,
+        already_sent, no_handover, already_accepted) and are never accepted by the sender (403 own_handover); MORTUARY_SENT needs a DECEASED outcome
+        confirmed by a second person (409 wrong_outcome, not_confirmed, already_sent). The database checks the same rules.
       requestBody:
         required: true
         content:
@@ -95,7 +99,10 @@ paths:
                 patientId: {type: string, format: uuid}
                 kind: {$ref: "#/components/schemas/Kind"}
                 code: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$", description: "STAGE: TREATMENT | OBSERVATION | LEAVING; OUTCOME: DISCHARGED | ADMITTED | TRANSFERRED | DECEASED | LEFT_AGAINST_ADVICE | LEFT_UNSEEN | ABSCONDED; ARRIVAL_MODE and OBS_BED: the hospital's code"}
-                note: {type: string, minLength: 1, maxLength: 2000, description: Required for OBS_REVIEW, DOCUMENT, CARE_NOTE, ESCALATION (code DOCTOR or CHARGE) and SECOND_OPINION (code = proposed triage level). V840.}
+                note: {type: string, minLength: 1, maxLength: 2000, description: "Required for OBS_REVIEW, DOCUMENT, CARE_NOTE, ESCALATION (code DOCTOR or CHARGE) and SECOND_OPINION (code = proposed triage level). V840. HANDOVER_SENT: the handover note; MORTUARY_SENT: the belongings (both optional)."}
+                party: {type: string, minLength: 1, maxLength: 160, description: "V1169. Required for, and only for, HANDOVER_SENT (receiving ward or hospital), HANDOVER_ACCEPTED (name of the receiving person) and MORTUARY_SENT (who received the body)."}
+                sealNumber: {type: string, minLength: 1, maxLength: 60, description: V1169. Required for and only for MORTUARY_SENT.}
+                dueMinutes: {type: integer, minimum: 1, maximum: 1440, description: "V1169. Minutes until the next observation review; only for OBS_REVIEW, OBS_BED and STAGE OBSERVATION. Stored as dueAt."}
       responses:
         "200": {$ref: "#/components/responses/One"}
         "201": {$ref: "#/components/responses/One"}
@@ -167,7 +174,7 @@ components:
   schemas:
     EmergencySettingsProposal:
       type: object
-      description: "V844. POST /triage/emergency/settings also takes optional preAlertMaxMinutes (1-1440, setting emergency.pre_alert_max_minutes) and twoPerson (setting emergency.settings_two_person); while two-person is on it answers 202 with {proposal} instead of {settings}."
+      description: "V844. POST /triage/emergency/settings also takes optional preAlertMaxMinutes (1-1440, setting emergency.pre_alert_max_minutes) and twoPerson (setting emergency.settings_two_person) and observationReviewMinutes (5-1440, setting emergency.observation_review_minutes, V1169, default 60); while two-person is on it answers 202 with {proposal} instead of {settings}."
       required: [proposalId, expectedVersion, observationBeds, arrivalModes, commonConcerns, preAlertMaxMinutes, twoPerson, reason, proposedBy, proposedAt, decision]
       properties:
         proposalId: {type: string, format: uuid}
@@ -176,6 +183,7 @@ components:
         arrivalModes: {type: array, items: {type: string}}
         commonConcerns: {type: array, items: {type: string}}
         preAlertMaxMinutes: {type: integer, minimum: 1, maximum: 1440}
+        observationReviewMinutes: {type: integer, minimum: 5, maximum: 1440}
         twoPerson: {type: boolean}
         reason: {type: string}
         proposedBy: {type: string, format: uuid}
@@ -185,7 +193,7 @@ components:
         decidedAt: {type: [string, "null"], format: date-time}
     Kind:
       type: string
-      enum: [ARRIVAL_MODE, STAGE, OBS_BED, OBS_REVIEW, OUTCOME, DOCUMENT, CARE_NOTE, ESCALATION, SECOND_OPINION, OUTCOME_CONFIRMED]
+      enum: [ARRIVAL_MODE, STAGE, OBS_BED, OBS_REVIEW, OUTCOME, DOCUMENT, CARE_NOTE, ESCALATION, SECOND_OPINION, OUTCOME_CONFIRMED, HANDOVER_SENT, HANDOVER_ACCEPTED, MORTUARY_SENT]
     Event:
       type: object
       additionalProperties: false
@@ -199,6 +207,9 @@ components:
         note: {type: [string, "null"]}
         recordedBy: {type: string, format: uuid}
         recordedAt: {type: string, format: date-time}
+        party: {type: [string, "null"]}
+        sealNumber: {type: [string, "null"]}
+        dueAt: {type: [string, "null"], format: date-time}
     CaseState:
       type: object
       additionalProperties: false
@@ -212,3 +223,15 @@ components:
         outcome: {type: [string, "null"], enum: [DISCHARGED, ADMITTED, TRANSFERRED, DECEASED, LEFT_AGAINST_ADVICE, LEFT_UNSEEN, ABSCONDED, null]}
         outcomeAt: {type: [string, "null"], format: date-time}
         lastAt: {type: string, format: date-time}
+        outcomeBy: {type: [string, "null"], format: uuid}
+        outcomeConfirmedAt: {type: [string, "null"], format: date-time}
+        outcomeConfirmedBy: {type: [string, "null"], format: uuid}
+        secondOpinion: {type: [string, "null"], description: Priority code of the latest second opinion}
+        secondOpinionAt: {type: [string, "null"], format: date-time}
+        secondOpinionBy: {type: [string, "null"], format: uuid}
+        reviewDueAt: {type: [string, "null"], format: date-time, description: Next observation review while in observation without an outcome}
+        handoverTo: {type: [string, "null"]}
+        handoverSentAt: {type: [string, "null"], format: date-time}
+        handoverSentBy: {type: [string, "null"], format: uuid}
+        handoverAcceptedAt: {type: [string, "null"], format: date-time}
+        mortuarySentAt: {type: [string, "null"], format: date-time}

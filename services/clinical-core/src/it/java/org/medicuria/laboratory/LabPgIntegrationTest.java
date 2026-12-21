@@ -422,6 +422,11 @@ final class LabPgIntegrationTest {
   assertEquals("permission_denied", refusal(() -> new LabResultService(fx.kernel(fx.ctx(tech, "lab:read"))).submit(fx.ctx(tech, "lab:read"), sub, Instant.now())));
   var both = fx.ctx(integration, "lab:result_submit", "lab:verify");
   assertEquals("separation_of_duties", refusal(() -> new LabResultService(fx.kernel(both)).verify(both, UUID.randomUUID(), first.id(), "VERIFIED", null, Instant.now())), "the integration cannot verify its own submission");
+  // V1167: one person accepts the analyser value, another verifies it
+  var second = fx.ctx(verifier);
+  assertEquals("acceptance_required", refusal(() -> new LabResultService(fx.kernel(second)).verify(second, UUID.randomUUID(), first.id(), "VERIFIED", null, Instant.now())));
+  var bench = fx.ctx(tech, "lab:result_enter");
+  new LabResultService(fx.kernel(bench)).accept(bench, UUID.randomUUID(), first.id(), null, null, Instant.now());
   verify(verifier, first.id());
   assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", first.id()));
  }

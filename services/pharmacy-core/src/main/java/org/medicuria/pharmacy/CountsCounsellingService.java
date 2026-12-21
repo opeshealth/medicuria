@@ -225,7 +225,7 @@ public class CountsCounsellingService {
     if(!b.patientRef().equals(Db.uuid(d.get("patientRef"))))throw new Violation("dispense_patient_mismatch");
    }
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO "+S+"counselling_records(record_id,cell_id,facility_id,patient_ref,dispense_id,topic,note,status,recorded_by) VALUES (?,?,?,?,?,?,'WAITING',?)",
+   db.jdbc.update("INSERT INTO "+S+"counselling_records(record_id,cell_id,facility_id,patient_ref,dispense_id,topic,note,status,recorded_by) VALUES (?,?,?,?,?,?,?,'WAITING',?)",
     id,a.cell(),a.facility(),b.patientRef(),b.dispenseId(),b.topic().strip(),b.note(),a.id());
    db.audit(a,key,"COUNSELLING",id,"RECORDED",null,"WAITING",m("patientRef",b.patientRef().toString()));
    return new Reply(201,m("recordId",id,"status","WAITING"));

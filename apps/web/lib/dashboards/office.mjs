@@ -170,7 +170,7 @@ const FINANCE={
  ],
  panels:[
   {id:"paymentQueue",from:["unpaidQueue"],span:8,target:"M19-S04",title:L("Cashier payment queue","File d’encaissement"),description:L("Prescribed medications, lab panels, imaging requests, and open bills ready for payment.","Ordonnances, bilans de laboratoire, demandes d’imagerie et factures prêtes pour encaissement."),empty:L("No pending payment request in the queue.","Aucune demande de paiement en attente."),
-   rows:d=>items(d,"unpaidQueue"),key:r=>r.invoiceId,
+   rows:d=>items(d,"unpaidQueue"),key:r=>r.rowId??r.invoiceId,
    columns:[
     {key:"origin",label:L("Origin","Origine"),cell:(r,ctx)=>{const c=String(r.orderCategory||"INVOICE");const lbl=c==="MEDICATION"?L("Medication","Médicaments"):c==="LAB_TEST"?L("Lab","Laboratoire"):c==="IMAGING"?L("Imaging","Imagerie"):c==="CONSULTATION"?L("Consultation","Consultation"):L("Invoice","Facture");return {badge:lbl[ctx.lang],tone:c==="LAB_TEST"?"warning":c==="IMAGING"?"good":"info"};}},
     {key:"item",label:L("Prescribed item / order","Prestation / ordonnance"),cell:r=>r.orderSummary??r.invoiceNumber??""},

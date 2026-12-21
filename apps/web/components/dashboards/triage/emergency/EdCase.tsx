@@ -7,7 +7,8 @@
  * still have no service. What has no service yet (identity details, readings, orders, care notes) is drawn with a "Not connected" line saying so,
  * and its forms open read only. Printed documents carry only what is known.
  */
-import {Activity,ArrowUpCircle,BedDouble,Check,ClipboardList,DoorOpen,FileText,HeartPulse,IdCard,Link2,LockOpen,MessageSquarePlus,Paperclip,Pencil,Pill as PillIcon,Plus,Printer,Stethoscope,Users,type LucideIcon,RefreshCw,ArrowLeft,Package} from "lucide-react";
+import {Activity,ArrowUpCircle,BedDouble,Check,ClipboardList,DoorOpen,FileText,HeartPulse,IdCard,Link2,LockOpen,MessageSquarePlus,Paperclip,Pencil,Pill as PillIcon,Plus,Printer,Stethoscope,Users,type LucideIcon,RefreshCw,ArrowLeft,Package,Send} from "lucide-react";
+import {useRouter} from "next/navigation";
 import {CriticalAlert,StateMessage} from "../../kit";
 import {Alerts,Btn,Card,Crumb,Empty,Fnote,Kv,NcTable,NotConnected,Pill,Row,Stack,Table,Timeline,useDw,type FormSpec} from "../../dw/dw";
 import {allergyText,readingGroups,useEdAllergies,useEdAssessment} from "./ed-file";
@@ -18,15 +19,17 @@ import {CASE_TABS,isTab,tabsFor,type CaseTab} from "./ed-config";
 import {BEFORE_CALL,DOCTOR_STAGES,OpenLink,PriorityPill,StagePill,Wait,reassessHref,targetOf,triageHref,useEd,useTrEd} from "./ed-context";
 import {rememberCase,useEdForms} from "./EdScreens";
 import type {EmText} from "./emergency-text";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {readIdentity,saveIdentity,type RegistryDetail} from "./ed-identity";
 import {KIND_WORDS,RESULT_WORDS,useResus,useResusCommands,type ResusRecord} from "./ed-resus";
-import {KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,caseStates,refusalText,useBoard,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
+import {KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
 import type {FormSpec as EdFormSpec} from "../../dw/dw";
 import {EmergencyDrawer} from "../../doctor/drawn/PatientActions";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
 import {DOSE_SCREEN,NEW_ORDER_SCREEN,ORDER_OPEN_SCREEN,isOpenOrder,useEdOrders} from "./ed-orders";
+import {setPatientHandoff} from "../../../encounters/patient-handoff";
+import {readWards,requestWardBed,revisePriority,signDeath} from "./ed-outcome-steps";
 
 export function CaseView({caseId}:{caseId:string}){
  const ed=useEd();const {role,t,L,queue,handovers,queueState,params,go,now,nameOf,labelOf}=ed;const tr=useTrEd();const {doc}=useDw();const f=useEdForms();
@@ -47,8 +50,14 @@ export function CaseView({caseId}:{caseId:string}){
  const ords=useEdOrders(row?.patientId??null);
  const [eaOpen,setEaOpen]=useState(false),[eaMsg,setEaMsg]=useState("");
  const asmt=useEdAssessment(row?.patientId??null,row?.caseId??null,idTick);const alg=useEdAllergies(row?.patientId??null);
- const board=useBoard(!!row);const events=useCaseEvents(row?.caseId??null);const setts=useEdSettings(!!row);const record=useRecordEvent();
- const state=row?caseStates(board.value).get(row.caseId):undefined;
+ const router=useRouter();
+ const board=ed.board;const events=useCaseEvents(row?.caseId??null);const setts=useEdSettings(!!row);const record=useRecordEvent();
+ const state=row?ed.states.get(row.caseId):undefined;
+ // What happened to a step that reaches another service (bed request, priority), said on the file; the wards for "To"; steps already recorded.
+ const [notice,setNotice]=useState("");const [bedAsk,setBedAsk]=useState<{ward:string;note:string}|null>(null);const [wards,setWards]=useState<[string,string][]>([]);const recorded=useRef(new Set<string>());
+ const admitted=state?.outcome==="ADMITTED";
+ useEffect(()=>{if(!admitted)return;let live=true;void readWards().then(w=>{if(live)setWards(w);});return()=>{live=false;};},[admitted]);
+ useEffect(()=>{setNotice("");setBedAsk(null);},[caseId]);
  const evs=events.value&&typeof events.value==="object"?events.value.events:null;
  const tabs=tabsFor(role);
  const asked=params.get("tab");
@@ -71,20 +80,30 @@ export function CaseView({caseId}:{caseId:string}){
  const evDown=events.value==="denied"||events.value==="unavailable"||board.value==="denied"||board.value==="unavailable";
  const runEv=(kind:Parameters<typeof record>[2],code:(v:Record<string,string>)=>string|null,note:(v:Record<string,string>)=>string|null):NonNullable<EdFormSpec["run"]>=>async v=>{
   const e=await record(row.caseId,row.patientId,kind,code(v),note(v));if(e)return refusalText(e,fr);};
+ const reviewMinutes=setts.value&&typeof setts.value==="object"?setts.value.observationReviewMinutes??60:60;
  const bedOpts:[string,string][]=setts.value&&typeof setts.value==="object"?setts.value.observationBeds.map(b=>[b,b] as [string,string]):[];
+ const minutes=(v?:string)=>{const n=Math.round(Number(v));return Number.isFinite(n)&&n>=1&&n<=1440?n:reviewMinutes;};
  const runs={
   bedChange:async(v:Record<string,string>)=>{
    if(state?.stage!=="OBSERVATION"){const e=await record(row.caseId,row.patientId,"STAGE","OBSERVATION",null);if(e)return refusalText(e,fr);}
-   const e=await record(row.caseId,row.patientId,"OBS_BED",v.bed||null,null);if(e)return refusalText(e,fr);},
+   // The next review is stored as a time, so the bed tile, this file and My work show when it is overdue.
+   const e=await record(row.caseId,row.patientId,"OBS_BED",v.bed||null,(v.plan??"").trim().slice(0,2000)||null,{dueMinutes:minutes(v.mins)});if(e)return refusalText(e,fr);},
   backToTreatment:runEv("STAGE",()=>"TREATMENT",v=>(v.why??"").trim()||null),
-  obsReview:runEv("OBS_REVIEW",()=>null,v=>((v.note??"").trim()+((v.mins??"").trim()?" · "+(fr?"prochaine revue dans ":"next review in ")+v.mins+" min":"")).slice(0,2000)),
+  obsReview:async(v:Record<string,string>)=>{const e=await record(row.caseId,row.patientId,"OBS_REVIEW",null,(v.note??"").trim().slice(0,2000)||null,{dueMinutes:minutes(v.mins)});if(e)return refusalText(e,fr);},
   careNote:runEv("CARE_NOTE",()=>null,v=>(v.note??"").trim().slice(0,2000)||null),
   escalate:async(v:Record<string,string>)=>{
    const to=v.to==="charge"?"CHARGE":v.to==="doctor"?"DOCTOR":null;const why=(v.why??"").trim().slice(0,2000);
    const e=await record(row.caseId,row.patientId,"ESCALATION",to,why||null);if(e)return refusalText(e,fr);
    if(to&&!(await sendEscalationAlert(to,tr("Emergency escalation","Signalement urgences")+" · "+label,name+" · "+why,L)))
     return tr("Escalation recorded, but the alert message could not be sent. Try again.","Signalement enregistré, mais le message d’alerte n’a pas pu être envoyé. Réessayez.");},
-  second:runEv("SECOND_OPINION",v=>v.priority||null,v=>(v.why??"").trim().slice(0,2000)||null),
+  // The second opinion becomes the priority in force: it is revised on the triage case, which every queue reads, and kept on the file with its reason.
+  second:async(v:Record<string,string>)=>{
+   const why=(v.why??"").trim().slice(0,2000),key=row.caseId+"|"+v.priority+"|"+why;
+   const changed=await revisePriority(row.patientId,row.caseId,row.priorityCode,v.priority??"",why);
+   if(changed==="lost")return tr("Not saved: the triage service did not answer or the case changed. Try again.","Non enregistré : le service de triage n’a pas répondu ou le dossier a changé. Réessayez.");
+   if(!recorded.current.has(key)){const e=await record(row.caseId,row.patientId,"SECOND_OPINION",v.priority||null,why||null);if(e)return refusalText(e,fr);recorded.current.add(key);}
+   if(changed==="kept"&&row.stage!=="HANDED_OVER")setNotice(tr("The opinion is on the file, but the priority in the lists did not change: your job may not change it, or no priority was set yet.","L’avis est au dossier, mais la priorité des listes n’a pas changé : votre poste ne le permet pas, ou aucune priorité n’était fixée."));
+   ed.reload();},
   identity:async(v:Record<string,string>)=>{
    const sex=v.sex==="MALE"?"male":v.sex==="FEMALE"?"female":undefined;const age=(v.age??"").trim()?Number(v.age):undefined;
    const e=await saveIdentity(row.patientId,{legalName:(v.name??"").trim()||undefined,administrativeSex:sex,estimatedAgeYears:age});
@@ -97,6 +116,15 @@ export function CaseView({caseId}:{caseId:string}){
    if(e&&e!=="nothing")return idRefusal(e);setIdTick(n=>n+1);},
   outcomeConfirm:async()=>{const o=[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME");if(!o?.code)return refusalText("no_outcome",fr);
    const e=await record(row.caseId,row.patientId,"OUTCOME_CONFIRMED",o.code,null);if(e)return refusalText(e,fr);},
+  handoverSend:async(v:Record<string,string>)=>{
+   const to=v.ward?wards.find(w=>w[0]===v.ward)?.[1]??"":(v.to??"").trim();const note=(v.note??"").trim();
+   const e=await record(row.caseId,row.patientId,"HANDOVER_SENT",null,note.slice(0,2000)||null,{party:to.slice(0,160)});if(e)return refusalText(e,fr);
+   // An admission also asks the admissions desk for a bed; the handover itself is saved either way.
+   if(admitted){const why=await requestWardBed(row.patientId,v.ward??"",note||tr("Admission from the emergency department","Hospitalisation depuis les urgences"),tr,L);
+    setNotice(why?tr("Handover saved. ","Transmission enregistrée. ")+why:tr("Handover sent and bed requested.","Transmission envoyée et lit demandé."));setBedAsk(why?{ward:v.ward??"",note}:null);}},
+  handoverAccept:async(v:Record<string,string>)=>{const e=await record(row.caseId,row.patientId,"HANDOVER_ACCEPTED",null,null,{party:(v.name??"").trim().slice(0,160)});if(e)return refusalText(e,fr);},
+  signDeath:async(v:Record<string,string>)=>{const e=await signDeath(row.patientId,v,tr,L);if(e)return e;setNotice(tr("Death confirmation signed. The mortuary sees the body in its list.","Constat de décès signé. La morgue voit le corps dans sa liste."));},
+  mortuarySend:async(v:Record<string,string>)=>{const e=await record(row.caseId,row.patientId,"MORTUARY_SENT",null,(v.belongings??"").trim().slice(0,2000)||null,{party:(v.receiver??"").trim().slice(0,160),sealNumber:(v.seal??"").trim().slice(0,60)});if(e)return refusalText(e,fr);},
   outcomeDecide:runEv("OUTCOME",v=>v.kind||null,v=>[(v.destination??"").trim(),(v.summary??"").trim()].filter(Boolean).join(" · ").slice(0,2000)||null),
  };
  const idRefusal=(e:"stale"|"forbidden"|"unavailable")=>e==="stale"?tr("The record changed meanwhile. Open it again.","Le dossier a changé entre-temps. Rouvrez-le."):e==="forbidden"?tr("Your role may not change this record.","Votre rôle ne peut pas modifier ce dossier."):tr("The registry could not be reached. Try again.","Le registre est injoignable. Réessayez.");
@@ -130,19 +158,32 @@ export function CaseView({caseId}:{caseId:string}){
  ];
 
  /* ---------- next action ---------- */
+ /** The step is recorded before the doctor's screen takes the case off the triage queue: the patient then stays in every emergency list as "In
+  *  treatment". Care is never held up by it, so the doctor's screen opens whatever the answer. */
+ const startTreatment=async()=>{
+  if(!state?.stage&&!state?.outcome)await record(row.caseId,row.patientId,"STAGE","TREATMENT",null);
+  setPatientHandoff(row.patientId);router.push(targetOf(row));
+ };
  const clinical=role==="nurse"||role==="doctor"||role==="charge";
  const actions:React.ReactNode[]=[];
  if(inTriage&&(role==="triage"||role==="nurse"||role==="charge"))actions.push(<OpenLink key="tri" primary icon={ClipboardList} href={triageHref(row)} patientId={row.patientId} label={tr("Triage","Trier")}/>);
- if(DOCTOR_STAGES.has(row.stage)&&role==="doctor")actions.push(<OpenLink key="start" primary icon={Stethoscope} href={targetOf(row)} patientId={row.patientId} label={tr("Start treatment","Commencer les soins")}/>);
+ if(DOCTOR_STAGES.has(row.stage)&&role==="doctor")actions.push(<Btn key="start" primary icon={Stethoscope} label={tr("Start treatment","Commencer les soins")} onClick={()=>void startTreatment()}/>);
  if(!inTriage&&(role==="triage"||clinical))actions.push(<Btn key="re" icon={RefreshCw} label={tr("Reassess","Réévaluer")} onClick={()=>f.open("reassess",{reassessHref:reassessHref(row)})}/>);
  if(role==="triage"||role==="doctor"||role==="charge")actions.push(<Btn key="2nd" icon={Users} label={tr("Second opinion on priority","Second avis sur la priorité")} onClick={()=>f.open("second",{run:{second:runs.second}})}/>);
- if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>f.open("bedChange",{run:{bedChange:runs.bedChange},beds:bedOpts})}/>,<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment",{run:{backToTreatment:runs.backToTreatment}})}/>);
+ if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>f.open("bedChange",{run:{bedChange:runs.bedChange},beds:bedOpts,reviewMinutes})}/>,<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment",{run:{backToTreatment:runs.backToTreatment}})}/>);
  if(role==="nurse"||role==="triage"||role==="charge")actions.push(<Btn key="es" icon={ArrowUpCircle} label={tr("Escalate","Signaler")} onClick={()=>f.open("escalate",{run:{escalate:runs.escalate}})}/>);
  const next=actions.length?<Row>{actions}</Row>:<Fnote>{tr("No action for your job now.","Aucune action pour votre poste.")}</Fnote>;
 
  const doneBtn=(id:Parameters<typeof f.open>[0],icon:LucideIcon,lab:string,primary?:boolean)=><Btn icon={icon} label={lab} primary={primary} onClick={()=>f.open(id,id==="timedEntry"?{run:{timedEntry:cmd.entry}}:id==="resusEnd"?{run:{resusEnd:cmd.end}}
-  :id==="obsReview"?{run:{obsReview:runs.obsReview}}:id==="outcomeDecide"?{run:{outcomeDecide:runs.outcomeDecide}}:id==="careNote"?{run:{careNote:runs.careNote}}:id==="identity"?{run:{identity:runs.identity}}:id==="more"?{run:{more:runs.more}}:id==="outcomeConfirm"&&state?.outcome?{run:{outcomeConfirm:runs.outcomeConfirm}}:{})}/>;
+  :id==="obsReview"?{run:{obsReview:runs.obsReview},reviewMinutes}:id==="outcomeDecide"?{run:{outcomeDecide:runs.outcomeDecide}}:id==="careNote"?{run:{careNote:runs.careNote}}:id==="identity"?{run:{identity:runs.identity}}:id==="more"?{run:{more:runs.more}}:id==="outcomeConfirm"&&state?.outcome?{run:{outcomeConfirm:runs.outcomeConfirm}}:{})}/>;
  const reviews=(evs??[]).filter(e=>e.kind==="OBS_REVIEW");
+ const overdue=reviewOverdue(state,now);
+ // The hand-off of the outcome in force (a corrected outcome starts again).
+ const outcomeEv=[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME");
+ const after=(kind:string)=>[...(evs??[])].reverse().find(e=>e.kind===kind&&!!outcomeEv&&e.recordedAt>=outcomeEv.recordedAt);
+ const sent=after("HANDOVER_SENT"),accepted=after("HANDOVER_ACCEPTED"),mortuary=after("MORTUARY_SENT");
+ const leaves=state?.outcome==="ADMITTED"||state?.outcome==="TRANSFERRED";
+ const mayHand=clinical||role==="director";
  const docsEv=(evs??[]).filter(e=>e.kind==="DOCUMENT");
  const rec=typeof resus.rec==="object"&&resus.rec!==null?resus.rec:null;
  const staff=(id:string)=>tr("Staff ","Personnel ")+id.slice(0,8);
@@ -183,7 +224,8 @@ export function CaseView({caseId}:{caseId:string}){
    :<><Empty>{tr("No resuscitation for this visit.","Aucune réanimation.")}</Empty>{nc(NO.resus)}</>}
    <Fnote>{tr("Entries are only added. A correction is a new entry.","Les entrées s’ajoutent. Une correction est une nouvelle entrée.")}</Fnote></Card>,
   obs:<Card title={tr("Observation","Observation")} id="cs-obs" extra={clinical?doneBtn("obsReview",Check,tr("Record review","Enregistrer la revue"),true):undefined}>
-   {state?.stage==="OBSERVATION"&&!state.outcome?<Kv rows={[[tr("Bed","Lit"),state.observationBed??"—"],[tr("Since","Depuis"),showTime(state.lastAt)]]}/>:<Empty>{tr("Not in observation.","Pas en observation.")}</Empty>}
+   {state?.stage==="OBSERVATION"&&!state.outcome?<Kv rows={[[tr("Bed","Lit"),state.observationBed??"—"],[tr("Since","Depuis"),showTime([...(evs??[])].reverse().find(e=>e.kind==="OBS_BED"||(e.kind==="STAGE"&&e.code==="OBSERVATION"))?.recordedAt??state.lastAt)],
+     [tr("Next review","Prochaine revue"),state.reviewDueAt?<span key="due">{showTime(state.reviewDueAt)}{overdue&&<> <Pill tone="crit">{tr("Overdue","En retard")}</Pill></>}</span>:"—"]]}/>:<Empty>{tr("Not in observation.","Pas en observation.")}</Empty>}
    {reviews.length>0&&<Timeline empty="" items={[...reviews].reverse().map(e=>({key:e.eventId,what:evWord(EV_WORDS,e.kind,fr),meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined}))}/>}
    {evDown&&nc(NO.obs)}</Card>,
   outcome:<Stack>
@@ -193,8 +235,18 @@ export function CaseView({caseId}:{caseId:string}){
       [tr("Confirmed","Confirmée"),(()=>{const all=[...(evs??[])];const o=[...all].reverse().find(e=>e.kind==="OUTCOME");const c=o&&[...all].reverse().find(e=>e.kind==="OUTCOME_CONFIRMED"&&e.recordedAt>=o.recordedAt);
        return c?showTime(c.recordedAt)+" · "+staff(c.recordedBy):tr("Waiting for a second person","En attente d’une seconde personne");})()]]}/>:<Empty>{tr("No decision yet.","Pas de décision.")}</Empty>}
     {evDown&&nc(NO.out)}</Card>
-   <Card title={tr("Handover to the receiving team","Transmission à l’équipe qui reçoit")} id="cs-ho"><Empty>{tr("Nothing sent.","Rien envoyé.")}</Empty>
-    <Row>{(DOCTOR_STAGES.has(row.stage)||inTriage)&&<OpenLink icon={Activity} href={targetOf(row)} patientId={row.patientId} label={tr("Open the hand-over screen","Ouvrir l’écran de transmission")}/>}</Row></Card></Stack>,
+   <Card title={tr("Handover to the receiving team","Transmission à l’équipe qui reçoit")} id="cs-ho" extra={<Row>
+     {clinical&&leaves&&!sent&&<Btn icon={Send} primary label={tr("Send handover","Transmettre")} onClick={()=>f.open("handoverSend",{run:{handoverSend:runs.handoverSend},toWard:admitted,wards})}/>}
+     {clinical&&sent&&bedAsk&&<Btn icon={BedDouble} label={tr("Ask for the bed again","Redemander le lit")} onClick={()=>void requestWardBed(row.patientId,bedAsk.ward,bedAsk.note,tr,L).then(why=>{setNotice(why??tr("Bed requested.","Lit demandé."));if(!why)setBedAsk(null);})}/>}
+     {clinical&&sent&&!accepted&&<Btn icon={Check} label={tr("Record acceptance","Enregistrer l’acceptation")} onClick={()=>f.open("handoverAccept",{run:{handoverAccept:runs.handoverAccept}})}/>}</Row>}>
+    {sent?<Kv rows={[[tr("To","À"),sent.party??"—"],[tr("Note","Note"),sent.note??"—"],[tr("Sent by","Envoyée par"),staff(sent.recordedBy)+" · "+showTime(sent.recordedAt)],
+      [tr("Accepted by","Acceptée par"),accepted?(accepted.party??"—")+" · "+showTime(accepted.recordedAt):<Pill key="na" tone="warn">{tr("Not accepted","Non acceptée")}</Pill>]]}/>:<Empty>{tr("Nothing sent.","Rien envoyé.")}</Empty>}
+    <Row>{(DOCTOR_STAGES.has(row.stage)||inTriage)&&<OpenLink icon={Activity} href={targetOf(row)} patientId={row.patientId} label={tr("Open the hand-over screen","Ouvrir l’écran de transmission")}/>}</Row></Card>
+   {state?.outcome==="DECEASED"&&<Card title={tr("Mortuary","Morgue")} id="cs-mort" extra={state.outcomeConfirmedAt?<Row>
+     {role==="doctor"&&<Btn icon={FileText} label={tr("Sign death confirmation","Signer le constat de décès")} onClick={()=>f.open("signDeath",{run:{signDeath:runs.signDeath}})}/>}
+     {mayHand&&!mortuary&&<Btn icon={Send} primary label={tr("Send to mortuary","Envoyer à la morgue")} onClick={()=>f.open("mortuarySend",{run:{mortuarySend:runs.mortuarySend}})}/>}</Row>:undefined}>
+    {mortuary?<Kv rows={[[tr("Sent","Envoyé"),showTime(mortuary.recordedAt)+" · "+staff(mortuary.recordedBy)],[tr("Received by","Reçu par"),mortuary.party??"—"],[tr("Seal number","Numéro de scellé"),mortuary.sealNumber??"—"],[tr("Belongings","Effets personnels"),mortuary.note??"—"]]}/>
+     :<Empty>{state.outcomeConfirmedAt?tr("Not sent yet.","Pas encore envoyé."):tr("A second person confirms the death first.","Une seconde personne confirme d’abord le décès.")}</Empty>}</Card>}</Stack>,
   documents:<Stack>
    {more.length>0&&<Card title={tr("More documents","Autres documents")} id="cs-more-docs"><Row>{more.map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>}
    <Card title={tr("Print for this patient","Imprimer pour ce patient")} id="cs-print"><Row>{[...docs,slip].map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>
@@ -214,6 +266,8 @@ export function CaseView({caseId}:{caseId:string}){
   <div className="cx-card profile"><span className="photo" aria-hidden="true">{initials}</span>
    <div className="who360"><h1>{name}</h1><p>{label} · {tr("Not recorded","Non renseigné")} · {tr("age unknown","âge inconnu")} · {wait}</p><PriorityPill r={row}/> <StagePill r={row}/></div>
    <div className="cx-row">{role==="clerk"?<Btn icon={Printer} label={tr("Print record","Imprimer")} onClick={slip.run}/>:<Btn icon={Printer} label={tr("Print record","Imprimer")} onClick={docs[0].run}/>}</div></div>
+  {notice&&<p className="note" role="status">{notice}</p>}
+  {overdue&&<Alerts label={t.attention}><CriticalAlert id="obs-due" title={tr("Observation review overdue","Revue d’observation en retard")} detail={state?.reviewDueAt?tr("Due ","Prévue ")+showTime(state.reviewDueAt):undefined}/></Alerts>}
   <div className="ptabs" role="tablist" aria-label={t.menu}>{tabs.map(x=><button key={x.id} type="button" role="tab" aria-selected={tab===x.id} onClick={()=>setTab(x.id)}><x.icon aria-hidden="true"/><span>{tr(x.en,x.fr)}</span></button>)}</div>
   <div className="stack">{content[tab]}</div>
   {f.node}</>;

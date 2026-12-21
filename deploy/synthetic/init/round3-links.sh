@@ -90,9 +90,11 @@ done
 # desk, referralclerk). A job missing from this stack (pilot roles off) is left out; seed-m37-routing.mjs skips a role with nobody.
 sub() { grep "^$1|" "$OUT/issuer/personas.txt" | head -n1 | cut -d'|' -f3; }
 INS=$(sub jobinsuranceofficer); INS2=$(sub jobinsuranceofficer2); REF=$(sub jobreceptionist); REF2=$(sub jobreceptionist2)
+# role:MAINTENANCE_TEAM hears of laboratory analyser faults (clinical-core LabNotificationRelay).
+BIO=$(sub jobbiomedicalandfacilitiestechnician); BIO2=$(sub jobbiomedicalandfacilitiestechnician2); FAC=$(sub facilities)
 list() { out=""; for v in "$@"; do [ -n "$v" ] && out="$out${out:+,}\"$v\""; done; printf '[%s]' "$out"; }
-printf '[{"role":"INSURANCE_OFFICER","resourceCode":"SYN_INSURANCE_OFFICER","template":"M20_PAYER_CHASE","staff":%s,"bodies":{"en":"A payer is waiting to be chased ({{reference}}). Open the insurance register.","fr":"Un assureur doit etre relance ({{reference}}). Ouvrez le registre des assurances."}},{"role":"REFERRAL_COORDINATOR","resourceCode":"SYN_REFERRAL_COORDINATOR","template":"M16_REFERRAL_ANSWER","staff":%s,"bodies":{"en":"An urgent referral is waiting for an answer ({{reference}}). Open the referral register.","fr":"Une reference urgente attend une reponse ({{reference}}). Ouvrez le registre des references."}}]\n' \
-  "$(list "$INS" "$INS2")" "$(list "$REF" "$REF2")" > "$OUT/m37-seed/role-routes.json"
+printf '[{"role":"INSURANCE_OFFICER","resourceCode":"SYN_INSURANCE_OFFICER","template":"M20_PAYER_CHASE","staff":%s,"bodies":{"en":"A payer is waiting to be chased ({{reference}}). Open the insurance register.","fr":"Un assureur doit etre relance ({{reference}}). Ouvrez le registre des assurances."}},{"role":"REFERRAL_COORDINATOR","resourceCode":"SYN_REFERRAL_COORDINATOR","template":"M16_REFERRAL_ANSWER","staff":%s,"bodies":{"en":"An urgent referral is waiting for an answer ({{reference}}). Open the referral register.","fr":"Une reference urgente attend une reponse ({{reference}}). Ouvrez le registre des references."}},{"role":"MAINTENANCE_TEAM","resourceCode":"SYN_MAINTENANCE_TEAM","template":"M11_ANALYSER_FAULT","staff":%s,"bodies":{"en":"The laboratory reports an analyser fault ({{reference}}). Open the maintenance register.","fr":"Le laboratoire signale une panne d automate ({{reference}}). Ouvrez le registre de maintenance."}}]\n' \
+  "$(list "$INS" "$INS2")" "$(list "$REF" "$REF2")" "$(list "$BIO" "$BIO2" "$FAC")" > "$OUT/m37-seed/role-routes.json"
 
 # Ownership as secrets.sh sets it: services uid 10001, the seed (postgres image) 999, the m37 seed 1000.
 chown -R 10001:10001 "$OUT/portal-core" "$OUT/hr-payroll-core" "$OUT/operations-core" "$OUT/insurance-core" "$OUT/referrals-core" "$OUT/issuer/service_clients" 2>/dev/null || true

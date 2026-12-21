@@ -22,6 +22,7 @@ import {newIntentKey} from "../../../lib/clinical-bff";
 import {postQueueAction} from "../../../lib/consultation/queue-client";
 import {queueCommand,sendQueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {queueNumberText,rowIdentified} from "../../../lib/consultation/patient-summary.mjs";
+import {returnedWords,useReturnedWork} from "./ReturnedWork";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ConsultationQueue,type QueueRead} from "../../triage/ConsultationQueue";
 import {Dw2} from "../../drawn/Dw2";
@@ -341,8 +342,10 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const attention=attentionItems(d);
  const attentionSources:SourceId[]=["alerts","triage","referrals","medication"];
  // A list behind "Needs attention" that failed to load: the panel says so (rule 2.4) and never reads as "nothing urgent".
- const attentionDown=attentionSources.some(id=>ph(id)==="unavailable");
- const attentionOn=attentionSources.some(id=>ph(id)!=="off");
+ // Work another department sent back (pharmacist question, returned or declined order, refused blood): one line here, answered on Orders & prescriptions.
+ const returned=useReturnedWork(d.medication);
+ const attentionDown=attentionSources.some(id=>ph(id)==="unavailable")||returned.failed;
+ const attentionOn=attentionSources.some(id=>ph(id)!=="off")||returned.items.length>0;
  const results=resultsToReview(d);
  const queuePhase=ph("queue"),counts_=queueCounts(d.queue),resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]);
  const firstCritical=critical[0];
@@ -363,7 +366,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const plain=results.filter(r=>!r.critical),readyResults=(plain.length?plain:results).slice(0,2);
  const resultWhat=(r:Result)=>r.critical?(r.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)
   :t.verifiedWhat.replace("{what}",r.source==="imaging"?(r.procedure??t.imaging):t.labResult+(r.interpretation?" · "+plainCode(r.interpretation,lang):""));
- const resultScreen=(r:Result)=>r.source==="imaging"?(r.critical?"M12-S07":"M12-S01"):r.critical?"M11-S08":"M11-S09";
+ // A critical imaging finding is acknowledged by the doctor on M12-S01; M12-S07 is the radiologist's verification queue.
+ const resultScreen=(r:Result)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
  const acuity=acuityCounts(data.queueEntries??d.queue);
  return <Dw2 className={styles.root}><section className={"doc_home "+styles.home} aria-labelledby="my-work" lang={lang} data-role-home data-doctor-dashboard data-work-area={workArea}>
   {/* The drawing has no visible page title: the one h1 still names the page "My work", like its tab and menu entry (UI rules 1.5, 2.1). */}
@@ -380,7 +384,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
    {criticalDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
    {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}
     detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
-    href={routes.get(firstCritical.source==="imaging"?"M12-S07":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
+    href={routes.get(firstCritical.source==="imaging"?"M12-S01":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
 
   {/* The four drawn count tiles. "Awaiting investigations" counts the expected laboratory results read from the lab service. */}
@@ -402,9 +406,12 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
      <CardHead id="doctor-attention-title" icon={Bell} title={t.attention} action={<ViewAll t={t} href={needsHref}/>}/>
      <div className={styles.items} data-doctor-attention>
       {attentionDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
-      {critical.length+attention.length>0?<ul>
+      {critical.length+attention.length+returned.items.length>0?<ul>
         {critical.slice(0,2).map(r=><li key={"c"+(r.source??"")+r.id}><ScreenLink screen={resultScreen(r)} className={styles.item+" "+styles.itemUrgent} patientId={r.patientId}>
          <SideItem patient main={nameOf(r.patientId)} sub={t.ref+" "+shortRef(r.patientId)} side={resultWhat(r)} sideSub={t.reviewRequired}/></ScreenLink></li>)}
+        {returned.items.length>0&&<li key="returned" data-doctor-returned="">{ordersHref?<Link href={ordersHref} className={styles.item+" "+styles.itemUrgent} onClick={e=>workspaceNavigationIntent(e,ordersHref)}>
+         <SideItem main={returnedWords(lang)} side={t.attentionCount.replace("{n}",String(returned.items.length))}/></Link>
+         :<span className={styles.item+" "+styles.itemUrgent}><SideItem main={returnedWords(lang)} side={t.attentionCount.replace("{n}",String(returned.items.length))}/></span>}</li>}
         {attention.map(u=>{const href=routes.get(u.target);const body=<SideItem main={t[u.id]} side={t.attentionCount.replace("{n}",String(u.count))}/>;
         return <li key={u.id}>{href?<Link href={href} className={styles.item+" "+styles.itemUrgent} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<span className={styles.item+" "+styles.itemUrgent}>{body}</span>}</li>;})}</ul>
        :anyLoading?<HomeSkeleton lang={lang} rows={1}/>:!attentionDown&&<StateMessage kind="empty" message={t.attentionNone}/>}

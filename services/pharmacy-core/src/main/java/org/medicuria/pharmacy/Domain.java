@@ -27,9 +27,12 @@ public final class Domain {
    STOCK_PROPOSE="pharmacy.stock.propose", STOCK_APPROVE="pharmacy.stock.approve",
    CONFIG_PROPOSE="pharmacy.config.propose", CONFIG_REVIEW="pharmacy.config.review",
    EXCEPTION_RESOLVE="pharmacy.exception.resolve", SUBSTITUTION_APPROVE="pharmacy.substitution.approve", FEED="pharmacy.feed",
-   STATISTICS_READ="pharmacy.statistics_read"; // facility aggregates only (hospital statistician); never implies pharmacy.read
+   STATISTICS_READ="pharmacy.statistics_read", // facility aggregates only (hospital statistician); never implies pharmacy.read
+   // The prescriber answers the pharmacist's question; it also reads the pharmacy side (hold, substitution, question, stop) of prescriptions
+   // the clinical service lets this person open. ORDER_CARE_READ is the same read without the answer (ward nurse). Neither opens the queue or stock.
+   QUESTION_REPLY="pharmacy.question.reply", ORDER_CARE_READ="pharmacy.order_care.read";
   public static final Set<String> ALL=Set.of(READ,RESERVE,DISPENSE,RELEASE_REQUEST,RELEASE_CONSUME,RELEASE_READ,RELEASE_CONFIRM,STOCK_PROPOSE,STOCK_APPROVE,
-   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ);
+   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ);
  }
 
  /**

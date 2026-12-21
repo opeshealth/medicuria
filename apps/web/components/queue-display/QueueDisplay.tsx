@@ -8,7 +8,7 @@ import {ticketNo} from "../../lib/consultation/ticket-no";
 import styles from "./queue-display.module.css";
 
 type Lang="en"|"fr";
-type Called={callId:string;queueNumber:number;door:string|null;outcome:"CALLED"|"RECALLED";stage:"TRIAGE"|"CONSULTATION";calledAt:string};
+type Called={callId:string;queueNumber:number;door:string|null;outcome:"CALLED"|"RECALLED";stage:"TRIAGE"|"CONSULTATION"|"LABORATORY";calledAt:string};
 type Board={point:{pointId:string;nameEn:string;nameFr:string;door:string|null;active:boolean};called:Called[];waiting:number[];waitingWithoutNumber:number;earlier:number[]};
 // Section words as drawn (docs/drawings/4-reception.html, Waiting room screen): "Now calling · Appel en cours", "Next · Suivants",
 // "Earlier · Déjà appelés" (the numbers already called today, from the server's `earlier` list; how many is facility setting m03.queueDisplay.earlierCount).
@@ -84,11 +84,11 @@ export function QueueDisplay({lang,pointId,voices}:{lang:Lang;pointId:string|nul
    <div aria-live="polite" aria-atomic="true">
     {latest?<div className={styles.current}>
      <p className={styles.label}>{t.number}</p><p className={styles.number}>{ticketNo(latest.queueNumber)}</p>
-     <p className={styles.door}><DoorOpen aria-hidden="true"/>{latest.door?t.door+" "+latest.door:t.noDoor}</p>
+     <p className={styles.door}><DoorOpen aria-hidden="true"/>{latest.stage==="LABORATORY"?(lang==="fr"?"Laboratoire":"Laboratory"):latest.door?t.door+" "+latest.door:t.noDoor}</p>
      <p className={styles.sr}>{callText(lang,latest)}</p>
     </div>:<p className={styles.meta}>{t.none}</p>}
    </div>
-   {stillCalled.length>0&&<ul className={styles.earlier}>{stillCalled.map(c=><li key={c.callId}><span className={styles.small}>{ticketNo(c.queueNumber)}</span><span><DoorOpen aria-hidden="true"/>{c.door?t.door+" "+c.door:t.noDoor}</span></li>)}</ul>}
+   {stillCalled.length>0&&<ul className={styles.earlier}>{stillCalled.map(c=><li key={c.callId}><span className={styles.small}>{ticketNo(c.queueNumber)}</span><span><DoorOpen aria-hidden="true"/>{c.stage==="LABORATORY"?(lang==="fr"?"Laboratoire":"Laboratory"):c.door?t.door+" "+c.door:t.noDoor}</span></li>)}</ul>}
   </section>
   <section aria-labelledby="qd-waiting" className={styles.waiting}>
    <h2 id="qd-waiting"><Users aria-hidden="true"/>{t.waiting}</h2>

@@ -55,6 +55,7 @@ public final class LabHttpHandler implements HttpHandler {
  private static String text(Map<String, Object> b, String k) { if (!(b.get(k) instanceof String s)) throw new IllegalArgumentException(k); return s; }
  private static String optText(Map<String, Object> b, String k) { Object v = b.get(k); if (v == null) return null; if (!(v instanceof String s)) throw new IllegalArgumentException(k); return s; }
  private static boolean bool(Map<String, Object> b, String k) { if (!(b.get(k) instanceof Boolean v)) throw new IllegalArgumentException(k); return v; }
+ private static Boolean optBool(Map<String, Object> b, String k) { return b.get(k) == null ? null : (Boolean) bool(b, k); }
  private static Integer optInt(Map<String, Object> b, String k) {
   Object v = b.get(k);
   if (v == null) return null;
@@ -186,12 +187,17 @@ public final class LabHttpHandler implements HttpHandler {
   post("/results/(" + U + ")/supersede", entryReq, entryOpt, x -> created(res(new LabResultService(x.k()).supersede(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
   post("/results/(" + U + ")/verifications", s("decision"), s("note"), x ->
    created(res(new LabResultService(x.k()).verify(x.a(), command(x.body()), x.id(1), text(x.body(), "decision"), optText(x.body(), "note"), x.now()))));
+  // Analyser result accepted by one person; another verifies it (V1167).
+  post("/results/(" + U + ")/accept", s(), s("note", "criticalToldTo"), x ->
+   created(res(new LabResultService(x.k()).accept(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), optText(x.body(), "criticalToldTo"), x.now()))));
   Set<String> amendReq = new HashSet<>(entryReq);
   amendReq.add("reasonCode");
   post("/results/(" + U + ")/amendments", amendReq, entryOpt, x ->
    created(res(new LabResultService(x.k()).amend(x.a(), command(x.body()), x.id(1), entry(x.body()), text(x.body(), "reasonCode"), x.now()))));
   get("/orders/(" + U + ")/results", x -> new Out(200, new LabResultService(x.k()).forOrder(x.a(), x.id(1))));
   get("/results/(" + U + ")", x -> new Out(200, new LabResultService(x.k()).forResult(x.a(), x.id(1))));
+  // What waits for a second person, with values and corrections of released reports.
+  get("/results/pending", x -> new Out(200, Map.of("results", new LabResultService(x.k()).pending(x.a()))));
   get("/results/submissions", x -> new Out(200, Map.of("submissions", new LabResultService(x.k()).pendingSubmissions(x.a()))));
 
   // ---- slice 4: critical results (H05); delivery and escalation are M37's
@@ -199,8 +205,8 @@ public final class LabHttpHandler implements HttpHandler {
   get("/critical/open", x -> new Out(200, Map.of("notifications", new LabCriticalService(x.k()).list(x.a(), true))));
   post("/critical/(" + U + ")/attempts", s("methodCode", "outcomeCode"), s("reachedStaffId"), x ->
    created(res(new LabCriticalService(x.k()).recordAttempt(x.a(), command(x.body()), x.id(1), text(x.body(), "methodCode"), text(x.body(), "outcomeCode"), optUuid(x.body(), "reachedStaffId"), x.now()))));
-  post("/critical/(" + U + ")/acknowledge", s("readBackConfirmed"), s("note"), x ->
-   created(res(new LabCriticalService(x.k()).acknowledge(x.a(), command(x.body()), x.id(1), bool(x.body(), "readBackConfirmed"), optText(x.body(), "note"), x.now()))));
+  post("/critical/(" + U + ")/acknowledge", s("readBackConfirmed"), s("note", "methodCode", "reachedStaffId"), x ->
+   created(res(new LabCriticalService(x.k()).acknowledge(x.a(), command(x.body()), x.id(1), bool(x.body(), "readBackConfirmed"), optText(x.body(), "note"), optText(x.body(), "methodCode"), optUuid(x.body(), "reachedStaffId"), x.now()))));
   routes.add(new Route("POST", Pattern.compile("^" + BASE + "/critical/sweep$"), s("commandId"), s(), x -> created(res(new LabCriticalService(x.k()).sweep(x.a(), command(x.body()), x.now())))));
   get("/critical/sweep/last", x -> new Out(200, new LabCriticalService(x.k()).lastSweep(x.a())));
 
@@ -255,11 +261,12 @@ public final class LabHttpHandler implements HttpHandler {
   post("/sendouts/(" + U + ")/cancel", s("reason"), s(), x ->
    created(res(new LabSendoutService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reason"), x.now()))));
   get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
-  post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode", "version"), s(), x -> {
+  // The version seen is required, as version (laboratory Settings page) or expectedVersion (the administration settings form).
+  post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode"), s("version", "expectedVersion", "analyserSecondPerson", "phoneAcknowledgement"), x -> {
    Map<String, Object> b = x.body();
-   Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, "version");
+   Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, b.containsKey("version") ? "version" : "expectedVersion");
    if (minutes == null || version == null) throw new IllegalArgumentException("lab-settings");
-   return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), text(b, "reasonCode"), version, x.now())));
+   return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), text(b, "reasonCode"), version, x.now())));
   });
  }
 
@@ -306,7 +313,7 @@ public final class LabHttpHandler implements HttpHandler {
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
    case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
-   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": return 409;
+   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":
    case "analyzer_not_registered": case "invalid_qc": case "invalid_equipment": case "invalid_settings": case "invalid_period": return 422;

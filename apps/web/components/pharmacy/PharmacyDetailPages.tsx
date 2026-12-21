@@ -180,7 +180,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const orderNotes=useRead<Row[]>(get,"orders/"+orderRef+"/notes",tick);
  const orderQuestions=useRead<Row[]>(get,"orders/"+orderRef+"/questions",tick);
  const orderHolds=useRead<Row[]>(get,"orders/"+orderRef+"/holds",tick);
- const [care,setCare]=useState<""|"ask"|"hold">(""),[careMsg,setCareMsg]=useState(""),[careCode,setCareCode]=useState("OTHER"),[careErr,setCareErr]=useState(""),[careNotice,setCareNotice]=useState("");
+ const [care,setCare]=useState<""|"ask"|"hold">(""),[careMsg,setCareMsg]=useState(""),[careCode,setCareCode]=useState("OTHER"),[careErr,setCareErr]=useState(""),[careNotice,setCareNotice]=useState(""),[stopText,setStopText]=useState("");
  const intents=useRef<Record<string,string>>({});
  const postCare=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setCareErr(serverMessage(r.error,lang));return false;}setCareErr("");return true;};
  const order=queue?list(queue).find(r=>s(r.orderRef).toLowerCase()===orderRef):undefined;
@@ -211,7 +211,9 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const [doc,setDoc]=useState<DocId|null>(null);
  const labelDispense=useRead<Row>(get,doc==="label"&&dispenseIdOf(latest)?"dispenses/"+dispenseIdOf(latest):null,tick);
  // A doctor's stop reaches the pharmacy on the dispense (stopRequested) and as a STOP_REQUESTED exception.
- const stopped=mine.some(d=>d.stopRequested===true)||ex.some(e=>e.kind==="STOP_REQUESTED"&&e.status!=="RESOLVED");
+ // Before the release it is on the order itself (orderStopId), and the pharmacist settles it on this page.
+ const orderStop=s(order?.orderStopId);
+ const stopped=order?.stopRequested===true||mine.some(d=>d.stopRequested===true)||ex.some(e=>e.kind==="STOP_REQUESTED"&&e.status!=="RESOLVED");
  const holds=list(orderHolds||[]);const activeHold=holds.find(h=>s(h.status)==="ACTIVE");
  const status=s(order?.latestDispenseStatus??latest?.status);
  const day=facilityToday();
@@ -232,7 +234,8 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const dispenseId=s(latest?.dispenseId),hasDispense=UUID.test(dispenseId);
  const open=(id:string)=>()=>stashDispense(id);
  const toWorkbench=order?()=>stashOrder(order):undefined,workbench=order?screenPath("M13-S02"):undefined;
- const primary:{icon:LucideIcon;label:string;href?:string;go?:()=>void}=stage==="stop"&&hasDispense?{icon:Hand,label:x.act.stop,href:screenPath("M13-S05"),go:open(dispenseId)}
+ const primary:{icon:LucideIcon;label:string;href?:string;go?:()=>void}=stage==="stop"&&hasDispense&&!orderStop?{icon:Hand,label:x.act.stop,href:screenPath("M13-S05"),go:open(dispenseId)}
+  :stage==="stop"?{icon:Hand,label:x.act.stop,href:orderStop?"#pharmacy-stop":screenPath("M13-S05")}
   :stage==="handover"&&hasDispense?{icon:Hand,label:x.act.handover,href:screenPath("M13-S04"),go:open(dispenseId)}
   :stage==="release"&&hasDispense?{icon:Users,label:x.act.check,href:screenPath("M13-S03"),go:open(dispenseId)}
   :stage==="given"&&hasDispense?{icon:Printer,label:x.act.label,href:screenPath("M13-S04"),go:open(dispenseId)}
@@ -247,7 +250,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const events:[string,string,ReactNode][]=[
   ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {s(d.quantity)} {s(d.unit)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
   ...ex.map((e):[string,string,ReactNode]=>[s(e.openedAt),at(e.openedAt),<>{x.exception}: {x.exKind[s(e.kind)]??s(e.kind)} · {stateWord(e.status)}</>]),
-  ...list(substitutions||[]).map((v):[string,string,ReactNode]=>[s(v.proposedAt??v.createdAt),at(v.proposedAt??v.createdAt),<>{x.substitution}: {medicine(v.substituteProductCode??v.productCode)} · {stateWord(v.status)}</>]),
+  ...list(substitutions||[]).map((v):[string,string,ReactNode]=>[s(v.requestedAt),at(v.requestedAt),<>{x.substitution}: {medicine(v.substituteProductCode??v.productCode)} · {stateWord(v.status)}</>]),
   ...list(orderNotes||[]).map((n):[string,string,ReactNode]=>[s(n.recordedAt),at(n.recordedAt),<>{x.noteWord}: {s(n.note)}</>]),
   ...list(orderQuestions||[]).map((q):[string,string,ReactNode]=>[s(q.askedAt),at(q.askedAt),<>{x.askTitle}: {s(q.message)}{s(q.replyText)?<> · {x.questionReply} {s(q.replyText)}</>:null}</>]),
   ...holds.map((h):[string,string,ReactNode]=>[s(h.heldAt),at(h.heldAt),<>{x.onHoldNote} {s(h.reason)} · {stateWord(h.status)}</>]),
@@ -274,6 +277,10 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
   {[queue,dispenses,exceptions,stock,substitutions].some(r=>r===false)&&<Retry x={x} lang={lang} onRetry={retry}/>}
   {!order&&queue!==false&&<Note tone="n" icon={Info}>{x.notFound}</Note>}
   {stopped&&!done&&<Note tone="r" icon={Hand}><b>{x.stopNote}</b></Note>}
+  {UUID.test(orderStop)&&<div className={css.bar} id="pharmacy-stop">
+   <label className={css.g}>{lang==="fr"?"Ce qui a été fait":"What was done"}<textarea className={css.q} rows={2} maxLength={1000} style={{minWidth:280}} value={stopText} onChange={e=>{setStopText(e.target.value);setCareErr("");}}/></label>
+   <Btn x={x} primary icon={Hand} label={lang==="fr"?"Confirmer l’arrêt":"Confirm the stop"} onClick={()=>void (async()=>{if(stopText.trim().length<3)return setCareErr(lang==="fr"?"Écrivez ce qui a été fait.":"Write what was done.");if(await postCare("stops/"+orderStop.toLowerCase()+"/confirmation",{whatWasDone:stopText.trim()})){setStopText("");setCareNotice(lang==="fr"?"Arrêt confirmé, stock libéré, médecin informé":"Stop confirmed, stock released, doctor told");retry();}})()}/>
+  </div>}
   <ol className={css.steps} aria-label={x.rxTitle}>{steps.map((step,i)=><li key={step} className={i<reached?css.on:undefined}>{i<reached?<CircleCheck aria-hidden="true"/>:<Circle aria-hidden="true"/>} {step}</li>)}</ol>
   <div className={css.bar}>
    <Btn x={x} primary icon={primary.icon} label={primary.label} href={primary.href} onGo={primary.go}/>

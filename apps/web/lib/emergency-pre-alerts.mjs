@@ -8,7 +8,7 @@ import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 
 const BASE="/api/v1/triage/emergency/pre-alerts";
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
-const REFUSALS=["already_closed","command_id_reused","constraint_violation","conflict","serialization_conflict"];
+const REFUSALS=["already_closed","over_setting","command_id_reused","constraint_violation","conflict","serialization_conflict"];
 const CONTROL=/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/;
 
 /** Browser segments (under /api/clinical/triage/emergency) to {path, write, action}, or null. */

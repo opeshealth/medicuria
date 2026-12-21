@@ -34,7 +34,7 @@ async function tokenEndpoint(env,fetcher){
 }
 function validSession(b){
  return b&&Object.keys(b).sort().join(",")==="actorId,capabilities,facilityId,tenantId"&&[b.actorId,b.tenantId,b.facilityId].every(x=>typeof x==="string"&&uuid.test(x))&&
-  Array.isArray(b.capabilities)&&b.capabilities.length>0&&b.capabilities.length<=64&&new Set(b.capabilities).size===b.capabilities.length&&b.capabilities.every(c=>typeof c==="string"&&capability.test(c));
+  Array.isArray(b.capabilities)&&b.capabilities.length>0&&b.capabilities.length<=128&&new Set(b.capabilities).size===b.capabilities.length&&b.capabilities.every(c=>typeof c==="string"&&capability.test(c));
 }
 /**
  * clinical-core calls the patient read right patient:read; the BFF gates call it patient:view. This is the one place the two names meet. It only renames a right the

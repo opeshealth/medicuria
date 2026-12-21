@@ -7,12 +7,15 @@
  * shown: when it was sent (escalatedAt), to whom (the route and, when named, the recipient), and whether
  * the doctor has taken it (the handoff state). Nothing here decides who the doctor is.
  * Without a patient id it works from the observation ids just saved (the vital-signs form).
+ * A reading outside the range does not always raise a hospital alert. Then there is nothing to escalate, and the doctor is told through the
+ * nurse's own report instead (nurse-doctor-report.ts, V1165). `direct` sends that report at once, for readings known to have no alert.
  */
 import {useEffect,useRef,useState} from "react";
 import {Phone} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
+import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import c from "./nurse-carry-out.module.css";
@@ -40,19 +43,20 @@ async function readAlerts(url:string):Promise<Alert[]|null>{
   const rows=listOf(j.items);return Array.isArray(rows)?rows:null;}catch{return null;}
 }
 
-export function NurseTellDoctor({patientId,observationIds,className}:{patientId?:string|null;observationIds?:string[];className?:string}){
+export function NurseTellDoctor({patientId,observationIds,direct,className}:{patientId?:string|null;observationIds?:string[];/** Readings without a hospital alert: what to tell the doctor, and the stay. */direct?:{note:string;encounterId?:string|null};className?:string}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=TELL_DOCTOR_TEXT[L];
  const staff=useStaffDirectory();
- const [state,setState]=useState<"idle"|"busy"|"done"|"refused"|"failed"|"none"|"unread">("idle");
+ const [state,setState]=useState<"idle"|"busy"|"done"|"refused"|"failed"|"none"|"unread"|"reported"|"kept">("idle");
  const [toldAt,setToldAt]=useState(""),[who,setWho]=useState(""),[handoff,setHandoff]=useState("");
  const keys=useRef<Record<string,string>>({});
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  const keyFor=(id:string)=>{const k=keys.current[id];if(k)return k;const v=uuidV4();keys.current[id]=v;return v;};
  async function tell(){
-  if(state==="busy"||state==="done")return;
+  if(state==="busy"||state==="done"||state==="reported")return;
   setState("busy");
   try{
+   if(direct&&patientId){await report(patientId,direct.note,direct.encounterId);return;}
    let alerts:Alert[]|null=null;
    if(observationIds?.length){
     const reads=await Promise.all(observationIds.map(id=>readAlerts("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(id))));
@@ -65,7 +69,7 @@ export function NurseTellDoctor({patientId,observationIds,className}:{patientId?
    const pending=alerts.filter(a=>a.kind==="CRITICAL"&&!a.resolved&&!a.escalatedAt);
    if(!pending.length){
     const sent=alerts.find(a=>a.escalatedAt);
-    if(sent){show(sent);}else if(mounted.current)setState("none");
+    if(sent){show(sent);}else if(patientId)await report(patientId);else if(mounted.current)setState("none");
     return;
    }
    let outcome:"done"|"refused"|"failed"="done";
@@ -86,6 +90,13 @@ export function NurseTellDoctor({patientId,observationIds,className}:{patientId?
    if(sent&&back)show(sent);else if(mounted.current)setState("unread");
   }catch{if(mounted.current)setState("failed");}
  }
+ /** The nurse's own report to the doctor on duty; one command id per report, kept while the answer is unknown. */
+ async function report(patient:string,note?:string,encounterId?:string|null){
+  const key="report|"+patient+"|"+(note??"");
+  const r=await tellTheDoctor(keyFor(key),{kind:"VITAL_SIGN",patientId:patient,encounterId,note});
+  if(r==="delivered"||r==="kept")delete keys.current[key];
+  if(mounted.current)setState(r==="delivered"?"reported":r);
+ }
  function show(a:Alert){
   const routeWord=a.route==="ON_DUTY_TEAM"?t.whoDuty:t.whoResp;
   const named=a.recipientId?staff.find(a.recipientId)?.displayName:"";
@@ -96,9 +107,10 @@ export function NurseTellDoctor({patientId,observationIds,className}:{patientId?
   setState("done");
  }
  const status=state==="done"?t.told.replace("{t}",toldAt).replace("{who}",who)+(handoff?" "+handoff:"")
+  :state==="reported"?DOCTOR_REPORT_TEXT[L].delivered:state==="kept"?DOCTOR_REPORT_TEXT[L].kept
   :state==="refused"?t.refused:state==="failed"?t.failed:state==="none"?t.none:state==="unread"?t.readbackFailed:"";
  return <span className={className}>
-  <button type="button" className={"button-primary "+s.btn} disabled={state==="busy"||state==="done"} aria-busy={state==="busy"||undefined} onClick={()=>void tell()} data-nurse-tell-doctor="">
+  <button type="button" className={"button-primary "+s.btn} disabled={state==="busy"||state==="done"||state==="reported"||state==="kept"} aria-busy={state==="busy"||undefined} onClick={()=>void tell()} data-nurse-tell-doctor="">
    <Phone aria-hidden="true"/>{state==="busy"?t.telling:t.tell}</button>
   <span className={c.sr} role="status" aria-live="polite" data-nurse-tell-doctor-status="">{status}</span>
   {status&&state!=="busy"?<span className={s.small} role="status">{status}</span>:null}

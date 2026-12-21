@@ -31,7 +31,7 @@ const short=(id:unknown)=>str(id).slice(0,8).toUpperCase();
 const NOT_KEPT="Not kept yet: the insurance service has no field for it.";
 
 /** A GET on the insurance proxy with a reload; a refusal (the module switched off included) is kept for the drawn "not answering" note. */
-function useIns(route:string|null,query?:Record<string,string|number>,deps:unknown[]=[]){
+export function useIns(route:string|null,query?:Record<string,string|number>,deps:unknown[]=[]){
  const [s,setS]=useState<{rows:R[];data?:R;failure?:string;loading:boolean}>({rows:[],loading:!!route});const q=JSON.stringify(query??{});
  useEffect(()=>{if(!route){setS({rows:[],loading:false});return;}let live=true;setS(o=>({...o,loading:true}));
   void api<R[]|R>("GET",route,{query:JSON.parse(q)}).then(r=>{if(!live)return;if(!r.ok){setS({rows:[],loading:false,failure:r.error});return;}
@@ -219,6 +219,12 @@ export function CoverPermission(){
 
 /* ------------------------------------------------------------------ Claims */
 const FLOW=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","SETTLED"];
+/** After an approved write-off: how much went back to the patient's account, or that no invoice share carried this claim's number. */
+export function WrittenOff({r}:{r:R}){
+ const w=useW();const f=useFmt();
+ return numv(r.released_minor)>0?<Note tone="ok">{w("Written off. Back on the patient's account:")+" "+f.money(r.released_minor,r.currency)}</Note>
+  :<Note tone="warn">{w("Written off. No insurer share on an invoice carries this claim, so nothing was moved. If a share is still there, release it on the invoice.")}</Note>;
+}
 /** A claim the insurer decided at nothing: the confirmed decision, or the appeal after it, leaves no approved amount. */
 const isDenied=(c:R)=>(c.status==="ADJUDICATED"||c.status==="APPEALED")&&c.approved_minor!=null&&numv(c.approved_minor)===0;
 export function Claims(){
@@ -230,6 +236,8 @@ export function Claims(){
  const names=usePatientNames([...claims.rows,...covers.rows].map(r=>str(r.patient_ref)).filter(Boolean));
  const picked=claims.rows.find(x=>str(x.id)===sel);const detail=useIns(picked?"claim/"+str(picked.id):null,undefined,[tick]);
  const rules=useIns(picked?"rules/"+str(picked.payer_id):null,undefined,[tick]);
+ // The write-offs asked for: what still waits first, then the newest, so the first one of a claim is the one that counts.
+ const writeoffs=useIns("claim-writeoffs",{limit:100},[tick]);
  const done=(m:string)=>{setTick(x=>x+1);setSha("");toast.show(m);};
  const [pick,setPick]=useState("");const visits=useVisits(str(covers.rows.find(cv=>str(cv.id)===pick)?.patient_ref));
  const doc=(o:Record<string,string>)=>o.dref?.trim()&&sha?[{ref:o.dref.trim(),sha256:sha}]:null;
@@ -277,16 +285,20 @@ export function Claims(){
    fields:[{k:"d",label:w("Outcome"),type:"select",options:["OVERTURNED","PARTIAL","UPHELD"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount now approved"),type:"money"},{k:"r",label:w("Reference"),type:"text"},fileField("f",w("Answer file"),setSha)],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok)return w("Fill in:")+" "+w("Amount now approved");if(!sha)return w("Fill in:")+" "+w("Answer file");const ap=appeals[appeals.length-1];if(!ap)return insuranceRefusal("not_found",lang);
     const r=await post("appeal-decision/"+str(ap.id),{...v,claimId:id,outcome:o.d,approvedMinor:m.minor,decisionRef:o.r.trim(),decisionSha256:sha});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const writeoff:Act={id:"writeoff",label:w("Write off"),icon:<Eraser aria-hidden="true"/>,form:{title:w("Write off a refused claim"),ok:w("Write off"),icon:<Eraser aria-hidden="true"/>,info:w("The claim is closed for good. The amount returns to what the patient owes; the insurer's share is given up."),
-   fields:[{k:"why",label:w("Reason"),type:"area"}],
+  const writeoff:Act={id:"writeoff",label:w("Write off"),icon:<Eraser aria-hidden="true"/>,form:{title:w("Write off a refused claim"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("Another person decides on Approvals. Once approved, the claim is closed for good and the insurer's share goes back to what the patient owes."),
+   fields:[{k:"why",label:w("Why"),type:"area"}],
    run:async o=>{const r=await post("claim-writeoff/"+id,{expectedVersion:numv(cl.version),reason:o.why.trim()});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
+  const asked=writeoffs.rows.find(x=>str(x.claim_id)===id);const waits=asked?.status==="REQUESTED";
   const at=FLOW.indexOf(s);
   return <><Who n={names(cl.patient_ref)} sub={short(id)+" · "+payerName(cl.payer_id)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cur)}</Amount>
    <ol className="cx-steps">{FLOW.map((x,k)=><li key={x} className={k<at?"done":k===at?"now":undefined}>{lbl(x,lang)}</li>)}</ol>
    <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
    {reason&&<Note tone="urg">{reason}</Note>}
-   <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&!!reason&&appeal,
-    s==="APPEALED"&&appres,s==="VALIDATED"&&revise,(s==="DRAFT"||s==="VALIDATED")&&cancel,s==="ADJUDICATED"&&denied&&writeoff]} open={open} setOpen={setOpen} onDone={done}/></>;};
+   {waits&&<Note tone="warn">{w("The write-off waits for another person on Approvals.")}</Note>}
+   {asked?.status==="REJECTED"&&s!=="CANCELLED"&&<Note tone="urg">{w("Write-off refused:")+" "+str(asked.decision_note)}</Note>}
+   {asked?.status==="APPROVED"&&<WrittenOff r={asked}/>}
+   <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&!!reason&&!waits&&appeal,
+    s==="APPEALED"&&appres,s==="VALIDATED"&&revise,(s==="DRAFT"||s==="VALIDATED")&&cancel,s==="ADJUDICATED"&&denied&&!waits&&writeoff]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const rows=claims.rows;const cur=str(rows[0]?.currency);const sum=(l:R[])=>f.money(l.reduce((s,x)=>s+numv(x.total_minor),0),cur);
  const cols:Col<R>[]=[{t:w("Claim"),f:x=><b>{short(x.id)}</b>,sort:x=>str(x.id)},{t:w("Patient"),f:x=><Who n={names(x.patient_ref)}/>,sort:x=>names(x.patient_ref)},{t:w("Insurer"),f:x=>payerName(x.payer_id),sort:x=>payerName(x.payer_id)},
   {t:w("Diagnosis"),f:x=>str(x.diagnosis_code)||"—"},{t:w("Amount"),num:true,f:x=>f.money(x.total_minor,x.currency),sort:x=>numv(x.total_minor)},{t:w("State"),f:x=><Badge s={lbl(x.status,lang)} code={x.status}/>,sort:x=>str(x.status)}];

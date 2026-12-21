@@ -19,8 +19,10 @@ test("the lab proxy lets the return through and nothing wider",()=>{
 });
 test("analyser review records VERIFIED or RETURNED through result verifications",()=>{
  const an=read("./drawn/LabAnalyserSendout.tsx");
- assert.match(an,/post\("results\/"\+str\(cur\.resultId\)\+"\/verifications"/);
- assert.match(an,/decision:mode==="accept"\?"VERIFIED":"RETURNED"/);
+ assert.match(an,/post\("results\/"\+str\(cur\.resultId\)\+\(mode==="accept"\?"\/accept":"\/verifications"\)/);
+ assert.match(an,/\{decision:"RETURNED"\}/);
+ assert.doesNotMatch(an,/decision:mode==="accept"/);
+ assert.equal(labAllowed("POST","results/"+U+"/accept"),true);
 });
 test("the laboratory reads test prices from its own billing read",()=>{
  assert.equal(billingAllowed("GET","lab-test-prices"),true);

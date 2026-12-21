@@ -23,6 +23,7 @@ import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../share
 import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
+import {proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
 
 const TEXT={
  en:{admissionTitle:"Admission assessment",transferTitle:"Transfer coordination",planningTitle:"Discharge planning",authorTitle:"Discharge authorisation",
@@ -114,7 +115,11 @@ export function AdmissionAssessmentDrawn({lang:asked}:{lang?:Lang}){
  const vitals=[[t.breathing,rr],[t.oxygen,spo2],[t.temperature,temp]].filter(([,v])=>v.trim()).map(([l,v])=>l+": "+v.trim()).join(" · ");
  const folded=[reason.trim(),vitals,t.condition+": "+(condition==="Stable"?t.stable:t.unstable),plan.trim()?t.plan+": "+plan.trim():""].filter(Boolean).join("\n");
  const active=e.summary&&e.summary.stage==="ACTIVE";
- return <form className={cx.card} aria-label={t.admissionTitle} onSubmit={ev=>{ev.preventDefault();if(!reason.trim()){e.setError(t.needReason);return;}if(!consent){e.setError(t.needConsent);return;}void e.run("encounter.request_admission",{reason:folded},t.requested);}}>
+ return <form className={cx.card} aria-label={t.admissionTitle} onSubmit={ev=>{ev.preventDefault();if(!reason.trim()){e.setError(t.needReason);return;}if(!consent){e.setError(t.needConsent);return;}
+  // The request, then the ward asked and the reason for "Waiting for a bed" (V1163). Pressing again after a failure sends only the details.
+  void (async()=>{const ok=e.summary?.adt?.admissionRequested?true:await e.run("encounter.request_admission",{reason:folded},t.requested);if(!ok)return;
+   const sent=await sendAdmissionDetails({patientId:e.patient,encounterId:e.encounter},ward,reason,e.ledger);
+   e.setError(sent.ok?"":refusedWords(sent.code,lang));if(sent.ok)e.setMessage(t.requested);})();}}>
   {e.pickers}
   <div className={cx.formGrid}>
    <div className={cx.full}><Field id="adm-reason" label={t.reason}><textarea id="adm-reason" className={cx.in} maxLength={1000} value={reason} onChange={ev=>setReason(ev.target.value)}/></Field></div>
@@ -245,7 +250,11 @@ export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
   e.setError("");e.setMessage("");
   const note=await createNoteDraft(e.patient,e.encounter,t.dischargeCondition+": "+condWord+"\n"+summary.trim().slice(0,4000),e.ledger);
   if(!note.ok){e.setError(refusedWords(note.code,lang));return;}
-  await e.run("encounter.authorize_discharge",{authority:authority.trim()},t.noteSaved+" "+t.authorised);
+  // The ward's "To authorise" list shows a proposed outcome: against advice is proposed while the visit is open, otherwise after the authorisation.
+  const stay={patientId:e.patient,encounterId:e.encounter},why=condWord+": "+summary.trim(),against=condition==="Against advice";
+  if(against){const left=await proposeStayOutcome(stay,"LEFT_AGAINST_ADVICE",why,e.ledger);if(!left.ok){e.setError(refusedWords(left.code,lang));return;}}
+  const ok=await e.run("encounter.authorize_discharge",{authority:authority.trim()},t.noteSaved+" "+t.authorised);
+  if(ok&&!against){const told=await proposeStayOutcome(stay,"DISCHARGED",why,e.ledger);if(!told.ok)e.setError(refusedWords(told.code,lang));}
  };
  return <form className={cx.card} aria-label={t.authorTitle} onSubmit={ev=>{ev.preventDefault();void submit();}} noValidate>
   {e.pickers}

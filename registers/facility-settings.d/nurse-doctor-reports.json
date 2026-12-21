@@ -1,0 +1,140 @@
+[
+ {
+  "key": "m10.doctorReport.receiver",
+  "module": "M10",
+  "labelEn": "Who receives what a nurse reports to the doctor",
+  "labelFr": "Qui reçoit ce qu’une infirmière signale au médecin",
+  "type": "enum",
+  "values": [
+   "ON_DUTY",
+   "PRESCRIBER_FOR_MEDICINES"
+  ],
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "receiver",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "receiver",
+      "labelEn": "Who receives it",
+      "labelFr": "Destinataire",
+      "type": "select",
+      "required": true,
+      "options": [
+       "ON_DUTY",
+       "PRESCRIBER_FOR_MEDICINES"
+      ]
+     },
+     {
+      "name": "doseNotGiven",
+      "labelEn": "Doses told to the doctor",
+      "labelFr": "Doses signalées au médecin",
+      "type": "select",
+      "required": true,
+      "options": [
+       "ALL",
+       "HELD_ONLY",
+       "OFF"
+      ]
+     },
+     {
+      "name": "lateLimit",
+      "labelEn": "Late limit (hours)",
+      "labelFr": "Limite de retard (heures)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "ON_DUTY",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 3-nurse.html: the doctor on duty is called. ON_DUTY uses the role in m37.doctorOnDutyRole. PRESCRIBER_FOR_MEDICINES sends a dose not given, a side effect and a medicine order that cannot be done to the prescriber instead, who may be off duty; death, ward worries and vital signs always go to the doctor on duty.",
+  "table": "nurse_doctor_report_settings (V1166)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+ },
+ {
+  "key": "m10.doctorReport.doseNotGiven",
+  "module": "M10",
+  "labelEn": "Doses not given that are told to the doctor",
+  "labelFr": "Doses non administrées signalées au médecin",
+  "type": "enum",
+  "values": [
+   "ALL",
+   "HELD_ONLY",
+   "OFF"
+  ],
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "doseNotGiven"
+  },
+  "default": "ALL",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 3-nurse.html: Not given, doctor told. HELD_ONLY tells the doctor only when the nurse holds the dose; OFF tells nobody (the dose record is kept in every case).",
+  "table": "nurse_doctor_report_settings (V1166)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+ },
+ {
+  "key": "m10.doctorReport.lateLimit",
+  "module": "M10",
+  "labelEn": "Hours after which an old dose event is no longer sent to the doctor",
+  "labelFr": "Heures après lesquelles une ancienne dose n’est plus signalée au médecin",
+  "type": "integer",
+  "min": 1,
+  "max": 168,
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "lateLimit"
+  },
+  "default": 24,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "One day: after an upgrade or a long outage, yesterday's missed doses must not arrive as if they were new. The server accepts 1 to 168 hours.",
+  "table": "nurse_doctor_report_settings (V1166)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+ }
+]

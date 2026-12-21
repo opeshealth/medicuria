@@ -116,16 +116,19 @@ export function AnalyserResults(){
  // GET results/submissions (M11): inbound analyser results still ENTERED, waiting for a person to verify them.
  const list=useLabList("results/submissions","submissions");
  const {post,busy}=useLab();const i=l==="fr"?1:0;
- const [cur,setCur]=useState<Row|null>(null),[mode,setMode]=useState<""|"accept"|"reject"|"rerun">(""),[af,setAf]=useState({c:"",why:""}),[err,setErr]=useState("");
+ const [cur,setCur]=useState<Row|null>(null),[mode,setMode]=useState<""|"accept"|"reject"|"rerun">(""),[af,setAf]=useState({c:"",why:"",crit:""}),[err,setErr]=useState("");
  const valueOf=(r:Row)=>str(r.valueKind)==="QUANTITY"?[str(r.valueNumeric),str(r.unit)].filter(Boolean).join(" "):str(r.valueText);
- const closeAn=()=>{setCur(null);setMode("");setErr("");setAf({c:"",why:""});};
+ const closeAn=()=>{setCur(null);setMode("");setErr("");setAf({c:"",why:"",crit:""});};
  const decide=async()=>{
   if(!cur)return;
   const why=AN_DLG.reject!.fields![0]!.options!.find(o=>o[0]===af.why);
   if(mode!=="accept"&&mode!=="rerun"&&!why){setErr(i?"Choisissez un motif.":"Choose a reason.");return;}
   const note=mode==="accept"?af.c.trim():mode==="rerun"?((i?"Repasser":"Run again")+(af.c.trim()?" : "+af.c.trim():"")):(why![0]+(af.c.trim()?" : "+af.c.trim():""));
-  const body:Record<string,unknown>={decision:mode==="accept"?"VERIFIED":"RETURNED",...(note?{note:note.slice(0,300)}:{})};
-  if(await post("results/"+str(cur.resultId)+"/verifications",body)){closeAn();void list.load();}
+  // Accept only puts the value into the result; another person validates it on the Results page (V1167). Reject and run again send it back.
+  const critical=str(cur.interpretation).startsWith("CRITICAL");
+  if(mode==="accept"&&critical&&af.crit.trim().length<2){setErr(i?"Une valeur critique exige le nom de la personne prévenue.":"A critical value needs the name of the person told.");return;}
+  const body:Record<string,unknown>={...(mode==="accept"?(critical?{criticalToldTo:af.crit.trim()}:{}):{decision:"RETURNED"}),...(note?{note:note.slice(0,300)}:{})};
+  if(await post("results/"+str(cur.resultId)+(mode==="accept"?"/accept":"/verifications"),body)){closeAn();void list.load();}
  };
  const anPaper=():PreviewContent=>{const base=paper("an",l,"");return {...base,warning:null,table:{columns:base.table!.columns,rows:(list.rows??[]).map((r,n)=>[String(n+1),str(r.accessionNo)||"—",str(r.patientId).slice(0,8),plainCode(str(r.analyteCode),l)+": "+(valueOf(r)||"—")])}};};
  return <div className={css.page}>
@@ -142,6 +145,8 @@ export function AnalyserResults(){
   {cur&&mode&&<LiveDialog lang={l} title={AN_DLG[mode]!.title[i]} save={AN_DLG[mode]!.save![i]} busy={busy} onSave={()=>void decide()} onClose={()=>{setMode("");setErr("");}}>
    {mode==="reject"&&<Fld id="an-why" label={i?"Motif":"Reason"}><select id="an-why" className={f.in} value={af.why} onChange={e=>setAf({...af,why:e.target.value})}><option value="">—</option>{AN_DLG.reject!.fields![0]!.options!.map(o=><option key={o[0]} value={o[0]}>{o[i]}</option>)}</select></Fld>}
    <Fld id="an-c" label={i?"Commentaire":"Comment"}><input id="an-c" className={f.in} maxLength={250} value={af.c} onChange={e=>setAf({...af,c:e.target.value})}/></Fld>
+   {mode==="accept"&&str(cur.interpretation).startsWith("CRITICAL")&&<Fld id="an-crit" label={AN_DLG.accept!.fields![1]![i?"fr":"en"]}><input id="an-crit" className={f.in} maxLength={200} value={af.crit} onChange={e=>setAf({...af,crit:e.target.value})}/></Fld>}
+   {mode==="accept"&&<p>{i?"Il attend ensuite la validation par une autre personne.":"It then waits for validation by another person."}</p>}
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}
   {dlg&&<StepDialog d={AN_DLG[dlg]!} lang={l} why={w.anNone} onClose={()=>setDlg("")}/>}
@@ -222,7 +227,9 @@ export function SentOutTests(){
   if(!cur)return;const id=str(cur.sendoutId);let route="",body:Record<string,unknown>={};
   if(dlg==="courier"){if(!need(!!sf.who.trim()&&!!sf.temp))return;route="dispatch";body={courierName:sf.who.trim(),transportTemperature:sf.temp,...(sf.n?{containerCount:Number(sf.n)}:{})};}
   else if(dlg==="result"){if(!need(!!sf.res.trim()))return;route="result";body={resultText:sf.res.trim(),...(sf.ref.trim()?{theirReportNo:sf.ref.trim()}:{})};}
-  else if(dlg==="review"){if(!need(sf.ok==="yes"))return;route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}
+  else if(dlg==="review"){
+   if(sf.ok==="no"){setErr(l==="fr"?"Il ne peut être joint que s’il est conforme.":"It can only be attached when it matches.");return;}
+   if(!need(sf.ok==="yes"))return;route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}
   else if(dlg==="cancel"){if(!need(!!sf.why.trim()))return;route="cancel";body={reason:sf.why.trim()};}
   if(route&&await post("sendouts/"+id+"/"+route,body)){setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setCur(null);close();reload();}
  };
@@ -254,7 +261,9 @@ export function SentOutTests(){
     <Fld id="so-temp" label={i?step.fields![1]!.fr:step.fields![1]!.en}><select id="so-temp" className={f.in} value={sf.temp} onChange={e=>setSf({...sf,temp:e.target.value})}><option value="">—</option>{SO_TEMPS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
     {inp("n",i?step.fields![2]!.fr:step.fields![2]!.en,{type:"number",min:1,max:99,inputMode:"numeric"})}</>}
    {dlg==="result"&&<>{inp("res",i?step.fields![0]!.fr:step.fields![0]!.en)}{inp("ref",i?step.fields![1]!.fr:step.fields![1]!.en)}</>}
-   {dlg==="review"&&<><Fld id="so-ok" label={i?step.fields![0]!.fr:step.fields![0]!.en}><select id="so-ok" className={f.in} value={sf.ok} onChange={e=>setSf({...sf,ok:e.target.value})}><option value="">—</option><option value="yes">{i?"Oui":"Yes"}</option><option value="no">{i?"Non":"No"}</option></select></Fld>
+   {/* As drawn: the reviewer reads the patient, the test and the outside result above the question. */}
+   {dlg==="review"&&<><p><b><PatientName id={cur.patientId}/></b> · {str(cur.testText)}<br/>{str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"}{str(lastEvent(cur,"RESULT_RECEIVED")?.theirReportNo)&&<small> · {str(lastEvent(cur,"RESULT_RECEIVED")?.theirReportNo)}</small>}</p>
+    <Fld id="so-ok" label={i?step.fields![0]!.fr:step.fields![0]!.en}><select id="so-ok" className={f.in} value={sf.ok} onChange={e=>setSf({...sf,ok:e.target.value})}><option value="">—</option><option value="yes">{i?"Oui":"Yes"}</option><option value="no">{i?"Non":"No"}</option></select></Fld>
     {inp("c",i?step.fields![1]!.fr:step.fields![1]!.en)}</>}
    {dlg==="cancel"&&inp("why",i?step.fields![0]!.fr:step.fields![0]!.en)}
    {err&&<p role="alert">{err}</p>}

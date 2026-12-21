@@ -98,10 +98,37 @@ public class PaymentClearance {
   * {@code visitRef} is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION, V1277): the consultation
   * fee account is opened on whichever the facility charges at, so either reference clears the queue gate once paid. An arrival reception
   * marked EMERGENCY_PAY_LATER is answered PAY_LATER and cleared: the deferral (reason and author, append-only) is the decision, the debt stays.
+  * A patient whose insurance card reception checked goes straight to the queue (drawing 4), answered INSURED: see {@link #insuranceChecked}.
   */
  public Map<String,Object> visit(OperationWorkflow.Actor a,UUID visitRef,UUID patientRef){
   a.require("m19:clearance_read");
   return core.scoped(a,()->{
+   Map<String,Object> answer=visitAnswer(a,visitRef,patientRef);
+   // Asked only when the money itself does not clear the visit, so a paid visit keeps its own answer.
+   if(Boolean.TRUE.equals(answer.get("cleared")))return answer;
+   Optional<UUID> checked=insuranceChecked(a,visitRef,patientRef);
+   return checked.<Map<String,Object>>map(arrival->Map.of("visitRef",visitRef.toString(),"state","INSURED","cleared",true,"decisionRef","insurance-check:"+arrival)).orElse(answer);
+  });
+ }
+ /** Governed M19 setting: 1 (as drawn) = "Insurance card checked" at reception lets the patient into the queue; 0 = the fee is settled first. */
+ static final String INSURANCE_SETTING="insurance_checked_clears_queue";
+ /**
+  * The arrival whose insurance card reception checked, when that lets this visit into the queue: the setting is on, the clearance policy accepts
+  * insurance, and it is the visit itself (an arrival id) or, for a triage case, the patient's latest arrival within the consultation fee window.
+  * The debt and the fee are untouched: the cashier still records the insurer's share and collects the rest.
+  */
+ private Optional<UUID> insuranceChecked(OperationWorkflow.Actor a,UUID visitRef,UUID patientRef){
+  if(org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",INSURANCE_SETTING)!=1||!policy(a).insurance())return Optional.empty();
+  // Arrivals recorded before V1284 carry the choice only in the payment choices of the RECEPTION charge point.
+  if(!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_arrival_payment_intents WHERE cell_id=? AND facility_id=? AND arrival_ref=? AND patient_ref=? AND payment_intent='INSURANCE_CHECKED'",
+    Integer.class,a.cell(),a.facility(),visitRef,patientRef).isEmpty())return Optional.of(visitRef);
+  long hours=org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",ConsultationFeeService.WINDOW_SETTING);
+  return core.jdbc.queryForList("SELECT arrival_ref,insurance_checked FROM "+T+"m19_patient_arrivals WHERE cell_id=? AND facility_id=? AND patient_ref=? AND identified_at>clock_timestamp()-make_interval(hours=>?) "+
+    "ORDER BY (arrival_ref=?) DESC,identified_at DESC,arrival_ref LIMIT 1",a.cell(),a.facility(),patientRef,(int)hours,visitRef)
+   .stream().filter(r->Boolean.TRUE.equals(r.get("insurance_checked"))).map(r->(UUID)r.get("arrival_ref")).findFirst();
+ }
+ /** The answer of the money alone. Call inside the scoped transaction. */
+ private Map<String,Object> visitAnswer(OperationWorkflow.Actor a,UUID visitRef,UUID patientRef){
    Policy policy=policy(a);
    if(!policy.routineCheck())return Map.of("visitRef",visitRef.toString(),"state","NOT_REQUIRED","cleared",true,"decisionRef","policy:"+policy.id());
    if(!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_arrival_payment_intents WHERE cell_id=? AND facility_id=? AND arrival_ref=? AND patient_ref=? AND payment_intent='EMERGENCY_PAY_LATER'",
@@ -120,7 +147,6 @@ public class PaymentClearance {
    UUID account=(UUID)r.getFirst().get("account_id");Decision d=derive(a,account);
    long version=core.jdbc.queryForObject("SELECT COALESCE(max(version),0) FROM "+T+"m19_clearance_decisions WHERE cell_id=? AND facility_id=? AND account_id=?",Long.class,a.cell(),a.facility(),account);
    return Map.of("visitRef",visitRef.toString(),"state",d.state(),"cleared",d.cleared(),"decisionRef",account+":"+version);
-  });
  }
  public Map<String,Object> account(OperationWorkflow.Actor a,UUID account){
   a.require("m19:read");

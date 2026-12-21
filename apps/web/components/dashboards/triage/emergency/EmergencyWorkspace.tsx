@@ -23,6 +23,8 @@ import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
 import {EdProvider} from "./ed-context";
+import {caseStates,useBoard} from "./ed-events";
+import {useBoardRows} from "./ed-board-rows";
 import {MENUS,ROLES,ROLE_TITLE,isView,roleOf,type View} from "./ed-config";
 import {phaseState} from "./ed-phase";
 
@@ -40,7 +42,13 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const caseId=params.get("case");
  const reads=useEmergencyReads();
  const {loaded,labels}=reads;
- const queue=(hasRows(loaded.queue)?loaded.queue!.rows??[]:[]) as QueueRow[];
+ const triageRows=(hasRows(loaded.queue)?loaded.queue!.rows??[]:[]) as QueueRow[];
+ // Patients the doctor already took over are no longer in the triage queue, but still in the department: the board names them.
+ const board=useBoard();
+ const states=useMemo(()=>caseStates(board.value),[board.value]);
+ const known=useMemo(()=>loaded.queue&&loaded.queue.phase!=="loading"?new Set(triageRows.map(r=>r.caseId)):null,[loaded.queue]); // eslint-disable-line react-hooks/exhaustive-deps
+ const boardRows=useBoardRows(states,known);
+ const queue=[...triageRows,...boardRows];
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];
  const names=usePatientNames([...queue,...handovers].map(r=>r.patientId));
  const [now,setNow]=useState(()=>new Date());
@@ -56,9 +64,9 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   nameOf:(id:string)=>names(id)??t.nameUnknown,
   labelOf:(r:QueueRow)=>queueLabel(Math.max(0,queue.findIndex(q=>q.caseId===r.caseId)),L),
   priorityName:(code:string|null)=>{if(!code)return null;const l=(labels??[]).find(x=>x.code===code);return l?(L==="fr"?l.fr:l.en):code;},
-  now,params,go,reload:reads.reload,person,
+  now,params,go,reload:reads.reload,person,board,states,
   // eslint-disable-next-line react-hooks/exhaustive-deps
- }),[role,L,loaded,labels,queue,handovers,names,now,params.toString(),reads.reload,person]);
+ }),[role,L,loaded,labels,queue,handovers,names,now,params.toString(),reads.reload,person,board.value]);
 
  const key=params.get("key");
  const allowed=MENUS[role].includes(view)||(!!caseId&&MENUS[role].includes("patients"));

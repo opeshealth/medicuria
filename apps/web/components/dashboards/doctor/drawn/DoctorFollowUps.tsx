@@ -8,6 +8,7 @@
  * a patient to see again with the wished window. Today: the window starts today; Upcoming: later; Missed: still waiting after the window;
  * Done: booked. Where it stands: Asked (waiting), Booked (offered or booked); Came and Closed are not sent. Why and the phone (Call) come from
  * the doctor's follow-up (/api/scheduling/proxy/follow-ups, V100), written after the waitlist entry with its own idempotency key.
+ * A follow-up asked at discharge has no waitlist entry: it is listed from the follow-ups themselves, with its own state.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {CalendarClock,CalendarDays,CalendarPlus,Check,CircleCheck,Clock,Eye,LogOut,MessageSquare,MousePointerClick,Loader,Phone,TriangleAlert,User,Pencil,X} from "lucide-react";
@@ -17,13 +18,13 @@ import {useJsonRead} from "../DrawnMore";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 {}import {facilityDay} from "../../../../lib/facility-format";
 import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
-import {Acts,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,ListBar,More,Page,Panel,PatientWho,Ring,Steps,Table,Tabs,Tiles,Unread,cx,matches,useLang,type Lang} from "./Kit";
+import {Acts,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,ListBar,More,Page,Panel,PatientWho,Ring,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,matches,useLang,type Lang} from "./Kit";
 import {api as schedulingApi,uuid as uuidRe} from "../../../../lib/scheduling/client";
 import {ResourceSelect,type ResourceList} from "../../../scheduling/pickers";
 import {IdentityProofIssue} from "../../../registry/IdentityProofIssue";
 import {uuidV4} from "../../../../lib/uuid";
 
-export type Wait={id:string;patientId:string|null;status:string;from:string|null;until:string|null;createdAt:string|null};
+export type Wait={id:string;patientId:string|null;status:string;from:string|null;until:string|null;createdAt:string|null;followUp?:FollowUp};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const str=(v:unknown)=>typeof v==="string"&&v?v:null;
 export function parseWaitlist(body:unknown):Wait[]|null{
@@ -74,26 +75,37 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  const [tick,setTick]=useState(0);
  const read=useJsonRead<Wait[]>("/api/scheduling/proxy/waitlist/page?limit=100",parseWaitlist,tick);
  // Why and the phone to call: the follow-ups the doctor asked for (scheduling-core V100), matched to the waitlist row by patient, newest first.
- const fus=useJsonRead<FollowUp[]>("/api/scheduling/proxy/follow-ups?limit=100",parseFollowUps,tick);
- const fuOf=(w:Wait)=>w.patientId?(fus.data??[]).filter(f=>f.patientRef===w.patientId&&f.status==="OPEN").sort((a,b)=>b.createdAt.localeCompare(a.createdAt))[0]??null:null;
- const all=useMemo(()=>(read.data??[]).filter(w=>w.status!=="CANCELLED"),[read.data]);
+ // The service lists the oldest due date first and at most 100, so the read starts 90 days back: a new follow-up is not pushed out by old ones.
+ const [fuFrom]=useState(()=>facilityDay(Date.now()-90*86400000,zone));
+ const fus=useJsonRead<FollowUp[]>("/api/scheduling/proxy/follow-ups?limit=100&from="+fuFrom,parseFollowUps,tick);
+ const fuOf=(w:Wait)=>w.followUp??(w.patientId?(fus.data??[]).filter(f=>f.patientRef===w.patientId&&f.status==="OPEN").sort((a,b)=>b.createdAt.localeCompare(a.createdAt))[0]??null:null);
+ // "Book follow-up" writes a waitlist entry and a follow-up due on its first day (else the day it was asked): that pair is one row. A follow-up
+ // with no such entry (asked at discharge) is a row of its own.
+ const all=useMemo(()=>{
+  const waits=(read.data??[]).filter(w=>w.status!=="CANCELLED"),taken=new Set(waits.map(w=>{const at=w.from??w.createdAt;return w.patientId+"|"+(at?facilityDay(at,zone):"");}));
+  const own=(fus.data??[]).filter(f=>f.status!=="CANCELLED"&&f.stands!=="CANCELLED"&&!taken.has(f.patientRef+"|"+f.dueOn))
+   .map((f):Wait=>({id:f.followUpId,patientId:UUID.test(f.patientRef)?f.patientRef:null,status:f.stands==="BOOKED"||f.stands==="DONE"?"BOOKED":"WAITING",from:null,until:null,createdAt:f.createdAt,followUp:f}));
+  return [...waits,...own];
+ },[read.data,fus.data,zone]);
  const who=usePatientIdentities(all.map(w=>w.patientId).filter((x):x is string=>!!x));
  const [now]=useState(()=>Date.now());
  const [open,setOpen]=useState<Wait|null>(null);
  const live=(w:Wait)=>w.status==="WAITING"||w.status==="OFFERED";
  const day=(v:string|null)=>v?facilityDay(v,zone):null;
+ /** The day a row is due: a follow-up's own date, else the first day of the wished window. */
+ const due=(w:Wait)=>w.followUp?.dueOn??day(w.from);
  const groups:Record<Tab,Wait[]>={
-  today:all.filter(w=>live(w)&&day(w.from)===today),
-  upcoming:all.filter(w=>live(w)&&!!w.from&&(day(w.from)??"")>today),
-  missed:all.filter(w=>w.status==="WAITING"&&!!w.until&&Date.parse(w.until)<now),
+  today:all.filter(w=>live(w)&&due(w)===today),
+  upcoming:all.filter(w=>live(w)&&(due(w)??"")>today),
+  missed:all.filter(w=>w.followUp?w.followUp.stands==="MISSED":w.status==="WAITING"&&!!w.until&&Date.parse(w.until)<now),
   done:all.filter(w=>w.status==="BOOKED")};
  const ready=read.phase==="ready";
  if(sub>0)return <Page data-drawn-doctor="follow-ups-other"><GenericDrawn item={{en:"Follow-ups",fr:"Suivis"}} icon={CalendarDays} screens={FOLLOW_UP_SCREENS} sub={sub} onSub={setSub} lang={lang}>{sub===1?<DischargePlanningDrawn lang={lang}/>:<DischargeAuthorisationDrawn lang={lang}/>}</GenericDrawn><div className={cx.end}/></Page>;
  const titles:Record<Tab,string>={today:t.listToday,upcoming:t.listUpcoming,missed:t.listMissed,done:t.listDone};
  const list=groups[tab].filter(w=>matches(q,w.patientId?who[w.patientId]?.name:null));
  const steps=[{icon:Pencil,label:t.asked},{icon:CalendarDays,label:t.booked},{icon:User,label:t.came},{icon:Check,label:t.closed}];
- const reached=(w:Wait)=>w.status==="BOOKED"||w.status==="OFFERED"?2:1;
- const stateWord=(w:Wait)=>w.status==="WAITING"?t.waiting:w.status==="OFFERED"?t.offered:w.status==="BOOKED"?t.bookedW:t.cancelled;
+ const reached=(w:Wait)=>w.followUp?.stands==="DONE"?3:w.status==="BOOKED"||w.status==="OFFERED"?2:1;
+ const stateWord=(w:Wait)=>w.followUp?.stands==="DONE"?t.came:w.status==="WAITING"?t.waiting:w.status==="OFFERED"?t.offered:w.status==="BOOKED"?t.bookedW:t.cancelled;
  const name=(w:Wait)=>patientLabel(w.patientId&&who[w.patientId]?{...who[w.patientId],age:null}:undefined,lang);
  return <Page data-drawn-doctor="follow-ups">
   <Head icon={CalendarDays} title={t.title} line={t.line} id="fu-title" actions={<Btn primary icon={CalendarPlus} onClick={()=>setBooking(true)}>{t.book}</Btn>}/>
@@ -109,7 +121,7 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
     <Unread phase={read.phase} lang={lang} what={t.what}/>
     {ready&&<Table lang={lang} caption={titles[tab]} empty={list.length===0} cols={[{icon:User,label:t.patient},{icon:MessageSquare,label:t.why},{icon:Clock,label:t.due},{icon:Loader,label:t.stands},{icon:MousePointerClick,label:t.action}]}>
      {list.map(w=><tr key={w.id}><td>{w.patientId?<PatientWho who={who[w.patientId]} lang={lang}/>:"—"}</td>
-      <td>{fuOf(w)?.reason??<span aria-hidden="true">—</span>}</td><td>{w.from?showTime(w.from):"—"}</td>
+      <td>{fuOf(w)?.reason??<span aria-hidden="true">—</span>}</td><td>{w.followUp?dayWords(w.followUp.dueOn,lang):w.from?showTime(w.from):"—"}</td>
       <td><Steps steps={steps} reached={reached(w)} word={stateWord(w)}/></td>
       <td><span data-row-actions="">{tab==="missed"&&(fuOf(w)?.contactPhone?<Btn icon={Phone} href={"tel:"+fuOf(w)!.contactPhone!.replace(/[^+0-9]/g,"")}>{t.call}</Btn>:<Btn icon={Phone} why={t.noPhoneW}>{t.call}</Btn>)}<Btn primary icon={Eye} onClick={()=>setOpen(w)}>{t.details}</Btn></span></td></tr>)}
     </Table>}
@@ -126,7 +138,7 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
   {booking&&<BookFollowUp lang={lang} onClose={()=>setBooking(false)} onDone={()=>setTick(n=>n+1)}/>}
   {open&&<Drawer title={t.title2.replace("{n}",name(open))} onClose={()=>setOpen(null)} lang={lang}>
    {open.patientId&&<PatientWho who={who[open.patientId]} lang={lang}/>}<div className={cx.gap10}/>
-   <Detail lang={lang} rows={[[t.asked2,open.createdAt?showTime(open.createdAt):"—"],[t.window,(open.from?showTime(open.from):"—")+" – "+(open.until?showTime(open.until):"—")],[t.state,stateWord(open)],[t.reason,fuOf(open)?.reason??"—"],[t.phone,fuOf(open)?.contactPhone??"—"]]}/>
+   <Detail lang={lang} rows={[[t.asked2,open.createdAt?showTime(open.createdAt):"—"],open.followUp?[t.due,dayWords(open.followUp.dueOn,lang)]:[t.window,(open.from?showTime(open.from):"—")+" – "+(open.until?showTime(open.until):"—")],[t.state,stateWord(open)],[t.reason,fuOf(open)?.reason??"—"],[t.phone,fuOf(open)?.contactPhone??"—"]]}/>
    <Steps steps={steps} reached={reached(open)} word={stateWord(open)}/>
   </Drawer>}
  </Page>;

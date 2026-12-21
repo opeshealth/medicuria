@@ -10,7 +10,7 @@ import Link from "next/link";
 import {useState} from "react";
 import {ArrowLeft,Check,Circle,CircleCheck,ClipboardList,Boxes,Printer,Repeat,Truck,Undo2,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
-import {approveRequest,failure,getPickSuggestion,issueRequest,pickRequest,rejectRequest,undoPick,type Failure,type PickInput,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
+import {approveRequest,createBackOrder,failure,getPickSuggestion,issueRequest,pickRequest,rejectRequest,undoPick,type Failure,type PickInput,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {ActionProblem,Done,LoadProblem,PageHead,actorOf,css,cx,useCommand,useDates,useStockRequest,useStockText} from "../stock-requests/shared";
 import {StockShell} from "../stock-office/StockShell";
@@ -41,7 +41,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
  </StockShell>;
  const r=req.value;
  const after=(out:StockRequest|null,message:string)=>{if(out){set(out);setView("record");setNote("");setDone(message);}};
- const backOrder=r.lines.reduce((n,l)=>n+(l.quantityIssued>0||r.status==="PART_ISSUED"?Math.max(0,(l.quantityApproved??0)-l.quantityIssued):0),0);
+ const backOrder=r.lines.reduce((n,l)=>n+(!r.followedBy&&(l.quantityIssued>0||r.issueRef!==null)?Math.max(0,(l.quantityApproved??0)-l.quantityIssued):0),0);
  const lineOf=(n:number)=>r.lines.find(l=>l.lineNo===n);
  const openPicks=r.picks.filter(p=>p.state!=="UNDONE");
  const requester=r.history.find(h=>h.fromStatus===null)?.actorName??t.unknownPerson;
@@ -63,6 +63,8 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   after(await run("pick:"+r.version+":"+JSON.stringify(picks),id=>pickRequest(r.requestNo,{picks,expectedVersion:r.version,commandId:id})),t.done.picked);
  }
  async function undo(){after(await run("undo:"+r.version,id=>undoPick(r.requestNo,{expectedVersion:r.version,commandId:id})),t.done.undone);}
+ /** After the receipt the rest becomes a new approved request; its own page then opens for picking. */
+ async function restAsNew(){const made=await run("back:"+r.version,id=>createBackOrder(r.requestNo,{expectedVersion:r.version,commandId:id}));if(made)window.location.assign(OFFICE_BASE+"/"+made.requestNo);}
  async function issue(){const who=carriedBy.trim();after(await run("issue:"+r.version+who,id=>issueRequest(r.requestNo,{carriedBy:who,expectedVersion:r.version,commandId:id})),t.done.issued);}
 
  const at=stepIndex(r.status);
@@ -76,7 +78,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   [t.kv.issuedBy,r.issuedBy?(actorOf(r,"ISSUED")??actorOf(r,"PART_ISSUED")??"—"):"—"],
   [t.kv.carriedBy,r.carriedBy??"—"],
   [t.kv.receivedBy,r.receivedBy?(actorOf(r,"RECEIVED")??"—"):"—"],
-  [t.kv.backOrder,backOrder?String(backOrder):"—"],
+  [t.kv.backOrder,r.followedBy??r.backOrderOf??(backOrder?String(backOrder):"—")],
   ...(r.shortReason?[[t.kv.shortReason,r.shortReason] as [string,string]]:[]),
   ...(r.rejectionReason?[[t.kv.rejection,r.rejectionReason] as [string,string]]:[]),
   ...(r.cancelReason?[[t.kv.cancelled,r.cancelReason] as [string,string]]:[]),
@@ -89,6 +91,7 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
    {r.status==="APPROVED"&&<button type="button" className={cx("button-primary",css.btn)} onClick={openPick}><Boxes aria-hidden="true"/>{t.pickFefo}</button>}
    {r.status==="PICKED"&&<><button type="button" className={cx("button-primary",css.btn)} onClick={()=>{setCarriedBy("");setView("issue");}}><Truck aria-hidden="true"/>{t.issueToDept}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("undo")}><Undo2 aria-hidden="true"/>{t.undoPick}</button></>}
+   {r.status==="RECEIVED"&&backOrder>0&&<button type="button" className={cx("button-primary",css.btn)} disabled={busy!==null} onClick={()=>void restAsNew()}><Repeat aria-hidden="true"/>{t.createBackOrder}</button>}
    {r.status==="PART_ISSUED"&&<button type="button" className={cx("button-primary",css.btn)} onClick={openPick}><Repeat aria-hidden="true"/>{t.createBackOrder}</button>}
    <Link className={cx("button-secondary",css.btn)} href={printHref("request")}><Printer aria-hidden="true"/>{t.requisition}</Link>
    {openPicks.length>0&&<Link className={cx("button-secondary",css.btn)} href={printHref("pick")}><Printer aria-hidden="true"/>{t.pickList}</Link>}

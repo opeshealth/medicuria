@@ -5181,10 +5181,642 @@
     }
    }
   },
+  "/api/v1/clinical/nursing/doctor-reports": {
+   "post": {
+    "operationId": "tellTheDoctor",
+    "summary": "V1165: a nurse tells the doctor (nursing_task:perform). WARD_CONCERN needs note; ORDER_NOT_DONE needs orderId (a medicine order of this patient) and reasonCode. The report, its audit row and the outbox event nursing_report.raised are one transaction; the relay hands it to M37 for the doctor on duty (m37.doctorOnDutyRole) or the prescriber (m10.doctorReport.receiver). Death, side effect and dose not given are reported by their own commands.",
+    "x-kind": "report.send",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "kind"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "WARD_CONCERN",
+           "VITAL_SIGN",
+           "ORDER_NOT_DONE"
+          ]
+         },
+         "encounterId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "orderId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "reportId",
+          "replay"
+         ],
+         "properties": {
+          "reportId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/doctor-reports/{reportId}": {
+   "get": {
+    "operationId": "getDoctorReport",
+    "summary": "One report to the doctor and whether M37 has taken it (nursing_task:read or nursing_task:perform).",
+    "x-kind": "report.get",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "reportId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "reportId",
+          "kind",
+          "patientId",
+          "reportedBy",
+          "reportedAt",
+          "deliveredAt"
+         ],
+         "properties": {
+          "reportId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "kind": {
+           "type": "string",
+           "enum": [
+            "DEATH",
+            "DOSE_NOT_GIVEN",
+            "SIDE_EFFECT",
+            "WARD_CONCERN",
+            "VITAL_SIGN",
+            "ORDER_NOT_DONE"
+           ]
+          },
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "encounterId": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "sourceId": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid",
+           "description": "The death report, the dose or the medicine order the report is about"
+          },
+          "outcome": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "DOSE_NOT_GIVEN only: OMITTED, REFUSED or HELD"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "subject": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The medicine, the check, or for a death the colleague present"
+          },
+          "note": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The nurse's words"
+          },
+          "recipientId": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid",
+           "description": "The prescriber, when the setting m10.doctorReport.receiver says so; null = the doctor on duty"
+          },
+          "reportedBy": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "reportedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "deliveredAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time",
+           "description": "When M37 took the message; null = not delivered yet"
+          },
+          "happenedAt": {
+           "type": "string",
+           "format": "date-time",
+           "description": "The time a death was found or a dose was recorded; otherwise the time of the report"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/doctor-reports/by-message/{messageId}": {
+   "get": {
+    "operationId": "getDoctorReportByMessage",
+    "summary": "The nurse's report behind an M37 message, for the doctor's Notifications page (nursing_task:read or nursing_task:perform). 404 when the message is not such a report.",
+    "x-kind": "report.byMessage",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "messageId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "reportId",
+          "kind",
+          "patientId",
+          "reportedBy",
+          "reportedAt",
+          "deliveredAt"
+         ],
+         "properties": {
+          "reportId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "kind": {
+           "type": "string",
+           "enum": [
+            "DEATH",
+            "DOSE_NOT_GIVEN",
+            "SIDE_EFFECT",
+            "WARD_CONCERN",
+            "VITAL_SIGN",
+            "ORDER_NOT_DONE"
+           ]
+          },
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "encounterId": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "sourceId": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid",
+           "description": "The death report, the dose or the medicine order the report is about"
+          },
+          "outcome": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "DOSE_NOT_GIVEN only: OMITTED, REFUSED or HELD"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "subject": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The medicine, the check, or for a death the colleague present"
+          },
+          "note": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The nurse's words"
+          },
+          "recipientId": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid",
+           "description": "The prescriber, when the setting m10.doctorReport.receiver says so; null = the doctor on duty"
+          },
+          "reportedBy": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "reportedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "deliveredAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time",
+           "description": "When M37 took the message; null = not delivered yet"
+          },
+          "happenedAt": {
+           "type": "string",
+           "format": "date-time",
+           "description": "The time a death was found or a dose was recorded; otherwise the time of the report"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/doctor-report-settings": {
+   "get": {
+    "operationId": "getDoctorReportSettings",
+    "summary": "V1166: facility settings m10.doctorReport.receiver, .doseNotGiven and .lateLimit.",
+    "x-kind": "report.settings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "receiver": {
+           "type": "string",
+           "enum": [
+            "ON_DUTY",
+            "PRESCRIBER_FOR_MEDICINES"
+           ]
+          },
+          "doseNotGiven": {
+           "type": "string",
+           "enum": [
+            "ALL",
+            "HELD_ONLY",
+            "OFF"
+           ]
+          },
+          "lateLimit": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 168,
+           "description": "Hours"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeDoctorReportSettings",
+    "summary": "V1166: change the settings (clinical:workflow_rules). Append-only version with author, time and reason; audit row and outbox event nursing_report.settings_changed in the same transaction.",
+    "x-kind": "report.changeSettings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "receiver",
+         "doseNotGiven",
+         "lateLimit",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "receiver": {
+          "type": "string",
+          "enum": [
+           "ON_DUTY",
+           "PRESCRIBER_FOR_MEDICINES"
+          ]
+         },
+         "doseNotGiven": {
+          "type": "string",
+          "enum": [
+           "ALL",
+           "HELD_ONLY",
+           "OFF"
+          ]
+         },
+         "lateLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168,
+          "description": "Hours"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "version": {
+           "type": "integer"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/nursing/death-reports": {
    "post": {
     "operationId": "reportDeathToDoctor",
-    "summary": "V602: a nurse reports a death to the doctor (append-only); the outbox event nursing_death.reported asks M37 to call the doctor on duty. Only a doctor confirms a death.",
+    "summary": "V602: a nurse reports a death to the doctor (append-only). V1165: the same transaction writes a report to the doctor (kind DEATH), which the relay hands to M37 to call the doctor on duty. Only a doctor confirms a death.",
     "x-kind": "death.report",
     "security": [
      {

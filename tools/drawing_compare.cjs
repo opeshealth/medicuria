@@ -19,12 +19,13 @@ function read(root) {
   const seen = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== "hidden" && c.display !== "none" && +c.opacity !== 0; };
   // Counts and amounts differ by design: digits are read as #, and a trailing count is dropped.
   const clean = s => (s || "").replace(/[↑↓⇅]/g, "").replace(/\s+/g, " ").replace(/\d+/g, "#").replace(/( ?\(?#\)?)+$/, "").trim();
-  const own = e => { const c = e.cloneNode(true); c.querySelectorAll("input,select,textarea,svg,i,.sr-only,script,style").forEach(x => x.remove()); return clean(c.textContent); };
+  const own = e => { const c = e.cloneNode(true); c.querySelectorAll("input,select,textarea,svg,i,.sr-only,script,style").forEach(x => x.remove());
+    c.querySelectorAll("[class*=sr-only],[class*=srOnly],[class*=visuallyHidden],[class*=visually-hidden],[hidden]").forEach(x => x.remove()); return clean(c.textContent); };
   const list = [], add = (kind, text, e, more) => { if (text && seen(e)) { const c = getComputedStyle(e); list.push({ kind, text, size: c.fontSize, weight: c.fontWeight, color: c.color, back: c.backgroundColor, ...more }); } };
-  el.querySelectorAll("h1,h2,h3").forEach(e => add("heading", own(e), e));
+  el.querySelectorAll("h1,h2,h3,.h1,.h2,.pt").forEach(e => add("heading", own(e), e));
   el.querySelectorAll("th").forEach(e => add("column", own(e), e));
   el.querySelectorAll("button,a[href]").forEach(e => { if (e.closest("th")) return;
-    const row = !!e.closest("tbody,li"); add(row ? "row button" : e.closest("[class*=chip]") ? "filter" : e.getAttribute("role") === "tab" ? "tab" : "button", own(e), e, { icon: !!e.querySelector("svg,i.ti") }); });
+    const row = !!e.closest("tbody,li"); add("button", own(e), e, { row, icon: !!e.querySelector("svg,i.ti") }); });
   el.querySelectorAll("label").forEach(e => add("label", own(e), e));
   el.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(e => add("hint", clean(e.placeholder), e));
   el.querySelectorAll("select").forEach(e => { const l = (e.labels && e.labels[0] && own(e.labels[0])) || e.getAttribute("aria-label") || ""; [...e.options].forEach(o => { if (seen(e)) list.push({ kind: "choice", text: clean(o.textContent), of: clean(l) }); }); });
@@ -38,7 +39,7 @@ function diff(d, b) {
     const D = uniq(d), B = uniq(b), dk = D.map(key), bk = B.map(key), both = dk.filter(k => bk.includes(k));
     r.compared += D.length; r.same += both.length;
     // A row button that is absent may only mean the demo has no row in that state today: reported apart.
-    dk.filter(k => !bk.includes(k)).forEach(k => r.missing.push((kind === "row button" ? "(needs a row) " : "") + kind + ": " + k));
+    dk.filter(k => !bk.includes(k)).forEach(k => r.missing.push((D[dk.indexOf(k)].row ? "(needs a row) " : "") + kind + ": " + k));
     bk.filter(k => !dk.includes(k)).forEach(k => r.extra.push(kind + ": " + k));
     const o = bk.filter(k => dk.includes(k)); if (o.join("|") !== both.join("|")) r.order.push(kind + ": drawn " + both.join(" · ") + "  || built " + o.join(" · "));
     for (const k of both) { const x = D[dk.indexOf(k)], y = B[bk.indexOf(k)], s = [];
@@ -51,13 +52,14 @@ function diff(d, b) {
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe" });
   const stop = setTimeout(() => { console.error("stopped: too long"); b.close().finally(() => process.exit(3)); }, +(process.env.COMPARE_LIMIT_MS || 240000));
-  const result = {};
+  const result = {}, seenLists = {};
   try {
     const opt = { viewport: { width: 1672, height: 1000 }, ignoreHTTPSErrors: true };
     // English and French run side by side, each with its own pages and its own sign-in.
     await Promise.all(["en", "fr"].map(async lang => {
       const draw = await (await b.newContext(opt)).newPage(), web = await (await b.newContext(opt)).newPage();
       await draw.goto("file:///" + path.resolve(cfg.drawing).replace(/\\/g, "/")); await draw.waitForTimeout(1200);
+      if (cfg.drawingRole) { await draw.selectOption("#cx-role", cfg.drawingRole); await draw.waitForTimeout(300); } // drawings that hold several roles
       await web.goto(WEB + "/login?lang=" + lang); await web.selectOption("select:has(option[value='" + cfg.role + "'])", cfg.role);
       await Promise.all([web.waitForURL(/\/workforce/, { timeout: 40000 }), web.evaluate(r => document.querySelector("option[value='" + r + "']").closest("form").requestSubmit(), cfg.role)]);
       await web.context().addCookies([{ name: cfg.langCookie || LANG_COOKIE, value: lang, url: WEB }]);
@@ -68,9 +70,12 @@ function diff(d, b) {
       const save = async (name, note) => {
         const D = await draw.evaluate(read, cfg.drawingRoot || ".page"), B = await web.evaluate(read, cfg.buildRoot || "main, [role=dialog]");
         const file = name.replace(/\W+/g, "-") + "-" + lang; await draw.screenshot({ path: path.join(out, file + "-drawing.png") }); await web.screenshot({ path: path.join(out, file + "-build.png") });
+        seenLists[name + " " + lang] = { D, B };
         result[name + " " + lang] = D && B && !note ? diff(D, B) : { error: note || (D ? "build page not read: " + web.url() : "drawing page not read") };
         fs.writeFileSync(path.join(out, "differences.json"), JSON.stringify(result, null, 1)); };
-      const open = async url => { await web.goto(WEB + url + (url.includes("?") ? "&" : "?") + "lang=" + lang, { waitUntil: "domcontentloaded" }); await web.waitForSelector(cfg.ready || "main h1, main h2", { timeout: 15000 }).catch(() => {}); await web.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {}); await web.waitForTimeout(300); };
+      const open = async url => { await web.goto(WEB + url + (url.includes("?") ? "&" : "?") + "lang=" + lang, { waitUntil: "domcontentloaded" }); await web.waitForSelector(cfg.ready || "main h1, main h2", { timeout: 15000 }).catch(() => {}); 
+        // A page is read only when its text has stopped growing (names and lists arrive one after another), 12 seconds at most.
+        for (let last = -1, still = 0, until = Date.now() + 12000; still < 4 && Date.now() < until;) { await web.waitForTimeout(600); const n = await web.evaluate(() => (document.querySelector("main") || document.body).innerText.length); still = n === last ? still + 1 : 0; last = n; } };
       for (const [name, url] of Object.entries(cfg.pages)) {
         await nav(name); await french(); await open(url); await save(name);
         // "opens": buttons that only open a tab or an empty form, listed by hand in the config. Never list one that saves, sends or prints.
@@ -86,6 +91,12 @@ function diff(d, b) {
       }
     }));
   } finally { clearTimeout(stop); await b.close(); }
+  // French, word for word: the same button or label on both sides in English, with the French each side gives it.
+  const french = {}, pair = (a, b) => a && b && a.length === b.length && a.every((x, i) => x.kind === b[i].kind) ? a.map((x, i) => [x.kind + "|" + x.text, b[i].text]) : null;
+  for (const k of Object.keys(seenLists).filter(k => k.endsWith(" en"))) { const f = seenLists[k.slice(0, -3) + " fr"], e = seenLists[k]; if (!f) continue;
+    const d = pair(e.D, f.D), b = pair(e.B, f.B); if (!d || !b) { console.log("French not paired:", k.slice(0, -3), d ? "" : "drawing", b ? "" : "build"); continue; }
+    const m = new Map(b); for (const [t, x] of d) if (m.has(t) && m.get(t) !== x) french[t] = { drawn: x, built: m.get(t), page: k.slice(0, -3) }; }
+  fs.writeFileSync(path.join(out, "french.json"), JSON.stringify(french, null, 1));
   let c = 0, s = 0; for (const [k, r] of Object.entries(result)) { if (r.error) { console.log(k, "ERROR", r.error); continue; } c += r.compared; s += r.same; console.log(k.padEnd(26), r.same + "/" + r.compared, "missing", r.missing.length, "extra", r.extra.length, "order", r.order.length, "style", r.style.length); }
   console.log("TOTAL same", s, "of", c);
 })().catch(e => { console.error("FAILED", String(e).slice(0, 400)); process.exit(1); });

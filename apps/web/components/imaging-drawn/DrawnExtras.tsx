@@ -121,6 +121,7 @@ export const WORKFLOW_RULES:{key:string;label:W;def:boolean}[]=[
  {key:"m12.workflow.onlyOrderingDoctorAcknowledges",label:["Only the ordering doctor may acknowledge","Seul le médecin demandeur peut accuser réception"],def:false},
  {key:"m12.workflow.paymentBeforeScan",label:["Payment before the scan (never for emergencies)","Paiement avant l’examen (jamais pour les urgences)"],def:false},
  {key:"m12.workflow.sonographerPreliminaryReports",label:["Sonographer writes preliminary echography reports","Le sonographe rédige les comptes rendus échographiques préliminaires"],def:true},
+ {key:"m12.workflow.scanAfterArrival",label:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"],def:true},
 ];
 export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unknown}}){
  const [edit,setEdit]=useState(false);

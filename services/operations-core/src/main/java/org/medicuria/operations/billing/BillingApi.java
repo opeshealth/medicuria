@@ -41,6 +41,8 @@ public final class BillingApi {
  @GetMapping("/director-fees") public List<Map<String,Object>> directorFees(@AuthenticationPrincipal Jwt jwt){return config.directorFees(actor(jwt));}
  @GetMapping("/tariff-prices") public List<Map<String,Object>> tariffPrices(@AuthenticationPrincipal Jwt jwt){return config.tariffPrices(actor(jwt));}
  @GetMapping("/lab-test-prices") public List<Map<String,Object>> labTestPrices(@AuthenticationPrincipal Jwt jwt){return config.labTestPrices(actor(jwt));}
+ /** Payment state of one ordered laboratory test (item: the order item id). */
+ @GetMapping("/lab-payment") public Map<String,Object> labPayment(@RequestParam String item,@AuthenticationPrincipal Jwt jwt){return config.labPayment(actor(jwt),id(item));}
  /** Laboratory money report for a window (ISO instants, at most 366 days). */
  @GetMapping("/lab-money") public List<Map<String,Object>> labMoney(@RequestParam String from,@RequestParam String to,@AuthenticationPrincipal Jwt jwt){
   try{return config.labMoney(actor(jwt),java.time.Instant.parse(from),java.time.Instant.parse(to));}catch(java.time.format.DateTimeParseException e){throw BillingException.bad("invalid_window");}
@@ -70,7 +72,8 @@ public final class BillingApi {
 
  // ---- cashier work lists: complete and paged, with patient names for the patients listed
  @org.springframework.beans.factory.annotation.Autowired private ChargeCaptureService worklists;
- @GetMapping("/worklists/unpaid") public Map<String,Object> unpaid(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpaid(actor(jwt),offset,limit);}
+ /** Everyone with a balance; {@code account} keeps one account, so a bill opened from another page is found wherever it stands in the list. */
+ @GetMapping("/worklists/unpaid") public Map<String,Object> unpaid(@RequestParam(required=false) String account,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpaid(actor(jwt),account==null||account.isBlank()?null:id(account),offset,limit);}
  @GetMapping("/worklists/uninvoiced") public Map<String,Object> uninvoiced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.uninvoiced(actor(jwt),offset,limit);}
  /** What each open folio owes, with deposits and the bed of an admitted patient (V499/V500). kind: ALL, UNCLEARED or INPATIENTS. */
  @GetMapping("/worklists/patient-debt") public Map<String,Object> patientDebt(@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){
@@ -106,6 +109,8 @@ public final class BillingApi {
 
  // ---- invoices and disputes
  @PostMapping("/accounts/{id}/invoices") public Map<String,Object> draft(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.draftInvoice(cmd(jwt,k),id(id));}
+ /** The cashier makes posted charges or a draft payable just before taking the money (drawing 1); the payment itself is POST /payments. */
+ @PostMapping("/accounts/{id}/payable-invoice") public Map<String,Object> payableInvoice(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.payableInvoice(cmd(jwt,k),id(id),body);}
  @GetMapping("/invoices") public List<Map<String,Object>> invoices(@RequestParam(required=false) String status,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return billing.invoices(actor(jwt),status,limit);}
  @GetMapping("/invoices/{id}") public Map<String,Object> invoice(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.invoiceDetail(actor(jwt),id(id));}
  @PostMapping("/invoices/{id}/issue") public Map<String,Object> issue(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.issueInvoice(cmd(jwt,k),id(id),body==null?Map.of():body);}
@@ -177,6 +182,10 @@ public final class BillingApi {
   return billing.releasePayerShare(cmd(jwt,k),id(id),Body.of(body,"reason").text("reason",240));
  }
  @GetMapping("/ledger/encounters/{encounterRef}/charges") public EncounterChargesView ledgerCharges(@PathVariable String encounterRef,@AuthenticationPrincipal Jwt jwt){return billing.chargesForEncounter(actor(jwt),id(encounterRef));}
+ /** M20: a refused claim is given up; its live payer shares go back to the patient (service-to-service only). */
+ @PostMapping("/ledger/claims/{claimRef}/write-off") public Map<String,Object> writeOffClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return billing.writeOffClaim(cmd(jwt,k),claimRef,Body.of(body,"reason").text("reason",240));
+ }
  @PostMapping("/ledger/claims/{claimRef}/settlements") public ClaimSettlementView settleClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   Body b=Body.of(body,"amountMinor","currency","paymentRef");
   return billing.settleClaim(cmd(jwt,k),claimRef,b.minor("amountMinor"),b.currency("currency"),b.text("paymentRef",160));

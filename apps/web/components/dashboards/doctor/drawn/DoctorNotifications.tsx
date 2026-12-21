@@ -28,6 +28,7 @@ import {NotificationPrefs} from "./NotificationPrefs";
 import {useDrawnReception} from "../../../app-shell/ShellControls";
 import {noticeWhen} from "../../../../lib/app-shell/notice-words";
 import {markNoticesRead,noticeFacts} from "../../../../lib/app-shell/notice-read";
+import {NurseReportForDoctor} from "../../../nursing/NurseReportForDoctor";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import nt from "./notifications.module.css";
 
@@ -218,7 +219,9 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
       <div className={nt.marks}>{marks(pick)}</div><p className={nt.text}>{pick.body||pick.title||"—"}</p>
       <dl className={nt.facts}><dt>{t.from}</dt><dd><Names>{name=>name(pick.sender)}</Names></dd><dt>{t.when}</dt><dd>{when(pick.createdAt)}</dd><dt>{t.record}</dt><dd>{pick.reference||pick.patientName||"—"}</dd></dl>
       <div className={cx.acts}><Btn primary tall icon={ExternalLink} onClick={()=>openOne(pick.id)}>{t.details}</Btn><Btn tall icon={ArrowRight} href={pick.deepLink} why={pick.deepLink?null:t.noRecord}>{t.openRecord}</Btn></div></>:<>
-      {pick.patientName&&<p>{pick.patientName}</p>}<small>{pick.createdAt?showTime(pick.createdAt):"—"}</small>
+      {pick.patientName&&<p>{pick.patientName}</p>}{pick.body&&<p className={nt.text}>{pick.body}</p>}
+      {/* a nurse's report to the doctor: who, what and when, with the patient to open (nothing for any other message) */}
+      {pick.templateRef==="staff-message"&&<NurseReportForDoctor messageId={pick.id}/>}<small>{pick.createdAt?showTime(pick.createdAt):"—"}</small>
       <div className={cx.acts}>{!pick.acked&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}</div></>}
     </Card>
    </div>

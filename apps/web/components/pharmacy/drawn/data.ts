@@ -55,8 +55,9 @@ export const STAGE_FR:Record<string,string>={"To verify":"À vérifier","To prep
 export const word=(lang:Lang,en:string)=>lang==="fr"?STAGE_FR[en]??en:en;
 /** The status shown in a queue row (the drawing: Stop requested when the doctor asked to stop). */
 export function statusOf(r:Row):string{
- if(s(r.holdStatus)==="ACTIVE")return "On hold";
+ // The doctor's stop is shown before the pharmacy's own hold: it must never be hidden by it.
  if(Boolean(r.stopRequested))return "Stop requested";
+ if(s(r.holdStatus)==="ACTIVE")return "On hold";
  const st=s(r.latestDispenseStatus);
  if(st==="CONSUME_PENDING")return "Outcome unknown";
  if(st==="DENIED")return "Denied";
@@ -64,9 +65,9 @@ export function statusOf(r:Row):string{
 }
 /** The drawing's row action word (ACTWORD). */
 export function actWord(r:Row):[string,string]{
+ if(Boolean(r.stopRequested))return ["Stop","Arrêt"];
  if(s(r.holdStatus)==="ACTIVE")return ["Held","En attente"];
  const st=stageOf(r);
- if(Boolean(r.stopRequested))return ["Stop","Arrêt"];
  if(st==="Awaiting second check")return ["Check","Contrôler"];
  if(st==="Ready to hand over")return ["Hand over","Remettre"];
  if(st==="Handed over")return ["Label","Étiquette"];

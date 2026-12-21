@@ -14,9 +14,9 @@ export const PRIORITIES=["ROUTINE","URGENT","EMERGENCY"] as const;
 export type Priority=(typeof PRIORITIES)[number];
 export type UnitRole="REQUESTER"|"HEAD";
 
-export type RefusalCode="cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"internal_error"|"invalid_reference"
+export type RefusalCode="back_order_exists"|"cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"internal_error"|"invalid_reference"
  |"invalid_stock_request"|"invalid_transition"|"lot_expired"|"m22_medication_item_refused"|"mortuary_or_resource_integrity_conflict"|"not_found"
- |"not_unit_member"|"operations_unavailable"|"receipt_by_issuer_denied"|"self_approval_denied"|"short_reason_required"|"stale_stock_balance"
+ |"not_unit_member"|"operations_unavailable"|"receipt_by_issuer_denied"|"self_approval_denied"|"self_membership_denied"|"short_reason_required"|"stale_stock_balance"
  |"stale_version"|"stock_not_released";
 
 export type RequestUnit={unitCode:string;en:string;fr:string;roles:UnitRole[]};
@@ -24,7 +24,9 @@ export type CatalogueEntry={stockItemId:string;sku:string;title:string;unit:stri
 export type StockRequestSummary={requestNo:string;unitCode:string;status:RequestStatus;priority:Priority;neededBy:string;requestedBy:string;
  requestedByName:string|null;createdAt:string;submittedAt:string|null;lineCount:number;backOrderQuantity:number;version:number;
  /** Stock classes of the lines (Category filter); older servers omit it. */ stockClasses?:string[];
- /** Item name on the first line; older servers omit it. */ firstTitle?:string|null};
+ /** Item name on the first line; older servers omit it. */ firstTitle?:string|null;
+ /** Received, but less than was approved. */ partReceived?:boolean;
+ /** The back-order request that supplies the rest, and the request this one completes. */ followedBy?:string|null;backOrderOf?:string|null};
 export type StockRequestLine={lineNo:number;stockItemId:string;sku:string;title:string;unit:string|null;quantityRequested:number;
  quantityApproved:number|null;quantityPicked:number;quantityIssued:number;quantityReceived:number;approvalNote:string|null;
  /** Stock office callers only; null for department callers. */
@@ -41,7 +43,17 @@ export type StockRequest={requestId:string;requestNo:string;unitCode:string;stat
  lines:StockRequestLine[];
  /** Empty for department callers. */
  picks:StockRequestPick[];
- history:StockRequestEvent[];version:number};
+ history:StockRequestEvent[];version:number;followedBy?:string|null;backOrderOf?:string|null};
+export type UnitMember={actorId:string;role:UnitRole;addedBy:string|null;addedAt:string|null};
+export type UnitDirectoryEntry={unitCode:string;en:string;fr:string;members:UnitMember[]};
+/** One line that arrived short: an enquiry the stock office closes (no balance changes, the stock left the store at issue). */
+export type ShortDelivery={enquiryId:string;requestNo:string;unitCode:string;lineNo:number;stockItemId:string;sku:string|null;title:string|null;unit:string|null;
+ lot:string|null;bin:string|null;issueRef:string|null;quantityIssued:number;quantityMissing:number;reason:string;state:"OPEN"|"CLOSED";
+ reportedBy:string;reportedAt:string;closedBy:string|null;closedAt:string|null;finding:string|null};
+/** The pharmacy's own request to the stores: one medicine and a quantity. It is never a stock office item. */
+export type MedicineRequest={requestNo:string;unitCode:string;medicineCode:string|null;medicineName:string;quantity:number;unit:string|null;
+ status:"WAITING"|"APPROVED"|"REJECTED"|"RECEIVED";requestedBy:string;requestedAt:string;decidedBy:string|null;decidedAt:string|null;decisionNote:string|null;
+ receivedBy:string|null;receivedAt:string|null;quantityReceived:number|null;receiptNote:string|null;version:number};
 export type PickInput={lineNo:number;lot:string;bin:string;quantity:number;expiryDate?:string|null};
 export type RequestLineInput={stockItemId:string;quantity:number};
 
@@ -95,6 +107,25 @@ export const pickRequest=(requestNo:string,b:{picks:{lineNo:number;lot:string;bi
  post<StockRequest>("requests/"+no(requestNo)+"/pick",b);
 export const undoPick=(requestNo:string,b:{expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/undo-pick",b);
 export const issueRequest=(requestNo:string,b:{carriedBy:string;expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/issue",b);
+/** Drawn "Create back-order": the rest of a received part delivery as a new approved request, which is returned. */
+export const createBackOrder=(requestNo:string,b:{expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/back-order",b);
+export const getUnitDirectory=()=>call<UnitDirectoryEntry[]>(BASE+"request-unit-directory");
+export const addUnitMember=(unitCode:string,b:{actorId:string;role:UnitRole;commandId:string})=>
+ post<UnitMember[]>("request-units/"+encodeURIComponent(unitCode)+"/members",b);
+export const listShortDeliveries=()=>call<ShortDelivery[]>(BASE+"short-deliveries"+query({limit:LIST_LIMIT}));
+export const closeShortDelivery=(enquiryId:string,b:{finding:string;commandId:string})=>
+ post<ShortDelivery>("short-deliveries/"+encodeURIComponent(enquiryId)+"/close",b);
+
+// ---------- medicines the pharmacy asks the stores for (its own register, never a stock office item) ----------
+/** Units allowed to ask are the setting M22 medicine_request_units; the pharmacy is the shipped one. */
+export const PHARMACY_UNIT="PHARMACY";
+export const listMedicineRequests=(scope:"mine"|"queue")=>call<MedicineRequest[]>(BASE+"medicine-requests"+query({scope,limit:LIST_LIMIT}));
+export const createMedicineRequest=(b:{unitCode:string;medicineCode:string|null;medicineName:string;quantity:number;unit:string|null;commandId:string})=>
+ post<MedicineRequest>("medicine-requests",b);
+export const decideMedicineRequest=(requestNo:string,b:{decision:"APPROVE"|"REJECT";note:string|null;expectedVersion:number;commandId:string})=>
+ post<MedicineRequest>("medicine-requests/"+encodeURIComponent(requestNo)+"/decision",b);
+export const receiveMedicineRequest=(requestNo:string,b:{quantityReceived:number;note:string|null;expectedVersion:number;commandId:string})=>
+ post<MedicineRequest>("medicine-requests/"+encodeURIComponent(requestNo)+"/receipt",b);
 
 // ---------- what a failed call means on screen ----------
 export type Failure={kind:"notYet"|"unavailable"|"denied"|"login"|"notFound"|"refused";code:string};
@@ -107,7 +138,7 @@ export function failure(e:unknown):Failure{
  const code=e.message;
  if(code==="route_denied"||code==="operations_protocol_error"||(e.status===404&&code==="invalid_path"))return {kind:"notYet",code};
  if(e.status===401||code==="sign_in_required")return {kind:"login",code};
- if(e.status===403&&code!=="self_approval_denied"&&code!=="not_unit_member"&&code!=="receipt_by_issuer_denied")return {kind:"denied",code};
+ if(e.status===403&&code!=="self_approval_denied"&&code!=="not_unit_member"&&code!=="receipt_by_issuer_denied"&&code!=="self_membership_denied")return {kind:"denied",code};
  if(e.status===404&&code==="not_found")return {kind:"notFound",code};
  if(e.status===503||code==="operations_unavailable"||code==="operations_upstream_unavailable")return {kind:"unavailable",code};
  return {kind:"refused",code};

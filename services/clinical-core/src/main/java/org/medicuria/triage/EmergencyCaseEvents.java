@@ -18,17 +18,30 @@ import org.medicuria.security.TrustedAccessContext;
  */
 public final class EmergencyCaseEvents {
  public static final String AGGREGATE="emergency_case_event",RECORDED="emergency.case.event.recorded";
- public static final Set<String> KINDS=Set.of("ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED");
+ public static final Set<String> KINDS=Set.of("ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED",
+  "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT");
+ /** V1169: the hand-off steps that follow an outcome. */
+ static final Set<String> HANDOFFS=Set.of("HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT");
+ private static final int MAX_DUE_MINUTES=1440;
  /** V840: who an escalation calls. */
  public static final Set<String> ESCALATE_TO=Set.of("DOCTOR","CHARGE");
  public static final Set<String> STAGES=Set.of("TREATMENT","OBSERVATION","LEAVING");
  public static final Set<String> OUTCOMES=Set.of("DISCHARGED","ADMITTED","TRANSFERRED","DECEASED","LEFT_AGAINST_ADVICE","LEFT_UNSEEN","ABSCONDED");
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$");
 
- public record Event(UUID eventId,UUID caseId,UUID patientId,String kind,String code,String note,UUID recordedBy,Instant recordedAt){}
+ /** party, sealNumber and dueAt are the V1169 members: who receives, the mortuary seal, and when the next observation review is due. */
+ public record Event(UUID eventId,UUID caseId,UUID patientId,String kind,String code,String note,UUID recordedBy,Instant recordedAt,String party,String sealNumber,Instant dueAt){
+  public Event(UUID eventId,UUID caseId,UUID patientId,String kind,String code,String note,UUID recordedBy,Instant recordedAt){
+   this(eventId,caseId,patientId,kind,code,note,recordedBy,recordedAt,null,null,null);
+  }
+ }
+ /** The optional members of a step (V1169); dueMinutes counts from the moment of recording. */
+ public record Extra(String party,String sealNumber,Integer dueMinutes){static final Extra NONE=new Extra(null,null,null);}
  public record Result(Event event,boolean replayed){}
  /** The current values of one case: the latest event of each kind. */
- public record CaseState(UUID caseId,UUID patientId,String arrivalMode,String stage,String observationBed,String outcome,Instant outcomeAt,Instant lastAt){}
+ public record CaseState(UUID caseId,UUID patientId,String arrivalMode,String stage,String observationBed,String outcome,Instant outcomeAt,Instant lastAt,
+   UUID outcomeBy,Instant outcomeConfirmedAt,UUID outcomeConfirmedBy,String secondOpinion,Instant secondOpinionAt,UUID secondOpinionBy,Instant reviewDueAt,
+   String handoverTo,Instant handoverSentAt,UUID handoverSentBy,Instant handoverAcceptedAt,Instant mortuarySentAt){}
  public record Board(List<CaseState> cases,Map<String,Integer> arrivalsByMode,Map<String,Map<String,Integer>> outcomesBySex,int observationBedsInUse,List<Event> deaths){}
 
  private final org.medicuria.persistence.TenantScopedPatientJdbc.Connections connections;
@@ -53,9 +66,34 @@ public final class EmergencyCaseEvents {
    case "ARRIVAL_MODE","OBS_BED"->{if(code==null)throw new IllegalArgumentException("code");}
    case "ESCALATION"->{if(code==null||!ESCALATE_TO.contains(code)||n==null)throw new IllegalArgumentException(code==null||!ESCALATE_TO.contains(code)?"code":"note");}
    case "SECOND_OPINION"->{if(code==null)throw new IllegalArgumentException("code");if(n==null)throw new IllegalArgumentException("note");}
+   // V1169: who receives is the party member (checked in extra()); the note is optional.
+   case "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT"->{if(code!=null)throw new IllegalArgumentException("code");}
    default->{if(n==null)throw new IllegalArgumentException("note");if(code!=null)throw new IllegalArgumentException("code");}
   }
   return new String[]{code,n};
+ }
+ private static String label(String raw,int max,String name){
+  String s=raw==null?null:raw.strip();
+  if(s!=null&&(s.isEmpty()||s.length()>max||s.chars().anyMatch(ch->ch<32)))throw new IllegalArgumentException(name);
+  return s;
+ }
+ /** Checks the V1169 members against the kind: a hand-off names its receiver, only the mortuary step has a seal, only observation steps a due time. */
+ static Extra extra(String kind,String code,Extra raw){
+  Extra x=raw==null?Extra.NONE:raw;
+  String party=label(x.party(),160,"party"),seal=label(x.sealNumber(),60,"sealNumber");
+  if(HANDOFFS.contains(kind)!=(party!=null))throw new IllegalArgumentException("party");
+  if("MORTUARY_SENT".equals(kind)!=(seal!=null))throw new IllegalArgumentException("sealNumber");
+  Integer due=x.dueMinutes();
+  if(due!=null&&(due<1||due>MAX_DUE_MINUTES||!("OBS_REVIEW".equals(kind)||"OBS_BED".equals(kind)||"STAGE".equals(kind)&&"OBSERVATION".equals(code))))throw new IllegalArgumentException("dueMinutes");
+  return new Extra(party,seal,due);
+ }
+ /** The digest of a step without V1169 members is the one it always had, so a replay across the upgrade still matches. */
+ static String digest(UUID caseId,UUID patientId,String kind,String code,String note,Extra x){
+  String base=digest(caseId,patientId,kind,code,note);
+  if(x.party()==null&&x.sealNumber()==null&&x.dueMinutes()==null)return base;
+  try{
+   return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(String.join("\u001f",base,String.valueOf(x.party()),String.valueOf(x.sealNumber()),String.valueOf(x.dueMinutes())).getBytes(StandardCharsets.UTF_8)));
+  }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
  static String digest(UUID caseId,UUID patientId,String kind,String code,String note){
   try{
@@ -64,10 +102,11 @@ public final class EmergencyCaseEvents {
   }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
 
- private static final String COLS="event_id,case_id,patient_id,kind,code,note,recorded_by,recorded_at";
+ private static final String COLS="event_id,case_id,patient_id,kind,code,note,recorded_by,recorded_at,party,seal_number,due_at";
  private static Event event(ResultSet r) throws SQLException {
+  Timestamp due=r.getTimestamp(11);
   return new Event(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getString(5),r.getString(6),
-   r.getObject(7,UUID.class),r.getTimestamp(8).toInstant());
+   r.getObject(7,UUID.class),r.getTimestamp(8).toInstant(),r.getString(9),r.getString(10),due==null?null:due.toInstant());
  }
 
  /** Every event of one case, oldest first (the per-casualty history). */
@@ -75,19 +114,36 @@ public final class EmergencyCaseEvents {
   return tx(c->SafetySql.query(c,"SELECT "+COLS+" FROM emergency_case_events WHERE case_id=? ORDER BY recorded_at,event_id LIMIT 500",EmergencyCaseEvents::event,caseId));
  }
 
+ /**
+  * Whether this facility already recorded emergency steps for this case of this patient. A case handed over to the doctor is no longer open triage
+  * work, but its treatment, observation, outcome and hand-off are still recorded on it.
+  */
+ public boolean known(UUID caseId,UUID patientId){
+  return tx(c->SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND patient_id=? LIMIT 1",r->1,caseId,patientId).isPresent());
+ }
+
  /** Record one event of an open case of this patient (checked by the caller). */
  public Result record(TrustedAccessContext a,UUID command,UUID caseId,UUID patientId,String kind,String rawCode,String rawNote,Instant now){
+  return record(a,command,caseId,patientId,kind,rawCode,rawNote,Extra.NONE,now);
+ }
+ /** The same with the V1169 members (receiver, mortuary seal, minutes until the next observation review). */
+ public Result record(TrustedAccessContext a,UUID command,UUID caseId,UUID patientId,String kind,String rawCode,String rawNote,Extra rawExtra,Instant now){
   if(command==null||caseId==null||patientId==null)throw new IllegalArgumentException("record");
   String[] v=validate(kind,rawCode,rawNote);String code=v[0],note=v[1];
-  String digest=digest(caseId,patientId,kind,code,note);
+  Extra x=extra(kind,code,rawExtra);
+  String digest=digest(caseId,patientId,kind,code,note,x);
+  Instant due=x.dueMinutes()==null?null:now.plusSeconds(60L*x.dueMinutes());
   return tx(c->{
-   var prior=SafetySql.one(c,"SELECT "+COLS+",content_digest FROM emergency_case_events WHERE command_id=?",r->new Object[]{event(r),r.getString(9)},command);
+   var prior=SafetySql.one(c,"SELECT "+COLS+",content_digest FROM emergency_case_events WHERE command_id=?",r->new Object[]{event(r),r.getString(12)},command);
    if(prior.isPresent()){
     Event e=(Event)prior.get()[0];
     if(!digest.equals(prior.get()[1])||!a.actorId().equals(e.recordedBy()))throw new ConsultationJdbc.Refused("command_id_reused");
     return new Result(e,true);
    }
-   if("OUTCOME_CONFIRMED".equals(kind)){
+   // One command at a time for a case, so two people cannot both send, accept or confirm the same step.
+   SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"emergency-case|"+a.tenantId()+"|"+a.facilityId()+"|"+caseId);
+   if(HANDOFFS.contains(kind))handoff(c,a,caseId,kind);
+   else if("OUTCOME_CONFIRMED".equals(kind)){
     // V845: the latest outcome, confirmed once, by somebody other than the person who recorded it (the database checks the same).
     var last=SafetySql.one(c,"SELECT code,recorded_by,recorded_at FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME' ORDER BY recorded_at DESC,event_id DESC LIMIT 1",
      r->new Object[]{r.getString(1),r.getObject(2,UUID.class),r.getTimestamp(3)},caseId).orElseThrow(()->new ConsultationJdbc.Refused("no_outcome"));
@@ -114,38 +170,75 @@ public final class EmergencyCaseEvents {
     if(held.isPresent())throw new ConsultationJdbc.Refused("bed_in_use");
    }
    UUID id=UUID.randomUUID();
-   SafetySql.exec(c,"INSERT INTO emergency_case_events (tenant_id,facility_id,event_id,command_id,case_id,patient_id,kind,code,note,content_digest,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),id,command,caseId,patientId,kind,code,note,digest,a.actorId(),Timestamp.from(now));
+   SafetySql.exec(c,"INSERT INTO emergency_case_events (tenant_id,facility_id,event_id,command_id,case_id,patient_id,kind,code,note,content_digest,recorded_by,recorded_at,party,seal_number,due_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,caseId,patientId,kind,code,note,digest,a.actorId(),Timestamp.from(now),x.party(),x.sealNumber(),due==null?null:Timestamp.from(due));
    ConsultationJdbc.audit(c,a,caseId,patientId,"emergency.case."+kind.toLowerCase(Locale.ROOT),code,now);
    // References only: no note, no patient.
    SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,1,RECORDED,caseId,"{\"eventId\":\""+id+"\",\"caseId\":\""+caseId+"\",\"kind\":\""+kind+"\"}");
-   return new Result(new Event(id,caseId,patientId,kind,code,note,a.actorId(),now),false);
+   return new Result(new Event(id,caseId,patientId,kind,code,note,a.actorId(),now,x.party(),x.sealNumber(),due),false);
   });
  }
 
+ /** V1169 rules of the hand-off steps (the database trigger emergency_handoff_guard checks the same). */
+ private static void handoff(Connection c,TrustedAccessContext a,UUID caseId,String kind) throws SQLException {
+  var outcome=SafetySql.one(c,"SELECT code,recorded_at FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME' ORDER BY recorded_at DESC,event_id DESC LIMIT 1",
+   r->new Object[]{r.getString(1),r.getTimestamp(2)},caseId).orElseThrow(()->new ConsultationJdbc.Refused("no_outcome"));
+  if("MORTUARY_SENT".equals(kind)){
+   if(!"DECEASED".equals(outcome[0]))throw new ConsultationJdbc.Refused("wrong_outcome");
+   if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME_CONFIRMED' AND code='DECEASED' AND recorded_at>=? LIMIT 1",r->1,caseId,outcome[1]).isEmpty())
+    throw new ConsultationJdbc.Refused("not_confirmed");
+   if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='MORTUARY_SENT' LIMIT 1",r->1,caseId).isPresent())throw new ConsultationJdbc.Refused("already_sent");
+   return;
+  }
+  if(!"ADMITTED".equals(outcome[0])&&!"TRANSFERRED".equals(outcome[0]))throw new ConsultationJdbc.Refused("wrong_outcome");
+  var sent=SafetySql.one(c,"SELECT recorded_by,recorded_at FROM emergency_case_events WHERE case_id=? AND kind='HANDOVER_SENT' AND recorded_at>=? ORDER BY recorded_at DESC,event_id DESC LIMIT 1",
+   r->new Object[]{r.getObject(1,UUID.class),r.getTimestamp(2)},caseId,outcome[1]);
+  if("HANDOVER_SENT".equals(kind)){if(sent.isPresent())throw new ConsultationJdbc.Refused("already_sent");return;}
+  if(sent.isEmpty())throw new ConsultationJdbc.Refused("no_handover");
+  if(a.actorId().equals(sent.get()[0]))throw new ConsultationJdbc.Refused("own_handover");
+  if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='HANDOVER_ACCEPTED' AND recorded_at>=? LIMIT 1",r->1,caseId,sent.get()[1]).isPresent())
+   throw new ConsultationJdbc.Refused("already_accepted");
+ }
+
  /**
-  * The department since {@code since} (the hospital's midnight): every case with an event today or still without an outcome (last 7 days),
+  * The department since {@code since} (the hospital's midnight): every case with an event today or still unfinished (last 7 days: no outcome, an outcome
+  * nobody confirmed, a handover not accepted, or a confirmed death not yet sent to the mortuary),
   * arrivals by mode and outcomes by sex of today, the observation beds in use now and today's deaths. {@code sexOf} answers MALE, FEMALE or
   * null (not recorded) for a patient.
   */
  public Board board(Instant since,java.util.function.Function<Collection<UUID>,Map<UUID,String>> sexOf){
   return tx(c->{
    Instant week=since.minus(java.time.Duration.ofDays(7));
-   var events=SafetySql.query(c,"SELECT "+COLS+" FROM emergency_case_events e WHERE e.case_id IN (SELECT case_id FROM emergency_case_events WHERE recorded_at>=? "
-     +"UNION SELECT x.case_id FROM emergency_case_events x WHERE x.recorded_at>=? AND NOT EXISTS (SELECT 1 FROM emergency_case_events o WHERE o.case_id=x.case_id AND o.kind='OUTCOME')) "
-     +"ORDER BY e.recorded_at,e.event_id LIMIT 5000",EmergencyCaseEvents::event,Timestamp.from(since),Timestamp.from(week));
+   // The newest rows are kept when a very busy department exceeds the limit; the fold needs them oldest first.
+   var events=SafetySql.query(c,"SELECT "+COLS+" FROM (SELECT * FROM emergency_case_events e WHERE e.case_id IN (SELECT case_id FROM emergency_case_events WHERE recorded_at>=? "
+     +"UNION SELECT x.case_id FROM emergency_case_events x WHERE x.recorded_at>=? AND ("
+     // Nobody confirmed the latest outcome yet (or there is none).
+     +"NOT EXISTS (SELECT 1 FROM emergency_case_events o WHERE o.case_id=x.case_id AND o.kind='OUTCOME_CONFIRMED' AND NOT EXISTS (SELECT 1 FROM emergency_case_events n WHERE n.case_id=x.case_id AND n.kind='OUTCOME' AND n.recorded_at>o.recorded_at)) "
+     +"OR (x.kind='HANDOVER_SENT' AND NOT EXISTS (SELECT 1 FROM emergency_case_events h WHERE h.case_id=x.case_id AND h.kind='HANDOVER_ACCEPTED' AND h.recorded_at>=x.recorded_at)) "
+     +"OR (x.kind='OUTCOME_CONFIRMED' AND x.code IN ('ADMITTED','TRANSFERRED') AND NOT EXISTS (SELECT 1 FROM emergency_case_events h WHERE h.case_id=x.case_id AND h.kind='HANDOVER_ACCEPTED')) "
+     +"OR (x.kind='OUTCOME_CONFIRMED' AND x.code='DECEASED' AND NOT EXISTS (SELECT 1 FROM emergency_case_events d WHERE d.case_id=x.case_id AND d.kind='MORTUARY_SENT')))) "
+     +"ORDER BY e.recorded_at DESC,e.event_id DESC LIMIT 10000) k ORDER BY recorded_at,event_id",EmergencyCaseEvents::event,Timestamp.from(since),Timestamp.from(week));
    return fold(events,since,sexOf);
   });
  }
 
  static Board fold(List<Event> events,Instant since,java.util.function.Function<Collection<UUID>,Map<UUID,String>> sexOf){
+  // The V1169 follow-up of each case: the latest row of outcome, confirmation, second opinion, review, handover and mortuary.
+  Map<UUID,Map<String,Event>> last=new HashMap<>();
   Map<UUID,String[]> cur=new LinkedHashMap<>();Map<UUID,UUID> patient=new HashMap<>();Map<UUID,Instant[]> times=new HashMap<>();
   Map<String,Integer> arrivals=new TreeMap<>();List<Event> deaths=new ArrayList<>();Map<UUID,String> outcomeToday=new LinkedHashMap<>();
   for(var e:events){
    var s=cur.computeIfAbsent(e.caseId(),k->new String[4]);patient.put(e.caseId(),e.patientId());
    var t=times.computeIfAbsent(e.caseId(),k->new Instant[2]);t[1]=e.recordedAt();
    boolean today=!e.recordedAt().isBefore(since);
+   var l=last.computeIfAbsent(e.caseId(),k->new HashMap<>());
+   // A new outcome replaces the old one: its confirmation and handover start again.
+   if("OUTCOME".equals(e.kind())){l.remove("OUTCOME_CONFIRMED");l.remove("HANDOVER_SENT");l.remove("HANDOVER_ACCEPTED");}
+   l.put(e.kind(),e);
+   // The latest observation step decides the next review; leaving observation ends it.
+   if("OBS_REVIEW".equals(e.kind())||e.dueAt()!=null)l.put("due",e);
+   if("STAGE".equals(e.kind())&&!"OBSERVATION".equals(e.code()))l.remove("due");
    switch(e.kind()){
     case "ARRIVAL_MODE"->{if(s[0]==null&&today)arrivals.merge(e.code(),1,Integer::sum);s[0]=e.code();}
     case "STAGE"->s[1]=e.code();
@@ -165,7 +258,13 @@ public final class EmergencyCaseEvents {
   List<CaseState> cases=new ArrayList<>();int beds=0;
   for(var en:cur.entrySet()){
    var s=en.getValue();var t=times.get(en.getKey());
-   cases.add(new CaseState(en.getKey(),patient.get(en.getKey()),s[0],s[1],s[2],s[3],t[0],t[1]));
+   var l=last.get(en.getKey());
+   Event out=l.get("OUTCOME"),conf=l.get("OUTCOME_CONFIRMED"),second=l.get("SECOND_OPINION"),due=l.get("due"),sent=l.get("HANDOVER_SENT"),acc=l.get("HANDOVER_ACCEPTED"),mort=l.get("MORTUARY_SENT");
+   cases.add(new CaseState(en.getKey(),patient.get(en.getKey()),s[0],s[1],s[2],s[3],t[0],t[1],
+    out==null?null:out.recordedBy(),conf==null?null:conf.recordedAt(),conf==null?null:conf.recordedBy(),
+    second==null?null:second.code(),second==null?null:second.recordedAt(),second==null?null:second.recordedBy(),
+    s[3]==null&&"OBSERVATION".equals(s[1])&&due!=null?due.dueAt():null,
+    sent==null?null:sent.party(),sent==null?null:sent.recordedAt(),sent==null?null:sent.recordedBy(),acc==null?null:acc.recordedAt(),mort==null?null:mort.recordedAt()));
    if(s[3]==null&&"OBSERVATION".equals(s[1])&&s[2]!=null)beds++;
   }
   return new Board(cases,arrivals,bySex,beds,deaths);

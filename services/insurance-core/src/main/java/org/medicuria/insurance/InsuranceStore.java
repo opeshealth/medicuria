@@ -784,23 +784,77 @@ public class InsuranceStore{
   });
  }
 
- /** Fault 12: a fully refused claim (approved 0, appeal failed or none wanted) used to be stuck in ADJUDICATED forever: it
-  *  cannot settle (nothing to settle) and cannot be cancelled. Writing it off closes it terminally (CANCELLED, the only
-  *  terminal state the claims table allows) with the reason on the transition record; the amount returns to the patient
-  *  through the M19 allocation release/write-off, never by editing this claim. */
+ // ---------------------------------------------------------------- write-off of a refused claim (V1286)
+ /**
+  * A fully refused claim (approved 0, appeal failed or none wanted) cannot settle and cannot be cancelled. Writing it off closes it for good.
+  * As drawn ("Send for approval") this is only the request: nothing changes on the claim until another person decides it on Approvals.
+  */
  public Reply writeOffClaim(Actor a,UUID key,UUID claimId,long expected,String reason){
   a.require("m20:cancel");
-  req(reason,240,"invalid_reason");
-  return command(a,key,"claim.writeoff",Map.of("id",id(claimId),"v",expected,"r",reason.trim()),()->{
-   var c=lock(a,"claims",id(claimId));expect(c,expected);
-   if(!"ADJUDICATED".equals(c.get("status")))throw new Problem("invalid_transition");
-   long approved=((Number)c.get("approved_minor")).longValue();
-   if(approved!=0)throw new Problem("partially_approved_cannot_write_off");
-   long v=expected+1;
-   jdbc.update("UPDATE medicuria_insurance.claims SET status='CANCELLED',version=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,claimId,a.cell(),a.facility());
-   UUID ev=event(a,key,"CLAIM",claimId,"ADJUDICATED","CANCELLED",v,"written_off");
-   jdbc.update("UPDATE medicuria_insurance.outbox SET payload=payload||jsonb_build_object('reason',?::text) WHERE id=?",reason.trim(),ev);
-   return ok(200,claimId,"CANCELLED",v);
+  String why=req(reason,240,"invalid_reason").trim();
+  return command(a,key,"claim.writeoff.request",Map.of("id",id(claimId),"v",expected,"r",why),()->{
+   var c=lock(a,"claims",claimId);expect(c,expected);
+   writeOffAllowed(c);
+   // The claim row is locked, so two people asking at once cannot both pass this check (the unique index refuses it as well).
+   Long open=jdbc.queryForObject("SELECT count(*) FROM medicuria_insurance.claim_writeoff_requests WHERE cell_id=? AND facility_id=? AND claim_id=? AND status='REQUESTED'",
+    Long.class,a.cell(),a.facility(),claimId);
+   if(open!=null&&open>0)throw new Problem("writeoff_already_waiting");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_insurance.claim_writeoff_requests(id,cell_id,facility_id,claim_id,amount_minor,currency,reason,requested_by) VALUES(?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),claimId,c.get("total_minor"),((String)c.get("currency")).trim(),why,a.id());
+   UUID ev=event(a,key,"CLAIM_WRITEOFF",id,null,"REQUESTED",1,"request");reason(a,id,ev,why);
+   return ok(201,id,"REQUESTED",1);
+  });
+ }
+ /** Only a claim the insurer decided at nothing can be given up; a part-approved one is settled for what was accepted. */
+ private static void writeOffAllowed(Map<String,Object> claim){
+  if(!"ADJUDICATED".equals(claim.get("status")))throw new Problem("invalid_transition");
+  if(((Number)claim.get("approved_minor")).longValue()!=0)throw new Problem("partially_approved_cannot_write_off");
+ }
+ /** The write-off requests, newest first, with the patient and insurer of the claim and whether the caller asked for it. */
+ public List<Map<String,Object>> writeOffs(Actor a,int lim){
+  a.require("m20:read");
+  return scoped(a,()->rows("SELECT r.id,r.claim_id,c.patient_ref,c.payer_id,r.amount_minor,r.currency,r.reason,r.status,r.version,r.requested_by,r.requested_at,r.decided_by,r.decided_at,"+
+   "r.decision_note,r.released_minor,(r.requested_by=?) AS requested_by_me FROM medicuria_insurance.claim_writeoff_requests r "+
+   "JOIN medicuria_insurance.claims c ON c.cell_id=r.cell_id AND c.facility_id=r.facility_id AND c.id=r.claim_id "+
+   // What still waits comes first, so an old request is never pushed out of the list by newer decided ones.
+   "WHERE r.cell_id=? AND r.facility_id=? ORDER BY (r.status='REQUESTED') DESC,r.requested_at DESC,r.id LIMIT ?",a.id(),a.cell(),a.facility(),limit(lim)));
+ }
+ /**
+  * The decision, by another person than the one who asked (the database refuses it as well). Approved: billing releases the insurer's share of the
+  * claim to the patient's account, then the claim is closed (CANCELLED, the only closed state for it), all with audit and outbox rows in this
+  * transaction. When billing does not answer nothing is recorded; a retry never releases a share twice.
+  */
+ public Reply decideWriteOff(Actor a,UUID key,UUID requestId,long expected,String decision,String note){
+  a.require("m20:writeoff_decide");
+  if(decision==null||!List.of("APPROVE","REJECT").contains(decision))throw new Problem("invalid_decision");
+  String n=note==null||note.isBlank()?null:req(note,240,"invalid_reason").trim();
+  if("REJECT".equals(decision)&&n==null)throw new Problem("reason_required");
+  return command(a,key,"claim.writeoff.decide",Map.of("id",id(requestId),"v",expected,"d",decision,"n",String.valueOf(n)),()->{
+   // The claim is locked before its request, in the same order as when it is asked for.
+   var claimIds=jdbc.queryForList("SELECT claim_id FROM medicuria_insurance.claim_writeoff_requests WHERE cell_id=? AND facility_id=? AND id=?",UUID.class,a.cell(),a.facility(),requestId);
+   if(claimIds.isEmpty())throw new Problem("not_found");
+   UUID claimId=claimIds.get(0);
+   var c=lock(a,"claims",claimId);var r=lock(a,"claim_writeoff_requests",requestId);expect(r,expected);
+   if(!"REQUESTED".equals(r.get("status")))throw new Problem("invalid_transition");
+   if(a.id().equals(r.get("requested_by")))throw new Problem("independent_checker_required");
+   long v=expected+1;Map<String,Object> out=new LinkedHashMap<>();out.put("id",requestId.toString());out.put("claimId",claimId.toString());out.put("version",v);
+   if("REJECT".equals(decision)){
+    jdbc.update("UPDATE medicuria_insurance.claim_writeoff_requests SET status='REJECTED',version=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE id=? AND cell_id=? AND facility_id=?",
+     v,a.id(),n,requestId,a.cell(),a.facility());
+    UUID ev=event(a,key,"CLAIM_WRITEOFF",requestId,"REQUESTED","REJECTED",v,"reject");reason(a,requestId,ev,n);
+    out.put("status","REJECTED");return new Reply(200,out);
+   }
+   writeOffAllowed(c);
+   String why=(String)r.get("reason");
+   var released=ledger.releaseClaim(a.cell(),a.facility(),claimId,why,key);
+   jdbc.update("UPDATE medicuria_insurance.claim_writeoff_requests SET status='APPROVED',version=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,released_minor=?,ledger_ref=? WHERE id=? AND cell_id=? AND facility_id=?",
+    v,a.id(),n,released.releasedMinor(),req(released.postingRef(),160,"billing_ledger_unavailable"),requestId,a.cell(),a.facility());
+   UUID decided=event(a,key,"CLAIM_WRITEOFF",requestId,"REQUESTED","APPROVED",v,"approve");reason(a,requestId,decided,n);
+   long cv=((Number)c.get("version")).longValue()+1;
+   jdbc.update("UPDATE medicuria_insurance.claims SET status='CANCELLED',version=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",cv,claimId,a.cell(),a.facility());
+   UUID ev=event(a,key,"CLAIM",claimId,"ADJUDICATED","CANCELLED",cv,"written_off");reason(a,claimId,ev,why);
+   out.put("status","APPROVED");out.put("releasedMinor",released.releasedMinor());return new Reply(200,out);
   });
  }
 

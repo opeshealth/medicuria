@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
-import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.http.StrictJson;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -22,13 +22,15 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  /adt/outcomes                                         proposals waiting for confirmation (makers and checkers only)
  *   GET  /adt/encounters/{id}/outcome                         POST {commandId,patientId,outcome,reason}
  *   POST /adt/outcomes/{id}/confirm {commandId}               POST /adt/outcomes/{id}/withdraw {}
+ *   GET  /adt/admission-requests                               admissions waiting for approval or a bed, with the ward asked and the reason (V1163)
+ *   POST /adt/encounters/{id}/admission-request {commandId,patientId,reason[,wardId]}   the ward asked and the reason of a request
  *   GET  /adt/encounters/{id}/consent                         POST {commandId,patientId,decision,basis,evidenceRef}
  *   GET  /adt/wards/{id}/staff-grants                         POST {staffId,privilege[,validUntil]}
  *   POST /adt/staff-grants/{id}/revoke {}
  */
 public final class AdtWorkflowHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/adt/(?:(census)|(throughput|length-of-stay|outcomes-confirmed)/([0-9]{1,2})|(encounters)/("+U+")/(outcome|consent)|(outcomes)(?:/("+U+")/(confirm|withdraw))?|(wards)/("+U+")/(staff-grants)|(staff-grants)/("+U+")/(revoke))$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/adt/(?:(census)|(throughput|length-of-stay|outcomes-confirmed)/([0-9]{1,2})|(encounters)/("+U+")/(outcome|consent|admission-request)|(outcomes)(?:/("+U+")/(confirm|withdraw))?|(wards)/("+U+")/(staff-grants)|(staff-grants)/("+U+")/(revoke)|(admission-requests))$");
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;private final EncounterAdmissionGateway gateway;private final GatedPlacementGuard.PatientGate patients;
  public AdtWorkflowHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock,EncounterAdmissionGateway gateway,GatedPlacementGuard.PatientGate patients){
   this.patients=Objects.requireNonNull(patients,"patient gate required");
@@ -54,7 +56,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied","ward_privilege_required","self_grant_refused","maker_checker_required"->403;
    case "not_found"->404;
-   case "conflict","command_id_reused","outcome_exists","outcome_final","grant_exists","already_revoked","ward_closed","patient_merged","encounter_unverified","encounter_patient_mismatch","discharge_not_authorized","encounter_closed"->409;
+   case "conflict","command_id_reused","outcome_exists","outcome_final","grant_exists","already_revoked","ward_closed","patient_merged","encounter_unverified","encounter_patient_mismatch","discharge_not_authorized","encounter_closed","admission_not_requested"->409;
    case "invalid_input","constraint_violation"->422;
    default->503;
   };
@@ -71,13 +73,14 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    String method=x.getRequestMethod();
    String kind;UUID id=null;int days=0;
    if(m.group(1)!=null)kind="census";
+   else if(m.group(16)!=null)kind="admission-requests";
    else if(m.group(2)!=null){kind=m.group(2);days=Integer.parseInt(m.group(3));}
    else if(m.group(4)!=null){kind="encounter-"+m.group(6);id=UUID.fromString(m.group(5));}
    else if(m.group(7)!=null&&m.group(8)==null)kind="outcome-pending";
    else if(m.group(7)!=null){kind="outcome-"+m.group(9);id=UUID.fromString(m.group(8));}
    else if(m.group(10)!=null){kind="grants";id=UUID.fromString(m.group(11));}
    else{kind="grant-revoke";id=UUID.fromString(m.group(14));}
-   boolean getRoute=kind.equals("census")||kind.equals("outcome-pending")||kind.equals("throughput")||kind.equals("length-of-stay")||kind.equals("outcomes-confirmed");
+   boolean getRoute=kind.equals("census")||kind.equals("admission-requests")||kind.equals("outcome-pending")||kind.equals("throughput")||kind.equals("length-of-stay")||kind.equals("outcomes-confirmed");
    boolean both=kind.equals("encounter-outcome")||kind.equals("encounter-consent")||kind.equals("grants");
    boolean read=getRoute||(both&&method.equals("GET"));
    if(!(read?method.equals("GET"):method.equals("POST"))){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
@@ -99,12 +102,17 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    if(!read){
     byte[] raw=x.getRequestBody().readNBytes(4097);
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=StrictJson.parse(raw,16,1000);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients);
    try{
     switch(kind){
      case "census"->send(x,200,render(svc.census(a,now)),rid);
+     case "admission-requests"->send(x,200,render(svc.admissionRequests(a)),rid);
+     case "encounter-admission-request"->{
+      if(!body.keySet().containsAll(Set.of("commandId","patientId","reason"))||!Set.of("commandId","patientId","reason","wardId").containsAll(body.keySet()))throw new IllegalArgumentException("fields");
+      var o=svc.recordAdmissionRequest(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),body.get("wardId")==null?null:uuid(body.get("wardId")),text(body,"reason"),now);
+      send(x,o.replayed()?200:201,"{\"revision\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);}
      case "outcome-pending"->send(x,200,render(svc.pendingOutcomes(a)),rid);
      case "throughput"->send(x,200,render(svc.throughput(a,now,days)),rid);
      case "length-of-stay"->send(x,200,render(svc.lengthOfStay(a,now,days)),rid);

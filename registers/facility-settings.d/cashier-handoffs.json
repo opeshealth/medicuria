@@ -1,0 +1,56 @@
+[
+ {
+  "key": "cashier_collects_posted_charges",
+  "module": "M19",
+  "labelEn": "The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no)",
+  "labelFr": "La caisse encaisse les actes comptabilisés aussitôt, sans attendre que la facturation émette la facture (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 (Cashier desk): the balance of an account is every posted charge, shown as soon as it is posted. The two-person rule stays in both cases: whoever drafted the invoice or posted the charge cannot issue it.",
+  "helpEn": "1: a posted charge or a draft is on the cashier desk at once; the invoice is issued when the cashier takes the money. 0: only an invoice that a second person issued is listed; the consultation fee of an arrival is still listed.",
+  "helpFr": "1 : un acte comptabilisé ou un brouillon est aussitôt à la caisse ; la facture est émise quand le caissier encaisse. 0 : seule une facture émise par une seconde personne est listée ; les frais de consultation d'une arrivée restent listés.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=cashier_collects_posted_charges.value"
+  }
+ },
+ {
+  "key": "insurance_checked_clears_queue",
+  "module": "M19",
+  "labelEn": "A patient whose insurance card reception checked joins the queue without paying first (1 = yes, 0 = no)",
+  "labelFr": "Un patient dont l'accueil a vérifié la carte d'assurance rejoint la file sans payer d'abord (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 4 (reception, Visit and payment): \"Insurance card checked\" sends the patient straight to the waiting queue. It applies only while the clearance policy accepts insurance; the fee stays owed for the insurer's share.",
+  "helpEn": "1: the patient goes to the queue; the fee stays on the cashier desk, marked as insurance checked. 0: the patient waits until the fee is paid or an insurer's share is recorded.",
+  "helpFr": "1 : le patient va dans la file ; les frais restent à la caisse, avec la mention assurance vérifiée. 0 : le patient attend que les frais soient payés ou qu'une part d'assureur soit enregistrée.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=insurance_checked_clears_queue.value"
+  }
+ }
+]

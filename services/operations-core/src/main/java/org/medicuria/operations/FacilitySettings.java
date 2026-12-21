@@ -97,6 +97,13 @@ public final class FacilitySettings {
    // is never charged twice.
    SettingSpec.choice("consultation_fee_charge_point","Where the consultation fee is charged: at triage arrival or when reception confirms identity",
     "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","TRIAGE","TRIAGE","RECEPTION"),
+   // Drawing 1 (Cashier desk): a posted charge is on the desk at once and becomes an invoice when the cashier takes the money
+   // (BillingService.payableInvoice). 0: only an invoice a second person issued is listed. The drafter or poster never issues in either case.
+   SettingSpec.number("cashier_collects_posted_charges","The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no)",
+    "La caisse encaisse les actes comptabilisés aussitôt, sans attendre que la facturation émette la facture (1 = oui, 0 = non)",1,0,1),
+   // Drawing 4 (reception): "Insurance card checked" sends the patient to the queue (PaymentClearance.visit); the fee stays owed.
+   SettingSpec.number("insurance_checked_clears_queue","A patient whose insurance card reception checked joins the queue without paying first (1 = yes, 0 = no)",
+    "Un patient dont l'accueil a vérifié la carte d'assurance rejoint la file sans payer d'abord (1 = oui, 0 = non)",1,0,1),
    // Inpatient folios (FolioService, V499). Bed days: one per patient per hospital day whose census time (local hour of the facility) the stay
    // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
    SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
@@ -242,6 +249,9 @@ public final class FacilitySettings {
     // first entry; the drawn department RECEPTION ships as the default. V1276 checks in PostgreSQL that the code is a request unit.
     SettingSpec.codes("reception_stock_unit","Stock request unit used by the Reception page (one code)","Service demandeur de stock utilisé par la page Accueil (un code)",32,Set.of(),
      "RECEPTION","Reception","Accueil"),
+    // Units that may ask the stores for medicines (5-pharmacy.html draws the pharmacy only); V1289 reads the same row.
+    SettingSpec.codes("medicine_request_units","Departments that may request medicines from the stores","Services pouvant demander des médicaments au magasin",32,Set.of(),
+     "PHARMACY","Pharmacy","Pharmacie"),
     SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
      "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1),
     // Stores journal posted to finance (StockOfficeCommandsService, V661). Account numbers ship with the SYSCOHADA (revised 2017) chart used in

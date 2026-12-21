@@ -130,6 +130,22 @@
    "reason": "Example in a form label; the stored time zone is the facility's own."
   },
   {
+   "file": "apps/web/components/dashboards/doctor/drawn/DoctorFollowUps.tsx",
+   "kind": "duration",
+   "text": "90*86400000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the follow-ups list is read. The service returns at most 100 rows, oldest due date first, so the read starts 90 days back; no rule depends on it."
+  },
+  {
+   "file": "apps/web/components/dashboards/office/ReceptionPages.tsx",
+   "kind": "duration",
+   "text": "90*86400000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the follow-ups list is read. The service returns at most 100 rows, oldest due date first, so the read starts 90 days back; no rule depends on it."
+  },
+  {
    "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
    "kind": "duration",
    "text": "91*86400000",
@@ -1053,7 +1069,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 8,
+   "count": 10,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1365,7 +1381,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 6,
+   "count": 8,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -2085,9 +2101,9 @@
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpReleaseAuthority.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 1,
+   "count": 2,
    "category": "security_ceiling",
-   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+   "reason": "Freshness limit of an identity proof, and the network timeout of the read that checks a doctor may open the prescription; on timeout the read is refused."
   },
   {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ServiceTokenExchange.java",
@@ -3786,7 +3802,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
    "kind": "duration",
    "text": "interval '1 day'",
-   "count": 2,
+   "count": 3,
    "category": "validation_bound",
    "reason": "Queue-call matching: a call is displayed for 15 minutes and matched to an arrival recorded within the previous day; display and data-matching bounds of the queue screen."
   },
@@ -4770,7 +4786,7 @@
    "file": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
    "kind": "currency",
    "text": "XAF",
-   "count": 1,
+   "count": 2,
    "category": "protocol_constant",
    "reason": "Spelling of a currency in words on a receipt (francs CFA for either code). It chooses no currency: the amount keeps the hospital currency."
   },
@@ -4778,7 +4794,7 @@
    "file": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
    "kind": "currency",
    "text": "XOF",
-   "count": 1,
+   "count": 2,
    "category": "protocol_constant",
    "reason": "Spelling of a currency in words on a receipt (francs CFA for either code). It chooses no currency: the amount keeps the hospital currency."
   },
@@ -4805,6 +4821,38 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic (next midnight at the hospital), not a chosen duration."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/EmergencyCaseEvents.java",
+   "kind": "duration",
+   "text": "MAX_DUE_MINUTES=1440",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of a review time typed by staff (one day); the hospital's own review time is the setting emergency.observation_review_minutes."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/EmergencySettings.java",
+   "kind": "duration",
+   "text": "DEFAULT_REVIEW_MINUTES=60",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Installation default of the setting emergency.observation_review_minutes, which an administrator changes."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Lease and back-off of the background sender of imaging alerts, the same values as the other senders."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Lease and back-off of the background sender of imaging alerts, the same values as the other senders."
   }
  ]
 }

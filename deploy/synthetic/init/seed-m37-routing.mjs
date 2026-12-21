@@ -101,6 +101,10 @@ export const ADMIN_TEMPLATES={
 /** Every message template the administrator role receives: OHN certificate notices and M40 backup failures. */
 export const ADMIN_TEMPLATE_SETS={
  [ADMIN_TEMPLATE]:ADMIN_TEMPLATES,
+ // Laboratory messages to the ordering doctor. M37 refuses a message whose template is not active, so each needs one.
+ M11_ORDER_RETURNED:{en:"The laboratory returned a request to you ({{reference}}). Open Orders.",fr:"Le laboratoire vous a renvoyé une demande ({{reference}}). Ouvrez les demandes."},
+ M11_SPECIMEN_REJECTED:{en:"The laboratory rejected a sample; a new one is needed ({{reference}}). Open Orders.",fr:"Le laboratoire a rejeté un échantillon ; il en faut un nouveau ({{reference}}). Ouvrez les demandes."},
+ M11_OUTSIDE_RESULT:{en:"An outside laboratory result is attached to an order ({{reference}}). Open the order.",fr:"Un résultat de laboratoire extérieur est joint à une demande ({{reference}}). Ouvrez la demande."},
  M40_BACKUP_FAILED:{
   en:"A backup needs attention ({{reference}}). Open the Backups screen.",
   fr:"Une sauvegarde demande votre attention ({{reference}}). Ouvrez l'écran des sauvegardes."

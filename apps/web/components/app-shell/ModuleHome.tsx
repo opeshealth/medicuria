@@ -15,6 +15,7 @@ import {HOME_ACTION_LIMIT,RoleAlerts,RoleHome,RoleWorklists,useRoleDashboard,typ
 import {roleActions} from "../../lib/app-shell/role-dashboard.mjs";
 import {NurseDashboard,isNursingArea} from "../dashboards/nurse/NurseDashboard";
 import {WorkforceAttendance} from "../hr/WorkforceAttendance";
+import {HomeOrWorkday} from "./HomeOrWorkday";
 import {DoctorDashboard} from "../dashboards/doctor/DoctorDashboard";
 import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
 import {OfficeDashboard} from "../dashboards/office/OfficeDashboard";
@@ -163,9 +164,9 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
      {/* The main worklist: the role's own list with its rows where one is read, otherwise one status row per list. Never both (a list appears once). */}
      {hasFallbackRoleWidget(workArea)?<FallbackRoleWidgets workArea={workArea} state={state} lang={lang} refreshKey={roleWork.tick}/>:<RoleWorklists data={roleWork} lang={lang}/>}
     </RoleHome>}
-    {isNavigableStatus(state.statuses.M24)&&<aside className={styles.aside}>
+    {isNavigableStatus(state.statuses.M24)&&<HomeOrWorkday><aside className={styles.aside}>
      <WorkforceAttendance key={JSON.stringify([state.scopeKey,state.user,state.facility])} lang={lang}/>
-    </aside>}
+    </aside></HomeOrWorkday>}
    </>
    :<>
     <header className={styles.heading}><h1>{t.title}</h1></header>

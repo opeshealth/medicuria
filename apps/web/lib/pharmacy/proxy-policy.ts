@@ -10,7 +10,10 @@ const K="[A-Z_]{4,30}";
 const GET_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^queue$"),
- new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews)$"),
+ new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews|care)$"),
+ // Every substitution waiting for approval, and the prescriptions with a question for the doctor (references only).
+ new RegExp("^substitutions$"),
+ new RegExp("^questions/open$"),
  new RegExp("^overdue-releases$"),
  new RegExp("^transfers$"),
  new RegExp("^dispenses$"),
@@ -23,6 +26,7 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^batches/"+U+"$"),
  new RegExp("^batches/"+U+"/dispenses$"),
  new RegExp("^movements$"),
+ new RegExp("^supplier-returns$"),
  new RegExp("^counts$"),
  new RegExp("^counts/"+U+"$"),
  new RegExp("^counselling$"),
@@ -31,12 +35,15 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/reference$"),
  new RegExp("^medicine-reference/pending$"),
 ];
-// The prescriber reply route (questions/{id}/reply, FEED permission) is service-to-service and stays out of the browser policy on purpose.
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^config/versions/"+U+"/(review|retire)$"),
  new RegExp("^orders/"+U+"/substitutions$"),
  new RegExp("^orders/"+U+"/(questions|holds|notes|reviews)$"),
+ // The doctor's answer: the service asks for pharmacy.question.reply and that this doctor may open the prescription.
+ new RegExp("^questions/"+U+"/reply$"),
+ // The pharmacist writes what was done after the doctor stopped the prescription.
+ new RegExp("^stops/"+U+"/confirmation$"),
  new RegExp("^holds/"+U+"/release$"),
  new RegExp("^batches/"+U+"/(use-first|return-to-supplier)$"),
  new RegExp("^transfers$"),

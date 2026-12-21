@@ -234,6 +234,7 @@ public final class FeedRelay {
   b.put("unit",unitCode);b.put("unitSystem",unitSystem);b.put("unitCode",unitCode);
   b.put("priority",priority);
   b.put("status","AUTHORIZED".equals(status)?"ACTIVE":"CANCELLED");
+  b.put("sourceStatus",status); // the prescriber's own word (HELD, CANCELLED, DISCONTINUED, COMPLETED), so the pharmacy can say why the order closed
   b.put("sourceEventId",event);
   return new Feed(b,null,null);
  }

@@ -9,6 +9,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {FileSpreadsheet} from "lucide-react";
 import {medicationCall} from "../../../lib/medication/client";
+import {medicationCall as doseCall} from "../../../lib/dose-administration/client";
 import {bff} from "../../../lib/clinical-bff";
 import {nursingCall} from "../../../lib/nursing/client";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -160,7 +161,7 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
  const from=b?.from??"",to=b?.to??"";
  useEffect(()=>{let live=true;setDoses(null);
   if(!from){setDoses("failed");return;}
-  void medicationCall<{given?:unknown;byRoute?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)).then(r=>{
+  void doseCall<{given?:unknown;byRoute?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)).then(r=>{
    if(!live)return;
    if(!r.ok||typeof r.data.given!=="number"||!r.data.byRoute||typeof r.data.byRoute!=="object"){setDoses("failed");return;}
    const routes:Record<string,number>={};for(const [k,v] of Object.entries(r.data.byRoute as Record<string,unknown>))if(typeof v==="number")routes[k]=v;

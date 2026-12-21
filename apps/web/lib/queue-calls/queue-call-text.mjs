@@ -17,7 +17,7 @@ export function readDisplay(body){
  const called=[];
  for(const c of body.called){
   if(!c||!validUuid(c.callId)||!NUMBER(c.queueNumber)||(c.door!==null&&c.door!==undefined&&!DOOR(c.door))||!["CALLED","RECALLED"].includes(c.outcome)
-   ||!["TRIAGE","CONSULTATION"].includes(c.stage)||typeof c.calledAt!=="string"||Number.isNaN(Date.parse(c.calledAt)))return null;
+   ||!["TRIAGE","CONSULTATION","LABORATORY"].includes(c.stage)||typeof c.calledAt!=="string"||Number.isNaN(Date.parse(c.calledAt)))return null;
   called.push({callId:c.callId,queueNumber:c.queueNumber,door:c.door??null,outcome:c.outcome,stage:c.stage,calledAt:c.calledAt});
  }
  if(!body.waiting.every(NUMBER))return null;
@@ -28,8 +28,10 @@ export function readDisplay(body){
 }
 
 /** "Queue number 12, please go to door 3B." in the patient's language. Without a door the patient is asked to come forward; no door is assumed. */
-export function callText(lang,{queueNumber,door}){
+export function callText(lang,{queueNumber,door,stage}){
  const n=NUMBER(queueNumber)?queueNumber:null,d=DOOR(door)?door:null;
+ // A laboratory call has no door of a consultation point: the patient is sent to the laboratory.
+ if(stage==="LABORATORY"&&!d)return lang==="fr"?(n?"Numéro "+n+", v":"V")+"euillez vous rendre au laboratoire.":(n?"Queue number "+n+", p":"P")+"lease go to the laboratory.";
  if(lang==="fr")return (n?"Numéro "+n+", v":"V")+(d?"euillez vous rendre à la porte "+d+".":"euillez vous présenter.");
  return (n?"Queue number "+n+", p":"P")+(d?"lease go to door "+d+".":"lease come forward.");
 }
@@ -54,5 +56,5 @@ export function readPatientStatus(body){
  const c=body.call;
  if(c===null||c===undefined)return {queueNumber:number,call:null};
  if(typeof c!=="object"||!["CALLED","RECALLED"].includes(c.outcome)||typeof c.calledAt!=="string"||Number.isNaN(Date.parse(c.calledAt)))return null;
- return {queueNumber:number,call:{queueNumber:NUMBER(c.queueNumber)?c.queueNumber:number,door:DOOR(c.door)?c.door:null,outcome:c.outcome,stage:c.stage==="TRIAGE"?"TRIAGE":"CONSULTATION",calledAt:c.calledAt}};
+ return {queueNumber:number,call:{queueNumber:NUMBER(c.queueNumber)?c.queueNumber:number,door:DOOR(c.door)?c.door:null,outcome:c.outcome,stage:c.stage==="TRIAGE"||c.stage==="LABORATORY"?c.stage:"CONSULTATION",calledAt:c.calledAt}};
 }
