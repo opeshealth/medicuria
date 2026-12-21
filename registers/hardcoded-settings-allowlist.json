@@ -4981,6 +4981,14 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Local name of ISO 4217 XAF, shown beside a money field; the currency comes from the form value."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/AdminSettingsStore.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the administration time zone setting (admin-it-settings.json), used only before an administrator has saved a value; AGENTS.md names Africa/Douala as the default."
   }
  ]
 }

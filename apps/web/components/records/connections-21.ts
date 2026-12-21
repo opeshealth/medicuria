@@ -184,7 +184,7 @@ const obsverify:Conn={
 };
 
 /* ---------- M07 allergy status corrections waiting for a second person (the reconciliation checker worklist) ---------- */
-type Recon={reconciliationId:string;patientId:string;contextType:string;declaredState:string;preparedAt:string;lineCount:number;preparedByMe:boolean};
+type Recon={reconciliationId:string;patientId:string;contextType:string;declaredState:string;preparedAt:string;lineCount:number;allergens?:string|null;reasonCodes?:string|null;preparedByMe:boolean};
 const refuseCode:FieldDef={k:"reasonCode",en:"Reason code (capitals, digits, underscore)",fr:"Code du motif (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
 const allergyDecide=(confirm:boolean)=>async(row:Row,v:Record<string,string>,key:string):Promise<ActResult>=>{
  const reasonCode=(v.reasonCode??"").trim();
@@ -201,7 +201,9 @@ const allergyfix:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.reconciliations))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:recordNumber(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
-   values:{f0:recordNumber(x.patientId),f1:String(x.lineCount),f2:codeWords(x.declaredState),f3:codeWords(x.contextType)}}))};
+   // Drawn columns: the allergen(s), the new status, and why (the preparer's reason codes; the context when none was given).
+   values:{f0:recordNumber(x.patientId),f1:x.allergens||String(x.lineCount),f2:codeWords(x.declaredState),
+    f3:x.reasonCodes?x.reasonCodes.split(", ").map(codeWords).join(", "):codeWords(x.contextType)}}))};
  },
  acts:{a0:allergyDecide(true),a1:allergyDecide(false)},
 };
@@ -327,7 +329,8 @@ const medreassess:Conn={
 };
 
 /* ---------- M09 administration corrections waiting for a countersignature (V1060) ---------- */
-type Pending={correctionId:string;doseId:string;patientId:string;correctionSeq:number;kind:string;reasonCode:string;doseValue:string|null;doseUnitCode:string|null;routeCode:string|null;occurredAt:string|null;correctedBy:string;recordedAt:string;own:boolean};
+type Pending={correctionId:string;doseId:string;patientId:string;correctionSeq:number;kind:string;reasonCode:string;doseValue:string|null;doseUnitCode:string|null;routeCode:string|null;occurredAt:string|null;correctedBy:string;recordedAt:string;own:boolean;
+ medicationDisplay?:string|null;originalDoseValue?:string|null;originalDoseUnitCode?:string|null;originalRouteCode?:string|null;originalOccurredAt?:string|null};
 const DOSE="/api/dose-administration/proxy/";
 const medfix:Conn={
  why:b("The administration service did not give the corrections waiting for a countersignature.","Le service d'administration n'a pas donné les corrections en attente de contreseing."),
@@ -338,8 +341,11 @@ const medfix:Conn={
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.items.map(k=>{
    const amended=[k.doseValue?k.doseValue+(k.doseUnitCode?" "+k.doseUnitCode:""):"",k.routeCode?codeWords(k.routeCode):"",k.occurredAt?showTime(k.occurredAt):""].filter(Boolean).join(" · ");
+    // Drawn: "Medicine and time" (name of the original dose with its time) and "What was recorded" (the original dose, never changed).
+   const first=[k.originalDoseValue?k.originalDoseValue+(k.originalDoseUnitCode?" "+k.originalDoseUnitCode:""):"",k.originalRouteCode?codeWords(k.originalRouteCode):"",k.originalOccurredAt?showTime(k.originalOccurredAt):""].filter(Boolean).join(" · ");
+   const when=k.originalOccurredAt??k.occurredAt??k.recordedAt;
    return {id:k.correctionId,ref:recordNumber(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
-    values:{f0:recordNumber(k.patientId),f1:k.occurredAt?showTime(k.occurredAt):showTime(k.recordedAt),f2:recordNumber(k.doseId),
+    values:{f0:recordNumber(k.patientId),f1:(k.medicationDisplay?k.medicationDisplay+" · ":"")+showTime(when),f2:first||recordNumber(k.doseId),
      f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
   })};
  },

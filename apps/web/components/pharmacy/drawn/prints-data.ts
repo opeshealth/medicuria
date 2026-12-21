@@ -6,6 +6,9 @@
 import {stateLabel} from "../../../lib/clinical/server-message";
 export type Row=Record<string,unknown>;
 export const s=(v:unknown)=>v==null?"":String(v);
+/** The drawn part-supply reasons (dispense drawer), in both languages for the bilingual printout; a hospital's own code is shown as recorded. */
+const PARTIAL_REASONS:Record<string,string>={ALLERGY_DOCTOR_ASKED:"Allergie, le médecin a demandé · Allergy, doctor asked",LOW_STOCK:"Stock bas · Low stock",PATIENT_ASKED_PART:"Le patient n’en veut qu’une partie · Patient asked for part",DOCTOR_CHANGED:"Le médecin a changé · Doctor changed it"};
+const partialReason=(code:unknown)=>{const c=s(code);return c?(PARTIAL_REASONS[c]??c):"Non noté · Not recorded";};
 export type DocId="label"|"restock"|"daily"|"partial"|"slip"|"controlled"|"moves"|"expiry"|"problems"|"rxsheet"|"drugsheet"|"countsheet"|"variance"|"shelf";
 export type DocMeta={id:DocId;code:string;fr:string;en:string;paper:"A4"|"A5"|"80mm"|"100x75"};
 export const DOCLIST:DocMeta[]=[
@@ -90,8 +93,9 @@ export function docTable(id:DocId,d:DocData):DocTable{
      rows:rows.map(x=>[at(d,x.occurredAt||x.handedOverAt,"time"),d.person(x.patientRef),d.med(x.productCode),s(x.quantity)+" "+s(x.unit),by(d,x.handedOverBy)])}};}
   case "partial":{
    const rows=(d.summary?.partials as Row[]|undefined)??[];
-   return {head:["Patient","Médicament · Medicine","Remis / demandé · Given / ordered","État · State"],
-    rows:rows.map(r=>[s(r.patientLabel)&&!/^[0-9a-f-]{36}$/i.test(s(r.patientLabel))?s(r.patientLabel):d.person(r.patientRef),d.med(r.productCode),`${s(r.given)} / ${s(r.ordered)} ${s(r.unit)}`,"Partiel · Given in part"])};}
+   // Last column as drawn: the reason recorded with the part supply (reports/summary partials.partialReasonCode); none recorded says so.
+   return {head:["Patient","Médicament · Medicine","Remis / demandé · Given / ordered","Motif · Reason"],
+    rows:rows.map(r=>[s(r.patientLabel)&&!/^[0-9a-f-]{36}$/i.test(s(r.patientLabel))?s(r.patientLabel):d.person(r.patientRef),d.med(r.productCode),`${s(r.given)} / ${s(r.ordered)} ${s(r.unit)}`,partialReason(r.partialReasonCode)])};}
   case "slip":{
    const items=d.rx?.items??[];
    return {lead:d.rx?.patientLine||undefined,head:["Médicament · Medicine","Comment · How"],rows:items.map(i=>[i.medicine,[i.dose,i.route,i.frequency,i.duration].filter(Boolean).join(" · ")||"—"]),

@@ -32,6 +32,9 @@ public final class StockOfficeFormsApi {
  }
  @GetMapping("/departments")
  public List<Map<String, Object>> departments(@AuthenticationPrincipal Jwt jwt) { return service.departments(actor(jwt)); }
+ /** S344: the store named in the signed-in person's latest keeper assignment (empty when none). */
+ @GetMapping("/my-store")
+ public Map<String, Object> myStore(@AuthenticationPrincipal Jwt jwt) { return service.myStore(actor(jwt)); }
  @GetMapping("/staff-options")
  public List<Map<String, Object>> staff(@AuthenticationPrincipal Jwt jwt) { return service.staffOptions(actor(jwt)); }
 }

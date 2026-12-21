@@ -657,9 +657,32 @@ public final class NursingTaskJdbc {
     s.setQueryTimeout(5);for(int i=0;i<binds.size();i++)s.setObject(i+1,binds.get(i));
     try(ResultSet r=s.executeQuery()){while(r.next())rows.add(row(r));}
    }
+   wardLate(c,a,rows);
    return page(rows,limit);
   });
  }
+ /**
+  * Handoff 14-H10: the ward's approved "a task is late after N minutes" (Ward settings, M04) also marks an open task late on the list when it
+  * is shorter than the task's own policy grace. It only makes the late flag show sooner: the snapshotted policy and the critical-task
+  * escalation are unchanged. No approved value: the policy grace alone decides, as before. Database clock, same transaction.
+  */
+ private static void wardLate(Connection c,TrustedAccessContext a,List<Map<String,Object>> rows)throws SQLException{
+  if(rows.isEmpty())return;
+  Integer minutes=org.medicuria.facility.api.WardRuleReads.approvedTaskLateMinutes(c,a);
+  if(minutes==null)return;
+  Instant now;
+  try(PreparedStatement s=c.prepareStatement("SELECT clock_timestamp()")){s.setQueryTimeout(5);try(ResultSet r=s.executeQuery()){r.next();now=r.getTimestamp(1).toInstant();}}
+  for(Map<String,Object> m:rows){
+   if(!"PLANNED".equals(m.get("status"))&&!"ASSIGNED".equals(m.get("status")))continue;
+   if(Boolean.TRUE.equals(m.get("overdue"))||m.get("dueAt")==null)continue;
+   long grace=Math.min(((Number)m.get("graceSeconds")).longValue(),minutes*60L);
+   Instant late=Instant.parse(String.valueOf(m.get("dueAt"))).plusSeconds(grace);
+   if(now.isAfter(late)){m.put("overdue",true);m.put("overdueSeconds",java.time.Duration.between(late,now).getSeconds());}
+  }
+  markWardLimit(rows,minutes);
+ }
+ /** Tells the screen which ward limit was applied, so the nurse sees why a task is shown late. */
+ private static void markWardLimit(List<Map<String,Object>> rows,int minutes){for(Map<String,Object> m:rows)m.put("wardLateMinutes",minutes);}
  private static Map<String,Object> page(List<Map<String,Object>> rows,int limit){
   Map<String,Object> m=new LinkedHashMap<>();m.put("tasks",rows);m.put("nextAfter",rows.size()==limit?rows.get(rows.size()-1).get("taskId"):null);return m;
  }

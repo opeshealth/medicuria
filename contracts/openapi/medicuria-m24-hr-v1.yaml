@@ -3407,7 +3407,8 @@ paths:
     get:
       operationId: balances
       summary: Balances
-      description: Requires `m24:leave_read`.
+      description: 'Requires `m24:leave_read`. One item per leave type: leaveType, paid, balance,
+        earned (accrued since hire), takenOrApproved (APPROVED days), waiting (SUBMITTED days); balance = earned - takenOrApproved - waiting.'
       parameters:
       - name: staffId
         in: path

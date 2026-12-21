@@ -1209,7 +1209,7 @@
       "description": "Module not authorized (code module_not_authorized: MEDICURIA_M07_ENABLED=true and MEDICURIA_M07_AUTHORIZATION_REF are both required), governed configuration empty, lock budget exhausted or unavailable (fail closed)"
      },
      "200": {
-      "description": "Up to 100 reconciliations: reconciliationId, patientId, contextType, basisListVersion, declaredState, preparedBy, preparedAt, lineCount, preparedByMe"
+      "description": "Up to 100 reconciliations: reconciliationId, patientId, contextType, basisListVersion, declaredState, preparedBy, preparedAt, lineCount, allergens (comma-separated substance names of the lines, nullable), reasonCodes (comma-separated reason codes of the lines, nullable), preparedByMe"
      }
     }
    }

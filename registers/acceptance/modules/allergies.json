@@ -481,7 +481,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 2026-12-21 engineering only, not compiled or tested: GET pending reconciliations also returns allergens and reasonCodes per correction for the drawing 21 checker list (contract description updated).",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/allergies.json",
     "extractedItems": 25,

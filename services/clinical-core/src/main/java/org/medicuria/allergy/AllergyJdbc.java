@@ -531,16 +531,23 @@ public final class AllergyJdbc {
  }
 
  /** Checker worklist (audit R-W3-02): reconciliations of this facility still waiting for a second person, oldest first. Needs both the check and the read
-  * capability; it names patients only by identifier (the screen resolves names through the registry read) and returns no allergy content. */
+  * capability; it names patients only by identifier (the screen resolves names through the registry read) and gives the allergen names and reason codes of the lines. */
  public Map<String,Object> pending(TrustedAccessContext a,Instant now){
   String auth=gate.authorizationRef();
   return guarded(a,null,"allergy.read.pending",null,auth,"allergy:reconcile:check",c->{
    need(a,"allergy:read");
    var rows=SafetySql.query(c,"SELECT r.reconciliation_id,r.patient_id,r.context_type,r.basis_list_version,r.declared_state,r.prepared_by,r.prepared_at,"+
-    "(SELECT count(*) FROM allergy_reconciliation_lines l WHERE l.tenant_id=r.tenant_id AND l.facility_id=r.facility_id AND l.reconciliation_id=r.reconciliation_id) "+
+    "(SELECT count(*) FROM allergy_reconciliation_lines l WHERE l.tenant_id=r.tenant_id AND l.facility_id=r.facility_id AND l.reconciliation_id=r.reconciliation_id),"+
+    // The allergens the correction touches (new entry: its submitted substance; existing entry: the substance of the version it was based on), and the reason codes
+    // the preparer gave, so the second person sees what is being checked (drawing 21 "Allergy" and "Why" columns). Only readers holding allergy:read reach this.
+    "(SELECT string_agg(DISTINCT COALESCE(NULLIF(l.incoming->>'substanceDisplay',''),NULLIF(l.incoming->>'substanceText',''),v.substance_display,v.substance_text),', ') "+
+    " FROM allergy_reconciliation_lines l LEFT JOIN allergy_intolerance_versions v ON v.tenant_id=l.tenant_id AND v.facility_id=l.facility_id AND v.allergy_id=l.allergy_id AND v.version=l.observed_version "+
+    " WHERE l.tenant_id=r.tenant_id AND l.facility_id=r.facility_id AND l.reconciliation_id=r.reconciliation_id),"+
+    "(SELECT string_agg(DISTINCT l.reason_code,', ') FROM allergy_reconciliation_lines l WHERE l.tenant_id=r.tenant_id AND l.facility_id=r.facility_id AND l.reconciliation_id=r.reconciliation_id AND l.reason_code IS NOT NULL) "+
     "FROM allergy_reconciliations r WHERE r.tenant_id=? AND r.facility_id=? AND r.status='SUBMITTED' ORDER BY r.prepared_at,r.reconciliation_id LIMIT 100",
     r->{Map<String,Object> x=new LinkedHashMap<>();x.put("reconciliationId",r.getString(1));x.put("patientId",r.getString(2));x.put("contextType",r.getString(3));x.put("basisListVersion",r.getLong(4));
      x.put("declaredState",r.getString(5));x.put("preparedBy",r.getString(6));x.put("preparedAt",r.getTimestamp(7).toInstant().toString());x.put("lineCount",r.getLong(8));
+     x.put("allergens",r.getString(9));x.put("reasonCodes",r.getString(10));
      x.put("preparedByMe",a.actorId().toString().equals(r.getString(6)));return x;},a.tenantId(),a.facilityId());
    Map<String,Object> m=new LinkedHashMap<>();m.put("reconciliations",new ArrayList<Object>(rows));
    SafetyAudit.record(c,a,null,AllergyModel.MODULE,"allergy.read.pending",null,auth,"OK",null);

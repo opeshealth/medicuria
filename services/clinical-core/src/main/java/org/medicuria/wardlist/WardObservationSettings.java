@@ -110,6 +110,13 @@ public final class WardObservationSettings {
  public static Integer approvedRoundHours(Connection c,TrustedAccessContext a)throws SQLException{
   return inForce(c,a,"round_hours") instanceof Integer h?h:null;
  }
+ /**
+  * Setting "A task is late after (minutes)": the approved value, or null when the hospital has approved none. Read by nursing tasks
+  * (through facility.api.WardRuleReads) so a ward's approved limit shows a task late on the nurse's list (handoff 14-H10).
+  */
+ public static Integer approvedTaskLateMinutes(Connection c,TrustedAccessContext a)throws SQLException{
+  return inForce(c,a,"task_late_minutes") instanceof Integer m?m:null;
+ }
 
  private static void lock(Connection c,TrustedAccessContext a)throws SQLException{
   try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","ward-observation-settings|"+a.tenantId()+"|"+a.facilityId())){s.executeQuery().close();}

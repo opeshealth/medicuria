@@ -53,7 +53,7 @@ export const EM={
   welcome:"Bon retour,",takeNext:"Suivant",newArrival:"Nouvelle arrivée",findPatient:"Trouver un patient",nothingWaiting:"Rien en attente",
   kInDept:"Dans le service",kTriage:"Attente du tri",kDoctor:"Attente du médecin",kAttention:"À traiter maintenant",kResus:"En réanimation",kObs:"Lits occupés",
   notConnected:"Non relié",
-  toTriage:"À trier",waitingDoctor:"Attente d’un médecin",inDept:"Patients dans le service",latest:"Dernières arrivées",latestSub:"Les cinq arrivées les plus récentes. Le fil d’activité complet n’est pas encore relié.",
+  toTriage:"À trier",waitingDoctor:"Attente du médecin",inDept:"Patients dans le service",latest:"Dernières arrivées",latestSub:"Les cinq arrivées les plus récentes. Le fil d’activité complet n’est pas encore relié.",
   attention:"À traiter maintenant",byPriority:"Par priorité",nothingUrgent:"Rien d’urgent.",nothingHere:"Rien ici.",notTriaged:"Non trié",
   uEmergency:"patients en urgence à appeler",uReassess:"patients à réévaluer",uHolds:"patients avec un blocage de sécurité",uHandovers:"patients à transmettre",uOpen:"Ouvrir",
   patient:"Patient",priority:"Priorité",waiting:"Attente",where:"Situation",open:"Ouvrir",

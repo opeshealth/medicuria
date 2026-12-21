@@ -393,7 +393,12 @@ public final class StockOfficeService {
   return store.scoped(a, () -> jdbc.queryForList(
     "SELECT e.occurred_at::text AS \"occurredAt\",e.actor_id::text AS actor,e.action,e.module_id AS module,"
     + "e.from_status AS \"fromStatus\",e.to_status AS \"toStatus\",e.item_id::text AS \"itemId\","
-    + "i.fields->>'title' AS \"itemTitle\" FROM medicuria_operations.audit_events e"
+    + "i.fields->>'title' AS \"itemTitle\","
+    // S351: the staff reference of the person who acted (as granted in this facility), so the screen can show a name or at
+    // least the staff ID when the name list cannot be read. Names themselves stay in identity.
+    + "(SELECT g.source_ref FROM medicuria_operations.workforce_grants g WHERE g.cell_id=e.cell_id AND g.facility_id=e.facility_id"
+    + " AND g.actor_id=e.actor_id ORDER BY g.active DESC,g.valid_until DESC LIMIT 1) AS \"actorRef\""
+    + " FROM medicuria_operations.audit_events e"
     + " LEFT JOIN medicuria_operations.items i ON i.id=e.item_id"
     + " WHERE e.cell_id=? AND e.facility_id=? AND e.module_id IN ('M21','M22')"
     + " ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT ?", a.cell(), a.facility(), limit));

@@ -2,14 +2,20 @@
 // and the form body sent there. The person and facility come from the verified session only; a body naming them is refused.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
+/** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
+const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz"];
 const FORBIDDEN = ["actor_ref", "facility_id", "actorRef", "facilityId", "cell", "cellId"];
 
 /** The staff-signin path for a browser path and method, or null when not allowed. */
 export function target(method, segments) {
   if (!Array.isArray(segments) || segments.length < 1 || segments.length > 3) return null;
   const [a, b, c] = segments;
-  if (method === "GET") return segments.length === 1 && a === "lifecycle" ? "/internal/workforce/lifecycle" : null;
+  // Drawing 15 Settings page (V434): read the values, the change waiting and the history.
+  if (method === "GET") return segments.length === 1 && (a === "lifecycle" || a === "settings") ? `/internal/workforce/${a}` : null;
   if (method !== "POST") return null;
+  // Settings: propose a change; a second person approves or refuses it.
+  if (a === "settings" && b === "proposals" && segments.length === 2) return "/internal/workforce/settings/proposals";
+  if (a === "settings-proposals" && uuid.test(b ?? "") && c === "decision") return `/internal/workforce/settings/proposals/${b}/decision`;
   if (a === "accounts" && uuid.test(b ?? "") && c === "changes") return `/internal/workforce/accounts/${b}/changes`;
   if (a === "account-changes" && uuid.test(b ?? "") && c === "decision") return `/internal/workforce/account-changes/${b}/decision`;
   if (a === "roles" && segments.length === 1) return "/internal/workforce/roles";
@@ -27,7 +33,22 @@ export function formBody(path, body, identity) {
   f.set("actor_ref", identity.adminId); f.set("facility_id", identity.facility); f.set("command_id", body.commandId);
   const text = (k, max) => { const v = body[k]; if (v == null || v === "") return true; if (typeof v !== "string" || v.length > max) return false; f.set(k === "roleCode" ? "role_code" : k, v); return true; };
   let ok = true;
-  if (path.endsWith("/changes")) {
+  if (path === "/internal/workforce/settings/proposals") {
+    // Only the drawing's keys, each a short string checked again by the service; the reason is required (5 to 300 characters).
+    if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.length > 300) return { error: "invalid_request" };
+    f.set("reason", body.reason);
+    const values = body.values;
+    if (!values || typeof values !== "object" || Array.isArray(values)) return { error: "invalid_request" };
+    for (const [k, v] of Object.entries(values)) {
+      if (!SETTING_KEYS.includes(k) || typeof v !== "string" || v.length > 64) return { error: "invalid_request" };
+      f.set(k, v);
+    }
+    if (![...f.keys()].some(k => SETTING_KEYS.includes(k))) return { error: "invalid_request" };
+  } else if (path.startsWith("/internal/workforce/settings/proposals/")) {
+    if (typeof body.approve !== "boolean") return { error: "invalid_request" };
+    f.set("approve", String(body.approve));
+    ok = text("note", 300);
+  } else if (path.endsWith("/changes")) {
     if (!["SUSPEND", "CLOSE", "REACTIVATE", "CHANGE_JOB"].includes(body.kind)) return { error: "invalid_request" };
     f.set("kind", body.kind);
     ok = text("reason", 500) && text("organization", 120);

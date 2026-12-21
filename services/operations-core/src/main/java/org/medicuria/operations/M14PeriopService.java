@@ -133,7 +133,11 @@ public final class M14PeriopService {
    if(required&&!Boolean.TRUE.equals(tick))throw new WorkflowViolation("m14_allergy_check_missing");
    jdbc.update("INSERT INTO "+S+"m14_medication_entries(cell_id,facility_id,entry_id,case_id,kind,name,dose,route,given_at,given_by,corrects_entry_id,correction_reason,recorded_by,allergies_checked,allergy_check_required) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.cell(),a.facility(),id,caseId,kind,name,dose,route,ts(at),by,corrects,why,a.actor(),tick,kind.equals("MEDICINE")?required:null);
-   theatre.audit(a,b.get("commandId"),caseId,"medication:"+id,corrects==null?"MEDICATION_RECORDED":"MEDICATION_CORRECTED",(String)c.get("state"),(String)c.get("state"),ver(c),req);
+   // The outbox event carries the entry, the line it corrects and the patient reference (identifiers only), so the ward medication round
+   // can show the dose as already given in theatre and never give it twice.
+   Map<String,Object> routing=new java.util.LinkedHashMap<>();routing.put("entryId",id.toString());routing.put("patientRef",String.valueOf(c.get("patient_ref")));
+   if(corrects!=null)routing.put("correctsId",corrects.toString());
+   theatre.audit(a,b.get("commandId"),caseId,"medication:"+id,corrects==null?"MEDICATION_RECORDED":"MEDICATION_CORRECTED",(String)c.get("state"),(String)c.get("state"),ver(c),req,routing);
    return Map.of("entryId",id.toString(),"caseId",caseId.toString());
   });
  }

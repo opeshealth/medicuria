@@ -1461,7 +1461,7 @@
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
           "200": {
-            "description": "Authorized response."
+            "description": "Authorized response. Each row: occurredAt, actor, actorRef (staff reference of the actor as granted in this facility), action, module, fromStatus, toStatus, itemId, itemTitle."
           },
           "400": {
             "description": "Malformed."
@@ -5751,6 +5751,48 @@
           "StockOfficeFormsApi"
         ],
         "x-java-service-method": "service.departments",
+        "x-required-permission": "m22:read"
+      }
+    },
+    "/api/v1/operations/M22/stores/office/forms/my-store": {
+      "get": {
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeFormsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "description": "Store of the signed-in person: storeRef and assignedAt of the latest keeper assignment (STORE_KEEPER form, not refused) naming them; both null when none.",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "operationId": "StockOfficeFormsApi_myStore",
+        "tags": [
+          "StockOfficeFormsApi"
+        ],
+        "x-java-service-method": "service.myStore",
         "x-required-permission": "m22:read"
       }
     },

@@ -717,13 +717,18 @@ public final class DoseAdministrationJdbc {
    boolean facilityWide=a.capabilities().contains(MedicationModel.FACILITY);
    List<Map<String,Object>> items=new ArrayList<>();
    if(facilityWide||!a.permittedPatientIds().isEmpty()){
-    var rows=SafetySql.query(c,"SELECT k.correction_id,k.dose_id,k.patient_id,k.correction_seq,k.kind,k.reason_code,k.dose_value,k.dose_unit_code,k.route_code,k.occurred_at,k.actor_id,k.recorded_at FROM medication_dose_corrections k"
+    var rows=SafetySql.query(c,"SELECT k.correction_id,k.dose_id,k.patient_id,k.correction_seq,k.kind,k.reason_code,k.dose_value,k.dose_unit_code,k.route_code,k.occurred_at,k.actor_id,k.recorded_at,"
+     // The original dose record (never changed) gives the medicine name and what was first recorded (drawing 21 "Medicine and time", "What was recorded").
+     +" d.medication_display,d.dose_value,d.dose_unit_code,d.route_code,d.occurred_at FROM medication_dose_corrections k"
+     +" LEFT JOIN medication_dose_records d ON d.tenant_id=k.tenant_id AND d.facility_id=k.facility_id AND d.dose_id=k.dose_id"
      +" WHERE k.tenant_id=? AND k.facility_id=? AND k.witness_id IS NULL"
      +" AND NOT EXISTS (SELECT 1 FROM medication_dose_correction_countersigns s WHERE s.tenant_id=k.tenant_id AND s.facility_id=k.facility_id AND s.correction_id=k.correction_id)"
      +" ORDER BY k.recorded_at LIMIT ?",
      r->{Map<String,Object> m=new LinkedHashMap<>();m.put("correctionId",r.getString(1));m.put("doseId",r.getString(2));m.put("patientId",r.getString(3));m.put("correctionSeq",r.getInt(4));m.put("kind",r.getString(5));m.put("reasonCode",r.getString(6));
       BigDecimal v=plain(r.getBigDecimal(7));m.put("doseValue",v==null?null:v.toPlainString());m.put("doseUnitCode",r.getString(8));m.put("routeCode",r.getString(9));
-      Timestamp at=r.getTimestamp(10);m.put("occurredAt",at==null?null:at.toInstant().toString());m.put("correctedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());return m;},
+      Timestamp at=r.getTimestamp(10);m.put("occurredAt",at==null?null:at.toInstant().toString());m.put("correctedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());
+      m.put("medicationDisplay",r.getString(13));BigDecimal ov=plain(r.getBigDecimal(14));m.put("originalDoseValue",ov==null?null:ov.toPlainString());m.put("originalDoseUnitCode",r.getString(15));
+      m.put("originalRouteCode",r.getString(16));Timestamp oat=r.getTimestamp(17);m.put("originalOccurredAt",oat==null?null:oat.toInstant().toString());return m;},
      a.tenantId(),a.facilityId(),WITNESS_CAP+1);
     for(var m:rows){
      if(items.size()>=WITNESS_CAP)break;

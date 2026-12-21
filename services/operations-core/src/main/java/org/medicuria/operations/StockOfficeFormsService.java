@@ -175,6 +175,26 @@ public final class StockOfficeFormsService {
     + " ORDER BY source_ref LIMIT 500", a.cell(), a.facility()));
  }
 
+ /**
+  * S344: the store of the signed-in person for the "Storekeeper · Central stores" title line. It is the store or bin of the latest
+  * keeper assignment (STORE_KEEPER form, not refused) whose keeper field names this person by staff reference or id. No assignment
+  * gives an empty answer and the screen shows the role alone; nothing is guessed.
+  */
+ public Map<String, Object> myStore(OperationWorkflow.Actor a) {
+  a.require("m22:read");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT f.subject_ref AS \"storeRef\",f.recorded_at::text AS \"assignedAt\" FROM medicuria_operations.stock_office_forms f"
+     + " WHERE f.cell_id=? AND f.facility_id=? AND f.form_kind='STORE_KEEPER' AND f.state<>'REFUSED' AND f.subject_ref IS NOT NULL"
+     + " AND (lower(f.fields->>'keeper')=lower(?::text) OR lower(f.fields->>'keeper') IN (SELECT lower(g.source_ref)"
+     + " FROM medicuria_operations.workforce_grants g WHERE g.cell_id=f.cell_id AND g.facility_id=f.facility_id AND g.actor_id=?))"
+     + " ORDER BY f.recorded_at DESC LIMIT 1", a.cell(), a.facility(), a.actor().toString(), a.actor());
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("storeRef", rows.isEmpty() ? null : rows.getFirst().get("storeRef"));
+   out.put("assignedAt", rows.isEmpty() ? null : rows.getFirst().get("assignedAt"));
+   return out;
+  });
+ }
+
  /** Departments for the drawn department selects: the hospital's active stock request units (status only, never deleted). */
  public List<Map<String, Object>> departments(OperationWorkflow.Actor a) {
   a.require("m22:read");

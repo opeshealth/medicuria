@@ -2318,6 +2318,39 @@
              "own": {
               "type": "boolean",
               "description": "true when the reader recorded this correction (they may not countersign it)"
+             },
+             "medicationDisplay": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "medicine name of the original dose record"
+             },
+             "originalDoseValue": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "dose first recorded (decimal string)"
+             },
+             "originalDoseUnitCode": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "originalRouteCode": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "originalOccurredAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
              }
             }
            }

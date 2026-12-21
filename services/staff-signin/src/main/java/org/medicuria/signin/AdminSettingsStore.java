@@ -1,0 +1,276 @@
+package org.medicuria.signin;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.*;
+import java.util.regex.Pattern;
+
+/**
+ * The drawing-15 Settings page store (V434): read the values in force, propose a change with a reason, and a second person approves or
+ * refuses it; the page lists the changes.
+ *
+ * <p>Keys are the drawing's row keys. Three are the sign-in values already kept in medicuria_signin.settings: lock (screen locks after so many
+ * idle minutes, idle_lock_minutes), try (wrong PINs before the account waits, lock_after) and len (PIN length). The others are in
+ * medicuria_signin.admin_settings: ema (emergency access minutes), rev (access review months), bk (nightly backup time), keep (backup days),
+ * off (offline hours), lang (default language), tz (time zone).
+ *
+ * <p>Every write is one transaction: the proposal or decision row, the values (on approval), the settings history row and the audit row
+ * commit together or not at all. The database refuses an approval by the proposer unless the hospital allowed one person (V434 trigger).
+ */
+final class AdminSettingsStore {
+  /** The drawing's keys, in the drawing's order. */
+  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz");
+  private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len");
+  private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
+  private static final Pattern ZONE = Pattern.compile("[A-Za-z_]+(/[A-Za-z_+-]+){1,2}");
+  /** How many past changes the page shows; the answer also carries the full count so the screen never hides that there are more. */
+  static final int LOG_LIMIT = 50;
+
+  /** A refusal the screen words (error code for the HTTP answer). */
+  static final class Refused extends Exception {
+    final String code; final int status;
+    Refused(String code, int status) { super(code, null, false, false); this.code = code; this.status = status; }
+  }
+
+  private final CredentialStore.Connections db;
+  AdminSettingsStore(CredentialStore.Connections db) { this.db = Objects.requireNonNull(db); }
+
+  /**
+   * Checks one proposed value and returns it in its stored form, or throws invalid_value. The ranges are the database's own CHECKs
+   * (V001, V004, V434), so a value the page accepts is never refused later by the table.
+   */
+  static String check(String key, String raw) throws Refused {
+    String v = raw == null ? "" : raw.strip();
+    try {
+      switch (key) {
+        case "lock" -> range(v, 1, 120);
+        case "try" -> range(v, 1, 20);
+        case "len" -> range(v, 6, 8);
+        case "ema" -> range(v, 5, 1440);
+        case "rev" -> range(v, 1, 24);
+        case "keep" -> range(v, 1, 3650);
+        case "off" -> range(v, 1, 720);
+        case "bk" -> { if (!TIME.matcher(v).matches()) throw new Refused("invalid_value", 422); }
+        case "lang" -> { if (!v.equals("fr") && !v.equals("en")) throw new Refused("invalid_value", 422); }
+        case "tz" -> { if (!ZONE.matcher(v).matches() || v.length() > 64 || !java.time.ZoneId.getAvailableZoneIds().contains(v)) throw new Refused("invalid_value", 422); }
+        default -> throw new Refused("invalid_request", 400);
+      }
+    } catch (NumberFormatException e) { throw new Refused("invalid_value", 422); }
+    return v;
+  }
+  private static void range(String v, int lo, int hi) throws Refused {
+    int n = Integer.parseInt(v);
+    if (n < lo || n > hi) throw new Refused("invalid_value", 422);
+  }
+
+  /** The values in force, by drawing key, as strings. Missing admin_settings row: the install defaults (the V434 column defaults). */
+  Map<String, String> values(Connection c, UUID cell, boolean lock) throws SQLException {
+    Map<String, String> m = new LinkedHashMap<>();
+    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,admin_lock_after FROM medicuria_signin.settings WHERE cell_id=?" + (lock ? " FOR UPDATE" : ""))) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (r.next()) { m.put("lock", r.getString(1)); m.put("try", r.getString(2)); m.put("len", r.getString(3)); m.put("_adminLockAfter", r.getString(4)); }
+      }
+    }
+    // The admin row is made with its defaults the first time it is read inside a write, so the lock below always has a row to hold.
+    if (lock) exec(c, "INSERT INTO medicuria_signin.admin_settings(cell_id) VALUES (?) ON CONFLICT(cell_id) DO NOTHING", cell);
+    try (var q = c.prepareStatement("SELECT emergency_access_minutes,access_review_months,to_char(backup_time,'HH24:MI'),backup_keep_days,offline_hours,"
+        + "default_language,time_zone,second_person_required FROM medicuria_signin.admin_settings WHERE cell_id=?" + (lock ? " FOR UPDATE" : ""))) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (r.next()) {
+          m.put("ema", r.getString(1)); m.put("rev", r.getString(2)); m.put("bk", r.getString(3)); m.put("keep", r.getString(4));
+          m.put("off", r.getString(5)); m.put("lang", r.getString(6)); m.put("tz", r.getString(7)); m.put("_secondPerson", String.valueOf(r.getBoolean(8)));
+        } else {
+          m.put("ema", "60"); m.put("rev", "6"); m.put("bk", "02:00"); m.put("keep", "30"); m.put("off", "24"); m.put("lang", "fr");
+          m.put("tz", "Africa/Douala"); m.put("_secondPerson", "true");
+        }
+      }
+    }
+    return m;
+  }
+
+  /** What the page reads: values, the change waiting (if any), the recent changes and their total count. */
+  Map<String, Object> read(UUID cell) throws Exception {
+    try (Connection c = db.open()) {
+      c.setReadOnly(true);
+      var v = values(c, cell, false);
+      Map<String, Object> out = new LinkedHashMap<>();
+      Map<String, String> shown = new LinkedHashMap<>();
+      for (String k : KEYS) if (v.containsKey(k)) shown.put(k, v.get(k));
+      out.put("values", shown);
+      out.put("secondPersonRequired", Boolean.parseBoolean(v.get("_secondPerson")));
+      out.put("pending", pending(c, cell));
+      List<Map<String, Object>> log = new ArrayList<>();
+      try (var q = c.prepareStatement("SELECT p.proposal_id,p.proposed_by,p.changes::text,p.reason,p.proposed_at,d.decided_by,d.approved,d.note,d.decided_at "
+          + "FROM medicuria_signin.settings_proposals p LEFT JOIN medicuria_signin.settings_decisions d ON d.proposal_id=p.proposal_id "
+          + "WHERE p.cell_id=? AND d.proposal_id IS NOT NULL ORDER BY d.decided_at DESC,p.proposal_id LIMIT " + LOG_LIMIT)) {
+        q.setObject(1, cell);
+        try (var r = q.executeQuery()) {
+          while (r.next()) {
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("proposalId", r.getString(1)); e.put("proposedBy", r.getString(2)); e.put("changes", new RawJson(r.getString(3)));
+            e.put("reason", r.getString(4)); e.put("proposedAt", r.getTimestamp(5).toInstant().toString());
+            e.put("decidedBy", r.getString(6)); e.put("approved", r.getBoolean(7)); e.put("note", r.getString(8));
+            e.put("decidedAt", r.getTimestamp(9).toInstant().toString());
+            log.add(e);
+          }
+        }
+      }
+      out.put("log", log);
+      try (var q = c.prepareStatement("SELECT count(*) FROM medicuria_signin.settings_decisions WHERE cell_id=?")) {
+        q.setObject(1, cell);
+        try (var r = q.executeQuery()) { r.next(); out.put("logTotal", r.getLong(1)); }
+      }
+      return out;
+    }
+  }
+
+  private static Map<String, Object> pending(Connection c, UUID cell) throws SQLException {
+    try (var q = c.prepareStatement("SELECT p.proposal_id,p.proposed_by,p.changes::text,p.reason,p.proposed_at FROM medicuria_signin.settings_proposals p "
+        + "WHERE p.cell_id=? AND NOT EXISTS(SELECT 1 FROM medicuria_signin.settings_decisions d WHERE d.proposal_id=p.proposal_id) "
+        + "ORDER BY p.proposed_at DESC LIMIT 1")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (!r.next()) return null;
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("proposalId", r.getString(1)); p.put("proposedBy", r.getString(2)); p.put("changes", new RawJson(r.getString(3)));
+        p.put("reason", r.getString(4)); p.put("proposedAt", r.getTimestamp(5).toInstant().toString());
+        return p;
+      }
+    }
+  }
+
+  /** JSON already written by PostgreSQL, passed through as it is. */
+  record RawJson(String text) {}
+
+  /**
+   * Proposes a change: only values that differ from those in force, a reason of 5 to 300 characters, one change waiting at a time. When the
+   * hospital allows one person (second_person_required off), the proposer's change is applied at once, still as a proposal and its decision.
+   * Replay of the same command id answers the earlier result.
+   */
+  String propose(UUID cell, UUID actor, UUID command, Map<String, String> proposed, String reason) throws Exception {
+    if (reason == null || reason.strip().length() < 5 || reason.length() > 300 || reason.chars().anyMatch(ch -> ch < 32)) throw new Refused("reason_required", 422);
+    try (Connection c = db.open()) {
+      c.setAutoCommit(false);
+      try {
+        try (var q = c.prepareStatement("SELECT proposal_id FROM medicuria_signin.settings_proposals WHERE cell_id=? AND proposed_by=? AND command_id=?")) {
+          q.setObject(1, cell); q.setObject(2, actor); q.setObject(3, command);
+          try (var r = q.executeQuery()) { if (r.next()) { c.rollback(); return "REPLAYED"; } }
+        }
+        exec(c, "SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "signin-admin-settings:" + cell);
+        var now = values(c, cell, true);
+        if (!now.containsKey("lock")) throw new Refused("signin_settings_missing", 409);
+        if (pending(c, cell) != null) throw new Refused("change_waiting", 409);
+        var json = new StringBuilder("{");
+        Map<String, String> changed = new LinkedHashMap<>();
+        for (String k : KEYS) {
+          if (!proposed.containsKey(k)) continue;
+          String v = check(k, proposed.get(k));
+          if (v.equals(now.get(k))) continue;
+          changed.put(k, v);
+          if (json.length() > 1) json.append(',');
+          json.append(EmergencyAccessOverviewController.json(k)).append(":{\"from\":").append(EmergencyAccessOverviewController.json(now.get(k)))
+              .append(",\"to\":").append(EmergencyAccessOverviewController.json(v)).append('}');
+        }
+        if (changed.isEmpty()) throw new Refused("nothing_changed", 422);
+        // The account waits after `try` wrong PINs and is locked for an administrator after admin_lock_after (V001 CHECK admin_lock_after > lock_after).
+        if (changed.containsKey("try") && Integer.parseInt(changed.get("try")) >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
+        boolean single = !Boolean.parseBoolean(now.get("_secondPerson"));
+        UUID id = UUID.randomUUID();
+        Instant at = Instant.now();
+        exec(c, "INSERT INTO medicuria_signin.settings_proposals(proposal_id,cell_id,command_id,proposed_by,changes,reason,single_person_allowed,proposed_at) "
+            + "VALUES (?,?,?,?,?::jsonb,?,?,?)", id, cell, command, actor, json.append('}').toString(), reason.strip(), single, Timestamp.from(at));
+        audit(c, cell, "SETTINGS_PROPOSED", actor, reason.strip(), at);
+        String status = "PENDING";
+        if (single) { decide(c, cell, id, actor, command, true, null, at); status = "APPLIED"; }
+        c.commit();
+        return status;
+      } catch (Exception e) { c.rollback(); throw e; }
+    }
+  }
+
+  /** Second person: approve (the values take effect) or refuse. Replay of the same command id answers REPLAYED. */
+  String decide(UUID cell, UUID proposal, UUID actor, UUID command, boolean approve, String note) throws Exception {
+    if (note != null && (note.length() > 300 || note.chars().anyMatch(ch -> ch < 32))) throw new Refused("invalid_request", 400);
+    try (Connection c = db.open()) {
+      c.setAutoCommit(false);
+      try {
+        try (var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.settings_decisions WHERE cell_id=? AND decided_by=? AND command_id=?")) {
+          q.setObject(1, cell); q.setObject(2, actor); q.setObject(3, command);
+          try (var r = q.executeQuery()) { if (r.next()) { c.rollback(); return "REPLAYED"; } }
+        }
+        exec(c, "SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "signin-admin-settings:" + cell);
+        String status = decide(c, cell, proposal, actor, command, approve, note, Instant.now());
+        c.commit();
+        return status;
+      } catch (SQLException e) {
+        c.rollback();
+        if (String.valueOf(e.getMessage()).contains("MAKER_CHECKER_VIOLATION")) throw new Refused("maker_checker_required", 403);
+        throw e;
+      } catch (Exception e) { c.rollback(); throw e; }
+    }
+  }
+
+  private String decide(Connection c, UUID cell, UUID proposal, UUID actor, UUID command, boolean approve, String note, Instant at) throws Exception {
+    String changes;
+    try (var q = c.prepareStatement("SELECT p.changes::text FROM medicuria_signin.settings_proposals p WHERE p.cell_id=? AND p.proposal_id=? "
+        + "AND NOT EXISTS(SELECT 1 FROM medicuria_signin.settings_decisions d WHERE d.proposal_id=p.proposal_id)")) {
+      q.setObject(1, cell); q.setObject(2, proposal);
+      try (var r = q.executeQuery()) { if (!r.next()) throw new Refused("not_found", 404); changes = r.getString(1); }
+    }
+    // The V434 trigger refuses an approval by the proposer here, before any value changes.
+    exec(c, "INSERT INTO medicuria_signin.settings_decisions(proposal_id,cell_id,command_id,decided_by,approved,note,decided_at) VALUES (?,?,?,?,?,?,?)",
+        proposal, cell, command, actor, approve, note == null || note.isBlank() ? null : note.strip(), Timestamp.from(at));
+    if (!approve) {
+      audit(c, cell, "SETTINGS_REFUSED", actor, note == null || note.isBlank() ? "refused" : note.strip(), at);
+      return "REFUSED";
+    }
+    var now = values(c, cell, true);
+    Map<String, String> to = new LinkedHashMap<>();
+    try (var q = c.prepareStatement("SELECT key, value->>'to' FROM jsonb_each(?::jsonb)")) {
+      q.setString(1, changes);
+      try (var r = q.executeQuery()) { while (r.next()) to.put(r.getString(1), check(r.getString(1), r.getString(2))); }
+    }
+    boolean signin = to.keySet().stream().anyMatch(SIGNIN_KEYS::contains);
+    if (signin) {
+      int idle = Integer.parseInt(to.getOrDefault("lock", now.get("lock"))), tries = Integer.parseInt(to.getOrDefault("try", now.get("try"))),
+          len = Integer.parseInt(to.getOrDefault("len", now.get("len")));
+      if (tries >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
+      long version;
+      try (var q = c.prepareStatement("UPDATE medicuria_signin.settings SET idle_lock_minutes=?,lock_after=?,pin_length=?,version=version+1,updated_by=?,"
+          + "updated_at=clock_timestamp() WHERE cell_id=? RETURNING version")) {
+        q.setInt(1, idle); q.setInt(2, tries); q.setInt(3, len); q.setObject(4, actor); q.setObject(5, cell);
+        try (var r = q.executeQuery()) { if (!r.next()) throw new Refused("signin_settings_missing", 409); version = r.getLong(1); }
+      }
+      exec(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",
+          UUID.randomUUID(), cell, version, String.format("{\"idle_lock_minutes\":%d,\"lock_after\":%d,\"pin_length\":%d,\"proposal_id\":\"%s\"}", idle, tries, len, proposal),
+          "approved settings change " + proposal, actor);
+    }
+    if (to.keySet().stream().anyMatch(k -> !SIGNIN_KEYS.contains(k))) {
+      exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_minutes=?,access_review_months=?,backup_time=?,backup_keep_days=?,offline_hours=?,"
+          + "default_language=?,time_zone=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=?",
+          Short.valueOf(to.getOrDefault("ema", now.get("ema"))), Short.valueOf(to.getOrDefault("rev", now.get("rev"))),
+          LocalTime.parse(to.getOrDefault("bk", now.get("bk"))), Short.valueOf(to.getOrDefault("keep", now.get("keep"))),
+          Short.valueOf(to.getOrDefault("off", now.get("off"))), to.getOrDefault("lang", now.get("lang")), to.getOrDefault("tz", now.get("tz")), actor, cell);
+    }
+    audit(c, cell, "SETTINGS_CHANGED", actor, "approved settings change " + proposal, at);
+    return "APPROVED";
+  }
+
+  private static void audit(Connection c, UUID cell, String kind, UUID actor, String reason, Instant at) throws SQLException {
+    exec(c, "INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,method,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?)",
+        cell, null, kind, null, actor, reason.length() > 300 ? reason.substring(0, 300) : reason, Timestamp.from(at));
+  }
+
+  private static void exec(Connection c, String sql, Object... args) throws SQLException {
+    try (PreparedStatement p = c.prepareStatement(sql)) {
+      for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
+      p.execute();
+    }
+  }
+}

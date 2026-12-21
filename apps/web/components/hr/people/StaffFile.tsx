@@ -226,7 +226,9 @@ function Balances({id}:{id:string}){
  const {t}=usePeople();
  const b=useLoaded<any[]>(`leave-balances/${id}`,[]);
  const list=Array.isArray(b.data)?b.data:[];
- return <Kpis>{b.phase==="loading"?<Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="…"/>:list.length?list.map((x,i)=><Kpi key={i} icon="Umbrella" label={String(x.leaveType??x.code??"")} value={String(x.balance??"—")}/>):
+ return <Kpis>{b.phase==="loading"?<Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="…"/>:list.length?list.map((x,i)=><Kpi key={i} icon="Umbrella" label={String(x.leaveType??x.code??"")} value={String(x.balance??"—")}
+   /* Drawn balance rows (9-hr.html): Earned, Taken or approved, Waiting; the service sends each part, the screen never computes them. */
+   sub={x.earned!=null?`${t("Earned","Acquis")} ${x.earned} · ${t("Taken or approved","Pris ou approuvés")} ${x.takenOrApproved??"—"} · ${t("Waiting","En attente")} ${x.waiting??"—"}`:undefined}/>):
   <Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="—" sub={b.failure?t("Not allowed or not answered","Non autorisé ou sans réponse"):t("No balance recorded","Aucun solde enregistré")}/>}</Kpis>;
 }
 

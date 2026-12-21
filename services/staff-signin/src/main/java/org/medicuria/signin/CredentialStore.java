@@ -114,6 +114,9 @@ public final class CredentialStore {
     this.hasher = hasher;
   }
 
+  /** The cell-scoped sign-in database connections, for the drawing-15 settings store (AdminSettingsStore, V434). */
+  Connections connections() { return db; }
+
   // ---- settings ------------------------------------------------------------------------------------------------------------
 
   public void saveSettings(UUID cell, Settings s, UUID actor, String reason) throws Exception {

@@ -108,7 +108,7 @@ public final class M14Service {
   audit(a,commandId,caseId,subject,action,from,to,ver,detail,Map.of());
  }
  /** routing: opaque identifiers only (never clinical text) that let an outbox consumer reach the right person. */
- private void audit(Actor a,Object commandId,UUID caseId,String subject,String action,String from,String to,Long ver,Map<String,Object> detail,Map<String,Object> routing){
+ void audit(Actor a,Object commandId,UUID caseId,String subject,String action,String from,String to,Long ver,Map<String,Object> detail,Map<String,Object> routing){
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_operations.m14_audit_events(event_id,cell_id,facility_id,case_id,subject,action,from_state,to_state,case_version,actor_id,command_id,detail_digest) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
    id,a.cell(),a.facility(),caseId,subject,action,from,to,ver,a.actor(),uuid(commandId,"idempotency_key_required"),sha(json.writeValueAsString(new TreeMap<>(detail))));
@@ -564,7 +564,11 @@ public final class M14Service {
    // Drawn: a wrong count is told at once to the surgeon, the theatre nurse and the anaesthetist.
    if(kind.equals("COUNT")&&!countBalances(fb,fadd,fa))tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),"Count is wrong: search before closing / Compte faux : chercher avant de fermer",
     "Open the operation record of the case."+inRoom(c)+" / Ouvrez le compte rendu opératoire de l’intervention."+inRoom(c));
-   audit(a,b.get("commandId"),caseId,kind,"INTRAOP_RECORDED",(String)c.get("state"),(String)c.get("state"),((Number)c.get("version")).longValue(),req);
+   // A specimen goes out as its own outbox event "m14.specimen_recorded" carrying only identifiers (event, specimen number, patient
+   // reference), so the laboratory side can open its order from the event; the specimen text stays in the theatre record.
+   if(specimenNo!=null)audit(a,b.get("commandId"),caseId,kind,"SPECIMEN_RECORDED",(String)c.get("state"),(String)c.get("state"),((Number)c.get("version")).longValue(),req,
+    Map.of("eventId",id.toString(),"specimenNo",specimenNo,"patientRef",String.valueOf(c.get("patient_ref"))));
+   else audit(a,b.get("commandId"),caseId,kind,"INTRAOP_RECORDED",(String)c.get("state"),(String)c.get("state"),((Number)c.get("version")).longValue(),req);
    return specimenNo==null?Map.of("eventId",id.toString()):Map.of("eventId",id.toString(),"specimenNo",specimenNo);
   });
  }

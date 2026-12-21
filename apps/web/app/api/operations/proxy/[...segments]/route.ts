@@ -549,7 +549,7 @@ extraPost.push(new RegExp("^M22/stores/office/(?:loans/"+uuid+"/(?:approve|retur
 // for witnesses. Also the par-level set, cupboard count and count sign-off steps (StockOfficeApi). The service checks permission, facility
 // (RLS), the second person, and writes the audit record and the outbox; commandId makes a retry the same command.
 const m22Forms=/^M22\/stores\/office\/forms$/;
-extraGet.push(m22Forms,/^M22\/stores\/office\/forms\/(?:staff-options|departments)$/);
+extraGet.push(m22Forms,/^M22\/stores\/office\/forms\/(?:staff-options|departments|my-store)$/);
 // Drawn "Edit item" saves the existing item profile (StockOfficeApi POST items/{itemId}/profile; the service checks the permission).
 extraPost.push(new RegExp("^M22/stores/office/items/"+uuid+"/profile$"));
 extraLimited.push(m22Forms);

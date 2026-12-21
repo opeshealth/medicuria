@@ -117,6 +117,20 @@ class StaffAdminController {
     try { return answer(200, Map.of("status", inTx(facility, work))); } catch (SQLException e) { return refused(e); }
   }
 
+  /**
+   * For the drawing-15 settings page (AdminSettingsController): the back-channel caller, the references, and the caller's M33 authority in
+   * the identity database (ONBOARD, the administrator's authority, as for blocking a device). Null when allowed, otherwise the refusal.
+   * A GET passes its own fresh command id, as it changes nothing.
+   */
+  ResponseEntity<String> authorizeSetter(String auth, String actor, String facility, String command) {
+    var bad = guard(auth, actor, facility, command);
+    if (bad != null) return bad;
+    UUID fac = UUID.fromString(facility);
+    var ok = run(fac, c -> { one(c, "SELECT medicuria_identity.m33s_scope(?,?)::text", cell.get(), fac);
+      one(c, "SELECT medicuria_identity.m33s_authority(?,?,?,'ONBOARD')::text", cell.get(), fac, UUID.fromString(actor)); return "ALLOWED"; });
+    return ok.getStatusCode().value() == 200 ? null : ok;
+  }
+
   /** Suspend or close now; propose reactivation or a job/department change for a second person. kind: SUSPEND, CLOSE, REACTIVATE, CHANGE_JOB. */
   @PostMapping("/internal/workforce/accounts/{accountId}/changes")
   ResponseEntity<String> changeAccount(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable String accountId,

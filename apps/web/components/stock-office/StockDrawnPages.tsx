@@ -22,7 +22,7 @@ import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
-import {Bars,Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
+import {Bars,Chips,Cols,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
@@ -581,6 +581,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
   {kpis && <Kpis label={spec.title} items={kpis}/>}
+  {page === "cold-chain" && data.state === "ok" && <ColdChainChart rows={rows} lang={lang}/>}
   {((page === "items" && !rows.some(r => (num(r.stockValueMinor) ?? 0) > 0)) || page === "reports") && <p className={css.line} role="status">{w.noValue}</p>}
   {page === "controlled-register" && <p className={css.line} role="status">{lang === "fr" ? "Les médicaments contrôlés relèvent de la pharmacie ; seuls les articles du magasin marqués contrôlés apparaissent ici." : "Controlled medicines belong to pharmacy; only stores items flagged controlled appear here."}</p>}
   {page === "stock-and-accounts" && <p className={css.line} role="status">{lang === "fr" ? "Le compte financier n’est pas raccordé : la colonne des comptes reste vide jusqu’à ce que le comptable confirme les numéros." : "Finance is not connected: the account column stays empty until the accountant confirms the numbers."}</p>}
@@ -694,6 +695,29 @@ function CategoryAction({id, state, lang, onDone}: {id: string; state: string; l
  return <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={async () => { try { await post(BUY + "supplier-categories/" + id + "/state", {state: state === "ACTIVE" ? "RETIRED" : "ACTIVE", commandId: uuidV4()}); onDone(); } catch { onDone(); } }}>
   {state === "ACTIVE" ? (lang === "fr" ? "Retirer (statut)" : "Retire (status)") : (lang === "fr" ? "Réactiver" : "Reactivate")}</button>;
 }
+// S329: return condition and decision codes shown as words; the code is still what is sent.
+const RETURN_CONDITION: [string, string, string][] = [["SERVICEABLE", "Fit for use", "Utilisable"], ["DAMAGED", "Damaged", "Endommagé"], ["EXPIRED", "Expired", "Périmé"],
+ ["RECALLED", "Recalled", "Rappelé"], ["OPENED_OR_USED", "Opened or used", "Ouvert ou utilisé"], ["QUARANTINE_REVIEW", "Needs quarantine review", "À examiner en quarantaine"]];
+const RETURN_OUTCOME: [string, string, string][] = [["RESTOCK", "Put back in stock", "Remettre en stock"], ["DISPOSE", "Dispose", "Détruire"], ["RETURN_TO_SUPPLIER", "Return to supplier", "Retour fournisseur"]];
+/** S321: drawn column chart of cold-chain readings, one chart per unit so readings of different units are never joined. */
+function ColdChainChart({rows, lang}: {rows: Row[]; lang: Lang}) {
+ const fr = lang === "fr";
+ const byUnit = new Map<string, Row[]>();
+ for (const r of rows) { if (num(r.temperatureCelsius) == null) continue; const u = str(r.unitCode) || "—"; byUnit.set(u, [...(byUnit.get(u) ?? []), r]); }
+ if (byUnit.size === 0) return null;
+ const label = (r: Row, i: number) => { const d = new Date(str(r.recordedAt)); return (Number.isNaN(d.getTime()) ? "#" + (i + 1)
+  : new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: DAY_ZONE}).format(d)); };
+ return <section className={css.card} aria-label={fr ? "Relevés de température" : "Temperature readings"}>
+  <div className={css.cardHead}><h2>{fr ? "Relevés de température, °C" : "Temperature readings, °C"}</h2></div>
+  {[...byUnit.entries()].map(([unit, list]) => {
+   // Oldest first, left to right; a repeated time label gets its position so each column stays distinct.
+   const sorted = [...list].sort((a, b) => str(a.recordedAt).localeCompare(str(b.recordedAt)));
+   const seen = new Set<string>();
+   const data: [string, number][] = sorted.map((r, i) => { let k = label(r, i); if (seen.has(k)) k += " (" + (i + 1) + ")"; seen.add(k); return [k, num(r.temperatureCelsius) ?? 0]; });
+   return <div key={unit}><p className={css.line}><b>{unit}</b></p><Cols label={(fr ? "Relevés, " : "Readings, ") + unit} data={data}/></div>;
+  })}
+ </section>;
+}
 function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: Lang; onDone: () => void}) {
  const [unit, setUnit] = useState(""), [cond, setCond] = useState("SERVICEABLE"), [outcome, setOutcome] = useState("RESTOCK"), [ref, setRef] = useState(""), [narr, setNarr] = useState("");
  const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false);
@@ -703,9 +727,9 @@ function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: La
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <div className={css.fields}>
    <label>{L.unit}<input className={css.select} value={unit} onChange={e => setUnit(e.target.value)}/></label>
-   <label>{L.cond}<select className={css.select} value={cond} onChange={e => setCond(e.target.value)}>{["SERVICEABLE", "DAMAGED", "EXPIRED", "RECALLED", "OPENED_OR_USED", "QUARANTINE_REVIEW"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+   <label>{L.cond}<select className={css.select} value={cond} onChange={e => setCond(e.target.value)}>{RETURN_CONDITION.map(c => <option key={c[0]} value={c[0]}>{c[lang === "fr" ? 2 : 1]}</option>)}</select></label>
    <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={!unit.trim()} onClick={() => void run(() => post("M22/stores/movements/" + movementId + "/custody", {unitRef: unit.trim(), conditionCode: cond, note: null, commandId: uuidV4()}))}>{L.record}</button>
-   <label>{L.outcome}<select className={css.select} value={outcome} onChange={e => setOutcome(e.target.value)}>{["RESTOCK", "DISPOSE", "RETURN_TO_SUPPLIER"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+   <label>{L.outcome}<select className={css.select} value={outcome} onChange={e => setOutcome(e.target.value)}>{RETURN_OUTCOME.map(c => <option key={c[0]} value={c[0]}>{c[lang === "fr" ? 2 : 1]}</option>)}</select></label>
    <label>{L.ref}<input className={css.select} value={ref} onChange={e => setRef(e.target.value)}/></label>
    <label>{L.narr}<input className={css.select} value={narr} onChange={e => setNarr(e.target.value)}/></label>
    <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!ref.trim() || narr.trim().length < 5} onClick={() => void run(() => post("M22/stores/returns/" + movementId + "/disposition", {outcome, referenceCode: ref.trim(), narrative: narr.trim(), commandId: uuidV4()}))}>{L.decide}</button>

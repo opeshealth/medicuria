@@ -868,8 +868,17 @@ public class TimeService {
   return db.scoped(a,()->{
    db.one("SELECT id FROM medicuria_hr.staff WHERE id=?",staff);
    List<Map<String,Object>> out=new ArrayList<>();
-   for(Map<String,Object> t:db.rows("SELECT * FROM medicuria_hr.leave_types ORDER BY code"))
-    out.add(m("leaveType",t.get("code"),"paid",t.get("paid"),"balance",balance(staff,t,today()).toPlainString()));
+   LocalDate asOf=today();
+   Map<String,Object> st=db.one("SELECT hire_date FROM medicuria_hr.staff WHERE id=?",staff);
+   for(Map<String,Object> t:db.rows("SELECT * FROM medicuria_hr.leave_types ORDER BY code")){
+    // Drawn leave balance (9-hr.html): Earned, Taken or approved, Waiting, Available. Same arithmetic as balance(): earned since hire
+    // less approved and waiting days; the parts are sent so the screen never adds them up itself.
+    BigDecimal earned=Domain.accrued(LocalDate.parse((String)st.get("hireDate")),asOf,(BigDecimal)t.get("accrualPerMonth"),(BigDecimal)t.get("maxBalance"));
+    BigDecimal taken=db.jdbc.queryForObject("SELECT coalesce(sum(days),0) FROM medicuria_hr.leave_requests WHERE staff_id=? AND leave_type_id=? AND status='APPROVED'",BigDecimal.class,staff,t.get("id"));
+    BigDecimal waiting=db.jdbc.queryForObject("SELECT coalesce(sum(days),0) FROM medicuria_hr.leave_requests WHERE staff_id=? AND leave_type_id=? AND status='SUBMITTED'",BigDecimal.class,staff,t.get("id"));
+    out.add(m("leaveType",t.get("code"),"paid",t.get("paid"),"balance",balance(staff,t,asOf).toPlainString(),
+     "earned",earned.toPlainString(),"takenOrApproved",taken.toPlainString(),"waiting",waiting.toPlainString()));
+   }
    return out;
   });
  }

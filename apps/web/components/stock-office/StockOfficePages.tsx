@@ -201,12 +201,17 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const [mine,setMine]=useState<StockRequestSummary[]|null>(null);
  useEffect(()=>{if(role!=="requester")return;let live=true;listRequests({scope:"mine"}).then(r=>{if(live)setMine(r);},()=>{if(live)setMine(null);});return ()=>{live=false;};},[role]);
  const department=mine&&mine.length?mine[0].unitCode:null;
+ // S344: a storekeeper's title line names their store: the latest keeper assignment naming them (forms/my-store). None: role alone.
+ const [myStore,setMyStore]=useState<string|null>(null);
+ useEffect(()=>{if(role!=="storekeeper"&&role!=="manager")return;let live=true;(async()=>{const {call}=await import("../../lib/facility-configuration/api");
+  try{const r=await call<{storeRef?:string|null}>("M22/stores/office/forms/my-store");if(live)setMyStore(r&&typeof r.storeRef==="string"&&r.storeRef?r.storeRef:null);}catch{if(live)setMyStore(null);}})();
+  return ()=>{live=false;};},[role]);
  const [tab,setTab]=useState(0);const queueCounts=useQueueCounts(role);
  // Alerts, buying figures, charts and latest activity from the recorded reads (reorder/expiry for stores, orders/three-way/budgets/delivery
  // performance for buying, ward consumption for issues, audit trail for both). A failed read shows the honest line, never a zero figure.
  type Extra={low:number|null;expiring:number|null;orders:number|null;ordersValue:string|null;waiting:number|null;adjPending:number|null;quarantine:number|null;coldAlarms:number|null;outOfStock:number|null;
   vitalOut:{itemId:string;title:string}[]|null;stockValue:string|null;stockValueCurrency:string;byClass:[string,number][]|null;
-  activity:{at:string;who:string;what:string}[]|null;toBuy:number|null;budgetLeft:string|null;budgetUsed:[string,number][]|null;onTime:[string,number][]|null;onTimeAll:number|null;issued:[string,number][]|null;approvals:number|null};
+  activity:{at:string;who:string;ref?:string;what:string}[]|null;toBuy:number|null;budgetLeft:string|null;budgetUsed:[string,number][]|null;onTime:[string,number][]|null;onTimeAll:number|null;issued:[string,number][]|null;approvals:number|null};
  const [extra,setExtra]=useState<Extra>(()=>({low:null,expiring:null,orders:null,ordersValue:null,waiting:null,adjPending:null,quarantine:null,coldAlarms:null,outOfStock:null,vitalOut:null,stockValue:null,stockValueCurrency:"",byClass:null,activity:null,toBuy:null,budgetLeft:null,budgetUsed:null,onTime:null,onTimeAll:null,issued:null,approvals:null}));
  useEffect(()=>{let live=true;(async()=>{
   const {call}=await import("../../lib/facility-configuration/api");
@@ -246,7 +251,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    budgetUsed:budgets?budgets.filter(x=>Number(x.limitMinor??0)>0).slice(0,7).map(x=>[String(x.costCentre??""),Math.round((Number(x.limitMinor)-Number(x.remainingMinor??x.limitMinor))/Number(x.limitMinor)*100)] as [string,number]):null,
    onTime:perf,onTimeAll:delivery&&delivery.onTimePercent!=null?Number(delivery.onTimePercent):null,issued:issuedByDepartment(ward),
    approvals:approvals&&typeof approvals.total==="number"?approvals.total:null,
-   activity:a?a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??""),what:activityPhrase(String(x.action??""),String(x.itemTitle??""),String(x.fromStatus??""),String(x.toStatus??""),lang==="fr")})):null});
+   activity:a?a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??""),ref:String(x.actorRef??""),what:activityPhrase(String(x.action??""),String(x.itemTitle??""),String(x.fromStatus??""),String(x.toStatus??""),lang==="fr")})):null});
  })();return ()=>{live=false;};},[role,lang]);
  const facilityZone=useFacilityProfile().timeZone;
  // S351: date and time of each activity line in the hospital time zone (setting), the person's name, and a phrase.
@@ -298,7 +303,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const takeNextHref=next?OFFICE_BASE+"/"+next.requestNo:null;
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
   <div className={css.homeTop}>
-   <div className={css.welcome}><span>{w.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""} · {today}</span></div>
+   <div className={css.welcome}><span>{w.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""}{role!=="requester"&&myStore?" · "+myStore:""} · {today}</span></div>
    {role==="requester"?<Link className={cx("button-primary",css.big)} href="/workforce/stock-requests/new"><CirclePlus aria-hidden="true"/>{lang==="fr"?"Nouvelle demande":"New request"}</Link>
     :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stockHref("approval-queue")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
     :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stockHref("reorder")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>
@@ -337,7 +342,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
       :<Line>{extra.onTime?(lang==="fr"?"Aucune livraison avec une date prévue n’est encore reçue.":"No delivery with a due date has been received yet."):w.unread}</Line>)
     :<Line>{w.missing+w.noFigure}</Line>}</Card>)}
    <Card id="stock-home-latest" title={w.latest}>{extra.activity===null?<Line>{w.unread}</Line>:extra.activity.length===0?<Line>{w.nothing}</Line>:
-    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[atText(a.at),nameOf(a.who),a.what]}))}/>}</Card>
+    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[atText(a.at),/* S351: staff ID from the audit read when the name list has no match */ (()=>{const n=nameOf(a.who);return n===w.someone&&a.ref?a.ref:n;})(),a.what]}))}/>}</Card>
   </div>
    </div></StockShell></div>;
 }

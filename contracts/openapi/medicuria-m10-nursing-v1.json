@@ -1497,7 +1497,7 @@
   "/api/v1/clinical/nursing/wards/{wardId}/tasks": {
    "get": {
     "operationId": "listWardTasks",
-    "summary": "Ward worklist (M10-S01): open tasks of the current occupants of the ward via the M04 read contract; overdue computed on the database clock",
+    "summary": "Ward worklist (M10-S01): open tasks of the current occupants of the ward via the M04 read contract; overdue computed on the database clock. When Ward settings has an approved task-late limit (M04, 14-H10) an open task is also overdue past due + that limit when shorter than its policy grace; each task then carries wardLateMinutes (integer). Escalation is unchanged.",
     "x-kind": "task.ward",
     "security": [
      {
