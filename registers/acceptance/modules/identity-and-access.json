@@ -603,6 +603,7 @@
     {
       "date": "2026-12-19",
       "note": "2026-12-19 engineering only (unverified): identity/db/job_roles_document_store_v1.sql adds documents:read and documents:attach to the permission catalogue and to the grants of every job that already does emergency, nursing, doctor, imaging, blood bank, director or portal-reply work (assignment_permissions, keeps m40:support_request). Removes nothing. Not applied anywhere yet."
-    }
+    },
+    "2026-12-20 engineering only (unverified; Java not compiled, tests not run): staff-signin POST /internal/step-up accepts purpose MEDICATION_WITNESS with the typed staff_id of the second person instead of user_ref. Same failure counter, lockout and audit; an unknown staff ID is refused like a wrong PIN; the answer names the witness in user_ref and its proof is signed with a separate derived key, so clinical-core can verify it but sign no other proof."
   ]
 }

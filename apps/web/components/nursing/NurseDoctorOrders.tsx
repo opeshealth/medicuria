@@ -36,7 +36,7 @@ import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "../../lib/dashboards/nurse.mjs";
 import {readWardChecks,ordersOf,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
-import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches} from "./NurseKit";
+import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -67,7 +67,7 @@ export const ORDERS_TEXT={
   staffFailed:"La liste du personnel n’a pas pu être lue : les prescriptions des médecins ne peuvent pas être distinguées. Réessayez plus tard.",retry:"Réessayer",
   eReason:"Choisissez un motif",doneOk:"Enregistré. La prescription est notée comme faite.",notDoneOk:"Enregistré. Le médecin voit que la prescription n’a pas été faite.",refused:"Non enregistré : ",
   medCannot:"Une dose non donnée se note dans la tournée des médicaments, avec son motif.",repeatsNot:"Les prescriptions répétées sont celles du tour de salle, dues à nouveau à chaque tournée. Notez chaque tournée là-bas.",
-  recordRound:"Noter la tournée",wardNone:"Aucune prescription de service n’est listée pour ce service.",wardUnread:"Les prescriptions d’un patient n’ont pas pu être lues.",bed:"Lit",wardNot:"Les prescriptions du tour de salle figurent dans Tour de salle et Transmissions ; cette liste ne les lit pas encore.",me:"Moi",someone:"Non nommé",wardLevel:"Tout le service",search:"Chercher un patient ou une prescription"},
+  recordRound:"Saisir le passage",wardNone:"Aucune prescription de service n’est listée pour ce service.",wardUnread:"Les prescriptions d’un patient n’ont pas pu être lues.",bed:"Lit",wardNot:"Les prescriptions du tour de salle figurent dans Tour de salle et Transmissions ; cette liste ne les lit pas encore.",me:"Moi",someone:"Non nommé",wardLevel:"Tout le service",search:"Chercher un patient ou une prescription"},
 } as const;
 
 type Row={key:string;kind:"task"|"med";patientId:string;order:string;by:string;at:string;state:"due"|"done"|"notDone";note:string;raw:Json};
@@ -127,6 +127,7 @@ export function NurseDoctorOrders(){
  const pname=(id:string)=>isId(id)?(who[id.toLowerCase()]?.name??(who[id.toLowerCase()]?.loading?"…":t.someone)):t.wardLevel;
  const shown=rows.filter(r=>chip==="all"||(chip==="due"&&r.state==="due")).filter(r=>matches(query,pname(r.patientId),r.order,name(r.by)))
   .sort((a,b)=>{const k=sort.col;const x=k==="patientId"?pname(a.patientId):k==="by"?name(a.by):String(a[k]),y=k==="patientId"?pname(b.patientId):k==="by"?name(b.by):String(b[k]);return x.localeCompare(y,L)*sort.dir;});
+ const paged=usePages(shown,chip+"|"+query);
  async function markDone(r:Row){
   const x=r.raw,id=str(x.taskId).toLowerCase();setBusy(r.key);setToast("");
   try{
@@ -190,7 +191,7 @@ export function NurseDoctorOrders(){
    {chip==="repeats"?<div data-nurse-orders-repeats="">{wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<table className={listClass}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.order}</th><th scope="col">{t.due}</th><th scope="col">{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table>:<p className={s.g} role="status">{t.wardNone}</p>}<span className={c.sr}>{t.repeatsNot}</span></div>
    :loading&&!rows.length?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
    :<table className={listClass}><thead><tr>{head("patientId",t.patient)}{head("order",t.order)}{head("by",t.by)}{head("state",t.state)}<th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
-    <tbody>{shown.map(r=><tr key={r.key} data-order-kind={r.kind} data-order-state={r.state}>
+    <tbody>{paged.part.map(r=><tr key={r.key} data-order-kind={r.kind} data-order-state={r.state}>
      <td data-label={t.patient}><b className={s.n}>{pname(r.patientId)}</b><small className={s.small}>{isId(r.patientId)?patientRef(r.patientId):""}</small></td>
      <td data-label={t.order}>{r.order||"—"}</td>
      <td data-label={t.by}>{isId(r.by)?name(r.by):"—"}{r.at?<> · <time dateTime={r.at}>{showTime(r.at)}</time></>:null}</td>
@@ -203,7 +204,7 @@ export function NurseDoctorOrders(){
       <button type="button" className={"button-secondary "+s.btn} disabled={!!busy} onClick={()=>{setWhy({row:r,reason:"",details:""});setBad("");window.scrollTo(0,0);}} data-nurse-orders-cannot=""><X aria-hidden="true"/>{t.cannot}</button>
      </div>}</td>
     </tr>)}</tbody></table>}
-   <ListFoot/>
+   {chip==="repeats"?<ListFoot/>:<ListFoot lang={L} paging={paged.foot}/>}
   </section>
   <section className={s.card} aria-labelledby="no-ward-title" data-nurse-ward-orders="">
    <h2 id="no-ward-title" className={s.h2}><Bed aria-hidden="true"/>{t.wardOrders}</h2>

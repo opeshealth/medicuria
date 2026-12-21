@@ -10,14 +10,20 @@
  *  - wound, drip line, falls and bedsores, "Something else": ward-check entries (POST .../ward-check-entries); the server says if worrying;
  *  - vital signs, pain, oxygen, blood sugar, fluids: the existing M06 observation commands; the hospital's reviewed alert limits and the
  *    platform NEWS2 response say whether a reading is worrying.
+ *  - the summary card's warning score and 24 h fluids, and "Chart today and before": the stay's own M06 readings and the ward fluid chart
+ *    (M04, V700), read again after each save. The score is NEWS2 through lib/triage-news, from the last complete set of vital signs.
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {CloudOff,ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
+import {CloudOff,ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowLeftRight,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,LogOut,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
 import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {csrfHeader} from "../../lib/clinical-bff";
+import {bff,csrfHeader} from "../../lib/clinical-bff";
+import {stateLabel} from "../../lib/clinical/server-message";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
+import {triageNews,type NewsResponse} from "../../lib/triage-news.mjs";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -39,7 +45,8 @@ type Lang="en"|"fr";
 type T=Readonly<Record<string,string>>;
 /** assignedAt: when the patient took this bed; the drawn "In for" adds "day n" of the stay from it. */
 export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt?:string|null;lastNews2?:number|null;allergy:AllergyState};
-type Saved={at:string;kind:CheckId;line:string};
+/** ids: the observations this save made, so the entry is not listed twice once the chart has been read again. */
+type Saved={at:string;kind:CheckId;line:string;ids?:string[]};
 type Told="idle"|"busy"|"done"|"refused"|"failed"|"unavailable";
 type Shown={lines:string[];alerts:Worry|null};
 type Heading="h1"|"h2";
@@ -52,6 +59,98 @@ const REFUSED=[400,401,403,404,409,422];
 const read=async(url:string)=>{try{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});return r.status===200?await r.json():null;}catch{return null;}};
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
+
+/** Words of the drawn summary card, its task buttons and the stay's chart (3-nurse.html and its French dictionary). */
+const BEDSIDE_TEXT={
+ en:{score:"Warning score {n} ({t})",tellNow:" · tell the doctor now",noVitals:"No vital signs yet",incomplete:"No complete set of vital signs yet",scoreUnread:"The warning score could not be read",
+  fluids:"Fluids in 24 h: in {i} mL · out {o} mL · balance {b} mL",fluidsUnread:"Fluids in 24 h could not be read",
+  transfer:"Transfer",discharge:"Discharge",blood:"Blood transfusion",loading:"Loading…",partial:"Part of the chart could not be read. This does not mean nothing was recorded.",
+  weight:"Weight",out:"Out",in:"In",notInBed:"This patient is not in a bed. Choose a patient from the list."},
+ fr:{score:"Score d’alerte {n} ({t})",tellNow:" · prévenir le médecin",noVitals:"Pas encore de signes vitaux",incomplete:"Pas encore de série complète de signes vitaux",scoreUnread:"Le score d’alerte n’a pas pu être lu",
+  fluids:"Liquides 24 h : entrées {i} mL · sorties {o} mL · bilan {b} mL",fluidsUnread:"Les liquides des 24 h n’ont pas pu être lus",
+  transfer:"Transfert",discharge:"Sortie",blood:"Transfusion",loading:"Chargement…",partial:"Une partie du dossier n’a pas pu être lue. Cela ne veut pas dire que rien n’a été enregistré.",
+  weight:"Poids",out:"Sorties",in:"Entrées",notInBed:"Ce patient n’est pas dans un lit. Choisissez un patient dans la liste."},
+} as const;
+
+/** The readings of a stay shown on the chart: the check each code belongs to and the field that names it. */
+const CHART_CODES:Record<string,[CheckId,string]>={
+ BODY_TEMPERATURE:["vitals","temp"],BP_SYSTOLIC:["vitals","sbp"],BP_DIASTOLIC:["vitals","dbp"],HEART_RATE:["vitals","hr"],RESPIRATORY_RATE:["vitals","rr"],
+ CONSCIOUSNESS_AVPU:["vitals","avpu"],SPO2_ROOM_AIR:["oxygen","spo2"],SPO2_ON_OXYGEN:["oxygen","spo2"],OXYGEN_FLOW_RATE:["oxygen","flow"],
+ PAIN_SCORE:["pain","score"],BLOOD_GLUCOSE:["glucose","value"],BODY_WEIGHT:["vitals","weight"],
+ FLUID_INTAKE_ORAL:["fluids","oral"],FLUID_INTAKE_IV:["fluids","iv"],URINE_OUTPUT:["fluids","urine"],FLUID_OUTPUT_OTHER:["fluids","other"],
+};
+const NEWS_CODES=["BODY_TEMPERATURE","BP_SYSTOLIC","HEART_RATE","RESPIRATORY_RATE","CONSCIOUSNESS_AVPU"] as const;
+const SPO2_CODES=["SPO2_ROOM_AIR","SPO2_ON_OXYGEN"] as const;
+const FLUID_IN=["FLUID_INTAKE_ORAL","FLUID_INTAKE_IV"],FLUID_OUT=["URINE_OUTPUT","FLUID_OUTPUT_OTHER"];
+/** Readings that no longer count: they stay on the chart, crossed out. */
+export const VOID_STATES=["REJECTED","INVALIDATED","CORRECTED"];
+export type Reading={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;author:string|null};
+type FluidEntry={entryId:string;direction:"IN"|"OUT";description:string;volumeMl:number;measuredAt:string;recordedBy:string|null;enteredInError:boolean};
+/** failed: the codes that could not be read. fluidChart: null when the ward fluid chart could not be read. */
+type StayChart={readings:Reading[];failed:string[];fluidChart:FluidEntry[]|null};
+const counts=(r:Reading)=>!VOID_STATES.includes(r.status);
+
+/** Every reading of one code, page by page (the service answers oldest first, 100 at a time); null when a page is refused or fails. */
+export async function readCode(pid:string,enc:string,code:string,live:()=>boolean):Promise<Reading[]|null>{
+ const out:Reading[]=[];
+ for(let after="";live();){
+  const b=await read(`/api/clinical/longitudinal/${encodeURIComponent(pid)}/${encodeURIComponent(enc)}/observations?code=${encodeURIComponent(code)}&limit=100${after?"&afterId="+encodeURIComponent(after):""}`);
+  if(b?.patientId!==pid||b?.encounterId!==enc||!Array.isArray(b?.data?.observations))return null;
+  for(const x of b.data.observations)out.push({id:x.id,code:x.code,value:x.value,unit:x.unit,measuredAt:x.measuredAt,status:x.status,author:typeof x.author==="string"?x.author:null});
+  if(typeof b.data.nextCursor!=="string")return out;
+  after=b.data.nextCursor;
+ }
+ return null;
+}
+/** The stay's chart, read when the patient is opened and again after each save (tick). null while the first read runs. */
+function useStayChart(pid:string,enc:string,tick:number):StayChart|null{
+ const [chart,setChart]=useState<StayChart|null>(null);
+ useEffect(()=>{
+  let live=true;const on=()=>live;
+  const queue=Object.keys(CHART_CODES),readings:Reading[]=[],failed:string[]=[];
+  const worker=async()=>{for(let code=queue.shift();code&&live;code=queue.shift()){const rows=await readCode(pid,enc,code,on);if(rows)readings.push(...rows);else failed.push(code);}};
+  void (async()=>{
+   const [fluid]=await Promise.all([bff<{encounterId?:string;entries?:FluidEntry[]}>("beds","GET","fluid-balance/"+enc),...Array.from({length:4},worker)]);
+   if(live)setChart({readings,failed,fluidChart:fluid.ok&&fluid.data?.encounterId===enc&&Array.isArray(fluid.data.entries)?fluid.data.entries:null});
+  })();
+  return()=>{live=false;};
+ },[pid,enc,tick]);
+ return chart;
+}
+/** NEWS2 of the last complete set of vital signs (all taken at one moment); null when there is none. */
+export function lastScore(readings:Reading[]):{total:number;response:NewsResponse;at:string}|null{
+ const sets=new Map<string,Reading[]>();
+ for(const r of readings)if(counts(r))sets.set(r.measuredAt,[...(sets.get(r.measuredAt)??[]),r]);
+ for(const [at,set] of [...sets].sort((a,b)=>Date.parse(b[0])-Date.parse(a[0]))){
+  if(!NEWS_CODES.every(c=>set.some(r=>r.code===c))||!SPO2_CODES.some(c=>set.some(r=>r.code===c)))continue;
+  const n=triageNews(set.map(r=>({code:r.code==="CONSCIOUSNESS_AVPU"?"AVPU":r.code,value:r.value})));
+  if(n)return {total:n.total,response:n.response,at};
+ }
+ return null;
+}
+/** Fluids of the last 24 hours, from the round's own amounts and the ward fluid chart; entries that no longer count are left out. */
+function dayFluids(chart:StayChart,now=Date.now()):{i:number;o:number}{
+ const recent=(at:string)=>{const x=Date.parse(at);return x>now-86400000&&x<=now;};
+ let i=0,o=0;
+ for(const r of chart.readings)if(counts(r)&&recent(r.measuredAt)){if(FLUID_IN.includes(r.code))i+=Number(r.value)||0;else if(FLUID_OUT.includes(r.code))o+=Number(r.value)||0;}
+ for(const f of chart.fluidChart??[])if(!f.enteredInError&&recent(f.measuredAt)){if(f.direction==="IN")i+=f.volumeMl;else o+=f.volumeMl;}
+ return {i,o};
+}
+type ChartRow={key:string;at:string;by:string|null;kind:CheckId;parts:{text:string;bad:string|null}[]};
+/** The chart's rows, newest first: readings taken at one moment by one person are one row. */
+function chartRows(chart:StayChart,t:T,lang:Lang):ChartRow[]{
+ const b=BEDSIDE_TEXT[lang],sets=new Map<string,Reading[]>();
+ for(const r of chart.readings){const k=r.measuredAt+"|"+(r.author??"");sets.set(k,[...(sets.get(k)??[]),r]);}
+ const order=Object.keys(CHART_CODES);
+ const rows:ChartRow[]=[...sets].map(([key,set])=>{
+  const list=[...set].sort((x,y)=>order.indexOf(x.code)-order.indexOf(y.code)),kinds=list.map(r=>CHART_CODES[r.code][0]);
+  return {key,at:list[0].measuredAt,by:list[0].author,kind:kinds.includes("vitals")?"vitals":kinds[0],parts:list.map(r=>{
+   const [kind,field]=CHART_CODES[r.code],name=r.code==="BODY_WEIGHT"?b.weight:(t[kind+"_"+field]??r.code).replace(/ \(.*\)$/,"");
+   return {text:name+": "+(r.code==="CONSCIOUSNESS_AVPU"?t["opt_"+r.value]??r.value:r.value+(r.unit?" "+r.unit:"")),bad:counts(r)?null:stateLabel(r.status,lang)};})};
+ });
+ for(const f of chart.fluidChart??[])rows.push({key:f.entryId,at:f.measuredAt,by:f.recordedBy,kind:"fluids",parts:[{text:(f.direction==="IN"?b.in:b.out)+": "+f.description+" · "+f.volumeMl+" mL",bad:f.enteredInError?stateLabel("ENTERED_IN_ERROR",lang):null}]});
+ return rows.sort((x,y)=>Date.parse(y.at)-Date.parse(x.at));
+}
 
 /** The allergy line, from the board's own allergy read. A read that failed or was not made is "unverified", never "none". */
 export function allergyStateOf(a:Read<Allergy>|undefined):AllergyState{
@@ -138,7 +237,7 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
      <td data-label={t.patient}><b className={styles.n}>{nameOf(b.patientId)}</b></td>
      <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason?p.admissionReason+(dayOf(b.assignedAt)?" · "+fill(t.dayN,{n:String(dayOf(b.assignedAt))}):""):<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
      <td data-label={t.toCheck}>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
-      :(()=>{const due=toCheckToday(p);return due.length?due.map((c,i)=>{const late=overdue(c.dueAt);return <span key={c.kind}>{i?" ":""}<span className={cx(styles.pill,styles.warn)}>{t["check_"+c.kind]+(c.dueAt?" · "+showTime(c.dueAt)+(late?" "+t.overdue:""):"")}</span></span>;})
+      :(()=>{const due=toCheckToday(p);return due.length?due.map((c,i)=>{const late=overdue(c.dueAt);return <span key={c.kind}>{i?" ":""}<span className={cx(styles.pill,late?styles.urg:styles.warn)}>{t["check_"+c.kind]+(c.dueAt?" · "+showTime(c.dueAt)+(late?" "+t.overdue:""):"")}</span></span>;})
        :<span className={cx(styles.pill,styles.ok)}>{t.nothingListed}</span>;})()}</td>
      <td data-label={t.lastEntry}>{b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet}</td>
      <td data-label={t.action}><button type="button" className={cx(styles.sm,styles.p)} onClick={()=>setOpen(b.patientId)} aria-label={t.seePatient+": "+nameOf(b.patientId)+", "+where(b)}><Bed aria-hidden="true"/>{t.seePatient}</button></td>
@@ -199,6 +298,10 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
  const mounted=useRef(false);
+ const b=BEDSIDE_TEXT[lang];
+ const staff=useStaffNames();
+ const [chartTick,setChartTick]=useState(0);
+ const chart=useStayChart(pid,enc,chartTick);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{if(plan)return;let live=true;void readWardChecks(call,enc).then(p=>{if(live)setPlan(p);});return()=>{live=false;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -218,8 +321,9 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   return (checkOf(k)?.fields??[]).filter(f=>f.type==="check"?v[f.id]===true:String(v[f.id]??"").trim()!=="")
    .map(f=>label(k+"_"+f.id).replace(/ \(.*\)$/,"")+": "+(f.type==="check"?t.opt_YES:f.type==="select"?label("opt_"+v[f.id]):String(v[f.id]).trim())).join(" · ");
  };
- const recorded=(k:CheckId,v:Values,at:string)=>{
-  setSaved(s=>[{at,kind:k,line:summary(k,v)},...s]);
+ const recorded=(k:CheckId,v:Values,at:string,ids?:string[])=>{
+  setSaved(s=>[{at,kind:k,line:summary(k,v),ids},...s]);
+  if(ids)setChartTick(n=>n+1);
   setKind(null);setValues({});setErrors({});setFormMsg(null);setStatus(t.saved);
   onRecorded?.();
   if(typeof window!=="undefined")window.scrollTo(0,0);
@@ -264,7 +368,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   const lines=[...(w.critical.length?[t.worryCritical]:[]),...(w.newsResponse==="emergency"||w.newsResponse==="urgent"?[fill(t.worryNews,{n:String(w.newsTotal)})]:[])];
   setWorry(w.worrying?{lines,alerts:w}:null);setTold("idle");setUnread(w.unread);
   obsDraft.current=null;
-  recorded(k,values,new Date().toISOString());
+  recorded(k,values,new Date().toISOString(),d.observations.map(o=>o.observationId));
  };
 
  const saveEntry=async(k:CheckId)=>{
@@ -332,6 +436,19 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const allergy=bed.allergy;
  const addOptions=ADDABLE.filter(k=>!listed.has(k));
  const addError=addReason?reasonError(addReason):null;
+ // Drawn summary: the score of the last complete set of vital signs. The ward board's own score is used only when the chart has
+ // none, with the same NEWS2 step (5: urgent response) as lib/triage-news.
+ const read6=chart?lastScore(chart.readings):null;
+ const scoreMissing=!!chart&&[...NEWS_CODES,...SPO2_CODES].some(c=>chart.failed.includes(c));
+ const score=scoreMissing?null:read6?{n:read6.total,at:showTime(read6.at),high:read6.response==="emergency"||read6.response==="urgent"}
+  :typeof bed.lastNews2==="number"?{n:bed.lastNews2,at:bed.lastRoundAt?showTime(bed.lastRoundAt):"—",high:bed.lastNews2>=5}:null;
+ const fluids=chart?dayFluids(chart):null;
+ const fluidsMissing=!!chart&&(chart.fluidChart===null||[...FLUID_IN,...FLUID_OUT].some(c=>chart.failed.includes(c)));
+ const showFluids=listed.has("fluids")||(!!fluids&&(fluids.i>0||fluids.o>0));
+ const rows=chart?chartRows(chart,t,lang):[];
+ // What this page saved and the chart does not list yet: ward-check entries (no read exists for them), and readings until the chart is read again.
+ const onChart=new Set((chart?.readings??[]).map(r=>r.id));
+ const mine=saved.filter(s=>!s.ids?.some(id=>onChart.has(id)));
 
  return <section className={styles.root} aria-labelledby="ward-round-patient" data-ward-round="bedside" data-patient={pid}>
   <Head as={H} id="ward-round-patient" title={name} sub={where+(ready?.admissionReason?" · "+ready.admissionReason:"")} focus>
@@ -339,10 +456,21 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    {next&&<button type="button" className={cx(styles.sm,styles.p)} onClick={()=>onNext(next.patientId)}><ArrowRight aria-hidden="true"/>{t.nextBed}</button>}
   </Head>
 
-  {role==="nurse"&&ready&&(dueNow.length>0||orders.length>0)&&<div className={styles.card} data-ward-round-summary>
-   <div className={styles.pillRow}>{dueNow.map(c=>{const late=overdue(c.dueAt);return <span key={c.kind} className={cx(styles.pill,styles.warn)}>
+  {role==="nurse"&&<div className={styles.card} data-ward-round-summary>
+   <div className={styles.pillRow}>
+    {!chart?<span className={styles.g} role="status">{b.loading}</span>
+     :score?<span className={cx(styles.pill,score.high?styles.urg:score.n?styles.warn:styles.ok)} data-ward-round-score={score.n}>{fill(b.score,{n:score.n,t:score.at})+(score.high?b.tellNow:"")}</span>
+     :<span className={cx(styles.pill,styles.warn)}>{scoreMissing?b.scoreUnread:chart.readings.some(r=>counts(r)&&[...NEWS_CODES,...SPO2_CODES].some(c=>c===r.code))?b.incomplete:b.noVitals}</span>}
+    {fluids&&showFluids&&<span className={cx(styles.pill,fluidsMissing?styles.warn:styles.rou)} data-ward-round-fluids>{fluidsMissing?b.fluidsUnread:fill(b.fluids,{i:fluids.i,o:fluids.o,b:fluids.i-fluids.o})}</span>}
+    {dueNow.map(c=>{const late=overdue(c.dueAt);return <span key={c.kind} className={cx(styles.pill,late?styles.urg:styles.warn)}>
     {c.dueAt?fill(t.dueAt,{k:label("check_"+c.kind),t:showTime(c.dueAt)}):label("check_"+c.kind)+" · "+t.due}</span>;})}</div>
    {orders.length>0&&<div className={styles.orders}><b>{t.orders}</b>{orders.map((o,i)=><div key={i} className={styles.orderRow}>{o.reason??label("check_"+o.kind)}<small className={styles.small}>{label("check_"+o.kind)}{o.dueAt?" · "+showTime(o.dueAt):""}</small></div>)}</div>}
+   {/* Drawn task buttons. Transfer and Discharge open the existing bed screens on this patient; the steps and permissions stay there. */}
+   <div className={cx(styles.kinds,styles.orders)}>
+    <PatientTaskLink screen="M04-S05" patient={pid} encounter={enc} className={styles.sm}><ArrowLeftRight aria-hidden="true"/>{b.transfer}</PatientTaskLink>
+    <PatientTaskLink screen="M04-S06" patient={pid} encounter={enc} className={styles.sm}><LogOut aria-hidden="true"/>{b.discharge}</PatientTaskLink>
+    <button type="button" className={cx(styles.sm,showTx&&styles.p)} aria-expanded={showTx} onClick={()=>setShowTx(v=>!v)} data-nurse-tx-open=""><Droplet aria-hidden="true"/>{b.blood}</button>
+   </div>
   </div>}
 
   <div className={styles.card}>
@@ -359,7 +487,6 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
      return <button key={k} type="button" className={cx(styles.sm,kind===k&&styles.p)} aria-pressed={kind===k} onClick={()=>choose(k)}><I aria-hidden="true"/>{text}</button>;})}
     <button type="button" className={styles.sm} aria-expanded={adding} onClick={()=>{setAdding(a=>!a);setKind(null);setAddMsg(null);}}><Plus aria-hidden="true"/>{t.addCheck}</button>
     {role==="nurse"&&<PatientTaskLink screen="M09-S01" patient={pid} encounter={enc} className={styles.sm}><Pill aria-hidden="true"/>{t.medicines}</PatientTaskLink>}
-    {role==="nurse"&&<button type="button" className={cx(styles.sm,showTx&&styles.p)} aria-expanded={showTx} onClick={()=>setShowTx(v=>!v)} data-nurse-tx-open=""><Droplet aria-hidden="true"/>{lang==="fr"?"Transfusion":"Transfusion"}</button>}
    </div>
    {adding&&<form className={styles.addRow} onSubmit={e=>{e.preventDefault();void add();}} noValidate>
     <div className={styles.addKind}><label htmlFor="w_new" className={styles.label}><ClipboardPlus aria-hidden="true"/>{t.addKind}</label>
@@ -396,8 +523,12 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
 
   <div className={styles.card}>
    <b className={styles.cardTitle} id="ward-round-chart">{t.chart}</b>
-   {saved.length?saved.map((s,i)=><div key={i} className={styles.logRow}><div className={styles.logText}><small className={styles.small}>{showTime(s.at)} · {t.you} · {label("check_"+s.kind)}</small><div>{s.line}</div></div></div>)
-    :<p className={styles.empty}>{t.nothingSaved}</p>}
+   {mine.map((s,i)=><div key={i} className={styles.logRow}><div className={styles.logText}><small className={styles.small}>{showTime(s.at)} · {t.you} · {label("check_"+s.kind)}</small><div>{s.line}</div></div></div>)}
+   {rows.map(r=><div key={r.key} className={styles.logRow}><div className={styles.logText}><small className={styles.small}>{showTime(r.at)} · {r.by?staffName(staff,r.by,lang):"—"} · {label("check_"+r.kind)}</small>
+    <div>{r.parts.map((p,i)=><span key={i}>{i?" · ":""}{p.bad?<><s>{p.text}</s> <span className={styles.g}>({p.bad})</span></>:p.text}</span>)}</div></div></div>)}
+   {!chart?<p className={styles.empty} role="status">{b.loading}</p>
+    :chart.failed.length>0||chart.fluidChart===null?<p className={styles.empty} role="alert">{b.partial}</p>
+    :!rows.length&&!mine.length?<p className={styles.empty}>{t.nothingSaved}</p>:null}
    <div className={styles.logRow}><PatientTaskLink screen="M06-S04" patient={pid} encounter={enc} className={styles.sm}><LineChart aria-hidden="true"/>{t.fullChart}</PatientTaskLink></div>
   </div>
  </section>;
@@ -416,6 +547,13 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  const [ward,setWard]=useState<string>("");
  const [board,setBoard]=useState<Read<any>|null>(null);
  const [allergies,setAllergies]=useState<Map<string,Read<Allergy>>>(new Map());
+ // The patient handed over by the screen before (work queue, Inpatients, Orders, Patient record): opened at the bed that holds them.
+ const [handed,setHanded]=useState<{patient:string;ward:string|null}|null>(null);
+ useEffect(()=>{
+  const a=takeActivePatient();if(!a)return;
+  if(!a.encounter){setHanded({patient:a.patient,ward:null});return;}
+  void bff<{patientId?:string;ward?:string}>("beds","GET","placement/"+a.encounter).then(r=>setHanded({patient:a.patient,ward:r.ok&&r.data?.patientId?.toLowerCase()===a.patient?r.data.ward??"":r.ok||r.status===404?"":null}));
+ },[]);
  const get=async(url:string,key:string,signal:AbortSignal):Promise<Read<any>>=>{
   if(typeof navigator!=="undefined"&&!navigator.onLine)return {phase:"unavailable"};
   try{const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});let body:unknown=null;try{body=await r.json();}catch{body=null;}return readPhase(r.status,body,parserFor(key));}
@@ -444,22 +582,25 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  const failed=(phase:string|undefined)=>phase!==undefined&&phase!=="loading"&&phase!=="denied"&&phase!=="login"&&phase!=="empty";
  const wardRows=(wards&&hasRows(wards)?wards.rows??[]:[]) as {wardId:string;ward:string;name:string}[];
  const current=wardRows.find(w=>w.wardId===ward);
+ // The bed placement names the ward by its code; the occupancy list turns it into the ward to show.
+ const handedWard=handed?.ward?wardRows.find(w=>w.ward===handed.ward)?.wardId??"":"";
+ useEffect(()=>{if(handedWard)setWard(handedWard);},[handedWard]);
  const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt:string|null;lastNews2?:number|null}[])
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
- const picker=wardRows.length?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
-  <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>setWard(e.target.value)}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
+ const picker=wardRows.length>1?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
+  <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>{setHanded(null);setWard(e.target.value);}}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
  // Drawn "Use without connection": no offline queue serves the round (the medication round refuses offline too, and bedside
  // capture keeps its draft only on this screen), so the button honestly says what still works without a connection.
  const offline=<><button type="button" className="button-secondary" aria-expanded={showOffline} aria-controls="ward-round-offline-note" onClick={()=>setShowOffline(v=>!v)} data-ward-round-offline=""><CloudOff aria-hidden="true"/>{t.useOffline}</button>
   {showOffline&&<p id="ward-round-offline-note" className={styles.empty} role="status">{t.offlineLater}</p>}</>;
- const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head></>;
+ const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head>{handed?.ward===""&&<p className={styles.empty} role="status">{BEDSIDE_TEXT[lang].notInBed}</p>}</>;
  const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
   <p className={styles.empty} role="status">{message??stateText(phase)}</p>
   {failed(phase)&&<button type="button" className={styles.sm} onClick={()=>setTick(n=>n+1)}><RotateCw aria-hidden="true"/>{t.tryAgain}</button>}</div></section>;
  return <div className={styles.screen} data-ward-round-screen>
   {!wards?state(undefined):!hasRows(wards)?state(wards.phase):!wardRows.length?state("empty",t.noWards)
    :!board?state(undefined):!hasRows(board)?state(board.phase)
-   :<WardRound lang={lang} role={role} heading={heading} wardLabel={current?(current.name||current.ward):undefined} beds={beds} head={head}/>}
+   :<WardRound lang={lang} role={role} heading={heading} wardLabel={current?(current.name||current.ward):undefined} beds={beds} head={head} initialPatient={handed?.patient??null}/>}
  </div>;
 }
 

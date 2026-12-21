@@ -1,0 +1,42 @@
+[
+ {
+  "key": "m09.administration.sites",
+  "module": "M09",
+  "labelEn": "Sites offered when giving a medicine",
+  "labelFr": "Sites proposés pour donner un médicament",
+  "type": "list",
+  "default": ["EXISTING_DRIP_LINE", "LEFT_ARM", "RIGHT_ARM", "ABDOMEN", "THIGH"],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/medication-administration-pick-lists",
+  "writeApi": "POST /api/v1/clinical/medication-administration-policies",
+  "screenId": "M09-S03",
+  "permission": "medication:policy:propose",
+  "effect": "after approval by a second person",
+  "state": "working",
+  "clinical": true,
+  "basis": "Drawing 3-nurse (Give medicines, Site). Optional key administrationSites of the reviewed M09 administration policy; the five drawn sites apply until the hospital approves its own list. Stored per tenant with the policy.",
+  "helpEn": "A new policy version changes the list once a second person has approved it.",
+  "helpFr": "Une nouvelle version de la politique modifie la liste une fois approuvée par une seconde personne."
+ },
+ {
+  "key": "m09.witness.bedsidePin",
+  "module": "M09",
+  "labelEn": "Witness may confirm at the bedside with staff ID and PIN",
+  "labelFr": "Le témoin peut confirmer au chevet avec son identifiant et son code PIN",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/medication-administration-pick-lists",
+  "writeApi": "POST /api/v1/clinical/medication-administration-policies",
+  "screenId": "M09-S03",
+  "permission": "medication:policy:propose",
+  "effect": "after approval by a second person",
+  "state": "working",
+  "clinical": true,
+  "basis": "Drawing 3-nurse (Give medicines, Witness). Optional key bedsideWitnessPin of the reviewed M09 administration policy, stored per tenant. Switched off, the witness confirms from their own sign-in. Whether a dose needs a witness, and that the witness is another person, is never a setting.",
+  "helpEn": "The PIN is checked by the sign-in service and is never stored.",
+  "helpFr": "Le code PIN est vérifié par le service de connexion et n’est jamais enregistré."
+ }
+]

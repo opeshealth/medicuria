@@ -363,12 +363,14 @@ export async function readFacilityTriageQueue(request,options={}){
  const b=result.body;
  if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>1000||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
  for(const row of b.items){
-  if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint"&&k!=="paymentCleared"&&k!=="arrivalChannel").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
+  if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint"&&k!=="paymentCleared"&&k!=="arrivalChannel"&&k!=="signedAt").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
   // paymentCleared: the live M19 answer the routine call gate also uses (null when not read, for example for an emergency). Display only.
-  const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,priorityCode,consultationPoint,paymentCleared,arrivalChannel,...summary}=row;
+  const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,priorityCode,consultationPoint,paymentCleared,arrivalChannel,signedAt,...summary}=row;
   if(!(paymentCleared===undefined||paymentCleared===null||typeof paymentCleared==="boolean"))return reject(503,"invalid_source_record");
   // arrivalChannel: how the patient arrived (emergency arrival filter, 19 Dec). Display only.
   if(!optionalText(priorityCode,64)||!optionalText(consultationPoint,128)||!optionalText(arrivalChannel,64))return reject(503,"invalid_source_record");
+  // signedAt: when the triage assessment was signed; null while unsigned, absent from an older service. Display only.
+  if(!(signedAt===undefined||signedAt===null||typeof signedAt==="string"&&Number.isFinite(Date.parse(signedAt))))return reject(503,"invalid_source_record");
   if(typeof emergency!=="boolean"||![null,"EMERGENCY","NO_EMERGENCY_SIGNS"].includes(firstLook)||!QUEUE_PAYMENT.has(paymentState)||!(paymentCheckedAt===null||typeof paymentCheckedAt==="string"&&Number.isFinite(Date.parse(paymentCheckedAt))))return reject(503,"invalid_source_record");
   if(!verifyTriageCase({case:summary},row.caseId))return reject(503,"invalid_source_record");
  }

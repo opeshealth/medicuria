@@ -4984,7 +4984,12 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19"
+     "area": "M19",
+     "setting": {
+      "key": "stock_requests_menu",
+      "hideWhen": "HIDDEN",
+      "read": "/api/billing-and-cashier/proxy/settings"
+     }
     }
    ]
   },
@@ -5378,6 +5383,11 @@
    ]
   },
   "R06": {
+   "role": "nurse",
+   "searchText": {
+    "en": "Search patient (name, MRN, phone, or visit)",
+    "fr": "Chercher un patient (nom, dossier, téléphone, visite)"
+   },
    "home": {
     "en": "My work",
     "fr": "Mon travail",
@@ -6213,11 +6223,11 @@
    "sections": [
     {
      "en": "Cashier",
-     "fr": "Caisse",
+     "fr": "Caissier",
      "items": [
       {
        "en": "Cashier desk",
-       "fr": "Guichet de caisse",
+       "fr": "Caisse",
        "icon": "Banknote",
        "ids": [
         "M19-S04"
@@ -6234,7 +6244,7 @@
       },
       {
        "en": "My shift",
-       "fr": "Ma session de caisse",
+       "fr": "Mon poste",
        "icon": "Clock",
        "ids": [
         "M19-S07"
@@ -6277,7 +6287,12 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19"
+     "area": "M19",
+     "setting": {
+      "key": "stock_requests_menu",
+      "hideWhen": "HIDDEN",
+      "read": "/api/billing-and-cashier/proxy/settings"
+     }
     }
    ]
   },
@@ -6355,7 +6370,12 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19"
+     "area": "M19",
+     "setting": {
+      "key": "stock_requests_menu",
+      "hideWhen": "HIDDEN",
+      "read": "/api/billing-and-cashier/proxy/settings"
+     }
     }
    ]
   },
@@ -6394,7 +6414,7 @@
      "items": [
       {
        "en": "Cover & permission",
-       "fr": "Couverture et accord",
+       "fr": "Prise en charge et autorisations",
        "icon": "ShieldCheck",
        "ids": [
         "M20-S01",
@@ -6404,7 +6424,7 @@
       },
       {
        "en": "My shift",
-       "fr": "Ma session de caisse",
+       "fr": "Mon poste",
        "icon": "Clock",
        "ids": [
         "M19-S07"
@@ -6510,7 +6530,12 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19"
+     "area": "M19",
+     "setting": {
+      "key": "stock_requests_menu",
+      "hideWhen": "HIDDEN",
+      "read": "/api/billing-and-cashier/proxy/settings"
+     }
     }
    ]
   },

@@ -195,11 +195,13 @@
    "IDENTIFIER_SYSTEM|NATIONAL_ID|National ID card|Carte nationale d’identité",
    "IDENTIFIER_SYSTEM|PASSPORT|Passport|Passeport",
    "IDENTIFIER_SYSTEM|BIRTH_CERTIFICATE|Birth certificate|Acte de naissance",
+   "IDENTIFIER_SYSTEM|DRIVING_LICENCE|Driving licence|Permis de conduire",
+   "IDENTIFIER_SYSTEM|RESIDENCE_PERMIT|Residence permit|Titre de séjour",
    "IDENTIFIER_SYSTEM|INSURANCE_CARD|Insurance card|Carte d’assurance",
    "CONTACT_USE|PHONE|Phone|Téléphone",
    "CONTACT_USE|NEXT_OF_KIN_PHONE|Next of kin phone|Téléphone du proche"
   ],
-  "basis": "The approved reception drawing registers a phone, a next of kin phone and one of these identity documents. Nothing is active by itself: one administrator proposes the defaults on the governed codes screen and a different person approves each; the hospital can refuse, retire or add codes.",
+  "basis": "The approved reception drawing registers a phone, a next of kin phone and an identity document; driving licence and residence permit were added by the owner on 20 December 2026. The standard list is usable from installation. A hospital removes one of its codes, or adds its own, with two people on the governed codes screen.",
   "web": {
    "read": ""
   }
@@ -2342,6 +2344,58 @@
   "effect": "immediate",
   "basis": "Empty keeps the deployment value. 900 is the existing code ceiling.",
   "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m09.administration.sites",
+  "module": "M09",
+  "labelEn": "Sites offered when giving a medicine",
+  "labelFr": "Sites proposés pour donner un médicament",
+  "type": "list",
+  "default": [
+   "EXISTING_DRIP_LINE",
+   "LEFT_ARM",
+   "RIGHT_ARM",
+   "ABDOMEN",
+   "THIGH"
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/medication-administration-pick-lists",
+  "writeApi": "POST /api/v1/clinical/medication-administration-policies",
+  "screenId": "M09-S03",
+  "permission": "medication:policy:propose",
+  "effect": "after approval by a second person",
+  "state": "working",
+  "clinical": true,
+  "basis": "Drawing 3-nurse (Give medicines, Site). Optional key administrationSites of the reviewed M09 administration policy; the five drawn sites apply until the hospital approves its own list. Stored per tenant with the policy.",
+  "helpEn": "A new policy version changes the list once a second person has approved it.",
+  "helpFr": "Une nouvelle version de la politique modifie la liste une fois approuvée par une seconde personne.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m09.witness.bedsidePin",
+  "module": "M09",
+  "labelEn": "Witness may confirm at the bedside with staff ID and PIN",
+  "labelFr": "Le témoin peut confirmer au chevet avec son identifiant et son code PIN",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/medication-administration-pick-lists",
+  "writeApi": "POST /api/v1/clinical/medication-administration-policies",
+  "screenId": "M09-S03",
+  "permission": "medication:policy:propose",
+  "effect": "after approval by a second person",
+  "state": "working",
+  "clinical": true,
+  "basis": "Drawing 3-nurse (Give medicines, Witness). Optional key bedsideWitnessPin of the reviewed M09 administration policy, stored per tenant. Switched off, the witness confirms from their own sign-in. Whether a dose needs a witness, and that the witness is another person, is never a setting.",
+  "helpEn": "The PIN is checked by the sign-in service and is never stored.",
+  "helpFr": "Le code PIN est vérifié par le service de connexion et n’est jamais enregistré.",
   "web": {
    "read": ""
   }
@@ -6076,6 +6130,415 @@
   "web": {
    "read": "/api/billing-and-cashier/proxy/director-fees",
    "valuePath": "row=DELIVERY.chargeCode"
+  }
+ },
+ {
+  "key": "coverage_ask_limit_and_end_date",
+  "module": "M19",
+  "labelEn": "Ask for a limit and an end date when credit or exemption is requested at the cashier desk (1 = yes, 0 = no)",
+  "labelFr": "Demander un plafond et une date de fin pour un crédit ou une exonération à la caisse (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 Credit or exemption form asks only Kind and Reason.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=coverage_ask_limit_and_end_date.value"
+  }
+ },
+ {
+  "key": "coverage_default_days",
+  "module": "M19",
+  "labelEn": "Days a credit or exemption asked at the cashier desk stays valid when no end date is asked",
+  "labelFr": "Jours de validité d'un crédit ou d'une exonération demandé à la caisse sans date de fin",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 366,
+  "allowed": "1 to 366",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Proposed one month; always capped by the clearance policy max_coverage_days (V170 allows 1 to 366).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=coverage_default_days.value"
+  }
+ },
+ {
+  "key": "shift_show_move_money",
+  "module": "M19",
+  "labelEn": "Show Move money on My shift as well as in the ledger (1 = yes, 0 = no)",
+  "labelFr": "Afficher Virement interne sur Mon poste en plus du grand livre (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 has Move money on Ledger, Cash & transfers, not on My shift.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=shift_show_move_money.value"
+  }
+ },
+ {
+  "key": "reports_show_print_shortcuts",
+  "module": "M19",
+  "labelEn": "Reports shows a button for every document that is printed from a record (1 = yes, 0 = no)",
+  "labelFr": "Les rapports affichent un bouton pour chaque document imprimé à partir d'un dossier (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 Reports has no such card; each Preview button opens its own form.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=reports_show_print_shortcuts.value"
+  }
+ },
+ {
+  "key": "tariff_basis_reference_required",
+  "module": "M19",
+  "labelEn": "A new price list item asks for the approved tariff reference (1 = yes, 0 = no)",
+  "labelFr": "Un nouvel article du tarif demande la référence du tarif approuvé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 New item asks name, category, price and unit only; 'New item' is then recorded as the basis of the price.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=tariff_basis_reference_required.value"
+  }
+ },
+ {
+  "key": "insurance_not_connected_note",
+  "module": "M19",
+  "labelEn": "The insurance pages say that the system is not connected to insurers (1 = yes, 0 = no)",
+  "labelFr": "Les pages d'assurance indiquent que le système n'est pas relié aux assureurs (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 shows this note on Cover & permission, Claims and Insurers & rules.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=insurance_not_connected_note.value"
+  }
+ },
+ {
+  "key": "invoice_cancellation_needs_request",
+  "module": "M19",
+  "labelEn": "Cancelling an invoice is a request that a second person decides (1 = yes, 0 = no)",
+  "labelFr": "L'annulation d'une facture est une demande qu'une seconde personne décide (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 Cancel this invoice acts at once, for a person whose job cancels invoices. 1 uses the existing request that a second person decides on Approvals.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=invoice_cancellation_needs_request.value"
+  }
+ },
+ {
+  "key": "ledger_show_official_layout",
+  "module": "M19",
+  "labelEn": "Ledger statements also show the official SYSCOHADA lines and the VAT position (1 = yes, 0 = no)",
+  "labelFr": "Les états du grand livre affichent aussi les lignes officielles SYSCOHADA et la situation de TVA (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Existing SYSCOHADA (revised 2017) lines and VAT position kept. 0 shows only the two simplified cards and the note of drawing 1.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=ledger_show_official_layout.value"
+  }
+ },
+ {
+  "key": "expense_vat_rate_bp",
+  "module": "M19",
+  "labelEn": "VAT rate of supplier bills, in hundredths of a percent (1925 = 19.25%)",
+  "labelFr": "Taux de TVA des factures fournisseurs, en centièmes de pour cent (1925 = 19,25 %)",
+  "type": "INTEGER",
+  "default": 1925,
+  "min": 0,
+  "max": 10000,
+  "allowed": "0 to 10000",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1, Expenses, New bill: 19.25%, the Cameroon VAT rate. The rate used is stamped on each bill (V1280).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=expense_vat_rate_bp.value"
+  }
+ },
+ {
+  "key": "expense_allow_custom_vat",
+  "module": "M19",
+  "labelEn": "Allow a supplier bill to carry its own VAT (1 = yes, 0 = no)",
+  "labelFr": "Autoriser une TVA propre à la facture fournisseur (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Existing behaviour kept: a supplier bill may state its own VAT. The setting in force is stamped on the bill (V1280).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=expense_allow_custom_vat.value"
+  }
+ },
+ {
+  "key": "reconciliation_statement_at_start",
+  "module": "M19",
+  "labelEn": "Ask for the statement balance when a reconciliation is started (1 = yes, 0 = when it is closed)",
+  "labelFr": "Demander le solde du relevé au début du rapprochement (1 = oui, 0 = à la clôture)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1, Bank reconciliation: started with the account only, the statement is compared later (V1281).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=reconciliation_statement_at_start.value"
+  }
+ },
+ {
+  "key": "insurance_code_systems",
+  "module": "M19",
+  "labelEn": "Code systems offered for an insurer's rule",
+  "labelFr": "Systèmes de codes proposés pour une règle d'assureur",
+  "type": "CODES",
+  "default": [
+   "ICD_10",
+   "TARIFF",
+   "NONE"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 Add rule lists ICD-10, Tariff and None. The English label is what the rule stores; systems already used by a rule stay selectable.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=insurance_code_systems.value"
+  }
+ },
+ {
+  "key": "print_receipt_paper_documents",
+  "module": "M19",
+  "labelEn": "Billing documents printed on the 80 mm receipt roll",
+  "labelFr": "Documents de facturation imprimés sur le rouleau de reçus 80 mm",
+  "type": "CODES",
+  "default": [
+   "P11",
+   "DOC_M19_05",
+   "DOC_M19_10"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 (cashier) draws these three on 80mm.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=print_receipt_paper_documents.value"
+  }
+ },
+ {
+  "key": "print_a5_documents",
+  "module": "M19",
+  "labelEn": "Billing documents printed on A5",
+  "labelFr": "Documents de facturation imprimés en A5",
+  "type": "CODES",
+  "default": [
+   "DOC_M19_06",
+   "DOC_M19_08",
+   "DOC_M19_15",
+   "DOC_M19_21",
+   "DOC_M19_22",
+   "DOC_M20_01"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 (cashier) draws these on A5.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=print_a5_documents.value"
+  }
+ },
+ {
+  "key": "expense_cashier_can_list",
+  "module": "M19",
+  "labelEn": "Supplier bills a cashier can see: all, only their own, or none",
+  "labelFr": "Factures fournisseurs visibles par un caissier : toutes, seulement les siennes, ou aucune",
+  "type": "CHOICE",
+  "default": "ALL",
+  "allowed": [
+   "ALL",
+   "OWN",
+   "NONE"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "ALL keeps the behaviour before the setting. OWN: bills the cashier recorded or paid. NONE: the list is refused. People who approve bills or billing configuration always see all.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=expense_cashier_can_list.value"
+  }
+ },
+ {
+  "key": "stock_requests_menu",
+  "module": "M19",
+  "labelEn": "Stock requests in the cashier, billing and finance menu",
+  "labelFr": "Demandes de stock dans le menu de la caisse, de la facturation et des finances",
+  "type": "CHOICE",
+  "default": "HIDDEN",
+  "allowed": [
+   "HIDDEN",
+   "SHOWN"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 has no Stock requests item in the cashier, billing officer and finance manager menus. SHOWN brings it back.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=stock_requests_menu.value"
   }
  },
  {

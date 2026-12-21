@@ -87,6 +87,23 @@ final class ReceptionArrivalChargesPgTest {
   assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("DELETE FROM medicuria_operations.m19_arrival_payment_intents WHERE arrival_ref=?",arrival));
  }
 
+ /** V1279: the unpaid list shows emergencies first at both charge points, and the mark charges nothing. */
+ @Test void theUnpaidListShowsEmergenciesFirstWithWhatTheBillIsFor(){
+  ready();var d=new Desk();var f=d.f;UUID calm=f.issuedInvoice(),urgent=f.issuedInvoice(),arrival=UUID.randomUUID();
+  UUID patient=host.admin().queryForObject("SELECT a.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id WHERE i.invoice_id=?",UUID.class,urgent);
+  var seen=new ReceptionArrivalCharges.Arrival(arrival,patient,Instant.now().minusSeconds(3600),"EMERGENCY_PAY_LATER","Unconscious on arrival",d.receptionist);
+  assertTrue(d.reception.mark(f.cell,f.fac,seen));assertFalse(d.reception.mark(f.cell,f.fac,seen));
+  assertEquals(0L,d.count("SELECT count(*) FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=?",f.cell,f.fac));
+  var page=d.capture.unpaid(d.desk,0,50);
+  @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)page.get("items");
+  assertEquals(1L,((Number)page.get("emergencyTotal")).longValue());assertEquals(2,items.size());
+  assertEquals(urgent,items.getFirst().get("invoiceId"));assertEquals(true,items.getFirst().get("emergency"));assertEquals("EMERGENCY",items.getFirst().get("visitKind"));
+  assertEquals(calm,items.getLast().get("invoiceId"));assertEquals(false,items.getLast().get("emergency"));assertNull(items.getLast().get("visitKind"));
+  assertEquals("OTHER",items.getFirst().get("orderCategory"));
+  assertEquals(List.of(Map.of("category","OTHER","amountMinor",2200L)),items.getFirst().get("categories"));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("UPDATE medicuria_operations.m19_patient_arrivals SET emergency=false WHERE arrival_ref=?",arrival));
+ }
+
  @Test void aDeferralWithoutAReasonIsRefusedByTheDatabase(){
   ready();var d=new Desk();
   assertThrows(org.springframework.dao.DataAccessException.class,()->d.identify(UUID.randomUUID(),UUID.randomUUID(),"EMERGENCY_PAY_LATER",null));

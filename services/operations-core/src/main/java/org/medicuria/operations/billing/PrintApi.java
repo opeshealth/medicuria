@@ -103,6 +103,9 @@ public final class PrintApi {
  @PostMapping("/deposit-slips/{id}") public Map<String,Object> depositSlip(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return print.printDepositSlip(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
  }
+ @PostMapping("/transfer-slips/{id}") public Map<String,Object> transferSlip(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printTransferSlip(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
  @PostMapping("/cash-book") public Map<String,Object> cashBook(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   Body b=Body.of(body,"locale","from","until");
   return print.printCashBook(cmd(jwt,k),b.optInstant("from"),b.optInstant("until"),b.text("locale",2));

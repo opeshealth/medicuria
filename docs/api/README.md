@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.4.0, OpenAPI 3.1.0, 18 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.5.0, OpenAPI 3.1.0, 18 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:

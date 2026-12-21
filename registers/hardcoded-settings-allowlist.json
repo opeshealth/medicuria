@@ -4765,6 +4765,46 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Platform default time zone (AGENTS section 4) used only when no scanner worklist zone and no MEDICURIA_FACILITY_TIME_ZONE is configured; the configured zone wins when set."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Spelling of a currency in words on a receipt (francs CFA for either code). It chooses no currency: the amount keeps the hospital currency."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
+   "kind": "currency",
+   "text": "XOF",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Spelling of a currency in words on a receipt (francs CFA for either code). It chooses no currency: the amount keeps the hospital currency."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Spelling of a currency in words on a receipt (francs CFA for either code). It chooses no currency: the amount keeps the hospital currency."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java",
+   "kind": "currency",
+   "text": "XOF",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Spelling of a currency in words on a receipt (francs CFA for either code). It chooses no currency: the amount keeps the hospital currency."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/LedgerSpan.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next midnight at the hospital), not a chosen duration."
   }
  ]
 }

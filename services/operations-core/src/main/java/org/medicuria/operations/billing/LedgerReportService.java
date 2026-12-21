@@ -20,6 +20,12 @@ public class LedgerReportService {
  private static final String CUR="[A-Z]{3}";
  private final BillingCore core;
  public LedgerReportService(BillingCore core){this.core=core;}
+ /** The facility time zone of the From and To days; UTC while none is known. */
+ private java.util.function.BiFunction<UUID,UUID,Optional<ZoneId>> zones=(cell,facility)->Optional.empty();
+ @org.springframework.beans.factory.annotation.Autowired
+ public void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  zones=org.medicuria.operations.FacilityZones.operations(facilityZone)::read;
+ }
 
  // ------------------------------------------------------------------ helpers
  private static String currencyParam(String c){
@@ -50,43 +56,51 @@ public class LedgerReportService {
   * Cumulative statements of one currency: treasury (cash / bank / mobile money from the tender accounts), income statement, balance sheet
   * (net income carried into liabilities and equity so both sides agree), VAT summary, and one statement line per patient account.
   */
- public Map<String,Object> statements(OperationWorkflow.Actor a,String currency){
+ public Map<String,Object> statements(OperationWorkflow.Actor a,String currency){return statements(a,currency,null,null);}
+ /** With From and To days: the income statement and the VAT cover the period; the balance sheet and the treasury are the balances at the To day. */
+ public Map<String,Object> statements(OperationWorkflow.Actor a,String currency,String from,String to){
   a.require("m19:read");
   String asked=currencyParam(currency);
+  LedgerSpan span=LedgerSpan.of(from,to,zones.apply(a.cell(),a.facility()).orElse(ZoneOffset.UTC));
   return core.scoped(a,()->{
    String cur=reportCurrency(a,asked);
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("currency",cur);
    List<Map<String,Object>> bal=cur==null?List.of():core.jdbc.queryForList(
-    "SELECT x.code,x.name,x.account_type AS type,coalesce(sum(l.debit_minor),0) AS d,coalesce(sum(l.credit_minor),0) AS c "+
-    "FROM "+S+"m19_journal_lines l JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
+    "SELECT x.code,x.name,x.account_type AS type,coalesce(sum(l.debit_minor),0) AS d,coalesce(sum(l.credit_minor),0) AS c,"+
+    "coalesce(sum(l.debit_minor-l.credit_minor) FILTER(WHERE s.f IS NULL OR j.posted_at>=s.f),0) AS p "+
+    "FROM (SELECT ?::timestamptz AS f,?::timestamptz AS u) s CROSS JOIN "+S+"m19_journal_lines l JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN "+S+"m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
-    "WHERE l.cell_id=? AND l.facility_id=? AND j.currency=? GROUP BY x.code,x.name,x.account_type ORDER BY x.code",a.cell(),a.facility(),cur);
-   Map<String,Long> debitBalance=new HashMap<>();
+    "WHERE l.cell_id=? AND l.facility_id=? AND j.currency=? AND (s.u IS NULL OR j.posted_at<s.u) GROUP BY x.code,x.name,x.account_type ORDER BY x.code",
+    span.from(),span.until(),a.cell(),a.facility(),cur);
+   // debitBalance: everything up to the To day; debitPeriod: from the From day only (the same figures when no From day is given).
+   Map<String,Long> debitBalance=new HashMap<>(),debitPeriod=new HashMap<>();
+   long netToDate=0;
    List<Map<String,Object>> revenues=new ArrayList<>(),expenses=new ArrayList<>(),assets=new ArrayList<>(),passif=new ArrayList<>();
    long rev=0,exp=0,act=0,pas=0;
    for(Map<String,Object> r:bal){
     String code=(String)r.get("code");long db=num(r.get("d"))-num(r.get("c"));
-    debitBalance.put(code,db);
+    long pd=num(r.get("p"));
+    debitBalance.put(code,db);debitPeriod.put(code,pd);
     Map<String,Object> line=new LinkedHashMap<>();line.put("code",code);line.put("name",r.get("name"));
     switch((String)r.get("type")){
-     case "REVENUE"->{line.put("amountMinor",-db);revenues.add(line);rev-=db;}
-     case "EXPENSE"->{line.put("amountMinor",db);expenses.add(line);exp+=db;}
+     case "REVENUE"->{line.put("amountMinor",-pd);revenues.add(line);rev-=pd;netToDate-=db;}
+     case "EXPENSE"->{line.put("amountMinor",pd);expenses.add(line);exp+=pd;netToDate-=db;}
      case "ASSET"->{line.put("amountMinor",db);assets.add(line);act+=db;}
      default->{line.put("amountMinor",-db);passif.add(line);pas-=db;}
     }
    }
    long net=rev-exp;
-   if(net!=0){passif.add(new LinkedHashMap<>(Map.of("code","RESULT","name","Net income for the period","amountMinor",net)));pas+=net;}
+   if(netToDate!=0){passif.add(new LinkedHashMap<>(Map.of("code","RESULT","name","Net income for the period","amountMinor",netToDate)));pas+=netToDate;}
    Map<String,Long> treasury=new LinkedHashMap<>(Map.of("cashOnHandMinor",0L,"bankMinor",0L,"mobileMoneyMinor",0L));
    for(Map<String,Object> t:core.jdbc.queryForList("SELECT DISTINCT kind,ledger_account_code AS code FROM "+S+"m19_tender_types WHERE cell_id=? AND facility_id=? AND status='ACTIVE'",a.cell(),a.facility())){
     String key=switch((String)t.get("kind")){case "CASH"->"cashOnHandMinor";case "BANK_TRANSFER"->"bankMinor";case "MOBILE_MONEY"->"mobileMoneyMinor";default->null;};
     if(key!=null)treasury.merge(key,debitBalance.getOrDefault((String)t.get("code"),0L),Long::sum); // t.code is the ledger account code selected above
    }
    List<String> tax=core.jdbc.queryForList("SELECT account_code FROM "+S+"m19_system_accounts WHERE cell_id=? AND facility_id=? AND role='TAX_PAYABLE' AND status='ACTIVE'",String.class,a.cell(),a.facility());
-   long collected=tax.stream().mapToLong(c->-debitBalance.getOrDefault(c,0L)).sum();
+   long collected=tax.stream().mapToLong(c->-debitPeriod.getOrDefault(c,0L)).sum();
    // SYSCOHADA 445x "Etat, TVA recuperable": VAT paid on purchases, an asset
-   long deductible=bal.stream().filter(r->"ASSET".equals(r.get("type"))&&((String)r.get("code")).startsWith("445")).mapToLong(r->num(r.get("d"))-num(r.get("c"))).sum();
+   long deductible=bal.stream().filter(r->"ASSET".equals(r.get("type"))&&((String)r.get("code")).startsWith("445")).mapToLong(r->num(r.get("p"))).sum();
    out.put("treasury",treasury);
    long treasuryMovement=treasury.values().stream().mapToLong(Number::longValue).sum();
    out.put("cashFlow",Map.of("cashMinor",treasury.getOrDefault("cashOnHandMinor",0L),"bankMinor",treasury.getOrDefault("bankMinor",0L),
@@ -98,8 +112,8 @@ public class LedgerReportService {
    var bsLines=SyscohadaStatements.lines(org.medicuria.operations.FacilitySettings.valueOrDefault(core.jdbc,a.cell(),a.facility(),"M19","syscohada_balance_sheet_lines"));
    var isLines=SyscohadaStatements.lines(org.medicuria.operations.FacilitySettings.valueOrDefault(core.jdbc,a.cell(),a.facility(),"M19","syscohada_income_statement_lines"));
    Map<String,Object> official=new LinkedHashMap<>();
-   official.put("bilan",SyscohadaStatements.balanceSheet(bsLines,debitBalance,net));
-   official.put("compteDeResultat",SyscohadaStatements.incomeStatement(isLines,debitBalance));
+   official.put("bilan",SyscohadaStatements.balanceSheet(bsLines,debitBalance,netToDate));
+   official.put("compteDeResultat",SyscohadaStatements.incomeStatement(isLines,debitPeriod));
    out.put("syscohada",official);
    out.put("accounts",cur==null?List.of():core.jdbc.queryForList(
     "SELECT a.account_id::text AS \"accountId\",a.patient_ref::text AS \"patientRef\",l.display_name AS \"patientName\",a.currency,a.status,"+
@@ -241,8 +255,46 @@ public class LedgerReportService {
  private static final String REC_SQL="SELECT r.reconciliation_id::text AS \"reconciliationId\",r.account_code AS \"accountCode\",x.name AS \"accountName\","+
   "r.period_label AS \"periodLabel\",r.period_end::text AS \"periodEnd\",r.currency,r.book_balance_minor AS \"bookBalanceMinor\","+
   "r.statement_ending_minor AS \"statementEndingMinor\",r.difference_minor AS \"differenceMinor\",cardinality(r.cleared_entry_ids) AS \"clearedCount\","+
+  // the entries ticked as cleared, and what they add up to on this account ("Ticked as cleared")
+  "array_to_string(r.cleared_entry_ids,',') AS \"clearedEntryIds\",(SELECT coalesce(sum(l.debit_minor-l.credit_minor),0) FROM "+S+"m19_journal_lines l WHERE l.cell_id=r.cell_id AND l.facility_id=r.facility_id "+
+  "AND l.account_code=r.account_code AND l.journal_id=ANY(r.cleared_entry_ids)) AS \"clearedMinor\","+
   "r.status,r.created_at::text AS \"createdAt\",r.closed_at::text AS \"closedAt\",r.close_note AS \"closeNote\",r.version "+
   "FROM "+S+"m19_reconciliations r JOIN "+S+"m19_ledger_accounts x ON x.cell_id=r.cell_id AND x.facility_id=r.facility_id AND x.code=r.account_code ";
+
+ /** One reconciliation row as the screens read it: the ticked entries as a list. */
+ private static Map<String,Object> recView(Map<String,Object> row){
+  Map<String,Object> m=new LinkedHashMap<>(row);
+  String ids=(String)row.get("clearedEntryIds");
+  m.put("clearedEntryIds",ids==null||ids.isEmpty()?List.of():List.of(ids.split(",")));
+  return m;
+ }
+ private Map<String,Object> recRow(OperationWorkflow.Actor a,UUID id){
+  return recView(core.jdbc.queryForMap(REC_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND r.reconciliation_id=?",a.cell(),a.facility(),id));
+ }
+ /** The entries ticked as cleared, from the request: at most 1000 journal ids. */
+ private static Set<String> clearedIds(Object sent){
+  Set<String> cleared=new TreeSet<>();
+  if(sent==null)return cleared;
+  if(!(sent instanceof List<?> l)||l.size()>1000)throw BillingException.bad("invalid_clearedEntryIds");
+  for(Object o:l){
+   try{if(o instanceof String s){cleared.add(UUID.fromString(s).toString());continue;}}catch(IllegalArgumentException ignored){}
+   throw BillingException.bad("invalid_clearedEntryIds");
+  }
+  return cleared;
+ }
+ /** Every ticked entry is a journal that moved this account. */
+ private void requireOnAccount(OperationWorkflow.Actor a,String account,Set<String> cleared){
+  if(cleared.isEmpty())return;
+  Long found=core.jdbc.queryForObject("SELECT count(DISTINCT l.journal_id) FROM "+S+"m19_journal_lines l WHERE l.cell_id=? AND l.facility_id=? AND l.account_code=? AND l.journal_id=ANY(?::uuid[])",
+   Long.class,a.cell(),a.facility(),account,arr(cleared));
+  if(found==null||found!=cleared.size())throw BillingException.bad("invalid_clearedEntryIds");
+ }
+ /** Ledger balance of the account at the end of that day (UTC). */
+ private long bookBalance(OperationWorkflow.Actor a,String account,String currency,String end){
+  return num(core.jdbc.queryForObject("SELECT coalesce(sum(l.debit_minor-l.credit_minor),0) FROM "+S+"m19_journal_lines l JOIN "+S+"m19_journals j "+
+   "ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id WHERE l.cell_id=? AND l.facility_id=? AND l.account_code=? AND j.currency=? "+
+   "AND j.posted_at<((?::date+1)::timestamp AT TIME ZONE 'UTC')",Long.class,a.cell(),a.facility(),account,currency,end));
+ }
 
  /** Reconciliations, newest first (bounded), and the treasury accounts that can be reconciled. */
  public Map<String,Object> reconciliations(OperationWorkflow.Actor a,String status){
@@ -251,7 +303,7 @@ public class LedgerReportService {
   String st=status==null||status.isBlank()?null:status;
   return core.scoped(a,()->Map.of(
    "items",core.jdbc.queryForList(REC_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.created_at DESC,r.reconciliation_id LIMIT 200",
-    a.cell(),a.facility(),st,st),
+    a.cell(),a.facility(),st,st).stream().map(LedgerReportService::recView).toList(),
    "ledgerAccounts",core.jdbc.queryForList("SELECT x.code,x.name FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND "+RECONCILABLE+" ORDER BY x.code",
     a.cell(),a.facility())));
  }
@@ -265,26 +317,22 @@ public class LedgerReportService {
  }
 
  /**
-  * Starts a reconciliation: {accountCode, periodLabel (YYYY-MM = month end, or YYYY-MM-DD), statementEndingMinor, clearedEntryIds?}.
-  * The server computes the ledger (book) balance of the account at the end of that day (UTC) and the difference statement - book.
+  * Starts a reconciliation: {accountCode, periodLabel? (YYYY-MM = month end, or YYYY-MM-DD; default today, UTC like the books), statementEndingMinor?,
+  * clearedEntryIds?}. As drawn the account is enough: the statement and the ticks come when it is closed (V1281), and an account has one such
+  * reconciliation open at a time. The server computes the ledger (book) balance of the account at the end of that day (UTC) and, when the statement
+  * is given, the difference statement - book.
   */
  public Map<String,Object> createReconciliation(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:post");
   Body b=Body.of(raw,"accountCode","periodLabel","statementEndingMinor","clearedEntryIds");
   String account=b.code("accountCode");
-  String label=b.text("periodLabel",10);
+  String asked=b.optText("periodLabel",10),label=asked==null?LocalDate.now(ZoneOffset.UTC).toString():asked;
   LocalDate end=periodEnd(label);
-  long statement=b.minor("statementEndingMinor");
-  Set<String> cleared=new TreeSet<>();
-  Object ce=raw.get("clearedEntryIds");
-  if(ce!=null){
-   if(!(ce instanceof List<?> l)||l.size()>1000)throw BillingException.bad("invalid_clearedEntryIds");
-   for(Object o:l){
-    try{if(o instanceof String s){cleared.add(UUID.fromString(s).toString());continue;}}catch(IllegalArgumentException ignored){}
-    throw BillingException.bad("invalid_clearedEntryIds");
-   }
-  }
+  Long statement=b.optMinor("statementEndingMinor");
+  Set<String> cleared=clearedIds(raw.get("clearedEntryIds"));
   return core.command(c,BillingCore.fingerprint("reconciliation.create","body",new TreeMap<>(raw)),()->{
+   // Setting reconciliation_statement_at_start (0 ships, as drawn): a hospital may want the statement at the start.
+   if(statement==null&&org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","reconciliation_statement_at_start")==1)throw BillingException.bad("statement_required");
    Long ok=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND x.code=? AND "+RECONCILABLE,
     Long.class,a.cell(),a.facility(),account);
    if(ok==null||ok==0)throw BillingException.bad("account_not_reconcilable");
@@ -298,44 +346,55 @@ public class LedgerReportService {
     if(active.size()!=1)throw BillingException.notConfigured("currency_not_configured");
     cur=active.getFirst();
    }
-   Long open=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_reconciliations WHERE cell_id=? AND facility_id=? AND account_code=? AND period_end=?::date AND status='OPEN'",
-    Long.class,a.cell(),a.facility(),account,end.toString());
+   Long open=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_reconciliations WHERE cell_id=? AND facility_id=? AND account_code=? AND (period_end=?::date OR ?::boolean) AND status='OPEN'",
+    Long.class,a.cell(),a.facility(),account,end.toString(),statement==null);
    if(open!=null&&open>0)throw BillingException.conflict("reconciliation_already_open");
-   if(!cleared.isEmpty()){
-    Long found=core.jdbc.queryForObject("SELECT count(DISTINCT l.journal_id) FROM "+S+"m19_journal_lines l WHERE l.cell_id=? AND l.facility_id=? AND l.account_code=? AND l.journal_id=ANY(?::uuid[])",
-     Long.class,a.cell(),a.facility(),account,arr(cleared));
-    if(found==null||found!=cleared.size())throw BillingException.bad("invalid_clearedEntryIds");
-   }
-   Long book=core.jdbc.queryForObject("SELECT coalesce(sum(l.debit_minor-l.credit_minor),0) FROM "+S+"m19_journal_lines l JOIN "+S+"m19_journals j "+
-    "ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id WHERE l.cell_id=? AND l.facility_id=? AND l.account_code=? AND j.currency=? "+
-    "AND j.posted_at<((?::date+1)::timestamp AT TIME ZONE 'UTC')",Long.class,a.cell(),a.facility(),account,cur,end.toString());
-   long bookBalance=book==null?0:book;
+   requireOnAccount(a,account,cleared);
+   long bookBalance=bookBalance(a,account,cur,end.toString());
+   Long difference=statement==null?null:Long.valueOf(statement-bookBalance);
    UUID id=UUID.randomUUID();
    core.jdbc.update("INSERT INTO "+S+"m19_reconciliations(cell_id,facility_id,reconciliation_id,account_code,period_label,period_end,currency,book_balance_minor,"+
     "statement_ending_minor,difference_minor,cleared_entry_ids,created_by) VALUES(?,?,?,?,?,?::date,?,?,?,?,?::uuid[],?)",
-    a.cell(),a.facility(),id,account,label,end.toString(),cur,bookBalance,statement,statement-bookBalance,arr(cleared),a.actor());
-   core.event(c,"RECONCILIATION",id,"CREATED",null,"OPEN",null,Map.of("accountCode",account,"periodEnd",end.toString(),"differenceMinor",statement-bookBalance));
-   return core.jdbc.queryForMap(REC_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND r.reconciliation_id=?",a.cell(),a.facility(),id);
+    a.cell(),a.facility(),id,account,label,end.toString(),cur,bookBalance,statement,difference,arr(cleared),a.actor());
+   Map<String,Object> detail=new LinkedHashMap<>(Map.of("accountCode",account,"periodEnd",end.toString(),"clearedCount",cleared.size()));
+   if(difference!=null)detail.put("differenceMinor",difference);
+   core.event(c,"RECONCILIATION",id,"CREATED",null,"OPEN",null,detail);
+   return recRow(a,id);
   });
  }
 
- /** Closes an OPEN reconciliation: {note?}; a non-zero difference needs a note explaining it. A CLOSED reconciliation never changes. */
+ /**
+  * Closes an OPEN reconciliation: {statementEndingMinor?, clearedEntryIds?, note?}. The statement balance is needed here when it was not given at the
+  * start; the books are then read again, so entries posted since the start count. Ticked entries are stored with those ticked before. A non-zero
+  * difference needs a note explaining it. A CLOSED reconciliation never changes.
+  */
  public Map<String,Object> closeReconciliation(Cmd c,UUID id,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:post");
-  Body b=Body.of(raw==null?Map.of():raw,"note");
+  Body b=Body.of(raw==null?Map.of():raw,"note","statementEndingMinor","clearedEntryIds");
   String note=b.optText("note",500);
-  return core.command(c,BillingCore.fingerprint("reconciliation.close","id",id,"note",note),()->{
-   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT status,difference_minor FROM "+S+"m19_reconciliations WHERE cell_id=? AND facility_id=? AND reconciliation_id=? FOR UPDATE",
+  Long sent=b.optMinor("statementEndingMinor");
+  Set<String> ticked=clearedIds(raw==null?null:raw.get("clearedEntryIds"));
+  return core.command(c,BillingCore.fingerprint("reconciliation.close","id",id,"note",note,"statement",sent,"cleared",ticked),()->{
+   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT status,account_code,currency,period_end::text AS period_end,book_balance_minor,statement_ending_minor,array_to_string(cleared_entry_ids,',') AS cleared FROM "+S+"m19_reconciliations WHERE cell_id=? AND facility_id=? AND reconciliation_id=? FOR UPDATE",
     a.cell(),a.facility(),id);
    if(rows.isEmpty())throw BillingException.notFound("reconciliation_not_found");
    Map<String,Object> r=rows.getFirst();
    if(!"OPEN".equals(r.get("status")))throw BillingException.conflict("reconciliation_closed");
-   long diff=num(r.get("difference_minor"));
+   String account=(String)r.get("account_code");
+   Number stored=(Number)r.get("statement_ending_minor");
+   if(stored==null&&sent==null)throw BillingException.bad("statement_required");
+   if(stored!=null&&sent!=null&&stored.longValue()!=sent)throw BillingException.conflict("statement_already_recorded");
+   long statement=stored==null?sent:stored.longValue();
+   long book=stored==null?bookBalance(a,account,r.get("currency").toString(),(String)r.get("period_end")):num(r.get("book_balance_minor"));
+   long diff=statement-book;
    if(diff!=0&&note==null)throw BillingException.bad("close_note_required");
-   core.jdbc.update("UPDATE "+S+"m19_reconciliations SET status='CLOSED',closed_by=?,closed_at=clock_timestamp(),close_note=?,version=version+1 "+
-    "WHERE cell_id=? AND facility_id=? AND reconciliation_id=?",a.actor(),note,a.cell(),a.facility(),id);
-   core.event(c,"RECONCILIATION",id,"CLOSED","OPEN","CLOSED","m19.reconciliation.closed",Map.of("differenceMinor",diff));
-   return core.jdbc.queryForMap(REC_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND r.reconciliation_id=?",a.cell(),a.facility(),id);
+   requireOnAccount(a,account,ticked);
+   Set<String> cleared=new TreeSet<>(ticked);
+   for(String x:((String)r.get("cleared")).split(","))if(!x.isEmpty())cleared.add(x);
+   core.jdbc.update("UPDATE "+S+"m19_reconciliations SET status='CLOSED',statement_ending_minor=?,book_balance_minor=?,difference_minor=?,cleared_entry_ids=?::uuid[],closed_by=?,closed_at=clock_timestamp(),close_note=?,version=version+1 "+
+    "WHERE cell_id=? AND facility_id=? AND reconciliation_id=?",statement,book,diff,arr(cleared),a.actor(),note,a.cell(),a.facility(),id);
+   core.event(c,"RECONCILIATION",id,"CLOSED","OPEN","CLOSED","m19.reconciliation.closed",Map.of("statementEndingMinor",statement,"differenceMinor",diff,"clearedCount",cleared.size()));
+   return recRow(a,id);
   });
  }
 

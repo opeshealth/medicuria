@@ -97,4 +97,26 @@ final class ExpensePgTest {
   code("not_found",()->b.expenses.approve(b.f.c(b.approver),id,b.f.m()));
   assertEquals(0,((List<?>)b.expenses.list(b.reader,null,200).get("items")).size());
  }
+
+ /** The VAT rule without a database: the service works the tax out, the setting decides whether a bill may carry its own. */
+ @Test void theServiceWorksOutTheVat(){
+  assertEquals(new ExpenseService.Vat("STANDARD",1925,193),ExpenseService.vat("STANDARD",null,null,1000,1925,false));
+  assertEquals(new ExpenseService.Vat("EXEMPT",null,0),ExpenseService.vat("EXEMPT",0L,null,1000,1925,false));
+  assertEquals(new ExpenseService.Vat("CUSTOM",null,50),ExpenseService.vat("CUSTOM",50L,null,1000,1925,true));
+  assertEquals(new ExpenseService.Vat("CUSTOM",1000,100),ExpenseService.vat("CUSTOM",null,1000,1000,1925,true));
+  assertEquals("STANDARD",ExpenseService.vat(null,193L,null,1000,1925,false).mode());
+  code("custom_vat_not_allowed",()->ExpenseService.vat("CUSTOM",50L,null,1000,1925,false));
+  code("custom_vat_not_allowed",()->ExpenseService.vat(null,50L,null,1000,1925,false));
+  code("invalid_taxMinor",()->ExpenseService.vat("STANDARD",50L,null,1000,1925,true));
+ }
+
+ @Test void theVatRuleIsStampedOnTheBillAndCheckedByTheDatabase(){
+  ready();var o=new Office();var f=o.f;
+  UUID id=o.record("INV-9");
+  var bill=o.expenses.detail(o.reader,id);
+  assertEquals("STANDARD",bill.get("vatMode"));assertEquals(1925,((Number)bill.get("vatRateBp")).intValue());
+  assertEquals(false,bill.get("canApprove"));assertEquals(true,o.expenses.detail(o.approver,id).get("canApprove"));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("INSERT INTO medicuria_operations.m19_expenses(cell_id,facility_id,expense_id,voucher_number,vendor_name,category_code,description,net_minor,tax_minor,vat_mode,vat_rate_bp,custom_vat_allowed,currency,created_by) "+
+   "VALUES(?,?,?,999,'Test Vendor','A_EXP','Wrong tax',1000,50,'STANDARD',1925,true,'XTS',?)",f.cell,f.fac,UUID.randomUUID(),UUID.randomUUID()));
+ }
 }

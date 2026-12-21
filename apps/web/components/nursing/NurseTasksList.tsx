@@ -23,7 +23,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {NurseTaskPanel} from "./NurseTaskPanel";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
-import {cx,ChartCard,ChartGrid,ListFoot,ListTools,SortHead,kit,listClass,matches} from "./NurseKit";
+import {cx,ChartCard,ChartGrid,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import np from "./nurse-page.module.css";
 import d2 from "./nurse-drawn-2.module.css";
 
@@ -98,6 +98,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
  const key=(x:Json):string|number=>sort.key==="patient"?patientName(x):sort.key==="task"?str(x.description)||str(x.categoryDisplay):sort.key==="from"?name(x.assignedBy):sort.key==="state"?kindWord(kindOf(x)):Date.parse(str(x.dueAt))||0;
  const shown=(base??[]).filter(x=>chip==="all"||chipOf(x)===chip).filter(x=>matches(query,patientName(x),str(x.description),str(x.categoryDisplay),name(x.assignedBy)))
   .sort((a,b)=>{const p=key(a),q=key(b);return (typeof p==="number"&&typeof q==="number"?p-q:String(p).localeCompare(String(q),lang))*sort.dir;});
+ const paged=usePages(shown,[tab,chip,query].join("|"));
  const say=(code:string)=>refusal(code,lang,serverMessage);
  const act=async(kind:"accept"|"perform"|"verify",task:Json)=>{
   const inputs={task:str(task.taskId),version:task.version};
@@ -143,7 +144,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
      chips={[{id:"all",label:t.all,count:counts.all},{id:"assigned",label:t.sAssigned,count:counts.assigned},{id:"accepted",label:t.sAccepted,count:counts.accepted},{id:"missed",label:t.sMissed,count:counts.missed}]}/>
     {!shown.length?<p className={d2.quiet} role="status">{t.none}</p>:<div className={d2.rowsWrap}><table className={listClass+" "+d2.cardRows}>
      <thead><tr>{head("patient",t.patient)}{head("task",t.task)}{head("from",t.fromTo)}{head("due",t.due)}{head("state",t.state)}<th scope="col">{t.action}</th></tr></thead>
-     <tbody>{shown.map(x=>{const id=str(x.taskId),k=kindOf(x),can=nurseActions(x,null),pn=patientName(x),mineRow=tab==="mine"||tab==="missed";
+     <tbody>{paged.part.map(x=>{const id=str(x.taskId),k=kindOf(x),can=nurseActions(x,null),pn=patientName(x),mineRow=tab==="mine"||tab==="missed";
       return <tr key={id} data-task-state={k} data-urgent={(["URGENT","STAT","ASAP"].includes(str(x.priority).toUpperCase())&&!["done","notDone","cancelled"].includes(k))||undefined}>
        <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(pn)}</span><b>{pn}</b></span></td>
        <td data-label={t.task}><button type="button" className={d2.linkish} onClick={()=>onOpen?onOpen(x):setPanel({task:x,mine:mineRow})}>{str(x.description)||str(x.categoryDisplay)||"—"}</button><small>{str(x.categoryDisplay)}</small></td>
@@ -160,7 +161,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
        </div></td>
       </tr>;})}</tbody></table></div>}
    </>}
-   <ListFoot/>
+   <ListFoot lang={lang} paging={paged.foot}/>
   </section>
   <ChartGrid data-nursing-charts="">
    <ChartCard title={t.byState}>{all.length||mine.rows||verify.rows||byMe.rows||completed.rows?<Ring rows={stateRows} label={t.tasksWord} empty={t.none}/>:<p className={d2.quiet}>{t.loading}</p>}</ChartCard>

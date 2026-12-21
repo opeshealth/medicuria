@@ -52,13 +52,13 @@ export const VITALS_RECORD_TEXT={
   session:"Your session has ended. Sign in again.",lost:"The answer did not arrive. Press Save readings again: nothing is recorded twice.",
   refused:"Not saved: the observation service did not accept a reading. Check the readings and try again.",held:"Not saved: the record changed or a reading is held for review. Open the patient again before retrying.",
   partial:"Some readings were saved before the service stopped. Press Save readings again to send the rest."},
- fr:{title:"Saisir les signes vitaux",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",
+ fr:{title:"Noter les constantes",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",
   temp:"Température (°C)",sys:"TA systolique (mmHg)",dia:"TA diastolique (mmHg)",hr:"Pouls (par minute)",rr:"Respiration (par minute)",o2:"SpO₂ (%)",pain:"Douleur (0 à 10)",
   weight:"Poids (kg)",comment:"Commentaire",oxygen:"SpO₂ prise sous",air:"Air ambiant",onOxygen:"Oxygène",avpu:"Conscience",choose:"Choisir",
-  avpuOpts:[["A","Alerte"],["C","Confusion nouvelle"],["V","Répond à la voix"],["P","Répond à la douleur"],["U","Ne répond pas"]],
+  avpuOpts:[["A","Éveillé"],["C","Confusion nouvelle"],["V","Répond à la voix"],["P","Répond à la douleur"],["U","Ne répond pas"]],
   cancel:"Annuler",save:"Enregistrer les mesures",saving:"Enregistrement…",outside:"Hors de la plage normale : {l}",
   news:"NEWS2 {n}",newsWard:"NEWS2 {n} : poursuivre la surveillance",
-  eVital:"Saisissez {l}",eWrong:"{l} semble faux. Vérifiez et ressaisissez.",eBp:"La TA diastolique doit être plus basse que la TA systolique",ePain:"La douleur va de 0 à 10",eWeight:"Le poids semble faux. Vérifiez et ressaisissez.",
+  eVital:"Saisissez {l}",eWrong:"{l} semble faux. Vérifiez et ressaisissez.",eBp:"La diastolique doit être inférieure à la systolique",ePain:"La douleur va de 0 à 10",eWeight:"Le poids semble faux. Vérifiez et ressaisissez.",
   eOxygen:"Indiquez si la SpO₂ a été prise à l’air ambiant ou sous oxygène",eAvpu:"Choisissez le niveau de conscience",
   saved:"Mesures enregistrées",flagged:"Enregistré et signalé. Prévenez le médecin.",
   noPatient:"Choisissez d’abord le patient dans la liste Signes vitaux.",loadFailed:"Le séjour du patient n’a pas pu être lu. Réessayez.",denied:"Votre rôle ne permet pas de saisir les signes vitaux de ce patient.",
@@ -80,7 +80,7 @@ export {newsReadings};
 let flash="";
 export function takeVitalsFlash(){const m=flash;flash="";return m;}
 
-export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patientId:string;encounterId:string;where?:string;onClose:(message:string)=>void}){
+export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patientId:string;encounterId:string;where?:string;/** readings: the saved values in one line, for the drawn "Done" row of the list. */onClose:(message:string,readings?:string)=>void}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t:T=VITALS_RECORD_TEXT[L];
  const who=usePatientIdentities(UUID.test(patientId)?[patientId.toLowerCase()]:[])[patientId.toLowerCase()];
@@ -141,7 +141,8 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    const raised=alerts.some(n=>n>0)||news?.response==="urgent"||news?.response==="emergency"||outside.length>0;
    batch.current=null;
    flash=raised?t.flagged:t.saved;
-   onClose(flash);
+   const word=(label:string)=>label.replace(/ \(.*/,"").toLowerCase();
+   onClose(flash,[clean(f.t)+" °C",clean(f.sys)+"/"+clean(f.dia),word(t.hr)+" "+clean(f.hr),word(t.rr)+" "+clean(f.rr),"SpO₂ "+clean(f.o2)+"%"].join(" · "));
   }catch{setToast(t.lost);}
   finally{if(mounted.current)setBusy(false);}
  }

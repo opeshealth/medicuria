@@ -142,7 +142,7 @@ public final class SyntheticTestCompositionRoot {
     medicationContent.map(org.medicuria.medication.M30MedicationContent::new).map(m->org.medicuria.medication.MedicationHttpHandler.over(medicationGate,m,m)).orElseGet(()->org.medicuria.medication.MedicationHttpHandler.refusing(medicationGate)),medicationGate,moduleClock);
   var doseOrders=new org.medicuria.doseadministration.MedicationDoseOrderAdapter(medicationGate);
   var doses=new org.medicuria.doseadministration.DoseAdministrationHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.safety.ModuleGate("M09",env::apply),
-    peers?org.medicuria.doseadministration.DoseAdministrationPorts.configured(doseOrders,medicationContent,prefixed(env,"MEDICURIA_M09_DEVICES_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE","PRODUCT_OBSERVATION_CODE","MAX_SCAN_AGE_SECONDS"),peerCell,peerTenant,moduleClock)
+    peers?org.medicuria.doseadministration.DoseAdministrationPorts.configured(doseOrders,medicationContent,prefixed(env,"MEDICURIA_M09_DEVICES_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE","PRODUCT_OBSERVATION_CODE","MAX_SCAN_AGE_SECONDS"),peerCell,peerTenant,moduleClock).withWitnessPin(prefixed(env,"MEDICURIA_M09_WITNESS_","PROOF_KEY_FILE"))
       :org.medicuria.doseadministration.DoseAdministrationPorts.ordersOnly(doseOrders));
   // M10 reads the published M24 roster as a service principal; without MEDICURIA_M10_ROSTER_* every shift-bound command answers shift_authority_unavailable.
   org.medicuria.nursing.NursingHttpHandler.ScopedShifts nursingShifts=peers

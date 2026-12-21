@@ -55,7 +55,7 @@ final class PatientAttributeHttpPgIntegrationTest {
  @Test void governedCodeAndIdentifierFlowOverHttpWithBoundaryRefusals()throws Exception{
   Assumptions.assumeTrue("1".equals(env("MEDICURIA_CC_PG_TEST")));start(KEYS);try{
    UUID p=patient();
-   var empty=call("GET","/attribute-codes",tok("ALICE"),null);assertEquals(200,empty.statusCode(),empty.body());assertEquals("{\"items\":[]}",empty.body());
+   var empty=call("GET","/attribute-codes",tok("ALICE"),null);assertEquals(200,empty.statusCode(),empty.body());assertTrue(empty.body().contains("\"code\":\"PASSPORT\"")&&empty.body().contains("\"installed\":true"),empty.body());
    var prop=call("POST","/attribute-codes",tok("ALICE"),"{\"commandId\":\""+cmd()+"\",\"codeKind\":\"IDENTIFIER_SYSTEM\",\"code\":\"SYN.HTTP\",\"labelEn\":\"Syn\",\"labelFr\":\"Syn\",\"issuerRequired\":false,\"reasonCode\":\"TEST_SETUP\"}");
    assertEquals(201,prop.statusCode(),prop.body());String code=field(prop.body(),"codeId");
    var self=call("POST","/attribute-codes/"+code+"/decision",tok("ALICE"),"{\"commandId\":\""+cmd()+"\",\"approve\":true,\"reasonCode\":\"TEST_OK\"}");assertEquals(409,self.statusCode());

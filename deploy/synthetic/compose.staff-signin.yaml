@@ -59,6 +59,11 @@ services:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 
+  # M09 bedside witness PIN: staff-signin-init writes the key that verifies the witness's proof into clinical-core's secrets first.
+  clinical-core:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
   # Screen lock and the M33 emergency-access PIN step-up: the web server calls staff-signin's back channel with the shared
   # unlock secret written by staff-signin-init (web secrets subpath, never in the environment or the repository).
   web:

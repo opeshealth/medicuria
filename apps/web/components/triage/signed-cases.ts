@@ -7,7 +7,7 @@ import {readHandoffState,signedPlacement,signedStanding,type HandoffState,type R
  * (the handoff read), which tells a patient held until payment from one who was never sent. Read only: clinical-core decides who may read
  * each list and who is queued. Nothing here works a place out from a payment state.
  */
-export type SignedRow={patientId:string;caseId:string;stage:string;arrivedAt:string;emergency?:boolean;priorityCode?:string|null};
+export type SignedRow={patientId:string;caseId:string;stage:string;arrivedAt:string;emergency?:boolean;priorityCode?:string|null;/** When the triage was signed; null or absent when the service does not say. */signedAt?:string|null};
 export type ConsultationPoint={pointId:string;nameEn:string;nameFr:string;active:boolean;staff:{staffId:string;role:string;displayName:string}[]};
 type Entry={triageCaseId?:string|null;pointId:string;pointNameEn:string;pointNameFr:string;state:string};
 export type SignedCases=

@@ -75,7 +75,7 @@ test("cashier home in French",()=>{
 });
 // Added 2026-12-13 (side-by-side check against the drawing): six quick actions, the last "Print a report" opening the cashier's drawn Reports page.
 test("cashier home: the drawn quick actions the cashier may use (five: Cover & permission is not in the cashier menu, W4 18 Dec), Print a report last, opening the drawn Reports page",()=>{
- for(const [lang,words] of [["en",["Take a payment","My shift","Reprint or refund","Check a price","Print a report"]],["fr",["Encaisser un paiement","Ma session de caisse","Réimprimer ou rembourser","Vérifier un prix","Imprimer un rapport"]]]){
+ for(const [lang,words] of [["en",["Take a payment","My shift","Reprint or refund","Check a price","Print a report"]],["fr",["Encaisser un paiement","Mon poste","Réimprimer ou rembourser","Vérifier un prix","Imprimer un rapport"]]]){
   const html=cashier(base,lang),start=html.indexOf('data-finance-card="quick"'),quick=html.slice(start,html.indexOf("</ul>",start));
   assert.deepEqual([...quick.matchAll(/<span>([^<]*)<\/span><\/a>/g)].map(m=>m[1].replaceAll("&amp;","&")),words,lang);
   assert.match(quick,/<a[^>]*href="\/workforce\/billing\/billing-account\?tab=reports"[^>]*>[\s\S]*?<span>(?:Print a report|Imprimer un rapport)<\/span><\/a><\/li>$/);
@@ -142,7 +142,7 @@ test("cashier home: next to pay is one row per patient with the drawn service ch
  assert.ok(rows.indexOf("Patient B")<rows.indexOf("Patient A"),"emergencies first, as drawn");
  assert.match(rows,/Emergency/);assert.match(urgent,/1 emergency</);assert.match(urgent,/1 emergency patient waiting/);assert.match(urgent,/Treat first, pay after/);
  const fr=cashier({...base,unpaid:R({total:3,items:items.map(r=>({...r,emergency:r.patientRef==="p2"}))})},"fr");
- assert.match(fr,/Urgence/);assert.match(fr,/Soigner d’abord, payer ensuite/);
+ assert.match(fr,/Urgence/);assert.match(fr,/Soigner d’abord, payer après/);
 });
 test("cashier, billing officer and finance manager sidebars are the drawn ones, in the drawn order, English and French",()=>{
  const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8"));
@@ -175,7 +175,7 @@ test("cashier, billing officer and finance manager sidebars are the drawn ones, 
 test("billing pages carry the drawn page names and the line under them, in English and French",()=>{
  const b=path.join(root,"apps/web/components/billing-and-cashier");
  const {drawnHead}=load(path.join(b,"drawn-heads.ts"));
- assert.equal(drawnHead("S04","en").title,"Cashier desk");assert.equal(drawnHead("S04","fr").title,"Guichet de caisse");
+ assert.equal(drawnHead("S04","en").title,"Cashier desk");assert.equal(drawnHead("S04","fr").title,"Caisse");
  assert.equal(drawnHead("S06","en").title,"Receipts & refunds");assert.equal(drawnHead("verify","en").title,"Check a document");
  // Updated 2026-12-13 (exact pass): Price list and Billing setup are two drawn pages (the finance manager's menu has both).
  assert.equal(drawnHead("prices","en").title,"Price list");assert.equal(drawnHead("prices","fr").title,"Liste des prix");

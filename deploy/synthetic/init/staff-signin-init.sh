@@ -38,6 +38,18 @@ mkdir -p "$S/web"
 printf '%s' "$UNLOCK" > "$S/web/staff_signin_unlock_secret"
 chown 1000:1000 "$S/web/staff_signin_unlock_secret"
 chmod 400 "$S/web/staff_signin_unlock_secret"
+# clinical-core gets only the derived key that verifies a dose witness's proof (WitnessPinProof): with it, it can neither unlock a screen nor
+# sign another kind of proof. Without the key the witness confirms from their own sign-in. Recreate clinical-core after the first run.
+if [ -f "$S/clinical-core/service.env" ] && command -v openssl >/dev/null 2>&1; then
+  W="$S/clinical-core/witness_proof_key"
+  printf '%s' 'medicuria-medication-witness-v1' | openssl dgst -sha256 -hmac "$UNLOCK" -r | cut -d' ' -f1 > "$W"
+  chown 10001:10001 "$W"
+  chmod 400 "$W"
+  [ -z "$(tail -c1 "$S/clinical-core/service.env")" ] || echo >> "$S/clinical-core/service.env"
+  grep -q MEDICURIA_M09_WITNESS_PROOF_KEY_FILE "$S/clinical-core/service.env" || echo "export MEDICURIA_M09_WITNESS_PROOF_KEY_FILE='/run/medicuria/witness_proof_key'" >> "$S/clinical-core/service.env"
+else
+  echo "witness PIN key not written: the witness of a dose confirms from their own sign-in" >&2
+fi
 # Where the browser reaches the pages (the path of the public address); kept in step with it on every run.
 BASE_PATH=$(printf '%s' "$PUBLIC" | sed -E 's#^https://[^/]+##')
 sed -i '/MEDICURIA_SIGNIN_BASE_PATH/d' "$S/staff-signin/service.env"

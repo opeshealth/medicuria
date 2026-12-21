@@ -23,10 +23,10 @@ export type IncidentResult={ok:true;data:Record<string,unknown>;status:number}|{
 
 export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;fr:string}>=[
  {code:"MEDICATION_ERROR",en:"Medication error",fr:"Erreur de médicament"},
- {code:"PATIENT_FALL",en:"Patient fall",fr:"Chute du patient"},
+ {code:"PATIENT_FALL",en:"Patient fall",fr:"Chute d’un patient"},
  {code:"WRONG_PATIENT_OR_RECORD",en:"Wrong patient or record",fr:"Mauvais patient ou dossier"},
  {code:"NEEDLESTICK_INJURY",en:"Needlestick injury",fr:"Blessure par piqûre d’aiguille"},
- {code:"EQUIPMENT_FAILURE",en:"Equipment failure",fr:"Panne d’équipement"},
+ {code:"EQUIPMENT_FAILURE",en:"Equipment failure",fr:"Panne de matériel"},
  {code:"MISSED_OR_DELAYED_CARE",en:"Missed or delayed care",fr:"Soin manqué ou retardé"},
  {code:"VIOLENCE_OR_ABUSE",en:"Violence or abuse",fr:"Violence ou mauvais traitements"},
  {code:"NEAR_MISS",en:"Near miss",fr:"Presque-accident"},
@@ -35,8 +35,8 @@ export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;
  {code:"OTHER",en:"Other",fr:"Autre"},
 ];
 export const INCIDENT_SEVERITIES:ReadonlyArray<{code:IncidentSeverity;en:string;fr:string}>=[
- {code:"NO_HARM",en:"No harm",fr:"Aucun dommage"},
- {code:"MINOR",en:"Minor",fr:"Mineur"},
+ {code:"NO_HARM",en:"No harm",fr:"Sans dommage"},
+ {code:"MINOR",en:"Minor",fr:"Léger"},
  {code:"MODERATE",en:"Moderate",fr:"Modéré"},
  {code:"SEVERE",en:"Severe",fr:"Grave"},
  {code:"DEATH",en:"Death",fr:"Décès"},

@@ -402,12 +402,17 @@ public final class SignInServer {
   /** Proof lifetime of a PIN step-up (contract /internal/step-up); a protocol constant, the action follows within the same request. */
   static final long STEP_UP_SECONDS = 120;
   private static final Pattern REQUEST_HASH = Pattern.compile("^[0-9a-f]{64}$");
-  private static final java.util.Set<String> STEP_UP_PURPOSES = java.util.Set.of("EMERGENCY_ACCESS");
+  /** The second person who watches a controlled dose: named by the staff ID they type beside the nurse, not by the session. */
+  private static final String WITNESS = "MEDICATION_WITNESS";
+  private static final java.util.Set<String> STEP_UP_PURPOSES = java.util.Set.of("EMERGENCY_ACCESS", WITNESS);
+  /** Names of the derived signing keys. clinical-core holds only the witness key, so it can sign no other kind of proof. */
+  static final String STEP_UP_KEY = "medicuria-pin-step-up-v1", WITNESS_KEY = "medicuria-medication-witness-v1";
 
   /**
    * PIN step-up over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml /internal/step-up). Only the web server calls
    * it, with its unlock secret, for the user_ref of the session it has verified. Same failure counter and lockout as the screen lock;
    * audited in CredentialStore. On success returns a proof bound to the person, purpose and request hash, valid STEP_UP_SECONDS.
+   * MEDICATION_WITNESS names the person by a typed staff_id instead; an unknown one is refused exactly like a wrong PIN.
    */
   void stepUp(Exchange x) throws Exception {
     if (config.unlockSecret().isEmpty()) { notFound(x); return; }
@@ -417,6 +422,13 @@ public final class SignInServer {
     String pin = p.getOrDefault("pin", "");
     String purpose = p.getOrDefault("purpose", "");
     String hash = p.getOrDefault("request_hash", "");
+    boolean witness = WITNESS.equals(purpose), unknown = false;
+    if (witness) {
+      if (!ref.isEmpty() || p.getOrDefault("staff_id", "").isBlank()) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
+      var account = store.userRefOf(config.cell(), p.get("staff_id"));
+      unknown = account.isEmpty();
+      ref = account.orElseGet(UUID::randomUUID).toString();   // a reference nobody has: the same PIN work is done, then it is refused
+    }
     if (!USER_REF.matcher(ref).matches() || !STEP_UP_PURPOSES.contains(purpose) || !REQUEST_HASH.matcher(hash).matches()) {
       send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return;
     }
@@ -428,17 +440,19 @@ public final class SignInServer {
         long exp = now.getEpochSecond() + STEP_UP_SECONDS;
         byte[] n = new byte[16]; random.nextBytes(n);
         String payload = "v1|" + ref.toLowerCase() + "|" + purpose + "|" + hash + "|" + exp + "|" + Base64.getUrlEncoder().withoutPadding().encodeToString(n);
-        send(x, 200, "application/json", "{\"result\":\"ok\",\"proof\":\"" + stepUpProof(config.unlockSecret(), payload) + "\",\"expiresAt\":" + exp + "}");
+        send(x, 200, "application/json", "{\"result\":\"ok\",\"proof\":\"" + stepUpProof(config.unlockSecret(), witness ? WITNESS_KEY : STEP_UP_KEY, payload) + "\""
+            + (witness ? ",\"user_ref\":\"" + ref.toLowerCase() + "\"" : "") + ",\"expiresAt\":" + exp + "}");
       }
-      case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":true}");
+      case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":" + !unknown + "}");
       default -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}");
     }
   }
 
-  /** base64url(payload) "." base64url(HMAC-SHA256(HMAC-SHA256(secret,"medicuria-pin-step-up-v1"), payload)). */
-  static String stepUpProof(String secret, String payload) throws Exception {
+  static String stepUpProof(String secret, String payload) throws Exception { return stepUpProof(secret, STEP_UP_KEY, payload); }
+  /** base64url(payload) "." base64url(HMAC-SHA256(HMAC-SHA256(secret, label), payload)). */
+  static String stepUpProof(String secret, String label, String payload) throws Exception {
     var b64 = Base64.getUrlEncoder().withoutPadding();
-    byte[] key = hmac(secret.getBytes(StandardCharsets.UTF_8), "medicuria-pin-step-up-v1".getBytes(StandardCharsets.UTF_8));
+    byte[] key = hmac(secret.getBytes(StandardCharsets.UTF_8), label.getBytes(StandardCharsets.UTF_8));
     byte[] body = payload.getBytes(StandardCharsets.UTF_8);
     return b64.encodeToString(body) + "." + b64.encodeToString(hmac(key, body));
   }

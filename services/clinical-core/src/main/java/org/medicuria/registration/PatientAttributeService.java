@@ -32,15 +32,18 @@ public final class PatientAttributeService {
   return "btrim(regexp_replace(lower(regexp_replace(normalize("+expression+",NFKD),'[\\u0300-\\u036f]','','g')),'[^[:alnum:]]+',' ','g'))";
  }
  /**
-  * Setting m01.registration.defaultAttributeCodes: the codes offered to a new hospital, in the order of the drawn registration form.
-  * They are NEVER written by themselves. {@link #proposeDefaults} proposes them for an administrator and a different person approves
-  * each one, like any other code; the hospital can refuse or retire them and add its own.
+  * Setting m01.registration.defaultAttributeCodes: the standard list, in the order of the registration form. It is usable from installation
+  * (owner, 20 December 2026), so reception never waits for an administrator to register a passport. A hospital removes a standard code with two
+  * people: one proposes it on the governed codes screen and a different person rejects it (or retires an approved one). It stays usable until then.
+  * A code of the hospital's own still needs one person to propose it and another to approve it.
   */
  private record DefaultCode(String kind,String code,String labelEn,String labelFr){}
  private static final List<DefaultCode> INSTALL_DEFAULT_CODES=List.of(
   new DefaultCode("IDENTIFIER_SYSTEM","NATIONAL_ID","National ID card","Carte nationale d’identité"),
   new DefaultCode("IDENTIFIER_SYSTEM","PASSPORT","Passport","Passeport"),
   new DefaultCode("IDENTIFIER_SYSTEM","BIRTH_CERTIFICATE","Birth certificate","Acte de naissance"),
+  new DefaultCode("IDENTIFIER_SYSTEM","DRIVING_LICENCE","Driving licence","Permis de conduire"),
+  new DefaultCode("IDENTIFIER_SYSTEM","RESIDENCE_PERMIT","Residence permit","Titre de séjour"),
   new DefaultCode("IDENTIFIER_SYSTEM","INSURANCE_CARD","Insurance card","Carte d’assurance"),
   new DefaultCode("CONTACT_USE","PHONE","Phone","Téléphone"),
   new DefaultCode("CONTACT_USE","NEXT_OF_KIN_PHONE","Next of kin phone","Téléphone du proche"));
@@ -91,8 +94,28 @@ public final class PatientAttributeService {
  }
  private static boolean activeCode(Connection c,String kind,String code,boolean[] issuer)throws SQLException{
   try(PreparedStatement s=c.prepareStatement("SELECT issuer_required FROM patient_attribute_codes WHERE code_kind=? AND code=? AND status='ACTIVE' FOR SHARE")){
-   bind(s,kind,code);try(ResultSet r=s.executeQuery()){if(!r.next())return false;issuer[0]=r.getBoolean(1);return true;}
+   bind(s,kind,code);try(ResultSet r=s.executeQuery()){if(r.next()){issuer[0]=r.getBoolean(1);return true;}}
   }
+  issuer[0]=false;
+  return standard(kind,code)!=null&&!refusedCodes(c).contains(kind+"|"+code);
+ }
+ /** The standard code of this kind, or null when it is the hospital's own. */
+ private static DefaultCode standard(String kind,String code){
+  for(DefaultCode d:INSTALL_DEFAULT_CODES)if(d.kind().equals(kind)&&d.code().equals(code))return d;
+  return null;
+ }
+ /** The codes this hospital rejected or retired, as kind|code: a standard code among them is no longer usable unless it is approved again. */
+ private static Set<String> refusedCodes(Connection c)throws SQLException{
+  Set<String> out=new HashSet<>();
+  try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT code_kind,code FROM patient_attribute_codes WHERE status IN ('REJECTED','RETIRED')")){
+   s.setQueryTimeout(5);try(ResultSet r=s.executeQuery()){while(r.next())out.add(r.getString(1)+"|"+r.getString(2));}
+  }
+  return out;
+ }
+ /** The hospital's own label, else the standard one (a standard code in use since installation has no row of its own). */
+ private static String label(String stored,String kind,String code,boolean french){
+  if(stored!=null||kind==null||code==null)return stored;
+  DefaultCode d=standard(kind,code);return d==null?null:french?d.labelFr():d.labelEn();
  }
  private record Prior(UUID patient,UUID attribute,String kind,byte[] fingerprint){}
  private static Prior prior(Connection c,UUID command)throws SQLException{
@@ -186,7 +209,7 @@ public final class PatientAttributeService {
      UUID id=r.getObject(1,UUID.class);String keyId=r.getString(3);
      Map<String,Object> f=PatientRegistryHttpHandler.parse(LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(4)),keys.envelope().resolve(keyId)));
      Map<String,Object> m=new LinkedHashMap<>();
-     m.put("attributeId",id.toString());m.put("type",r.getString(2));m.put("typeLabelEn",r.getString(7));m.put("typeLabelFr",r.getString(8));
+     m.put("attributeId",id.toString());m.put("type",r.getString(2));m.put("typeLabelEn",label(r.getString(7),"IDENTIFIER_SYSTEM",r.getString(2),false));m.put("typeLabelFr",label(r.getString(8),"IDENTIFIER_SYSTEM",r.getString(2),true));
      m.put("reference",f.get("value"));m.put("issuer",f.get("issuer"));
      m.put("stewardId",r.getObject(5,UUID.class).toString());m.put("recordedAt",r.getTimestamp(6).toInstant().toString());
      out.add(m);
@@ -239,7 +262,8 @@ public final class PatientAttributeService {
      UUID id=r.getObject(1,UUID.class);String keyId=r.getString(4);
      byte[] clear=LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(5)),keys.envelope().resolve(keyId));
      Map<String,Object> m=new LinkedHashMap<>();m.put("attributeId",id.toString());m.put("kind",r.getString(2));m.put("code",r.getString(3));
-     m.put("labelEn",r.getString(7));m.put("labelFr",r.getString(8));m.put("fields",PatientRegistryHttpHandler.parse(clear));m.put("createdAt",r.getTimestamp(6).toInstant().toString());out.add(m);
+     String codeKind="IDENTIFIER".equals(r.getString(2))?"IDENTIFIER_SYSTEM":"CONTACT".equals(r.getString(2))?"CONTACT_USE":null;
+     m.put("labelEn",label(r.getString(7),codeKind,r.getString(3),false));m.put("labelFr",label(r.getString(8),codeKind,r.getString(3),true));m.put("fields",PatientRegistryHttpHandler.parse(clear));m.put("createdAt",r.getTimestamp(6).toInstant().toString());out.add(m);
     }}
    }
    event(c,a,null,patient,null,"READ",null,null,now);
@@ -254,6 +278,15 @@ public final class PatientAttributeService {
    try(PreparedStatement s=c.prepareStatement("SELECT code_id,code_kind,code,label_en,label_fr,issuer_required,status FROM patient_attribute_codes WHERE status IN ('PROPOSED','ACTIVE') ORDER BY code_kind,array_position(?,code) NULLS LAST,code LIMIT 500")){
     // The usual documents first, as the registration form lists them, then the hospital's own codes.
     s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("text",INSTALL_DEFAULT_CODES.stream().map(DefaultCode::code).toArray()));try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("codeId",r.getString(1));m.put("codeKind",r.getString(2));m.put("code",r.getString(3));m.put("labelEn",r.getString(4));m.put("labelFr",r.getString(5));m.put("issuerRequired",r.getBoolean(6));m.put("status",r.getString(7));out.add(m);}}
+   }
+   // The standard codes without an approved row of their own. "installed" tells the screen there is no row to retire.
+   Set<String> refused=refusedCodes(c);int at=0;
+   for(DefaultCode d:INSTALL_DEFAULT_CODES){
+    if(refused.contains(d.kind()+"|"+d.code())||out.stream().anyMatch(m->"ACTIVE".equals(m.get("status"))&&d.kind().equals(m.get("codeKind"))&&d.code().equals(m.get("code"))))continue;
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("codeId",UUID.nameUUIDFromBytes(("m01-standard|"+d.kind()+"|"+d.code()).getBytes(StandardCharsets.UTF_8)).toString());m.put("codeKind",d.kind());m.put("code",d.code());
+    m.put("labelEn",d.labelEn());m.put("labelFr",d.labelFr());m.put("issuerRequired",false);m.put("status","ACTIVE");m.put("installed",true);
+    out.add(at++,m);
    }
    return out;
   });

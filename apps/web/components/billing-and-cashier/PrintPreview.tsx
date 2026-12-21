@@ -19,6 +19,8 @@ export type PrintedDoc={
  duplicate?:boolean;
  official?:boolean;
  locale?:string;
+ /** The paper the hospital prints this document on (A4, A4 landscape, A5 or 80mm). */
+ paper?:string;
 };
 /** Preview widths as drawn: the browser print dialog still chooses the printer paper; the stored copy flows to it. */
 const PAPERS=["A4","A5","80mm"] as const;

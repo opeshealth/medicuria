@@ -387,8 +387,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  // The words searched for (?q=) go along to the drawn page, so it opens filtered.
  useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(window.location.search).get("q");
   router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"q="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
- // The reception drawing (4-reception.html): its logo, avatar icon, typed search, bell and navy phone bar are this role's only.
+ // The reception drawing (4-reception.html): its typed search and bell are this role's only.
  const reception=drawn?.role==="reception";
+ // The reception and nurse drawings (3-nurse.html) share the drawn logo, the avatar icon, "Online (Local)" and the navy phone bar at the top.
+ const drawnShell=reception||drawn?.role==="nurse";
  // Start page preference: the first time a browser tab lands on a role home, a "queue" choice opens the patient queue instead. Once per tab, so Home still works afterwards.
  useEffect(()=>{if(!state.signedIn||!homeArea(pathname))return;
   try{if(window.sessionStorage.getItem("medicuria.startPage.done"))return;window.sessionStorage.setItem("medicuria.startPage.done","1");
@@ -396,7 +398,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  },[state.signedIn,pathname,router]);
  // Hospital settings that hide drawn items (DrawnItem.setting), read once per settings address for this sign-in's drawn menu.
  const [menuSettings,setMenuSettings]=useState<Record<string,string>>({});
- const settingReads=drawn?[...new Set([...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].flatMap(item=>item.setting?[item.setting.read]:[]))].sort().join("\n"):"";
+ const settingReads=drawn?[...new Set([...(drawnShell?["/api/registry/proxy/reception-settings"]:[]),...[...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].flatMap(item=>item.setting?[item.setting.read]:[])])].sort().join("\n"):"";
  useEffect(()=>{
   if(!settingReads)return;
   let live=true;
@@ -407,9 +409,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   }).catch(()=>{/* unreadable: the registered default (shown) applies */});
   return()=>{live=false;};
  },[settingReads]);
- // The reception drawing says "Online (Local)". It is said only where the hospital's own setting says the server runs on its premises
+ // The reception and nurse drawings say "Online (Local)". It is said only where the hospital's own setting says the server runs on its premises
  // (m01.facility.installationType); a hosted server, or a setting that could not be read, stays plain "Online".
- const onPremises=reception&&menuSettings["m01.facility.installationType"]==="ON_PREMISES";
+ const onPremises=drawnShell&&menuSettings["m01.facility.installationType"]==="ON_PREMISES";
  const connectionWord=!online?t.offline:onPremises?t.onlineLocal:t.online;
  const hiddenBySetting=(item:DrawnItem)=>!!item.setting&&menuSettings[item.setting.key]===item.setting.hideWhen;
  let drawnCurrent=false;
@@ -663,7 +665,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   <header ref={headerRef} data-shell-header className={styles.top}>
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
    {/* Drawings: the MEDICURIA wordmark, a divider, then the hospital seal with the hospital over the department (hospital profile and staff record). */}
-   {(!drawnBar||drawnBar.topBrand)&&<Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label={drawn?.brand?"Medicuria "+drawn.brand[lang]:"Medicuria"} data-drawn-brand={drawn?.brand?"":undefined}>{drawn?.brand&&<span className={styles.brandMark} aria-hidden="true">{createElement(DRAWN_ICONS[drawn.brand.icon]??Microscope,{size:34})}</span>}{reception?/* eslint-disable-line @next/next/no-img-element -- a data image, nothing to optimise */<img className={styles.drawnLogo} src={DRAWN_LOGO} alt="" width={204} height={45}/>
+   {(!drawnBar||drawnBar.topBrand)&&<Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label={drawn?.brand?"Medicuria "+drawn.brand[lang]:"Medicuria"} data-drawn-brand={drawn?.brand?"":undefined}>{drawn?.brand&&<span className={styles.brandMark} aria-hidden="true">{createElement(DRAWN_ICONS[drawn.brand.icon]??Microscope,{size:34})}</span>}{drawnShell?/* eslint-disable-line @next/next/no-img-element -- a data image, nothing to optimise */<img className={styles.drawnLogo} src={DRAWN_LOGO} alt="" width={204} height={45}/>
     :<span className={styles.wordmark} aria-hidden="true">MEDICURIA{drawn?.brand&&<> <span className={styles.wordmarkSuffix}>{drawn.brand[lang]}</span></>}</span>}</Link>}
    {state.signedIn&&!drawnBar&&<span className={styles.barRule} aria-hidden="true" data-bar-rule/>}
    {state.signedIn&&!drawnBar&&<p className={styles.place} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={48} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={37} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
@@ -691,7 +693,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     {state.signedIn&&drawnBar?.hospitalPicker&&hospital&&<button type="button" className={styles.hospitalPick} aria-disabled="true" aria-label={t.hospitalWord+": "+hospital+". "+t.oneHospital} title={t.oneHospital} data-shell-hospital onClick={event=>event.preventDefault()}><Hospital size={28} aria-hidden="true"/><span>{hospital}</span><ChevronDown size={16} aria-hidden="true"/></button>}
     {state.signedIn
      ?<details ref={profileRef} className={styles.profile} data-shell-profile open={profileOpen} onToggle={event=>setProfileOpen(event.currentTarget.open)}>
-       <summary><span className={styles.avatar} aria-hidden="true" data-drawn-avatar={drawnBar?"":undefined} data-initials={!drawnBar&&!reception&&initials?"":undefined}>{drawnBar||reception?<User size={reception?27:28}/>:initials||AVATAR}</span><span className="visually-hidden">{t.account}: </span><span className={styles.profileText}><span className={styles.profileName}>{personName}</span>{titleLine&&<span className={styles.profileTitle} data-shell-job-title>{titleLine}</span>}</span><ChevronDown size={21} aria-hidden="true"/></summary>
+       <summary><span className={styles.avatar} aria-hidden="true" data-drawn-avatar={drawnBar?"":undefined} data-initials={!drawnBar&&!drawnShell&&initials?"":undefined}>{drawnBar||drawnShell?<User size={drawnShell?27:28}/>:initials||AVATAR}</span><span className="visually-hidden">{t.account}: </span><span className={styles.profileText}><span className={styles.profileName}>{personName}</span>{titleLine&&<span className={styles.profileTitle} data-shell-job-title>{titleLine}</span>}</span><ChevronDown size={21} aria-hidden="true"/></summary>
        <div className={styles.profileMenu}>
         <p className={styles.profileWho}><span>{t.user} <strong>{personName}</strong></span>{titleLine?<span>{titleLine}</span>:null}{hospital?<span>{hospital}</span>:null}</p>
         <ul>
@@ -753,8 +755,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      {shell==="workforce"&&helpHref&&(!drawn||drawn.help)&&<div className={styles.sideFoot} data-drawn-foot={drawn?true:undefined} style={gapStyle("--item-gap",drawn?.helpGap)}><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)} title={t.help} aria-current={activeScreenId==="G-S11"?"page":undefined} data-shell-help><CircleHelp size={20} aria-hidden="true"/><span>{t.help}</span></Link></div>}
      {drawn&&drawnAfter.length>0&&<div data-menu-section="after" data-drawn-after><ul>{drawnAfter.map(item=><li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul></div>}
     </nav>}
-    {/* Reception on a phone: the drawn navy bar holds only Menu, the logo and the bell, so everything else of the top bar is here, in the opened menu. */}
-    {state.signedIn&&reception&&<div className={styles.phoneTools} data-phone-tools>
+    {/* Reception and the nurse on a phone: the drawn navy bar holds only Menu, the logo and the bell, so everything else of the top bar is here, in the opened menu. */}
+    {state.signedIn&&drawnShell&&<div className={styles.phoneTools} data-phone-tools>
      <p className={styles.phoneWho}><User size={20} aria-hidden="true"/><span><strong>{personName}</strong>{titleLine&&<small>{titleLine}</small>}</span></p>
      <button type="button" onClick={()=>{setOpen(false);setSearchOpen(true);}} aria-haspopup="dialog"><Search size={20} aria-hidden="true"/>{searchHint}</button>
      <Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/><span>{t.myProfile}</span></Link>
@@ -770,8 +772,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     </div>}
    </aside>
    {/* The drawings' phone menu bar (#mbar, 900px and under): My work, the menu's first page, and Menu, which opens the sidebar.
-       Reception's drawing has its phone bar at the top instead (app-shell.module.css, data-drawn-role="reception"). */}
-   {state.signedIn&&drawn&&!reception&&<nav className={styles.mbar} aria-label={lang==="fr"?"Menu du téléphone":"Phone menu"} data-shell-mbar>
+       Reception's and the nurse's drawings have their phone bar at the top instead (app-shell.module.css, data-drawn-role). */}
+   {state.signedIn&&drawn&&!drawnShell&&<nav className={styles.mbar} aria-label={lang==="fr"?"Menu du téléphone":"Phone menu"} data-shell-mbar>
     <Link href={home} onClick={event=>navigateIntent(event,home)} aria-current={(onHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnCurrent?"page":undefined}><HomeIcon size={21} aria-hidden="true"/><span>{homeLabel}</span></Link>
     {(()=>{const second=drawnSections.flatMap(section=>section.items)[0];return second?<Link href={second.href} onClick={event=>navigateIntent(event,second.href)} aria-current={second.active?"page":undefined}><second.icon size={21} aria-hidden="true"/><span>{second.label}</span></Link>:null;})()}
     <button ref={barMenuButton} type="button" aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={21} aria-hidden="true"/>:<Menu size={21} aria-hidden="true"/>}<span>{open?t.closeMenu:t.menu}</span></button>

@@ -57,7 +57,7 @@ export const TASK_PANEL_TEXT={
   remindFailed:"The reminder could not be sent. Try again.",refused:"Not saved: ",loadFailed:"The task could not be read again. What is shown is from the list.",
   created:"{n} created the task",assignedEv:"{n} gave it to {m}",accepted:"{n} accepted it",performed:"{n} did it",notDone:"{n} recorded it was not done",
   cancelledEv:"{n} cancelled it",verified:"{n} checked it",escalated:"It was escalated",skippedEv:"{n} skipped this round",someone:"Someone",close:"Close"},
- fr:{title:"Tâche",routine:"Routine",open:"Ouverte",done:"Terminée",repeating:"Répétée",late:"Manquée · {t} de retard",openRecord:"Ouvrir le dossier du patient",
+ fr:{title:"Tâche",routine:"Normal",open:"Ouverte",done:"Terminée",repeating:"Répétée",late:"Manquée · {t} de retard",openRecord:"Ouvrir le dossier du patient",
   item:"Élément",detail:"Détail",from:"De",to:"À",due:"À faire",nextDue:"Prochaine échéance",instructions:"Consignes",noInstructions:"Aucune consigne écrite",me:"Moi",
   repeatLine:"Répétée {often} · passage {i} sur {n}",daily:"chaque jour",weekly:"chaque semaine",repeatStopped:"Répétition arrêtée",
   lateLine:"Elle a {t} de retard. Faites-la maintenant, donnez la raison, ou signalez-la.",reportIncident:"Signaler comme incident",

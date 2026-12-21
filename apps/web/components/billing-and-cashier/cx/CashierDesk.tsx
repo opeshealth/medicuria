@@ -6,24 +6,43 @@
  * Discount, Credit or exemption and Check a payment. Every amount is the service's; every command is the service's own route.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Siren,Users} from "lucide-react";
+import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,Siren,Users} from "lucide-react";
 import {announceQueueChanged,onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call,newKey} from "../../../lib/billing-and-cashier/client";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {bff} from "../../../lib/clinical-bff";
+import {classifyQuery} from "../../../lib/registry/patient-search";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CAT_ICON,CATS,catOf,isToday,listOf,numv,str,useFmt,useGet,usePaged,useTenders} from "./data";
-import type {Row} from "./data";
+import {CAT_ICON,CATS,catOf,isToday,listOf,numv,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import type {Cat,Row} from "./data";
 import {useW} from "./words";
+
+/** What a bill is for, by drawn category: the read's own categories ([{category,amountMinor}]) when it gives them, otherwise its single category. */
+function catsOf(r:Row):[Cat,number][]{
+ const list=listOf(r.categories);
+ if(!list.length)return [[catOf(r.orderCategory),numv(r.patientDueMinor)]];
+ const by=new Map<Cat,number>();for(const c of list){const k=catOf(c.category);by.set(k,(by.get(k)??0)+numv(c.amountMinor));}
+ return [...by];
+}
+/** The same categories for what is still owed: a bill paid in part counts only its rest. */
+const owedByCat=(r:Row):[Cat,number][]=>{const parts=shareByCategory(r.categories,numv(r.patientDueMinor));return parts.length?parts:catsOf(r);};
+/** The kind of visit in the drawn words; "" when the read does not give one (never guessed). */
+const VISIT:Record<string,string>={INPATIENT:"Inpatient",OUTPATIENT:"Outpatient",EMERGENCY:"Emergency"};
+const visitOf=(r:Row)=>VISIT[str(r.visitKind).toUpperCase()]??"";
 
 export function CashierDesk(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits}=useBilling();const toast=useToast();
  const [sel,setSel]=useState<string|null>(flow.carry.invoiceId??null);const [open,setOpen]=useState<string|null>(flow.carry.invoiceId?"pay":null);
  const [tick,setTick]=useState(0);
+ // "Take payment" on My work names the bill in the address (?invoice=): it opens here with the form, once, and leaves the address clean.
+ useEffect(()=>{const u=new URL(window.location.href),id=u.searchParams.get("invoice");if(!id)return;
+  u.searchParams.delete("invoice");window.history.replaceState(window.history.state,"",u);
+  if(UUID_RE.test(id)){setSel(id);setOpen("pay");}},[]);
  const unpaid=usePaged("worklists/unpaid",{},[tick]);
  const shifts=useGet<Row[]>("shifts",{status:"OPEN"},[tick]);
  const pays=useGet<Row[]>("payments",{status:"CONFIRMED"},[tick]);
@@ -42,7 +61,7 @@ export function CashierDesk(){
  const cols:Col<Row>[]=[
   {t:w("Patient"),f:r=><Who n={nameOf(r)} sub={str(r.mrn)||str(r.invoiceNumber)}/>,sort:r=>nameOf(r)},
   {t:w("From"),f:r=><>{str(r.sourceLabel)||str(r.orderSummary)||"—"}<small>{f.time(r.createdAt??r.issuedAt)}</small>{emg(r)&&<Badge s="Emergency"/>}</>,sort:r=>str(r.sourceLabel)||str(r.orderSummary)},
-  {t:w("Bill by category"),f:r=>{const k=catOf(r.orderCategory);return <span className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(r.patientDueMinor,r.currency)}</b></span>;}},
+  {t:w("Bill by category"),f:r=><>{catsOf(r).map(([k,v])=><span key={k} className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(v,r.currency)}</b></span>)}</>},
   {t:w("Balance"),num:true,f:r=><b>{f.money(r.patientDueMinor,r.currency)}</b>,sort:r=>numv(r.patientDueMinor)}];
  const chips=[...CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)})),{key:"Emergency",label:w("Emergency")}];
  const selected=rows.find(r=>str(r.invoiceId)===sel);
@@ -56,7 +75,7 @@ export function CashierDesk(){
    {t:w("Shift"),v:myShift?w("Open since")+" "+f.time(myShift.openedAt):w("Closed"),icon:<Clock/>,tone:myShift?"ok":"urg"}]}/>
   {unpaid.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   <List label={w("Cashier desk")} rows={rows} total={unpaid.total} cols={cols} rowKey={r=>str(r.invoiceId)} rowUrgent={emg} search={r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)}
-   chips={chips} chipOf={r=>[catOf(r.orderCategory),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
+   chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);if(k)flow.ackQueueAlerts(k);}} empty={w("Nobody is waiting to pay")}
    panel={r=><DeskPanel key={str(r.invoiceId)} r={r} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
     done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId});}}/>}/>
@@ -70,13 +89,30 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits}:{r:Row;name:string;sh
  const {lang}=useBilling();
  /** The coded discount reasons (M19 setting discount_reasons), with the drawn four shipped. */
  const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
- const reasons=((cfg.data?.settings??[]).find(x=>x.key==="discount_reasons")?.value as {code:string;en:string;fr:string}[]|undefined)??[];
+ const setting=(key:string)=>(cfg.data?.settings??[]).find(x=>x.key===key)?.value;
+ const reasons=(setting("discount_reasons") as {code:string;en:string;fr:string}[]|undefined)??[];
  const w=useW();const f=useFmt();const tenders=useTenders();const flow=useBillingFlow();
  const [credKind,setCredKind]=useState("CREDIT");
  const inv=useGet<Row>("invoices/"+str(r.invoiceId));
  const d=inv.data??{};const accountId=str(d.accountId??r.accountId);
  const cur=str(r.currency);const due=numv(r.patientDueMinor);const dec=decimalsFor(digits,cur);
- const lines=listOf(d.lines);const k=catOf(r.orderCategory);
+ // Coverage form: as drawn it asks neither a limit nor an end date (setting coverage_ask_limit_and_end_date = 0); the balance and the days of the
+ // setting coverage_default_days, never more than the hospital's clearance policy allows, are sent. Without that number both are asked.
+ const policies=useGet<Row[]>("config/clearance-policies");
+ const maxDays=numv(listOf(policies.data).find(x=>str(x.status)==="ACTIVE")?.max_coverage_days);
+ const setDays=numv(setting("coverage_default_days"));const coverDays=maxDays>0?Math.min(setDays,maxDays):setDays;
+ const askCover=numv(setting("coverage_ask_limit_and_end_date"))===1||coverDays<1;
+ // What is already asked for on this account or bill, and the deposits held: the drawn lines under the bill.
+ const folio=useGet<{metrics?:Row}>(accountId?"folios/"+accountId:null);
+ const held=numv(folio.data?.metrics?.depositsHeldMinor);
+ const discReq=useGet<Row[]>("worklists/discount-requests");const covReq=useGet<Row[]>("worklists/coverage-requests",{status:"REQUESTED"});const refReq=useGet<Row[]>("refunds",{status:"REQUESTED"});
+ const lines=listOf(d.lines);const groups=catsOf(r);
+ const discAsked=listOf(discReq.data).filter(x=>!!accountId&&str(x.accountId)===accountId).reduce((s,x)=>s+numv(x.discountRequestedMinor),0);
+ const waiting=[...(discAsked>0?[w("Discount of")+" "+f.money(discAsked,cur)+" "+w("waiting for a supervisor.")]:[]),
+  ...listOf(covReq.data).filter(x=>!!accountId&&str(x.accountId)===accountId).map(x=>str(x.kind)==="CREDIT"?w("Credit of")+" "+f.money(x.limitMinor,cur)+" "+w("waiting for a supervisor."):w("Exemption waiting for a supervisor.")),
+  ...listOf(refReq.data).filter(x=>str(x.invoiceId)===str(r.invoiceId)).map(x=>w("Refund of")+" "+f.money(x.amountMinor,cur)+" "+w("waiting for a supervisor."))];
+ // The lines are shown before discount and tax, so that every line of the panel adds up to the balance.
+ const lineSum=(key:string)=>lines.reduce((s,l)=>s+numv(l[key]),0);const discount=lineSum("discountMinor"),tax=lineSum("taxMinor");
  const bk=useRef(newKey());
  const [how,setHow]=useState("");
  const tt=tenders.active.find(x=>str(x.code)===how);const isCash=str(tt?.kind)==="CASH";
@@ -121,38 +157,44 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits}:{r:Row;name:string;sh
     if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
  const disc:Act={id:"disc",label:w("Discount"),icon:<Percent aria-hidden="true"/>,
   disabled:!accountId?w("This bill is not linked to a patient account yet, so a discount cannot be asked for on it."):flow.can("m19:capture")?undefined:w("Your job does not capture charges."),
-  form:{title:w("Ask for a discount on the whole bill"),ok:w("Send for approval"),icon:<Percent aria-hidden="true"/>,
-   info:w("The discount is spread over the charges not yet posted, in proportion to their value. A second person decides."),
+  form:{title:w("Ask for a discount"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
    fields:[{k:"amt",label:w("Discount amount"),type:"money"},{k:"rc",label:w("Reason"),type:"select",options:reasons.map(r=>({v:r.code,l:lang==="fr"?r.fr:r.en}))},{k:"why",label:w("What supports it"),type:"area"}],
    run:async v=>{const x=minor(v.amt);if(x===null||x<=0)return w("Fill in:")+" "+w("Discount amount");
     const res=await call("POST",`accounts/${accountId}/discount-requests`,{body:{discountMinor:x,basisRef:v.why.trim(),...(v.rc?{reasonCode:v.rc}:{})}});
-    if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
+    if(!res.ok)return refusal(w,res.code);discReq.reload();done(w("Saved"));return "";}}};
  const cred:Act={id:"cred",label:w("Credit or exemption"),icon:<HeartHandshake aria-hidden="true"/>,
   disabled:!accountId?w("This bill is not linked to a patient account yet, so credit or exemption cannot be asked for on it."):flow.can("m19:coverage_request")?undefined:w("Your job does not ask for credit or exemption."),
-  form:{title:w("Credit or exemption"),ok:w("Send for approval"),icon:<HeartHandshake aria-hidden="true"/>,
-   info:w("The person who asked can never decide."),
+  form:{title:w("Credit or exemption"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
+   info:w("A supervisor decides. You cannot approve your own request."),
    onChange:(key,v)=>{if(key==="t")setCredKind(v);},
-   fields:[{k:"t",label:w("Type"),type:"select",options:[{v:"CREDIT",l:w("Credit")},{v:"EXEMPTION",l:w("Exemption")}],def:"CREDIT"},
-    ...(credKind==="CREDIT"?[{k:"lim",label:w("Limit"),type:"money" as const}]:[]),
-    {k:"basis",label:w("Basis"),type:"area" as const},{k:"to",label:w("Valid until"),type:"date" as const}],
+   fields:[{k:"t",label:w("Kind"),type:"select",options:[{v:"CREDIT",l:w("Credit (pay later)")},{v:"EXEMPTION",l:w("Exemption (not to pay)")}],def:"CREDIT"},
+    ...(askCover&&credKind==="CREDIT"?[{k:"lim",label:w("Limit"),type:"money" as const}]:[]),
+    {k:"basis",label:w("Reason and what supports it"),type:"area" as const},...(askCover?[{k:"to",label:w("Valid until"),type:"date" as const}]:[])],
    run:async v=>{let lim:number|undefined;
-    if(v.t==="CREDIT"){const m=minor(v.lim);if(m===null||m<=0)return w("Fill in:")+" "+w("Limit");lim=m;}
-    if(!v.to)return w("Fill in:")+" "+w("Valid until");
-    const res=await call("POST",`accounts/${accountId}/coverages`,{body:{kind:v.t,limitMinor:lim,basisRef:v.basis.trim(),validUntil:new Date(v.to+"T23:59:59").toISOString()}});
-    if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
+    if(v.t==="CREDIT"){const m=askCover?minor(v.lim??""):due;if(m===null||m<=0)return w("Fill in:")+" "+w("Limit");lim=m;}
+    if(askCover&&!v.to)return w("Fill in:")+" "+w("Valid until");
+    // One hour less than the whole days, so a small clock difference never passes the policy's longest period.
+    const until=askCover?new Date(v.to+"T23:59:59"):new Date(Date.now()+coverDays*86400000-3600000);
+    const res=await call("POST",`accounts/${accountId}/coverages`,{body:{kind:v.t,limitMinor:lim,basisRef:v.basis.trim(),validUntil:until.toISOString()}});
+    if(!res.ok)return refusal(w,res.code);covReq.reload();done(w("Saved"));return "";}}};
  const verify:Act={id:"verify",label:w("Check a payment"),icon:<Search aria-hidden="true"/>,form:{title:w("Check a mobile money payment"),ok:w("Look up"),icon:<Search aria-hidden="true"/>,
   info:w("Looks in the receipts already recorded, so one transaction is never used twice."),fields:[{k:"ref",label:w("Transaction number"),type:"text"}],
   run:async v=>{const res=await call<Row[]>("GET","payments",{query:{status:"CONFIRMED"}});if(!res.ok)return refusal(w,res.code);
    const hit=listOf(res.data).find(p=>str(p.externalRef).trim().toUpperCase()===v.ref.trim().toUpperCase());
    done(hit?w("Already used on")+" "+(str(hit.receiptNumber)||str(hit.paymentId)):w("Not used on any receipt"));return "keep";}}};
  return <>
-  <Who n={name} sub={[str(r.mrn)||str(r.invoiceNumber),w(str(r.visitKind)||"")].filter(Boolean).join(" · ")}/>
+  <Who n={name} sub={[str(r.mrn)||str(r.invoiceNumber),visitOf(r)?w(visitOf(r)):""].filter(Boolean).join(" · ")}/>
   {r.emergency===true&&<Note tone="urg" icon={<Siren aria-hidden="true"/>}>{w("Emergency: care does not wait for payment.")}</Note>}
   <Amount label={w("Balance to pay")}>{f.money(due,cur)}</Amount>
-  <div className="cx-group"><span>{CAT_ICON[k]} {w(k)}</span><b>{f.money(d.totalMinor??due,cur)}</b></div>
-  {lines.map(l=><div key={str(l.lineNo)} className="cx-line"><span>{str(l.description)}{numv(l.quantity)>1?" × "+numv(l.quantity):""}</span><b>{f.money(l.netMinor,cur)}</b></div>)}
+  {groups.map(([k,v])=><div key={k} className="cx-group"><span>{CAT_ICON[k]} {w(k)}</span><b>{f.money(groups.length>1?v:lines.length?lineSum("netMinor")+discount:d.totalMinor??due,cur)}</b></div>)}
+  {lines.map(l=><div key={str(l.lineNo)} className="cx-line"><span>{str(l.description)}{numv(l.quantity)>1?" × "+numv(l.quantity):""}</span><b>{f.money(numv(l.netMinor)+numv(l.discountMinor),cur)}</b></div>)}
+  {tax>0&&<div className="cx-line"><span>{w("Tax")}</span><b>{f.money(tax,cur)}</b></div>}
   {numv(d.payerAllocatedMinor)>0&&<div className="cx-line"><span>{w("Insurance pays")}</span><b>− {f.money(d.payerAllocatedMinor,cur)}</b></div>}
+  {discount>0&&<div className="cx-line"><span>{w("Approved discount")}</span><b>− {f.money(discount,cur)}</b></div>}
+  {/* Shown without the drawn minus: a deposit is not taken off this balance until it is applied to a bill. */}
+  {held>0&&<div className="cx-line"><span>{w("Deposits held")}</span><b>{f.money(held,cur)}</b></div>}
   {numv(d.totalMinor)>due&&<div className="cx-line"><span>{w("Already paid")}</span><b>− {f.money(numv(d.totalMinor)-numv(d.payerAllocatedMinor)-due,cur)}</b></div>}
+  {waiting.map((x,i)=><Note key={i} tone="warn" icon={<Clock aria-hidden="true"/>}>{x}</Note>)}
   {!shift&&<Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("Your shift is closed.")}</Note>}
   <Actions items={[pay,deposit,disc,cred,verify]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>
  </>;
@@ -170,34 +212,49 @@ const DIRECT_CATS:[string,string][]=[["CONSULTATION","Consultation"],["LAB_TEST"
 
 /** The drawn parts under the desk list (EXTRA and INSIGHT["Cashier desk"]): new-since note, Discharge clearance, Other payment, then the two charts. */
 function DeskExtras({rows,allRead,shiftOpen,done}:{rows:Row[];allRead:boolean;shiftOpen:boolean;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits}=useBilling();const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");const tenders=useTenders();const curs=listOf(useGet<Row[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits,currencyName}=useBilling();const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");const tenders=useTenders();const curs=listOf(useGet<Row[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
  const chargeCodes=listOf(useGet<Row[]>("config/charge-codes").data).filter(x=>str(x.status)==="ACTIVE");
  const tariffs=listOf(useGet<Row[]>("config/tariff-prices").data).filter(x=>str(x.status)==="ACTIVE");
  const [manPreset,setManPreset]=useState("");const [manDesc,setManDesc]=useState("");const [manAmt,setManAmt]=useState("");const [manCur,setManCur]=useState("");
- const debt=useGet<{items?:Row[]}>("worklists/patient-debt",{kind:"UNCLEARED",limit:200});
- const beds=listOf(debt.data).filter(a=>a.isAdmitted===true);
+ // Direct payment: the patient is found by name, phone number or the short record number, in the registry search the shell uses. An answer to
+ // earlier words is dropped; "run" also names the list field, so an earlier choice is never sent for a newer search.
+ const [find,setFind]=useState<{state:"idle"|"busy"|"done"|"failed";ids:string[];run:number}>({state:"idle",ids:[],run:0});
+ const typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
+ useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
+ const findPatient=(raw:string)=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);const run=++p.run;
+  const words=raw.trim(),q=classifyQuery(words);
+  const body=/^[0-9a-f]{8}$/i.test(words)?{recordPrefix:words.toLowerCase()}:q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName}:null;
+  setFind({state:body?"busy":"idle",ids:[],run});if(!body)return;
+  p.timer=setTimeout(()=>void bff<{items?:{patientId?:string;identityStatus?:string}[]}>("registry","POST","search",{body}).then(r=>{if(run!==p.run)return;
+   setFind(r.ok?{state:"done",run,ids:(r.data.items??[]).filter(x=>x.identityStatus!=="MERGED").map(x=>str(x.patientId)).filter(Boolean)}:{state:"failed",ids:[],run});}),300);};
+ const foundNames=usePatientNames(find.ids);const pick="pid"+find.run;
+ // Every patient in a bed now, as drawn: a settled one shows Paid.
+ const debt=useGet<{items?:Row[]}>("worklists/patient-debt",{kind:"INPATIENTS",limit:200});
+ const beds=listOf(debt.data);
  const names=usePatientNames(beds.filter(a=>!a.patientName).map(a=>str(a.patientRef)));
  const settle=async(a:Row)=>{setBusy(str(a.accountId));const r=await call<{invoice?:Row}>("POST","folios/"+str(a.accountId)+"/interim-bill",{body:{}});setBusy("");
   if(!r.ok){done(refusal(w,r.code));return;}const inv=str(r.data.invoice?.invoiceId);done(w("Saved"));if(inv)flow.go("S04",{invoiceId:inv});};
  const direct:Act={id:"direct",label:w("Direct payment"),icon:<Banknote aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
   form:{title:w("Direct payment (no invoice)"),ok:w("Record payment"),info:w("Money received before any invoice exists. It is recorded as an advance on the patient's account and applied to a bill later."),
-   onChange:(key,v)=>{if(key!=="pre")return;setManPreset(v);const cc=chargeCodes.find(x=>str(x.code)===v);if(!cc)return;setManDesc(str(cc.description)||v);
+   onChange:(key,v)=>{if(key==="p"){findPatient(v);return;}if(key!=="pre")return;setManPreset(v);const cc=chargeCodes.find(x=>str(x.code)===v);if(!cc)return;setManDesc(str(cc.description)||v);
     const ccCur=str(cc.currency);if(ccCur)setManCur(ccCur);const tp=tariffs.find(p=>(str(p.charge_code)===v||str(p.chargeCode)===v)&&str(p.currency)===(ccCur||manCur));
-    if(tp){const dd=decimalsFor(digits,str(tp.currency));if(dd!==null)setManAmt(minorToMajorInput(numv(tp.unitPriceMinor),dd));}},
-   fields:[{k:"p",label:w("Patient"),type:"text"},{k:"pre",label:w("Common charge"),type:"select",options:chargeCodes.map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.description)})),optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
+    if(tp){const dd=decimalsFor(digits,str(tp.currency));if(dd!==null)setManAmt(minorToMajorInput(numv(tp.unit_price_minor??tp.unitPriceMinor),dd));}},
+   fields:[{k:"p",label:w("Patient name or number"),type:"text"},...(find.ids.length?[{k:pick,label:w("Patient"),type:"select" as const,options:find.ids.map(x=>({v:x,l:foundNames(x)})),def:find.ids.length===1?find.ids[0]:undefined}]:[]),{k:"pre",label:w("Common charge"),type:"select",options:chargeCodes.map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.description)})),optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
     {k:"d",label:w("Description"),type:"text",def:manDesc||undefined},{k:"cur",label:w("Currency"),type:"select",options:curs.map(x=>({v:str(x.code),l:str(x.code)})),def:manCur||(curs.length===1?str(curs[0].code):undefined)},{k:"amt",label:w("Amount"),type:"money",def:manAmt||undefined},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},
     {k:"got",label:w("Cash received"),type:"money",optional:true},{k:"ref",label:w("Reference"),type:"text",optional:true}],
-   run:async v=>{if(!UUID_RE.test(v.p.trim()))return w("Use the patient's record number from the patient record");
+   live:()=>find.state==="failed"?<Note tone="warn">{w("The patient search is not answering")}</Note>:find.state==="done"&&!find.ids.length?<Note tone="warn">{w("No patient matches")}</Note>:null,
+   run:async v=>{const patientRef=UUID_RE.test(v.p.trim())?v.p.trim():str(v[pick]);if(!UUID_RE.test(patientRef))return w("Choose the patient from the list");
     const dec=decimalsFor(digits,v.cur);const amt=toMinor(v.amt,dec);if(!amt.ok||amt.minor<=0)return w("Fill in:")+" "+w("Amount");
     const tt=tenders.active.find(x=>str(x.code)===v.how);const cash=str(tt?.kind)==="CASH";
     if(cash){if(!shiftOpen)return w("Open a shift first");const g=toMinor(v.got??"",dec);if(!g.ok||g.minor<amt.minor)return w("Not enough cash");}
     else if((v.ref??"").trim().length<6)return w("Enter the transaction number");
     const got=cash?toMinor(v.got??"",dec):null;
-    const res=await call<Row>("POST","payments/manual",{body:{patientRef:v.p.trim(),currency:v.cur,amountMinor:amt.minor,tenderCode:v.how,
+    const res=await call<Row>("POST","payments/manual",{body:{patientRef,currency:v.cur,amountMinor:amt.minor,tenderCode:v.how,
      chargeCode:v.pre||undefined,sourceKind:v.cat,description:v.d.trim(),receivedMinor:got?.ok?got.minor:undefined,
      externalRef:cash?undefined:(v.ref??"").trim()||undefined}});
-    if(!res.ok)return refusal(w,res.code);setManPreset("");setManDesc("");setManAmt("");setManCur("");done(w("Saved"));return "";}}};
- const cats=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=w(catOf(r.orderCategory));m[k]=(m[k]??0)+numv(r.patientDueMinor);return m;},{})).sort((a,b)=>b[1]-a[1]);
+    if(!res.ok)return refusal(w,res.code);setManPreset("");setManDesc("");setManAmt("");setManCur("");setFind(o=>({state:"idle",ids:[],run:o.run}));done(w("Saved"));return "";}}};
+ const cats=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{for(const [c,v] of owedByCat(r)){const k=w(c);m[k]=(m[k]??0)+v;}return m;},{})).sort((a,b)=>b[1]-a[1]);
+ const visits=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=visitOf(r);if(k)m[w(k)]=(m[w(k)]??0)+numv(r.patientDueMinor);return m;},{}));
  const cur=str(rows[0]?.currency);
  return <>
   {flow.newQueueIds.length>0&&<Note tone="warn" icon={<Bell aria-hidden="true"/>}>{w("New since you last looked:")} {flow.newQueueIds.length} {w("patients sent to pay.")} <Btn label={w("Mark seen")} icon={<Eye aria-hidden="true"/>} onClick={()=>flow.ackQueueAlerts()}/></Note>}
@@ -211,7 +268,7 @@ function DeskExtras({rows,allRead,shiftOpen,done}:{rows:Row[];allRead:boolean;sh
   <Card title={w("Other payment")}><Actions items={[direct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   <Grid2 insight>
    <Chart title={w("To collect, by category")} sub={w("Money still owed")}><HBars rows={allRead?cats:[]} fmt={n=>f.money(n,cur)} none={allRead?w("Nothing yet"):w("Read every page of the list to add it up.")}/></Chart>
-   <Chart title={w("Who is waiting")} sub={w("By kind of visit")}><Donut rows={[]} label={w("Waiting by visit")} fmt={String} short={String} unit="" none={w("Not available yet: the bill list does not give the kind of visit.")}/></Chart>
+   <Chart title={w("Who is waiting")} sub={w("By kind of visit")}><Donut rows={allRead?visits:[]} label={w("Waiting by visit")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur?currencyName(cur):""} none={!allRead?w("Read every page of the list to add it up."):rows.length?w("Not available yet: the bill list does not give the kind of visit."):w("Nothing yet")}/></Chart>
   </Grid2>
  </>;
 }

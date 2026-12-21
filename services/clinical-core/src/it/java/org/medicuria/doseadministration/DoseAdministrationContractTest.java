@@ -36,6 +36,29 @@ final class DoseAdministrationContractTest {
   var manualNotListed=new LinkedHashMap<>(policy());manualNotListed.put("manualIdentityMethods",List.of("NOT_LISTED"));assertThrows(SafetyRefused.class,()->DoseAdministrationModel.parsePolicy(1,manualNotListed));
   assertThrows(SafetyRefused.class,()->DoseAdministrationModel.parsePolicy(1,null));
  }
+ @Test void siteListAndBedsidePinAreOptionalPolicySettingsWithTheDrawnDefault(){
+  var p=DoseAdministrationModel.parsePolicy(1,policy());
+  assertTrue(p.bedsideWitnessPin());assertEquals(List.of("EXISTING_DRIP_LINE","LEFT_ARM","RIGHT_ARM","ABDOMEN","THIGH"),p.administrationSites().stream().map(DoseAdministrationModel.Site::code).toList());
+  var own=new LinkedHashMap<>(policy());own.put("bedsideWitnessPin",false);own.put("administrationSites",List.of(Map.of("code","LEFT_HAND","en","Left hand","fr","Main gauche","uses",List.of("VEIN"))));
+  var q=DoseAdministrationModel.parsePolicy(1,own);assertFalse(q.bedsideWitnessPin());assertEquals("Main gauche",q.administrationSites().getFirst().fr());
+  for(Object bad:List.of(List.of(),"LEFT_ARM",List.of(Map.of("code","LEFT_HAND")),List.of(Map.of("code","LEFT_HAND","en","Left hand","fr","Main gauche","uses",List.of("OTHER")))))
+   {var x=new LinkedHashMap<>(policy());x.put("administrationSites",bad);assertThrows(SafetyRefused.class,()->DoseAdministrationModel.parsePolicy(1,x),String.valueOf(bad));}
+ }
+ /** A proof in the format of the sign-in service (/internal/step-up). */
+ static String proof(byte[] key,UUID person,String purpose,String hash,long expires){
+  byte[] payload=("v1|"+person+"|"+purpose+"|"+hash+"|"+expires+"|c3ludGhldGljLW5vbmNl").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  var b64=Base64.getUrlEncoder().withoutPadding();
+  return b64.encodeToString(payload)+"."+b64.encodeToString(WitnessPinProof.hmac(key,payload));
+ }
+ @Test void aWitnessProofIsGoodOnlyForItsPersonPurposeCheckAndTime(){
+  byte[] key=new byte[32],other=new byte[32];Arrays.fill(other,(byte)1);var verifier=new WitnessPinProof(key);
+  UUID w=UUID.randomUUID();String hash=WitnessPinProof.requestHash(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());
+  var now=java.time.Instant.ofEpochSecond(1_800_000_000L);long exp=now.getEpochSecond()+60;String good=proof(key,w,"MEDICATION_WITNESS",hash,exp);
+  assertTrue(verifier.verify(good,w,hash,now).matches("[0-9a-f]{64}"));
+  for(String bad:Arrays.asList(null,"","x.y",good+"A",proof(other,w,"MEDICATION_WITNESS",hash,exp),proof(key,w,"EMERGENCY_ACCESS",hash,exp),proof(key,UUID.randomUUID(),"MEDICATION_WITNESS",hash,exp),proof(key,w,"MEDICATION_WITNESS","0".repeat(64),exp),proof(key,w,"MEDICATION_WITNESS",hash,now.getEpochSecond()-1)))
+   assertEquals("witness_pin_refused",assertThrows(SafetyRefused.class,()->verifier.verify(bad,w,hash,now)).code());
+  assertTrue(WitnessPinProof.configured(Map.of()).isEmpty());assertTrue(WitnessPinProof.configured(Map.of(WitnessPinProof.KEY_FILE,"does-not-exist")).isEmpty());
+ }
  @Test void doseValuesAreExactPositiveDecimals(){
   assertEquals(0,DoseAdministrationModel.parseDose("2.50").compareTo(DoseAdministrationModel.parseDose("2.5")));
   for(String bad:List.of("0","0.0","-1","1e3","+1","abc","","1.1234567",".5"))assertThrows(SafetyRefused.class,()->DoseAdministrationModel.parseDose(bad),bad);

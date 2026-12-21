@@ -20,7 +20,7 @@ import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
 import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleAlert,CircleCheck,Eraser,Eye,FilePen,FileText,History,Inbox,LayoutGrid,ListChecks,MessagesSquare,Pencil,Pill,Plus,Printer,Search,TriangleAlert,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
-import {cx,ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,kit,listClass,listIn,matches,printButton,ofText,headAction} from "./NurseKit";
+import {cx,ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,kit,listClass,listIn,matches,printButton,ofText,headAction,ListFoot,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
@@ -76,7 +76,7 @@ const dict={
   hoForMe:"Pour moi",hoSentByMe:"Envoyées par moi",hoHistory:"Historique",hoTabs:"Listes de transmissions",hoList:"Transmissions",hoNumber:"Numéro",hoShift:"Équipe",hoTo:"À",hoPatients:"Patients",hoProgress:"Avancement",hoOpen:"Ouvrir",me:"Moi",
   stWritten:"Écrite",stSent:"Envoyée",stRead:"Lue",stAccepted:"Acceptée",sentPickStay:"Choisissez un patient avec « Écrire la transmission » pour voir les transmissions envoyées pour ce séjour. Le service n’a pas encore la liste de toutes vos transmissions envoyées.",
   historyNotYet:"L’historique des transmissions n’est pas encore listé : le service n’en a pas la liste.",sendBackTitle:"Renvoyer cette note",sendBackReason:"Motif",chooseReasonFirst:"Choisissez d’abord un motif.",
-  dTasks:"Tâches",reportIncident:"Déclarer un incident",dHandover:"Transmissions",accept:"Accepter",sendBack:"Renvoyer",notesToAccept:"Notes à accepter",acceptSub:"Acceptez chaque note ou renvoyez-la avec un motif",sheetTitle:"Feuille de transmission",colNote:"Note",colReceived:"Reçue",colState:"État",waitingAccept:"En attente",
+  dTasks:"Tâches",reportIncident:"Déclarer un incident",dHandover:"Transmissions",accept:"Accepter",sendBack:"Renvoyer",notesToAccept:"Notes à accepter",acceptSub:"Acceptez chaque note ou renvoyez-la avec un motif",sheetTitle:"Fiche de transmission",colNote:"Note",colReceived:"Reçue",colState:"État",waitingAccept:"En attente",
   sub01:"Ce que vous devez faire et ce que vous avez demandé",sub04:"Transmettez vos patients en sécurité. Rien n'est transmis avant acceptation.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la fiche de transmission",
   openTask:"Ouvrir la tâche",context:"Patient sélectionné",start:"Les tâches sont classées de la plus urgente à la moins urgente. Ouvrez une tâche pour emporter son patient vers le plan de soins ou la tâche.",loading:"Chargement…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Aucun patient n’est sélectionné. Ouvrez une tâche de la liste ou choisissez le patient ci-dessous.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",
   ok:"Enregistré.",refused:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
@@ -444,6 +444,9 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   return <div><ol className={d2.steps} aria-label={t.hoProgress}>{words.map((w,i)=><li key={w}><span className={d2.step} data-done={done[i]||undefined} title={w}>{done[i]?<Check aria-hidden="true"/>:null}<span className="visually-hidden">{w}{done[i]?" ✓":""}</span></span></li>)}</ol><span className={d2.stepWord}>{words[last]}</span></div>;};
  const hoKey=(h:Json):string=>hoSort.key==="patient"?patientName(h.patientId):hoSort.key==="note"?str(h.situation):hoSort.key==="from"?staffName(senderOf(h)):t.waitingAccept;
  const hoShown=(received.rows??[]).filter(h=>matches(hoQuery,patientName(h.patientId),str(h.situation),staffName(senderOf(h)))).sort((a,b)=>hoKey(a).localeCompare(hoKey(b),lang)*hoSort.dir);
+ // Eight notes a page, as drawn; the note a notification opened is on the first page.
+ const hoFocused=(h:Json)=>!!focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
+ const hoPaged=usePages([...hoShown.filter(hoFocused),...hoShown.filter(h=>!hoFocused(h))],hoQuery);
  const hoHead=(k:typeof hoSort.key,label:string)=><SortHead label={label} on={hoSort.key===k} dir={hoSort.dir===1?"asc":"desc"} onSort={()=>setHoSort(x=>({key:k,dir:x.key===k?(-x.dir as 1|-1):1}))}/>;
  const hoTop=<>
   <section className={d2.notesCard} aria-labelledby="ho-notes-title" data-handover-notes="">
@@ -452,7 +455,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     <ListTools lang={lang} query={hoQuery} onQuery={setHoQuery} shown={hoShown.length} total={rows.length} label={t.hoSearch}/>
     <div className={listIn}><table className={listClass}>
      <thead><tr>{hoHead("patient",t.patient)}{hoHead("note",t.colNote)}{hoHead("from",t.hoFrom)}{hoHead("state",t.hoState)}<th scope="col">{t.hoAction}</th></tr></thead>
-     <tbody>{hoShown.map(h=>{const id=str(h.handoverId),name=patientName(h.patientId);return <tr key={id} data-focused={focusHandoverId&&id.toLowerCase()===focusHandoverId||undefined}>
+     <tbody>{hoPaged.part.map(h=>{const id=str(h.handoverId),name=patientName(h.patientId);return <tr key={id} data-focused={hoFocused(h)||undefined}>
       <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(who[str(h.patientId)]?.name??"")}</span><b>{name}</b></span></td>
       <td data-label={t.colNote}>{str(h.situation)||"—"}</td>
       <td data-label={t.hoFrom}>{staffName(senderOf(h))}</td>
@@ -462,6 +465,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
        <button type="button" className={"button-secondary "+d2.rowBtn} disabled={busy} onClick={()=>setSendBack({h,reason:"",error:""})}><Undo2 aria-hidden="true"/>{t.sendBack}</button>
       </div></td>
      </tr>;})}</tbody></table></div>
+    <ListFoot lang={lang} paging={hoPaged.foot}/>
    </>)}
   </section>
   <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>

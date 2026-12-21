@@ -1,7 +1,7 @@
 /** M01 patient attribute helpers. The browser never picks scope; codes come from the governed list and nothing here validates or formats an identifier. */
 export type AttributeKind="IDENTIFIER"|"CONTACT"|"ADDRESS"|"ALIAS"|"OCCUPATION";
 export const ATTRIBUTE_KINDS:readonly AttributeKind[]=["IDENTIFIER","CONTACT","ADDRESS","ALIAS","OCCUPATION"];
-export type GovernedCode={codeId:string;codeKind:"IDENTIFIER_SYSTEM"|"CONTACT_USE";code:string;labelEn:string;labelFr:string;issuerRequired:boolean;status:"PROPOSED"|"ACTIVE"};
+export type GovernedCode={codeId:string;codeKind:"IDENTIFIER_SYSTEM"|"CONTACT_USE";code:string;labelEn:string;labelFr:string;issuerRequired:boolean;status:"PROPOSED"|"ACTIVE";/** Standard code in use since installation: no approved row of its own. */installed?:boolean};
 export type AttributeItem={attributeId:string;kind:AttributeKind;code:string|null;fields:Record<string,string>;createdAt:string};
 export type AttributeForm={kind:AttributeKind;code:string;issuer:string;value:string;line1:string;line2:string;locality:string;region:string;postalCode:string;country:string};
 export const EMPTY_FORM:AttributeForm={kind:"IDENTIFIER",code:"",issuer:"",value:"",line1:"",line2:"",locality:"",region:"",postalCode:"",country:""};

@@ -23,6 +23,329 @@
      }
     },
     "description": "Terminology reference only."
+   },
+   "DoseRecord": {
+    "type": "object",
+    "description": "One dose record as stored. Null: not entered or not applicable. It never changes; corrections are separate linked records.",
+    "required": [
+     "doseId",
+     "patientId",
+     "orderId",
+     "orderVersion",
+     "outcome",
+     "entryMode",
+     "occurredAt",
+     "actorId",
+     "recordedAt",
+     "batchNumber",
+     "productExpiry",
+     "rate",
+     "painScore",
+     "wastedAmount",
+     "comment",
+     "details"
+    ],
+    "properties": {
+     "doseId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "orderId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "orderVersion": {
+      "type": "integer"
+     },
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "ADMINISTERED",
+       "OMITTED",
+       "REFUSED",
+       "HELD"
+      ]
+     },
+     "entryMode": {
+      "type": "string",
+      "enum": [
+       "REALTIME",
+       "LATE",
+       "DOWNTIME"
+      ]
+     },
+     "medicationSystem": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "medicationCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "medicationVersion": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "medicationDisplay": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "doseValue": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "doseUnitSystem": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "doseUnitCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "routeSystem": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "routeCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "siteSystem": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "siteCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "reasonCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "escalationRef": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "reviewAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "lateReasonCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "downtimeRef": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "witnessId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "actorId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "recordedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "safetySnapshotState": {
+      "type": "string"
+     },
+     "checkedSafetyRevision": {
+      "type": "integer"
+     },
+     "committedSafetyRevision": {
+      "type": "integer"
+     },
+     "batchNumber": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Batch number as entered."
+     },
+     "productExpiry": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "YYYY-MM or YYYY-MM-DD as entered."
+     },
+     "rate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Rate as entered."
+     },
+     "painScore": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "0 to 10."
+     },
+     "wastedAmount": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Amount thrown away as entered."
+     },
+     "comment": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Comment on a dose that was given."
+     },
+     "details": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The nurse's own words on a dose that was not given."
+     }
+    }
+   },
+   "PatientOnRound": {
+    "type": "object",
+    "description": "Where the patient is and who they are, for the round list and the patient card. Null is shown as a dash.",
+    "required": [
+     "recordNumber",
+     "ward",
+     "bed",
+     "weight"
+    ],
+    "properties": {
+     "recordNumber": {
+      "type": "string",
+      "description": "The short record number reception prints (M01)."
+     },
+     "ward": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Ward name of the open bed assignment (M04)."
+     },
+     "bed": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Bed code of the open bed assignment (M04)."
+     },
+     "weight": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Weight the prescriber wrote on the prescription, value and unit, e.g. 72 kg (M08). On the administration record: from the newest prescription that has one."
+     }
+    }
+   },
+   "DoseOnRound": {
+    "type": "object",
+    "description": "What the nurse sees beside one dose. Null is shown as a dash.",
+    "required": [
+     "lastGivenAt",
+     "reason",
+     "prescriberId",
+     "pharmacyState",
+     "witnessRequired"
+    ],
+    "properties": {
+     "lastGivenAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "Last time this medicine was given to this patient in this facility, with corrections applied. Null when no record exists."
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "What the medicine is for, from the prescription (M08)."
+     },
+     "prescriberId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "Who ordered it; the staff directory gives the name."
+     },
+     "pharmacyState": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "AWAITING",
+       "RELEASED",
+       "HANDED_OVER",
+       null
+      ],
+      "description": "AWAITING: the pharmacy has not released the order (drawn as Awaiting pharmacy). RELEASED: a release was authorised. HANDED_OVER: the medicine left the pharmacy. Null: unknown. Display only; it refuses nothing."
+     },
+     "witnessRequired": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check always needs one."
+     }
+    }
    }
   },
   "securitySchemes": {
@@ -70,7 +393,161 @@
       "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
      },
      "200": {
-      "description": "OK"
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "patientId",
+          "recordNumber",
+          "ward",
+          "bed",
+          "weight",
+          "doses",
+          "safety"
+         ],
+         "properties": {
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "recordNumber": {
+           "type": "string",
+           "description": "The short record number reception prints (M01)."
+          },
+          "ward": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Ward name of the open bed assignment (M04)."
+          },
+          "bed": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Bed code of the open bed assignment (M04)."
+          },
+          "weight": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Weight the prescriber wrote on the prescription, value and unit, e.g. 72 kg (M08). On the administration record: from the newest prescription that has one."
+          },
+          "doses": {
+           "type": "array",
+           "items": {
+            "allOf": [
+             {
+              "$ref": "#/components/schemas/DoseOnRound"
+             },
+             {
+              "type": "object",
+              "required": [
+               "doseId",
+               "orderId",
+               "orderVersion",
+               "orderStatus",
+               "medication",
+               "medicationDisplay",
+               "doseValue",
+               "unit",
+               "route",
+               "scheduledAt",
+               "status",
+               "late",
+               "record"
+              ],
+              "properties": {
+               "doseId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "orderId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "orderVersion": {
+                "type": "integer"
+               },
+               "orderStatus": {
+                "type": "string"
+               },
+               "medication": {
+                "type": "string",
+                "description": "system | code"
+               },
+               "medicationDisplay": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "doseValue": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "unit": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "route": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "scheduledAt": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "format": "date-time"
+               },
+               "status": {
+                "type": "string",
+                "enum": [
+                 "DUE",
+                 "CHECKED",
+                 "ADMINISTERED",
+                 "OMITTED",
+                 "REFUSED",
+                 "HELD"
+                ]
+               },
+               "late": {
+                "type": "boolean"
+               },
+               "record": {
+                "anyOf": [
+                 {
+                  "$ref": "#/components/schemas/DoseRecord"
+                 },
+                 {
+                  "type": "null"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          },
+          "safety": {
+           "type": "object",
+           "description": "Display only; it never feeds a decision."
+          }
+         }
+        }
+       }
+      }
      }
     }
    }
@@ -264,6 +741,144 @@
     }
    }
   },
+  "/api/v1/clinical/medication-dose-witnesses/bedside": {
+   "post": {
+    "operationId": "attestWitnessAtBedside",
+    "x-capability": "medication:administer",
+    "description": "The witness confirms beside the nurse (drawing 3-nurse). They type their staff ID and PIN; the web server sends both to the sign-in service (POST /internal/step-up, purpose MEDICATION_WITNESS), which checks the PIN with the sign-in lockout and audit and returns the witness's identity and a signed proof. Only that proof comes here, never the PIN. request_hash of the proof is the SHA-256 hex of \"m09-witness-v1|{checkId}|{doseId}|{patientId}|{nurse}\", all lower case, where nurse is the subject of the signed-in session. The server verifies the signature, person, purpose, check and expiry; requires that the nurse made the check and that it is valid; requires the witness's own active professional privilege; and refuses the nurse as witness. One proof serves one attestation. POST medication-dose-witnesses, from the witness's own sign-in, stays available.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "doseId",
+         "patientId",
+         "checkId",
+         "witnessId",
+         "pinProof"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "doseId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "checkId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "witnessId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "user_ref the sign-in service returned for the staff ID."
+         },
+         "pinProof": {
+          "type": "string",
+          "maxLength": 1024,
+          "writeOnly": true
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, witness_pin_refused (wrong, expired or foreign proof), no_active_privilege (the witness), witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "witness_pin_unavailable (no proof key configured), module_not_authorized (default), policy_unconfigured, and other fail-closed states"
+     },
+     "200": {
+      "description": "Replay of the same commandId, witness and check",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "attestationId",
+          "witnessId",
+          "replay"
+         ],
+         "properties": {
+          "attestationId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "witnessId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "attestationId",
+          "witnessId",
+          "replay"
+         ],
+         "properties": {
+          "attestationId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "witnessId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "witness_pin_not_allowed (switched off in the policy), check_expired, witness_invalid, dose_already_recorded, conflict (the proof was already used), command_id_reused"
+     },
+     "412": {
+      "description": "stale_version or stale_revision"
+     },
+     "422": {
+      "description": "invalid_witness"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/medication-administrations": {
    "post": {
     "operationId": "administerDose",
@@ -329,7 +944,8 @@
           "$ref": "#/components/schemas/Coded"
          },
          "site": {
-          "$ref": "#/components/schemas/Coded"
+          "$ref": "#/components/schemas/Coded",
+          "description": "An entry of administrationSites from the pick lists (send its system and code), or a code of a site system the policy allows."
          },
          "occurredAt": {
           "type": "string",
@@ -345,7 +961,8 @@
          },
          "witnessAttestationId": {
           "type": "string",
-          "format": "uuid"
+          "format": "uuid",
+          "description": "attestationId from medication-dose-witnesses or medication-dose-witnesses/bedside. When it is left out and the dose needs a witness, the server finds the attestation of this check."
          },
          "lateReasonCode": {
           "type": "string",
@@ -355,6 +972,41 @@
          "downtimeRef": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"
+         },
+         "batchNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Batch number, scanned or typed (V1161)."
+         },
+         "productExpiry": {
+          "type": "string",
+          "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?$",
+          "description": "Expiry printed on the medicine: YYYY-MM, or YYYY-MM-DD when the day is printed. Stored as entered; a past date is not refused."
+         },
+         "rate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Rate as the nurse wrote it, e.g. 100 mL/hour."
+         },
+         "painScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Pain score now, 0 to 10."
+         },
+         "wastedAmount": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Amount thrown away with its unit, e.g. 0.5 mL."
+         },
+         "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Comment or reason. Plain text on one line, without control characters."
          }
         }
        }
@@ -390,7 +1042,7 @@
       "description": "stale_version or stale_revision"
      },
      "422": {
-      "description": "Invalid under shape or policy"
+      "description": "Invalid under shape or policy, e.g. invalid_administration, reason_not_allowed, site_not_allowed"
      }
     }
    }
@@ -457,6 +1109,12 @@
          "reviewAt": {
           "type": "string",
           "format": "date-time"
+         },
+         "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "The nurse's own words besides the reason code (V1161). Plain text on one line, without control characters."
          }
         }
        }
@@ -529,7 +1187,36 @@
       "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
      },
      "200": {
-      "description": "OK"
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "record",
+          "corrections",
+          "checks"
+         ],
+         "properties": {
+          "record": {
+           "$ref": "#/components/schemas/DoseRecord"
+          },
+          "corrections": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "checks": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          }
+         }
+        }
+       }
+      }
      }
     }
    }
@@ -736,7 +1423,8 @@
           "type": "string"
          },
          "payload": {
-          "type": "object"
+          "type": "object",
+          "description": "The hospital's reviewed policy. Two optional keys have an install default: administrationSites, a list of {code,en,fr,uses[VEIN|INJECTION]}, and bedsideWitnessPin (boolean, default true)."
          }
         }
        }
@@ -908,7 +1596,19 @@
              "orderId",
              "medicationDisplay",
              "scheduledAt",
-             "overdue"
+             "overdue",
+             "doseValue",
+             "unit",
+             "route",
+             "recordNumber",
+             "ward",
+             "bed",
+             "weight",
+             "lastGivenAt",
+             "reason",
+             "prescriberId",
+             "pharmacyState",
+             "witnessRequired"
             ],
             "properties": {
              "doseId": {
@@ -938,6 +1638,95 @@
              },
              "overdue": {
               "type": "boolean"
+             },
+             "doseValue": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Ordered amount as an exact decimal."
+             },
+             "unit": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "system | code"
+             },
+             "route": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "system | code"
+             },
+             "recordNumber": {
+              "type": "string",
+              "description": "The short record number reception prints (M01)."
+             },
+             "ward": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Ward name of the open bed assignment (M04)."
+             },
+             "bed": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Bed code of the open bed assignment (M04)."
+             },
+             "weight": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Weight the prescriber wrote on the prescription, value and unit, e.g. 72 kg (M08). On the administration record: from the newest prescription that has one."
+             },
+             "lastGivenAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time",
+              "description": "Last time this medicine was given to this patient in this facility, with corrections applied. Null when no record exists."
+             },
+             "reason": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "What the medicine is for, from the prescription (M08)."
+             },
+             "prescriberId": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid",
+              "description": "Who ordered it; the staff directory gives the name."
+             },
+             "pharmacyState": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "enum": [
+               "AWAITING",
+               "RELEASED",
+               "HANDED_OVER",
+               null
+              ],
+              "description": "AWAITING: the pharmacy has not released the order (drawn as Awaiting pharmacy). RELEASED: a release was authorised. HANDED_OVER: the medicine left the pharmacy. Null: unknown. Display only; it refuses nothing."
+             },
+             "witnessRequired": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check always needs one."
              }
             }
            }
@@ -1177,6 +1966,13 @@
             "attestedAt": {
              "type": "string",
              "format": "date-time"
+            },
+            "verificationMode": {
+             "type": "string",
+             "enum": [
+              "OWN_SESSION",
+              "BEDSIDE_PIN"
+             ]
             }
            }
           }
@@ -1298,7 +2094,9 @@
           "escalationRequiredOutcomes",
           "correctionWitnessRequired",
           "downtimeProcedureConfigured",
-          "labels"
+          "labels",
+          "administrationSites",
+          "bedsideWitnessPin"
          ],
          "properties": {
           "policyVersion": {
@@ -1335,6 +2133,49 @@
           },
           "labels": {
            "type": "object"
+          },
+          "administrationSites": {
+           "type": "array",
+           "description": "Sites offered in the Site field, in order, from the policy key administrationSites (install default: existing drip line, left arm, right arm, abdomen, thigh).",
+           "items": {
+            "type": "object",
+            "required": [
+             "system",
+             "code",
+             "en",
+             "fr",
+             "uses"
+            ],
+            "properties": {
+             "system": {
+              "type": "string"
+             },
+             "code": {
+              "type": "string"
+             },
+             "en": {
+              "type": "string"
+             },
+             "fr": {
+              "type": "string"
+             },
+             "uses": {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "VEIN",
+                "INJECTION"
+               ]
+              },
+              "description": "VEIN: offered when the route is into the vein. INJECTION: offered for other injections."
+             }
+            }
+           }
+          },
+          "bedsideWitnessPin": {
+           "type": "boolean",
+           "description": "True when the witness may type their staff ID and PIN beside the nurse: the policy allows it (install default) and the sign-in service's proof key is configured. False: the witness confirms from their own sign-in."
           }
          }
         }

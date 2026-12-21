@@ -28,7 +28,7 @@ export const DOCUMENT_CREATE_TEXT={
   session:"Your session has ended. Sign in again.",denied:"Your role cannot write this document for this patient.",
   refused:"Not saved: the note service did not accept it. Check the text and try again.",
   lost:"The answer did not arrive. Press Save draft again: nothing is written twice.",conflict:"The visit changed while writing. Press Save draft again."},
- fr:{nursing:"Note infirmière",transfer:"Note de transfert",discharge:"Consignes de sortie",
+ fr:{nursing:"Note infirmière",transfer:"Fiche de transfert",discharge:"Consignes de sortie",
   visit:"Consultation",chooseVisit:"Choisir la consultation",title:"Titre",body:"Texte",destination:"Service ou établissement destinataire",reason:"Motif du transfert",followUp:"Suivi (rendez-vous ou contact)",
   save:"Enregistrer le brouillon",saving:"Enregistrement…",cancel:"Annuler",close:"Fermer",
   eVisit:"Choisissez d’abord la consultation",eBody:"Écrivez le texte",eDestination:"Écrivez la destination du patient",eReason:"Écrivez le motif du transfert",

@@ -89,7 +89,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
       <span key="p"><Person name={w.name||"—"} sub={w.sub}/>{w.emergency&&<Pill text={t.emergency} tone="urg"/>}</span>,
       w.cats.length?<span key="b">{w.cats.map(c=>{const I=CATEGORY_ICON[c];return <span key={c} className={styles.cat}>{I&&<I aria-hidden="true"/>}{catName(c)}</span>;})}</span>
        :<span key="b">{w.list.map(r=>str(r.orderSummary)||str(r.invoiceNumber)).filter(Boolean).map(x=><span key={x} className={styles.cat}><Receipt aria-hidden="true"/>{x}</span>)}</span>,
-      <b key="bal">{money.sum(w.list,"patientDueMinor")}</b>,<RowLink key="a" href={desk} icon={Banknote} label={t.take}/>]}))}/>}
+      <b key="bal">{money.sum(w.list,"patientDueMinor")}</b>,<RowLink key="a" href={desk&&str(w.list[0]?.invoiceId)?desk+(desk.includes("?")?"&":"?")+"invoice="+encodeURIComponent(str(w.list[0]?.invoiceId)):desk} icon={Banknote} label={t.take}/>]}))}/>}
    </Card>
    <div>
     <Card id="shift" title={t.myShift} href={shiftHref} t={t}>

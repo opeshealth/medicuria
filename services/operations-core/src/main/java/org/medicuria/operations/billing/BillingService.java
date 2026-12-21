@@ -17,6 +17,17 @@ public class BillingService implements BillingLedgerPort {
  private final BillingCore core;
  final PaymentClearance clearance;
  public BillingService(BillingCore core){this.core=core;this.clearance=new PaymentClearance(core);}
+ /** The facility time zone of the ledger's From and To days; UTC while none is known. */
+ private java.util.function.BiFunction<UUID,UUID,Optional<java.time.ZoneId>> zones=(cell,facility)->Optional.empty();
+ @org.springframework.beans.factory.annotation.Autowired
+ public void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  zones=org.medicuria.operations.FacilityZones.operations(facilityZone)::read;
+ }
+ /** Reads the zone outside any transaction: the source may ask M02. */
+ LedgerSpan span(OperationWorkflow.Actor a,String from,String to){
+  if((from==null||from.isBlank())&&(to==null||to.isBlank()))return LedgerSpan.ALL;
+  return LedgerSpan.of(from,to,zones.apply(a.cell(),a.facility()).orElse(java.time.ZoneOffset.UTC));
+ }
 
  static final String INVOICE_SQL="SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\","+
   "i.status,i.invoice_number AS \"invoiceNumber\",i.currency,i.subtotal_minor AS \"subtotalMinor\",i.tax_minor AS \"taxMinor\",i.total_minor AS \"totalMinor\","+
@@ -419,8 +430,18 @@ public class BillingService implements BillingLedgerPort {
     "GROUP BY j.currency,l.account_code,x.name ORDER BY j.currency,l.account_code",a.cell(),a.facility(),arr);
   });
  }
- public List<Map<String,Object>> trialBalance(OperationWorkflow.Actor a){
+ public List<Map<String,Object>> trialBalance(OperationWorkflow.Actor a){return trialBalance(a,null,null);}
+ /** Debits and credits per account and currency. With a From day, what was posted before it comes as openingDebitMinor and openingCreditMinor. */
+ public List<Map<String,Object>> trialBalance(OperationWorkflow.Actor a,String from,String to){
   a.require("m19:read");
+  LedgerSpan span=span(a,from,to);
+  if(span.from()!=null||span.until()!=null)return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,x.account_type AS \"accountType\","+
+   (span.from()==null?"":"coalesce(sum(l.debit_minor) FILTER(WHERE j.posted_at<s.f),0) AS \"openingDebitMinor\",coalesce(sum(l.credit_minor) FILTER(WHERE j.posted_at<s.f),0) AS \"openingCreditMinor\",")+
+   "coalesce(sum(l.debit_minor) FILTER(WHERE s.f IS NULL OR j.posted_at>=s.f),0) AS \"debitMinor\",coalesce(sum(l.credit_minor) FILTER(WHERE s.f IS NULL OR j.posted_at>=s.f),0) AS \"creditMinor\" "+
+   "FROM (SELECT ?::timestamptz AS f,?::timestamptz AS u) s CROSS JOIN medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
+   "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
+   "WHERE l.cell_id=? AND l.facility_id=? AND (s.u IS NULL OR j.posted_at<s.u) GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",
+   span.from(),span.until(),a.cell(),a.facility()));
   return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,x.account_type AS \"accountType\",sum(l.debit_minor) AS \"debitMinor\",sum(l.credit_minor) AS \"creditMinor\" "+
    "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
    "WHERE l.cell_id=? AND l.facility_id=? GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",a.cell(),a.facility()));
@@ -428,15 +449,22 @@ public class BillingService implements BillingLedgerPort {
  public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId){return journals(a,sourceType,sourceId,null,null);}
  /** Journals, newest first; optionally only one kind (CHARGE_POST, PAYMENT, REFUND, ...) or only journals with a line on one ledger account. */
  public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId,String kind,String accountCode){
-  a.require("m19:read");
+  return journals(a,sourceType,sourceId,kind,accountCode,null,null,0,200);
+ }
+ /** The same list for a From and To day, one page at a time (at most 200 journals). */
+ public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId,String kind,String accountCode,String from,String to,int offset,int limit){
+  a.require("m19:read");limit(limit);
+  if(offset<0)throw BillingException.bad("invalid_limit");
+  LedgerSpan span=span(a,from,to);
   if(kind!=null&&!kind.matches("[A-Z_]{1,40}"))throw BillingException.bad("invalid_kind");
   if(accountCode!=null&&!accountCode.matches("[A-Za-z0-9_.:-]{1,40}"))throw BillingException.bad("invalid_accountCode");
   return core.scoped(a,()->{
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT j.journal_id AS \"journalId\",j.journal_id AS \"entryId\",j.kind,j.source_type AS \"sourceType\",j.source_id AS \"sourceId\",j.currency,j.reverses_journal_id AS \"reversesJournalId\",j.posted_at AS \"postedAt\" "+
     "FROM medicuria_operations.m19_journals j WHERE j.cell_id=? AND j.facility_id=? AND (?::text IS NULL OR j.source_type=?) AND (?::uuid IS NULL OR j.source_id=?) "+
     "AND (?::text IS NULL OR j.kind=?) AND (?::text IS NULL OR EXISTS(SELECT 1 FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id AND l.account_code=?)) "+
-    "ORDER BY j.posted_at DESC,j.journal_id LIMIT 200",
-    a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode);
+    "AND (?::timestamptz IS NULL OR j.posted_at>=?::timestamptz) AND (?::timestamptz IS NULL OR j.posted_at<?::timestamptz) "+
+    "ORDER BY j.posted_at DESC,j.journal_id LIMIT ? OFFSET ?",
+    a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode,span.from(),span.from(),span.until(),span.until(),limit,offset);
    return withLines(a,rows);
   });
  }

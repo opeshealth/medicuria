@@ -129,13 +129,44 @@ public class ChargeCaptureService {
  // ------------------------------------------------------------------ cashier work lists (complete, paged)
  private static final String NAME_JOIN="LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=%1$s.cell_id AND l.facility_id=%1$s.facility_id AND l.patient_ref=%1$s.patient_ref ";
 
- /** Every issued invoice with a balance, oldest first. */
+ /**
+  * Joins of the unpaid list. {@code st}: the bed stay the bill belongs to (the stay of the account's admission, or for an account without one the
+  * stay the patient is in now). {@code ar}: the arrival the bill belongs to (the account's own visit, else the patient's latest arrival up to the
+  * issue of the bill), which says whether it was an emergency that pays later (V1279).
+  */
+ private static final String UNPAID_FROM="FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id "+
+  NAME_JOIN.formatted("a")+
+  "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id AND s.patient_ref=a.patient_ref "+
+  "AND s.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' AND (s.encounter_ref=a.encounter_ref OR (a.encounter_ref IS NULL AND s.released_at IS NULL)) ORDER BY (s.released_at IS NOT NULL),s.admitted_at DESC LIMIT 1) st ON true "+
+  "LEFT JOIN LATERAL (SELECT v.emergency FROM medicuria_operations.m19_patient_arrivals v WHERE v.cell_id=a.cell_id AND v.facility_id=a.facility_id AND v.patient_ref=a.patient_ref "+
+  "AND (v.identified_at<=i.issued_at OR v.arrival_ref=a.visit_ref) ORDER BY (v.arrival_ref IS NOT DISTINCT FROM a.visit_ref) DESC,v.identified_at DESC,v.arrival_ref LIMIT 1) ar ON true "+
+  "WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED'";
+ /**
+  * Every issued invoice with a balance: emergencies first, then the oldest (drawing 1). Each row says what the bill is for (categories), the ward of
+  * an admitted patient (sourceLabel), the kind of visit and the emergency mark. A fact M19 does not hold is null, never guessed.
+  */
  public Map<String,Object> unpaid(OperationWorkflow.Actor a,int offset,int limit){
-  return page(a,offset,limit,"UNPAID_INVOICES",
-   "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id "+NAME_JOIN.formatted("a")+
-   "WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED'",
-   "SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",i.invoice_number AS \"invoiceNumber\",i.currency,i.total_minor AS \"totalMinor\","+
-   "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS \"patientDueMinor\",i.issued_at AS \"issuedAt\" ","ORDER BY i.issued_at,i.invoice_id");
+  a.require("m19:read");
+  if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
+  return core.scoped(a,()->{
+   Map<String,Object> n=core.jdbc.queryForMap("SELECT count(*) AS total,count(*) FILTER(WHERE ar.emergency) AS emergencies "+UNPAID_FROM,a.cell(),a.facility());
+   List<Map<String,Object>> items=core.jdbc.queryForList("SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",i.invoice_number AS \"invoiceNumber\",i.currency,i.total_minor AS \"totalMinor\","+
+    "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS \"patientDueMinor\",i.issued_at AS \"issuedAt\","+
+    // all the patient still owes on this account's issued bills (the drawn Balance), beside what this one bill still owes
+    "(SELECT COALESCE(sum(o.total_minor-o.paid_minor-o.payer_allocated_minor-o.credited_minor),0) FROM medicuria_operations.m19_invoices o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.account_id=i.account_id AND o.status='ISSUED') AS \"accountDueMinor\","+
+    "COALESCE(ar.emergency,false) AS emergency,st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\",st.bed_code AS \"bedCode\",st.ward_name AS \"sourceLabel\","+
+    "CASE WHEN st.ward_code IS NOT NULL THEN 'INPATIENT' WHEN ar.emergency THEN 'EMERGENCY' WHEN ar.emergency IS NOT NULL OR a.visit_ref IS NOT NULL THEN 'OUTPATIENT' END AS \"visitKind\" "+
+    UNPAID_FROM+" ORDER BY COALESCE(ar.emergency,false) DESC,i.issued_at,i.invoice_id LIMIT ? OFFSET ?",a.cell(),a.facility(),limit,offset);
+   Map<UUID,List<Map<String,Object>>> categories=BillCategories.of(core,a,items.stream().map(x->(UUID)x.get("invoiceId")).toList());
+   for(Map<String,Object> x:items){
+    List<Map<String,Object>> of=categories.getOrDefault((UUID)x.get("invoiceId"),List.of());
+    x.put("categories",of);x.put("orderCategory",BillCategories.main(of));
+   }
+   disclosed(a,"UNPAID_INVOICES",items);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("total",n.get("total"));out.put("emergencyTotal",n.get("emergencies"));out.put("offset",offset);out.put("items",items);
+   return out;
+  });
  }
  /** Charges not yet on an invoice. */
  public Map<String,Object> uninvoiced(OperationWorkflow.Actor a,int offset,int limit){
@@ -175,10 +206,13 @@ public class ChargeCaptureService {
   return core.scoped(a,()->{
    long total=core.jdbc.queryForObject("SELECT count(*) "+from,Long.class,a.cell(),a.facility());
    List<Map<String,Object>> items=core.jdbc.queryForList(select+from+" "+order+" LIMIT ? OFFSET ?",a.cell(),a.facility(),limit,offset);
-   // Reading patient names is a disclosure: it is recorded with who read which list and a digest of the patients shown.
-   List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
-   if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list",list,"patients",named));
+   disclosed(a,list,items);
    return Map.of("total",total,"offset",offset,"items",items);
   });
+ }
+ /** Reading patient names is a disclosure: it is recorded with who read which list and a digest of the patients shown. */
+ private void disclosed(OperationWorkflow.Actor a,String list,List<Map<String,Object>> items){
+  List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
+  if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list",list,"patients",named));
  }
 }

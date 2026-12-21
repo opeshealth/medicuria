@@ -75,7 +75,9 @@ paths:
         attempt is audited (PIN_STEP_UP_GRANTED / PIN_STEP_UP_DENIED, purpose in the reason, never the PIN). The proof is
         base64url(payload) "." base64url(HMAC-SHA256(key, payload)), payload "v1|user_ref|purpose|request_hash|expires_epoch_seconds|nonce",
         key = HMAC-SHA256(unlock secret, "medicuria-pin-step-up-v1"); it lives 120 seconds and is bound to the person, the purpose and the
-        hash of the request it authorises.
+        hash of the request it authorises. MEDICATION_WITNESS is for the second person who watches a controlled dose: they type their staff_id
+        beside the nurse, so user_ref is not sent, an unknown staff_id is refused like a wrong PIN, the answer names the witness in user_ref,
+        and the proof is signed with key = HMAC-SHA256(unlock secret, "medicuria-medication-witness-v1").
       security:
       - unlockSecret: []
       requestBody:
@@ -84,11 +86,12 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [user_ref, pin, purpose, request_hash]
+              required: [pin, purpose, request_hash]
               properties:
-                user_ref: {type: string, format: uuid}
+                user_ref: {type: string, format: uuid, description: The sub of the verified session. Required for EMERGENCY_ACCESS; refused for MEDICATION_WITNESS.}
+                staff_id: {type: string, minLength: 1, maxLength: 64, description: Required for MEDICATION_WITNESS. What the witness typed at the bedside.}
                 pin: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
-                purpose: {type: string, enum: [EMERGENCY_ACCESS]}
+                purpose: {type: string, enum: [EMERGENCY_ACCESS, MEDICATION_WITNESS]}
                 request_hash: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 hex of the canonical request the proof authorises.}
       responses:
         '200':
@@ -101,6 +104,7 @@ paths:
                 properties:
                   result: {type: string, const: ok}
                   proof: {type: string}
+                  user_ref: {type: string, format: uuid, description: MEDICATION_WITNESS only. The witness the proof names.}
                   expiresAt: {type: integer, description: Epoch seconds.}
         '403':
           description: Refused. signOut true means the account may no longer use its PIN here (locked or too many wrong PINs).

@@ -6,8 +6,12 @@
  * confirmed by another (the service refuses the same person). Evidence files are fingerprinted (SHA-256) in the browser; the hospital
  * keeps the document itself.
  */
-import {useCallback,useEffect,useState} from "react";
-import {Archive,Checks as CheckCheck,Coins,Copy,Eraser,FileText,Gavel,Mail,Pause,Pencil,Plus,RefreshCw,Send,ShieldCheck,ShieldPlus,X,Building2} from "./icons";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {Archive,Checks as CheckCheck,Coins,Copy,Eraser,FileText,Gavel,Mail,Pause,Pencil,Plus,RefreshCw,Send,ShieldAlert,ShieldCheck,ShieldPlus,X,Building2} from "./icons";
+import {call} from "../../../lib/billing-and-cashier/client";
+import {bff} from "../../../lib/clinical-bff";
+import {stateLabel} from "../../../lib/clinical/server-message";
+import {classifyQuery} from "../../../lib/registry/patient-search";
 import {api} from "../../../lib/insurance/client";
 import {digestEvidence} from "../../../lib/insurance/evidence";
 import {payerRuleBody,insuranceRefusal,insuranceCodeLabel} from "../../../lib/insurance/settings";
@@ -16,7 +20,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useBilling} from "../ui";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,List,Note,Page,Tabs,Who,useToast} from "./Kit";
 import type {Act,Col,Field} from "./Kit";
-import {numv,str,useFmt} from "./data";
+import {numv,str,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
 import {useW} from "./words";
 
@@ -38,6 +42,60 @@ function useIns(route:string|null,query?:Record<string,string|number>,deps:unkno
 function usePost(){
  const {lang}=useBilling();
  return useCallback(async(route:string,body:object)=>{const r=await api<R>("POST",route,{body});return r.ok?{ok:true as const,data:r.data}:{ok:false as const,msg:insuranceRefusal(r.error,lang)};},[lang]);
+}
+/** The hospital's settings of these pages, among the M19 module settings: no answer, or no such setting, means the drawn default.
+ *  insurance_code_systems keeps names the rules can store (its English label, e.g. "ICD-10"), because a setting code cannot hold a dash. */
+function useInsuranceSettings(){
+ const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
+ const value=(key:string)=>(cfg.data?.settings??[]).find(x=>x.key===key)?.value;
+ const note=value("insurance_not_connected_note"),systems=value("insurance_code_systems");
+ return {notConnected:!cfg.loading&&(note===undefined||numv(note)===1),
+  systems:Array.isArray(systems)&&systems.length?systems.map(x=>str((x as R).en)).filter(Boolean):["ICD-10","Tariff","None"]};
+}
+/** The drawn note of the three insurance pages. Its first sentence ("a restricted module: off until...") is left out: the owner switched the module on. */
+function NotConnected(){
+ const w=useW();const {notConnected}=useInsuranceSettings();
+ return notConnected?<Note tone="warn" icon={<ShieldAlert aria-hidden="true"/>}>{w("The system is not connected to insurers, so claims and permissions are sent outside it and recorded here.")}</Note>:null;
+}
+/** Finds a patient by name, phone number or short record number in the registry search, as on the Cashier desk. An answer to earlier words is
+ *  dropped, and the list field is named after its search, so an earlier choice is never sent for a newer one. */
+function usePatientFind(){
+ const w=useW();
+ const [find,setFind]=useState<{state:"idle"|"busy"|"done"|"failed";ids:string[];run:number}>({state:"idle",ids:[],run:0});
+ const typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
+ useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
+ const search=(raw:string)=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);const run=++p.run;
+  const words=raw.trim(),q=classifyQuery(words);
+  const body=/^[0-9a-f]{8}$/i.test(words)?{recordPrefix:words.toLowerCase()}:q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName}:null;
+  setFind({state:body?"busy":"idle",ids:[],run});if(!body)return;
+  p.timer=setTimeout(()=>void bff<{items?:{patientId?:string;identityStatus?:string}[]}>("registry","POST","search",{body}).then(r=>{if(run!==p.run)return;
+   setFind(r.ok?{state:"done",run,ids:(r.data.items??[]).filter(x=>x.identityStatus!=="MERGED").map(x=>str(x.patientId)).filter(Boolean)}:{state:"failed",ids:[],run});}),300);};
+ const names=usePatientNames(find.ids);const pick="pid"+find.run;
+ const fields:Field[]=[{k:"p",label:w("Patient name or number"),type:"text"},
+  ...(find.ids.length?[{k:pick,label:w("Patient"),type:"select" as const,options:find.ids.map(x=>({v:x,l:names(x)})),def:find.ids.length===1?find.ids[0]:undefined}]:[])];
+ const note=find.state==="failed"?<Note tone="warn">{w("The patient search is not answering")}</Note>:find.state==="done"&&!find.ids.length?<Note tone="warn">{w("No patient matches")}</Note>:null;
+ /** The chosen patient's record id, or "" when none is chosen. A full record number typed in the box is taken as it is. */
+ const chosen=(o:Record<string,string>)=>UUID.test(o.p.trim())?o.p.trim():UUID.test(str(o[pick]))?str(o[pick]):"";
+ return {search,fields,note,chosen};
+}
+/** The visits of one patient for a form: from the visit list, or else from the billing accounts. When neither shows one to this person, the visit
+ *  number is typed as before. The field is named after the patient, so a visit chosen for another patient is never sent. */
+function useVisits(patient:string){
+ const w=useW();const f=useFmt();const {lang}=useBilling();
+ const [found,setFound]=useState<{patient:string;rows:{id:string;at:string;stage:string}[]}>({patient:"",rows:[]});
+ useEffect(()=>{if(!patient)return;let live=true;void (async()=>{
+   const of=(x:R,ref:string)=>str(x[ref]).toLowerCase()===patient.toLowerCase();
+   const v=await bff<{items?:R[]}>("beds","GET","encounter-worklist-patient/"+patient);
+   let rows=(v.ok?v.data?.items??[]:[]).filter(x=>of(x,"patientId")&&UUID.test(str(x.encounterId))).map(x=>({id:str(x.encounterId),at:str(x.startedAt)||str(x.updatedAt),stage:str(x.stage)}));
+   if(!rows.length){const a=await call<R[]>("GET","accounts",{query:{limit:100}});
+    const mine=(a.ok&&Array.isArray(a.data)?a.data:[]).filter(x=>of(x,"patientRef")&&UUID.test(str(x.encounterRef)));
+    rows=[...new Map(mine.map(x=>[str(x.encounterRef),{id:str(x.encounterRef),at:str(x.createdAt),stage:""}])).values()];}
+   if(live)setFound({patient,rows});})();
+  return()=>{live=false;};},[patient]);
+ const key="visit"+patient.slice(0,8),ready=!!patient&&found.patient===patient,rows=ready?found.rows:[];
+ const field:Field=ready&&!rows.length?{k:key,label:w("Visit"),type:"text"}
+  :{k:key,label:w("Visit"),type:"select",options:rows.map(x=>({v:x.id,l:[f.day(x.at),x.stage?stateLabel(x.stage,lang):"",short(x.id)].filter(Boolean).join(" · ")})),def:rows.length===1?rows[0].id:undefined};
+ return {field,chosen:(o:Record<string,string>)=>str(o[key]).trim()};
 }
 /** A file field that fingerprints the chosen file; the fingerprint is what the service keeps. */
 function fileField(k:string,label:string,set:(sha:string)=>void,optional?:boolean):Field{
@@ -67,12 +125,20 @@ export function CoverPermission(){
  const rules=useIns(pickedCover?"rules/"+str(pickedCover.payer_id):null,undefined,[tick]);
  const selCover=tab==="Patient cover"?covers.rows.find(cv=>str(cv.id)===sel):undefined;
  const history=useIns(selCover?"eligibility/"+str(selCover.id):null,{limit:50},[tick]);
+ // The drawn history is of every cover; a service without that list still gives the history of the chosen cover.
+ const checksAll=useIns(tab==="Patient cover"?"eligibility":null,{limit:100},[tick]);
+ const everyCover=!checksAll.failure;const answers=everyCover?checksAll.rows:history.rows;
+ const coverOf=(e:R)=>covers.rows.find(cv=>cv.id===e.coverage_id)??selCover;
+ const eligibilityOf=(cv:R)=>{const e=checksAll.rows.find(x=>x.coverage_id===cv.id);if(e)return <Badge s={lbl(e.decision,lang)} code={e.decision}/>;
+  return everyCover&&!checksAll.loading&&checksAll.rows.length<100?<Badge s="Not checked"/>:"—";};
+ const authDetail=useIns(tab==="Prior permission"&&sel?"authorization/"+sel:null,undefined,[tick]);
+ const find=usePatientFind();const visits=useVisits(str(pickedCover?.patient_ref));
  const reg:Act={id:"reg",label:w("Register cover"),icon:<ShieldPlus aria-hidden="true"/>,kind:"p",
-  form:{title:w("Register cover"),ok:w("Register"),fields:[{k:"p",label:w("Patient"),type:"text"},{k:"i",label:w("Insurer"),type:"select",options:active.map(p=>({v:str(p.id),l:str(p.name)}))},
+  form:{title:w("Register cover"),ok:w("Register"),onChange:(k,v)=>{if(k==="p")find.search(v);},live:()=>find.note,fields:[...find.fields,{k:"i",label:w("Insurer"),type:"select",options:active.map(p=>({v:str(p.id),l:str(p.name)}))},
    {k:"c",label:w("Card number"),type:"text",optional:true},{k:"to",label:w("Valid to"),type:"date",optional:true},{k:"pol",label:w("Policy number"),type:"text"},{k:"mem",label:w("Member number"),type:"text"},
    {k:"hold",label:w("Policy holder"),type:"text",optional:true},{k:"from",label:w("Cover from"),type:"date"}],
-   run:async o=>{if(!UUID.test(o.p.trim()))return w("Enter the patient's record number (from Patients).");if(o.to&&o.to<o.from)return w("That cover has ended");
-    const r=await post("coverage-create",{patientRef:o.p.trim(),payerId:o.i,policyRef:o.pol.trim(),memberRef:o.mem.trim(),holderRef:o.hold.trim()||null,coverageFrom:o.from,coverageTo:o.to||null,cardRef:o.c.trim()||null});
+   run:async o=>{const patientRef=find.chosen(o);if(!patientRef)return w("Choose the patient from the list");if(o.to&&o.to<o.from)return w("That cover has ended");
+    const r=await post("coverage-create",{patientRef,payerId:o.i,policyRef:o.pol.trim(),memberRef:o.mem.trim(),holderRef:o.hold.trim()||null,coverageFrom:o.from,coverageTo:o.to||null,cardRef:o.c.trim()||null});
     if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
  const units=(cur:string)=>decimalsFor(digits,cur);
  const pa:Act={id:"pa",label:w("New request"),icon:<Plus aria-hidden="true"/>,kind:"p",
@@ -80,14 +146,14 @@ export function CoverPermission(){
    fields:[{k:"p",label:w("Patient"),type:"select",options:covers.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:coverLabel(cv)}))},
     {k:"i",label:w("Insurer"),type:"text",optional:true,disabled:w("Taken from the patient's cover.")},
     {k:"s",label:w("Service"),type:"select",options:rules.rows.filter(r=>r.rule_kind==="CODE"&&!r.retired_at).map(r=>({v:str(r.code_system)+"|"+str(r.code),l:str(r.description)||str(r.code)}))},
-    {k:"visit",label:w("Visit"),type:"text"},{k:"q",label:w("Quantity"),type:"text",def:"1"},{k:"cost",label:w("Expected cost"),type:"money"},{k:"from",label:w("From"),type:"date"},{k:"to",label:w("To"),type:"date"},
+    visits.field,{k:"q",label:w("Quantity"),type:"text",def:"1"},{k:"cost",label:w("Expected cost"),type:"money"},{k:"from",label:w("From"),type:"date"},{k:"to",label:w("To"),type:"date"},
     {k:"cs",label:w("Clinical support reference"),type:"text"},fileField("f",w("Clinical support file"),setSha),{k:"due",label:w("Answer expected by"),type:"date",optional:true}],
    run:async o=>{const cv=covers.rows.find(x=>x.id===o.p);if(!cv)return w("Fill in:")+" "+w("Patient");
     const el=checks.rows.find(e=>e.decision==="ELIGIBLE"&&new Date(str(e.valid_until)).getTime()>Date.now());if(!el)return insuranceRefusal("eligibility_not_confirmed",lang);
-    if(!UUID.test(o.visit.trim()))return w("Enter the visit number (from the patient's record).");if(!/^\d{1,6}$/.test(o.q)||Number(o.q)<1)return w("Fill in:")+" "+w("Quantity");
+    const visit=visits.chosen(o);if(!UUID.test(visit))return w("Enter the visit number (from the patient's record).");if(!/^\d{1,6}$/.test(o.q)||Number(o.q)<1)return w("Fill in:")+" "+w("Quantity");
     const m=toMinor(o.cost,units(str(cv.currency))??0);if(!m.ok||m.minor<0)return w("Fill in:")+" "+w("Expected cost");if(!sha)return w("Fill in:")+" "+w("Clinical support file");if(o.to<o.from)return insuranceRefusal("invalid_dates",lang);
     const [sys,code]=o.s.split("|");
-    const r=await post("auth-create",{eligibilityId:el.id,encounterRef:o.visit.trim(),requestedFrom:o.from,requestedTo:o.to,services:[{codeSystem:sys,serviceCode:code,quantity:Number(o.q),estimatedMinor:m.minor}],
+    const r=await post("auth-create",{eligibilityId:el.id,encounterRef:visit,requestedFrom:o.from,requestedTo:o.to,services:[{codeSystem:sys,serviceCode:code,quantity:Number(o.q),estimatedMinor:m.minor}],
      clinicalSupportRef:o.cs.trim(),clinicalSupportSha256:sha,responseDueAt:o.due?endOfDay(o.due):null});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
  const coverPanel=(cv:R)=>{
   const elig:Act={id:"elig",label:w("Record eligibility"),icon:<ShieldCheck aria-hidden="true"/>,kind:"p",
@@ -115,27 +181,29 @@ export function CoverPermission(){
   const exp:Act={id:"pexp",label:w(s==="APPROVED"?"Mark expired":"Cancel request"),icon:<X aria-hidden="true"/>,form:{title:w("Expire or cancel"),ok:w("Save"),
    fields:[{k:"k",label:w("What"),type:"select",options:[...(s==="APPROVED"?[{v:"expire",l:w("Expired")}]:[]),{v:"cancel",l:w("Cancelled")}]},{k:"why",label:w("Why"),type:"area",optional:true,disabled:w(NOT_KEPT)}],
    run:async o=>{const r=await post("auth-close/"+str(a.id)+"/"+o.k,v);if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  return <><Who n={names(a.patient_ref)} sub={short(a.id)}/><KV rows={[[w("Insurer"),payerName(a.payer_id)],[w("Service"),str((a.services as R[]|undefined)?.[0]?.service_code??(a.services as R[]|undefined)?.[0]?.serviceCode)||"—"],
+  // The list does not carry the services asked for; the request's own record does.
+  const asked=((str(authDetail.data?.id)===str(a.id)?authDetail.data?.services:a.services) as R[]|undefined)??[];
+  return <><Who n={names(a.patient_ref)} sub={short(a.id)}/><KV rows={[[w("Insurer"),payerName(a.payer_id)],[w("Service"),str(asked[0]?.service_code)||"—"],
    [w("Expected cost"),f.money(a.estimate_minor,a.currency)],[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Reference"),str(a.decision_ref)||"—"]]}/>
    <Actions items={[s==="DRAFT"&&sub,s==="SUBMITTED"&&dec,["DRAFT","SUBMITTED","APPROVED"].includes(s)&&exp]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const coverCols:Col<R>[]=[{t:w("Patient"),f:cv=><Who n={names(cv.patient_ref)}/>,sort:cv=>names(cv.patient_ref)},{t:w("Insurer"),f:cv=>payerName(cv.payer_id),sort:cv=>payerName(cv.payer_id)},{t:w("Card"),f:cv=><code>{card(cv)}</code>},
-  {t:w("Pays"),num:true,f:cv=>payerPays(cv.payer_id)},{t:w("Valid to"),f:cv=>str(cv.coverage_to)||"—",sort:cv=>str(cv.coverage_to)},{t:w("Eligibility"),f:cv=>cv.eligibility_decision?<Badge s={lbl(cv.eligibility_decision,lang)} code={cv.eligibility_decision}/>:"—"},{t:w("State"),f:cv=><Badge s={lbl(cv.status,lang)} code={cv.status}/>}];
+  {t:w("Pays"),num:true,f:cv=>payerPays(cv.payer_id)},{t:w("Valid to"),f:cv=>str(cv.coverage_to)||"—",sort:cv=>str(cv.coverage_to)},{t:w("Eligibility"),f:eligibilityOf},{t:w("State"),f:cv=><Badge s={lbl(cv.status,lang)} code={cv.status}/>}];
  const authCols:Col<R>[]=[{t:w("Request"),f:a=><b>{short(a.id)}</b>},{t:w("Patient"),f:a=><Who n={names(a.patient_ref)}/>},{t:w("Insurer"),f:a=>payerName(a.payer_id)},
   {t:w("Service"),f:a=>str((a.services as R[]|undefined)?.[0]?.service_code)||"—"},{t:w("Cost"),num:true,f:a=>f.money(a.estimate_minor,a.currency)},{t:w("State"),f:a=><Badge s={lbl(a.status,lang)} code={a.status}/>}];
  const cur=str(auths.rows[0]?.currency);
  return <Page>
   <Head icon={<ShieldCheck aria-hidden="true"/>} title={w("Cover & permission")} sub={tab==="Patient cover"?w("Who is covered, and by whom"):w("Permission the insurer must give before some services")}>
    <Actions items={[tab==="Patient cover"?reg:pa]} open={open} setOpen={setOpen} onDone={done}/></Head>
-  <Gate failure={payers.failure??covers.failure}/>
+  <Gate failure={payers.failure??covers.failure}/><NotConnected/>
   <Tabs label={w("Cover & permission")} items={[{key:"Patient cover",label:w("Patient cover")},{key:"Prior permission",label:w("Prior permission")}]} value={tab} onChange={k=>{setTab(k);setSel(null);setOpen(null);}}/>
   {tab==="Patient cover"?<>
    <List label={w("Patient cover")} rows={covers.rows} cols={coverCols} rowKey={cv=>str(cv.id)} search={cv=>names(cv.patient_ref)+" "+str(cv.member_ref)+" "+payerName(cv.payer_id)}
     chips={payers.rows.map(p=>({key:str(p.id),label:str(p.name)}))} chipOf={cv=>[str(cv.payer_id)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={coverPanel} empty={w("Nothing to show.")}/>
-   {selCover&&<Card title={w("Eligibility history")}><table className="list-rows cx-tb"><caption className="sr">{w("Eligibility history")}</caption>
+   {(everyCover||selCover)&&<Card title={w("Eligibility history")}><table className="list-rows cx-tb"><caption className="sr">{w("Eligibility history")}</caption>
     <thead><tr>{["Insurer","Card","Checked","Answer","Reference"].map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
-    <tbody>{history.rows.map(e=><tr key={str(e.id)}><td data-l={w("Insurer")}>{payerName(selCover.payer_id)}</td><td data-l={w("Card")}>{card(selCover)}</td><td data-l={w("Checked")}>{f.day(e.recorded_at??e.created_at)}</td>
+    <tbody>{answers.map(e=><tr key={str(e.id)}><td data-l={w("Insurer")}>{payerName(e.payer_id)}</td><td data-l={w("Card")}>{card(coverOf(e)??{})||"—"}</td><td data-l={w("Checked")}>{f.day(e.decided_at)||"—"}</td>
      <td data-l={w("Answer")}><Badge s={lbl(e.decision,lang)} code={e.decision}/></td><td data-l={w("Reference")}>{str(e.source_response_ref)||"—"}</td></tr>)}</tbody></table>
-    {!history.rows.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}</Card>}
+    {!answers.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}</Card>}
    <Grid2 insight><Chart title={w("Patients covered, by insurer")} sub={w("Number")}><HBars rows={tally(covers.rows,cv=>payerName(cv.payer_id))} fmt={String} none={w("Nothing yet")}/></Chart>
     <Chart title={w("Cover state")} sub={w("Number")}><HBars rows={tally(covers.rows,cv=>lbl(cv.status,lang))} fmt={String} none={w("Nothing yet")}/></Chart></Grid2>
   </>:<>
@@ -151,6 +219,8 @@ export function CoverPermission(){
 
 /* ------------------------------------------------------------------ Claims */
 const FLOW=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","SETTLED"];
+/** A claim the insurer decided at nothing: the confirmed decision, or the appeal after it, leaves no approved amount. */
+const isDenied=(c:R)=>(c.status==="ADJUDICATED"||c.status==="APPEALED")&&c.approved_minor!=null&&numv(c.approved_minor)===0;
 export function Claims(){
  const w=useW();const f=useFmt();const {lang,digits}=useBilling();const toast=useToast();const post=usePost();
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);const [sha,setSha]=useState("");
@@ -161,17 +231,21 @@ export function Claims(){
  const picked=claims.rows.find(x=>str(x.id)===sel);const detail=useIns(picked?"claim/"+str(picked.id):null,undefined,[tick]);
  const rules=useIns(picked?"rules/"+str(picked.payer_id):null,undefined,[tick]);
  const done=(m:string)=>{setTick(x=>x+1);setSha("");toast.show(m);};
+ const [pick,setPick]=useState("");const visits=useVisits(str(covers.rows.find(cv=>str(cv.id)===pick)?.patient_ref));
  const doc=(o:Record<string,string>)=>o.dref?.trim()&&sha?[{ref:o.dref.trim(),sha256:sha}]:null;
  const newClaim:Act={id:"newclaim",label:w("New claim"),icon:<Plus aria-hidden="true"/>,kind:"p",
-  form:{title:w("New claim"),ok:w("Create draft"),onChange:k=>{if(k==="doc")setSha("");},fields:[{k:"a",label:w("Account with cover"),type:"select",options:covers.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:names(cv.patient_ref)+" · "+payerName(cv.payer_id)}))},
-   {k:"visit",label:w("Visit"),type:"text"},{k:"sd",label:w("Service date"),type:"date",optional:true},
+  form:{title:w("New claim"),ok:w("Create draft"),onChange:(k,v)=>{if(k==="doc")setSha("");if(k==="a")setPick(v);},fields:[{k:"a",label:w("Account with cover"),type:"select",options:covers.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:names(cv.patient_ref)+" · "+payerName(cv.payer_id)}))},
+   visits.field,{k:"sd",label:w("Service date"),type:"date",optional:true},
    {k:"au",label:w("Approved permission"),type:"select",options:[{v:"",l:w("None needed")},...approved.rows.map(a=>({v:str(a.id),l:short(a.id)+" · "+names(a.patient_ref)+" · "+payerName(a.payer_id)}))],optional:true},{k:"dref",label:w("Supporting document"),type:"text"},fileField("doc",w("Supporting document")+" ("+w("file")+")",setSha)],
-   run:async o=>{if(!UUID.test(o.visit.trim()))return w("Enter the visit number (from the patient's record).");const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);
-    if(claims.rows.some(x=>x.encounter_ref===o.visit.trim()&&x.status!=="CANCELLED"))return w("This account already has a claim");
-    const r=await post("claim-prepare",{encounterRef:o.visit.trim(),coverageId:o.a,authorizationIds:o.au?[o.au]:[],evidence:ev,...(o.sd?{serviceDate:o.sd}:{})});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
+   run:async o=>{const visit=visits.chosen(o);if(!UUID.test(visit))return w("Enter the visit number (from the patient's record).");const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);
+    if(claims.rows.some(x=>x.encounter_ref===visit&&x.status!=="CANCELLED"))return w("This account already has a claim");
+    const r=await post("claim-prepare",{encounterRef:visit,coverageId:o.a,authorizationIds:o.au?[o.au]:[],evidence:ev,...(o.sd?{serviceDate:o.sd}:{})});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
  const panel=(cl:R)=>{const s=str(cl.status);const v={expectedVersion:numv(cl.version)};const id=str(cl.id);const cur=str(cl.currency);const dec=decimalsFor(digits,cur)??0;
-  const d=detail.data;const adj=((d?.adjudications as R[]|undefined)??[]);const appeals=((d?.appeals as R[]|undefined)??[]);
-  const lastAdj=adj[adj.length-1];const recorded=adj.filter(a=>a.status==="RECORDED");const denied=lastAdj?.outcome==="DENIED";
+  const d=str(detail.data?.id)===id?detail.data:undefined;const adj=((d?.adjudications as R[]|undefined)??[]);const appeals=((d?.appeals as R[]|undefined)??[]);
+  const lastAdj=adj[adj.length-1];const recorded=adj.filter(a=>a.status==="RECORDED");const denied=isDenied(cl);
+  // The drawn red reason: the decision and its denied line codes; after an appeal, only a refused appeal still has one.
+  const lastAppeal=appeals.filter(a=>a.status==="DECIDED").pop();const codes=((lastAdj?.denied_lines as R[]|undefined)??[]).map(x=>str(x.code)).filter(Boolean).join(", ");
+  const reason=lastAppeal?(lastAppeal.outcome==="UPHELD"?w("Appeal refused"):""):lastAdj&&lastAdj.outcome!=="PAID"?lbl(lastAdj.outcome,lang)+(codes?": "+codes:""):"";
   const simple=(aid:string,label:string,icon:React.ReactNode,route:string,title:string,ok:string,extra:Field[]=[],p?:boolean):Act=>({id:aid,label:w(label),icon,kind:p?"p":undefined,
    form:{title:w(title),ok:w(ok),fields:extra,run:async o=>{const r=await post(route,aid==="ccancel"?{...v,reason:str(o.why).trim()||null}:v);if(!r.ok)return r.msg;done(w("Saved"));return "";}}});
   const prep=simple("prep","Prepare and check",<Pencil aria-hidden="true"/>,"claim-validate/"+id,"Claim details","Save and check",[{k:"dx",label:w("Diagnosis code from the doctor"),type:"text",optional:true,disabled:w("Read from the visit by the insurance service.")}],true);
@@ -188,7 +262,7 @@ export function Claims(){
     const lines=o.codes.split(/[,\s]+/).filter(Boolean).map(code=>({code}));if(o.d!=="PAID"&&!lines.length)return w("Enter the denied line codes");
     const r=await post("adjudication/"+id,{...v,outcome:o.d,approvedMinor:m.minor,deniedLines:lines,remittanceRef:o.rm.trim(),responseSha256:sha});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const confirm:Act={id:"confirm2",label:w("Confirm"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",form:{title:w("Confirm the adjudication"),ok:w("Confirm"),info:w("A different person from the one who recorded it."),
-   fields:[{k:"c",label:w("I have seen the insurer's answer"),type:"check"}],run:async o=>{if(o.c!=="true")return w("Fill in:")+" "+w("I have seen the insurer's answer");
+   fields:[{k:"c",label:w("I have seen the insurer's answer"),type:"check"}],run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("I have seen the insurer's answer");
     const r=await post("adjudication-confirm/"+str(recorded[0]?.id),{...v,claimId:id});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const settle:Act={id:"settle",label:w("Record money"),icon:<Coins aria-hidden="true"/>,kind:"p",form:{title:w("Record the money received"),ok:w("Settle"),info:w("The amount must equal what was accepted."),
    fields:[{k:"amt",label:w("Amount received"),type:"money"},{k:"r",label:w("Bank reference"),type:"text"}],
@@ -203,24 +277,24 @@ export function Claims(){
    fields:[{k:"d",label:w("Outcome"),type:"select",options:["OVERTURNED","PARTIAL","UPHELD"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount now approved"),type:"money"},{k:"r",label:w("Reference"),type:"text"},fileField("f",w("Answer file"),setSha)],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok)return w("Fill in:")+" "+w("Amount now approved");if(!sha)return w("Fill in:")+" "+w("Answer file");const ap=appeals[appeals.length-1];if(!ap)return insuranceRefusal("not_found",lang);
     const r=await post("appeal-decision/"+str(ap.id),{...v,claimId:id,outcome:o.d,approvedMinor:m.minor,decisionRef:o.r.trim(),decisionSha256:sha});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const writeoff:Act={id:"writeoff",label:w("Write off"),icon:<Eraser aria-hidden="true"/>,form:{title:w("Write off this claim"),ok:w("Write off"),icon:<Eraser aria-hidden="true"/>,info:w("The claim is closed for good. The amount returns to what the patient owes; the insurer's share is given up."),
+  const writeoff:Act={id:"writeoff",label:w("Write off"),icon:<Eraser aria-hidden="true"/>,form:{title:w("Write off a refused claim"),ok:w("Write off"),icon:<Eraser aria-hidden="true"/>,info:w("The claim is closed for good. The amount returns to what the patient owes; the insurer's share is given up."),
    fields:[{k:"why",label:w("Reason"),type:"area"}],
    run:async o=>{const r=await post("claim-writeoff/"+id,{expectedVersion:numv(cl.version),reason:o.why.trim()});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const at=FLOW.indexOf(s);
   return <><Who n={names(cl.patient_ref)} sub={short(id)+" · "+payerName(cl.payer_id)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cur)}</Amount>
    <ol className="cx-steps">{FLOW.map((x,k)=><li key={x} className={k<at?"done":k===at?"now":undefined}>{lbl(x,lang)}</li>)}</ol>
    <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
-   {lastAdj&&lastAdj.outcome!=="PAID"&&<Note tone="urg">{lbl(lastAdj.outcome,lang)}</Note>}
-   <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&lastAdj?.outcome!=="PAID"&&appeal,
+   {reason&&<Note tone="urg">{reason}</Note>}
+   <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&!!reason&&appeal,
     s==="APPEALED"&&appres,s==="VALIDATED"&&revise,(s==="DRAFT"||s==="VALIDATED")&&cancel,s==="ADJUDICATED"&&denied&&writeoff]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const rows=claims.rows;const cur=str(rows[0]?.currency);const sum=(l:R[])=>f.money(l.reduce((s,x)=>s+numv(x.total_minor),0),cur);
  const cols:Col<R>[]=[{t:w("Claim"),f:x=><b>{short(x.id)}</b>,sort:x=>str(x.id)},{t:w("Patient"),f:x=><Who n={names(x.patient_ref)}/>,sort:x=>names(x.patient_ref)},{t:w("Insurer"),f:x=>payerName(x.payer_id),sort:x=>payerName(x.payer_id)},
   {t:w("Diagnosis"),f:x=>str(x.diagnosis_code)||"—"},{t:w("Amount"),num:true,f:x=>f.money(x.total_minor,x.currency),sort:x=>numv(x.total_minor)},{t:w("State"),f:x=><Badge s={lbl(x.status,lang)} code={x.status}/>,sort:x=>str(x.status)}];
  return <Page>
   <Head icon={<FileText aria-hidden="true"/>} title={w("Claims")} sub={w("Create, check, send, adjudicate, confirm, settle, appeal")}><Actions items={[newClaim]} open={open} setOpen={setOpen} onDone={done}/></Head>
-  <Gate failure={claims.failure}/>
+  <Gate failure={claims.failure}/><NotConnected/>
   <Kpis items={[{t:w("Drafts"),v:String(rows.filter(x=>x.status==="DRAFT").length),icon:<Pencil/>},{t:w("With insurers"),v:sum(rows.filter(x=>x.status==="SUBMITTED"||x.status==="APPEALED")),icon:<Send/>,tone:"warn"},
-   {t:w("Denied"),v:"—",icon:<X/>,tone:"urg",sub:w("Read on each claim")},{t:w("Settled"),v:sum(rows.filter(x=>x.status==="SETTLED")),icon:<CheckCheck/>,tone:"ok"}]}/>
+   {t:w("Denied"),v:claims.failure?"—":String(rows.filter(isDenied).length),icon:<X/>,tone:"urg"},{t:w("Settled"),v:sum(rows.filter(x=>x.status==="SETTLED")),icon:<CheckCheck/>,tone:"ok"}]}/>
   <List label={w("Claims")} rows={rows} cols={cols} rowKey={x=>str(x.id)} search={x=>short(x.id)+" "+names(x.patient_ref)+" "+payerName(x.payer_id)}
    chips={["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"].map(k=>({key:k,label:lbl(k,lang)}))} chipOf={x=>[str(x.status)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to show.")}/>
   <Grid2 insight><Chart title={w("Claims by state")} sub={w("Amount")}><HBars rows={tally(rows.filter(x=>str(x.currency)===cur),x=>lbl(x.status,lang),x=>numv(x.total_minor))} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart>
@@ -232,8 +306,8 @@ export function Claims(){
 /* ------------------------------------------------------------------ Insurers & rules */
 export function InsurersRules(){
  const w=useW();const {lang}=useBilling();const toast=useToast();const post=usePost();
- const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);const [ruleFor,setRuleFor]=useState("");
- const payers=useIns("payers",{limit:100},[tick]);const rp=ruleFor||str(payers.rows[0]?.id);const rules=useIns(rp?"rules/"+rp:null,undefined,[tick,rp]);
+ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
+ const payers=useIns("payers",{limit:100},[tick]);const settings=useInsuranceSettings();
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  const st=(p:R)=>p.status==="ACTIVE"?"Active":p.status==="SUSPENDED"||p.status==="REFUSED"?"Ended":"Proposed";
  const newpay:Act={id:"newpay",label:w("New insurer"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("New insurer"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
@@ -245,13 +319,19 @@ export function InsurersRules(){
    // The service keeps the patient's share; the drawn "Pays (%)" is the insurer's part (100 minus it).
    const r=await post("payer-create",{name:n,code:o.code.trim()||null,patientSharePercent:pct?Math.round((100-Number(pct))*100)/100:null,claimDays:days?Number(days):null});
    if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
- const [authFor,setAuthFor]=useState<Record<string,string>>({});
+ /** The rules of every insurer, in the order of the insurers; one insurer whose rules are not read is said, never shown as having none. */
+ const [allRules,setAllRules]=useState<{rows:R[];failure?:string}>({rows:[]});
  const payerIds=payers.rows.map(p=>str(p.id)).join(",");
  useEffect(()=>{let live=true;const ids=payerIds?payerIds.split(","):[];
-  void Promise.all(ids.map(id=>api<R[]>("GET","rules/"+id).then(r=>[id,r.ok&&Array.isArray(r.data)?r.data:[]] as [string,R[]]))).then(all=>{if(!live)return;
-   setAuthFor(Object.fromEntries(all.map(([id,rs])=>[id,rs.filter(r=>r.rule_kind==="AUTH_REQUIRED"&&r.requires_authorization===true&&!r.retired_at&&r.review_status!=="REFUSED").map(r=>str(r.description)||str(r.code)).join(", ")])));});
+  void Promise.all(ids.map(id=>api<R[]>("GET","rules/"+id))).then(all=>{if(!live)return;const bad=all.find(r=>!r.ok);
+   setAllRules({rows:all.flatMap(r=>r.ok&&Array.isArray(r.data)?r.data:[]),failure:bad&&!bad.ok?bad.error:undefined});});
   return()=>{live=false;};},[payerIds,tick]);
- const needs=(p:R)=>[str(p.needs_authorization_note),authFor[str(p.id)]].filter(Boolean).join(" · ")||"—";
+ const inUse=(p:R,kind:string)=>allRules.rows.filter(r=>r.payer_id===p.id&&r.rule_kind===kind&&!r.retired_at&&r.review_status!=="REFUSED");
+ const named=(rs:R[])=>rs.map(r=>str(r.description)||str(r.code));
+ const needs=(p:R)=>[str(p.needs_authorization_note),named(inUse(p,"AUTH_REQUIRED").filter(r=>r.requires_authorization===true)).join(", ")].filter(Boolean).join(" · ")||"—";
+ const payerName=(id:unknown)=>str(payers.rows.find(p=>p.id===id)?.name)||"—";
+ // The setting's code systems, then those already in use, and the currency rule every claim needs, so nothing that could be added before is lost.
+ const systems=[...new Set([...settings.systems,...allRules.rows.map(r=>str(r.code_system)).filter(x=>x&&x!=="APPEAL"),"CURRENCY"])].map(x=>({v:x,l:x==="CURRENCY"?w("Currency"):w(x)}));
  const terms=useIns(sel?"terms/"+sel:null,undefined,[tick,sel]);const termsOpen=terms.rows.find(t=>t.status==="PROPOSED");
  const pays=(p:R)=>p.patient_share_percent==null||str(p.patient_share_percent)===""?"—":String(Math.round((100-Number(p.patient_share_percent))*100)/100)+"%";
  const refuse:(p:R)=>Act=p=>({id:"rejectpayer",label:w("Refuse"),icon:<X aria-hidden="true"/>,form:{title:w("Refuse"),ok:w("Refuse"),icon:<X aria-hidden="true"/>,
@@ -261,13 +341,13 @@ export function InsurersRules(){
    fields:target==="SUSPENDED"?[{k:"why",label:w("Why"),type:"area" as const,optional:true}]:[],
    run:async(o:Record<string,string>)=>{const r=await post("payer-status/"+str(p.id),{expectedVersion:numv(p.version),target,reason:str(o.why).trim()||null});if(!r.ok)return r.msg;done(w("Saved"));return "";}}});
   const s=st(p);
-  return <><h2>{str(p.name)}</h2><KV rows={[[w("Code"),str(p.payer_code)||"—"],[w("Pays"),pays(p)],[w("Permission needed for"),needs(p)],[w("Days to claim"),str(p.claim_days)||"—"],[w("State"),<Badge key="s" s={s}/>]]}/>
+  return <><h2>{str(p.name)}</h2><KV rows={[[w("Code"),str(p.payer_code)||"—"],[w("Pays"),pays(p)],[w("Permission needed for"),needs(p)],[w("Days to claim"),str(p.claim_days)||"—"],[w("State"),<Badge key="s" s={s}/>],[w("Appeal grounds"),named(inUse(p,"APPEAL_GROUND")).join(" · ")||"—"]]}/>
    {termsOpen&&termsOpen.payer_id===p.id&&<Note tone="warn">{w("Waiting for a second person")}: {w("Insurer pays (%)")} {termsOpen.patient_share_percent==null?"—":String(Math.round((100-Number(termsOpen.patient_share_percent))*100)/100)} · {w("Days to send a claim")} {str(termsOpen.claim_days)||"—"} · {str(termsOpen.reason)}</Note>}
    <Actions items={[{id:"rules",label:w("Change rules"),icon:<Pencil aria-hidden="true"/>,kind:"p",form:{title:w("Change the rules"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
      fields:[{k:"pct",label:w("Insurer pays (%)"),type:"text",optional:true,def:p.patient_share_percent==null?"":String(Math.round((100-Number(p.patient_share_percent))*100)/100)},
       {k:"auth",label:w("Needs permission for"),type:"text",optional:true,def:str(p.needs_authorization_note)},{k:"days",label:w("Days to send a claim"),type:"text",optional:true,def:str(p.claim_days)},
       {k:"why",label:w("Why"),type:"area"}],
-     run:async(o:Record<string,string>)=>{setRuleFor(str(p.id));const pct=o.pct.trim().replace(",","."),days=o.days.trim();
+     run:async(o:Record<string,string>)=>{const pct=o.pct.trim().replace(",","."),days=o.days.trim();
       if(pct&&!(/^\d{1,3}(\.\d{1,2})?$/.test(pct)&&Number(pct)<=100))return w("Fill in:")+" "+w("Insurer pays (%)");
       if(days&&!(/^\d{1,3}$/.test(days)&&Number(days)>=1&&Number(days)<=730))return w("Fill in:")+" "+w("Days to send a claim");
       const r=await post("terms-propose/"+str(p.id),{patientSharePercent:pct?Math.round((100-Number(pct))*100)/100:null,claimDays:days?Number(days):null,needsAuthorization:o.auth.trim()||null,reason:o.why.trim()});
@@ -281,24 +361,23 @@ export function InsurersRules(){
     s==="Proposed"&&refuse(p),
     s==="Ended"&&{id:"reactivate",label:w("Reactivate"),icon:<RefreshCw aria-hidden="true"/>,...status("ACTIVE")}]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const addRule:Act={id:"addrule",label:w("Add rule"),icon:<Plus aria-hidden="true"/>,kind:"p",form:{title:w("Add a payer rule"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
-  fields:[{k:"p",label:w("Insurer"),type:"select",options:payers.rows.map(p=>({v:str(p.id),l:str(p.name)})),def:rp},{k:"kind",label:w("Rule"),type:"select",options:["CODE","AUTH_REQUIRED","APPEAL_GROUND"].map(k=>({v:k,l:k}))},
-   {k:"system",label:w("Code system"),type:"text",optional:true},{k:"code",label:w("Code"),type:"text"},{k:"description",label:w("Description"),type:"text",optional:true}],
-  run:async o=>{const b=payerRuleBody(o.kind==="APPEAL_GROUND"?{...o,system:"APPEAL",auth:"true"}:{...o,auth:"true"});if(!b)return insuranceRefusal("invalid",lang);
-   const r=await post("rule-add/"+o.p,b);if(!r.ok)return r.msg;setRuleFor(o.p);done(w("Saved"));return "";}}};
- const cols:Col<R>[]=[{t:w("Insurer"),f:p=><b>{str(p.name)}</b>},{t:w("Pays"),num:true,f:p=>pays(p)},{t:w("Permission needed for"),f:p=>needs(p)},{t:w("Days to claim"),num:true,f:p=>str(p.claim_days)||"—"},{t:w("State"),f:p=><Badge s={st(p)}/>}];
+  fields:[{k:"p",label:w("Insurer"),type:"select",options:payers.rows.map(p=>({v:str(p.id),l:str(p.name)}))},{k:"kind",label:w("Rule"),type:"select",options:["CODE","AUTH_REQUIRED","APPEAL_GROUND"].map(k=>({v:k,l:k}))},
+   {k:"system",label:w("Code system"),type:"select",options:systems,optional:true},{k:"code",label:w("Code"),type:"text"},{k:"description",label:w("Description"),type:"text",optional:true}],
+  run:async o=>{if(o.kind!=="APPEAL_GROUND"&&!o.system)return w("Fill in:")+" "+w("Code system");const b=payerRuleBody(o.kind==="APPEAL_GROUND"?{...o,system:"APPEAL",auth:"true"}:{...o,auth:"true"});if(!b)return insuranceRefusal("invalid",lang);
+   const r=await post("rule-add/"+o.p,b);if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
+ const cols:Col<R>[]=[{t:w("Insurer"),f:p=><><b>{str(p.name)}</b><small>{str(p.payer_code)}</small></>},{t:w("Pays"),num:true,f:p=>pays(p)},{t:w("Permission needed for"),f:p=>needs(p)},{t:w("Days to claim"),num:true,f:p=>str(p.claim_days)||"—"},{t:w("State"),f:p=><Badge s={st(p)}/>}];
  return <Page>
   <Head icon={<Building2 aria-hidden="true"/>} title={w("Insurers & rules")} sub={w("Insurers, their codes and rules. A second person activates.")}><Actions items={[newpay]} open={open} setOpen={setOpen} onDone={done}/></Head>
-  <Gate failure={payers.failure}/>
-  <List label={w("Insurers & rules")} rows={payers.rows} cols={cols} rowKey={p=>str(p.id)} search={p=>str(p.name)} chips={["Active","Proposed","Ended"].map(k=>({key:k,label:w(k)}))} chipOf={p=>[st(p)]}
+  <Gate failure={payers.failure??allRules.failure}/><NotConnected/>
+  <List label={w("Insurers & rules")} rows={payers.rows} cols={cols} rowKey={p=>str(p.id)} search={p=>str(p.name)+" "+str(p.payer_code)} chips={["Active","Proposed","Ended"].map(k=>({key:k,label:w(k)}))} chipOf={p=>[st(p)]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to show.")}/>
   <Card title={w("Rules by insurer")}>
-   <div className="cx-period"><label>{w("Insurer")}<select className="in" value={rp} onChange={e=>setRuleFor(e.target.value)}>{payers.rows.map(p=><option key={str(p.id)} value={str(p.id)}>{str(p.name)}</option>)}</select></label></div>
-   <table className="list-rows cx-tb"><caption className="sr">{w("Rules by insurer")}</caption><thead><tr>{["Rule","Code system","Code","Description","State",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
-    <tbody>{rules.rows.map(r=><tr key={str(r.id)}><td data-l={w("Rule")}>{str(r.rule_kind)}</td><td data-l={w("Code system")}>{str(r.code_system)}</td><td data-l={w("Code")}><code>{str(r.code)}</code></td><td data-l={w("Description")}>{str(r.description)||"—"}</td>
+   <table className="list-rows cx-tb"><caption className="sr">{w("Rules by insurer")}</caption><thead><tr>{["Insurer","Rule","System","Code","Description","State",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
+    <tbody>{allRules.rows.map(r=><tr key={str(r.id)}><td data-l={w("Insurer")}>{payerName(r.payer_id)}</td><td data-l={w("Rule")}>{str(r.rule_kind)}</td><td data-l={w("System")}>{str(r.code_system)}</td><td data-l={w("Code")}><code>{str(r.code)}</code></td><td data-l={w("Description")}>{str(r.description)||"—"}</td>
      <td data-l={w("State")}><Badge s={r.retired_at?"Retired":r.review_status==="PROPOSED"?"Proposed":r.review_status==="REFUSED"?"Refused":"Active"}/></td>
      <td>{!r.retired_at&&r.review_status==="PROPOSED"&&<Btn label={w("Approve")} icon={<CheckCheck aria-hidden="true"/>} kind="p" onClick={()=>void post("rule-review/"+str(r.id),{decision:"APPROVED"}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}
       {!r.retired_at&&r.review_status!=="PROPOSED"&&r.review_status!=="REFUSED"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} onClick={()=>void post("rule-retire/"+str(r.id),{}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}</td></tr>)}</tbody></table>
-   {!rules.rows.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
+   {!allRules.rows.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
    <Actions items={[addRule]} open={open} setOpen={setOpen} onDone={done}/>
   </Card>
   <Grid2 insight><Chart title={w("Share each insurer pays")} sub={w("Percent")}><HBars rows={payers.rows.filter(p=>p.patient_share_percent!=null&&str(p.patient_share_percent)!=="").map(p=>[str(p.name),Math.round((100-Number(p.patient_share_percent))*100)/100] as [string,number])} fmt={String} none={w("Nothing to show.")}/></Chart>

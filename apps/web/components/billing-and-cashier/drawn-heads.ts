@@ -9,7 +9,7 @@ const HEADS:Record<HeadTab,{icon:LucideIcon;en:Words;fr:Words}>={
  folios:{icon:Folders,en:{title:"Patient accounts",sub:"One running account for each visit or stay"},fr:{title:"Comptes patients",sub:"Un compte courant pour chaque visite ou séjour"}},
  S02:{icon:ListChecks,en:{title:"Charges",sub:"Captured by departments, then posted to the account"},fr:{title:"Actes facturés",sub:"Saisis par les services, puis portés au compte"}},
  S03:{icon:ReceiptText,en:{title:"Invoices",sub:"Draft, issue, dispute, cancel"},fr:{title:"Factures",sub:"Brouillon, émission, contestation, annulation"}},
- S04:{icon:Banknote,en:{title:"Cashier desk",sub:"Everyone with a balance, emergencies first"},fr:{title:"Guichet de caisse",sub:"Toutes les personnes avec un solde, les urgences d’abord"}},
+ S04:{icon:Banknote,en:{title:"Cashier desk",sub:"Everyone with a balance, emergencies first"},fr:{title:"Caisse",sub:"Toutes les personnes avec un solde, les urgences d’abord"}},
  S05:{icon:Receipt,en:{title:"Receipts & refunds",sub:"Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person."},
   fr:{title:"Reçus et remboursements",sub:"Un reçu n’est jamais modifié ni supprimé. Une erreur est annulée ou remboursée par une deuxième personne."}},
  S06:{icon:Receipt,en:{title:"Receipts & refunds",sub:"Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person."},

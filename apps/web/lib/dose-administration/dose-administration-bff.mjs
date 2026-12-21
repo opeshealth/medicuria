@@ -4,7 +4,9 @@
  * staff-session bearer never reaches the browser. Fails closed: 503 module_not_authorized unless MEDICURIA_M09_ENABLED=true AND MEDICURIA_M09_AUTHORIZATION_REF are both configured (checked
  * first, for every route and method); 503 cell_not_integrated until a trusted clinical cell origin is configured. The backend stays authoritative; nothing here supplies clinical content.
  */
+import {createHash} from "node:crypto";
 import {admission,validUuid,configuredCellOrigin} from "../clinical-cell.mjs";
+import {signinBackChannel} from "../identity-and-access/pin-step-up.mjs";
 
 const privacy={"Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Content-Type":"application/json; charset=utf-8"};
 const reply=(status,value)=>new Response(JSON.stringify(value),{status,headers:privacy});
@@ -24,6 +26,8 @@ export const VERBS=Object.freeze({
  fhir:{method:"GET",subject:"dose",cap:"medication:read",path:id=>A+"/"+id+"/fhir"},
  check:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:check",bindDose:true,path:()=>P+"/medication-dose-checks"},
  witness:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:witness",bindDose:true,path:()=>P+"/medication-dose-witnesses"},
+ // The witness beside the nurse (drawing 3-nurse): staff ID and PIN go once to the sign-in service, and only its signed proof goes to the cell.
+ witnessPin:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:administer",bindDose:true,pinProof:true,path:()=>P+"/medication-dose-witnesses/bedside"},
  administer:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:administer",bindDose:true,path:()=>A},
  outcome:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:dose:outcome",bindDose:true,path:()=>P+"/medication-dose-outcomes"},
  correct:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:correct",ifMatch:true,path:id=>A+"/"+id+"/corrections"},
@@ -63,6 +67,9 @@ const when=x=>typeof x==="string"&&INSTANT.test(x)&&!Number.isNaN(Date.parse(x))
 const version=x=>Number.isSafeInteger(x)&&x>=1;
 const coded=x=>{const c=closed(x,["system","code"]);return !!c&&typeof c.system==="string"&&SYSTEM.test(c.system)&&typeof c.code==="string"&&CODE.test(c.code);};
 const opt=(v,k,test)=>v[k]===undefined||test(v[k]);
+/** Typed text, stored as entered: not blank, at most max characters, one line, no control characters. */
+const text=max=>x=>typeof x==="string"&&x.trim().length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
+const EXPIRY=/^20[0-9]{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?$/;
 const given=b=>coded(b.medication)&&dose(b.doseValue)&&coded(b.unit)&&coded(b.route);
 
 export const SCAN_UNAVAILABLE=Object.freeze(["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE"]);
@@ -79,16 +86,22 @@ export function parseBody(verb,v){
    if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!PURPOSES.includes(b.purpose)||!opt(b,"checkId",id)||(b.purpose==="CORRECTION"&&b.checkId!==undefined))return null;
    return Object.freeze({...b});
   }
+  case "witnessPin":{
+   const b=closed(v,["commandId","doseId","patientId","checkId","staffId","pin"]);
+   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!id(b.checkId)||!text(64)(b.staffId)||typeof b.pin!=="string"||!b.pin||b.pin.length>256)return null;
+   return Object.freeze({...b});
+  }
   case "administer":{
-   const b=closed(v,["commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"],["checkId","site","witnessAttestationId","lateReasonCode","downtimeRef"]);
+   const b=closed(v,["commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"],["checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment"]);
    if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||!version(b.safetyRevision)||!given(b)||!when(b.occurredAt)||!ENTRY_MODES.includes(b.entryMode))return null;
    if(!opt(b,"checkId",id)||!opt(b,"site",coded)||!opt(b,"witnessAttestationId",id)||!opt(b,"lateReasonCode",reason)||!opt(b,"downtimeRef",ref))return null;
+   if(!opt(b,"batchNumber",text(64))||!opt(b,"productExpiry",x=>typeof x==="string"&&EXPIRY.test(x))||!opt(b,"rate",text(60))||!opt(b,"painScore",x=>Number.isInteger(x)&&x>=0&&x<=10)||!opt(b,"wastedAmount",text(60))||!opt(b,"comment",text(500)))return null;
    if((b.entryMode==="DOWNTIME")!==(b.downtimeRef!==undefined)||(b.entryMode==="REALTIME")!==(b.lateReasonCode===undefined))return null;
    return Object.freeze({...b});
   }
   case "outcome":{
-   const b=closed(v,["commandId","doseId","patientId","orderVersion","outcome","reasonCode","occurredAt"],["escalationRef","reviewAt"]);
-   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||!OUTCOMES.includes(b.outcome)||!reason(b.reasonCode)||!when(b.occurredAt)||!opt(b,"escalationRef",ref)||!opt(b,"reviewAt",when))return null;
+   const b=closed(v,["commandId","doseId","patientId","orderVersion","outcome","reasonCode","occurredAt"],["escalationRef","reviewAt","details"]);
+   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||!OUTCOMES.includes(b.outcome)||!reason(b.reasonCode)||!when(b.occurredAt)||!opt(b,"escalationRef",ref)||!opt(b,"reviewAt",when)||!opt(b,"details",text(500)))return null;
    return Object.freeze({...b});
   }
   case "correct":{
@@ -151,7 +164,29 @@ export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch})
  finally{clearTimeout(timer);}
 }
 
-/** Order of refusal: module gate -> route -> origin -> content type -> body shape -> session/scope -> cell -> upstream. */
+/**
+ * Sends the witness's staff ID and PIN once to the sign-in service (POST /internal/step-up, purpose MEDICATION_WITNESS) and returns the body for the cell:
+ * who the witness is and the signed proof. The PIN is never sent to the cell, logged or kept. nurse is the subject of the verified session, never a browser value.
+ * Returns {body} or {error}. The cell verifies the proof again; nothing is decided here.
+ */
+async function bedsideWitnessBody(b,nurse,env,fetcher){
+ const channel=signinBackChannel(env);
+ if(!channel)return {error:problem(503,"witness_pin_unavailable")};
+ const requestHash=createHash("sha256").update(["m09-witness-v1",b.checkId,b.doseId,b.patientId,String(nurse).toLowerCase()].join("|"),"utf8").digest("hex");
+ try{
+  const r=await fetcher(channel.url+"/internal/step-up",{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000),
+   headers:{Accept:"application/json",Authorization:"Bearer "+channel.secret,"Content-Type":"application/x-www-form-urlencoded"},
+   body:new URLSearchParams({staff_id:b.staffId.trim(),pin:b.pin,purpose:"MEDICATION_WITNESS",request_hash:requestHash}).toString()});
+  if(r.status===403){const a=await r.json().catch(()=>null);return {error:problem(403,a?.signOut===true?"witness_pin_locked":"witness_pin_refused")};}
+  if(r.status!==200)return {error:problem(503,"witness_pin_unavailable")};
+  const a=await r.json();
+  const witnessId=typeof a?.user_ref==="string"?a.user_ref.toLowerCase():"";
+  if(!validUuid(witnessId)||typeof a.proof!=="string"||!a.proof||a.proof.length>1024)return {error:problem(503,"witness_pin_unavailable")};
+  return {body:{commandId:b.commandId,doseId:b.doseId,patientId:b.patientId,checkId:b.checkId,witnessId,pinProof:a.proof}};
+ }catch{return {error:problem(503,"witness_pin_unavailable")};}
+}
+
+/** Order of refusal: module gate -> route -> origin -> content type -> body shape -> session/scope -> cell -> (witness PIN) -> upstream. */
 export async function handleDoseAdministrationRequest(request,verb,subjectId,bodyText,options={}){
  const env=options.env??process.env;
  if(!moduleAuthorized(env))return problem(503,"module_not_authorized");
@@ -188,6 +223,11 @@ export async function handleDoseAdministrationRequest(request,verb,subjectId,bod
  }
  const scope=await admission(request,{...options,env,capability:spec.cap});
  if(scope.error)return scope.error;
+ if(spec.pinProof){
+  const checked=await bedsideWitnessBody(body,scope.staff.actorId,env,scope.fetcher);
+  if(checked.error)return checked.error;
+  body=checked.body;
+ }
  return upstream(scope.origin,spec.path(subjectId?.toLowerCase())+query,scope.staff.bearer,scope.fetcher,{method:spec.upstreamMethod??"GET",body,ifMatch});
 }
 export {configuredCellOrigin};

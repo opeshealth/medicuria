@@ -60,6 +60,8 @@
 
 /* ward2 summary card */
 .pillRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* the score and fluids lines are long: they wrap inside the card on a phone */
+.pillRow .pill{height:auto;min-height:32px;max-width:100%;white-space:normal;padding-block:6px}
 .orders{margin-top:10px}
 .orderRow{border-top:1px solid var(--border);padding:6px 0}
 

@@ -395,3 +395,7 @@
 
 /* Phone: the tick label is a 48px target (AGENTS section 6). */
 @media(max-width:767px){.dw-4 .rc-tick{min-height:48px}}
+
+/* Drawing 4 as compared on 20 December 2026 (tools/drawing_compare.cjs): headings are bold and row buttons use 16px. */
+.dw-4 .cx :is(h1,h2,h3){font-weight:700}
+.dw-4 .cx tbody td :is(button,a){font-size:16px}

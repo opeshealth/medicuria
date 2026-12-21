@@ -117,4 +117,23 @@ final class LedgerReportPgTest {
   assertThrows(Exception.class,()->host.admin().update("DELETE FROM medicuria_operations.m19_reconciliations WHERE cell_id=? AND facility_id=? AND reconciliation_id=?",f.cell,f.fac,id));
   assertTrue(((List<?>)other.ledger.reconciliations(other.reader,null).get("items")).isEmpty(),"another hospital sees none");
  }
+
+ /** V1281, as drawn: started with the account only; the statement and the ticks are stored when it is closed. */
+ @Test void aReconciliationStartsWithTheAccountAndKeepsItsTicksWhenClosed(){
+  ready();var b=new Books();var f=b.f;
+  b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500)));
+  String entry=host.admin().queryForObject("SELECT journal_id::text FROM medicuria_operations.m19_journal_lines WHERE cell_id=? AND facility_id=? AND account_code='A_CASH'",String.class,f.cell,f.fac);
+  var rec=b.ledger.createReconciliation(f.c(b.accountant),f.m("accountCode","A_CASH"));
+  assertNull(rec.get("statementEndingMinor"));assertNull(rec.get("differenceMinor"));assertEquals(List.of(),rec.get("clearedEntryIds"));
+  UUID id=UUID.fromString((String)rec.get("reconciliationId"));
+  code("reconciliation_already_open",()->b.ledger.createReconciliation(f.c(b.accountant),f.m("accountCode","A_CASH")));
+  code("statement_required",()->b.ledger.closeReconciliation(f.c(b.accountant),id,Map.of("note","x")));
+  code("invalid_clearedEntryIds",()->b.ledger.closeReconciliation(f.c(b.accountant),id,Map.of("statementEndingMinor",500,"clearedEntryIds",List.of(UUID.randomUUID().toString()))));
+  assertThrows(Exception.class,()->host.admin().update("UPDATE medicuria_operations.m19_reconciliations SET status='CLOSED',closed_by=created_by,closed_at=now(),version=version+1 WHERE cell_id=? AND facility_id=? AND reconciliation_id=?",f.cell,f.fac,id),"never closed without a statement");
+  // posted after the start: the books are read again at the closing
+  b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",200,0),b.line("A_BANK",0,200)));
+  var closed=b.ledger.closeReconciliation(f.c(b.accountant),id,Map.of("statementEndingMinor",700,"clearedEntryIds",List.of(entry)));
+  assertEquals("CLOSED",closed.get("status"));assertEquals(700L,n(closed.get("bookBalanceMinor")));assertEquals(0L,n(closed.get("differenceMinor")));
+  assertEquals(List.of(entry),closed.get("clearedEntryIds"));assertEquals(500L,n(closed.get("clearedMinor")));
+ }
 }

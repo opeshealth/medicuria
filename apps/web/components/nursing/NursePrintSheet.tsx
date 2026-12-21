@@ -8,6 +8,8 @@ import {useRef,useState,type ReactNode} from "react";
 import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {PrintPreview,workflowText} from "../dashboards/office/ReceptionWorkflows";
 import {printFrameWithRelease} from "../print/print-release";
+import {SheetButton,type Paper,type Sheet} from "../dashboards/office/ReceptionOutputs";
+import type {LucideIcon} from "lucide-react";
 
 type Lang="en"|"fr";
 
@@ -48,4 +50,13 @@ export function useNurseSheet(lang:Lang){
   </div>
  </PrintPreview>;
  return {sheet,print:(title:string)=>setOpen(title)};
+}
+
+/**
+ * A drawn nurse document (3-nurse.html, doc()): the button and the preview it opens, with Paper, Language (FR + EN on one sheet), Print and Export.
+ * The sheet, its signature lines, copy number and code are Reception's finished printing; only the record kept of the print is the nurse's.
+ * documentRef: what the copy numbers count by (a patient, or the day's list).
+ */
+export function NurseSheetButton({make,documentRef,...button}:{make:(lang:Lang)=>Sheet;documentRef:string;label:string;lang:Lang;paper?:Paper;icon?:LucideIcon;primary?:boolean;disabled?:boolean;doc:string}){
+ return <SheetButton {...button} make={l=>({...make(l),record:{documentType:"NURSING_SHEET",documentRef}})}/>;
 }

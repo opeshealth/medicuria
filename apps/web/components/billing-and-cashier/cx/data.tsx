@@ -32,6 +32,13 @@ export function catOf(code:unknown):Cat{
  if(k==="MATERNITY"||k==="DELIVERY")return "Maternity";
  return "Other";
 }
+/** An amount paid or still owed on a bill, shared over the bill's categories in proportion to their part of it (the service gives each category's
+ * whole amount on the bill). The shares always add up to the amount; no categories, no shares: nothing is guessed. */
+export function shareByCategory(categories:unknown,amount:number):[Cat,number][]{
+ const by=new Map<Cat,number>();for(const c of listOf(categories)){const k=catOf(c.category);by.set(k,(by.get(k)??0)+numv(c.amountMinor));}
+ const parts=[...by],whole=parts.reduce((s,x)=>s+x[1],0);if(whole<=0)return [];
+ let left=amount;return parts.map(([k,v],i)=>{const part=i===parts.length-1?left:Math.round(amount*v/whole);left-=part;return [k,part];});
+}
 /** Service status codes, read as the drawn state words (the badge picks the drawn tone from the word). */
 export const STATE:Record<string,string>={CONFIRMED:"Paid",PAID:"Paid",SETTLED:"Settled",ISSUED:"Issued",DRAFT:"Draft",CANCELLED:"Cancelled",VOID:"Cancelled",DISPUTED:"Disputed",
  REQUESTED:"Waiting",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Refused",REFUSED:"Refused",REFUNDED:"Refunded",OPEN:"Open",SUBMITTED:"Counted",CLOSED:"Closed",
@@ -66,11 +73,19 @@ export function usePaged(path:string,query:Record<string,string|number|undefined
  const [s,setS]=useState<{loading:boolean;items:Row[];total:number;failure?:Failure}>({loading:true,items:[],total:0});
  const q=JSON.stringify(query);
  useEffect(()=>{const ctl=new AbortController();setS(o=>({...o,loading:true}));
-  void call<{items?:Row[];total?:number}|Row[]>("GET",path,{signal:ctl.signal,query:{...JSON.parse(q),offset:0,limit:limit*pages}}).then(r=>{if(ctl.signal.aborted)return;
-   if(!r.ok){setS(o=>({...o,loading:false,failure:r}));return;}
-   const items=Array.isArray(r.data)?r.data:Array.isArray(r.data?.items)?r.data.items:[];// A plain list has no total: a full page means there may be more, so "Next" reads on.
-   const total=Array.isArray(r.data)?(items.length>=limit*pages?items.length+1:items.length):Number(r.data?.total??items.length);
-   setS({loading:false,items,total});});
+  void (async()=>{const want=limit*pages;const items:Row[]=[];let total=0;
+   // The service gives at most 200 rows a request, so a longer list is read in parts.
+   for(let at=0;at<want;at+=200){const size=Math.min(200,want-at);
+    const r=await call<{items?:Row[];total?:number}|Row[]>("GET",path,{signal:ctl.signal,query:{...JSON.parse(q),offset:at,limit:size}});if(ctl.signal.aborted)return;
+    if(!r.ok){setS(o=>({...o,loading:false,failure:r}));return;}
+    const part=Array.isArray(r.data)?r.data:Array.isArray(r.data?.items)?r.data.items:[];
+    // A list the service does not page answers its first rows again: that is all it can give.
+    if(at&&part.length&&JSON.stringify(part[0])===JSON.stringify(items[0])){total=items.length;break;}
+    items.push(...part);
+    // A plain list has no total: a full page means there may be more, so "Next" reads on.
+    total=Array.isArray(r.data)?(part.length>=size?items.length+1:items.length):Number(r.data?.total??items.length);
+    if(part.length<size)break;}
+   setS({loading:false,items,total});})();
   return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),busy:s.loading},reload:useCallback(()=>setTick(x=>x+1),[])};
 }

@@ -7,22 +7,22 @@
  *
  * Safety (AGENTS.md section 5, not settings): "Record as given" runs the server's pre-administration check first (identity, the five rights,
  * allergy and dose safety from the approved policy); a refusal is shown in the one CriticalAlert and nothing is recorded. A controlled medicine
- * needs a second person: today only through their own list (Witness requests, the existing real path). The witness endpoint
- * (medication-dose-witnesses) attests by the signed-in witness themselves and takes no PIN; no PIN-verification endpoint exists in
- * any contract, so the drawn staff ID and PIN fields stay on screen but the PIN is never read or sent and the nurse is told to use
- * the witness's own list. "Ask pharmacy / Ask the doctor" on a stopped dose opens the drawn question form and sends it through the
+ * needs a second person: they type their staff ID and PIN here (verb witnessPin: the web server has the sign-in service check the PIN and only
+ * its signed proof reaches the clinical service), or they confirm from their own list (Witness requests) when the hospital's policy switches the
+ * bedside PIN off or the check is not available. "Ask pharmacy / Ask the doctor" opens the drawn question form and sends it through the
  * M37 compose command (POST /api/operations/proxy/connectors/M37/compose, one message to one chosen staff member).
  * The PIN is read once from an uncontrolled field, cleared at once, never kept in React state, storage, the command key or the offline queue
  * (medicationCall refuses offline), and never shown in a message. Dose records are only added to: a correction is a linked record.
  *
- * No medicine, dose, unit, route, site or reason is written here: they come from the order, the MAR and the hospital's approved lists.
+ * No medicine, dose, unit, site or reason is written here: they come from the order, the MAR and the hospital's approved lists. The route codes
+ * below only choose which drawn fields are shown (site, rate); they decide nothing about the dose.
  */
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,Printer,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
+import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
 import {uuidV4} from "../../lib/uuid";
-import {csrfHeader,uuid} from "../../lib/clinical-bff";
+import {csrfHeader} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
-import {useNurseSheet} from "./NursePrintSheet";
+import {NurseSheetButton} from "./NursePrintSheet";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {nursingCall} from "../../lib/nursing/client";
 import {allergyCall} from "../../lib/allergies/client";
@@ -35,22 +35,26 @@ import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityDayOf,facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {CriticalAlert,CriticalAlerts,StateMessage,facilityInputToIso,type AllergyState} from "../dashboards/kit";
 import {SubstancePicker,type Substance} from "../allergies/SubstancePicker";
 import {errorText} from "../dose-administration/dose-administration-i18n";
-import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,PrintRow,SortHead,headAction,listClass,listIn,printButton} from "./NurseKit";
+import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,headAction,listClass,listIn,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {MED_ROUND_TEXT,type Lang,type MedKey} from "./nurse-medication-round-i18n";
 import css from "./nurse-medication-round.module.css";
 
-type Due={doseId:string;patientId:string;orderId?:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null;witnessRequired?:boolean|null};
+/** Contract PatientOnRound and DoseOnRound: null or absent is shown as a dash. */
+type Place={recordNumber?:string|null;ward?:string|null;bed?:string|null;weight?:string|null};
+type OnRound={lastGivenAt?:string|null;reason?:string|null;prescriberId?:string|null;pharmacyState?:"AWAITING"|"RELEASED"|"HANDED_OVER"|null;witnessRequired?:boolean|null};
+type Due=Place&OnRound&{doseId:string;patientId:string;orderId?:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null};
 type Worklist={items:Due[];total:number;overdue:number};
-type Dose={doseId:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string}|null;witnessRequired?:boolean|null};
-type Mar={patientId:string;doses:Dose[]};
+type Dose=OnRound&{doseId:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string}|null};
+type Mar=Place&{patientId:string;doses:Dose[]};
 type Hist={record:Record<string,unknown>;corrections:Record<string,unknown>[]};
-type PickLists={identityMethods:{code:string;manual:boolean}[];reasonCodes:Record<"OMITTED"|"REFUSED"|"HELD"|"LATE"|"CORRECTION",string[]>;escalationRequiredOutcomes:string[];correctionWitnessRequired:boolean;labels:Record<string,{en?:string;fr?:string}>};
+type PickLists={identityMethods:{code:string;manual:boolean}[];reasonCodes:Record<"OMITTED"|"REFUSED"|"HELD"|"LATE"|"CORRECTION",string[]>;escalationRequiredOutcomes:string[];correctionWitnessRequired:boolean;labels:Record<string,{en?:string;fr?:string}>;
+ administrationSites?:{system:string;code:string;en:string;fr:string;uses:("VEIN"|"INJECTION")[]}[];bedsideWitnessPin?:boolean};
 type WitnessRequest={checkId:string;doseId:string;patientId:string;checkedBy:string;validUntil:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null};
 type Check={checkId:string;safetyRevision:number;witnessRequired:boolean;orderVersion:number};
 type Ident={method:string;scanRef:string;scanReason:string};
@@ -59,6 +63,22 @@ const DONE=new Set(["ADMINISTERED","HELD","REFUSED","OMITTED"]);
 /** "Try again later (stays due)": drawn reasons that write nothing, because a held dose is final. They live only on this screen. */
 const LATER=["absent","fasting"] as const;
 const NOT_GIVEN=["REFUSED","OMITTED","HELD"] as const;
+/** Answers that say nothing about the dose itself (no connection, a busy service, an amount typed wrongly): the nurse may simply press again. */
+const TRY_AGAIN=/^(offline|aborted|wrong_dose|invalid_\w+|lock_timeout|request_failed|medication_\w*(unavailable|error|too_large))$/;
+/** Which drawn fields a route needs, from its code: a drip or vein, another injection, neither, or not known (then the fields are offered, not required). */
+const routeUse=(route:string|null|undefined):"VEIN"|"INJECTION"|"NONE"|"UNKNOWN"=>{
+ const c=codeOf(route).toUpperCase();
+ if(/^(IV($|[^A-Z])|INTRAVEN|47625008$)/.test(c))return "VEIN";
+ if(/^((IM|SC|ID|IO)($|[^A-Z])|INTRAMUSC|SUBCUT|INTRADERM|PARENTER|78421000$|34206005$|372464004$)/.test(c))return "INJECTION";
+ if(/^((PO|PR|SL|NG|TD)($|[^A-Z])|ORALE?|BY_MOUTH|RECT|TOPIC|INHAL|NEBUL|SUBLING|BUCC|NASAL|OPHTH|OTIC|VAGIN|TRANSDERM|26643006$)/.test(c))return "NONE";
+ return "UNKNOWN";
+};
+/** Drawn "month/year" (06/2027) to the contract's YYYY-MM, or "" when it is not one. */
+const expiryOf=(v:string)=>{const m=/^(0[1-9]|1[0-2])\/(20\d\d)$/.exec(v.trim());return m?m[2]+"-"+m[1]:"";};
+const showExpiry=(v:string)=>{const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(v);return m?(m[3]?m[3]+"/":"")+m[2]+"/"+m[1]:v;};
+/** The next time the hospital clock shows HH:MM, for a review by the doctor. */
+const nextAt=(hhmm:string)=>{const iso=todayAt(hhmm),at=iso?Date.parse(iso):NaN;return Number.isFinite(at)?new Date(at<Date.now()?at+86400000:at).toISOString().replace(/\.\d{3}Z$/,"Z"):"";};
+const EMPTY_FORM={amt:"",tm:"",lot:"",exp:"",site:"",rate:"",pain:"",lr:"",wid:"",waste:"",com:"",why:"",tryAt:"",det:"",esc:"",rev:"",hold:""};
 const newCommand=()=>uuidV4().toLowerCase();
 const codeOf=(v:string|null|undefined)=>v?(v.includes(" | ")?v.slice(v.lastIndexOf(" | ")+3):v):"";
 const coded=(v:string|null|undefined)=>{if(!v)return undefined;const i=v.indexOf(" | ");return i>0?{system:v.slice(0,i),code:v.slice(i+3)}:undefined;};
@@ -70,7 +90,6 @@ export function NurseMedicationRound(){
  useFacilityProfile();
  const [lang]=useShellLanguage();const t=useCallback((k:MedKey)=>MED_ROUND_TEXT[lang as Lang][k],[lang]);
  const staff=useStaffDirectory();
- const registerSheet=useNurseSheet(lang as Lang);
  const staffName=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??t("unknown"):"—";
  const [toastText,setToastText]=useState("");const toastTimer=useRef<number|undefined>(undefined);
  const toast=(m:string)=>{setToastText(m);window.clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToastText(""),4000);};
@@ -78,21 +97,13 @@ export function NurseMedicationRound(){
  const [refusal,setRefusal]=useState("");
  const [busy,setBusy]=useState(false);
  // ---- lists ----
- // "Awaiting pharmacy": the M13 pharmacy read of each order's dispenses (GET orders/{order}/dispenses, as the consultation uses);
- // an order with no dispense yet is awaiting pharmacy. Unknown (read failed or not yet read) is never counted.
- const [awaitPh,setAwaitPh]=useState<Record<string,boolean>>({});
- const readPharmacy=useCallback(async(list:Due[])=>{
-  const orders=[...new Set(list.map(d=>d.orderId).filter((x):x is string=>typeof x==="string"&&uuid.test(x)))].slice(0,40);
-  const got=await Promise.all(orders.map(async o=>{try{const r=await fetch("/api/pharmacy/proxy/orders/"+encodeURIComponent(o.toLowerCase())+"/dispenses",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-   if(!r.ok)return null;const b=await r.json() as Record<string,unknown>;const l=Array.isArray(b.dispenses)?b.dispenses:Array.isArray(b.items)?b.items:Array.isArray(b)?b:null;
-   return l?[o,l.length===0] as const:null;}catch{return null;}}));
-  setAwaitPh(p=>{const n={...p};for(const g of got)if(g)n[g[0]]=g[1];return n;});
- },[]);
+ // "Awaiting pharmacy" comes with each dose (pharmacyState). Unknown (null) is never counted.
+ const phOf=(d:OnRound)=>d.pharmacyState==="AWAITING";
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState(false),[workStale,setWorkStale]=useState(false);
  const [pick,setPick]=useState<{state:"loading"|"ok"|"failed"|"unconfigured";data:PickLists|null}>({state:"loading",data:null});
  const [witnessQ,setWitnessQ]=useState<{state:"loading"|"ok"|"failed"|"hidden";items:WitnessRequest[]}>({state:"loading",items:[]});
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all");
- const [sort,setSort]=useState<{key:"ward"|"patient"|"medicine"|"due"|"state";dir:1|-1}>({key:"due",dir:1});
+ const [sort,setSort]=useState<{key:"ward"|"patient"|"medicine"|"due"|"state";dir:1|-1}>({key:"ward",dir:1}); // drawn order: by ward and bed
  // ---- this screen's own session facts (nothing is stored) ----
  const [stops,setStops]=useState<Record<string,string>>({});       // dose -> refusal code of its pre-administration check
  const [later,setLater]=useState<Record<string,string>>({});       // dose -> "try again at" time
@@ -104,7 +115,10 @@ export function NurseMedicationRound(){
  const [person,setPerson]=useState<{dob:string|null}|null>(null);
  const [ident,setIdent]=useState<Ident|null>(null);const [idForm,setIdForm]=useState<{mode:"manual"|"scan";method:string;scanRef:string;scanReason:string}|null>(null);
  const [open,setOpen]=useState(""),[mode,setMode]=useState<""|"no">("");
- const [form,setForm]=useState({amt:"",tm:"",site:"",lr:"",wid:"",why:"",tryAt:"",esc:"",hold:""});
+ const [lateAsked,setLateAsked]=useState("");                          // dose the server called late after the chart was read
+ const [anyway,setAnyway]=useState("");                                // dose given although the pharmacy has not released it (ward stock)
+ const [asked,setAsked]=useState<Record<string,string>>({});         // dose -> time the question was sent from this screen
+ const [form,setForm]=useState(EMPTY_FORM);
  const up=(k:keyof typeof form)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  const pinRef=useRef<HTMLInputElement>(null);
  const [alg,setAlg]=useState({choice:"",source:"",substance:{system:"",code:"",display:"",text:""} as Substance});
@@ -122,19 +136,21 @@ export function NurseMedicationRound(){
  const name=(id:string)=>names(id);
  // A command id survives a lost reply, so pressing again replays instead of recording twice. The key never contains the PIN.
  const pending=useRef<Record<string,string>>({});
- async function send<T=Record<string,unknown>>(verb:string,subject:string,body:Record<string,unknown>,opts?:{secret?:Record<string,string>;ifMatch?:number}):Promise<{ok:true;data:T}|{ok:false;code:string}>{
+ async function send<T=Record<string,unknown>>(verb:string,subject:string,body:Record<string,unknown>,opts?:{secret?:Record<string,string>;ifMatch?:number;quiet?:boolean}):Promise<{ok:true;data:T}|{ok:false;code:string}>{
   const key=JSON.stringify([verb,subject,body,opts?.ifMatch]);const commandId=pending.current[key]??(pending.current[key]=newCommand());
   setBusy(true);
   const r=await medicationCall<T>("POST",verb+"/"+subject.toLowerCase(),{body:{commandId,...body,...(opts?.secret??{})},ifMatch:opts?.ifMatch});
   setBusy(false);
   if(r.ok||(r.status!==0&&r.status!==503))delete pending.current[key];
   if(r.ok){void import("../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());return {ok:true,data:r.data};}
-  if(isRefusalCode(r.error))setRefusal(r.error);
+  if(!opts?.quiet&&isRefusalCode(r.error))setRefusal(r.error);
   return {ok:false,code:r.error};
  }
+ /** This screen's own words for a refusal first, then the shared ones. */
+ const failText=(code:string)=>(MED_ROUND_TEXT[lang as Lang] as Record<string,string>)["x_"+code]??errorText(lang as Lang,code);
  async function loadWork(quiet=false){
-  const r=await medicationCall<Worklist>("GET","worklist");
-  if(r.ok&&Array.isArray(r.data.items)){setWork(r.data);setWorkFail(false);setWorkStale(false);void readPharmacy(r.data.items);}
+  const r=await medicationCall<Worklist>("GET","worklist?page=0&size=100");
+  if(r.ok&&Array.isArray(r.data.items)){setWork(r.data);setWorkFail(false);setWorkStale(false);}
   else if(!r.ok&&isRefusalCode(r.error)){setWork(null);setRefusal(r.error);}
   else if(quiet&&work)setWorkStale(true);
   else{setWork(null);setWorkFail(true);}
@@ -179,13 +195,13 @@ export function NurseMedicationRound(){
  const labelOf=(code:string)=>pick.data?.labels?.[code]?.[lang as Lang]??code;
  // ---- navigation ----
  const clearPin=()=>{if(pinRef.current)pinRef.current.value="";};
- const openDose=(d:Dose|null)=>{clearPin();setOpen(d?d.doseId:"");setMode("");setNote("");
-  setForm({amt:d?.doseValue??"",tm:nowHHMM(),site:"",lr:"",wid:"",why:"",tryAt:"",esc:"",hold:""});};
+ const openDose=(d:Dose|null)=>{clearPin();setOpen(d?d.doseId:"");setMode("");setNote("");setAnyway("");
+  setForm({...EMPTY_FORM,amt:d?.doseValue??"",tm:nowHHMM()});};
  const start=(patient:string,dose?:string)=>{
   clearPin();
   if(patient!==cur){setIdent(null);setIdForm(null);setMar(null);setHist({});setAlgLocal(null);setAlg({choice:"",source:"",substance:{system:"",code:"",display:"",text:""}});void loadMar(patient);void loadPerson(patient);}
-  setCur(patient);setOpen(dose??"");setMode("");setNote("");
-  setForm(f=>({...f,amt:"",tm:nowHHMM(),site:"",lr:"",wid:"",why:"",tryAt:"",esc:"",hold:""}));
+  setCur(patient);setOpen(dose??"");setMode("");setNote("");setAnyway("");
+  setForm({...EMPTY_FORM,tm:nowHHMM()});
   if(typeof window!=="undefined")window.scrollTo(0,0);
  };
  // A patient handed over from another screen (the ward record's Record a dose) opens at once, as the doctor workbench does (takeActivePatient).
@@ -195,7 +211,7 @@ export function NurseMedicationRound(){
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  const back=()=>{clearPin();setCur(null);setOpen("");setMode("");void loadWork(true);};
- const waiting=(d:Due)=>!given[d.doseId]&&!stops[d.doseId]&&!later[d.doseId];
+ const waiting=(d:Due)=>!given[d.doseId]&&!stops[d.doseId]&&!later[d.doseId]&&!phOf(d);
  const next=()=>{const items=(work?.items??[]).filter(d=>waiting(d)&&d.patientId!==cur);const d=items.find(x=>x.overdue)??items[0];
   if(d)start(d.patientId,d.doseId);else toast(t("tNoOther"));};
  // ---- MAR dose of the open card: prefill the amount once it is read ----
@@ -235,34 +251,57 @@ export function NurseMedicationRound(){
   if(!cur||!ident)return null;
   const r=await send<{checkId:string;safetyRevision:number;witnessRequired:boolean}>("check",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:cur.toLowerCase(),orderVersion:d.orderVersion,identityMethod:ident.method,
    ...(ident.scanRef?{scanRef:ident.scanRef}:{}),...(ident.scanReason?{scanUnavailableReason:ident.scanReason}:{}),medication:coded(d.medication),doseValue:form.amt.trim(),unit:coded(d.unit),route:coded(d.route)});
-  if(!r.ok){setStops(s=>({...s,[d.doseId]:r.code}));return null;}
+  if(!r.ok){if(TRY_AGAIN.test(r.code))toast(t("denied")+failText(r.code));else setStops(s=>({...s,[d.doseId]:r.code}));return null;}
   const c={checkId:String(r.data.checkId),safetyRevision:Number(r.data.safetyRevision),witnessRequired:r.data.witnessRequired===true,orderVersion:d.orderVersion};
   setChecks(x=>({...x,[d.doseId]:c}));setStops(s=>{const n={...s};delete n[d.doseId];return n;});
   return c;
  }
- /** The second person: their attestation from their own list if there is one, else their staff ID and PIN typed here. */
+ const attested=useRef<Record<string,string>>({});
+ /** The second person: their attestation from their own list if there is one, else their staff ID and PIN typed here (when the hospital uses it). */
  async function witness(d:Dose,c:Check):Promise<string|null>{
+  // Kept per check: after a lost reply the same dose is sent again with the same witness, so the server replays it instead of asking for the PIN twice.
+  const kept=attested.current[c.checkId];if(kept){clearPin();return kept;}
   const own=await medicationCall<{attestation:{attestationId:string}|null}>("GET","checkWitness/"+c.checkId);
-  if(own.ok&&own.data.attestation?.attestationId)return own.data.attestation.attestationId;
-  // <enable-nurse> The bedside PIN check has no backend yet (owner 14 Dec: backend tomorrow). The PIN is never sent, kept or used:
-  // the field is cleared and the nurse is told it is not connected. No witness is ever assumed; nothing is recorded.
-  clearPin();
-  toast(t("pinNot"));
+  if(own.ok&&own.data.attestation?.attestationId)return attested.current[c.checkId]=own.data.attestation.attestationId;
+  if(!pick.data?.bedsideWitnessPin){clearPin();toast(t("ownList"));return null;}
+  // The PIN is read once and the field cleared before it is sent. It is never in the command key. No witness is ever assumed.
+  const pin=pinRef.current?.value??"";clearPin();
+  const staffId=form.wid.trim();
+  if(!staffId||!pin){toast(t("tWitness"));return null;}
+  const r=await send<{attestationId:string}>("witnessPin",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),checkId:c.checkId.toLowerCase(),staffId},{secret:{pin},quiet:true});
+  if(r.ok)return attested.current[c.checkId]=String(r.data.attestationId);
+  if(r.code==="check_expired")forgetCheck(d.doseId);
+  toast(t("denied")+(r.code==="no_active_privilege"?t("x_witness_privilege"):failText(r.code)));
   return null;
  }
+ const forgetCheck=(doseId:string)=>setChecks(x=>{const n={...x};delete n[doseId];return n;});
+ /** A second person is needed: the medicine is controlled, the identity was checked by hand, or the server's check said so. */
+ const needsSecond=(d:Dose)=>d.witnessRequired===true||!!ident?.scanReason||checks[d.doseId]?.witnessRequired===true;
+ const isLate=(d:Dose)=>d.late||lateAsked===d.doseId;
+ const sitesFor=(d:Dose)=>{const use=routeUse(d.route),all=pick.data?.administrationSites??[];return use==="NONE"?[]:use==="UNKNOWN"?all:all.filter(s=>s.uses.includes(use));};
  const give=async(d:Dose)=>{
   if(!ident)return toast(t("tConfirmId"));
   if(allergy.status==="unknown")return toast(t("tAllergyFirst"));
+  // The drawn questions, in the drawn order. The server decides about the dose; these only ask for what is missing.
   if(!form.amt.trim())return toast(t("tAmount"));
+  if(d.doseValue&&form.amt.trim()!==d.doseValue&&!form.com.trim())return toast(t("tDifferent"));
   if(!occurred())return toast(t("tTime"));
-  if(d.late&&!form.lr)return toast(t("tLate"));
+  const expiry=expiryOf(form.exp);
+  if(!form.lot.trim()||!expiry)return toast(t("tBatch"));
+  if(expiry<facilityToday().slice(0,7))return toast(t("tExpired"));
+  const site=sitesFor(d).find(s=>s.code===form.site);
+  if(!site&&routeUse(d.route)!=="UNKNOWN"&&sitesFor(d).length)return toast(t("tSite"));
+  if(d.scheduledAt===null&&form.pain==="")return toast(t("tPain"));
+  if(isLate(d)&&!form.lr)return toast(t("tLate"));
   const c=await check(d);if(!c){clearPin();return;}
   let attestation="";
   if(c.witnessRequired){const a=await witness(d,c);if(!a)return;attestation=a;}else clearPin();
   const r=await send("administer",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),orderVersion:d.orderVersion,safetyRevision:c.safetyRevision,checkId:c.checkId,
-   medication:coded(d.medication),doseValue:form.amt.trim(),unit:coded(d.unit),route:coded(d.route),...(form.site?{site:coded(form.site)}:{}),occurredAt:occurred(),entryMode:"REALTIME",
-   ...(d.late&&form.lr?{lateReasonCode:form.lr}:{}),...(attestation?{witnessAttestationId:attestation}:{})});
-  if(!r.ok){if(r.code==="check_expired"||r.code==="stale_revision")setChecks(x=>{const n={...x};delete n[d.doseId];return n;});return toast(t("denied")+errorText(lang as Lang,r.code));}
+   medication:coded(d.medication),doseValue:form.amt.trim(),unit:coded(d.unit),route:coded(d.route),...(site?{site:{system:site.system,code:site.code}}:{}),occurredAt:occurred(),entryMode:isLate(d)?"LATE":"REALTIME",
+   ...(isLate(d)?{lateReasonCode:form.lr}:{}),...(attestation?{witnessAttestationId:attestation}:{}),
+   batchNumber:form.lot.trim(),productExpiry:expiry,...(form.rate.trim()?{rate:form.rate.trim()}:{}),...(form.pain!==""?{painScore:Number(form.pain)}:{}),
+   ...(form.waste.trim()?{wastedAmount:form.waste.trim()}:{}),...(form.com.trim()?{comment:form.com.trim()}:{})});
+  if(!r.ok){if(r.code==="check_expired"||r.code==="stale_revision")forgetCheck(d.doseId);if(r.code==="late_entry_required")setLateAsked(d.doseId);return toast(t("denied")+failText(r.code));}
   setGiven(g=>({...g,[d.doseId]:form.tm}));setOpen("");toast(t("tRecorded"));if(cur)void loadMar(cur);
  };
  // ---- not given ----
@@ -276,8 +315,10 @@ export function NurseMedicationRound(){
   const [outcome,reasonCode]=[why.slice(0,why.indexOf(":")),why.slice(why.indexOf(":")+1)];
   const needsEsc=(pick.data?.escalationRequiredOutcomes??[]).includes(outcome);
   if(needsEsc&&!escalation.trim())return toast(t("tEsc"));
-  const r=await send("outcome",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),orderVersion:d.orderVersion,outcome,reasonCode,occurredAt:new Date().toISOString().replace(/\.\d{3}Z$/,"Z"),...(needsEsc?{escalationRef:escalation.trim()}:{})});
-  if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.code));
+  if(needsEsc&&!nextAt(form.rev))return toast(t("tReview"));
+  const r=await send("outcome",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),orderVersion:d.orderVersion,outcome,reasonCode,occurredAt:new Date().toISOString().replace(/\.\d{3}Z$/,"Z"),...(needsEsc?{escalationRef:escalation.trim(),reviewAt:nextAt(form.rev)}:{}),
+   ...(form.det.trim()?{details:form.det.trim()}:{})});
+  if(!r.ok)return toast(t("denied")+failText(r.code));
   setGiven(g=>({...g,[d.doseId]:nowHHMM()}));setOpen("");setMode("");toast(t("tRecorded"));if(cur)void loadMar(cur);
  };
  // ---- correction note ----
@@ -309,7 +350,7 @@ export function NurseMedicationRound(){
   setBusy(true);
   try{
    const res=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":askKey.current.id,...csrfHeader()},credentials:"same-origin",cache:"no-store",body:JSON.stringify({...payload,commandId:askKey.current.id})});
-   if(res.ok){askKey.current=null;setAskOpen(null);setAskQuestion("");return toast(t("askSent"));}
+   if(res.ok){askKey.current=null;if(askOpen){const dose=askOpen,at=nowHHMM();setAsked(a=>({...a,[dose]:at}));}setAskOpen(null);setAskQuestion("");return toast(t("askSent"));}
    let code="";try{const v=await res.json() as {code?:unknown;error?:unknown};code=String(v.code??v.error??"");}catch{/* unreadable */}
    toast(t("askRefused")+serverMessage(code||"request_failed",lang as Lang));
   }catch{toast(t("askRefused")+serverMessage("operations_unavailable",lang as Lang));}
@@ -326,18 +367,38 @@ export function NurseMedicationRound(){
  const btn=(text:string,onClick:()=>void,o?:{primary?:boolean;icon?:ReactNode;row?:boolean;disabled?:boolean})=><button type="button" className={(o?.primary?"button-primary ":"button-secondary ")+css.btn+(o?.row?" "+css.rowBtn:"")} onClick={onClick} disabled={busy||o?.disabled}>{o?.icon}{text}</button>;
  const facts=(rows:[string,ReactNode][])=><div className={css.facts}>{rows.map(([k,v])=><span key={k}><small>{k}</small><b className={css.n}>{v??"—"}</b></span>)}</div>;
  const field=(id:string,label:string,control:ReactNode,hint?:string)=><div className={css.field}><label className={css.label} htmlFor={id}>{label}</label>{control}{hint&&<small id={id+"-h"} className={css.hint}>{hint}</small>}</div>;
- // <enable-nurse> drawn fields with no place in the dose record yet: on, typed on screen, never sent; the hint under each says so.
- const off=(id:string,label:string,hint:string)=>field(id,label,<input className={css.in} id={id} aria-describedby={id+"-h"} autoComplete="off"/>,hint);
+ /** One typed field of the form; the maximum length is the contract's. */
+ const typed=(id:string,label:string,k:keyof typeof form,maxLength:number,placeholder?:string)=>field(id,label,<input className={css.in} id={id} autoComplete="off" maxLength={maxLength} placeholder={placeholder} value={form[k]} onChange={e=>up(k)(e.target.value)}/>);
+ const dash=<span className={css.dash} title={t("notSent")}>—</span>;
  const when=(v:string|null|undefined)=>v?showTime(v,{part:"time"}):t("whenNeeded");
- const stateOf=(id:string,overdue:boolean,status?:string)=>{
+ /** Today: the time alone; another day: the date too. */
+ const lastGiven=(v:string|null|undefined)=>v?(facilityDayOf(v)===facilityToday()?showTime(v,{part:"time"}):showTime(v)):dash;
+ const siteName=(code:unknown)=>{const s=(pick.data?.administrationSites??[]).find(x=>x.code===code);return s?s[lang as Lang]:String(code??"");};
+ const stateOf=(id:string,overdue:boolean,status?:string,pharmacy?:boolean)=>{
   if(given[id]||(status&&DONE.has(status)))return pill("ok",<Check aria-hidden="true"/>,status&&status!=="ADMINISTERED"?t("st_held"):t("st_done"));
   if(stops[id])return stops[id]==="outside_time_window"?pill("warn",null,t("chipTooSoon")):pill("urg",null,t("st_stop"));
+  if(pharmacy)return pill("warn",null,t("chipPharmacy"));
   if(later[id])return pill("warn",null,fill(t("st_later"),{t:later[id]}));
   return overdue?pill("urg",null,t("st_overdue")):pill("rou",null,t("st_due"));
  };
  const reasonSelect=(id:string,label:string,value:string,set:(v:string)=>void,codes:string[]|undefined)=>field(id,label,
   pick.state==="ok"&&codes?<select className={css.in} id={id} value={value} onChange={e=>set(e.target.value)}><option value="">{t("chooseReason")}</option>{codes.map(c=><option key={c} value={c}>{labelOf(c)}</option>)}</select>
   :<select className={css.in} id={id} aria-describedby={id+"-h"}><option value="">{t("chooseReason")}</option></select>,pick.state==="ok"?undefined:t("policyMissing"));
+ // ---- the round list (worked out before any return, because its pages are a hook) ----
+ const items=(work?.items??[]);
+ const todo=items.filter(d=>!given[d.doseId]);
+ /** One state per dose, so the chips and the chart add up to the list. */
+ const chipOf=(d:Due)=>given[d.doseId]?"done":stops[d.doseId]==="outside_time_window"?"soon":stops[d.doseId]?"stop":phOf(d)?"pharmacy":d.overdue?"overdue":"due";
+ const shown=todo.filter(d=>{
+  if(chip!=="all"&&chipOf(d)!==(chip==="allergy"?"stop":chip))return false;
+  const q=query.trim().toLocaleLowerCase();
+  return !q||[name(d.patientId),d.medicationDisplay??"",d.recordNumber??"",d.ward??"",d.bed??""].some(x=>x.toLocaleLowerCase().includes(q));
+ }).sort((a,b)=>{const k=sort.key,due=(d:Due)=>String(d.scheduledAt??"~");
+  if(k==="ward"){const at=(d:Due)=>d.ward?d.ward+" "+(d.bed??""):"";   // patients without a bed come last, whichever way the list is sorted
+   return Number(!at(a))-Number(!at(b))||at(a).localeCompare(at(b),lang,{numeric:true})*sort.dir||due(a).localeCompare(due(b));}
+  const v=(d:Due)=>k==="patient"?name(d.patientId):k==="medicine"?d.medicationDisplay??"":k==="state"?(d.overdue?"0":"1"):due(d);
+  return (k==="due"&&sort.dir===1?Number(b.overdue)-Number(a.overdue):0)||v(a).localeCompare(v(b),lang)*sort.dir;});
+ const paged=usePages(shown,[chip,query,sort.key,sort.dir].join("|"));
 
  if(refusal)return <Dw3Page className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></Dw3Page>;
  const toastLine=<div className={css.toast} role="status" aria-live="polite">{toastText}</div>;
@@ -366,22 +427,33 @@ export function NurseMedicationRound(){
      {btn(t("idOk"),confirmId,{primary:true,icon:<Check aria-hidden="true"/>})}
     </div>}
    </>;
+  /** The policy asks for a message reference and a review time together. */
+  const reviewField=field("mr-rev",t("review"),<input className={css.in} id="mr-rev" type="time" value={form.rev} onChange={e=>up("rev")(e.target.value)}/>);
+  /** Drawn: after the question is sent the button becomes "asked at". */
+  const askButton=(d:Dose,who:"pharmacy"|"doctor",primary?:boolean)=>asked[d.doseId]?pill("ok",<Check aria-hidden="true"/>,fill(t(who==="doctor"?"askedDoctor":"askedPharmacy"),{t:asked[d.doseId]}))
+   :btn(t(who==="doctor"?"askDoctor":"askPharmacy"),()=>openAsk(d),{primary,icon:who==="doctor"?<Phone aria-hidden="true"/>:<Send aria-hidden="true"/>});
+  const askForm=(d:Dose)=>askOpen===d.doseId&&<div className={css.row}>
+   {field("mr-ask-to",t("askTo"),<select className={css.in} id="mr-ask-to" value={askTo} disabled={staff.phase!=="ready"} onChange={e=>setAskTo(e.target.value)}><option value="">{staff.phase==="failed"?t("askStaffDown"):t("choose")}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}{e.role?" — "+e.role:""}</option>)}</select>)}
+   {field("mr-ask-q",t("askQuestion"),<input className={css.in} id="mr-ask-q" autoComplete="off" maxLength={2000} value={askQuestion} onChange={e=>setAskQuestion(e.target.value)}/>)}
+   {field("mr-ask-about",t("askAbout"),<input className={css.in} id="mr-ask-about" autoComplete="off" maxLength={200} value={askAbout} onChange={e=>setAskAbout(e.target.value)}/>)}
+   {btn(t("askSend"),()=>void sendAsk(),{primary:true,icon:<Send aria-hidden="true"/>})}
+  </div>;
   const giveForm=(d:Dose)=>{
    const stop=stops[d.doseId];
    if(stop)return <>
     <CriticalAlerts label={t("stopTitle")}><CriticalAlert id={"m09-stop-"+d.doseId} title={stop==="outside_time_window"?t("chipTooSoon"):t("stopTitle")} detail={errorText(lang as Lang,stop)}/></CriticalAlerts>
     <div className={css.row}>
      {reasonSelect("mr-hold",t("why"),form.hold,up("hold"),pick.data?.reasonCodes.HELD)}
-     {(pick.data?.escalationRequiredOutcomes??[]).includes("HELD")&&field("mr-hesc",t("escalation"),<input className={css.in} id="mr-hesc" autoComplete="off" value={form.esc} onChange={e=>up("esc")(e.target.value)}/>)}
+     {(pick.data?.escalationRequiredOutcomes??[]).includes("HELD")&&<>{typed("mr-hesc",t("escalation"),"esc",256)}{reviewField}</>}
      {btn(t("holdTell"),()=>void notGiven(d,form.hold?"HELD:"+form.hold:"",form.esc),{primary:true,icon:<Phone aria-hidden="true"/>})}
-     {btn(stop==="outside_time_window"?t("askDoctor"):t("askPharmacy"),()=>openAsk(d),{icon:<Phone aria-hidden="true"/>})}
+     {askButton(d,stop==="outside_time_window"?"doctor":"pharmacy")}
     </div>
-    {askOpen===d.doseId&&<div className={css.row}>
-     {field("mr-ask-to",t("askTo"),<select className={css.in} id="mr-ask-to" value={askTo} disabled={staff.phase!=="ready"} onChange={e=>setAskTo(e.target.value)}><option value="">{staff.phase==="failed"?t("askStaffDown"):t("choose")}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}{e.role?" — "+e.role:""}</option>)}</select>)}
-     {field("mr-ask-q",t("askQuestion"),<input className={css.in} id="mr-ask-q" autoComplete="off" maxLength={2000} value={askQuestion} onChange={e=>setAskQuestion(e.target.value)}/>)}
-     {field("mr-ask-about",t("askAbout"),<input className={css.in} id="mr-ask-about" autoComplete="off" maxLength={200} value={askAbout} onChange={e=>setAskAbout(e.target.value)}/>)}
-     {btn(t("askSend"),()=>void sendAsk(),{primary:true,icon:<Send aria-hidden="true"/>})}
-    </div>}</>;
+    {askForm(d)}</>;
+   // Drawn "Awaiting pharmacy". It refuses nothing (the state is for display), so a dose from ward stock can still be opened.
+   if(phOf(d)&&anyway!==d.doseId)return <>
+    <p className={css.line}>{t("pharmacyWait")}</p>
+    <div className={css.row}>{askButton(d,"pharmacy",true)}{btn(t("giveDose"),()=>setAnyway(d.doseId))}</div>
+    {askForm(d)}</>;
    if(mode==="no"){
     const groups=NOT_GIVEN.map(o=>[o,pick.data?.reasonCodes[o]??[]] as const).filter(([,c])=>c.length);
     const outcome=form.why.includes(":")?form.why.slice(0,form.why.indexOf(":")):"";
@@ -390,31 +462,38 @@ export function NurseMedicationRound(){
       <optgroup label={t("laterGroup")}>{LATER.map(l=><option key={l} value={"later:"+l}>{t(l)}</option>)}</optgroup>
       <optgroup label={t("notGivenGroup")}>{groups.flatMap(([o,codes])=>codes.map(c=><option key={o+c} value={o+":"+c}>{labelOf(c)}</option>))}</optgroup></select>,pick.state==="ok"?undefined:t("policyMissing"))}
      <div className={css.row}>{field("mr-later",t("tryAt"),<input className={css.in} id="mr-later" type="time" value={form.tryAt} onChange={e=>up("tryAt")(e.target.value)}/>)}</div>
-     <div className={css.row}>{(pick.data?.escalationRequiredOutcomes??[]).includes(outcome)?field("mr-esc",t("escalation"),<input className={css.in} id="mr-esc" autoComplete="off" value={form.esc} onChange={e=>up("esc")(e.target.value)}/>):off("mr-det",t("details"),t("detailsOff"))}</div>
+     <div className={css.row}>{typed("mr-det",t("details"),"det",500)}</div>
+     {(pick.data?.escalationRequiredOutcomes??[]).includes(outcome)&&<div className={css.row}>{typed("mr-esc",t("escalation"),"esc",256)}{reviewField}</div>}
      <div className={css.row}>{btn(t("cancel"),()=>setMode(""))}{btn(t("record"),()=>void notGiven(d,form.why,form.esc),{primary:true,icon:<Check aria-hidden="true"/>})}</div>
     </>;
    }
+   const sites=sitesFor(d),use=routeUse(d.route),drip=use==="VEIN"||use==="UNKNOWN";
    return <>
     <div className={css.row}>
      {field("mr-amt",t("amount"),<input className={css.in} id="mr-amt" inputMode="decimal" autoComplete="off" value={form.amt} onChange={e=>up("amt")(e.target.value)} aria-describedby="mr-amt-h"/>,codeOf(d.unit)?`${t("unit")}: ${codeOf(d.unit)}`:t("unit"))}
      {field("mr-tm",t("time"),<input className={css.in} id="mr-tm" type="time" value={form.tm} onChange={e=>up("tm")(e.target.value)}/>)}
-     {off("mr-lot",t("lot"),t("lotOff"))}
-     {off("mr-exp",t("exp"),t("lotOff"))}
+     {typed("mr-lot",t("lot"),"lot",64)}
+     {typed("mr-exp",t("exp"),"exp",7,"06/2027")}
     </div>
-    {/* Site and rate: no hospital site list or rate field exists yet (FILES.md, CONFLICTS), so the drawn fields are on, typed on screen only, with the reason under each. */}
-    <div className={css.row}>{off("mr-site",t("site"),t("siteOff"))}{off("mr-rate",t("rate"),t("rateOff"))}</div>
-    {d.scheduledAt===null&&<div className={css.row}>{off("mr-pain",t("pain"),t("painOff"))}</div>}
-    {d.late&&<div className={css.row}>{reasonSelect("mr-lr",t("late"),form.lr,up("lr"),pick.data?.reasonCodes.LATE)}</div>}
-    {d.witnessRequired===true&&<>
-     <div className={css.mt12}>{pill("warn",<Users aria-hidden="true"/>,t("controlled"))}</div>
+    {/* Drawn: the site only for an injection or a drip, the rate only for a drip. A route this screen does not know offers both and requires neither. */}
+    {(sites.length>0||drip)&&<div className={css.row}>
+     {sites.length>0&&field("mr-site",t("site"),<select className={css.in} id="mr-site" value={form.site} onChange={e=>up("site")(e.target.value)}><option value="">{t("chooseSite")}</option>{sites.map(s=><option key={s.code} value={s.code}>{s[lang as Lang]}</option>)}</select>)}
+     {drip&&typed("mr-rate",t("rate"),"rate",60)}
+    </div>}
+    {d.scheduledAt===null&&<div className={css.row}>{field("mr-pain",t("pain"),<select className={css.in} id="mr-pain" value={form.pain} onChange={e=>up("pain")(e.target.value)}><option value="">{t("choose")}</option>{Array.from({length:11},(_,n)=><option key={n} value={String(n)}>{n}</option>)}</select>)}</div>}
+    {isLate(d)&&<div className={css.row}>{reasonSelect("mr-lr",t("late"),form.lr,up("lr"),pick.data?.reasonCodes.LATE)}</div>}
+    {needsSecond(d)&&<>
+     <div className={css.mt12}>{pill("warn",<Users aria-hidden="true"/>,d.witnessRequired===true?t("controlled"):t("secondPerson"))}</div>
+     {!pick.data?.bedsideWitnessPin&&<p className={css.small}>{t("ownList")}</p>}
      <div className={css.row}>
-      {field("mr-wid",t("wid"),<input className={css.in} id="mr-wid" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} value={form.wid} onChange={e=>up("wid")(e.target.value)}/>)}
+      {pick.data?.bedsideWitnessPin&&<>
+      {field("mr-wid",t("wid"),<input className={css.in} id="mr-wid" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={64} value={form.wid} onChange={e=>up("wid")(e.target.value)}/>)}
       {/* The PIN: uncontrolled, never in React state; read once and cleared after every attempt. */}
-      {field("mr-wpin",t("wpin"),<input className={css.in} id="mr-wpin" ref={pinRef} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={12} defaultValue="" aria-describedby="mr-wpin-h"/>,t("pinNotHint"))}
-      {off("mr-waste",t("waste"),t("wasteOff"))}
+      {field("mr-wpin",t("wpin"),<input className={css.in} id="mr-wpin" ref={pinRef} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={256} defaultValue=""/>)}</>}
+      {d.witnessRequired===true&&typed("mr-waste",t("waste"),"waste",60)}
      </div>
     </>}
-    <div className={css.row}>{off("mr-com",t("comment"),t("commentOff"))}</div>
+    <div className={css.row}>{typed("mr-com",t("comment"),"com",500)}</div>
     <div className={css.end}>{btn(t("notGiven"),()=>{clearPin();setMode("no");},{icon:<X aria-hidden="true"/>})}{btn(t("recordGiven"),()=>void give(d),{primary:true,icon:<Check aria-hidden="true"/>})}</div>
    </>;
   };
@@ -433,11 +512,15 @@ export function NurseMedicationRound(){
    if(!h)return <StateMessage kind="loading" message={t("loading")}/>;
    if(h==="failed")return <StateMessage kind="error" message={t("workFailed")} action={btn(t("retry"),()=>void loadHist(d.doseId),{icon:<RefreshCw aria-hidden="true"/>})}/>;
    const r=h.record,out=String(r.outcome??d.status);
+   const has=(v:unknown):v is string|number=>(typeof v==="string"&&v!=="")||typeof v==="number";
+   // Drawn: a fact that was not entered is left out.
+   const kept:[string,unknown][]=[[t("amount"),r.doseValue?`${String(r.doseValue)} ${String(r.doseUnitCode??"")}`:null],
+    [t("batch"),[r.batchNumber,has(r.productExpiry)?"exp "+showExpiry(String(r.productExpiry)):null].filter(has).join(" · ")],[t("site"),r.siteCode?siteName(r.siteCode):null],[t("rate"),r.rate],[t("painScore"),r.painScore],
+    [t("lateBecause"),r.lateReasonCode?labelOf(String(r.lateReasonCode)):null],[t("reason"),r.reasonCode?labelOf(String(r.reasonCode)):null],[t("details"),r.details],
+    [t("escalation"),r.escalationRef],[t("review"),typeof r.reviewAt==="string"?showTime(r.reviewAt):null],[t("witness"),r.witnessId?staffName(r.witnessId):null],[t("thrownAway"),r.wastedAmount],[t("commentShort"),r.comment]];
    return <>
     {facts([[t("result"),out==="ADMINISTERED"?t("given"):t("notGiven")],[t("time"),typeof r.occurredAt==="string"?showTime(r.occurredAt,{part:"time"}):"—"],[t("by"),staffName(r.actorId)],
-     [t("amount"),r.doseValue?`${String(r.doseValue)} ${String(r.doseUnitCode??"")}`:"—"],[t("batch"),<span key="b" className={css.dash} title={t("notSent")}>—</span>],
-     ...(r.lateReasonCode?[[t("lateBecause"),labelOf(String(r.lateReasonCode))] as [string,ReactNode]]:[]),...(r.reasonCode?[[t("why"),labelOf(String(r.reasonCode))] as [string,ReactNode]]:[]),
-     ...(r.witnessId?[[t("witness"),staffName(r.witnessId)] as [string,ReactNode]]:[])])}
+     ...kept.filter(([,v])=>has(v)).map(([k,v])=>[k,String(v)] as [string,ReactNode])])}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
     {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"} value={effPick[d.doseId]??""} onChange={e=>setEffPick(p=>({...p,[d.doseId]:e.target.value}))}><option value="">{t("choose")}</option><option value="HELPED">{t("effHelped")}</option><option value="NO_CHANGE">{t("effNoChange")}</option><option value="SIDE_EFFECT">{t("effSide")}</option></select>,effHint(d.doseId))}{btn(t("saveCheck"),()=>void saveEffect(d.doseId),{icon:<Check aria-hidden="true"/>})}</div>}
     {note===d.doseId?<div className={css.row}>
@@ -449,23 +532,23 @@ export function NurseMedicationRound(){
    </>;
   };
   return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="patient">
-   <DrawnHead icon={Pill} title={t("give")} sub={`${name(cur)} · —`}>
+   <DrawnHead icon={Pill} title={t("give")} sub={[name(cur),mar?.ward,mar?.bed].filter(Boolean).join(" · ")}>
     {btn(t("back"),back,{icon:<ArrowLeft aria-hidden="true"/>})}
     {rest&&btn(t("next"),next,{primary:true,icon:<ArrowRight aria-hidden="true"/>})}
    </DrawnHead>
    <section className={css.card} aria-label={t("patient")}>
     <div className={css.whoRow}><SquareUser className={css.who} aria-hidden="true"/>
-     {facts([[t("ward"),<span key="w" className={css.dash} title={t("notSent")}>—</span>],[t("bed"),<span key="b" className={css.dash} title={t("notSent")}>—</span>],[t("patient"),name(cur)],
-      [t("dob"),person?.dob?showDate(person.dob,lang as Lang):"—"],[t("mrn"),<span key="m" className={css.dash} title={t("notSent")}>—</span>],[t("weight"),<span key="k" className={css.dash} title={t("notSent")}>—</span>]])}
+     {facts([[t("ward"),mar?.ward??dash],[t("bed"),mar?.bed??dash],[t("patient"),name(cur)],
+      [t("dob"),person?.dob?showDate(person.dob,lang as Lang):dash],[t("mrn"),mar?.recordNumber??dash],[t("weight"),mar?.weight??dash]])}
     </div>
     {algPill}
     {idBlock}
    </section>
    {!mar?(marFail?<section className={css.card}><StateMessage kind="error" message={t("workFailed")} action={btn(t("retry"),()=>void loadMar(cur),{icon:<RefreshCw aria-hidden="true"/>})}/></section>:<section className={css.card}><StateMessage kind="loading" message={t("loading")}/></section>)
-   :mine.map(d=>{const done=DONE.has(d.status),stop=!!stops[d.doseId];
+   :mine.map(d=>{const done=DONE.has(d.status),stop=!!stops[d.doseId]||phOf(d);
     return <section key={d.doseId} className={css.card} aria-labelledby={"mr-d-"+d.doseId} data-dose-status={d.status}>
-     <div className={css.top}><div><b id={"mr-d-"+d.doseId} className={css.title}>{d.medicationDisplay??codeOf(d.medication)}</b><div className={css.line}>{[d.doseValue&&`${d.doseValue} ${codeOf(d.unit)}`,codeOf(d.route)].filter(Boolean).join(" · ")}</div></div>{stateOf(d.doseId,d.late,d.status)}</div>
-     {facts([[t("due"),when(d.scheduledAt)],[t("lastGiven"),<span key="l" className={css.dash} title={t("notSent")}>—</span>],[t("forWhat"),<span key="f" className={css.dash} title={t("notSent")}>—</span>],[t("orderedBy"),<span key="o" className={css.dash} title={t("notSent")}>—</span>]])}
+     <div className={css.top}><div><b id={"mr-d-"+d.doseId} className={css.title}>{d.medicationDisplay??codeOf(d.medication)}</b><div className={css.line}>{[d.doseValue&&`${d.doseValue} ${codeOf(d.unit)}`,codeOf(d.route)].filter(Boolean).join(" · ")}</div></div>{stateOf(d.doseId,d.late,d.status,phOf(d))}</div>
+     {facts([[t("due"),when(d.scheduledAt)],[t("lastGiven"),lastGiven(d.lastGivenAt)],[t("forWhat"),d.reason??dash],[t("orderedBy"),d.prescriberId?staffName(d.prescriberId):dash]])}
      {done?record(d):open===d.doseId?giveForm(d):<div className={css.row}>{btn(stop?t("seeWhy"):t("giveBtn"),()=>openDose(d),{primary:true})}</div>}
     </section>;})}
    {toastLine}
@@ -473,24 +556,15 @@ export function NurseMedicationRound(){
  }
 
  // ================= list =================
- const phOf=(d:Due)=>!!d.orderId&&awaitPh[d.orderId]===true;
- const items=(work?.items??[]);
- const todo=items.filter(d=>!given[d.doseId]);
- const chipOf=(d:Due)=>given[d.doseId]?"done":stops[d.doseId]==="outside_time_window"?"soon":stops[d.doseId]?"stop":d.overdue?"overdue":"due";
- const shown=todo.filter(d=>{
-  const c=chipOf(d);
-  if(chip==="due"&&c!=="due")return false;if(chip==="overdue"&&c!=="overdue")return false;if(chip==="soon"&&c!=="soon")return false;
-  if(chip==="allergy"&&c!=="stop")return false;if(chip==="pharmacy"&&!phOf(d))return false;
-  const q=query.trim().toLocaleLowerCase();
-  return !q||[name(d.patientId),d.medicationDisplay??""].some(x=>x.toLocaleLowerCase().includes(q));
- }).sort((a,b)=>{const k=sort.key,v=(d:Due)=>k==="patient"?name(d.patientId):k==="medicine"?d.medicationDisplay??"":k==="state"?(d.overdue?"0":"1"):k==="ward"?"":String(d.scheduledAt??"~");
-  return (k==="due"&&sort.dir===1?Number(b.overdue)-Number(a.overdue):0)||v(a).localeCompare(v(b),lang)*sort.dir;});
  const head=(k:typeof sort.key,label:string)=><SortHead label={label} on={sort.key===k} dir={sort.dir===1?"asc":"desc"} onSort={()=>setSort(x=>({key:k,dir:x.key===k?(-x.dir as 1|-1):1}))}/>;
  const urgent=todo.filter(waiting).find(d=>d.overdue)??todo.find(waiting);
  const hours=Object.values(todo.reduce<Record<string,{at:number;label:string;n:number}>>((m,d)=>{const at=d.scheduledAt?Date.parse(d.scheduledAt):NaN;
   const k=Number.isFinite(at)?String(Math.floor(at/3600000)):"~";m[k]??={at:Number.isFinite(at)?at:Infinity,label:Number.isFinite(at)?showTime(d.scheduledAt as string,{part:"time"}):t("whenNeeded"),n:0};m[k].n++;return m;},{}))
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
- const notYet=<><span aria-hidden="true">—</span><span className="visually-hidden">{t("chipNotYet")}</span></>;
+ /** Drawn document "Controlled medicines register": controlled doses only, with the drawn columns and signature lines. The witness and batch are written by hand until the dose is given. */
+ const registerSheet=(l:Lang)=>{const w=MED_ROUND_TEXT[l],stateWord=(d:Due)=>{const c=chipOf(d);return c==="done"?w.st_done:c==="soon"?w.chipTooSoon:c==="stop"?w.st_stop:c==="pharmacy"?w.chipPharmacy:c==="overdue"?w.st_overdue:w.st_due;};
+  return {title:w.registerTitle,file:"controlled-medicines-register",head:[w.colPatient,w.colMedicine,w.hour,w.colState,w.witnessBatch],signs:["Infirmier(ère) · Nurse","Témoin · Witness","Pharmacien · Pharmacist"],
+   rows:items.filter(d=>d.witnessRequired===true).map(d=>[name(d.patientId),d.medicationDisplay??"—",given[d.doseId]??(d.scheduledAt?showTime(d.scheduledAt,{part:"time"}):w.whenNeeded),stateWord(d),"……"])};};
  const retry=btn(t("retry"),()=>void loadWork(),{icon:<RefreshCw aria-hidden="true"/>});
  return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="list">
   <DrawnHead icon={Pill} title={t("title")} sub={work?fill(t("sub"),{n:todo.length}):undefined}>
@@ -501,34 +575,33 @@ export function NurseMedicationRound(){
    {!work?(workFail?<StateMessage kind="error" message={t("workFailed")} action={retry}/>:<StateMessage kind="loading" message={t("loading")}/>):todo.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>
     <ListTools lang={lang as Lang} query={query} onQuery={setQuery} shown={shown.length} total={todo.length} label={t("search")} chip={chip} onChip={setChip}
      chips={[{id:"all",label:DRAWN_TEXT[lang as Lang].all,count:todo.length},{id:"due",label:t("chipDue"),count:todo.filter(d=>chipOf(d)==="due").length},{id:"soon",label:t("chipTooSoon"),count:todo.filter(d=>chipOf(d)==="soon").length},
-      {id:"overdue",label:t("chipOverdue"),count:todo.filter(d=>chipOf(d)==="overdue").length},{id:"allergy",label:t("chipAllergy"),count:todo.filter(d=>chipOf(d)==="stop").length},{id:"pharmacy",label:t("chipPharmacy"),count:todo.filter(phOf).length}]}/>
+      {id:"overdue",label:t("chipOverdue"),count:todo.filter(d=>chipOf(d)==="overdue").length},{id:"allergy",label:t("chipAllergy"),count:todo.filter(d=>chipOf(d)==="stop").length},{id:"pharmacy",label:t("chipPharmacy"),count:todo.filter(d=>chipOf(d)==="pharmacy").length}]}/>
     {work.total>items.length&&<p className={css.small}>{t("moreDue")}</p>}
     {shown.length===0?<StateMessage kind="empty" message={t("noMatch")}/>:<div className={"list-rows-wrap "+listIn}><table className={listClass}>
      <caption className="visually-hidden">{t("title")}</caption>
      <thead><tr>{head("ward",t("colWardBed"))}{head("patient",t("colPatient"))}{head("medicine",t("colMedicine"))}<th scope="col">{t("colAmount")}</th>{head("due",t("colDue"))}{head("state",t("colState"))}<th scope="col">{t("colAction")}</th></tr></thead>
-     <tbody>{shown.map(d=>{const c=chipOf(d),check=c==="soon"||c==="stop";
+     <tbody>{paged.part.map(d=>{const c=chipOf(d),check=c==="soon"||c==="stop"||c==="pharmacy";
       return <tr key={d.doseId}>
-       <td data-label={t("colWardBed")}><b className={css.n}><span className={css.dash} title={t("notSent")}>—</span></b></td>
-       <td data-primary="" data-label={t("colPatient")}><b className={css.n}>{name(d.patientId)}</b><small className={css.small}><span title={t("notSent")}>—</span></small></td>
+       <td data-label={t("colWardBed")}><b className={css.n}>{d.ward??dash}</b><small className={css.small}>{d.bed??dash}</small></td>
+       <td data-primary="" data-label={t("colPatient")}><b className={css.n}>{name(d.patientId)}</b><small className={css.small}>{d.recordNumber??dash}</small></td>
        <td data-label={t("colMedicine")}><b className={css.n}>{d.medicationDisplay??"—"}</b><small className={css.small}>{codeOf(d.route)||"—"}</small></td>
-       <td data-label={t("colAmount")}>{d.doseValue?`${d.doseValue} ${codeOf(d.unit)}`:<span className={css.dash} title={t("notSent")}>—</span>}</td>
+       <td data-label={t("colAmount")}>{d.doseValue?`${d.doseValue} ${codeOf(d.unit)}`:dash}</td>
        <td data-label={t("colDue")}>{when(d.scheduledAt)}</td>
-       <td data-label={t("colState")}>{stateOf(d.doseId,d.overdue)}</td>
+       <td data-label={t("colState")}>{stateOf(d.doseId,d.overdue,undefined,phOf(d))}</td>
        <td data-action="">{btn(check?t("check"):t("giveDose"),()=>start(d.patientId,d.doseId),{primary:!check,row:true})}</td>
       </tr>;})}</tbody>
     </table></div>}
+    <ListFoot lang={lang as Lang} paging={paged.foot}/>
    </>}
   </section>
-  <PrintRow><button type="button" className={printButton} onClick={()=>registerSheet.print(t("printRegister"))} data-nurse-register-print=""><Printer aria-hidden="true"/>{t("printRegister")}</button></PrintRow>
-  {registerSheet.sheet(t("printRegister"),<table><thead><tr><th scope="col">{t("colPatient")}</th><th scope="col">{t("colMedicine")}</th><th scope="col">{t("colAmount")}</th><th scope="col">{t("colDue")}</th><th scope="col">{t("colState")}</th></tr></thead>
-   <tbody>{todo.map(d=><tr key={d.doseId}><td>{name(d.patientId)}</td><td>{d.medicationDisplay??"—"}</td><td>{d.doseValue?`${d.doseValue} ${codeOf(d.unit)}`:"—"}</td><td>{d.scheduledAt?showTime(d.scheduledAt):"—"}</td><td>{d.overdue?t("st_overdue"):t("st_due")}</td></tr>)}</tbody></table>)}
+  <PrintRow><NurseSheetButton doc="controlled" label={t("printRegister")} lang={lang as Lang} documentRef={"controlled-"+facilityToday()} disabled={!work} make={registerSheet}/></PrintRow>
   {todo.length>0&&<ChartGrid data-m09-charts="">
-   <ChartCard title={t("dosesToday")}><Ring rows={[[t("chipOverdue"),todo.filter(d=>chipOf(d)==="overdue").length],[t("chipDue"),todo.filter(d=>chipOf(d)==="due").length],[t("chipTooSoon"),todo.filter(d=>chipOf(d)==="soon").length]]} label={t("doses")} empty={t("noDue")}
-    missing={[t("chipAllergy"),t("chipPharmacy")].map(label=>({label,words:notYet}))}/></ChartCard>
+   <ChartCard title={t("dosesToday")}><Ring rows={[[t("chipOverdue"),todo.filter(d=>chipOf(d)==="overdue").length],[t("chipDue"),todo.filter(d=>chipOf(d)==="due").length],[t("chipTooSoon"),todo.filter(d=>chipOf(d)==="soon").length],
+    [t("chipAllergy"),todo.filter(d=>chipOf(d)==="stop").length],[t("chipPharmacy"),todo.filter(d=>chipOf(d)==="pharmacy").length]]} label={t("doses")} empty={t("noDue")}/></ChartCard>
    <ChartCard title={t("dosesByTime")} sub={t("stillToGive")}><Cols rows={hours} label={t("dosesByTime")} empty={t("noDue")}/></ChartCard>
   </ChartGrid>}
-  {/* Kept (not drawn): the witness confirms a dose another nurse checked from their own list. Hidden for staff who may not witness. */}
-  {witnessQ.state!=="hidden"&&<section className={css.card} aria-labelledby="mr-wq">
+  {/* Kept: the witness confirms from their own list. Shown when a request waits or could not be read, or when the hospital does not use the bedside PIN. */}
+  {(witnessQ.items.length>0||witnessQ.state==="failed"||(witnessQ.state!=="hidden"&&pick.state!=="loading"&&!pick.data?.bedsideWitnessPin))&&<section className={css.card} aria-labelledby="mr-wq">
    <h2 id="mr-wq" className={css.title}><UserCheck className={css.thIcon} aria-hidden="true"/>{t("wq")}</h2>
    {witnessQ.state==="loading"?<StateMessage kind="loading" message={t("loading")}/>:witnessQ.state==="failed"?<StateMessage kind="error" message={t("workFailed")} action={btn(t("retry"),()=>void loadWitnessQueue(),{icon:<RefreshCw aria-hidden="true"/>})}/>
    :witnessQ.items.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<div className={"list-rows-wrap "+listIn}><table className={listClass}><caption className="visually-hidden">{t("wq")}</caption>

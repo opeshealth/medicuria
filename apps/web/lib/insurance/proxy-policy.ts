@@ -4,7 +4,7 @@ const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9
 export const CLAIM_STATUSES=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"];
 export const AUTH_STATUSES=["DRAFT","SUBMITTED","APPROVED","DENIED","EXPIRED","CANCELLED"];
 const reads=new RegExp("^(rules|terms|eligibility|authorization|auth-history|claim|claim-history)/"+uuid+"$");
-const plainReads=new Set(["payers","coverages","authorizations","claims"]);
+const plainReads=new Set(["payers","coverages","eligibility","authorizations","claims"]);
 /** Drawn registers of drawing 17 (V537): the list of one screen, the steps of one case, a new case, a drawn step. */
 const registerRead=new RegExp("^(register-settings|registers/(eligibility|preauth|tracking|claims|submissions|appeals)|register-steps/"+uuid+")$");
 const registerWrite=new RegExp("^(register-create|register-setting-propose|register-step/"+uuid+"|register-setting-decision/"+uuid+")$");
@@ -26,7 +26,7 @@ const postMap:Record<string,string>={"payer-status":"/payers/#/status","payer-re
 const getMap:Record<string,string>={"rules":"/payers/#/rules","terms":"/payers/#/terms","eligibility":"/coverages/#/eligibility","authorization":"/authorizations/#",
  "auth-history":"/authorizations/#/history","claim":"/claims/#","claim-history":"/claims/#/history"};
 export function upstreamRoute(route:string):string|null{
- if(["payers","coverages","authorizations","claims"].includes(route))return base+"/"+route;
+ if(["payers","coverages","eligibility","authorizations","claims"].includes(route))return base+"/"+route;
  const plain:Record<string,string>={"payer-create":"/payers","coverage-create":"/coverages","eligibility-record":"/eligibility","auth-create":"/authorizations","claim-prepare":"/claims"};
  if(plain[route])return base+plain[route];
  if(route==="register-create")return base+"/registers/cases";

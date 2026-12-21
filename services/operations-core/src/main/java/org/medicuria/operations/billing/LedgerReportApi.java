@@ -42,8 +42,8 @@ public final class LedgerReportApi {
  @ExceptionHandler(org.springframework.transaction.TransactionSystemException.class)
  public org.springframework.http.ResponseEntity<Map<String,String>> commitFailed(org.springframework.transaction.TransactionSystemException ex){return dbCode(ex,503,"billing_unavailable");}
 
- @GetMapping("/ledger/statements") public Map<String,Object> statements(@RequestParam(required=false) String currency,@AuthenticationPrincipal Jwt jwt){
-  return ledger.statements(actor(jwt),currency);
+ @GetMapping("/ledger/statements") public Map<String,Object> statements(@RequestParam(required=false) String currency,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){
+  return ledger.statements(actor(jwt),currency,from,to);
  }
  @GetMapping("/ledger/aging") public Map<String,Object> aging(@RequestParam(required=false) String currency,@RequestParam(required=false) String asOf,@AuthenticationPrincipal Jwt jwt){
   return ledger.aging(actor(jwt),currency,asOf);

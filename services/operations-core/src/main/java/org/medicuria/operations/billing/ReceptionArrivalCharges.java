@@ -14,7 +14,7 @@ import org.medicuria.operations.domain.OperationWorkflow;
 /**
  * Consultation fee charged at reception (owner decision 2026-12-20, operations V1277). Used only when the M19 facility setting
  * {@value #SETTING} is RECEPTION; with the shipped TRIAGE the {@link ChargeCaptureWorker} keeps charging at the triage ARRIVAL event and this
- * class reads nothing. Exactly one of the two sources is read per run, so one visit is never charged both at reception and at triage.
+ * class only keeps the emergency mark of each arrival for the cashier's unpaid list ({@link #marks}, V1279), which charges nothing. Exactly one of the two sources is read per run, so one visit is never charged both at reception and at triage.
  *
  * <p>Source: M03 {@code consultation.arrival.identified} in the clinical outbox (the moment reception confirms identity), joined to the arrival
  * for the payment choice reception made. It is read with the capture worker's read-only login, keyset and overlap, under its own cursor
@@ -55,12 +55,23 @@ public class ReceptionArrivalCharges {
  }
  static boolean atReception(String chargePoint){return "RECEPTION".equals(chargePoint);}
 
- /** Reads arrivals identified after the cursor (less the governed overlap) through {@code source}; returns how many were new. */
+ /** Cursor key of the arrival marks (V1279), kept apart from the fee cursor: the marks are read at both charge points. */
+ static final String MARKS="ARRIVAL_MARK";
  /** Opens the read-only, facility-scoped clinical connection (the capture worker's). */
  interface Opener{Connection open()throws SQLException;}
- int read(ChargeCaptureWorker.Settings s,Opener source)throws SQLException{
+ /** Charges the arrivals identified after the cursor (charge point RECEPTION only); returns how many were new. */
+ int read(ChargeCaptureWorker.Settings s,Opener source)throws SQLException{return scan(s,source,CURSOR,a->store(s.cell(),s.facility(),a));}
+ /** Marks the arrivals identified after the cursor as emergency or not, for the cashier's unpaid list, whatever the charge point; returns how many were new. */
+ int marks(ChargeCaptureWorker.Settings s,Opener source)throws SQLException{return scan(s,source,MARKS,a->mark(s.cell(),s.facility(),a));}
+ /** Stores the mark of one arrival, once. It charges nothing and changes no debt. */
+ boolean mark(UUID cell,UUID facility,Arrival a){
+  return core.scoped(ChargeCaptureService.principal(cell,facility),()->core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_arrivals(cell_id,facility_id,arrival_ref,patient_ref,emergency,identified_at) "+
+   "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,a.arrivalRef(),a.patientRef(),"EMERGENCY_PAY_LATER".equals(a.intent()),Timestamp.from(a.identifiedAt())))==1;
+ }
+ /** Reads arrivals identified after the cursor (less the governed overlap) through {@code source} and hands each to {@code keep}; returns how many were new. */
+ private int scan(ChargeCaptureWorker.Settings s,Opener source,String cursor,java.util.function.Predicate<Arrival> keep)throws SQLException{
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
-  List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),CURSOR));
+  List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),cursor));
   long overlap=core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",ChargeCaptureWorker.OVERLAP_SETTING));
   Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(Duration.ofMinutes(overlap));
   if(after.isBefore(s.from()))after=s.from();
@@ -73,7 +84,7 @@ public class ReceptionArrivalCharges {
      while(r.next())page.add(new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getTimestamp(3).toInstant(),r.getString(4),r.getString(5),r.getObject(6,UUID.class)));
     }
     for(Arrival a:page){
-     try{if(store(s.cell(),s.facility(),a))stored++;}
+     try{if(keep.test(a))stored++;}
      catch(RuntimeException e){LOG.error("m19 reception arrival not stored: {}",e.getClass().getSimpleName());}
     }
     if(page.isEmpty())break;
@@ -84,9 +95,9 @@ public class ReceptionArrivalCharges {
   if(high!=null){
    Timestamp done=Timestamp.from(high);
    core.scoped(actor,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,?) ON CONFLICT(cell_id,facility_id,source_kind) DO UPDATE SET captured_until=GREATEST(k.captured_until,EXCLUDED.captured_until)",
-    s.cell(),s.facility(),CURSOR,done));
+    s.cell(),s.facility(),cursor,done));
   }
-  if(stored>0)LOG.info("m19 capture {} stored={}",CURSOR,stored);
+  if(stored>0)LOG.info("m19 capture {} stored={}",cursor,stored);
   return stored;
  }
 

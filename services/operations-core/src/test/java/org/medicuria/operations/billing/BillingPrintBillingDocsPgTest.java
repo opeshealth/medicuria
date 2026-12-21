@@ -85,6 +85,46 @@ final class BillingPrintBillingDocsPgTest {
   assertEquals("VALID",s.verify(p,(String)d.get("documentId"),((String)d.get("contentDigest")).substring(0,16)).get("status"));
  }
 
+ /** Drawing 1, Check a document: the number on the paper is accepted, and a recent document is never "Not found". */
+ @Test void theNumberPrintedOnThePaperIsAcceptedByCheckADocument(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);
+  template(f,s,"P11");template(f,s,"DOC-M19-10");
+  f.openShift(f.cashierA,0);
+  UUID pay=f.id(f.pay(f.cashierA,f.issuedInvoice(),"BANK",2200,"CK-1","externalRef","ck-1"),"paymentId");
+  // paid but never printed: found by its number, without a copy
+  long no=host.admin().queryForObject("SELECT receipt_number FROM medicuria_operations.m19_receipts WHERE facility_id=? AND payment_id=?",Long.class,f.fac,pay);
+  var before=s.verify(p,"RC-"+no,null);
+  assertEquals("FOUND",before.get("status"));assertNull(before.get("documentId"));assertEquals(String.valueOf(no),before.get("documentNumber"));
+  var d=s.printReceipt(f.c(p),pay,"en");
+  assertTrue(((String)d.get("html")).contains("N° "+no),"the number to type is on the paper");
+  assertTrue(((String)d.get("html")).contains("&amp;sig="+d.get("verificationCode")));
+  for(String typed:List.of(String.valueOf(no),"RC-"+no,"rc "+no,"000"+no)){
+   var v=s.verify(p,typed,(String)d.get("verificationCode"));
+   assertEquals("VALID",v.get("status"),typed);assertEquals("P11",v.get("docCode"),typed);assertEquals("PAID",v.get("recordState"),typed);
+  }
+  assertEquals("MISMATCH",s.verify(p,"RC-"+no,"0000000000000000").get("status"));
+  for(String unknown:List.of("999999999","INV-999999999","not a number"))assertEquals("NOT_FOUND",s.verify(p,unknown,null).get("status"),unknown);
+  @SuppressWarnings("unchecked") var recent=(List<java.util.Map<String,Object>>)s.verify(p,null,null).get("recent");
+  assertFalse(recent.isEmpty());
+  for(var r:recent){assertEquals("FOUND",r.get("status"));assertEquals(String.valueOf(no),r.get("documentNumber"));}
+  // another facility does not see the number
+  var o=fx();assertEquals("NOT_FOUND",svc(o).verify(printer(o),"RC-"+no,null).get("status"));
+ }
+
+ @Test void aNumberSharedByAReceiptAndAnInvoiceShowsTheReceiptAndOffersTheInvoice(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);
+  f.openShift(f.cashierA,0);
+  UUID inv=f.issuedInvoice();
+  f.pay(f.cashierA,inv,"BANK",2200,"SH-1","externalRef","sh-1");
+  long rc=host.admin().queryForObject("SELECT max(receipt_number) FROM medicuria_operations.m19_receipts WHERE facility_id=?",Long.class,f.fac);
+  long in=host.admin().queryForObject("SELECT invoice_number FROM medicuria_operations.m19_invoices WHERE facility_id=? AND invoice_id=?",Long.class,f.fac,inv);
+  assertEquals(rc,in,"each kind is numbered from the same start");
+  var v=s.verify(p,String.valueOf(rc),null);
+  assertEquals("P11",v.get("docCode"));
+  assertEquals(List.of(java.util.Map.of("docCode","P10","documentNumber",String.valueOf(in),"lookup","INV-"+in)),v.get("alternatives"));
+  assertEquals("P10",s.verify(p,"INV-"+in,null).get("docCode"));
+ }
+
  @Test void refundRouteIsTheExistingCreditNoteForASettledRefundOnly(){
   ready();var f=fx();var s=svc(f);var p=printer(f);
   template(f,s,"DOC-M19-06");

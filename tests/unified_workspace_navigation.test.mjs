@@ -517,6 +517,12 @@ test("shell widths follow the drawings: sidebar 254, bar 68, rail 72, the bar ac
  assert.match(css,/\.sideFoot\{margin-top:auto;/);assert.match(css,/\.sideFoot\[data-drawn-foot\]\{margin-top:calc\(1px \+ var\(--item-gap,0px\)\);/);
  assert.match(css,/@media\(max-width:479px\)\{\.tools>\[data-shell-lock\]\{display:none\}\}/);
 });
+// Added 2026-12-20 (3-nurse.html): the nurse's bar has the drawn logo and avatar icon; on a phone its bar is at the top, like reception's.
+test("the nurse's top bar is the drawn one, with the phone bar at the top",()=>{
+ const html=render({statuses:allAvailable(),extra:{roleProfile:"R06"}}),bar=html.match(/<header[\s\S]*?<\/header>/)[0];
+ assert.match(bar,/<img class="drawnLogo"/);assert.doesNotMatch(bar,/class="wordmark"|data-initials/);
+ assert.doesNotMatch(html,/data-shell-mbar/);assert.match(html,/data-phone-tools/);assert.match(bar,/data-shell-search/);
+});
 // Added 2026-12-18 (drawings #mbar): a drawn menu gets the phone menu bar: My work, the menu's first page, and a Menu button that opens the sidebar.
 test("drawn menus carry the phone menu bar of the drawings",()=>{
  const html=render({statuses:allAvailable(),extra:{roleProfile:"R11"}});
