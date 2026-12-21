@@ -135,6 +135,11 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
  const [bookOpen,setBookOpen]=useState(false);
+ // M14-S02: patients the emergency department or maternity sent to theatre (13-H4, 13-H11), waiting until the surgeon books the case.
+ const [sentIn,setSentIn]=useState<Row[]|null>(null),[sentInMore,setSentInMore]=useState(false);
+ // The request a booking answers; once the case exists the request is ended with it, so it leaves the waiting list.
+ const [fromRequest,setFromRequest]=useState<{id:string}|null>(null);
+ const [closing,setClosing]=useState<string>("");
  const [ncForm,setNcForm]=useState<""|"set"|"incident"|"implant"|"chart">("");
  const [sheetOpen,setSheetOpen]=useState("");
 
@@ -150,6 +155,11 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   const optional=(path:string)=>call<Row[]>(path).catch((e:unknown)=>{if(errorKind(e)==="forbidden")return null;throw e;});
   let mine:Row[]|null=null;
   try{
+   if(screen==="M14-S02"){
+    // Read for anyone allowed to book; refused (no right) leaves the list hidden, never an error on the screen.
+    const waitingRequests=await call<{items:Row[];truncated:boolean}>("theatre-requests").catch((e:unknown)=>{if(errorKind(e)==="forbidden")return null;throw e;});
+    setSentIn(waitingRequests?waitingRequests.items:null);setSentInMore(waitingRequests?.truncated===true);
+   }
    if(screen==="M14-S06"){
     const [inbox,staff]=await Promise.all([optional("handovers/incoming"),optional("handovers/receivers")]);
     mine=inbox;setIncoming(inbox??[]);setReceivers(staff);
@@ -199,7 +209,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  // R-W3-08: the open case is refreshed too, so checklist and counts recorded by others appear.
  useAutoRefresh(()=>{if(!busy){void loadAll(true);if(selectedRef.current)void loadDetails(selectedRef.current);}},phase==="ready");
 
- const identities=usePatientIdentities([...cases.map(c=>c.patientRef),...incoming.map(h=>String(h.patientRef??""))]);
+ const identities=usePatientIdentities([...cases.map(c=>c.patientRef),...incoming.map(h=>String(h.patientRef??"")),...(sentIn??[]).map(r=>String(r.patientRef??""))]);
  const caseRow=details?details.case as unknown as CaseRow:null;
  const cards=usePatientCards([...(caseRow?[String(caseRow.patientRef)]:[]),...incoming.map(h=>String(h.patientRef??""))]);
  const caseRef=caseRow?String(caseRow.patientRef):"";
@@ -220,13 +230,13 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const choose=<option value="">{t.select}</option>;
  const missing=receiverOnly?[]:missingConfig(screen,status);
  const disabled=busy||missing.length>0;
- const act=async(path:string,body:Record<string,unknown>,after?:()=>void)=>{
+ const act=async(path:string,body:Record<string,unknown>,after?:(reply:unknown)=>void)=>{
   setBusy(true);setNotice(null);
   const intent=intents.current.key(path,body);
   try{
-   await call(path,{...body,commandId:intent.key});
+   const reply=await call(path,{...body,commandId:intent.key});
    intents.current.done(intent.sig);
-   setNotice({kind:"ok",text:t.done});after?.();
+   setNotice({kind:"ok",text:t.done});after?.(reply);
   }catch(e){fail(e);setBusy(false);return;}
   // Recorded once the service confirmed it; a failed refresh is not reported as a failed save.
   try{await loadAll(true);await loadDetails(selectedRef.current);}catch{/* the screen keeps its read-failure state */}
@@ -438,12 +448,16 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   </>;
  };
 
- const bookingDialog=bookOpen&&<DrawnDialog label={t.submitBooking} onClose={()=>setBookOpen(false)} wide>
+ const bookingDialog=bookOpen&&<DrawnDialog label={t.submitBooking} onClose={()=>{setBookOpen(false);setFromRequest(null);}} wide>
   <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
    const input={patientRef:patient||externalRef.trim(),procedureCode:String(f.get("procedureCode")||""),laterality:String(f.get("laterality")||""),surgeonId:surgeonId.trim(),priority:String(f.get("priority")||"")};
    if(!validBookingInput(input)){setNotice({kind:"error",text:errorText("invalid_booking",locale)});return;}
-   act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},()=>{reset();setPatient("");setExternalRef("");setExternal(false);setSurgeonId("");setBookOpen(false);});})}>
-   <div className="ch"><h2>{w("Book a procedure")}</h2><button type="button" className="button-secondary b" onClick={()=>setBookOpen(false)}><X aria-hidden="true"/><span>{w("Close")}</span></button></div>
+   const answered=fromRequest;
+   act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},reply=>{reset();setPatient("");setExternalRef("");setExternal(false);setSurgeonId("");setBookOpen(false);setFromRequest(null);
+    // A booking made from a waiting request ends that request with the new case (same patient; the service checks it).
+    const caseId=(reply as {caseId?:string}|null)?.caseId;
+    if(answered&&caseId)void act("theatre-requests/"+answered.id+"/close",{caseId});});})}>
+   <div className="ch"><h2>{w("Book a procedure")}</h2><button type="button" className="button-secondary b" onClick={()=>{setBookOpen(false);setFromRequest(null);}}><X aria-hidden="true"/><span>{w("Close")}</span></button></div>
    <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
    <h3>{t.patient}</h3>
    <PatientPicker id="m14-patient" lang={locale} value={patient} onChange={setPatient}/>
@@ -473,9 +487,32 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {selected===""&&<div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>}
 
    {screen==="M14-S02"&&selected===""&&<>
+    {sentIn&&<Card id="m14-sent-in" title={locale==="fr"?"Patients envoyés au bloc":"Patients sent to theatre"}>
+     <p className="fnote">{locale==="fr"?"Envoyés par les urgences ou la maternité. Programmez l’acte ou fermez la demande avec la raison.":"Sent by the emergency department or maternity. Book the procedure or close the request with the reason."}</p>
+     {sentInMore&&<p className="fnote">{locale==="fr"?"Les 200 plus anciennes demandes sont affichées ; il y en a d’autres.":"The 200 oldest requests are shown; there are more."}</p>}
+     {tbl(locale==="fr"?"Patients envoyés au bloc":"Patients sent to theatre",[t.patient,locale==="fr"?"Envoyé par":"Sent by",locale==="fr"?"Raison":"Reason",locale==="fr"?"Envoyé à":"Sent at",""],sentIn.map(r=>[
+      <b key="p">{who(r.patientRef)}</b>,
+      r.source==="MATERNITY"?(locale==="fr"?"Maternité (césarienne)":"Maternity (caesarean)"):(locale==="fr"?"Urgences":"Emergency"),
+      s(r.reason),when(r.requestedAt),
+      <span key="a" className="cx-row">
+       <button type="button" className="button-primary b" aria-haspopup="dialog" disabled={disabled} onClick={()=>{const ref=String(r.patientRef??"");
+        // The patient is carried into the booking; a reference that is not a record number goes in the outside-reference field.
+        if(uuid.test(ref)){setPatient(ref);setExternal(false);setExternalRef("");}else{setPatient("");setExternal(true);setExternalRef(ref);}
+        setFromRequest({id:String(r.requestId)});setBookOpen(true);}}><CalendarPlus aria-hidden="true"/><span>{locale==="fr"?"Programmer":"Book"}</span></button>
+       <button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={busy} onClick={()=>setClosing(String(r.requestId))}><X aria-hidden="true"/><span>{locale==="fr"?"Fermer":"Close"}</span></button>
+      </span>]),locale==="fr"?"Aucun patient n’attend le bloc.":"No patient is waiting for theatre.")}
+    </Card>}
+    {closing&&<DrawnDialog label={locale==="fr"?"Fermer la demande":"Close the request"} onClose={()=>setClosing("")}>
+     <form className="cx-form" noValidate onSubmit={form((f)=>{const reason=String(f.get("reason")||"").trim();
+       if(reason.length<3){setNotice({kind:"error",text:errorText("invalid_reason",locale)});return;}
+       act("theatre-requests/"+closing+"/close",{reason},()=>setClosing(""));})}>
+      <div className="ch"><h2>{locale==="fr"?"Fermer la demande":"Close the request"}</h2><button type="button" className="button-secondary b" onClick={()=>setClosing("")}><X aria-hidden="true"/><span>{w("Close")}</span></button></div>
+      {F((locale==="fr"?"Pourquoi aucune opération n’est programmée":"Why no operation is booked")+" *",<textarea name="reason" required minLength={3} maxLength={500} rows={3}/>,true)}
+      {submit(locale==="fr"?"Fermer la demande":"Close the request",<X aria-hidden="true"/>,busy)}
+     </form></DrawnDialog>}
     <Card id="m14-booking" title={w("Booking")}>
      <p className="fnote">{w("The system refuses two cases in one room at the same time.")}</p>
-     <div className="cx-row"><button type="button" className="button-primary b" aria-haspopup="dialog" disabled={disabled} onClick={()=>setBookOpen(true)}><CalendarPlus aria-hidden="true"/><span>{w("Fill in the booking")}</span></button></div>
+     <div className="cx-row"><button type="button" className="button-primary b" aria-haspopup="dialog" disabled={disabled} onClick={()=>{setFromRequest(null);setBookOpen(true);}}><CalendarPlus aria-hidden="true"/><span>{w("Fill in the booking")}</span></button></div>
     </Card>
     {worklist(["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
    </>}

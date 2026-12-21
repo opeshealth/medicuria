@@ -24,6 +24,7 @@ import {OFFICE_BASE} from "../stores/StockRequestQueue";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {useFacilityProfile} from "../../lib/facility-profile";
+import {useStockDisplay} from "./StockOfficeShared";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
 export const STOCK_ICON:Record<StockSpecPage,Icon>={"issue-notes":FileOutput,"ward-par-levels":Layers,transfers:ArrowLeftRight,returns:Undo2,"loans-and-consignment":Replace,
@@ -42,7 +43,9 @@ const NOT_BUILT={en:"Not built yet: no service records this step.",fr:"Pas encor
 /** One drawn stock office page with no service yet. */
 export function StockSpecRoute({page}:{page:StockSpecPage}){
  const lang=useLang();const existing=STOCK_EXISTING[page];
- const link=existing?<p className={css.line}><Link className={css.link} href={screenPath(existing)}>{(lang==="fr"?"Aujourd’hui, ce travail se fait sur : ":"Today this work is done on: ")+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>:null;
+ // Setting stock_show_other_screen_links (M22): the "Today this work is done on" link, shown as shipped.
+ const display=useStockDisplay();
+ const link=existing&&display("stock_show_other_screen_links")?<p className={css.line}><Link className={css.link} href={screenPath(existing)}>{(lang==="fr"?"Aujourd’hui, ce travail se fait sur : ":"Today this work is done on: ")+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>:null;
  return <StockShell><SpecPage variant="stock" lang={lang} notBuilt={NOT_BUILT[lang]} spec={{icon:STOCK_ICON[page],...STOCK_SPEC[page]}} extra={<>{link}<StockFormBar page={page} lang={lang}/><StockFormBar page={page} lang={lang} record/></>}/></StockShell>;
 }
 
@@ -100,7 +103,7 @@ const HOME={
   tabs:{manager:["Approval queue","Request queue","Inspection queue"],auditor:["Approval queue","Sign-off queue"],requester:["Request queue","Delivery queue","Top-up queue"],storekeeper:["Request queue","Picking queue","Receiving queue","Return queue","Transfer queue","Count and disposal queue"],procurement:["Buying queue","Quotation queue","Order queue","Delivery queue","Invoice queue"]},
   cards:{manager:[],auditor:[],requester:[],storekeeper:["Stock value by category","Issued to departments"],procurement:["Budget used, %","Supplier on-time delivery"]},
   missing:"Not available yet: ",noList:"no list of this exists yet.",noFigure:"this figure is not given by any service yet.",noActivity:"no activity list exists yet.",noAlerts:"no stock alerts exist yet.",
-  nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open",waitingTime:"Waiting",adjQ:(n:number)=>`${n} adjustment(s) waiting for approval.`,quarQ:(n:number)=>`${n} quarantined batch(es) held.`,coldQ:(n:number)=>`${n} cold-chain alarm(s) in the log.`,vitalOut:(t:string)=>`Vital item out of stock: ${t}`},
+  nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open",waitingTime:"Waiting",adjQ:(n:number)=>`${n} adjustment(s) waiting for approval.`,quarQ:(n:number)=>`${n} quarantined batch(es) held.`,coldQ:(n:number)=>`${n} cold-chain alarm(s) in the log.`,vitalOut:(t:string)=>`Vital stock out: ${t}`},
  fr:{welcome:"Bon retour,",takeNext:"Prendre la demande suivante",find:"Trouver",resume:"Reprendre",resumeNone:"Rien à reprendre : ouvrez d’abord un dossier.",
   storekeeper:"Magasinier",procurement:"Responsable des achats",manager:"Responsable des magasins",auditor:"Auditeur / approbateur",requester:"Demandeur",record:"Dossier",state:"État",when:"Quand",who:"Qui",what:"Objet",alerts:"Alertes",latest:"Activité récente",
   kpis:{manager:[],auditor:[],requester:[],storekeeper:[["À prélever","demandes approuvées"],["À sortir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmé ou bientôt périmé","lots"]],
@@ -108,7 +111,7 @@ const HOME={
   tabs:{manager:["File d’approbation","File des demandes","File d’inspection"],auditor:["File d’approbation","File des visas"],requester:["File des demandes","File des livraisons","File de réapprovisionnement"],storekeeper:["File des demandes","File de prélèvement","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
   cards:{manager:[],auditor:[],requester:[],storekeeper:["Valeur du stock par catégorie","Servi aux services"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
   missing:"Pas encore disponible : ",noList:"aucune liste n’existe encore.",noFigure:"aucun service ne donne encore ce chiffre.",noActivity:"aucune liste d’activité n’existe encore.",noAlerts:"aucune alerte du magasin n’existe encore.",
-  nothing:"Rien en attente.",pick:"Prélever",issue:"Sortie",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Article vital en rupture : ${t}`},
+  nothing:"Rien en attente.",pick:"Prélever",issue:"Sortie",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Rupture vitale : ${t}`},
 };
 const KPI_ICONS:Record<HomeRole,Icon[]>={manager:[],auditor:[],requester:[],storekeeper:[ShoppingBasket,FileOutput,Truck,Box,CalendarClock],procurement:[ShoppingCart,ReceiptText,ReceiptText,PiggyBank]};
 
@@ -125,7 +128,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  useEffect(()=>{let live=true;(async()=>{
   const {call}=await import("../../lib/facility-configuration/api");
   const get=async(p:string)=>{try{return await call<Record<string,unknown>[]>(p);}catch{return null;}};
-  const [reorder,expiry,orders,threeWay,audit,adj,held,temps,items]=role==="procurement"?[null,null,get("M21/procurement/office/orders?limit=100"),get("M21/procurement/office/three-way?limit=100"),get("M22/stores/office/audit?limit=5"),null,null,null,null]
+  const [reorder,expiry,orders,threeWay,audit,adj,held,temps,items]=role==="procurement"?[null,null,get("M21/procurement/office/orders?limit=100"),get("M21/procurement/office/three-way?limit=100"),get("M22/stores/office/audit?limit=5"),null,null,null,get("M22/stores/office/items-overview?limit=100")]
    :[get("M22/stores/reports/reorder?limit=100"),get("M22/stores/reports/expiry?limit=100"),get("M21/procurement/office/orders?limit=100"),null,get("M22/stores/office/audit?limit=5"),
      get("M22/stores/adjustments?state=PENDING&limit=100"),get("M22/stores/office/held-batches?limit=100"),
      get("M22/stores/office/temperature?limit=100"),get("M22/stores/office/items-overview?limit=100")];
@@ -147,6 +150,8 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    activity:a?a.map(x=>({at:String(x.occurredAt??""),who:String(x.actor??"").slice(0,8),what:String(x.action??"")})):null});
  })();return ()=>{live=false;};},[role]);
  const facilityZone=useFacilityProfile().timeZone;
+ // S351: date and time of each activity line in the hospital time zone (setting), not the raw date.
+ const atText=(iso:string)=>{const d=new Date(iso);return isNaN(d.getTime())?iso:new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"short",timeStyle:"short",timeZone:facilityZone||undefined}).format(d);};
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
@@ -182,7 +187,8 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    <Link className={cx("button-secondary",css.big)} href={stockHref("scan")}><Search aria-hidden="true"/>{w.find}</Link>
    <button type="button" className={cx("button-secondary",css.big)} disabled title={w.resumeNone}><RotateCcw aria-hidden="true"/>{w.resume}</button>
   </div>
-  {role==="storekeeper"&&extra.vitalOut&&extra.vitalOut.length>0&&<CriticalAlerts label={w.alerts}>{extra.vitalOut.slice(0,3).map(v=><CriticalAlert key={v.itemId} id={"vital-"+v.itemId} title={w.vitalOut(v.title)} href={stockHref("items")} actionLabel={w.open}/>)}</CriticalAlerts>}
+  {/* S350: one critical line naming every vital item that is out, for every office role but the requester (drawing). The full list is named, never cut. */}
+  {role!=="requester"&&extra.vitalOut&&extra.vitalOut.length>0&&<CriticalAlerts label={w.alerts}><CriticalAlert id="vital-out" title={w.vitalOut(extra.vitalOut.map(v=>v.title).join(", "))} href={stockHref("items")} actionLabel={w.open}/></CriticalAlerts>}
   {role==="manager"||role==="auditor"||role==="requester"?<RoleHomeFigures role={role} lang={lang}/>:<Kpis label={w[role]} items={kpis}/>}
   <div className={css.split}>
    <section className={cx(css.card,css.flush)} aria-label={w.tabs[role][tab]}>
@@ -209,7 +215,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
   <div className={css.grid}>
    {w.cards[role].map((c,i)=><Card key={c} id={"stock-home-card-"+i} title={c}>{role==="storekeeper"&&i===0&&stockValueText?<><Line>{stockValueText}</Line>{extra.byClass&&extra.byClass.length>1&&<Bars label={c} data={extra.byClass}/>}</>:<Line>{w.missing+w.noFigure}</Line>}</Card>)}
    <Card id="stock-home-latest" title={w.latest}>{extra.activity===null?<Line>{w.missing+w.noActivity}</Line>:extra.activity.length===0?<Line>{w.nothing}</Line>:
-    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[a.at.slice(0,10),a.who,a.what]}))}/>}</Card>
+    <Table caption={w.latest} cols={[w.when,w.who,w.what]} rows={extra.activity.map((a,i)=>({key:String(i),cells:[atText(a.at),a.who,a.what]}))}/>}</Card>
   </div>
    </div></StockShell></div>;
 }

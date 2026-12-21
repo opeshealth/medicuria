@@ -2236,6 +2236,7 @@
       },
       "get": {
         "x-java-service-method": "service.complaints",
+        "x-row-fields-note": "Each row also carries supplierName: the supplier recorded on the batch complained of (register name when known), or null.",
         "x-java-controller": "StockOfficeApi",
         "x-required-permission": "m22:read",
         "security": [
@@ -2347,6 +2348,7 @@
       },
       "get": {
         "x-java-service-method": "service.inspections",
+        "x-row-fields-note": "Each row also carries inspectedBy: the staff id of the inspector; screens show the name from the staff directory.",
         "x-java-controller": "StockOfficeApi",
         "x-required-permission": "m22:read",
         "security": [
@@ -2466,6 +2468,7 @@
       },
       "get": {
         "x-java-service-method": "service.disposals",
+        "x-row-fields-note": "Each row also carries valueMinor and currency: quantity times the batch cost, else the weighted average cost; null when no cost is known.",
         "x-java-controller": "StockOfficeApi",
         "x-required-permission": "m22:read",
         "security": [
@@ -5584,7 +5587,7 @@
             }
           }
         },
-        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL open the batch recall (existing step, stock held). Same transaction: a refused stock step records nothing."
+        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL open the batch recall (existing step, stock held). Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it."
       }
     },
     "/api/v1/operations/M22/stores/office/forms/{formId}/sign": {

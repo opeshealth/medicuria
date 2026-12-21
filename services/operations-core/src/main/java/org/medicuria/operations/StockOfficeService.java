@@ -844,7 +844,11 @@ public final class StockOfficeService {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> jdbc.queryForList("SELECT complaint_id::text AS \"complaintId\"," + recordNo("stock_quality_complaints", "complaint_id") + "item_id::text AS \"itemId\","
     + "item_title AS \"itemTitle\",lot_code AS lot,description,status,reported_to AS \"reportedTo\",outcome,"
-    + "created_at::text AS \"createdAt\" FROM medicuria_operations.stock_quality_complaints"
+    // The drawn "Supplier" column (S305): the supplier recorded on the complained-of batch, by its register name when known.
+    + "(SELECT COALESCE(s.fields->>'title',l.supplier_ref) FROM medicuria_operations.stock_lots l LEFT JOIN medicuria_operations.items s"
+    + " ON s.cell_id=l.cell_id AND s.facility_id=l.facility_id AND s.id::text=l.supplier_ref AND s.record_type='SUPPLIER'"
+    + " WHERE l.cell_id=q.cell_id AND l.facility_id=q.facility_id AND l.item_id=q.item_id AND l.lot_code=q.lot_code) AS \"supplierName\","
+    + "created_at::text AS \"createdAt\" FROM medicuria_operations.stock_quality_complaints q"
     + " WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC LIMIT ?", a.cell(), a.facility(), limit));
  }
  public Map<String, Object> reportComplaint(OperationWorkflow.Actor a, UUID id, String reportedTo, UUID commandId) {
@@ -903,8 +907,9 @@ public final class StockOfficeService {
  }
  public List<Map<String, Object>> inspections(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
+  // inspectedBy is the staff id; the web turns it into the inspector's name from the staff directory (S306).
   return store.scoped(a, () -> jdbc.queryForList("SELECT inspection_id::text AS \"inspectionId\",store_code AS \"storeCode\","
-    + "kind,result,note,inspected_at::text AS \"inspectedAt\" FROM medicuria_operations.stock_store_inspections"
+    + "inspected_by::text AS \"inspectedBy\",kind,result,note,inspected_at::text AS \"inspectedAt\" FROM medicuria_operations.stock_store_inspections"
     + " WHERE cell_id=? AND facility_id=? ORDER BY inspected_at DESC LIMIT ?", a.cell(), a.facility(), limit));
  }
 
@@ -944,9 +949,13 @@ public final class StockOfficeService {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> jdbc.queryForList("SELECT d.disposal_id::text AS \"disposalId\"," + recordNo("d", "disposal_id") + "d.requested_by::text AS \"requestedBy\","
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,d.item_id::text AS \"itemId\",d.lot_code AS lot,"
-    + "d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,d.created_at::text AS \"createdAt\""
+    + "d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,d.created_at::text AS \"createdAt\","
+    // The drawn "Value" column (S307): quantity times the batch cost, else the item's weighted average; empty when neither is known.
+    + "round(d.quantity*COALESCE(l.unit_cost_minor::numeric,c.weighted_avg_minor))::bigint AS \"valueMinor\",trim(COALESCE(l.currency,c.currency)) AS currency"
     + " FROM medicuria_operations.stock_disposals d JOIN medicuria_operations.items i"
     + "  ON i.cell_id=d.cell_id AND i.facility_id=d.facility_id AND i.id=d.item_id"
+    + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=d.cell_id AND l.facility_id=d.facility_id AND l.item_id=d.item_id AND l.lot_code=d.lot_code"
+    + " LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=d.cell_id AND c.facility_id=d.facility_id AND c.item_id=d.item_id"
     + " WHERE d.cell_id=? AND d.facility_id=? ORDER BY d.created_at DESC LIMIT ?", a.cell(), a.facility(), limit));
  }
  public Map<String, Object> decideDisposal(OperationWorkflow.Actor a, UUID id, boolean accept, UUID commandId) {

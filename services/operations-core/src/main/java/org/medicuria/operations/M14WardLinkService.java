@@ -92,7 +92,8 @@ public final class M14WardLinkService {
  public Map<String,Object> request(Actor a,Map<String,Object> b){
   if(!a.permissions().contains("m14:book"))a.require("m14:request");
   String patient=M14PeriopService.text(b.get("patientRef"),"invalid_patient_ref",1,160),reason=M14PeriopService.text(b.get("reason"),"invalid_reason",3,1000);
-  String source=M14PeriopService.oneOf(b.get("source"),Set.of("EMERGENCY"),"invalid_source");UUID ref=M14CssdRules.uuid(b.get("sourceRef"),"invalid_source_ref");
+  // EMERGENCY: "Transferred to theatre" in the emergency record (13-H11). MATERNITY: "Caesarean called" by the midwife (13-H4, V1300).
+  String source=M14PeriopService.oneOf(b.get("source"),Set.of("EMERGENCY","MATERNITY"),"invalid_source");UUID ref=M14CssdRules.uuid(b.get("sourceRef"),"invalid_source_ref");
   var req=new TreeMap<String,Object>(Map.of("patient",patient,"reason",reason,"source",source,"ref",ref.toString()));
   UUID id=UUID.randomUUID();
   return theatre.cmd(a,b.get("commandId"),"THEATRE_REQUEST",req,()->{
@@ -103,7 +104,8 @@ public final class M14WardLinkService {
     return Map.of("requestId",first.get("request_id").toString(),"alreadySent",true);
    }
    theatre.audit(a,b.get("commandId"),null,"request:"+id,"THEATRE_REQUESTED",null,"WAITING",null,req);
-   theatre.tell(a,theatre.onShift(a,"m14:book","m14:intraop","m14:anaesthesia"),"EMERGENCY: patient sent to theatre / URGENCE : patient envoyé au bloc",
+   // The words carry no patient and no clinical value; the theatre team opens Book a procedure to see who is waiting.
+   theatre.tell(a,theatre.onShift(a,"m14:book","m14:intraop","m14:anaesthesia"),"MATERNITY".equals(source)?"CAESAREAN called: woman sent to theatre / CÉSARIENNE demandée : patiente envoyée au bloc":"EMERGENCY: patient sent to theatre / URGENCE : patient envoyé au bloc",
     "Open Book a procedure, the patient is waiting there. / Ouvrez Programmer un acte, le patient y attend.");
    return Map.of("requestId",id.toString(),"alreadySent",false);
   });

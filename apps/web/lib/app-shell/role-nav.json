@@ -5048,7 +5048,7 @@
       },
       {
        "en": "Drug Information",
-       "fr": "Informations sur les médicaments",
+       "fr": "Information sur les médicaments",
        "icon": "BookOpen",
        "ids": [
         "M30-S02",
@@ -5084,7 +5084,7 @@
      "items": [
       {
        "en": "Medication Review",
-       "fr": "Revue des traitements",
+       "fr": "Revue médicamenteuse",
        "icon": "ShieldCheck",
        "ids": [
         "M13-S03"
@@ -5092,7 +5092,7 @@
       },
       {
        "en": "Counselling",
-       "fr": "Conseil au patient",
+       "fr": "Conseil",
        "icon": "MessageSquare",
        "ids": [
         "M13-S04"
@@ -5117,7 +5117,7 @@
       },
       {
        "en": "Returns & Waste",
-       "fr": "Retours et déchets",
+       "fr": "Retours et pertes",
        "icon": "Undo2",
        "ids": [
         "M13-S07"
@@ -6099,7 +6099,7 @@
       },
       {
        "en": "Drug Information",
-       "fr": "Informations sur les médicaments",
+       "fr": "Information sur les médicaments",
        "icon": "BookOpen",
        "ids": [
         "M30-S02",
@@ -6144,7 +6144,7 @@
      "items": [
       {
        "en": "Medication Review",
-       "fr": "Revue des traitements",
+       "fr": "Revue médicamenteuse",
        "icon": "ShieldCheck",
        "ids": [
         "M13-S03"
@@ -6152,7 +6152,7 @@
       },
       {
        "en": "Counselling",
-       "fr": "Conseil au patient",
+       "fr": "Conseil",
        "icon": "MessageSquare",
        "ids": [
         "M13-S04"
@@ -6177,7 +6177,7 @@
       },
       {
        "en": "Returns & Waste",
-       "fr": "Retours et déchets",
+       "fr": "Retours et pertes",
        "icon": "Undo2",
        "ids": [
         "M13-S07"
@@ -6201,7 +6201,7 @@
       },
       {
        "en": "Settings",
-       "fr": "Paramètres",
+       "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/pharmacy/clinical-release-review?view=settings",
        "area": "M13",

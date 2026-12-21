@@ -22,6 +22,7 @@ import {StockFormBar} from "./StockDrawnForms";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
+import {useStockDisplay} from "./StockOfficeShared";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
@@ -77,7 +78,8 @@ function chipOf(page:LivePage,r:Row):number[]{
 /** Drawn chips that the read covers (others show no count and the "not available" line). */
 const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,2]};
 
-type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;createReq:(r:Row)=>void;busy:boolean};
+// quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
+type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;createReq:(r:Row)=>void;busy:boolean;quick?:boolean};
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}>{w.open}</Link>;
  const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{str(r.venClass)&&<small className={css.sub}>{w.ven(str(r.venClass))}</small>}</span>;
@@ -87,8 +89,8 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
   case "batches-and-expiry":{const d=num(r.daysToExpiry);const st=str(r.status);
    return [item,<span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,<span key="e">{str(r.expiryDate)||"—"}{d!==null&&<small className={css.sub}>{w.days(d)}</small>}</span>,
     num(r.onHand)??"—",<span key="s" className={cx(css.opill,st==="EXPIRED"?css.urg:css.warn)}>{w.status[st as "EXPIRED"]??st}</span>,
-    <span key="a" className={css.actions}>{open}{r.useFirst!==true&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}>{w.useFirst}</button>}
-     <Link className={cx("button-secondary",css.rowBtn)} href="/workforce/stores/disposal">{w.dispose}</Link></span>];}
+    <span key="a" className={css.actions}>{open}{acts.quick!==false&&r.useFirst!==true&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}>{w.useFirst}</button>}
+     {acts.quick!==false&&<Link className={cx("button-secondary",css.rowBtn)} href="/workforce/stores/disposal">{w.dispose}</Link>}</span>];}
   case "adjustments":{const st=str(r.state);const reason=str(r.reasonCode);
    return [<span key="a"><b>{str(r.adjustmentId).slice(0,8).toUpperCase()}</b>{str(r.requestedAt)&&<small className={css.sub}>{showTime(str(r.requestedAt))}</small>}</span>,
     <span key="i">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,(w.dir[str(r.direction) as "INCREASE"]??"")+(num(r.quantity)??"—"),
@@ -103,6 +105,8 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
 export function StockLivePage({page}:{page:LivePage}){
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const w=W[lang];
  const spec=STOCK_SPEC[page][lang];const existing=STOCK_EXISTING[page];
+ // Hospital display settings of M22 (stock-office-display.json): blocks not in the drawing, each shown as shipped and hideable by an administrator.
+ const display=useStockDisplay();
  const [data,setData]=useState<Read>({state:"loading"});
  const [chip,setChip]=useState(0),[q,setQ]=useState(""),[pg,setPg]=useState(1);
  const [problem,setProblem]=useState<string|null>(null);
@@ -119,6 +123,7 @@ export function StockLivePage({page}:{page:LivePage}){
  const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);setDone(null);
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
  const rowActs:RowActions={
+  quick:display("stock_show_batch_quick_actions"),
   useFirst:r=>void act(async()=>{await call(OFFICE+"lots/use-first",{method:"POST",body:{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()}});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
   createReq:r=>void act(async()=>{
@@ -156,7 +161,7 @@ export function StockLivePage({page}:{page:LivePage}){
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
   {done&&<p className={css.line} role="status">{done}</p>}
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
-  {buckets&&<p className={css.line} role="status">{buckets}</p>}
+  {buckets&&display("stock_show_expiry_windows")&&<p className={css.line} role="status">{buckets}</p>}
   <section className={cx(css.card,css.flush)} aria-label={spec.title}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={w.search}/>
@@ -176,18 +181,20 @@ export function StockLivePage({page}:{page:LivePage}){
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPg(i+1)}>{i+1}</button>)}</div>}
   </section>
   {page==="adjustments"&&<ShortDeliveries/>}
-  {page==="stock-counts"&&<><FreezePanel lang={lang}/><CountPlanPanel lang={lang}/></>}
+  {/* The freeze panel always shows while a freeze is active, whatever the setting (FreezePanel hideIdle). */}
+  {page==="stock-counts"&&<><FreezePanel lang={lang} hideIdle={!display("stock_show_count_freeze")}/>{display("stock_show_count_plan")&&<CountPlanPanel lang={lang}/>}</>}
   {(spec.lists?.length??0)>1&&spec.lists!.slice(1).map((l,i)=><section key={i} className={cx(css.card,css.flush)} aria-label={l.title??spec.title}>
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
-  {existing&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
+  {existing&&display("stock_show_other_screen_links")&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
   <StockFormBar page={page} lang={lang} row={sel??undefined}/>
   <StockFormBar page={page} lang={lang} record row={sel??undefined} refText={sel?selId(sel).slice(0,8).toUpperCase():undefined}/>
  </StockShell>;
 }
 
 /** Count freeze (start needs a reason; ending needs another person) and the cycle-count due list. */
-function FreezePanel({lang}:{lang:Lang}){
+/** hideIdle: setting stock_show_count_freeze is off; the panel then shows only while a freeze is active, so an active freeze is never hidden. */
+function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
  const fr=lang==="fr";
  const L=fr?{title:"Gel des mouvements pendant l’inventaire",reason:"Motif du gel",start:"Démarrer le gel",end:"Terminer le gel",active:"Gel actif — les sorties et réceptions sont bloquées.",none:"Aucun gel actif.",by:"Démarré par",at:"le"}:{title:"Movement freeze during a count",reason:"Reason for the freeze",start:"Start freeze",end:"End freeze",active:"Freeze active — dispatch and GRN stock creation are blocked.",none:"No active freeze.",by:"Started by",at:"at"};
  const [rows,setRows]=useState<Row[]|null>(null);const [reason,setReason]=useState("");const [problem,setProblem]=useState<string|null>(null);const [busy,setBusy]=useState(false);
@@ -195,6 +202,7 @@ function FreezePanel({lang}:{lang:Lang}){
  useEffect(()=>{void load();},[load]);
  const active=rows?.find(r=>!r.endedAt)??null;
  const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);try{await fn();setReason("");await load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}};
+ if(hideIdle&&!active)return null;
  return <section className={cx(css.card,css.flush)} aria-label={L.title}>
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}

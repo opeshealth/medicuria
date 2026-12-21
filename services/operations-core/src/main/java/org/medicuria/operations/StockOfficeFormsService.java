@@ -187,7 +187,24 @@ public final class StockOfficeFormsService {
    + "subject_id::text AS \"subjectId\",witness_id::text AS \"witnessId\",fields::text AS fields,state,recorded_by::text AS \"recordedBy\","
    + "recorded_at::text AS \"recordedAt\",signed_by::text AS \"signedBy\",signed_at::text AS \"signedAt\",sign_note AS \"signNote\""
    + " FROM medicuria_operations.stock_office_forms";
- private Map<String, Object> view(UUID id) { return jdbc.queryForMap(SELECT + " WHERE form_id=?", id); }
+ /**
+  * One form row plus stockEffect, so the screen never claims stock moved when it did not (S375):
+  * STOCK_MOVED when record() ran a stock step for it (destruction of an approved disposal, quarantine, batch recall),
+  * RECORD_ONLY for every other kind, whose stock step is still taken on its own screen (receive, issue, return, count sign).
+  * Derived from the kind and subject alone, so a replayed commandId returns the same answer.
+  */
+ private Map<String, Object> view(UUID id) {
+  Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap(SELECT + " WHERE form_id=?", id));
+  row.put("stockEffect", stockEffect(String.valueOf(row.get("kind")), row.get("subjectId") != null));
+  return row;
+ }
+ static String stockEffect(String kind, boolean hasSubjectId) {
+  return switch (kind) {
+   case "QUARANTINE", "BATCH_RECALL" -> "STOCK_MOVED";
+   case "DESTRUCTION" -> hasSubjectId ? "STOCK_MOVED" : "RECORD_ONLY";
+   default -> "RECORD_ONLY";
+  };
+ }
 
  private void audit(OperationWorkflow.Actor a, String action, UUID command, UUID formId, String digest) {
   UUID subject = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":M22:stock-office-registers").getBytes(java.nio.charset.StandardCharsets.UTF_8));

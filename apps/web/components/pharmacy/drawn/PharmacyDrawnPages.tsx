@@ -662,7 +662,7 @@ function SubstitutionCard({q}:{q:ReturnType<typeof useQueue>}){
 }
 function ReviewPage(){
  const {lang,say}=useSay();const {toast}=useIo();const q=useQueue();
- const rows=q.rows?.filter(r=>stageOf(r)==="Awaiting second check"||Boolean(r.stopRequested)||s(r.holdStatus)==="ACTIVE")??null;
+ const rows=q.rows?.filter(r=>stageOf(r)==="Awaiting second check"||Boolean(r.stopRequested)||s(r.holdStatus)==="ACTIVE"||r.allergyAfterOrder===true)??null;
  const stateOf=(r:Row):string=>s(r.reviewDecision)?"Done":"Waiting";
  const told:Record<string,[string,string]>={AUTHORIZE:["Approved","Approuvé"],HOLD:["On hold","Suspendu"],CANCEL:["Cancelled","Annulé"],ASK:["Question sent to the doctor","Question envoyée au médecin"]};
  /** The decision form, opened by a row (no choice yet) or by one of the three drawn buttons (that choice already set). */
@@ -670,7 +670,7 @@ function ReviewPage(){
  return <>
   <List rows={rows} keyOf={r=>s(r.orderRef)+s(r.productCode)} label={say("Medication Review","Revue médicamenteuse")} search={r=>nameOf(r,q.names)+q.med(r.productCode)} chips={[{key:"Waiting",text:say("Waiting","En attente")},{key:"Done",text:say("Done","Terminé")}]} chipOf={stateOf}
    empty={say("Nothing matches.","Rien ne correspond.")} open={r=>decide(r)}
-   cols={[{head:say("Patient","Patient"),cell:r=>nameOf(r,q.names),sort:r=>nameOf(r,q.names)},{head:say("Why it needs review","Pourquoi une revue"),cell:r=>(r.stopRequested?say("Doctor asked to stop","Le médecin a demandé l’arrêt"):s(r.holdStatus)==="ACTIVE"?say("On hold at the pharmacy","En attente à la pharmacie"):say("Independent check before hand over","Contrôle indépendant avant la remise"))+" · "+q.med(r.productCode)},
+   cols={[{head:say("Patient","Patient"),cell:r=>nameOf(r,q.names),sort:r=>nameOf(r,q.names)},{head:say("Why it needs review","Pourquoi une revue"),cell:r=>(r.stopRequested?say("Doctor asked to stop","Le médecin a demandé l’arrêt"):r.allergyAfterOrder===true?say("Allergy recorded after prescribing","Allergie notée après la prescription"):s(r.holdStatus)==="ACTIVE"?say("On hold at the pharmacy","En attente à la pharmacie"):say("Independent check before hand over","Contrôle indépendant avant la remise"))+" · "+q.med(r.productCode)},
     {head:say("State","État"),cell:r=><Tag tone={stateOf(r)} text={word(lang,stateOf(r))}/>},{head:"",cell:r=>r.stopRequested===true?<B icon={Hand} primary onClick={()=>q.disp(r)}>{say("See stop request","Voir la demande d’arrêt")}</B>:stateOf(r)==="Done"?"—"
      :<span className={css.rowActions}><B icon={CheckIcon} onClick={()=>decide(r,"AUTHORIZE")}>{say("Approve","Approuver")}</B><B icon={PauseCircle} onClick={()=>decide(r,"HOLD")}>{say("Hold","Suspendre")}</B><B icon={X} onClick={()=>decide(r,"CANCEL")}>{say("Cancel order","Annuler la prescription")}</B></span>}]}/>
   <SubstitutionCard q={q}/>
@@ -875,7 +875,7 @@ function UsersPage(){
  return <><p className={css.g}>{say("Who works in the pharmacy. Only the hospital administrator creates accounts or changes roles.","Personnel de la pharmacie. Seul l’administrateur crée les comptes ou change les rôles.")}</p>
   {directory.phase==="failed"?<Note tone="warn" icon={AlertTriangle}>{say("The staff list could not be read. This does not mean nobody works here.","La liste du personnel n’a pas pu être lue. Cela ne signifie pas que personne ne travaille ici.")}</Note>
    :directory.phase==="loading"?<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>
-   :<Table2 label={say("Users & Roles","Utilisateurs et rôles")} head={[say("Name","Nom"),say("Job","Poste"),...(states?[say("State","État")]:[])]} rows={team.map(p=>[p.displayName,p.role,...(states?[stateLabel(stateOf(p),lang)]:[])])}/>}
+   :<Table2 label={say("Users & Roles","Utilisateurs et rôles")} head={[say("Staff member","Agent"),say("Name","Nom"),say("Job","Poste"),...(states?[say("State","État")]:[])]} rows={team.map(p=>[p.id,p.displayName,p.role,...(states?[stateLabel(stateOf(p),lang)]:[])])}/>}
   {Array.isArray(sent)&&sent.length>0&&<Table2 label={say("Requests sent to the administrator","Demandes envoyées à l’administrateur")} head={[say("Staff member","Agent"),say("Change asked","Changement demandé"),say("Asked by","Demandé par"),say("State","État")]} rows={sent.map(r=>[who(r.staffRef),s(r.changeAsked),who(r.requestedBy),s(r.status)==="SENT"?<B key="c" icon={CheckCheck} onClick={()=>drawer.open({title:say("Close the request","Clore la demande"),body:<AdminCloseForm id={s(r.requestId)} done={done}/>})}>{say("Close","Fermer")}</B>:<span key="d">{say("Closed","Clôturé")} · {s(r.closeNote)}</span>])}/>}
   <div className={css.bar} style={{marginTop:12}}><B icon={Send} primary onClick={()=>drawer.open({title:say("Ask the administrator","Demander à l’administrateur"),body:<AdminAskForm done={done}/>})}>{say("Ask the administrator for a change","Demander un changement à l’administrateur")}</B></div>
  </>;

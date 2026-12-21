@@ -71,7 +71,9 @@ function useReports(scope:"unit"|"mine",tick:number){
  const [state,setState]=useState<{phase:"reading"|"ready"|"failed";rows:IncidentRow[];ownOnly?:boolean}>({phase:"reading",rows:[]});
  useEffect(()=>{let live=true;setState(p=>({...p,phase:"reading"}));
   void Promise.all(scope==="mine"?[listIncidents("mine")]:[listIncidents("open"),listIncidents("closed")]).then(async first=>{
-   const ownOnly=scope==="unit"&&first.some(r=>r.status===403),all=ownOnly?[await listIncidents("mine")]:first;if(!live)return;
+   // A refused hospital list can reach the page as 403 or, when the refusal carries no JSON body, as a failed read (503). Either way the
+   // doctor's own reports (scope=mine) are read instead and the page says only their own are shown; a real outage then fails on "mine" too.
+   const ownOnly=scope==="unit"&&first.some(r=>r.status===403||r.failed),all=ownOnly?[await listIncidents("mine")]:first;if(!live)return;
    const failed=all.some(r=>r.failed||!r.rows),byId=new Map(all.flatMap(r=>r.rows??[]).map(r=>[r.id,r]));
    setState({phase:failed?"failed":"ready",ownOnly,rows:[...byId.values()].sort((x,y)=>(y.createdAt??"").localeCompare(x.createdAt??""))});});
   return()=>{live=false;};},[scope,tick]);

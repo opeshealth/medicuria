@@ -545,8 +545,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
        <td data-label={w("More","Plus")}>{more(r)}</td></tr>;})}</tbody></table></div>}
     </section>
     <section id="diag-detail" className={ph.phCard+" "+ph.phDetail} aria-labelledby="ph-detail-title"><h2 id="ph-detail-title" className={ph.phH}>{w("Patient & Prescription Details","Détails du patient et de l’ordonnance")}</h2>
-     {/* The drawn "Patient Verified" pill: no read says whether this patient's identity was checked, so it shows a dash, never a claim. */}
-     <span className={ph.phVerified} title={notYet}><ShieldCheck aria-hidden="true"/>{w("Patient Verified","Patient vérifié")}: —</span>
+     {/* The drawn "Patient Verified" pill stays hidden: no read yet says whether this patient's identity was checked, and the screen never makes that claim (P20). */}
      {!chosen?<div className={ph.phTabBody}><StateMessage kind={qPhase==="ready"||qPhase==="empty"?"empty":"unavailable"} message={w("No prescription to show.","Aucune ordonnance à afficher.")}/></div>:<>
      <div className={ph.phBox}><span className={ph.phBigAv+" "+ph["av"+(chosenAt%8)]} aria-hidden="true">{initials(show(chosen.patientLabel))}</span>{prescriptionHref(chosen.orderRef)?<b><Link href={prescriptionHref(chosen.orderRef)!} className={ph.phName} onClick={e=>nav(e,prescriptionHref(chosen.orderRef)!)} aria-label={w("Open the full prescription of ","Ouvrir l’ordonnance complète de ")+show(chosen.patientLabel)}>{show(chosen.patientLabel)}</Link></b>:<b>{show(chosen.patientLabel)}</b>}
       {/* Drawn: prescription number • date time. No read gives a prescription number, so it is a dash. */}
