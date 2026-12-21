@@ -14,7 +14,7 @@ import {Alerts,Btn,Card,Crumb,Empty,Fnote,Kv,NcTable,NotConnected,Pill,Row,Stack
 import {allergyText,readingGroups,useEdAllergies,useEdAssessment} from "./ed-file";
 import {PrintPatient} from "../../../print/Letterhead";
 import {showTime} from "../../../../lib/facility-profile";
-import {durationText,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {durationText,screenRoute,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {CASE_TABS,isTab,tabsFor,type CaseTab} from "./ed-config";
 import {BEFORE_CALL,DOCTOR_STAGES,OpenLink,PriorityPill,StagePill,Wait,reassessHref,targetOf,triageHref,useEd,useTrEd} from "./ed-context";
 import {rememberCase,useEdForms} from "./EdScreens";
@@ -153,7 +153,7 @@ export function CaseView({caseId}:{caseId:string}){
  ];
  const slip={id:"slip",label:tr("Arrival slip","Fiche d’arrivée"),run:()=>sheet(tr("Arrival slip","Fiche d’arrivée"))};
  const more=role==="clerk"?[]:[
-  {id:"band",label:tr("Wristband","Bracelet"),run:()=>doc(tr("Wristband","Bracelet d’identification"),<><p><b>{name}</b></p><p>{label} · {showTime(row.arrivedAt)}</p><p>{tr("Allergies","Allergies")}: {allergies}</p><p>{tr("Age","Âge")}: {idd?.estimatedAgeYears!=null?String(idd.estimatedAgeYears):idd?.dateOfBirth??"—"}</p></>)},
+  {id:"band",label:tr("Wristband","Bracelet"),run:()=>doc(tr("Wristband","Bracelet"),<><p><b>{name}</b></p><p>{label} · {showTime(row.arrivedAt)}</p><p>{tr("Allergies","Allergies")}: {allergies}</p><p>{tr("Age","Âge")}: {idd?.estimatedAgeYears!=null?String(idd.estimatedAgeYears):idd?.dateOfBirth??"—"}</p></>)},
   {id:"requests",label:tr("Laboratory, imaging and medicine requests","Demandes d’examens et ordonnance"),run:()=>sheet(tr("Requests and prescription","Demandes et ordonnance"),<table><thead><tr><th>{tr("Kind","Type")}</th><th>{tr("Order","Prescription")}</th><th>{tr("Ordered","Prescrit le")}</th></tr></thead><tbody>{openOrds.length?openOrds.map(o=><tr key={o.key}><td>{kindWord(o.kind)}</td><td>{o.what??"—"}</td><td>{o.at?showTime(o.at):"—"}</td></tr>):<tr><td colSpan={3}>—</td></tr>}</tbody></table>)},
  ];
 
@@ -175,7 +175,7 @@ export function CaseView({caseId}:{caseId:string}){
  const next=actions.length?<Row>{actions}</Row>:<Fnote>{tr("No action for your job now.","Aucune action pour votre poste.")}</Fnote>;
 
  const doneBtn=(id:Parameters<typeof f.open>[0],icon:LucideIcon,lab:string,primary?:boolean)=><Btn icon={icon} label={lab} primary={primary} onClick={()=>f.open(id,id==="timedEntry"?{run:{timedEntry:cmd.entry}}:id==="resusEnd"?{run:{resusEnd:cmd.end}}
-  :id==="obsReview"?{run:{obsReview:runs.obsReview},reviewMinutes}:id==="outcomeDecide"?{run:{outcomeDecide:runs.outcomeDecide}}:id==="careNote"?{run:{careNote:runs.careNote}}:id==="identity"?{run:{identity:runs.identity}}:id==="more"?{run:{more:runs.more}}:id==="outcomeConfirm"&&state?.outcome?{run:{outcomeConfirm:runs.outcomeConfirm}}:{})}/>;
+  :id==="obsReview"?{run:{obsReview:runs.obsReview},reviewMinutes}:id==="outcomeDecide"?{run:{outcomeDecide:runs.outcomeDecide}}:id==="careNote"?{run:{careNote:runs.careNote}}:id==="identity"?{run:{identity:runs.identity}}:id==="more"?{run:{more:runs.more}}:id==="outcomeConfirm"&&state?.outcome?{run:{outcomeConfirm:runs.outcomeConfirm}}:id==="link"?{linkHref:screenRoute("M01-S05")}:{})}/>;
  const reviews=(evs??[]).filter(e=>e.kind==="OBS_REVIEW");
  const overdue=reviewOverdue(state,now);
  // The hand-off of the outcome in force (a corrected outcome starts again).
@@ -245,14 +245,14 @@ export function CaseView({caseId}:{caseId:string}){
    {state?.outcome==="DECEASED"&&<Card title={tr("Mortuary","Morgue")} id="cs-mort" extra={state.outcomeConfirmedAt?<Row>
      {role==="doctor"&&<Btn icon={FileText} label={tr("Sign death confirmation","Signer le constat de décès")} onClick={()=>f.open("signDeath",{run:{signDeath:runs.signDeath}})}/>}
      {mayHand&&!mortuary&&<Btn icon={Send} primary label={tr("Send to mortuary","Envoyer à la morgue")} onClick={()=>f.open("mortuarySend",{run:{mortuarySend:runs.mortuarySend}})}/>}</Row>:undefined}>
-    {mortuary?<Kv rows={[[tr("Sent","Envoyé"),showTime(mortuary.recordedAt)+" · "+staff(mortuary.recordedBy)],[tr("Received by","Reçu par"),mortuary.party??"—"],[tr("Seal number","Numéro de scellé"),mortuary.sealNumber??"—"],[tr("Belongings","Effets personnels"),mortuary.note??"—"]]}/>
+    {mortuary?<Kv rows={[[tr("Sent","Envoyé"),showTime(mortuary.recordedAt)+" · "+staff(mortuary.recordedBy)],[tr("Received by","Reçu par"),mortuary.party??"—"],[tr("Seal number","Numéro de scellé"),mortuary.sealNumber??"—"],[tr("Belongings","Effets"),mortuary.note??"—"]]}/>
      :<Empty>{state.outcomeConfirmedAt?tr("Not sent yet.","Pas encore envoyé."):tr("A second person confirms the death first.","Une seconde personne confirme d’abord le décès.")}</Empty>}</Card>}</Stack>,
   documents:<Stack>
    {more.length>0&&<Card title={tr("More documents","Autres documents")} id="cs-more-docs"><Row>{more.map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>}
    <Card title={tr("Print for this patient","Imprimer pour ce patient")} id="cs-print"><Row>{[...docs,slip].map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>
    <Card title={tr("Attached files","Pièces jointes")} id="cs-files" extra={doneBtn("attach",Paperclip,tr("Attach file","Joindre"))}>
     {/* Files are kept in the document store on the hospital backup server or drive (operations V1140); recorded document steps stay listed. */}
-    <StoredDocuments owner="ed-case" subject={row.caseId} lang={fr?"fr":"en"} label={tr("Attach a file","Joindre un fichier")}/>
+    <StoredDocuments owner="ed-case" subject={row.caseId} lang={fr?"fr":"en"} label={tr("Attach file","Joindre un fichier")}/>
     {docsEv.length>0&&<Timeline empty="" items={docsEv.map(e=>({key:e.eventId,what:e.note??"—",meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy)}))}/>}</Card></Stack>,
   history:<Card title={tr("Timeline","Chronologie")} id="cs-tl"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[...[...(evs??[])].reverse().map(e=>({key:e.eventId,
      what:evWord(EV_WORDS,e.kind,fr)+(e.code?" · "+(e.kind==="STAGE"?evWord(STAGE_WORDS,e.code,fr):e.kind==="OUTCOME"?evWord(OUTCOME_WORDS,e.code,fr):e.kind==="ARRIVAL_MODE"?evWord(MODE_WORDS,e.code,fr):e.code):""),

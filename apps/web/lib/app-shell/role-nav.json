@@ -1132,6 +1132,11 @@
    "imaging:config-draft",
    "imaging:config-approve"
   ],
+  "/workforce/radiology/settings": [
+   "clinical",
+   "imaging:config-draft",
+   "imaging:config-approve"
+  ],
   "M09-S01": [
    "clinical",
    "medication:read",
@@ -1845,7 +1850,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -4128,7 +4133,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -6576,7 +6581,7 @@
    "sections": [
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Arrival queue",
@@ -6587,14 +6592,14 @@
       },
       {
        "en": "Scanning queue",
-       "fr": "Examens à réaliser",
+       "fr": "File des examens",
        "icon": "ScanLine",
        "href": "/workforce/radiology/scanning-queue",
        "area": "M12"
       },
       {
        "en": "Reporting queue",
-       "fr": "Comptes rendus à rédiger",
+       "fr": "File des comptes rendus",
        "icon": "FileText",
        "href": "/workforce/radiology/reporting-queue",
        "area": "M12"
@@ -6623,7 +6628,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -6657,7 +6662,7 @@
     },
     {
      "en": "Equipment",
-     "fr": "Équipements",
+     "fr": "Équipement",
      "items": [
       {
        "en": "Rooms and machines",
@@ -6713,7 +6718,7 @@
    "sections": [
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Arrival queue",
@@ -6724,7 +6729,7 @@
       },
       {
        "en": "Scanning queue",
-       "fr": "Examens à réaliser",
+       "fr": "File des examens",
        "icon": "ScanLine",
        "href": "/workforce/radiology/scanning-queue",
        "area": "M12"
@@ -6753,7 +6758,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -6794,7 +6799,7 @@
     },
     {
      "en": "Equipment",
-     "fr": "Équipements",
+     "fr": "Équipement",
      "items": [
       {
        "en": "Rooms and machines",
@@ -6857,7 +6862,7 @@
    "sections": [
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Request queue",
@@ -6868,28 +6873,28 @@
       },
       {
        "en": "Screening review",
-       "fr": "Revue des questionnaires de sécurité",
+       "fr": "Examen du dépistage",
        "icon": "ShieldCheck",
        "href": "/workforce/radiology/screening-review",
        "area": "M12"
       },
       {
        "en": "Reporting queue",
-       "fr": "Comptes rendus à rédiger",
+       "fr": "File des comptes rendus",
        "icon": "FileText",
        "href": "/workforce/radiology/reporting-queue",
        "area": "M12"
       },
       {
        "en": "Verification queue",
-       "fr": "Comptes rendus à vérifier",
+       "fr": "File de vérification",
        "icon": "Signature",
        "href": "/workforce/radiology/verification-queue",
        "area": "M12"
       },
       {
        "en": "Critical findings",
-       "fr": "Résultats critiques",
+       "fr": "Constatations critiques",
        "icon": "TriangleAlert",
        "href": "/workforce/radiology/critical-findings",
        "area": "M12"
@@ -6918,7 +6923,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -7403,7 +7408,7 @@
     },
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Request queue",
@@ -7414,7 +7419,7 @@
       },
       {
        "en": "Screening review",
-       "fr": "Revue des questionnaires de sécurité",
+       "fr": "Examen du dépistage",
        "icon": "ShieldCheck",
        "href": "/workforce/radiology/screening-review",
        "area": "M12"
@@ -7428,35 +7433,35 @@
       },
       {
        "en": "Scanning queue",
-       "fr": "Examens à réaliser",
+       "fr": "File des examens",
        "icon": "ScanLine",
        "href": "/workforce/radiology/scanning-queue",
        "area": "M12"
       },
       {
        "en": "Reporting queue",
-       "fr": "Comptes rendus à rédiger",
+       "fr": "File des comptes rendus",
        "icon": "FileText",
        "href": "/workforce/radiology/reporting-queue",
        "area": "M12"
       },
       {
        "en": "Verification queue",
-       "fr": "Comptes rendus à vérifier",
+       "fr": "File de vérification",
        "icon": "Signature",
        "href": "/workforce/radiology/verification-queue",
        "area": "M12"
       },
       {
        "en": "Critical findings",
-       "fr": "Résultats critiques",
+       "fr": "Constatations critiques",
        "icon": "TriangleAlert",
        "href": "/workforce/radiology/critical-findings",
        "area": "M12"
       },
       {
        "en": "Results to release",
-       "fr": "Résultats à remettre",
+       "fr": "Résultats à publier",
        "icon": "Send",
        "href": "/workforce/radiology/results-to-release",
        "area": "M12"
@@ -7485,7 +7490,7 @@
     },
     {
      "en": "Equipment",
-     "fr": "Équipements",
+     "fr": "Équipement",
      "items": [
       {
        "en": "Rooms and machines",
@@ -7533,7 +7538,7 @@
     },
     {
      "en": "Money",
-     "fr": "Finances",
+     "fr": "Argent",
      "items": [
       {
        "en": "Payment and cover",
@@ -7553,7 +7558,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -7585,7 +7590,7 @@
       },
       {
        "en": "Settings",
-       "fr": "Paramètres",
+       "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/radiology/settings",
        "area": "M12"

@@ -38,7 +38,7 @@ export function downloadCsv(name:string,rows:string[][]){
 const sexWord=(s:string|null,tr:(a:string,b:string)=>string)=>s==="MALE"?tr("Male","Homme"):s==="FEMALE"?tr("Female","Femme"):tr("Not recorded","Non renseigné");
 
 export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|null)=>void}){
- const {t,L}=useEd();
+ const {t,L,queue,nameOf,labelOf,go}=useEd();
  const tr=useTrEd();
  const {doc}=useDw();
  const mass=useMass();
@@ -70,8 +70,18 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
     run:async v=>{const body={action:"TRIAGE",triageTag:v.tag,expectedVersion:c.version};const r=await send("row|"+c.casualtyId+JSON.stringify(body),"casualties/"+c.casualtyId+"/commands",body);if(!r.ok)return errText(r);mass.reload();}}
   :{title:tr("Record move","Enregistrer le transfert"),submit:tr("Save","Enregistrer"),fields:[{k:"where",label:tr("Where now","Lieu"),type:"select",req:true,value:c.disposition,options:DISPOSITIONS.map(k=>[k,t.dispositions[k]] as [string,string])}],
     run:async v=>{const body={action:"DISPOSITION",disposition:v.where,expectedVersion:c.version};const r=await send("row|"+c.casualtyId+JSON.stringify(body),"casualties/"+c.casualtyId+"/commands",body);if(!r.ok)return errText(r);mass.reload();}};
- const identify=():FormSpec=>({title:tr("Identify","Identifier"),submit:tr("Save","Enregistrer"),off:tr("A casualty is identified by linking a patient record; the casualty service has no such command yet.","Une victime s’identifie en la rattachant à un dossier patient ; le service des victimes n’a pas encore cette commande."),
-  fields:[{k:"record",label:tr("Name and record number","Nom et numéro de dossier"),type:"text",req:true},{k:"how",label:tr("How it was checked","Comment c’est vérifié"),type:"textarea",req:true}]});
+ // 10-H7: a casualty is identified by linking it to a patient already registered in the department (the M29 IDENTIFY command). The way the identity
+ // was checked is kept as the casualty's description step, so it stays in the casualty's history. A patient not yet registered is registered first on New arrival.
+ const patientOpts=[...new Map(queue.map(r=>[r.patientId,nameOf(r.patientId)+" · "+labelOf(r)] as [string,string])).entries()];
+ const identify=(c:Casualty):FormSpec=>({title:tr("Identify","Identifier"),submit:tr("Save","Enregistrer"),
+  off:patientOpts.length?undefined:tr("No patient is registered in the department yet. Register the casualty on New arrival first.","Aucun patient n’est enregistré aux urgences. Enregistrez d’abord la victime sur Nouvelle arrivée."),
+  fields:[{k:"record",label:tr("Name and record number","Nom et numéro de dossier"),type:"select",req:true,options:patientOpts},{k:"how",label:tr("How it was checked","Comment c’est vérifié"),type:"textarea",req:true}],
+  run:async v=>{const body={action:"IDENTIFY",patientId:v.record,expectedVersion:c.version};
+   const r=await send("row|"+c.casualtyId+JSON.stringify(body),"casualties/"+c.casualtyId+"/commands",body);if(!r.ok)return errText(r);
+   const how=(v.how??"").trim().slice(0,500);
+   if(how){const d={action:"DESCRIBE",description:((c.description?c.description+" · ":"")+how).slice(0,200),expectedVersion:c.version+1};
+    const r2=await send("row|"+c.casualtyId+JSON.stringify(d),"casualties/"+c.casualtyId+"/commands",d);if(!r2.ok){mass.reload();return errText(r2);}}
+   mass.reload();}});
 
  const listDoc=()=>doc(tr("Casualty list","Liste des victimes"),<DocTable head={[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")]}
   rows={(board&&board!=="denied"?board.casualties:[]).map(c=>[c.tag,t.tags[c.triageTag]??c.triageTag,sexWord(c.sex,tr),c.description??"—",t.dispositions[c.disposition]??c.disposition])}/>);
@@ -90,7 +100,11 @@ const bd=board&&board!=="denied"?board:null;
    <Card title={tr("Actions","Actions")} id="mc-act"><Row>
     <Btn icon={Tag} label={tr("Change tag","Changer l’étiquette")} onClick={()=>forms.open(change(detail,"tag"))} why={bd?.canRecord?undefined:t.mcCannot}/>
     <Btn icon={ArrowRightLeft} label={tr("Record move","Enregistrer le transfert")} onClick={()=>forms.open(change(detail,"where"))} why={bd?.canRecord?undefined:t.mcCannot}/>
-    <Btn icon={IdCard} label={tr("Identify","Identifier")} onClick={()=>forms.open(identify())}/></Row></Card>
+    <Btn icon={IdCard} label={tr("Identify","Identifier")} onClick={()=>forms.open(identify(detail))} why={bd?.canRecord?undefined:t.mcCannot}/>
+    {/* 10-H7: once identified, the casualty's emergency file opens from here (the patient's case in the department). */}
+    {(()=>{const r=detail.patientId?queue.find(q=>q.patientId===detail.patientId):undefined;
+     return <Btn icon={FileText} label={tr("Open the emergency file","Ouvrir le dossier d’urgence")} onClick={()=>r&&go("patients",{case:r.caseId,patient:r.patientId})}
+      why={r?undefined:detail.patientId?tr("The patient is not in the department list.","Le patient n’est pas dans la liste des urgences."):tr("Identify the casualty first.","Identifiez d’abord la victime.")}/>;})()}</Row></Card>
    <Card title={tr("Record","Fiche")} id="mc-rec"><Kv rows={[[tr("Where","Lieu"),t.dispositions[detail.disposition]??detail.disposition],[tr("Identity","Identité"),detail.description??tr("Not identified","Non identifié")],[tr("Registered","Enregistré"),showTime(detail.registeredAt)]]}/>
 </Card>
    <CasualtyHistory id={detail.casualtyId} version={detail.version}/>

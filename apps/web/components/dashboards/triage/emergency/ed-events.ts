@@ -17,7 +17,9 @@ export type EdCaseState={caseId:string;patientId:string;arrivalMode:string|null;
  outcomeBy?:string|null;outcomeConfirmedAt?:string|null;outcomeConfirmedBy?:string|null;secondOpinion?:string|null;secondOpinionAt?:string|null;secondOpinionBy?:string|null;reviewDueAt?:string|null;
  handoverTo?:string|null;handoverSentAt?:string|null;handoverSentBy?:string|null;handoverAcceptedAt?:string|null;mortuarySentAt?:string|null};
 export type EventExtra={party?:string;sealNumber?:string;dueMinutes?:number};
-export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;arrivalsByMode:Record<string,number>;outcomesBySex:Record<string,Record<string,number>>;observationBedsInUse:number;deaths:EdEvent[];deathsNotShown:number};
+export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;arrivalsByMode:Record<string,number>;outcomesBySex:Record<string,Record<string,number>>;observationBedsInUse:number;deaths:EdEvent[];deathsNotShown:number;
+ /** E30: counts per stage over every visible case, taken by the service (TREATMENT, OBSERVATION, LEAVING_TO_CONFIRM). */
+ stageCounts?:Record<string,number>};
 export type EdSettings={version:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];changedBy:string|null;changedAt:string|null;preAlertMaxMinutes?:number;twoPerson?:boolean;approvedBy?:string|null;observationReviewMinutes?:number};
 /** V844: a settings change waiting for a second person. */
 export type EdProposal={proposalId:string;expectedVersion:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];preAlertMaxMinutes:number;twoPerson:boolean;observationReviewMinutes?:number;reason:string;proposedBy:string;proposedAt:string;decision:string|null};

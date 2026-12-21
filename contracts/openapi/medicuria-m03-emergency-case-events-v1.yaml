@@ -50,6 +50,10 @@ paths:
                   observationBedsInUse: {type: integer, minimum: 0}
                   deaths: {type: array, items: {$ref: "#/components/schemas/Event"}}
                   deathsNotShown: {type: integer, minimum: 0}
+                  stageCounts:
+                    type: object
+                    description: Counts over every case the caller may see (not capped by the queue page) - TREATMENT, OBSERVATION and LEAVING_TO_CONFIRM
+                    additionalProperties: {type: integer, minimum: 0}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}

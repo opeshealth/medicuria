@@ -17,7 +17,7 @@
   "/api/v1/imaging/worklists/{name}": {
    "get": {
     "operationId": "listWorklist",
-    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses; dose-log lists recorded radiation dose values per acquisition; repeat-reject lists rejected and repeated images (V509); staff-badges lists personal dosimeter readings (V509, wearer or verifier only); contrast-stock lists the imaging room stock (V509); machines and maintenance-records list the machine register and its work orders and quality checks (V509); audit-trail lists the imaging event ledger (V509). Each row of requests also carries the state of its latest report version (reportVersionId, reportKind ORIGINAL or AMENDMENT, reportStatus DRAFT, SUBMITTED, RETURNED or VERIFIED, reportAuthorId, reportByMe, reportReturnReasonCode, reportReturnedAt; null without a report), and reports waiting for their author come first. Each row of acquisition carries readyToScan: the patient was checked in, or the facility setting m12.workflow.scanAfterArrival is off (V1170)",
+    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses; dose-log lists recorded radiation dose values per acquisition; repeat-reject lists rejected and repeated images (V509); staff-badges lists personal dosimeter readings (V509, wearer or verifier only); contrast-stock lists the imaging room stock (V509); machines and maintenance-records list the machine register and its work orders and quality checks (V509); audit-trail lists the imaging event ledger (V509). Each row of requests also carries the state of its latest report version (reportVersionId, reportKind ORIGINAL or AMENDMENT, reportStatus DRAFT, SUBMITTED, RETURNED or VERIFIED, reportAuthorId, reportByMe, reportReturnReasonCode, reportReturnedAt; null without a report), and reports waiting for their author come first. Each row of acquisition carries readyToScan: the patient was checked in, or the facility setting m12.workflow.scanAfterArrival is off (V1170), and arrivalScreening (CLEARED, REVIEW, DECLINED or null; V1187); a REVIEW or DECLINED row is never readyToScan. screening also lists requests whose arrival screening waits for review (arrivalScreeningReview true). audit-trail needs imaging:audit (head of department). my-drafts lists the caller's own DRAFT report versions. summary returns one row per queue {queue, count, listCap} counted by the database without the 200-row list cap. dose-log rows carry machineId, machineName and machineCode (V1188)",
     "security": [
      {
       "bearerAuth": []
@@ -45,7 +45,9 @@
         "contrast-stock",
         "machines",
         "maintenance-records",
-        "audit-trail"
+        "audit-trail",
+        "my-drafts",
+        "summary"
        ]
       }
      }
@@ -450,6 +452,11 @@
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)*$",
           "maxLength": 64
+         },
+         "machineId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Machine used, from the machine register (V1188). A machine OUT_OF_SERVICE is refused with 409 machine_out_of_service. A scan while the arrival safety screening waits for review or was declined is refused with 409 arrival_screening_not_cleared (V1187)."
          },
          "outcome": {
           "enum": [
@@ -2901,6 +2908,10 @@
          },
          "resultValue": {
           "type": "string"
+         },
+         "returnToService": {
+          "type": "boolean",
+          "description": "With state CLOSED (work order) or PASSED (quality check), puts the machine back IN_SERVICE in the same transaction; refused with any other state."
          }
         },
         "additionalProperties": false
@@ -3337,6 +3348,203 @@
      },
      "201": {
       "description": "Recorded; body {commandId, replay}"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/requests/{requestId}/arrival-screening": {
+   "post": {
+    "operationId": "recordArrivalScreening",
+    "summary": "Safety screening asked again when the patient arrives (V1187): answers, allergies (contrast, drugs, latex) and the staff member's outcome. CLEARED lets the scan go ahead; REVIEW sends the request to the screening review queue and the scan is refused until a reviewer clears it. A CLEARED outcome with an allergy marked needs allergyNote. Append-only; ledger event ARRIVAL_SCREENED and outbox imaging.arrival_screened in the same transaction. Requires imaging:acquire.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "answers",
+         "allergyContrast",
+         "allergyDrugs",
+         "allergyLatex",
+         "outcome"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "answers": {
+          "type": "object",
+          "maxProperties": 100,
+          "additionalProperties": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 200
+          }
+         },
+         "allergyContrast": {
+          "type": "boolean"
+         },
+         "allergyDrugs": {
+          "type": "boolean"
+         },
+         "allergyLatex": {
+          "type": "boolean"
+         },
+         "allergyNote": {
+          "type": "string",
+          "maxLength": 500
+         },
+         "outcome": {
+          "enum": [
+           "CLEARED",
+           "REVIEW"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Accepted replay of an already applied command"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload"
+     },
+     "422": {
+      "description": "Invalid values"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/requests/{requestId}/arrival-screening-review": {
+   "post": {
+    "operationId": "reviewArrivalScreening",
+    "summary": "Reviewer's decision on an arrival screening waiting for review (V1187): CLEARED lets the scan go ahead, DECLINED keeps it refused. Someone other than the person who asked for the review while the facility rule riskyScreeningSecondPerson is on (checked again by the database). Requires imaging:screening-review.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "decision",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "decision": {
+          "enum": [
+           "CLEARED",
+           "DECLINED"
+          ]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Accepted replay of an already applied command"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload"
+     },
+     "422": {
+      "description": "Invalid values"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
      }
     }
    }

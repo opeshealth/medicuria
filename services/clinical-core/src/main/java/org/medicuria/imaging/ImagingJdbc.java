@@ -97,7 +97,7 @@ public final class ImagingJdbc {
  private static final Set<String> PRIORITIES=Set.of("ROUTINE","URGENT","ASAP","STAT");
  private static final Set<String> CONFIG_KINDS=Set.of("SCREENING_PROTOCOL","REPORT_TEMPLATE","CRITICAL_FINDING_DEFINITION","SCHEDULING_RESOURCE","PACS_CONNECTION");
  private static final Set<String> LISTS=Set.of("requests","screening","schedule","acquisition","verification","results","modality-worklist","patient-identifiers",
-   "dose-log","repeat-reject","staff-badges","contrast-stock","machines","maintenance-records","audit-trail");
+   "dose-log","repeat-reject","staff-badges","contrast-stock","machines","maintenance-records","audit-trail","my-drafts","summary");
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$");
  private static final Pattern MODALITY=Pattern.compile("^[A-Z]{1,4}$");
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
@@ -142,6 +142,8 @@ public final class ImagingJdbc {
   }
   if(state.equals("23514")){
    if(m.contains("vetting is required"))return "vetting_required";
+   if(m.contains("arrival safety screening is not cleared"))return "arrival_screening_not_cleared";
+   if(m.contains("machine is out of service"))return "machine_out_of_service";
    if(m.contains("unacknowledged critical"))return "critical_unacknowledged";
    if(m.contains("only while the alert is open"))return "alert_closed";
    if(m.contains("separation of duties")||m.contains("maker-checker"))return "separation_of_duties";
@@ -352,6 +354,57 @@ public final class ImagingJdbc {
   });
  }
 
+ // ---- Item 118: safety screening asked again when the patient arrives (V1187) ------------------------------------------------------------------------
+ /** What the arrival form sends: the protocol answers, the three allergy questions and the outcome the staff member chose (CLEARED or REVIEW). */
+ public record ArrivalScreeningInput(Map<String,Object> answers,Boolean allergyContrast,Boolean allergyDrugs,Boolean allergyLatex,String allergyNote,String outcome){}
+ /**
+  * Records the arrival screening. The outcome is the staff member's decision, never computed here; a REVIEW blocks the scan until someone
+  * with imaging:screening-review decides. Ledger event and outbox are written in the same transaction.
+  */
+ public Result recordArrivalScreening(TrustedAccessContext a,UUID command,UUID requestId,Integer expectedVersion,ArrivalScreeningInput in,Instant now){
+  need(a,"imaging:acquire");
+  if(in==null||in.answers()==null||in.answers().size()>100||!Set.of("CLEARED","REVIEW").contains(in.outcome())
+   ||in.allergyContrast()==null||in.allergyDrugs()==null||in.allergyLatex()==null
+   ||(in.allergyNote()!=null&&in.allergyNote().length()>500))throw new ImagingRefusal("invalid_screening");
+  // An answered allergy is a reason to look again: a CLEARED outcome with a recorded allergy needs a note saying why it is safe.
+  if("CLEARED".equals(in.outcome())&&(in.allergyContrast()||in.allergyDrugs()||in.allergyLatex())&&(in.allergyNote()==null||in.allergyNote().isBlank()))throw new ImagingRefusal("invalid_screening");
+  for(var e:in.answers().entrySet())if(!KEY.matcher(e.getKey()).matches()||!(e.getValue() instanceof String t)||t.isBlank()||t.length()>200)throw new ImagingRefusal("invalid_screening");
+  return tx((c,ref)->{
+   Req r=lockRequest(c,requestId);
+   if(seen(c,a,command,"ARRIVAL_SCREENED",requestId)!=null)return new Result(requestId,true);
+   liveRequest(r);versionMatches(r,expectedVersion);
+   if(!Set.of("REQUESTED","SCHEDULED").contains(r.lifecycle()))throw new ImagingRefusal("illegal_state");
+   exec(c,"INSERT INTO imaging_arrival_screenings (tenant_id,facility_id,screening_id,command_id,request_id,kind,outcome,answers,allergy_contrast,allergy_drugs,allergy_latex,allergy_note,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,'ARRIVAL',?,?::jsonb,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),command,requestId,in.outcome(),ImagingJson.render(in.answers()),in.allergyContrast(),in.allergyDrugs(),in.allergyLatex(),
+    in.allergyNote()==null||in.allergyNote().isBlank()?null:in.allergyNote().strip(),a.actorId(),now,ref);
+   // The request row moves (version +1) so every open screen sees the change and a stale form is refused.
+   int v=touch(c,a,requestId,r,r.lifecycle(),now);
+   event(c,a,ref,requestId,command,"ARRIVAL_SCREENED",now,m("outcome",in.outcome()));
+   outbox(c,a,ref,requestId,v,"imaging.arrival_screened",command,m("requestId",requestId.toString(),"patientId",r.patientId().toString(),"outcome",in.outcome()));
+   return new Result(requestId,false);
+  });
+ }
+ /** The reviewer's decision on an arrival screening waiting for review: CLEARED lets the scan go ahead, DECLINED keeps it refused. */
+ public Result reviewArrivalScreening(TrustedAccessContext a,UUID command,UUID requestId,Integer expectedVersion,String decision,String reasonCode,Instant now){
+  need(a,"imaging:screening-review");
+  if(!Set.of("CLEARED","DECLINED").contains(decision)||reasonCode==null||!REASON.matcher(reasonCode).matches())throw new ImagingRefusal("invalid_review");
+  return tx((c,ref)->{
+   Req r=lockRequest(c,requestId);
+   if(seen(c,a,command,"ARRIVAL_SCREENING_REVIEWED",requestId)!=null)return new Result(requestId,true);
+   liveRequest(r);versionMatches(r,expectedVersion);
+   var latest=one(c,"SELECT outcome,recorded_by FROM imaging_arrival_screenings WHERE request_id=? ORDER BY recorded_at DESC,screening_id DESC LIMIT 1",requestId);
+   if(latest==null||!"REVIEW".equals(latest.get("outcome")))throw new ImagingRefusal("illegal_state");
+   // Same V870 rule as the order-time screening: the reviewer is someone else (the V1187 trigger checks it again).
+   if(a.actorId().equals(uid(latest.get("recordedBy")))&&settingsCurrent(c).rules().riskyScreeningSecondPerson())throw new ImagingRefusal("separation_of_duties");
+   exec(c,"INSERT INTO imaging_arrival_screenings (tenant_id,facility_id,screening_id,command_id,request_id,kind,outcome,reason_code,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,'REVIEW',?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),command,requestId,decision,reasonCode,a.actorId(),now,ref);
+   int v=touch(c,a,requestId,r,r.lifecycle(),now);
+   event(c,a,ref,requestId,command,"ARRIVAL_SCREENING_REVIEWED",now,m("decision",decision,"reasonCode",reasonCode));
+   outbox(c,a,ref,requestId,v,"imaging.arrival_screening_reviewed",command,m("requestId",requestId.toString(),"patientId",r.patientId().toString(),"decision",decision));
+   return new Result(requestId,false);
+  });
+ }
+
  // ---- S03 schedule: a LINK to M02 through the read contract; M12 owns no slots or rooms -----------------------------------------------------------------
  public Result book(TrustedAccessContext a,UUID command,UUID requestId,UUID appointmentRef,Integer expectedVersion,Instant now){
   need(a,"imaging:schedule");
@@ -406,6 +459,10 @@ public final class ImagingJdbc {
 
  // ---- S04 acquisition worklist: confirm the outcome; the study is a REFERENCE (StudyInstanceUID), counts only ------------------------------------------
  public Result acquire(TrustedAccessContext a,UUID command,UUID requestId,AcquisitionInput in,Integer expectedVersion,Instant now){
+  return acquire(a,command,requestId,in,expectedVersion,null,now);
+ }
+ /** Item 119: the same, naming the machine used (optional; a machine out of service is refused here and by the V1188 trigger). */
+ public Result acquire(TrustedAccessContext a,UUID command,UUID requestId,AcquisitionInput in,Integer expectedVersion,UUID machineId,Instant now){
   need(a,"imaging:acquire");
   if(in==null||in.studyInstanceUid()!=null&&(in.studyInstanceUid().length()>64||!STUDY_UID.matcher(in.studyInstanceUid()).matches())||!Set.of("COMPLETED","PARTIAL").contains(in.outcome())
      ||in.modalityCode()!=null&&!MODALITY.matcher(in.modalityCode()).matches()||in.seriesCount()<0||in.seriesCount()>10000||in.instanceCount()<0||in.instanceCount()>1000000
@@ -425,6 +482,15 @@ public final class ImagingJdbc {
    if(!walkIn&&"REQUESTED".equals(r.lifecycle())&&!Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening()))throw new ImagingRefusal(r.screening().equals("REVIEW_DECLINED")?"screening_declined":"screening_pending");
    if(!walkIn&&!"SCHEDULED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
    checkPatient(c,r.patientId());
+   // Item 118 (patient safety, never a setting): no scan while the safety screening asked at arrival waits for review or was declined. V1187 checks it again.
+   var arrival=one(c,"SELECT outcome FROM imaging_arrival_screenings WHERE request_id=? ORDER BY recorded_at DESC,screening_id DESC LIMIT 1",requestId);
+   if(arrival!=null&&Set.of("REVIEW","DECLINED").contains(str(arrival.get("outcome"))))throw new ImagingRefusal("arrival_screening_not_cleared");
+   // Item 119: the machine must be in the register and not out of service.
+   if(machineId!=null){
+    var machine=one(c,"SELECT state_code FROM imaging_machines WHERE machine_id=?",machineId);
+    if(machine==null)throw new ImagingRefusal("invalid_acquisition");
+    if("OUT_OF_SERVICE".equals(machine.get("stateCode")))throw new ImagingRefusal("machine_out_of_service");
+   }
    // A request that needs contrast must say whether it was given: an unanswered contrast question is refused, not stored as "no".
    var contrastRequired=one(c,"SELECT contrast_required FROM imaging_requests WHERE request_id=?",requestId);
    if(contrastRequired!=null&&Boolean.TRUE.equals(contrastRequired.get("contrastRequired"))&&in.contrastGiven()==null)throw new ImagingRefusal("contrast_answer_required");
@@ -432,9 +498,9 @@ public final class ImagingJdbc {
    String appointmentCheck=walkIn?"WALK_IN":recheckAppointment(c,a,requestId,r.patientId());
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_acquisitions (tenant_id,facility_id,acquisition_id,command_id,request_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,identity_confirmed,performed_at,recorded_at,authorization_ref,"
-    +"contrast_given,contrast_agent,contrast_volume_ml,ctdi_vol_mgy,dlp_mgy_cm,dap_gy_cm2,fluoro_seconds) VALUES (?,?,?,?,?,?,?,?,?,?,?,true,?,?,?,?,?,?,?,?,?,?)",
+    +"contrast_given,contrast_agent,contrast_volume_ml,ctdi_vol_mgy,dlp_mgy_cm,dap_gy_cm2,fluoro_seconds,machine_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,true,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,requestId,a.actorId(),in.outcome(),modality,study,in.seriesCount(),in.instanceCount(),in.performedAt(),now,ref,
-    in.contrastGiven(),in.contrastAgent()==null?null:in.contrastAgent().strip(),in.contrastVolumeMl(),in.ctdiVolMgy(),in.dlpMgyCm(),in.dapGyCm2(),in.fluoroSeconds());
+    in.contrastGiven(),in.contrastAgent()==null?null:in.contrastAgent().strip(),in.contrastVolumeMl(),in.ctdiVolMgy(),in.dlpMgyCm(),in.dapGyCm2(),in.fluoroSeconds(),machineId);
    int v=touch(c,a,requestId,r,"ACQUIRED",now);
    if(!walkIn)want(c,a,requestId,"ABSENT",now); // a walk-in was never on the scanner worklist
    if(in.rejectedCount()!=null)insertRepeat(c,a,ref,command,requestId,in.rejectReasonCode(),in.rejectedCount(),null,now);
@@ -1191,7 +1257,15 @@ public final class ImagingJdbc {
  }
  /** Update a work order (OPEN/PLANNED/CLOSED) or record a QC result (PASSED/FAILED). A failed check restricts the machine when it is in service. */
  public Result updateMaintenance(TrustedAccessContext a,UUID command,UUID recordId,String state,String resultValue,String note,Instant now){
+  return updateMaintenance(a,command,recordId,state,resultValue,note,false,now);
+ }
+ /**
+  * Item 127: with returnToService, closing a work order (CLOSED) or passing a quality check (PASSED) puts the machine back IN_SERVICE in the same
+  * transaction. Refused with any other state, so a machine never comes back on an open or failed record.
+  */
+ public Result updateMaintenance(TrustedAccessContext a,UUID command,UUID recordId,String state,String resultValue,String note,boolean returnToService,Instant now){
   needAny(a,"imaging:acquire","imaging:verify");
+  if(returnToService&&!Set.of("CLOSED","PASSED").contains(state))throw new ImagingRefusal("invalid_maintenance");
   if(state==null||note==null||note.isBlank()||note.length()>1000||(resultValue!=null&&resultValue.length()>500))throw new ImagingRefusal("invalid_maintenance");
   return tx((c,ref)->{
    var rec=one(c,"SELECT machine_id,kind,state_code,version FROM imaging_maintenance_records WHERE record_id=? FOR UPDATE",recordId);
@@ -1208,6 +1282,13 @@ public final class ImagingJdbc {
     var mc=one(c,"SELECT state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",uid(rec.get("machineId")));
     if(mc!=null&&"IN_SERVICE".equals(mc.get("stateCode")))
      exec(c,"UPDATE imaging_machines SET state_code='RESTRICTED',version=? WHERE machine_id=? AND version=?",((Number)mc.get("version")).intValue()+1,uid(rec.get("machineId")),((Number)mc.get("version")).intValue());
+   }
+   if(returnToService){
+    var mc=one(c,"SELECT state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",uid(rec.get("machineId")));
+    if(mc!=null&&!"IN_SERVICE".equals(mc.get("stateCode"))
+      &&exec(c,"UPDATE imaging_machines SET state_code='IN_SERVICE',version=? WHERE machine_id=? AND version=?",((Number)mc.get("version")).intValue()+1,uid(rec.get("machineId")),((Number)mc.get("version")).intValue())!=1)
+     throw new ImagingRefusal("stale_version");
+    audit(c,a,null,"m12.machine.state",command,ref);
    }
    audit(c,a,null,"m12.maintenance.update",command,ref);
    return new Result(recordId,false);
@@ -1330,7 +1411,16 @@ public final class ImagingJdbc {
  public List<Map<String,Object>> list(TrustedAccessContext a,String name){
   need(a,"imaging:read");
   if(!LISTS.contains(name))throw new ImagingRefusal("not_found");
+  // Item 123: the department audit trail is for the head of department only (AGENTS section 6: no fetch of what the viewer may not see).
+  if("audit-trail".equals(name))need(a,"imaging:audit");
   return tx((c,ref)->switch(name){
+   // Item 121: "My drafts": report versions still DRAFT written by the person asking, newest first.
+   case "my-drafts"->rows(c,"SELECT v.version_id,v.request_id,v.version_no,v.kind,v.authored_at,v.row_version,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,r.priority"
+    +" FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id"
+    +" WHERE v.status='DRAFT' AND v.author_id=? AND r.cancelled_at IS NULL ORDER BY v.authored_at DESC,v.version_id LIMIT 200",a.actorId());
+   // Item 122: true counts per queue, counted by the database, so tiles, registers and reports never undercount a list capped at 200 rows.
+   // Each row is {queue,count}; the screen shows "200+" with "showing the latest 200" when a count passes the list cap.
+   case "summary"->summaryCounts(c,a);
    case "results"->rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,v.version_id,v.version_no,v.kind,v.amendment_reason_code,v.critical_finding,v.verified_at FROM imaging_requests r"
     +" CROSS JOIN LATERAL (SELECT * FROM imaging_report_versions x WHERE x.tenant_id=r.tenant_id AND x.facility_id=r.facility_id AND x.request_id=r.request_id AND x.status='VERIFIED' ORDER BY x.version_no DESC LIMIT 1) v"
     +" WHERE r.requester_id=? AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=r.tenant_id AND e.facility_id=r.facility_id AND e.request_id=r.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text)"
@@ -1343,16 +1433,23 @@ public final class ImagingJdbc {
      +" LEFT JOIN LATERAL (SELECT v.version_id AS report_version_id,v.kind AS report_kind,v.status AS report_status,v.author_id AS report_author_id,v.return_reason_code AS report_return_reason_code,v.returned_at AS report_returned_at"
      +" FROM imaging_report_versions v WHERE v.tenant_id=r.tenant_id AND v.facility_id=r.facility_id AND v.request_id=r.request_id ORDER BY v.version_no DESC LIMIT 1) l ON true"
      +" ORDER BY (l.report_status IS NOT NULL AND l.report_status IN ('DRAFT','RETURNED')) DESC,r.created_at DESC,r.request_id LIMIT 200"),"reportAuthorId","reportByMe",a);
-   case "screening"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE screening_state='PENDING_REVIEW' AND cancelled_at IS NULL ORDER BY created_at,request_id LIMIT 200");
+   // Item 118: the review queue also holds requests whose arrival screening waits for review (arrivalScreeningReview=true).
+   case "screening"->rows(c,"SELECT "+REQ_COLS+",(screening_state<>'PENDING_REVIEW') AS arrival_screening_review FROM imaging_requests r WHERE cancelled_at IS NULL AND (screening_state='PENDING_REVIEW'"
+     +" OR (SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1)='REVIEW')"
+     +" ORDER BY created_at,request_id LIMIT 200");
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
    // Each examination carries the study reference sent on the scanner worklist, so the acquisition form shows it instead of asking for it.
    // With walk-in allowed (V498) the radiographer also sees requests that are cleared and not yet booked.
    // V1170: readyToScan says whether the drawn scanning queue lists it: the patient was checked in, unless the hospital lists before the check-in.
-   case "acquisition"->readyToScan(settingsCurrent(c).rules().scanAfterArrival(),withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND no_show_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
+   // Item 118: each row says how its arrival screening stands (null when none was recorded) so the queue shows Ready or Review.
+   case "acquisition"->readyToScan(settingsCurrent(c).rules().scanAfterArrival(),withStudyUid(rows(c,"SELECT "+REQ_COLS+",(SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1) AS arrival_screening FROM imaging_requests r WHERE cancelled_at IS NULL AND no_show_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
     org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn())));
    case "dose-log"->rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,r.priority,a.acquisition_id,a.performed_by,a.performed_at,a.outcome,a.number_of_series,a.number_of_instances,"
-     +"a.contrast_given,a.contrast_agent,a.contrast_volume_ml::text AS contrast_volume_ml,a.ctdi_vol_mgy::text AS ctdi_vol_mgy,a.dlp_mgy_cm::text AS dlp_mgy_cm,a.dap_gy_cm2::text AS dap_gy_cm2,a.fluoro_seconds"
-     +" FROM imaging_acquisitions a JOIN imaging_requests r ON r.tenant_id=a.tenant_id AND r.facility_id=a.facility_id AND r.request_id=a.request_id WHERE a.modality_code<>'US' ORDER BY a.performed_at DESC,r.accession_number LIMIT 200");
+     +"a.contrast_given,a.contrast_agent,a.contrast_volume_ml::text AS contrast_volume_ml,a.ctdi_vol_mgy::text AS ctdi_vol_mgy,a.dlp_mgy_cm::text AS dlp_mgy_cm,a.dap_gy_cm2::text AS dap_gy_cm2,a.fluoro_seconds,"
+     // Item 119: the dose log names the machine used (V1188), when one was recorded.
+     +"a.machine_id,mc.name AS machine_name,mc.code AS machine_code"
+     +" FROM imaging_acquisitions a JOIN imaging_requests r ON r.tenant_id=a.tenant_id AND r.facility_id=a.facility_id AND r.request_id=a.request_id"
+     +" LEFT JOIN imaging_machines mc ON mc.tenant_id=a.tenant_id AND mc.facility_id=a.facility_id AND mc.machine_id=a.machine_id WHERE a.modality_code<>'US' ORDER BY a.performed_at DESC,r.accession_number LIMIT 200");
    case "repeat-reject"->rows(c,"SELECT rr.repeat_id,rr.request_id,rr.reason_code,rr.rejected_count,rr.note,rr.recorded_by,rr.recorded_at,r.accession_number,r.patient_id,r.procedure_display,r.modality_code"
      +" FROM imaging_repeat_rejects rr JOIN imaging_requests r ON r.tenant_id=rr.tenant_id AND r.facility_id=rr.facility_id AND r.request_id=rr.request_id ORDER BY rr.recorded_at DESC,rr.repeat_id LIMIT 200");
    case "staff-badges"->rows(c,"SELECT badge_id,wearer_id,badge_code,period_label,month_msv::text AS month_msv,year_msv::text AS year_msv,state_code,recorded_by,recorded_at,sent_by,sent_at"
@@ -1372,8 +1469,35 @@ public final class ImagingJdbc {
   return rows;
  }
  private static List<Map<String,Object>> readyToScan(boolean afterArrival,List<Map<String,Object>> rows){
-  for(var r:rows)r.put("readyToScan",!afterArrival||r.get("arrivedAt")!=null);
+  // Item 118: a patient whose arrival screening waits for review, or was declined, is never ready to scan.
+  for(var r:rows)r.put("readyToScan",(!afterArrival||r.get("arrivedAt")!=null)&&!Set.of("REVIEW","DECLINED").contains(String.valueOf(r.get("arrivalScreening"))));
   return rows;
+ }
+ /** Item 122: database counts per queue (no row cap). Same filters as the lists above, so a tile and its list agree. */
+ private static List<Map<String,Object>> summaryCounts(Connection c,TrustedAccessContext a) throws SQLException {
+  var row=one(c,"SELECT"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL) AS requests,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='NEW' AND lifecycle_state='REQUESTED') AS to_vet,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='RETURNED') AS returned_orders,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND screening_state='PENDING_REVIEW') AS screening,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED')) AS schedule,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' AND arrived_at IS NULL AND no_show_at IS NULL) AS awaiting_arrival,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND arrived_at IS NOT NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED')) AS arrived,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='ACQUIRED') AS to_report,"
+   +" (SELECT count(*) FROM imaging_report_versions WHERE status='SUBMITTED') AS verification,"
+   +" (SELECT count(*) FROM imaging_report_versions WHERE status='DRAFT' AND author_id=?) AS my_drafts,"
+   +" (SELECT count(*) FROM imaging_requests WHERE lifecycle_state='VERIFIED' AND released_at IS NULL) AS to_release,"
+   +" (SELECT count(*) FROM imaging_critical_alerts WHERE status='OPEN') AS open_critical,"
+   +" (SELECT count(*) FROM imaging_acquisitions WHERE modality_code<>'US') AS dose_log,"
+   +" (SELECT count(*) FROM imaging_repeat_rejects) AS repeat_reject,"
+   +" (SELECT count(*) FROM imaging_machines) AS machines,"
+   +" (SELECT count(*) FROM imaging_machines WHERE state_code<>'IN_SERVICE') AS machines_not_in_service,"
+   +" (SELECT count(*) FROM imaging_maintenance_records WHERE state_code IN ('OPEN','PLANNED','DUE')) AS maintenance_open,"
+   +" (SELECT count(*) FROM imaging_stock_items WHERE on_hand<=minimum) AS stock_low",a.actorId());
+  List<Map<String,Object>> out=new ArrayList<>();
+  // The list cap of the worklists, so the screen can say "200+ - showing the latest 200".
+  if(row!=null)for(var e:row.entrySet())out.add(m("queue",e.getKey(),"count",e.getValue(),"listCap",200));
+  return out;
  }
  private static List<Map<String,Object>> withStudyUid(List<Map<String,Object>> rows){
   for(var r:rows)if(r.get("requestId") instanceof String id)r.put("worklistStudyUid",studyUidFor(UUID.fromString(id)));
@@ -1387,9 +1511,11 @@ public final class ImagingJdbc {
    Map<String,Object> out=new LinkedHashMap<>(req);
    out.put("bookings",rows(c,"SELECT booking_id,appointment_ref,resource_ref,starts_at,ends_at,status,booked_by,booked_at,released_at,release_reason_code FROM imaging_bookings WHERE request_id=? ORDER BY booked_at",requestId));
    out.put("acquisition",one(c,"SELECT acquisition_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,performed_at,contrast_given,contrast_agent,contrast_volume_ml::text AS contrast_volume_ml,"
-    +"ctdi_vol_mgy::text AS ctdi_vol_mgy,dlp_mgy_cm::text AS dlp_mgy_cm,dap_gy_cm2::text AS dap_gy_cm2,fluoro_seconds FROM imaging_acquisitions WHERE request_id=?",requestId));
+    +"ctdi_vol_mgy::text AS ctdi_vol_mgy,dlp_mgy_cm::text AS dlp_mgy_cm,dap_gy_cm2::text AS dap_gy_cm2,fluoro_seconds,machine_id FROM imaging_acquisitions WHERE request_id=?",requestId));
    out.put("worklistStudyUid",studyUidFor(requestId));
    out.put("screeningReview",one(c,"SELECT reviewer_id,decision,reason_code,reviewed_at FROM imaging_screening_reviews WHERE request_id=?",requestId));
+   // Item 118: every arrival screening and review, oldest first; the last one decides.
+   out.put("arrivalScreenings",rows(c,"SELECT screening_id,kind,outcome,answers,allergy_contrast,allergy_drugs,allergy_latex,allergy_note,reason_code,recorded_by,recorded_at FROM imaging_arrival_screenings WHERE request_id=? ORDER BY recorded_at,screening_id",requestId));
    out.put("reports",rows(c,"SELECT version_id,version_no,kind,amends_version_id,amendment_reason_code,status,findings,impression,comparison,critical_finding,critical_definition_id,author_id,authored_at,submitted_at,verified_by,verified_at,returned_by,returned_at,return_reason_code,row_version FROM imaging_report_versions WHERE request_id=? ORDER BY version_no",requestId));
    out.put("events",rows(c,"SELECT seq,event_type,actor_id,authorization_ref,occurred_at,detail,encode(digest,'hex') AS digest FROM imaging_events WHERE request_id=? ORDER BY seq",requestId));
    out.put("criticalAlerts",alertRows(c,rows(c,"SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE a.request_id=? ORDER BY a.raised_at,a.alert_id",requestId),a));

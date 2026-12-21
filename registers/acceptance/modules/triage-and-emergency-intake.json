@@ -603,6 +603,10 @@
     {
       "date": "2026-12-21",
       "note": "Engineering only (nothing compiled or tested): the doctor's My work. New reads GET consultation-queue/my-stages (own patients waiting for results, own consultations finished today) and GET/POST consultation-queue/home-settings (V1171, R1171), contract medicuria-m03-doctor-home-v1.json; queue rows carry recordNumber (contract 1.6.0). The home fills the tabs Awaiting investigations, Results ready and Completed, counts today's orders and shows the record number. The All workflows link is a setting, off by default. Facility queue and doctor's queue ask the consent service for several patients at once and use fewer database trips; every check per patient is unchanged. Speed not measured."
+    },
+    {
+      "date": "2026-12-21",
+      "note": "Engineering only (nothing compiled or tested), round 4 emergency: GET /api/v1/triage/emergency/board now returns stageCounts (TREATMENT, OBSERVATION, LEAVING_TO_CONFIRM over every visible case; contract medicuria-m03-emergency-case-events-v1.yaml) and the list chips use them (E30). The list's arrival filter reads the hospital's arrival modes from the emergency settings (E28, list only). Link to an existing record opens identity reconciliation M01-S05 (E24); Attach file points to the stored-documents card (E25). Mass casualty Identify sends the M29 IDENTIFY command with a patient of the department and keeps how it was checked as a DESCRIBE step; Open the emergency file opens that patient's case (10-H7)."
     }
   ]
 }

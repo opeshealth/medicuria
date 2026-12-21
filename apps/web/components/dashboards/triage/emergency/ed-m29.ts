@@ -11,7 +11,9 @@ import {uuidV4} from "../../../../lib/uuid";
 export type Level="NORMAL"|"ALERT"|"MASS_CASUALTY";
 export type Status={level:Level;kind?:string;incident?:string;location?:string;expectedCasualties?:number|null;changedAt?:string;version:number;canDeclare:boolean};
 export type Change=Status&{reason:string;recordedAt:string};
-export type Casualty={casualtyId:string;tag:string;tagNumber:number;triageTag:string;sex:string|null;estimatedAge:number|null;description:string|null;disposition:string;version:number;registeredAt:string};
+export type Casualty={casualtyId:string;tag:string;tagNumber:number;triageTag:string;sex:string|null;estimatedAge:number|null;description:string|null;disposition:string;version:number;registeredAt:string;
+ /** 10-H7: the patient record the casualty was identified as (IDENTIFY command), when known. */
+ patientId?:string|null};
 export type Board={casualties:Casualty[];byTriageTag:Record<string,number>;canRecord:boolean};
 export const KINDS=["ROAD_TRAFFIC","FIRE","BUILDING_COLLAPSE","VIOLENCE","OUTBREAK","CHEMICAL","FLOOD","OTHER"];
 export const TAGS=["IMMEDIATE","DELAYED","MINIMAL","EXPECTANT","DEAD"];

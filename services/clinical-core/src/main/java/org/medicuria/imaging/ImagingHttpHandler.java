@@ -52,10 +52,10 @@ public final class ImagingHttpHandler implements HttpHandler {
  static final int MAX_BODY=65536;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String P="^/api/v1/imaging/";
- private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail)$");
+ private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail|my-drafts|summary)$");
  private static final Pattern REQUEST=Pattern.compile(P+"requests/("+U+")$");
  private static final Pattern REQUESTS=Pattern.compile(P+"requests$");
- private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject|measurements)$");
+ private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject|measurements|arrival-screening|arrival-screening-review)$");
  private static final Pattern REPORT_CMD=Pattern.compile(P+"reports/("+U+")/(edit|submit|verify|return|acknowledge)$");
  private static final Pattern CONFIG_LIST=Pattern.compile(P+"config/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$");
  private static final Pattern SYNC=Pattern.compile(P+"modality-worklist/sync$");
@@ -116,8 +116,8 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "not_found"->404;
    case "payment_required"->409;
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
-        "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired","vetting_required","critical_unacknowledged","alert_closed","already_arrived","already_released","insufficient_stock"->409;
-   case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
+        "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired","vetting_required","critical_unacknowledged","alert_closed","already_arrived","already_released","insufficient_stock","arrival_screening_not_cleared","machine_out_of_service"->409;
+   case "invalid_request","invalid_review","invalid_screening","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
         "configuration_not_active","screening_protocol_not_configured","screening_incomplete","contrast_answer_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured","read_back_required","receiver_required","invalid_attempt","invalid_vetting","invalid_check_in","invalid_release","invalid_repeat_reject","invalid_measurement","invalid_price_request","invalid_settings","invalid_filter","invalid_machine","invalid_maintenance","invalid_badge","invalid_stock"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable
   };
@@ -233,8 +233,9 @@ public final class ImagingHttpHandler implements HttpHandler {
      allow(body,Set.of("commandId","machineId","kind","title"),Set.of("dueDate","resultValue","note","machineStateCode"));
      reply(x,svc.reportMaintenance(a,uuid(body.get("commandId")),uuid(body.get("machineId")),text(body,"kind"),text(body,"title"),optDate(body,"dueDate"),optText(body,"resultValue"),optText(body,"note"),optText(body,"machineStateCode"),now),"recordId",rid);
     }else if(isMaintenanceCmd){
-     allow(body,Set.of("commandId","state","note"),Set.of("resultValue"));
-     reply(x,svc.updateMaintenance(a,uuid(body.get("commandId")),pathId(MAINTENANCE_CMD,path),text(body,"state"),optText(body,"resultValue"),text(body,"note"),now),"recordId",rid);
+     // Item 127: returnToService (optional) puts the machine back in service when the work order closes or the check passes.
+     allow(body,Set.of("commandId","state","note"),Set.of("resultValue","returnToService"));
+     reply(x,svc.updateMaintenance(a,uuid(body.get("commandId")),pathId(MAINTENANCE_CMD,path),text(body,"state"),optText(body,"resultValue"),text(body,"note"),body.get("returnToService")!=null&&bool(body,"returnToService"),now),"recordId",rid);
     }else if(isBadges){
      allow(body,Set.of("commandId","wearerId","badgeCode","periodLabel","monthMsv","yearMsv"),Set.of());
      reply(x,svc.enterBadge(a,uuid(body.get("commandId")),uuid(body.get("wearerId")),text(body,"badgeCode"),text(body,"periodLabel"),decimal(body,"monthMsv"),decimal(body,"yearMsv"),now),"badgeId",rid);
@@ -280,11 +281,19 @@ public final class ImagingHttpHandler implements HttpHandler {
     svc.afterScheduleChange(a,id);reply(x,booked,"bookingId",rid);}
    case "acquire"->{
     // The study reference and modality default to the ones on the scanner worklist; contrast and dose are what the technologist records (W5-07).
-    allow(b,Set.of("commandId","outcome","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of("studyInstanceUid","modalityCode","contrastGiven","contrastAgent","contrastVolumeMl","ctdiVolMgy","dlpMgyCm","dapGyCm2","fluoroSeconds","rejectedCount","rejectReasonCode"));
+    // Item 119: machineId (optional) names the machine used, from the department's machine register.
+    allow(b,Set.of("commandId","outcome","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of("studyInstanceUid","modalityCode","contrastGiven","contrastAgent","contrastVolumeMl","ctdiVolMgy","dlpMgyCm","dapGyCm2","fluoroSeconds","rejectedCount","rejectReasonCode","machineId"));
     var acquired=svc.acquire(a,uuid(b.get("commandId")),id,new ImagingJdbc.AcquisitionInput(optText(b,"studyInstanceUid"),text(b,"outcome"),optText(b,"modalityCode"),integer(b,"numberOfSeries"),
       integer(b,"numberOfInstances"),instant(b,"performedAt"),bool(b,"identityConfirmed"),b.get("contrastGiven")==null?null:bool(b,"contrastGiven"),optText(b,"contrastAgent"),
-      decimal(b,"contrastVolumeMl"),decimal(b,"ctdiVolMgy"),decimal(b,"dlpMgyCm"),decimal(b,"dapGyCm2"),b.get("fluoroSeconds")==null?null:integer(b,"fluoroSeconds"),b.get("rejectedCount")==null?null:integer(b,"rejectedCount"),optText(b,"rejectReasonCode")),integer(b,"expectedVersion"),now);
+      decimal(b,"contrastVolumeMl"),decimal(b,"ctdiVolMgy"),decimal(b,"dlpMgyCm"),decimal(b,"dapGyCm2"),b.get("fluoroSeconds")==null?null:integer(b,"fluoroSeconds"),b.get("rejectedCount")==null?null:integer(b,"rejectedCount"),optText(b,"rejectReasonCode")),integer(b,"expectedVersion"),optUuid(b,"machineId"),now);
     svc.afterScheduleChange(a,id);reply(x,acquired,"acquisitionId",rid);}
+   // Item 118: the safety screening asked again when the patient arrives, and the reviewer's decision on one sent for review.
+   case "arrival-screening"->{
+    allow(b,Set.of("commandId","expectedVersion","answers","allergyContrast","allergyDrugs","allergyLatex","outcome"),Set.of("allergyNote"));
+    reply(x,svc.recordArrivalScreening(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.ArrivalScreeningInput(object(b,"answers"),bool(b,"allergyContrast"),bool(b,"allergyDrugs"),bool(b,"allergyLatex"),optText(b,"allergyNote"),text(b,"outcome")),now),"requestId",rid);}
+   case "arrival-screening-review"->{
+    allow(b,Set.of("commandId","expectedVersion","decision","reasonCode"),Set.of());
+    reply(x,svc.reviewArrivalScreening(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),text(b,"decision"),text(b,"reasonCode"),now),"requestId",rid);}
    case "cancel"->{
     allow(b,Set.of("commandId","reasonCode","expectedVersion"),Set.of());
     var cancelled=svc.cancel(a,uuid(b.get("commandId")),id,text(b,"reasonCode"),integer(b,"expectedVersion"),now);

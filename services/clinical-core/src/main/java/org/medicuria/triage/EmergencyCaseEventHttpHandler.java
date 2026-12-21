@@ -190,7 +190,14 @@ public final class EmergencyCaseEventHttpHandler {
        return out;
       });
       var cases=new ArrayList<Map<String,Object>>();int hidden=0;
-      for(var s:board.cases()){if(visible.test(s.patientId()))cases.add(view(s));else hidden++;}
+      // E30: the stage counts are taken here over every visible case of the board, so the list chips do not depend on the capped queue page.
+      // TREATMENT and OBSERVATION count cases in that stage without an outcome; LEAVING_TO_CONFIRM counts an outcome nobody confirmed yet,
+      // or a case moved to leaving without an outcome.
+      var stageCounts=new LinkedHashMap<String,Integer>();stageCounts.put("TREATMENT",0);stageCounts.put("OBSERVATION",0);stageCounts.put("LEAVING_TO_CONFIRM",0);
+      for(var s:board.cases()){if(visible.test(s.patientId())){cases.add(view(s));
+        if(s.outcome()==null&&("TREATMENT".equals(s.stage())||"OBSERVATION".equals(s.stage())))stageCounts.merge(s.stage(),1,Integer::sum);
+        if((s.outcome()!=null&&s.outcomeConfirmedAt()==null)||(s.outcome()==null&&"LEAVING".equals(s.stage())))stageCounts.merge("LEAVING_TO_CONFIRM",1,Integer::sum);}
+       else hidden++;}
       var deaths=new ArrayList<Map<String,Object>>();int deathsHidden=0;
       for(var d:board.deaths()){if(visible.test(d.patientId()))deaths.add(view(d));else deathsHidden++;}
       var body=new LinkedHashMap<String,Object>();
@@ -198,6 +205,7 @@ public final class EmergencyCaseEventHttpHandler {
       body.put("cases",cases);body.put("casesNotShown",hidden);
       body.put("arrivalsByMode",board.arrivalsByMode());body.put("outcomesBySex",board.outcomesBySex());
       body.put("observationBedsInUse",board.observationBedsInUse());
+      body.put("stageCounts",stageCounts);
       body.put("deaths",deaths);body.put("deathsNotShown",deathsHidden);
       send(x,200,body,rid);return;
      }

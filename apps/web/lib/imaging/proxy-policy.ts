@@ -5,7 +5,7 @@
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const GET_RES=[
- /^worklists\/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail)$/,
+ /^worklists\/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail|my-drafts|summary)$/, // my-drafts (item 121), summary counts (item 122)
  new RegExp("^requests/"+U+"$","i"),
  /^config\/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$/,
  /^critical-alerts$/,
@@ -14,7 +14,7 @@ const GET_RES=[
 ];
 const POST_RES=[
  /^requests$/,
- new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject|measurements)$","i"),
+ new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject|measurements|arrival-screening|arrival-screening-review)$","i"), // arrival safety screening (item 118)
  new RegExp("^reports/"+U+"/(edit|submit|verify|return|acknowledge)$","i"),
  /^modality-worklist\/sync$/,
  /^patient-identifiers$/,

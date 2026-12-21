@@ -33,7 +33,7 @@ import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {decimalsFor} from "../../lib/billing-and-cashier/amount";
 import {BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
-import {ChartExtras,DrawnBtn,HomeExtras,JumpBtn,PRINT_WHY,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
+import {ChartExtras,HomeExtras,JumpBtn,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
 
@@ -560,7 +560,7 @@ function MaintenancePage(){
    {key:"open",label:lang==="fr"?"Bons de travail ouverts":"Work orders open",count:rows?all.filter(r=>r.kind==="WORK_ORDER"&&(r.stateCode==="OPEN"||r.stateCode==="PLANNED")).length:undefined},
    {key:"qc",label:lang==="fr"?"Contrôles à faire":"QC due",count:rows?all.filter(r=>r.kind==="QC_CHECK"&&r.stateCode==="DUE").length:undefined},
    {key:"done",label:t.doneWord,count:rows?all.filter(r=>r.stateCode==="CLOSED"||r.stateCode==="PASSED").length:undefined},
-   {key:"failed",label:lang==="fr"?"Non conforme":"Failed",count:rows?all.filter(r=>r.stateCode==="FAILED").length:undefined}]}/>
+   {key:"failed",label:lang==="fr"?"Échoué":"Failed",count:rows?all.filter(r=>r.stateCode==="FAILED").length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={css.split}>
    <div className={cx(css.card,css.flush)}>
@@ -622,7 +622,7 @@ function BadgesPage(){
       b.stateCode==="WORN"?pickButton(t.sendForReading,Send,()=>void send(b),"s"):"—"]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
-  <div className="row"><JumpBtn lang={lang} label={["Enter readings","Saisir les lectures"]} icon={IdCard} anchor="badge-add"/><DrawnBtn lang={lang} label={["Print statement","Imprimer le relevé"]} icon={Printer} why={PRINT_WHY}/></div>
+  <div className="row"><JumpBtn lang={lang} label={["Enter readings","Saisir les lectures"]} icon={IdCard} anchor="badge-add"/>{/* Badge statement prints the loaded badge readings through the shared imaging print form (sealed header from settings). */}<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer le relevé":"Print statement"} title={lang==="fr"?"Relevé des dosimètres":"Badge statement"} head={[t.badgeCode,t.wearer,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel]} lines={all.map(b=>({key:b.badgeId,cells:[b.badgeCode,staffName(staff,b.wearerId,lang),b.periodLabel,String(b.monthMsv??"—"),String(b.yearMsv??"—"),b.stateCode==="WORN"?t.worn:t.sentForReading]}))}/></div>
   <Card id="badge-add" icon={IdCard} title={t.enterBadge}><BadgeForm lang={lang} t={t} onDone={()=>void load()}/></Card>
   {all.length>0&&<Card id="badge-year" icon={ChartColumn} title={t.yearMsv}><Bars label={t.yearMsv} data={[...new Map(all.map(b=>[b.wearerId,[staffName(staff,b.wearerId,lang),Number(b.yearMsv)||0] as [string,number]])).values()]}/></Card>}
  </ImagingShell>;
@@ -662,7 +662,7 @@ function ContrastPage(){
     <StockMovementForm itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
-  <div className="row"><DrawnBtn lang={lang} label={["Print stock sheet","Imprimer la fiche de stock"]} icon={Printer} why={PRINT_WHY}/></div>
+  <div className="row">{/* Stock sheet uses the same print form and lines as the header print action. */}<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer la fiche de stock":"Print stock sheet"} title={lang==="fr"?"Fiche de stock des produits de contraste":"Contrast stock sheet"} head={[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,t.lotLabel,t.stateLabel]} lines={printLines}/></div>
   <Card id="stock-add" icon={Droplet} title={t.addStockItem}><StockItemForm lang={lang} t={t} onDone={()=>void load()}/></Card>
   {all.length>0&&<Card id="stock-onhand" icon={ChartColumn} title={t.onHandLabel}><Bars label={t.onHandLabel} data={all.map(s=>[s.name,s.onHand])}/></Card>}
  </ImagingShell>;
@@ -681,7 +681,7 @@ function TariffsPage(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.examCode,t.exam,t.tariffGroup,t.cashPrice,t.insurancePrice,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON.tariffs} title={title} sub={sub} actions={tariffs?<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer la liste des tarifs":"Print tariff list"} title={lang==="fr"?"Liste des tarifs":"Tariff list"} head={[t.examCode,t.exam,t.tariffGroup,t.cashPrice,t.insurancePrice]} lines={tariffLines(tariffs,lang,t)}/>:undefined}/>
+  <Head variant="imaging" icon={PAGE_ICON.tariffs} title={title} sub={sub} actions={tariffs?<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer les tarifs":"Print tariff list"} title={lang==="fr"?"Liste des tarifs":"Tariff list"} head={[t.examCode,t.exam,t.tariffGroup,t.cashPrice,t.insurancePrice]} lines={tariffLines(tariffs,lang,t)}/>:undefined}/>
   <Line>{t.onePriceNote}</Line>
   <Tabs label={t.tariffGroup} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:all?all.length:undefined},{key:"with",label:t.withPrice,count:all?all.filter(l=>l.minor!==null).length:undefined},{key:"without",label:t.noPriceYet,count:all?all.filter(l=>l.minor===null).length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>

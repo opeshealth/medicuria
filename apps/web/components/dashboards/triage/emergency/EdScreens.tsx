@@ -36,7 +36,7 @@ const readResume=()=>{try{const v=sessionStorage.getItem(RESUME_KEY);return v?v.
 export function useEdForms(){
  const ed=useEd();const tr=useTrEd();const forms=useForms();
  const levels=useMemo<[string,string][]>(()=>(ed.labels??[]).map(l=>[l.code,ed.L==="fr"?l.fr:l.en]),[ed.labels,ed.L]);
- const open=useCallback((id:FormId,x:{reassessHref?:string;stockOpenHref?:string;run?:FormCtx["run"];doctors?:[string,string][];beds?:[string,string][];reviewMinutes?:number;toWard?:boolean;wards?:[string,string][]}={})=>forms.open(edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x})),[forms,tr,levels]);
+ const open=useCallback((id:FormId,x:{reassessHref?:string;linkHref?:string;stockOpenHref?:string;run?:FormCtx["run"];doctors?:[string,string][];beds?:[string,string][];reviewMinutes?:number;toWard?:boolean;wards?:[string,string][]}={})=>forms.open(edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x})),[forms,tr,levels]);
  return {open,node:forms.node};
 }
 
@@ -76,7 +76,7 @@ export function HomeView(){
  const late=clinical?[...states.values()].filter(c=>reviewOverdue(c,now)):[];
  const pre=usePreAlerts();
  const coming=Array.isArray(pre.value)?pre.value.filter(p=>!p.outcome):[];
- const outWord=(o:string)=>o==="DISCHARGED"?tr("Discharge","Sortie"):o==="LEFT_AGAINST_ADVICE"?tr("Left against advice","Sortie contre avis"):o==="DECEASED"?tr("Death","Décès"):o==="ADMISSION_CANCELLED"?tr("Admission cancelled","Admission annulée"):o;
+ const outWord=(o:string)=>o==="DISCHARGED"?tr("Discharge","Sortie"):o==="LEFT_AGAINST_ADVICE"?tr("Left against advice","Sortie contre avis médical"):o==="DECEASED"?tr("Death","Décès"):o==="ADMISSION_CANCELLED"?tr("Admission cancelled","Admission annulée"):o;
  return <>
   {st&&typeof st!=="string"&&st.level!=="NORMAL"&&<Alerts label={t.mcStatus}><CriticalAlert id="mass-status" title={st.level==="MASS_CASUALTY"?t.mcMass:t.mcAlert} detail={[st.incident,st.location].filter(Boolean).join(" · ")} href="/workforce/emergency?view=mass" actionLabel={tr("Open board","Ouvrir le tableau")}/></Alerts>}
   {coming.length>0&&<Alerts label={t.ambulance}>{coming.map(p=><CriticalAlert key={p.alertId} id={"ambulance-"+p.alertId} title={tr("Ambulance expected ","Ambulance attendue ")+showTime(p.expectedAt)} detail={p.what+" · "+p.from}
@@ -169,6 +169,10 @@ export function ListView({kind}:{kind:ListKind}){
  const ed=useEd();const {t,L,queue,queueState,now,role,go}=ed;const tr=useTrEd();const {doc}=useDw();
  const [chip,setChip]=useState("all");
  const [query,setQuery]=useState(""),[sort,setSort]=useState<"urgent"|"wait"|"name">("urgent"),[arrival,setArrival]=useState("");
+ // E28: the arrival filter lists the hospital's own arrival modes (emergency settings, V711), filtering on the mode recorded for the case
+ // (or the intake channel when none was recorded). Until the settings are read, the drawing's modes are offered.
+ const edSet=useEdSettings();
+ const arrivalOpts=edSet.value&&typeof edSet.value==="object"&&edSet.value.arrivalModes.length?edSet.value.arrivalModes:["WALK_IN","AMBULANCE","REFERRAL"];
  const page=PAGE[kind];
  const {board,states}=ed;
  const boardOk=!!board.value&&typeof board.value==="object";
@@ -185,7 +189,7 @@ export function ListView({kind}:{kind:ListKind}){
  const shown=useMemo(()=>{
   if(!live)return [];
   const q=query.trim().toLowerCase();
-  const list=queue.filter(r=>(kind!=="resus"||resusOf.has(r.caseId))&&inChip(r)&&(!arrival||r.arrivalChannel===arrival)&&(!q||(ed.nameOf(r.patientId)+" "+ed.labelOf(r)).toLowerCase().includes(q)));
+  const list=queue.filter(r=>(kind!=="resus"||resusOf.has(r.caseId))&&inChip(r)&&(!arrival||(states.get(r.caseId)?.arrivalMode??r.arrivalChannel)===arrival)&&(!q||(ed.nameOf(r.patientId)+" "+ed.labelOf(r)).toLowerCase().includes(q)));
   if(sort==="wait")return [...list].sort((a,b)=>a.arrivedAt.localeCompare(b.arrivedAt));
   if(sort==="name")return [...list].sort((a,b)=>ed.nameOf(a.patientId).localeCompare(ed.nameOf(b.patientId),L));
   return list;
@@ -193,12 +197,15 @@ export function ListView({kind}:{kind:ListKind}){
  },[queue,chip,query,sort,live,L,ed.nameOf,kind,resusOf,arrival,states]);
  const q4=(n:number)=>queueState||!live?"—":n;
  const b4=(n:number)=>queueState||!boardOk?"—":n;
+ // E30: the stage chips show the service's own counts (every visible case), and fall back to counting the rows read when an older service answers.
+ const sc=boardOk?(board.value as {stageCounts?:Record<string,number>}).stageCounts:undefined;
+ const bs=(code:string,n:number)=>!boardOk?"—":sc&&typeof sc[code]==="number"?sc[code]:b4(n);
  const chips=kind==="leaving"
-  ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(leavingToConfirm).length)}]
+  ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}]
   :kind==="resus"?[]:[
    {id:"all",label:t.cAll,n:q4(queue.length)},{id:"triage",label:t.cTriage,n:q4(queue.filter(r=>TRIAGE_STAGES.has(r.stage)).length)},{id:"being",label:t.cBeing,n:q4(queue.filter(r=>BEING_STAGES.has(r.stage)).length)},
    {id:"doctor",label:t.cDoctor,n:q4(queue.filter(r=>DOCTOR_STAGES.has(r.stage)).length)},{id:"handed",label:t.cHanded,n:q4(queue.filter(r=>r.stage==="HANDED_OVER").length)},
-   {id:"treat",label:tr("In treatment","En soins"),n:b4(queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:b4(queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(leavingToConfirm).length)}];
+   {id:"treat",label:tr("In treatment","En soins"),n:bs("TREATMENT",queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:bs("OBSERVATION",queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}];
  const lastCol=kind==="resus"?tr("Resuscitation","Réanimation"):kind==="leaving"?tr("Outcome","Issue"):t.where;
  const listHead=[t.patient,t.priority,t.waiting,tr("Concern","Motif"),lastCol];
  const resusWord=(x:ResusRecord|undefined)=>!x?"—":x.running?tr("Running since ","En cours depuis ")+showTime(x.startedAt):(x.result&&RESULT_WORDS[x.result]?RESULT_WORDS[x.result][L==="fr"?1:0]:tr("Ended","Terminée"))+(x.endedAt?" · "+showTime(x.endedAt):"");
@@ -214,7 +221,7 @@ export function ListView({kind}:{kind:ListKind}){
    {chips.length>0&&<Chips items={chips} value={chip} onChange={setChip} label={page[L]}/>}
    <div className="cx-bar fil">
     <label className="cx-search"><Search aria-hidden="true"/><span className={dwm.sr}>{t.searchLabel}</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={tr("Name, record or concern","Nom, dossier ou motif")} autoComplete="off" disabled={!live}/></label>
-    <label className="fsel">{tr("Arrival","Arrivée")}<select value={arrival} onChange={e=>setArrival(e.target.value)} disabled={!live}><option value="">{t.cAll}</option><option value="WALK_IN">{tr("Walk-in","Sans rendez-vous")}</option><option value="AMBULANCE">Ambulance</option><option value="REFERRAL">{tr("Referral","Référence")}</option><option value="TRANSFER">Transfer</option><option value="APPOINTMENT">{tr("Appointment","Rendez-vous")}</option></select></label>
+    <label className="fsel">{tr("Arrival","Arrivée")}<select value={arrival} onChange={e=>setArrival(e.target.value)} disabled={!live}><option value="">{t.cAll}</option>{arrivalOpts.map(m=><option key={m} value={m}>{word(MODE_WORDS,m,L==="fr")}</option>)}</select></label>
     <label className="fsel">{t.sort}<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="urgent">{t.sUrgent}</option><option value="wait">{t.sWait}</option><option value="name">{t.sName}</option></select></label>
     <span className="cx-count" role="status">{live?shown.length+" / "+(kind==="resus"?resusOf.size:queue.length):"0 / 0"}</span>
    </div>
@@ -271,7 +278,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
   return <>
   <Crumb items={[{label:t.v_handover,go:()=>nav(null)}]} current={h?.reference??keyId}/>
   <Head icon={MessagesSquare} title={t.v_handover+" "+(h?.reference??keyId)} sub={h?who(h.writtenBy)+" · "+showTime(h.writtenAt):"—"}>
-   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>doc(tr("Shift handover","Relève de service")+" "+h.reference,<><p>{who(h.writtenBy)} · {showTime(h.writtenAt)}</p><p style={{whiteSpace:"pre-wrap"}}>{h.message}</p><table><thead><tr><th>{tr("Patient","Patient")}</th><th>{tr("Where","Situation")}</th></tr></thead><tbody>{patientRows.map(r=><tr key={r.key}><td>{r.cells[0]}</td><td>{r.cells[1]}</td></tr>)}</tbody></table></>):undefined} why={h?undefined:unav}/>
+   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>doc(tr("Shift handover","Relève")+" "+h.reference,<><p>{who(h.writtenBy)} · {showTime(h.writtenAt)}</p><p style={{whiteSpace:"pre-wrap"}}>{h.message}</p><table><thead><tr><th>{tr("Patient","Patient")}</th><th>{tr("Where","Situation")}</th></tr></thead><tbody>{patientRows.map(r=><tr key={r.key}><td>{r.cells[0]}</td><td>{r.cells[1]}</td></tr>)}</tbody></table></>):undefined} why={h?undefined:unav}/>
    <Btn primary icon={Check} label={tr("Accept handover","Accepter la relève")} onClick={h&&h.status==="WAITING"?()=>void cmd.accept(h.handoverId).then(e=>setErr(e??null)):undefined}
     why={!h?unav:h.status!=="WAITING"?tr("Accepted by ","Acceptée par ")+who(h.acceptedBy)+(h.acceptedAt?" · "+showTime(h.acceptedAt):""):undefined}/></Head>
   {err&&<StateMessage kind="error" message={err}/>}
@@ -314,7 +321,7 @@ export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>vo
    <Head icon={PackageOpen} title={keyId} sub={r?showTime(r.createdAt):"—"}>
     {r&&<Pill tone={stockTone(r.status)}>{DEPT_STATUS[L][r.status]}</Pill>}
     <Btn icon={Eye} label={tr("Open the request","Ouvrir la demande")} href={"/workforce/stock-requests/"+encodeURIComponent(keyId)}/>
-    <Btn icon={Plus} label={tr("Cancel request","Annuler la demande")} onClick={()=>f.open("stockCancel",{stockOpenHref:"/workforce/stock-requests/"+encodeURIComponent(keyId)})} why={r&&["SUBMITTED","APPROVED","DRAFT"].includes(r.status)?undefined:tr("Only a request not yet picked can be cancelled.","Seule une demande non encore préparée peut être annulée.")}/>
+    <Btn icon={Plus} label={tr("Cancel request","Annuler")} onClick={()=>f.open("stockCancel",{stockOpenHref:"/workforce/stock-requests/"+encodeURIComponent(keyId)})} why={r&&["SUBMITTED","APPROVED","DRAFT"].includes(r.status)?undefined:tr("Only a request not yet picked can be cancelled.","Seule une demande non encore préparée peut être annulée.")}/>
     <Btn icon={Printer} label={tr("Print requisition","Imprimer le bon")} disabled={!r} onClick={()=>r&&doc(tr("Stock requisition","Bon de demande"),<><p>{r.reason}</p><table><thead><tr><th>{tr("Item","Article")}</th><th>{tr("Asked","Demandé")}</th><th>{tr("Issued","Servi")}</th><th>{tr("Received","Reçu")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{l.title}</td><td>{l.quantityRequested}</td><td>{l.quantityIssued}</td><td>{l.quantityReceived}</td></tr>)}</tbody></table></>)}/>
    </Head>
    {problem}
