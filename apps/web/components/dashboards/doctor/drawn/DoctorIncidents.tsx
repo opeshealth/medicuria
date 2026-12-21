@@ -64,14 +64,16 @@ const TEXT={
 const lateWords=(sec:number,t:(typeof TEXT)[Lang])=>{const m=Math.floor(sec/60),h=Math.floor(m/60);return h?fill(t.late,{h,m:m%60}):fill(t.lateM,{m});};
 const word=(code:string,list:readonly {code:string;en:string;fr:string}[],lang:Lang)=>{const f=list.find(c=>c.code===code);return f?(lang==="fr"?f.fr:f.en):code;};
 
-/** Every report of the hospital this person may read, or their own. The shared client splits the hospital list in "open" and "closed" by REPORTED
+/** Every report of the hospital this person may read, or their own. Someone without the right to the hospital's list (403) gets their own reports in
+ *  the open and closed tabs too, and the page says so (ownOnly). The shared client splits the hospital list in "open" and "closed" by REPORTED
  *  only; both halves are read together here and split again on CLOSED, so a report under review stays open. */
 function useReports(scope:"unit"|"mine",tick:number){
- const [state,setState]=useState<{phase:"reading"|"ready"|"failed";rows:IncidentRow[]}>({phase:"reading",rows:[]});
+ const [state,setState]=useState<{phase:"reading"|"ready"|"failed";rows:IncidentRow[];ownOnly?:boolean}>({phase:"reading",rows:[]});
  useEffect(()=>{let live=true;setState(p=>({...p,phase:"reading"}));
-  void Promise.all(scope==="mine"?[listIncidents("mine")]:[listIncidents("open"),listIncidents("closed")]).then(all=>{if(!live)return;
+  void Promise.all(scope==="mine"?[listIncidents("mine")]:[listIncidents("open"),listIncidents("closed")]).then(async first=>{
+   const ownOnly=scope==="unit"&&first.some(r=>r.status===403),all=ownOnly?[await listIncidents("mine")]:first;if(!live)return;
    const failed=all.some(r=>r.failed||!r.rows),byId=new Map(all.flatMap(r=>r.rows??[]).map(r=>[r.id,r]));
-   setState({phase:failed?"failed":"ready",rows:[...byId.values()].sort((x,y)=>(y.createdAt??"").localeCompare(x.createdAt??""))});});
+   setState({phase:failed?"failed":"ready",ownOnly,rows:[...byId.values()].sort((x,y)=>(y.createdAt??"").localeCompare(x.createdAt??""))});});
   return()=>{live=false;};},[scope,tick]);
  return state;
 }
@@ -210,6 +212,7 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
   <Panel idPrefix="in" active={tab}>
    <Card icon={Stethoscope} title={titles[tab]} id="in-list">
     <Unread phase={current.phase==="failed"?"failed":current.phase} lang={lang} what={t.noIncident}/>
+    {unit.ownOnly&&tab!=="mine"&&<p role="status" className={cx.note}>{lang==="fr"?"Seuls vos propres signalements sont affichés.":"Only your own reports are shown."}</p>}
     {current.phase==="ready"&&<Table lang={lang} caption={titles[tab]} empty={current.rows.length===0} cols={[{icon:Hash,label:t.number},{icon:Shapes,label:t.what},{icon:User,label:t.patient},{icon:MapPin,label:t.whereWhen},{icon:Stethoscope,label:t.harmCol},{icon:ClipboardList,label:t.review},{icon:MousePointerClick,label:t.action}]}>
      {current.rows.map(r=><tr key={r.id}>
       <td><b>{incidentNo(r)}</b></td>

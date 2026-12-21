@@ -5,7 +5,7 @@
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
 # Doctor: names the responsible clinician (encounter.assign: assigning is not a check), orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:assess,triage:receive,nursing_plan:read,nursing_handover:read,nursing_handover:submit,nursing_handover:acknowledge,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform
+clinician|clinical||incident:report,incident:read,encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:assess,triage:receive,nursing_plan:read,nursing_handover:read,nursing_handover:submit,nursing_handover:acknowledge,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording, patient-safety incident reports.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments. Reads and records the day's arrivals (facility:view, consultation:arrival).
@@ -60,8 +60,9 @@ orgeditor|audit||m34:read,m34:search,m34:timeline
 orgeditor|clinical|aggregate|bed:read,bed:manage,nursing_task:ward_assign
 # Statistician: reads the clinical figures too. Approving and downloading a governed export stays with a second person.
 analyticsviewer|analytics||m28:read_clinical,m28:stat_read,m28:stat_prepare,m28:stat_manual_entry,m28:stat_correction
-# Doctor: drafts, sends, withdraws and cancels referrals. Authorizing a referral and receiving it stay with their separate personas.
-clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel
+# Doctor: drafts, sends, withdraws and cancels referrals; marks one urgent, answers a received one and closes it (drawing 2-doctor, owner decision 2026-12-21).
+# Authorizing a referral stays with its separate persona, and nobody authorizes their own.
+clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel,m16:escalate,m16:receiving_review,m16:close
 # HR manager decides what the HR officer drafts (staff changes, account links, credentials, contracts, attendance) and drafts none of it.
 # Whoever drafts or approves a contract or pay account has to see it (m24:comp_read, read only); the roster planner has to pick staff by name.
 hrmanager|hr||m24:staff_approve,m24:contract_approve,m24:attendance_review,m24:comp_read
@@ -254,7 +255,8 @@ portalsupport|clinical|care|patient:read,patient:search
 labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit,lab:critical_call,m22:request
 # Menu entries each role exists for (tests/role_menu_grants.test.mjs): the narrowest permission the server checks, one side of every two-person step only.
 # Doctor: reads the appointment calendar and appointment detail (booking stays with reception).
-clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,m02:waitlist_accept
+# Doctor's own diary buttons Did not come, Cancel appointment and With doctor (owner decision 2026-12-21). Not m02:arrive: with m02:book it would make the doctor front desk.
+clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,m02:waitlist_accept,m02:confirm,m02:cancel,m02:no_show,m02:fulfil
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
 clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m37:create,documents:read,documents:attach
 # Surgeon: drafts, signs and prints operation letters and certificates.
@@ -312,7 +314,8 @@ registrar|privacy||m32:directive_create,m32:read
 # Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
 cashier|operations||m22:request,m37:inbox
 gateattendant|operations||m37:inbox
-labtech|operations||m37:inbox,m22:read,m19:lab_price_read
+# Laboratory staff ask the stores for reagents (drawn Stock requests, owner decision 2026-12-21); approving and issuing stay with the stores.
+labtech|operations||m37:inbox,m22:read,m22:request,m19:lab_price_read
 pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request
 pharmacist|clinical||m22:request
 # Drawn role menus of 18 December 2026: what each new demo sign-in needs to open the entries of its drawn menu (read only unless the menu's own step).

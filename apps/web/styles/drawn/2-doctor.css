@@ -3,7 +3,7 @@
 
 /* Copied from 2-doctor.html. Use as is; do not restyle by hand. */
 
-.dw-2, .dw-2 *{box-sizing:border-box;margin:0;padding:0}
+:where(.dw-2, .dw-2 *){box-sizing:border-box;margin:0;padding:0}
 .dw-2{font-family:Inter,sans-serif;color:#172B4D;background:#F7F5F0;overflow-x:hidden}
 .dw-2 #app{width:1672px;height:941px;position:relative;overflow:hidden;background:#F7F5F0;transform-origin:0 0}
 .dw-2 button,.dw-2 input,.dw-2 select,.dw-2 textarea{font:inherit;color:inherit}.dw-2 button{background:none;border:0;cursor:pointer;text-align:left}
