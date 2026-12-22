@@ -18,7 +18,7 @@ function bands(text:string){
   return up?{upTo:money(up),rate:rate(b)}:{rate:rate(b)};});
 }
 
-export function ratesDocument(current:RuleSet|undefined,v:Record<string,string>):Record<string,unknown>{
+export function ratesDocument(current:Pick<RuleSet,"rules"|"currency">|undefined,v:Record<string,string>):Record<string,unknown>{
  const base=(current?.rules as Record<string,unknown>|null)??JSON.parse(exampleRules(String(current?.currency??"").trim()));
  const comps=new Map<string,Comp>(((base.components as Comp[]|undefined)??[]).map(c=>[String(c.code),c]));
  const put=(c:Comp)=>comps.set(String(c.code),c);

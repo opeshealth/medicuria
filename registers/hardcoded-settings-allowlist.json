@@ -26,6 +26,14 @@
     "reason": "Longest wait of an answer after repeated wrong tries (owner order, 22 December 2026). An account is never paused, whatever the settings say."
   },
   {
+    "file": "apps/web/lib/app-shell/return-page.mjs",
+    "kind": "duration",
+    "text": "RETURN_PAGE_SECONDS=3600",
+    "count": 1,
+    "category": "technical_timeout",
+    "reason": "How long the browser remembers the page address after a sign-in ran out, for the same person only. It prolongs no sign-in and opens nothing."
+  },
+  {
     "file": "apps/web/components/app-shell/session-keeper.mjs",
     "kind": "duration",
     "text": "RENEW_AT_SECONDS=600",
@@ -1181,7 +1189,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 10,
+   "count": 11,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1493,7 +1501,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 8,
+   "count": 9,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1589,9 +1597,17 @@
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "plusDays(1)",
-   "count": 3,
+   "count": 6,
    "category": "protocol_constant",
-   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration. The staff work reading (22 December 2026) adds three: the end of the last day, the walk over the days, and the clock record made after midnight."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "MAX_WORK_DAYS=45",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "API guard on the longest period one reading of a person's work may cover (a month with its whole weeks); limits query cost, not a hospital choice."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java",
@@ -3893,6 +3909,22 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Joins a queue entry to the arrival recorded at most one day before it (the same visit); a data-matching bound, not a hospital rule."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/EmergencyConsentRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the emergency consent relay; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/EmergencyConsentRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the emergency consent relay; software timing."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCallRelay.java",

@@ -493,7 +493,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: consent for care recorded at reception counts at once (setting privacy.careConsentApproval, default AT_DESK by the owner's decision; SECOND_PERSON keeps three people; V009 checks the mode stamped on each consent). A refusal or withdrawal blocks at once; care while consent is not possible ends after privacy.careConsentEmergencyHours. Existing patients get no consent. Consent for other purposes is unchanged. CareConsentsPgTest is written and type-checked, not run; not seen in a browser. No clinical or legal approval.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/consent-and-privacy.json",
     "extractedItems": 26,

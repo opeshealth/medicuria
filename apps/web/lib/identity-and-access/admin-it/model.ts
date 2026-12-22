@@ -11,7 +11,9 @@ export type LogLine={at:string;by:string;what:string;note?:string};
 /** A record as a drawn register shows it. `v` holds ready-to-show text per field key; `key` is the service's own identifier and is never shown. */
 export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:string;by?:string;log:LogLine[];files:string[];urgent?:boolean;extra?:[string,string][];
  /** Shorter words for a cell of the list; the opened record, the search, the file and the paper keep the full text of `v`. */
- short?:Record<string,string>};
+ short?:Record<string,string>;
+ /** The record's steps are taken elsewhere: this page offers none. */
+ fixed?:boolean};
 
 /** "12 permissions" in place of twelve names, in a list. The word is the same in French. */
 export const permissionCount=(n:number)=>n+(n===1?" permission":" permissions");
@@ -87,6 +89,11 @@ export const optionPairs=(f:FieldDef,lang:Lang):[string,string][]=>f.opts.split(
 /** The English half of an option, which is what a service takes ("Nurse|Infirmier" is sent as "Nurse"). */
 export const optionCode=(v:string)=>{const i=v.indexOf("|");return i<0?v:v.slice(0,i);};
 
+/** A saved value in the reader's language: a drawn choice is stored as "Medicine|Médecine"; typed text is kept as it is, whatever it holds. */
+export const savedWord=(f:FieldDef|undefined,v:string,lang:Lang)=>f?.type==="select"&&f.opts.split(";").includes(v)?L2(v,lang):v;
+export const savedWords=(fields:readonly FieldDef[],values:Readonly<Record<string,string>>,lang:Lang):Record<string,string>=>
+ Object.fromEntries(Object.entries(values).map(([k,v])=>[k,savedWord(fields.find(f=>f.k===k),v,lang)]));
+
 /** Colour and words of a state, from the stored state code (never from the word). Unknown codes keep their own text. */
 export type StateLook={en:string;fr:string;tone:"rou"|"warn"|"ok"|"urg"|"off"};
 const GREY=new Set(["DRAFT","CLOSED","RETIRED"]);
@@ -98,7 +105,7 @@ export function stateLook(code:string):StateLook{
 export const stateWord=(code:string,lang:Lang)=>{const s=stateLook(code);return lang==="fr"?s.fr:s.en;};
 export const isDone=(st:string)=>SPEC.done.includes(st);
 
-export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role));
+export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>row.fixed?[]:s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role));
 export const canCreate=(s:ScreenDef,role:RoleKey)=>!!s.create&&allowed(s.create.by,role);
 
 /** What the person must still give before a form can be sent; null when it is complete. */

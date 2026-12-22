@@ -105,7 +105,7 @@ const dict={
   amend:"Amendment",amendOf:"Amends verified version",amendReason:"Reason for the amendment",
   saveDraft:"Save draft",sign:"Sign and send for verification",saveFirst:"Save the draft before signing it.",draftOpen:"Draft in progress, version",
   signTitle:"Sign this report?",signBody:"You sign the report of {study} for {patient} and send it for verification.",signCritical:" It is flagged as a critical finding.",
-  discardTitle:"Unsaved report",discard:"Discard the unsaved report to change request? Cancel to keep editing.",discardConfirm:"Discard",
+  discardTitle:"Unsaved report",discard:"Discard the unsaved report to change request? Cancel to keep editing.",discardConfirm:"Discard",discardClose:"This report has text that is not saved. Close it and discard the text?",
   reports:"Report versions",noReport:"No report has been written yet.",author:"Author",verifiedBy:"Verified by",staffUnknown:"Staff member",returnReason:"Reason for return",
   sod:"A report is verified by a different person from its author.",submitted:"Sent for verification",version:"Version",criticalTab:"Critical findings",
   verify:"Verify report",verifyTitle:"Verify this report?",verifyBody:"You verify the report of {study} for {patient}. It is then released to the requesting clinician.",verifyCritical:" It reports a critical finding: the requester will be asked to confirm receipt.",
@@ -152,7 +152,7 @@ const dict={
   amend:"Rectificatif",amendOf:"Rectifie la version vérifiée",amendReason:"Motif du rectificatif",
   saveDraft:"Enregistrer le brouillon",sign:"Signer et envoyer pour vérification",saveFirst:"Enregistrez le brouillon avant de le signer.",draftOpen:"Brouillon en cours, version",
   signTitle:"Signer ce compte rendu ?",signBody:"Vous signez le compte rendu de {study} pour {patient} et l'envoyez pour vérification.",signCritical:" Il est signalé comme découverte critique.",
-  discardTitle:"Compte rendu non enregistré",discard:"Abandonner le compte rendu non enregistré pour changer de demande ? Annulez pour continuer la saisie.",discardConfirm:"Abandonner",
+  discardTitle:"Compte rendu non enregistré",discard:"Abandonner le compte rendu non enregistré pour changer de demande ? Annulez pour continuer la saisie.",discardConfirm:"Abandonner",discardClose:"Ce compte rendu contient du texte non enregistré. Le fermer et abandonner ce texte ?",
   reports:"Versions du compte rendu",noReport:"Aucun compte rendu n'a encore été rédigé.",author:"Auteur",verifiedBy:"Vérifié par",staffUnknown:"Membre du personnel",returnReason:"Motif du renvoi",
   sod:"Un compte rendu est vérifié par une autre personne que son auteur.",submitted:"Envoyé pour vérification",version:"Version",criticalTab:"Découvertes critiques",
   verify:"Vérifier le compte rendu",verifyTitle:"Vérifier ce compte rendu ?",verifyBody:"Vous vérifiez le compte rendu de {study} pour {patient}. Il est ensuite transmis au clinicien demandeur.",verifyCritical:" Il signale une découverte critique : le demandeur devra en confirmer la réception.",
@@ -369,7 +369,13 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    .then(ok=>{if(ok)void run("requests",body,()=>{setF(initialForm());announceQueueChanged();});});
  };
  const typedReason=reasonCode(f.reasonText),reasonOk=reason.test(typedReason);
- const closeDetail=()=>{selected.current="";detailEpoch.current++;arrival.current=null;setDetail(null);setViewer(null);setF(previous=>({...previous,request:"",reasonText:""}));};
+ const closeDetail=()=>{resetReport();selected.current="";detailEpoch.current++;arrival.current=null;setDetail(null);setViewer(null);setF(previous=>({...previous,request:"",reasonText:""}));};
+ /** The sheet's own Close button. Escape and the cross are asked by the dialog itself; this button asks the same before unsaved report text is dropped. */
+ const closeAsking=async()=>{
+  if(pending.current)return;
+  if(dirty.current&&!(await ask({title:t.discardTitle,message:t.discardClose,confirmLabel:t.discardConfirm,tone:"danger"})))return;
+  if(!pending.current)closeDetail();
+ };
  const decide=async(r:Detail,decision:"APPROVED"|"DECLINED")=>{
   if(!reasonOk){invalid("review");return;}
   if(decision==="DECLINED"&&!(await ask({title:t.declineTitle,message:fill(t.declineBody,named(r)),confirmLabel:t.decline,tone:"danger"})))return;
@@ -520,7 +526,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {screen!=="M12-S02"&&<Link href={screenPath("M12-S02")} onClick={handoff}><Send {...I}/>{t.followUp}</Link>}
    <Link href={screenPath("M05-S02")} onClick={handoff}><FileText {...I}/>{t.note}</Link></div></Panel>;
  })():null;
- const closeButton=<button type="button" className={secondary} onClick={closeDetail}><X {...I}/>{t.close}</button>;
+ const closeButton=<button type="button" className={secondary} onClick={()=>void closeAsking()}><X {...I}/>{t.close}</button>;
  // An opened request, booking, acquisition, study or report is shown in front of its list (a full-screen sheet on a phone).
  const sheet=(node:ReactNode,onClose:()=>void,about:{patientId?:string;procedureDisplay?:string;accessionNumber:string}|null)=>
   <InFrontDialog open={Boolean(node)} onClose={onClose} lang={lang} busy={busy} size="wide" icon={ScanLine}

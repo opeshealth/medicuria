@@ -39,7 +39,7 @@ async function reviewerHere(){
  * staff data). An administrator changes them there; without a profile the page shows Medicuria and its default seal.
  * The two fields are on this page when the sign-in service answers under this same web address; otherwise the button opens the service's page.
  */
-export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[];switch?:string|string[]}>}){
+export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[];switch?:string|string[];ended?:string|string[]}>}){
  const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
  const demo=demoLoginEnabled(process.env)&&(!demoReviewersOnly(process.env)||await reviewerHere());
  const operations=params.workspace==="operations";
@@ -91,6 +91,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
       </>
      ):(
       <>
+       {params.ended==="1"&&!params.error&&<p className="gx-msg" role="status" data-login-ended>{t.ended}</p>}
        {params.error&&<p id="gmsg" className="gx-msg" role="alert">{t.error}</p>}
        {fieldsHere?<StaffSignInForm locale={locale} words={{staffId:t.staffId,pin:t.pin,password:t.password,signInWith:t.signInWith,show:t.show,hide:t.hide,signIn:t.heading,working:t.working,needBoth:t.needBoth}}/>
        :<div className="gx-actions">

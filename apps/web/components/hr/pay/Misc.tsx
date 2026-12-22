@@ -44,6 +44,7 @@ export function Payslips(){
   <PayHead title={t("payslips.title")} sub={t("payslips.sub")} icon={Receipt}/>
   <PayList title={t("payslips.title")} exportName="my-payslips" cols={[t("c.month"),t("c.employee"),t("c.net"),t("c.state"),""]} rows={rows}
    loading={mine.phase==="loading"} failure={mine.phase==="failed"?mine.failure??null:null} onRetry={mine.reload}/>
+  {prev.node}
  </>;}
  const paid=(r:Run)=>["APPROVED","RECONCILED"].includes(r.status);
  const rows:PayRow[]=data.items.map(({run,line})=>({key:run.id+line.id,search:`${runPeriod(run)} ${line.familyName} ${line.staffNumber}`,

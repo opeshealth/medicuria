@@ -133,6 +133,8 @@ try{
      const stored=await page.evaluate(()=>window.localStorage.getItem("medicuria.ui.preferences.v1"));
      if(!stored||!stored.includes('"contrast":"high"')||stored.includes("Bearer")||stored.length>512)errors.push({screen,width,issue:"unsafe preferences storage"});
      await page.reload();
+     // The saved choices are read after hydration, so the page is given time to show them before it is judged.
+     await page.waitForFunction(()=>document.documentElement.getAttribute("data-medicuria-contrast")==="high",null,{timeout:STEP_TIMEOUT}).catch(()=>{});
      if(await page.locator('[data-real-screen-id="G-S06"]').getByLabel("Contraste",{exact:true}).inputValue()!=="high")errors.push({screen,width,issue:"preferences failed persistence"});
      if(await page.locator("html").getAttribute("data-medicuria-contrast")!=="high")errors.push({screen,width,issue:"contrast not applied"});
     }
@@ -173,4 +175,4 @@ const results={canonicalRegisteredRoutes:registered.length,workspaceHomeNavigati
 writeFileSync(resolve(folder,"real-screen-browser.json"),JSON.stringify(results,null,2)+"\n");
 console.log(JSON.stringify({screens:results.screens,viewports:results.viewportCases,apiChecks:results.apiChecks,redirects:results.redirects,errors:errors.length,samples:results.images},null,2));
 assert.equal(results.viewportCases,results.expectedViewportCases);
-assert.equal(errors.length,0);
+assert.deepEqual(errors,[]); // names the screen and the issue in the log

@@ -7,7 +7,7 @@
 import {createContext,useContext} from "react";
 
 export type ReadName="staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"imagingAudit"|"specialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
- |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"accessRequests"|"adminSteps"|"inbox"|"programmeCoverage"|"programmeFinance"|"hrStaff"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList";
+ |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"accessRequests"|"adminSteps"|"accessReviewSteps"|"inbox"|"programmeCoverage"|"programmeFinance"|"hrStaff"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList";
 type Statuses=Readonly<Record<string,string>>;
 
 const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=="role";
@@ -16,6 +16,9 @@ const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=
 export const ViewerAccess=createContext<Statuses|null>(null);
 /** For what a component draws: the same answer on the server and in the browser. */
 export function useMayRead(read:ReadName):boolean{return allowed(useContext(ViewerAccess),read);}
+
+/** May this person change the settings behind that right? Only a right the service said is missing answers no; null (not a known right) is left to the service. */
+export function useMayChange(right:string|null):boolean{const statuses=useContext(ViewerAccess);return !right||statuses?.["set."+right]!=="role";}
 
 // For loaders that are not components (they run in the browser only, after the shell has drawn).
 let current:Statuses|null=null;

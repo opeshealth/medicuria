@@ -71,6 +71,11 @@ public final class AllergyJdbc {
    return draft;
   });
  }
+ /** The state of the governed safety configuration, for the set-up page. Reads only, no patient data. */
+ public Map<String,Object> configVersions(TrustedAccessContext a){
+  gate.authorizationRef();
+  return Map.of("items",tx(c->SafetyGovernedConfig.list(c,a)));
+ }
  private <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){
   try{
    need(a,capability);

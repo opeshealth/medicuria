@@ -12,7 +12,7 @@ import {csrfHeader} from "../../../lib/clinical-bff";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
 import {usePatientIdentities} from "../../../components/shared-pickers/pickers";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival,type WaitingArrival} from "../../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,mergeByArrival,saidAtReception,type WaitingArrival} from "../../../lib/triage/waiting-arrivals.mjs";
 import {patientRef} from "../../../lib/dashboards/nurse.mjs";
 import {SIGNED_LIST_ID,SignedPatients,useSignedCases} from "../../../components/triage/SignedPatients";
 import {countText,fill,lostReply,signedCounts,triageNextStep} from "../../../lib/triage-handoff.mjs";
@@ -30,7 +30,9 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9
 /** Revision is kept for the expectedRevision fence on commands; it is never displayed. */
 type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency:boolean;firstLook:string|null;paymentState:string|null;paymentCheckedAt:string|null;
  /** Live M19 clearance under the hospital policy (the routine call gate reads the same answer); null when not read, absent from an older service. Display only. */
- paymentCleared?:boolean|null};
+ paymentCleared?:boolean|null;
+ /** What the patient came for, one line; absent from an older service. */
+ visitReason?:string|null};
 type Ann={caseId:string;waitSeconds:number|null;priority:null|{code:string;labelEn:string|null;labelFr:string|null};overdue:boolean;reassessmentDueAt:string|null};
 const REFRESH_MS=30_000,STALE_MS=90_000;
 /** Longer than the web service waits for clinical-core, so its own answer normally arrives first. */
@@ -54,7 +56,7 @@ const text={
  en:{refresh:"Refresh",loading:"Loading the triage queue.",ready:"Triage queue",login:"Your session has ended. Sign in again.",session:"Your session has ended. Sign in again.",noRight:"Your role cannot do this action.",denied:"Your role cannot see the triage queue. Ask the administrator if you need it.",unavailable:"The triage queue could not be loaded. Check the connection and try again.",noRows:"No patients in the queue",noMatch:"No patient matches these filters",
   updated:"Updated",stale:"This list may be out of date: the last refresh did not succeed.",offline:"This device is offline. The list is not being updated.",
   patient:"Patient",position:"No.",queueNo:"Queue no. {n}",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",unnamed:"Name not known",years:"yrs",
-  said:"Said at reception",saidNotSent:"The triage list does not send what the patient said at reception yet.",waitingCol:"Waiting",stateCol:"State",sentTo:"Sent to",
+  said:"Said at reception",waitingCol:"Waiting",stateCol:"State",sentTo:"Sent to",
   stage:"Stage",arrived:"Arrival",firstLook:"First look",acuity:"Acuity",reassess:"Reassessment due",station:"Station",assigned:"Assigned",actions:"Actions",
   unnamedStation:"Unnamed station",noStation:"No station",yes:"Assigned",noneAssigned:"Not assigned",
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
@@ -70,7 +72,7 @@ const text={
  fr:{refresh:"Actualiser",loading:"Chargement de la file de triage.",ready:"File de triage",login:"Votre session a expiré. Reconnectez-vous.",session:"Votre session a expiré. Reconnectez-vous.",noRight:"Votre rôle ne permet pas cette action.",denied:"Votre rôle ne permet pas de voir la file de triage. Adressez-vous à l'administrateur si nécessaire.",unavailable:"La file de triage n'a pas pu être chargée. Vérifiez la connexion et réessayez.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
   updated:"Mis à jour",stale:"Cette liste n'est peut-être plus à jour\u00a0: la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
   patient:"Patient",position:"N°",queueNo:"N° {n} dans la file",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",unnamed:"Nom inconnu",years:"ans",
-  said:"Dit à l’accueil",saidNotSent:"La liste de tri ne transmet pas encore ce que le patient a dit à l’accueil.",waitingCol:"En attente",stateCol:"État",sentTo:"Orienté vers",
+  said:"Dit à l’accueil",waitingCol:"En attente",stateCol:"État",sentTo:"Orienté vers",
   stage:"Étape",arrived:"Arrivée",firstLook:"Premier regard",acuity:"Gravité",reassess:"Réévaluation prévue",station:"Poste",assigned:"Affecté",actions:"Actions",
   unnamedStation:"Poste sans nom",noStation:"Aucun poste",yes:"Affecté",noneAssigned:"Non attribué",
   hold:"Blocage de sécurité\u00a0: ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
@@ -270,6 +272,8 @@ export default function TriageQueueWorkspace(){
  // Registered at reception and waiting for triage, with no case yet. The filters below need a case, so any filter in use leaves these out.
  const reception=useWaitingArrivals(rows,phase==="ready"),wt=WAITING_TEXT[locale];
  const receptionNames=usePatientIdentities(reception.waiting.map(a=>a.patientId));
+ // The case's own words, else what reception wrote on the arrival it was opened from.
+ const saidOf=(r:Row)=>r.visitReason||saidAtReception(reception.arrivals,r.caseId.toLowerCase())[locale];
  const nameOfArrival=(a:WaitingArrival)=>receptionNames[a.patientId]?.name??patientRef(a.patientId);
  const [opening,setOpening]=useState("");
  async function triageArrival(a:WaitingArrival){
@@ -412,7 +416,7 @@ export default function TriageQueueWorkspace(){
       if("arrival" in item){const a=item.arrival;return <tr key={a.arrivalId} data-waiting-arrival=""><td data-primary="" data-label={t.patient}><span><span>{nameOfArrival(a)}</span>{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}</span></td>
        <td data-label={t.said}>{a.said[locale]??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{waitText(waitedMinutes(a),locale)}</td><td data-label={t.stateCol}><Badge tone="warning">{wt.state}</Badge></td><td data-label={t.sentTo}><span className={q.sub}>—</span></td>
        <td data-label={t.actions}><button type="button" className="button-primary" disabled={!!opening&&opening!==a.arrivalId} aria-busy={opening===a.arrivalId||undefined} onClick={()=>void triageArrival(a)}><Stethoscope aria-hidden="true"/>{t.triageBtn}</button></td></tr>;}
-      const r=item.row;return <tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}><span className={q.sub} title={t.saidNotSent}>—</span></td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}><Badge tone="warning">{stateLabel(r.stage,locale)}</Badge></td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r,"row")}</td></tr>;})}</tbody></table></div>
+      const r=item.row;return <tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}>{saidOf(r)??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}><Badge tone="warning">{stateLabel(r.stage,locale)}</Badge></td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r,"row")}</td></tr>;})}</tbody></table></div>
    </>}
    {/* The drawing has no Refresh or Updated in the page head; both stay, at the foot of the list they refresh (the list also refreshes itself every 30 s). */}
    <ListFoot><div className={q.headActions}>{lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}

@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as s from "../apps/web/lib/clinical/first-day-setup.mjs";
+import {administrationPolicyRoute,safetyConfigRoute,parseConfigBody} from "../apps/web/lib/clinical/governed-config-bff.mjs";
+const ctx={units:"urn:x:units",routes:"urn:x:routes",rulesKey:"RULES"};
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const item=id=>s.ITEMS.find(i=>i.id===id);
+const FULL={ttl:"60",report:"60",escalate:"120",early:"30",late:"60",lateReason:"60",checkValid:"10",privilege:"MEDICINE_GIVING"};
+test("no starting content carries a demonstration marker, and every item names both people in English and French",()=>{
+ for(const i of s.ITEMS){const p=s.proposal(i,FULL,ctx);assert.ok(p.path&&p.body,i.id);assert.doesNotMatch(JSON.stringify(p),/synthetic|demo/i,i.id);
+  for(const w of [i.title,i.stops,i.proposer,i.approver])assert.ok(w.en&&w.fr);assert.notEqual(i.propose,i.approve);}
+});
+test("the dose rules stay unsent until the hospital fills in every number and the privilege",()=>{
+ const i=item("dose-policy");assert.deepEqual(s.proposal(i,{},ctx).missing,["early","late","lateReason","checkValid","privilege"]);
+ assert.ok(i.fields.every(f=>f.value===undefined));
+ const p=s.proposal(i,FULL,ctx).body.payload;assert.deepEqual([p.earlyToleranceSeconds,p.lateToleranceSeconds,p.checkValidSeconds],[1800,3600,600]);
+ assert.equal(p.correctionWitnessRequired,true);assert.deepEqual(p.witnessRequiredFlags,["HIGH_ALERT"]);assert.deepEqual(p.requiredPrivilegeCodes,["MEDICINE_GIVING"]);
+ const codes=[...p.identityMethods,...Object.values(p.reasonCodes).flat()];assert.deepEqual(codes.filter(c=>!p.labels[c]),[]);
+});
+test("rules that need published content wait for it instead of naming content that does not exist",()=>{
+ const none={units:null,routes:null,rulesKey:null};
+ assert.equal(s.proposal(item("rule-package"),{},none).waitsFor,"rules-content");assert.equal(s.proposal(item("dose-policy"),FULL,none).waitsFor,"rules-content");
+});
+test("safety and dose proposals pass the check of the web proxy",()=>{
+ for(const id of ["safety-inputs","allergy-terms","dose-policy"])assert.ok(parseConfigBody("propose",{commandId:"6f1c2a52-6f0e-4c39-9a3e-0f3c5f0a7b11",...s.proposal(item(id),FULL,ctx).body}),id);
+});
+test("the state follows the service: missing, waiting, in force; an unreadable answer is not called missing",()=>{
+ const i=item("safety-inputs"),row=(status,version)=>({kind:"SAFETY_INPUT_REGISTRY",version,status,payload:{a:1},proposedBy:"x",proposedByMe:true});
+ assert.equal(s.stateOf(s.versionsOf(i,{items:[]})).state,"missing");
+ assert.equal(s.stateOf(s.versionsOf(i,{items:[row("DRAFT",1)]})).state,"waiting");
+ const both=s.stateOf(s.versionsOf(i,{items:[row("DRAFT",2),row("ACTIVE",1)]}));assert.equal(both.state,"inForce");assert.equal(both.waiting[0].mine,true);
+ assert.equal(s.versionsOf(i,{error:"x"}),null);
+ const p=s.versionsOf(item("reasons-return"),[{configId:"c",configKey:"RETURN",status:"PROPOSED",body:"{\"codes\":[\"RETURN\"]}"},{configId:"d",configKey:"RECEIPT",status:"ACTIVE",body:"{}"}]);
+ assert.deepEqual(p.map(v=>[v.id,v.state,v.content]),[["c","waiting",{codes:["RETURN"]}]]);
+});
+test("a refusal is offered only where the service has one",()=>{
+ assert.equal(s.canRefuse(item("safety-inputs")),false);assert.equal(s.canRefuse(item("release-policy")),false);
+ assert.equal(s.decision(item("screening-dx"),"9",false,"no").path,"/api/imaging/proxy/config/9/retire");
+ assert.deepEqual(s.decision(item("recipient-checks"),"9",false,"wrong").body,{approve:false,note:"wrong"});
+ assert.equal(s.decision(item("rule-package"),"3",true,"").path,"/api/medication/proxy/configApprove/rules-3");
+});
+test("a medicine rule needs the hospital's quantity, and a controlled medicine always has a witness",()=>{
+ const e={id:"0a1b2c3d-0000-4000-8000-000000000001",productCode:"PARA",status:"APPROVED",formulation:"Tablet",route:"Oral",version:1};
+ assert.equal(s.controlProposal(e,{controlled:false,maxQty:""}),null);assert.equal(s.controlProposal(e,{controlled:false,maxQty:"0"}),null);
+ const c=s.controlProposal(e,{controlled:true,maxQty:"30"});assert.equal(c.body.key,e.id.toUpperCase());assert.deepEqual(c.body.body,{controlled:true,witnessRequired:true,maxDispenseQuantity:"30",unit:"UNIT"});
+ assert.deepEqual(s.withoutControl([e],[{configKey:e.id.toUpperCase(),status:"PROPOSED"}]),[]);assert.equal(s.withoutControl([e],[{configKey:"PARA",status:"REJECTED"}]).length,1);
+ assert.deepEqual(s.withoutControl([{...e,status:"DRAFT"}],[]),[]);
+});
+test("the state of the safety and dose rules is read through its own route, contract and handler",()=>{
+ assert.deepEqual(safetyConfigRoute(["versions"]),{action:"read",path:"/api/v1/clinical/safety-config",capability:"facility:view"});
+ assert.deepEqual(administrationPolicyRoute(["policies","versions"]),{action:"read",path:"/api/v1/clinical/medication-administration-policies",capability:"facility:view"});
+ assert.ok(JSON.parse(read("contracts/openapi/medicuria-m07-allergies-v1.json")).paths["/api/v1/clinical/safety-config"].get);
+ assert.ok(JSON.parse(read("contracts/openapi/medicuria-m09-medication-administration-v1.json")).paths["/api/v1/clinical/medication-administration-policies"].get);
+ const J="services/clinical-core/src/main/java/org/medicuria/";
+ assert.match(read(J+"allergy/AllergyHttpHandler.java"),/case "config-versions"->send/);assert.match(read(J+"doseadministration/DoseAdministrationHttpHandler.java"),/case "policy-versions"->send/);
+});
+test("the page has a plain address and is in the menus of the people who need it",()=>{
+ assert.match(read("apps/web/app/workforce/clinical/[screenId]/page.tsx"),/screenId==="first-day-setup"/);
+ const drawn=JSON.parse(read("apps/web/lib/app-shell/role-nav.json")).drawn;
+ for(const menu of ["JOB-PHARMACIST","R19","JOB-RADIOLOGIST-2","R07","R38","R39","R40","JOB-ITADMINISTRATOR","R61"])assert.ok(JSON.stringify(drawn[menu]).includes("/workforce/clinical/first-day-setup"),menu);
+ // The drawn pharmacist menu stays as drawn: the way in is the pharmacy settings page.
+ for(const f of ["PharmacySettings.tsx","drawn/PharmacyDrawnPages.tsx"])assert.ok(read("apps/web/components/pharmacy/"+f).includes("/workforce/clinical/first-day-setup"),f);
+});

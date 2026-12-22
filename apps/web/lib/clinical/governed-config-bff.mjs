@@ -55,9 +55,12 @@ export async function handleGovernedConfig(request,route,bodyText,options){
  return upstream(scope.origin,route.path,scope.staff.bearer,scope.fetcher,{method:expected,body});
 }
 const VERSION=/^[1-9][0-9]{0,8}$/;
-/** Maps /config/<KIND>[/<version>[/approve]] to M07 upstream routes; null is not found. */
+/** What is in force, waiting or retired: the state only, for the set-up page ("versions" is lower case, so it is never a kind). */
+const VERSIONS="versions";
+/** Maps /config/versions and /config/<KIND>[/<version>[/approve]] to M07 upstream routes; null is not found. */
 export function safetyConfigRoute(segments){
  const [kind,version,tail]=segments;
+ if(segments.length===1&&kind===VERSIONS)return {action:"read",path:"/api/v1/clinical/safety-config",capability:"facility:view"};
  if(!/^[A-Z0-9_]{4,40}$/.test(kind??"")||segments.length>3)return null;
  const P="/api/v1/clinical/safety-config/"+kind;
  if(segments.length===1)return {action:"propose",path:P,capability:"safety:config:propose"};
@@ -71,6 +74,7 @@ export function administrationPolicyRoute(segments){
  if(root!=="policies"||segments.length>3)return null;
  const P="/api/v1/clinical/medication-administration-policies";
  if(segments.length===1)return {action:"propose",path:P,capability:"medication:policy:propose"};
+ if(segments.length===2&&version===VERSIONS)return {action:"read",path:P,capability:"facility:view"};
  if(!VERSION.test(version))return null;
  if(segments.length===2)return {action:"read",path:P+"/"+version,capability:"medication:policy:approve"};
  return tail==="approve"?{action:"approve",path:P+"/"+version+"/approve",capability:"medication:policy:approve"}:null;

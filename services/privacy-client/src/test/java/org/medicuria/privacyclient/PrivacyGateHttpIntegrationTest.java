@@ -70,7 +70,7 @@ class PrivacyGateHttpIntegrationTest {
   try(Connection c=admin.getDataSource().getConnection();Statement s=c.createStatement()){
    for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold","V004__m32_directive_lifecycle_capture_fields",
      // V008: creating a directive closes the subject's open consent follow-ups (ConsentFollowups), so the table must exist.
-     "V008__m32_consent_followups"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
+     "V008__m32_consent_followups","V009__m32_care_consent_at_desk"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
   }
  }
  String token(UUID cell,UUID facility,List<String> grants)throws Exception{

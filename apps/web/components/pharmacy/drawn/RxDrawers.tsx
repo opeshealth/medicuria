@@ -9,7 +9,8 @@
 import {useEffect,useRef,useState} from "react";
 import {Info,PlusCircle,ShieldCheck} from "lucide-react";
 import {Line,Note,PharmacyFrame,s,useDrawer,useIo,useSay,type Row} from "./kit";
-import {nameOf,useMedicineNames} from "./data";
+import {useMedicineNames} from "./data";
+import {PatientOf} from "./dispense";
 import {batchCodes} from "../../../lib/pharmacy/medicine-codes.mjs";
 import {AskForm,HoldForm,LabelPreview,More,MoveForm,ReceiveForm,RegisterForm,ScanForm,useQueue,useStock} from "./PharmacyDrawnPages";
 
@@ -43,10 +44,11 @@ function OrderPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"act"|"more"|"s
   if(q.raw==="failed"){fail(say("The queue could not be read. Try again.","La file n’a pas pu être lue. Réessayez."));return;}
   const r=q.rows?.find(x=>s(x.orderRef).toLowerCase()===s(ask.order).toLowerCase())??(ask.kind==="ask"||ask.kind==="hold"?ask.row:undefined);
   if(!r){fail(say("This prescription is no longer in the queue.","Cette ordonnance n’est plus dans la file."));return;}
-  const who=nameOf(r,q.names),done=(m:string)=>{q.drawer.close();toast(m);q.refresh();};
-  if(ask.kind==="more")q.drawer.open({title:who,body:<More r={r} q={q}/>});
-  else if(ask.kind==="ask")q.drawer.open({title:say("Ask the doctor","Demander au médecin")+" · "+who,body:<AskForm r={r} done={done}/>});
-  else if(ask.kind==="hold"){const held=s(r.holdStatus)==="ACTIVE";q.drawer.open({title:(held?say("On hold","Suspendue"):say("Put on hold","Mettre en attente"))+" · "+who,body:<HoldForm r={r} release={held} done={done}/>});}
+  // The names of the queue may still be on their way: the title reads the name itself and shows it when it arrives.
+  const done=(m:string)=>{q.drawer.close();toast(m);q.refresh();};
+  if(ask.kind==="more")q.drawer.open({title:<PatientOf r={r}/>,body:<More r={r} q={q}/>});
+  else if(ask.kind==="ask")q.drawer.open({title:<>{say("Ask the doctor","Demander au médecin")} · <PatientOf r={r}/></>,body:<AskForm r={r} done={done}/>});
+  else if(ask.kind==="hold"){const held=s(r.holdStatus)==="ACTIVE";q.drawer.open({title:<>{held?say("On hold","Suspendue"):say("Put on hold","Mettre en attente")} · <PatientOf r={r}/></>,body:<HoldForm r={r} release={held} done={done}/>});}
   else q.disp(r);
  });
  // A finished drawer reads the queue again; the page under it is told, so its own rows follow.

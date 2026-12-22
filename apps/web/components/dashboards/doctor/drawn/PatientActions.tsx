@@ -20,6 +20,7 @@ import {Check,FileHeart,Flag,LockOpen,Search,Signature,UserPlus,UserX,X} from "l
 import {call as privacyCall} from "../../../../lib/privacy/client";
 import {failureText} from "../../../../lib/privacy/strings";
 import {toCode} from "../../../privacy/people";
+import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {bff} from "../../../../lib/clinical-bff";
 import {call as accessCall,SCREENS} from "../../../../lib/identity-and-access/client";
 import {refusal} from "../../../identity-and-access/AccessFrame";
@@ -116,7 +117,9 @@ export function ConsentDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients
  const need=(v:string)=>tried&&!v.trim()?t.required:null;
  return <Drawer title={t.consentTitle} onClose={onClose} lang={lang}>
   <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();void save();}}>
-   <div className={cx.full}><PatientSelect id="pa-c-patient" label={t.patient} value={f.patient} onChange={v=>setF(s=>({...s,patient:v}))} patients={patients} t={t}/></div>
+   <div className={cx.full}><PatientSelect id="pa-c-patient" label={t.patient} value={f.patient} onChange={v=>setF(s=>({...s,patient:v}))} patients={patients} t={t}/>
+    {/* Consent for care by this hospital is recorded here and counts at once; the form below is for any other purpose. */}
+    {f.patient&&<CareConsentNotice patientId={f.patient} lang={lang} source="CONSULTATION"/>}</div>
    <Field label={t.purpose+" *"} id="pa-c-purpose"><input id="pa-c-purpose" className={cx.in} value={f.purpose} onChange={set("purpose")}/><Err text={need(f.purpose)}/></Field>
    <Field label={t.recipient+" *"} id="pa-c-rec"><input id="pa-c-rec" className={cx.in} value={f.recipient} onChange={set("recipient")}/><Err text={need(f.recipient)}/></Field>
    <div className={cx.full}><Field label={t.operation+" *"} id="pa-c-op"><input id="pa-c-op" className={cx.in} value={f.operation} onChange={set("operation")}/><Err text={need(f.operation)}/></Field></div>

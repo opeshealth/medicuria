@@ -51,6 +51,8 @@ export function parseQueue(b){
    safetyHold:x.safetyHold===true,paused:x.paused===true,manualEscalation:x.manualEscalation===true,
    assigned:validId(x.assignee),stationSet:validId(x.station),
    priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128),
+   // What the patient came for, one line of at most 200 characters; absent from an older service.
+   concern:short(x.visitReason,200),
    arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"].includes(x.arrivalChannel)?x.arrivalChannel:null});
  }
  return rows;

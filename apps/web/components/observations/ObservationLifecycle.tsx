@@ -52,7 +52,7 @@ function phaseFor(status:number):Phase{return status===401?"login":status===403|
 type Step={operation:string;inputs:Record<string,string>};
 
 export type ObservationSelection={patient:string;encounter:string};
-export type ObservationPaneProps={initialContext?:ObservationSelection|null;embedded?:boolean;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void;onClearContext?:()=>void;onContextGuard?:(guard:(()=>boolean)|null)=>void};
+export type ObservationPaneProps={initialContext?:ObservationSelection|null;embedded?:boolean;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void;onClearContext?:()=>void;onContextGuard?:(guard:(()=>boolean|Promise<boolean>)|null)=>void};
 
 function useEncounter(props:ObservationPaneProps={},lang="en"){
  const [patient,setPatientValue]=useState(""),[encounter,setEncounterValue]=useState(""),[revision,setRevision]=useState<number|null>(null);
@@ -127,7 +127,8 @@ function useDraftGuard(e:ReturnType<typeof useEncounter>,dirty:boolean,lang:"en"
   return confirmAccessible(state.lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?",state.lang);
  },[e.pending]);
  e.guard.current=confirmChange;
- useEffect(()=>{e.props.onContextGuard?.(()=>!e.pending.current&&!latest.current.busy&&!latest.current.dirty);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,e.pending]);
+ // "Change patient" of the reader above asks the same question as this pane: a refusal without a word would look like a dead button.
+ useEffect(()=>{e.props.onContextGuard?.(confirmChange);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,confirmChange]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(e.pending.current||latest.current.busy){event.preventDefault();event.stopImmediatePropagation();return;}if(latest.current.dirty){event.preventDefault();event.stopImmediatePropagation();const href=anchor.href;void confirmChange().then(ok=>{if(ok)window.location.assign(href);});}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange,e.pending]);
 }
 function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr"}){

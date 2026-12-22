@@ -27,6 +27,11 @@ function saidAt(a){
  }
  return {en:null,fr:null};
 }
+/** What was said at reception for a triage case opened from an arrival (the case has the arrival's id); no words when it was opened another way. */
+export function saidAtReception(arrivals,caseId){
+ const a=(Array.isArray(arrivals)?arrivals:[]).find(x=>x&&typeof x==="object"&&caseIdOf(x.arrivalId)===caseId);
+ return a?saidAt(a):{en:null,fr:null};
+}
 /** body -> {rows, hidden}, longest wait first; null when the body is not the arrivals answer. hidden: waiting, but outside this person's patients. */
 export function parseWaitingArrivals(body){
  if(!body||typeof body!=="object"||!Array.isArray(body.arrivals))return null;

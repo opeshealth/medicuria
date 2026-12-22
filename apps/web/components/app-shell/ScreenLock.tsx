@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {Lock,LockOpen,LogOut,UserRound} from "lucide-react";
+import {Lock,LockOpen,LogIn,LogOut,UserRound} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {SCREEN_LOCK_ROUTE,unlockAnswer} from "./screen-lock.mjs";
 import {oneAtATime} from "./session-keeper.mjs";
@@ -13,11 +13,11 @@ import styles from "./app-shell.module.css";
 
 const T={
  en:{title:"Screen locked",kept:"Your work is kept. Patient details are hidden.",pin:"Your PIN",unlock:"Unlock",checking:"Checking.",notMe:"Not me: sign out",
-  refused:"That PIN is not right. Try again.",signOut:"The screen cannot be unlocked. Sign in again.",unavailable:"Unlock is not available right now. Sign out and sign in again.",
+  refused:"That PIN is not right. Try again.",signOut:"Your sign-in has ended, so the PIN cannot open this screen. Sign in again in the new tab, then come back here: your page opens as you left it. If somebody else signs in, what you typed is cleared.",signInAgain:"Sign in again (new tab)",unavailable:"Unlock is not available right now. Sign out and sign in again.",
   empty:"Type your PIN.",idle:(n:number)=>`The screen locks by itself after ${n} minutes without use (hospital setting).`,signedIn:"Signed in as",
   descriptor:"Integrated Hospital Information System",note:"Authorised staff only. Every access is recorded."},
  fr:{title:"Écran verrouillé",kept:"Votre travail est conservé. Les données des patients sont masquées.",pin:"Votre code PIN",unlock:"Déverrouiller",checking:"Vérification.",notMe:"Ce n’est pas moi : se déconnecter",
-  refused:"Ce code PIN n’est pas correct. Réessayez.",signOut:"L’écran ne peut pas être déverrouillé. Reconnectez-vous.",unavailable:"Le déverrouillage n’est pas disponible pour le moment. Déconnectez-vous puis reconnectez-vous.",
+  refused:"Ce code PIN n’est pas correct. Réessayez.",signOut:"Votre connexion est terminée : le code PIN ne peut plus ouvrir cet écran. Reconnectez-vous dans le nouvel onglet, puis revenez ici : votre page s’ouvre telle que vous l’avez laissée. Si une autre personne se connecte, votre saisie est effacée.",signInAgain:"Se reconnecter (nouvel onglet)",unavailable:"Le déverrouillage n’est pas disponible pour le moment. Déconnectez-vous puis reconnectez-vous.",
   empty:"Saisissez votre code PIN.",idle:(n:number)=>`L’écran se verrouille seul après ${n} minutes sans utilisation (paramètre de l’hôpital).`,signedIn:"Connecté en tant que",
   descriptor:"Système intégré d’information hospitalière",note:"Réservé au personnel autorisé. Chaque accès est enregistré."},
 } as const;
@@ -31,7 +31,7 @@ type Hospital={name?:string|null;city?:string|null;sealMediaType?:string|null;se
  * The look is the drawing’s gate (class names gbrand, gform, gseal, gclock, gwho, gfield, gnote and sm are the drawing’s). The seal and
  * name are the hospital’s own facility settings, read by the shell once the person has signed in.
  */
-export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnlocked,onSignedOut}:{lang:"en"|"fr";personName:string|null;personJob?:string|null;idleMinutes:number|null;hospital?:Hospital;onUnlocked:()=>void;onSignedOut:()=>void}){
+export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,sessionEnded=false,onUnlocked,onSignedOut}:{lang:"en"|"fr";personName:string|null;personJob?:string|null;idleMinutes:number|null;hospital?:Hospital;/** The held sign-in is over: no PIN opens the screen, the person signs in again. */sessionEnded?:boolean;onUnlocked:()=>void;onSignedOut:()=>void}){
  const t=T[lang],g=LOGIN_TEXT[lang];
  const dialog=useRef<HTMLDialogElement>(null);
  const input=useRef<HTMLInputElement>(null);
@@ -40,7 +40,8 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
  const [pin,setPin]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState<string|null>(null);
- const [ended,setEnded]=useState(false);
+ const [refusedForGood,setEnded]=useState(false);
+ const ended=refusedForGood||sessionEnded;
  const [now,setNow]=useState<Date|null>(null);
  const [online,setOnline]=useState(true);
  useEffect(()=>{
@@ -109,7 +110,7 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
   }catch{/* reported as unavailable */}
   setPin("");setBusy(false);
   if(outcome==="unlocked"){opened.current=true;dialog.current?.close();onUnlocked();return;}
-  if(outcome==="signOut"){setEnded(true);setMessage(t.signOut);return;}
+  if(outcome==="signOut"){setEnded(true);setMessage(null);return;}
   setMessage(outcome==="refused"?t.refused:t.unavailable);
   input.current?.focus();
  };
@@ -147,7 +148,8 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
       </span></label>
       <button type="submit" className="sm p" disabled={busy} data-screen-unlock><LockOpen size={20} aria-hidden="true"/>{busy?t.checking:t.unlock}</button>
      </form>}
-     {message&&<p id="screen-lock-message" className="gx-msg" role="alert">{message}</p>}
+     {(ended||message)&&<p id="screen-lock-message" className="gx-msg" role="alert">{ended?t.signOut:message}</p>}
+     {ended&&<a className="sm p" href={"/login?lang="+lang} target="_blank" rel="noopener" data-screen-lock-signin><LogIn size={20} aria-hidden="true"/>{t.signInAgain}</a>}
      <button type="button" className="sm gx-quiet" onClick={()=>void signOut()} disabled={busy&&!ended} data-screen-lock-signout><LogOut size={20} aria-hidden="true"/>{t.notMe}</button>
      {idleMinutes&&<small className="gx-note">{t.idle(idleMinutes)}</small>}
      <p className="gnote">{t.note}</p>

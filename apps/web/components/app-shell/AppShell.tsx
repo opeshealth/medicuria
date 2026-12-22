@@ -25,15 +25,18 @@ import {DrawnReception,DrawnSidebar,SidebarRoutes} from "./ShellControls";
 import {MORE_DRAWN_ICONS} from "./drawn-icons.mjs";
 import {DRAWN_LOGO} from "./drawn-logo.mjs";
 import {CurrentStaff} from "./CurrentStaff";
+import {forgetSearchWords,searchAddress} from "../../lib/app-shell/search-words.ts";
 import {ViewerAccess,setViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useMyDepartmentLink} from "./my-department-link";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
 import {ScreenLock} from "./ScreenLock";
-import {SessionKeeper} from "./SessionKeeper";
+import {SessionKeeper,askSession} from "./SessionKeeper";
+import {IdleWarning} from "./IdleWarning";
+import {READS_BACK} from "../../lib/steady-reads.mjs";
 import {oneAtATime} from "./session-keeper.mjs";
-import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent} from "./screen-lock.mjs";
+import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,coverAfter,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent,warningLength} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
@@ -351,7 +354,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const hiddenMenu=useMemo(()=>new Set(state.signedIn?state.hiddenMenu??[]:[]),[state.signedIn,state.hiddenMenu]);
  const usable=(id:string,href:string)=>{const key=entryKey(id,href);return !key||!hiddenMenu.has(key);};
  const here=new URL(currentHref,"https://medicuria.invalid");
- // A drawn desk page (?desk=patients) stays the current menu item when it is opened on a search or a record (&q=, &patient=).
+ // A drawn desk page (?desk=patients) stays the current menu item when it is opened on a search or a record (&search=, &patient=).
  const sameDesk=(target:URL)=>[...target.searchParams.keys()].join()==="desk"&&target.searchParams.get("desk")===here.searchParams.get("desk");
  const linkActive=(href:string)=>{const target=new URL(href,"https://medicuria.invalid");return target.pathname===here.pathname&&(!target.hash||target.hash===here.hash)&&(!target.search||sameView(target.search,here.search)||sameDesk(target));};
  // The pages of this role (role-nav.json roles) that this session can open; pages use the list to offer a link only where it opens.
@@ -363,9 +366,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const drawn=state.signedIn?drawnMenu(effectiveRoleKey):null;
  /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
  const drawnReplacement=shell==="workforce"&&drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
- // The words searched for (?q=) go along to the drawn page, so it opens filtered.
- useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(window.location.search).get("q");
-  router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"q="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
+ // A search goes along to the drawn page, so it opens filtered: its number only (search-words.ts), never the words.
+ useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(window.location.search).get("search");
+  router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"search="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
  // The reception drawing (4-reception.html): its typed search and bell are this role's only.
  const reception=drawn?.role==="reception";
  // Drawings 1 to 4 put the phone bar at the top; every other menu has it at the foot.
@@ -536,7 +539,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const searchHint=ownWords??drawn?.searchText?.[lang]??t.searchDrawn,barHint=ownWords??drawnBar?.search[lang]??searchHint;
  // Reception types in the bar itself: Enter opens Patients filtered by the words. Ctrl + K keeps the quick search over patients and screens.
  const findPatients=(words:string)=>{
-  const q=words.trim(),to="/workforce?desk=patients"+(q?"&q="+encodeURIComponent(q):"");
+  const to=searchAddress("/workforce?desk=patients",words);
   setCurrentHref(to);setOpen(false);router.push(to);
  };
  const personName=me?.name??staffTitle(state.account??state.user,lang);
@@ -546,7 +549,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const receptionist=useMemo(()=>reception?{name:personName,job:titleLine}:null,[reception,personName,titleLine]);
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  // What the open workbenches hold is cleared before the session ends, by sign-out and by the lock screen alike.
- const forgetSession=()=>{try{sessionStorage.removeItem(SCOPE_STORE);window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}};
+ const forgetSession=()=>{forgetSearchWords();try{sessionStorage.removeItem(SCOPE_STORE);window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}};
  // Screen lock (doctor and nurse drawings): the lock button and the idle timer cover the screen and keep the sign-in; the person's own
  // PIN unlocks it (checked by the staff sign-in service). Where that is not configured, the button falls back to the session-lock screen.
  const [locked,setLocked]=useState(false);
@@ -559,34 +562,62 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // Every open tab follows the lock: on arrival, on return to the tab (also with the back button) and when another tab says so.
  const lockedRef=useRef(false);
  lockedRef.current=locked;
- const signInTag=state.sessionTag??null;
+ // After signing in again in another tab this page goes on under the new sign-in: its tag is taken over, so use of either tab counts for both.
+ const [newTag,setNewTag]=useState<{from:string|null;tag:string}|null>(null);
+ const signInTag=newTag&&newTag.from===(state.sessionTag??null)?newTag.tag:state.sessionTag??null;
+ const takeTag=useCallback((tag:string)=>setNewTag({from:state.sessionTag??null,tag}),[state.sessionTag]);
+ // The held sign-in is over: the cover stays and offers a new sign-in, so what was typed is still there for the same person.
+ const [lockEnded,setLockEnded]=useState(false);
+ // The time at which the screen locks, while the warning is shown.
+ const [locksAt,setLocksAt]=useState<number|null>(null);
+ // Open again as it was left. The page is not read again from the server: that could draw it anew and lose what was typed. Its lists read by themselves.
+ const uncover=useCallback(()=>{
+  setLocked(false);setLockEnded(false);
+  try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}
+  if(state.signedIn)window.dispatchEvent(new Event(READS_BACK));else router.refresh();
+ },[state.signedIn,router]);
+ const staffId=state.staffId??null;
  const tellTabs=(type:"locked"|"unlocked"|"signedOut")=>{
   if(typeof BroadcastChannel!=="function")return;
   const channel=new BroadcastChannel(LOCK_CHANNEL);channel.postMessage({type,tag:signInTag});channel.close();
  };
  useEffect(()=>{
+  let live=true,asking=false;
   const follow=(message?:{type?:string;tag?:string|null}|null)=>{
    const next=lockChange({marked:lockMarkerPresent(document.cookie),locked:lockedRef.current,message:message??null,tag:signInTag});
    if(next==="lock"){setLocked(true);try{setLockName(sessionStorage.getItem(LOCK_NAME_STORE));}catch{/* storage unavailable */}}
-   else if(next==="open"){setLocked(false);router.refresh();}
-   else if(next==="reload")window.location.reload();
+   else if(next==="open")uncover();
+   else if(next==="reload"){
+    if(lockingRef.current||asking)return;
+    if(message?.type==="signedOut"){window.location.reload();return;}
+    // The lock is gone without an unlock here: the sign-in ended, or somebody signed in. Only the server says who; the cover stays until then.
+    asking=true;
+    void oneAtATime(askSession).then(answer=>{
+     if(!live||!lockedRef.current||lockingRef.current||lockMarkerPresent(document.cookie))return;
+     const after=coverAfter(answer,staffId);
+     if(after==="open"){if(answer?.tag)takeTag(answer.tag);uncover();}else if(after==="reload")window.location.reload();else if(after==="ended")setLockEnded(true);
+    }).finally(()=>{asking=false;});
+   }
   };
   follow();
   const seen=()=>{if(document.visibilityState==="visible"&&!lockingRef.current)follow();};
   const channel=typeof BroadcastChannel==="function"?new BroadcastChannel(LOCK_CHANNEL):null;
   channel?.addEventListener("message",event=>follow(event.data));
   document.addEventListener("visibilitychange",seen);window.addEventListener("pageshow",seen);window.addEventListener("focus",seen);
-  return()=>{channel?.close();document.removeEventListener("visibilitychange",seen);window.removeEventListener("pageshow",seen);window.removeEventListener("focus",seen);};
- },[signInTag,router]);
+  return()=>{live=false;channel?.close();document.removeEventListener("visibilitychange",seen);window.removeEventListener("pageshow",seen);window.removeEventListener("focus",seen);};
+ },[signInTag,staffId,uncover,takeTag]);
  const lockable=state.signedIn||locked;
  useEffect(()=>{
   if(!lockable)return;
-  let live=true;
-  fetch(SCREEN_LOCK_ROUTE,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+  let live=true,again=0;
+  // One lost answer must not leave the page without its lock for as long as it is open: it is asked again every minute.
+  const retry=()=>{if(live)again=window.setTimeout(read,60_000);};
+  const read=()=>void fetch(SCREEN_LOCK_ROUTE,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
    .then(res=>res.ok?res.json():null)
-   .then((body:{unlockTries?:number;idleMinutes?:number}|null)=>{if(live)setLockSettings(body&&Number.isInteger(body.unlockTries)&&Number.isInteger(body.idleMinutes)?{unlockTries:body.unlockTries!,idleMinutes:body.idleMinutes!}:null);})
-   .catch(()=>{if(live)setLockSettings(null);});
-  return()=>{live=false;};
+   .then((body:{unlockTries?:number;idleMinutes?:number}|null)=>{if(!live)return;if(body&&Number.isInteger(body.unlockTries)&&Number.isInteger(body.idleMinutes))setLockSettings({unlockTries:body.unlockTries!,idleMinutes:body.idleMinutes!});else retry();})
+   .catch(retry);
+  read();
+  return()=>{live=false;window.clearTimeout(again);};
  },[lockable,activeScope]);
  const lockScreen=async()=>{
   setProfileOpen(false);
@@ -594,10 +625,14 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   try{sessionStorage.setItem(LOCK_NAME_STORE,personName);}catch{/* storage unavailable */}
   lockingRef.current=true;
   // The cover goes up at once, before the server answers; without an answer the sign-in ends below.
-  if(lockSettings){setLockName(personName);setLocked(true);}
-  try{
+  if(lockSettings){setLockName(personName);setLockEnded(false);setLocked(true);}
+  for(let tries=0;tries<(lockSettings?3:1);tries++)try{
+   // Under the cover a short network fault is tried again before the sign-in is given up: leaving the page would lose what was typed.
+   if(tries)await new Promise(resolve=>window.setTimeout(resolve,2000));
    const res=await oneAtATime(()=>fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"lock"})}));
    if(res.ok){setLockName(personName);setLocked(true);lockingRef.current=false;tellTabs("locked");return;}
+   // The sign-in had already ended: there is no session left to hold, the cover stays over the page.
+   if(lockSettings&&(res.status===401||!csrfHeader()["x-synq-ops-csrf"])){lockingRef.current=false;setLockEnded(true);return;}
   }catch{/* falls back below */}
   // No PIN screen lock here: the session-lock screen ends the sign-in instead, so the screen is never left open.
   forgetSession();
@@ -613,15 +648,21 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // Idle lock after the hospital's minutes without use; only while signed in, unlocked and with the PIN lock available.
  const idleMs=state.signedIn&&!locked&&lockSettings?idleDelay(lockSettings.idleMinutes):null;
  useEffect(()=>{
+  setLocksAt(null);
   if(!idleMs)return;
+  const warning=warningLength(idleMs);
   // The clock belongs to this sign-in and starts when the page opens; use in another tab of the same sign-in counts too.
   let last=Date.now(),kept=0,timer=0;
   const left=()=>{let stored:string|null=null;try{stored=localStorage.getItem(LAST_USED_STORE);}catch{/* storage unavailable */}return idleLeft(Date.now(),idleMs,last,stored,signInTag);};
-  const check=()=>{window.clearTimeout(timer);const wait=left();if(wait<=0){void lockRef.current();return;}timer=window.setTimeout(check,wait);};
+  const check=()=>{window.clearTimeout(timer);const wait=left();if(wait<=0){setLocksAt(null);void lockRef.current();return;}
+   // In the last minute the person is warned; it is looked at every second because use in another tab counts too.
+   const warn=wait<=warning,at=Date.now()+wait;
+   setLocksAt(old=>!warn?null:old!==null&&Math.abs(old-at)<500?old:at);
+   timer=window.setTimeout(check,warn?Math.min(1000,wait):wait-warning);};
   const used=()=>{
    // The computer slept or the timer was held back: what is overdue locks now, the touch does not renew it.
    if(left()<=0){check();return;}
-   last=Date.now();
+   last=Date.now();setLocksAt(null);
    if(last-kept>1000){kept=last;try{localStorage.setItem(LAST_USED_STORE,lastUsedEntry(signInTag,last));}catch{/* storage unavailable */}}
   };
   const back=()=>{if(document.visibilityState==="visible")check();};
@@ -654,8 +695,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const offlineHref=state.signedIn&&isNavigableStatus(state.statuses.M38)?SCREEN_INDEX.get("M38-S01")?.route??null:null;
  return <div className={styles.shell} lang={lang} data-screen-locked={locked||undefined} data-drawn-bar={ownBar?"":undefined} data-drawn-role={drawn?.role} data-drawn-set={drawn?drawn.set:state.signedIn?"b":undefined} data-phone-bar={phoneTop?"top":undefined} data-side={drawn?.role==="laboratory"&&iconsOnly?"icons":undefined} data-page-size={drawn?.role==="laboratory"?"large":size} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} personJob={state.signedIn?titleLine:null} idleMinutes={lockSettings?.idleMinutes??null} hospital={{name:hospital,city:facility.city,address:facility.address,phone:facility.phone,sealMediaType:facility.sealMediaType,sealBase64:facility.sealBase64}}
-   onUnlocked={()=>{setLocked(false);tellTabs("unlocked");try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}router.refresh();}}
+   sessionEnded={lockEnded} onUnlocked={()=>{uncover();tellTabs("unlocked");}}
    onSignedOut={()=>{forgetSession();tellTabs("signedOut");try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}window.location.href="/";}}/>}
+  {locksAt!==null&&!locked&&<IdleWarning lang={lang} locksAt={locksAt}/>}
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} data-shell-header className={styles.top}>
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
@@ -665,7 +707,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    {state.signedIn&&!ownBar&&<p className={styles.place} title={hospital??undefined} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={48} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={37} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
    {/* The pharmacy drawing's search: one wide box with the search words and a barcode button. No scanner is connected yet, so the button says why. */}
    {state.signedIn&&drawnBar&&<div className={styles.barSearch} data-drawn-search><button type="button" className={styles.barSearchOpen} onClick={()=>setSearchOpen(true)} data-shell-search title={barHint} aria-label={barHint} aria-haspopup="dialog"><Search size={24} aria-hidden="true"/><span>{barHint}</span></button>{drawnBar.scan&&drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-label={drawnBar.scan[lang]} title={drawnBar.scan[lang]} aria-haspopup="dialog" data-shell-scan onClick={()=>window.dispatchEvent(new Event(SHELL_SCAN_EVENT))}><QrCode size={24} aria-hidden="true"/></button>}{drawnBar.scan&&!drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-disabled="true" aria-label={drawnBar.scan[lang]+". "+t.scanSoon} title={t.scanSoon} data-shell-scan onClick={event=>event.preventDefault()}><Barcode size={30} aria-hidden="true"/></button>}</div>}
-   {state.signedIn&&reception&&searchHref&&<form className={styles.search} role="search" onSubmit={event=>{event.preventDefault();findPatients(String(new FormData(event.currentTarget).get("q")??""));}} data-shell-search><Search size={22} aria-hidden="true"/><input name="q" type="search" className={styles.searchType} placeholder={searchHint} aria-label={searchHint} autoComplete="off" enterKeyHint="search"/><kbd className={styles.keyHint}>Ctrl + K</kbd><kbd className={styles.enterHint}>{t.pressEnter}</kbd></form>}
+   {state.signedIn&&reception&&searchHref&&<form className={styles.search} role="search" onSubmit={event=>{event.preventDefault();findPatients(event.currentTarget.querySelector("input")?.value??"");}} data-shell-search><Search size={22} aria-hidden="true"/><input type="search" className={styles.searchType} placeholder={searchHint} aria-label={searchHint} autoComplete="off" enterKeyHint="search"/><kbd className={styles.keyHint}>Ctrl + K</kbd><kbd className={styles.enterHint}>{t.pressEnter}</kbd></form>}
    {state.signedIn&&!drawnBar&&!(reception&&searchHref)&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={searchHint} aria-label={searchHint} aria-haspopup="dialog"><Search size={22} aria-hidden="true"/><span>{searchHint}</span><kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&!ownBar&&(offlineHref
     ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}><span aria-hidden="true"/><span role="status"><span className={styles.onlineWord}>{t.server}{connectionWord}</span></span><span className="visually-hidden">. {t.offlineWork}</span></Link>
@@ -717,7 +759,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
      :<a className={styles.signin} href="/login"><LogIn size={20} aria-hidden="true"/>{t.signIn}</a>}
    </div>
    {signOutError&&<p role="alert" className={styles.signoutError}>{t.signOutFailed}</p>}
-   {lockable&&<SessionKeeper lang={lang} person={state.staffId??null} tag={signInTag} idleMs={idleMs} locked={locked}/>}
+   {lockable&&<SessionKeeper lang={lang} person={state.staffId??null} tag={signInTag} idleMs={idleMs} locked={locked} onTag={takeTag}/>}
   </header>
   <div className={styles.body}>
    {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);focusMenu();}} aria-hidden="true"/>}

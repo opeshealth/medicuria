@@ -141,8 +141,8 @@ export const EXPIRY_WINDOWS:readonly ExpiryWindow[]=["expired","d30","d60","d90"
 export function inWindow(w:ExpiryWindow,days:number|null):boolean{
  if(w==="all")return true;
  if(days===null)return false;
- if(w==="expired")return days<0;
- return days>=0&&days<=(w==="d30"?30:w==="d60"?60:90);
+ if(w==="expired")return days<=0; // the pharmacy service gives nothing of a batch on its last day
+ return days>0&&days<=(w==="d30"?30:w==="d60"?60:90);
 }
 /** Units per unit of measure, e.g. "120 tablet, 4 vial". */
 const unitsText=(rows:BatchTotal[])=>{const m=new Map<string,string[]>();for(const r of rows)m.set(r.unit,[...(m.get(r.unit)??[]),r.onHand]);return [...m].map(([u,v])=>addDecimals(v)+(u?" "+u:"")).join(", ")||"0";};

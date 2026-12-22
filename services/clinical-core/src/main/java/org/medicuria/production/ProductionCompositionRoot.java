@@ -491,6 +491,9 @@ public final class ProductionCompositionRoot {
    if(doctorReports!=null)doctorReports.start(Duration.ofSeconds(5));
    var queueCallMessages=org.medicuria.triage.QueueCallRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    if(queueCallMessages!=null)queueCallMessages.start(Duration.ofSeconds(5));
+   // Emergency arrivals open their consent follow-up at M32, off unless MEDICURIA_M32_FOLLOWUPS_* is set.
+   var emergencyConsents=org.medicuria.triage.EmergencyConsentRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(emergencyConsents!=null)emergencyConsents.start(Duration.ofSeconds(5));
    // Off unless MEDICURIA_M11_PROGRAMMES_* is configured: verified results then stay pending and nothing reaches the programmes service.
    laboratoryProgrammes=org.medicuria.laboratory.LabProgrammeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    criticalObservations=org.medicuria.observation.CriticalAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),observationAlerts,cfg.cell(),cfg.tenant(),clock,warnings);

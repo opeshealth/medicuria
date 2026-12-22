@@ -25,7 +25,7 @@ type Phase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
 type SourceType="DEVICE_VERIFIED"|"MANUAL_ENTRY"|"PATIENT_REPORTED"|"UNTYPED";
 type Observation={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;replaces?:string|null;sourceType?:SourceType;interpretation?:string;verifier?:string|null;device?:string|null};
 type CorrectionRead={forId:string;phase:Phase;rows:Observation[]};
-type ContextProps={contextLocked?:boolean;refreshContext?:number;onContextCleared?:()=>void;onReadBusy?:(busy:boolean)=>void;onSelectedContextChange?:(context:PatientVisit|null)=>void;beforeContextChange?:()=>boolean;onAccessDenied?:()=>void};
+type ContextProps={contextLocked?:boolean;refreshContext?:number;onContextCleared?:()=>void;onReadBusy?:(busy:boolean)=>void;onSelectedContextChange?:(context:PatientVisit|null)=>void;beforeContextChange?:()=>boolean|Promise<boolean>;onAccessDenied?:()=>void};
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const codePattern=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
@@ -127,8 +127,10 @@ export default function LongitudinalReadWorkspace({screenId,contextLocked=false,
  useEffect(()=>{onSelectedContextChange?.(visitReady(visit)?visit:null);},[visit,onSelectedContextChange]);
 
  const forget=useCallback(()=>{listRead.current?.abort();historyRead.current?.abort();setRows([]);setNextCursor(null);setHistory(null);setSearch("");},[]);
- const changeVisit=useCallback((next:PatientVisit)=>{
-  if(contextLocked||beforeContextChange&&!beforeContextChange())return;
+ /** Locked while a command is on its way, also when the question about unsaved text is answered later. */
+ const locked=useRef(contextLocked);locked.current=contextLocked;
+ const changeVisit=useCallback(async(next:PatientVisit)=>{
+  if(contextLocked||beforeContextChange&&!await beforeContextChange()||locked.current)return;
   pickOnlyVisit.current=false;forget();setPhase("idle");setVisit(next);
   if(!next.patient){setChoice("");setDraft("");setCode("");setCodeError(false);setRangeFrom("");setRangeTo("");}
   onContextCleared?.();
@@ -216,7 +218,7 @@ export default function LongitudinalReadWorkspace({screenId,contextLocked=false,
 
  return <section className="syn-long" data-real-screen-id={screenId} data-clinical-status={phase} lang={lang}>
   {!TITLE_ABOVE_TABS.includes(screenId)&&<h1>{screenLabel(screenId,lang)}</h1>}
-  <PatientContextBar idPrefix="lr" lang={lang} patient={visit.patient} encounter={visit.encounter} disabled={contextLocked||phase==="loading"} onChange={next=>{if(!sameVisit(next,visit))changeVisit(next);}} onVisitsLoaded={visitsLoaded}/>
+  <PatientContextBar idPrefix="lr" lang={lang} patient={visit.patient} encounter={visit.encounter} disabled={contextLocked||phase==="loading"} onChange={next=>{if(!sameVisit(next,visit))void changeVisit(next);}} onVisitsLoaded={visitsLoaded}/>
   {visitReady(visit)&&<Panel title={t.values}>
    <form className="syn-long-controls" noValidate onSubmit={event=>{event.preventDefault();submitCode();}}>
     <Field label={t.measurement} lang={lang}><select value={choice} disabled={contextLocked} onChange={event=>chooseMeasurement(event.target.value)}>

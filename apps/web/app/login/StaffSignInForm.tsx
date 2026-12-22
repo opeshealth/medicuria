@@ -41,7 +41,7 @@ export function StaffSignInForm({locale,words}:{locale:"en"|"fr";words:Words}){
    if(!page.ok||!csrf)throw new Error("no_form");
    const form=document.createElement("form");
    form.method="post";form.action=SERVICE+"/signin";form.hidden=true;
-   for(const [name,value] of Object.entries({csrf,staff_id:staffId,method:methodOf(typed,method),secret:typed})){
+   for(const [name,value] of Object.entries({csrf,lang:locale,staff_id:staffId,method:methodOf(typed,method),secret:typed})){
     const field=document.createElement("input");field.type="hidden";field.name=name;field.value=value;form.append(field);
    }
    document.body.append(form);form.submit();form.remove();

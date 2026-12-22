@@ -9,7 +9,7 @@
 // No clinical, security or acceptance claim is made. No patient data is put in URLs or logs. Env as tests/helpers/drawn-module-nav.cjs.
 require("./helpers/drawn-module-nav.cjs").run({
   module: "M06", out: "e2e-nav-m06-results",
-  api: "/api/clinical/observation-governance/alerts", deniedPersona: "cashier",
+  api: "/api/clinical/observation-governance/alerts", deniedPersona: "cashier", deniedStatuses: [401, 403, 404], // a job outside clinical care is told not_found
   roles: [
     { role: "R06", persona: "wardnurse", items: ["Vital signs"], screens: true, refused: ["M06-S02", "M06-S03"] },
     { role: "R01", persona: "clinician", items: ["Consultations"], screens: true },

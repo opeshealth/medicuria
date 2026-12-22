@@ -2,6 +2,7 @@
 
 import {DateInput} from "../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
+import {leaveFigure} from "../../lib/hr/hire-date";
 import {call,newKey,type Result} from "../../lib/hr/client";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
 import {CalendarClock,Send} from "lucide-react";
@@ -11,7 +12,7 @@ import styles from "./gate.module.css";
 
 const day=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?showTime(value+"T12:00:00Z",{utc:true}).split(" ")[0]:value;
 
-type Own = {linked:boolean; leaveTypes?:{id:string;code:string;paid:boolean}[]; balances?:{leaveType:string;paid:boolean;balance:string}[];
+type Own = {linked:boolean; leaveTypes?:{id:string;code:string;paid:boolean}[]; balances?:{leaveType:string;paid:boolean;balance:string|null}[];
  requests?:{id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null}[]};
 
 const copy={
@@ -19,7 +20,7 @@ const copy={
   none:"You have no leave requests.",balance:"Balance (days)",loading:"Loading your leave…",error:"Your leave could not be loaded.",
   unlinked:"Your account is not linked to a staff record yet. Ask HR to link it from your profile.",
   needs:"Choose a leave type and both dates.",
-  codes:{insufficient_leave:"Your balance is too low for these days.",duplicate_record:"You already have a leave request covering these dates.",
+  codes:{hire_date_to_confirm:"Your hire date is not known yet, so paid leave cannot be counted. Ask Human Resources to enter it.",insufficient_leave:"Your balance is too low for these days.",duplicate_record:"You already have a leave request covering these dates.",
    invalid_leave:"These dates cannot be requested. Check the dates and that they include a working day.",staff_record_not_linked:"Your account is not linked to a staff record yet.",
    invalid_transition:"Your staff record is not active, so leave cannot be requested."} as Record<string,string>,
   failed:"The leave request was not sent. Try again."},
@@ -27,7 +28,7 @@ const copy={
   none:"Vous n’avez aucune demande de congé.",balance:"Solde (jours)",loading:"Chargement de vos congés…",error:"Vos congés n’ont pas pu être chargés.",
   unlinked:"Votre compte n’est pas encore associé à un dossier du personnel. Demandez aux RH de l’associer depuis votre profil.",
   needs:"Choisissez un type de congé et les deux dates.",
-  codes:{insufficient_leave:"Votre solde est insuffisant pour ces jours.",duplicate_record:"Une demande de congé couvre déjà ces dates.",
+  codes:{hire_date_to_confirm:"Votre date d’embauche n’est pas encore connue : les congés payés ne peuvent pas être calculés. Demandez aux Ressources humaines de la saisir.",insufficient_leave:"Votre solde est insuffisant pour ces jours.",duplicate_record:"Une demande de congé couvre déjà ces dates.",
    invalid_leave:"Ces dates ne peuvent pas être demandées. Vérifiez-les et qu’elles incluent un jour ouvré.",staff_record_not_linked:"Votre compte n’est pas encore associé à un dossier du personnel.",
    invalid_transition:"Votre dossier du personnel n’est pas actif : un congé ne peut pas être demandé."} as Record<string,string>,
   failed:"La demande de congé n’a pas été envoyée. Réessayez."}
@@ -60,7 +61,7 @@ function Body({lang}:{lang:Lang}){
  if(!result.ok)return <StateMessage kind="error" lang={lang} message={t.error} onRetry={()=>{setResult(null);setAttempt(n=>n+1);}}/>;
  if(!data?.linked)return <StateMessage kind="unavailable" message={t.unlinked}/>;
  return <div className={styles.stack}>
-  {(data.balances??[]).length>0&&<dl className={styles.kv}>{data.balances!.map(b=><div key={b.leaveType}><dt>{b.leaveType}</dt><dd>{b.paid?b.balance:"—"}</dd></div>)}</dl>}
+  {(data.balances??[]).length>0&&<dl className={styles.kv}>{data.balances!.map(b=><div key={b.leaveType}><dt>{b.leaveType}</dt><dd>{b.paid?leaveFigure(b.balance,lang==="fr"):"—"}</dd></div>)}</dl>}
   <form className={styles.stack} onSubmit={e=>{e.preventDefault();void send();}} noValidate>
    <div className={styles.inline}>
     <Field label={t.type} lang={lang} required><select value={form.type} onChange={e=>{setForm({...form,type:e.target.value});key.current=newKey();}}>

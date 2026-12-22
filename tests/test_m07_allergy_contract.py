@@ -20,7 +20,7 @@ P = '/api/v1/clinical'
 ROUTES = {('GET', P + '/patients/{id}/allergies'), ('POST', P + '/patients/{id}/allergies'), ('GET', P + '/allergies/{id}'), ('PATCH', P + '/allergies/{id}'),
           ('POST', P + '/patients/{id}/allergy-assessments'), ('GET', P + '/patients/{id}/allergy-reconciliations'), ('POST', P + '/patients/{id}/allergy-reconciliations'),
           ('POST', P + '/allergy-reconciliations/{id}/decision'), ('GET', P + '/allergy-reconciliations'), ('GET', P + '/allergy-summaries'), ('GET', P + '/patients/{id}/allergy-feed'),
-          ('POST', P + '/safety-config/{id}'), ('GET', P + '/safety-config/{id}/{id}'), ('POST', P + '/safety-config/{id}/{id}/approve')}
+          ('GET', P + '/safety-config'), ('POST', P + '/safety-config/{id}'), ('GET', P + '/safety-config/{id}/{id}'), ('POST', P + '/safety-config/{id}/{id}/approve')}
 ENTRY = {'type', 'verificationStatus', 'substance', 'sourceType'}
 ENTRY_OPT = {'category', 'criticality', 'clinicalStatus', 'reactions', 'onsetOn', 'sourceRef', 'reasonCode'}
 FIELDS = {'proposeSafetyConfig': {'commandId', 'evidenceRef', 'payload'}, 'approveSafetyConfig': {'commandId'},
@@ -87,7 +87,7 @@ class HandlerContractParity(unittest.TestCase):
         self.assertLess(body.index('gate.enabled()'), body.index('bearer.admit'))
         self.assertIn('ModuleGate.REFUSAL', HANDLER)
         public_methods = re.findall(r'\n public (?:Result|AssessmentResult|ReconResult|DecisionResult|Map<String,Object>) (\w+)\(', JDBC)
-        self.assertEqual(set(public_methods), {'record', 'correct', 'assess', 'prepareReconciliation', 'decideReconciliation', 'summary', 'history', 'reconciliations', 'pending', 'feed', 'draftConfig'})
+        self.assertEqual(set(public_methods), {'record', 'correct', 'assess', 'prepareReconciliation', 'decideReconciliation', 'summary', 'history', 'reconciliations', 'pending', 'feed', 'draftConfig', 'configVersions'})
         for name in public_methods:
             body = JDBC[JDBC.index(' ' + name + '('):]
             self.assertIn('gate.authorizationRef()', body[:600], name)

@@ -564,7 +564,7 @@
   }
  ],
  "missingFullSpecExtraction": true,
- "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the imaging schedule shows room names, never a raw id. No clinical approval.",
+ "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the imaging schedule shows room names, never a raw id. No clinical approval. Engineering only, 22 December 2026: closing a radiology report with unsaved text asks before the text is discarded.",
  "extractedSpecCrosswalk": {
   "specification": "registers/acceptance/specifications/imaging-and-radiology.json",
   "extractedItems": 30,
@@ -614,6 +614,7 @@
   "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run, Java not compiled, no browser run): the radiographer home says it is loading until its queue has been read, reads each list once, and keeps a failed list apart from the others. Test: tests/m12_imaging_web.test.mjs.",
   "2026-12-22 engineering only, no requirement status changed (found on the running system; not yet repeated in a browser after the repair): the list of critical findings answered 503 and a new machine could not be saved, because a statement had one value too many or too few; both corrected. tests/test_sql_insert_counts.py now compares every INSERT.",
   "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run; no build, type check or browser run): the imaging pages do not ask for the audit list, prices or accounts without the right, and say that they are not shown to the job. Test: tests/viewer_read_rights.test.mjs.",
-   "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and the touched files type-checked; no build, browser or print run): an allergy status reads as no known allergy only for an explicit, complete assessment; not assessed, incomplete, unread or refused is said in words with a warning (diagnostics home); French Consultation replaces Rencontre and Not available yet replaces Not built yet."
+   "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and the touched files type-checked; no build, browser or print run): an allergy status reads as no known allergy only for an explicit, complete assessment; not assessed, incomplete, unread or refused is said in words with a warning (diagnostics home); French Consultation replaces Rencontre and Not available yet replaces Not built yet.",
+   "Engineering only, 22 December 2026: standard screening questions and report templates can be proposed from the first-day set-up page and approved by another person; the two missing-configuration refusals are in plain words. No requirement status changed; unit tests only, no Java build, database or browser run. Test: tests/first_day_setup.test.mjs."
  ]
 }

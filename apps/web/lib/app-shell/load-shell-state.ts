@@ -41,6 +41,8 @@ export type ShellState={
  pharmacyAccounts?:boolean;
  /** The viewer holds pharmacy.stock.propose: may register batches and record movements. Presentation only; the service enforces. */
  pharmacyRecords?:boolean;
+ /** The viewer holds pharmacy.config.propose: may propose a pharmacy rule or classify a medicine. Presentation only; the service enforces. */
+ pharmacyRules?:boolean;
  /** How the viewer dispenses: "technician" holds pharmacy.dispense without the pharmacist's right to settle exceptions (the rule pharmacy-core
   * applies); null when they do not dispense. Chooses the pages and the wording; the service enforces. */
  pharmacyDispenser?:"pharmacist"|"technician"|null;
@@ -156,7 +158,7 @@ const readSession=cache(async():Promise<ShellState>=>{
  const reviewer=signedIn&&demoLoginEnabled(process.env)&&(demoReviewersOnly(process.env)
   ?readReviewerProof(config?.clientSecret,jar.get(OPS_COOKIE.reviewer)?.value,sessionId(claims))!==null
   :isReviewerPersona(claims?.medicuria_persona)||jar.get(OPS_COOKIE.reviewer)?.value==="1");
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,homePage:ownHomePage(roleProfile,statuses),hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyRecords:signedIn&&(known.pharmacy?.includes("pharmacy.stock.propose")??false),pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,homePage:ownHomePage(roleProfile,statuses),hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyRecords:signedIn&&(known.pharmacy?.includes("pharmacy.stock.propose")??false),pharmacyRules:signedIn&&(known.pharmacy?.includes("pharmacy.config.propose")??false),pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
 });
 
 /** The session with the person's own name, position and department, read at the same time, so the first picture names the person and nothing is

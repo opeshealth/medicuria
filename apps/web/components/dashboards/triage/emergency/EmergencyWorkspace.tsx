@@ -21,7 +21,7 @@ import {useNurseSheet} from "../../../nursing/NursePrintSheet";
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,mergeByArrival,saidAtReception} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
@@ -56,8 +56,10 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const fromReception=useWaitingArrivals(triageRows,triages&&hasRows(loaded.queue)),w=WAITING_TEXT[L];
  const arrivals=useMemo(()=>new Map(fromReception.waiting.map(a=>[a.caseId,a])),[fromReception.waiting]);
  const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,
-  safetyHold:false,paused:false,manualEscalation:false,assigned:false,stationSet:false,priorityCode:null,consultationPoint:null}));
- const queue=[...mergeByArrival(triageRows,arrivalRows),...boardRows];
+  safetyHold:false,paused:false,manualEscalation:false,assigned:false,stationSet:false,priorityCode:null,consultationPoint:null,concern:a.said[L]}));
+ // A case opened from an arrival carries no words of its own until the nurse writes some: what reception wrote is shown.
+ const withSaid=triageRows.map(r=>r.concern?r:{...r,concern:saidAtReception(fromReception.arrivals,r.caseId)[L]});
+ const queue=[...mergeByArrival(withSaid,arrivalRows),...boardRows];
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];
  const names=usePatientNames([...queue,...handovers].map(r=>r.patientId));
  // Times follow the hospital's clock: the page is drawn again when its zone arrives. The server draws the first picture before it knows the

@@ -5,6 +5,7 @@ import {queryLanguage, LANGUAGE_HEADER} from "./lib/app-shell/display-language";
 import {OPS_COOKIE,opsConfig} from "./lib/operations-auth";
 import {fetchIssuerJwks} from "./lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
+import {LAST_PERSON_COOKIE,RETURN_PAGE_COOKIE,RETURN_PAGE_SECONDS,returnAddress} from "./lib/app-shell/return-page.mjs";
 import {LOCKED_MARKER} from "./components/app-shell/screen-lock.mjs";
 
 // Staff pages and forms. A layout redirect still streams the page body, so a visitor without a verified session is stopped here, before anything is rendered.
@@ -54,7 +55,10 @@ export async function proxy(request: NextRequest) {
       return response;
     }
     const to=request.nextUrl.pathname.startsWith("/portal/")?"/portal/patient":"/login";
-    const response=new NextResponse(null,{status:307,headers:{Location:new URL(to,request.url).toString(),"Cache-Control":"private, no-store"}});
+    // A sign-in of this browser ran out (it was not a sign-out): the sign-in page says so, and the same person returns to this address.
+    const back=to==="/login"&&request.cookies.get(LAST_PERSON_COOKIE)?.value?returnAddress(request.nextUrl.pathname,request.nextUrl.searchParams):null;
+    const response=new NextResponse(null,{status:307,headers:{Location:new URL(back?to+"?ended=1":to,request.url).toString(),"Cache-Control":"private, no-store"}});
+    if(back&&request.headers.get("sec-purpose")===null)response.cookies.set(RETURN_PAGE_COOKIE,back,{secure:true,httpOnly:true,path:"/",sameSite:"lax",maxAge:RETURN_PAGE_SECONDS});
     return response;
   }
   const language = queryLanguage(request.nextUrl.searchParams);

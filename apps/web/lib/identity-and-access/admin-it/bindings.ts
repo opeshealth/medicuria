@@ -20,7 +20,7 @@ import {stateWord as word} from "../../../components/reliability/state-words";
 import {SPEC} from "./spec.ts";
 import type {FieldDef} from "./spec-types.ts";
 import type {Bi} from "./spec-types.ts";
-import {permissionCount} from "./model.ts";
+import {permissionCount,savedWords} from "./model.ts";
 import type {Lang,LogLine,Row} from "./model.ts";
 
 export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
@@ -546,7 +546,9 @@ const hierarchyRead=async():Promise<ReadResult>=>{const r=await opsRead<{nodes:N
 const FACILITY:Binding={read:hierarchyRead,map:(r,ctx)=>nodeRow(r as unknown as Node,[],ctx),why:FACILITY_WHY};
 const LOCATIONS:Binding={
  read:async()=>{const r=await hierarchyRead();if(!r.ok)return r;const all=r.items as Node[];return {ok:true,items:all.filter(n=>/ROOM|WARD|LOCATION|BED|COUNTER|THEATRE|THEATER|STORE|CLINIC|BAY|UNIT/i.test(n.recordType)).map(n=>({...n,_all:all}))};},
- map:(r,ctx)=>nodeRow(r as unknown as Node,(r._all as Node[])||[],ctx),why:FACILITY_WHY
+ /* A place of the hospital structure is put into use by the publication of the hospital settings (a second person), never from this list. */
+ map:(r,ctx)=>({...nodeRow(r as unknown as Node,(r._all as Node[])||[],ctx),fixed:true,
+  extra:[[ctx.lang==="fr"?"Mise en service":"Put into use",ctx.lang==="fr"?"Par publication dans les paramètres de l’hôpital, avec une seconde personne":"By publication in the hospital settings, with a second person"]]}),why:FACILITY_WHY
 };
 const itemState=(st:string)=>({DRAFT:"DRAFT",SERVICE_DRAFT:"DRAFT",REVIEWED:"SUBMITTED",SERVICE_REVIEWED:"SUBMITTED",PUBLISHED:"PUBLISHED",SERVICE_PUBLISHED:"PUBLISHED",SUPERSEDED:"RETIRED"} as Record<string,string>)[st]??stateOf(st);
 const itemsRead=async():Promise<{ok:true;items:Item[]}|{ok:false;kind:Kind;code:string}>=>{const r=await opsRead<Item[]>("M29/items?limit=100");return r.ok?{ok:true,items:r.data}:r;};
@@ -778,9 +780,13 @@ const stepped=new WeakSet<Binding>();
    Every other step recorded here is "Record only — not carried out by the system", and its button and form say so. */
 const RECORD_ONLY_WHY:Record<string,Bi>={
  "sync.send":["The server cannot push a queue that is still on a device: the device sends its own changes when it is back online. This records that someone asked for it.","Le serveur ne peut pas envoyer une file restée sur un appareil : l’appareil envoie ses changements quand il revient en ligne. Ceci enregistre la demande."],
+ "locations.use":["The room is shown as In use in this list from now on, with who did it and when. This does not create a reception counter, a ward or a bed: those are set up on their own pages.","La salle est affichée En service dans cette liste dès maintenant, avec qui l’a fait et quand. Ceci ne crée pas de guichet d’accueil, de service d’hospitalisation ni de lit : ils se règlent sur leurs propres pages."],
+ "locations.retire":["The room is shown as no longer used in this list, with the last day and the reason. Reception counters, wards and beds are closed on their own pages.","La salle est affichée comme retirée dans cette liste, avec le dernier jour et le motif. Les guichets d’accueil, les services et les lits se ferment sur leurs propres pages."],
+ "locations.back":["The room is shown as In use again in this list. Reception counters, wards and beds are reopened on their own pages.","La salle est de nouveau affichée En service dans cette liste. Les guichets d’accueil, les services et les lits se rouvrent sur leurs propres pages."],
  "rollout.start":["Starting a rollout needs an approved release manifest and the cell stages, which this form does not carry: start it from the hospital sites screens.","Démarrer un déploiement demande un manifeste de version approuvé et les étapes des cellules, que ce formulaire ne porte pas : démarrez-le depuis les écrans des sites."]
 };
-const RECORD_IS_THE_STEP=new Set(["reviews.keep","emergency.close","devices.fix","devices.diag","fleet.qual","fleet.move","incidents.log","conflicts.solve"]);
+const RECORD_IS_THE_STEP=new Set(["reviews.keep","emergency.close","devices.fix","devices.diag","fleet.qual","fleet.move","incidents.log","conflicts.solve",
+ /* The list of rooms is this register: the step changes the room's state in it. */"locations.use","locations.retire","locations.back"]);
 function withSteps(register:string,b:Binding,o:{steps?:Record<string,{values?:string[]}>;subject?:(raw:R)=>unknown;start?:boolean;why?:Bi}={}):Binding{
  const sc=SPEC.screens[register];
  /* Every drawn step the module service does not take is recorded here (the server holds the same catalogue, built from the drawing). */
@@ -803,8 +809,8 @@ function withSteps(register:string,b:Binding,o:{steps?:Record<string,{values?:st
   if(r.ok||!/unavailable|^5/.test(r.code))startRefs.delete(intent);return r;}}:b.create;
  const out:Binding={...b,why:o.why??b.why,acts,create,
   read:async()=>{
-   // Recorded steps are read with m31:read only. Not asked without it, and never passed over in silence: the page says they are missing.
-   let stepsUnread:"forbidden"|"error"|undefined=mayRead("adminSteps")?undefined:"forbidden";
+   // Recorded steps are read with m31:read; those of the access reviews also with m33:read, the right that shows who has access. Not asked without it, and never passed over in silence: the page says they are missing.
+   let stepsUnread:"forbidden"|"error"|undefined=mayRead(register==="reviews"?"accessReviewSteps":"adminSteps")?undefined:"forbidden";
    const [base,st]=await Promise.all([b.read(),stepsUnread?[] as StepRow[]:operations<StepRow[]>("admin-registers/"+register+"/steps")
     .catch(e=>{stepsUnread=e instanceof OperationsError&&e.status===403?"forbidden":"error";return [] as StepRow[];})]);
    latest.clear();
@@ -815,11 +821,11 @@ function withSteps(register:string,b:Binding,o:{steps?:Record<string,{values?:st
   },
   map:(raw,ctx)=>{
    const st=raw._started as StepRow|undefined;
-   const r=st?row(st.recordRef,sc?.start??"OPEN",{...st.values},{title:s(st.values[sc?.f[0]?.k??"who"])||st.recordRef,at:st.recordedAt,by:ctx.who(st.actorId)}):b.map(raw,ctx);
+   const r=st?row(st.recordRef,sc?.start??"OPEN",savedWords(sc?.f??[],st.values,ctx.lang),{title:s(st.values[sc?.f[0]?.k??"who"])||st.recordRef,at:st.recordedAt,by:ctx.who(st.actorId)}):b.map(raw,ctx);
    if(o.subject&&!st)subject.set(r.key,s(o.subject(raw)));
    const l=latest.get(r.key);
    if(!l)return r;
-   const words=(x:StepRow)=>({at:when(x.recordedAt,ctx.lang),by:ctx.who(x.actorId),what:(()=>{const d=sc?.acts.find(y=>y.id===x.step);return d?(ctx.lang==="fr"?d.fr:d.en):x.step==="start"&&sc?.create?(ctx.lang==="fr"?sc.create.fr:sc.create.en):x.step;})(),note:[x.reason,...Object.values(x.values??{})].filter(Boolean).join(" · ")||undefined});
+   const words=(x:StepRow)=>({at:when(x.recordedAt,ctx.lang),by:ctx.who(x.actorId),what:(()=>{const d=sc?.acts.find(y=>y.id===x.step);return d?(ctx.lang==="fr"?d.fr:d.en):x.step==="start"&&sc?.create?(ctx.lang==="fr"?sc.create.fr:sc.create.en):x.step;})(),note:[x.reason,...Object.values(savedWords([...(sc?.f??[]),...(sc?.acts.find(y=>y.id===x.step)?.fields??[])],x.values??{},ctx.lang))].filter(Boolean).join(" · ")||undefined});
    return {...r,st:l[0].toState,v:{...r.v,...Object.fromEntries(Object.entries(l[0].values??{}).filter(([k])=>k in r.v||k==="to")),...(l.find(x=>x.values?.ev)?{qual:l.find(x=>x.values?.ev)!.values.ev}:{})},log:[...l.map(words),...r.log]};
   }};
  stepped.add(out);return out;

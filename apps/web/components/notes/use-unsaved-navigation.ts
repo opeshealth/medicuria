@@ -22,6 +22,7 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
 
   useEffect(() => {
     let approvedUnload = false;
+    let approvedAnchor: HTMLAnchorElement | null = null;
     let reset: number | undefined;
     const navigation = (window as Window & {navigation?: EventTarget}).navigation;
 
@@ -41,6 +42,7 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
     }
 
     function click(event: MouseEvent) {
+      if (approvedAnchor && event.target === approvedAnchor) return;
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target.toLowerCase() !== "_self")) return;
@@ -63,7 +65,12 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
           approvedUnload = true;
           window.clearTimeout(reset);
           reset = window.setTimeout(() => { approvedUnload = false; }, 1000);
-          window.location.assign(href);
+          // The link itself is followed, inside the app: the chosen patient is handed on in memory, and a full page load would forget it.
+          if (anchor.isConnected && anchor.href === href) {
+            approvedAnchor = anchor;
+            anchor.dataset.leaveApproved = "1";
+            try { anchor.click(); } finally { approvedAnchor = null; delete anchor.dataset.leaveApproved; }
+          } else window.location.assign(href);
         });
       }
     }

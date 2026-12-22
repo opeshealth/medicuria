@@ -3,3 +3,4 @@
 PrivacyEvidenceIssuancePgTest
 PrivacyPgIntegrationTest
 ConsentFollowupsPgTest
+CareConsentsPgTest

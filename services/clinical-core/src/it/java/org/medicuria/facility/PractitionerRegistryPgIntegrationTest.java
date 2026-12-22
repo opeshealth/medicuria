@@ -165,7 +165,7 @@ final class PractitionerRegistryPgIntegrationTest {
  }
  /** The hospital director's narrow right: this one setting on and off, never a privilege for a person, and never for one's own gain. */
  @Test void theNarrowRightChangesOnlyTheWorkByJobSetting()throws Exception{
-  ready();
+  ready();start();try{
   UUID person=UUID.randomUUID();var director=who(person,"authority:work_by_job");var registry=new PractitionerRegistryJdbc(scoped(director));
   var before=registry.workByJob(director);assertEquals(false,before.get("workByJobAllowed"));assertEquals(true,before.get("mayChange"));assertEquals(true,before.get("mayTurnOn"));
   assertEquals(true,registry.changeWorkByJob(director,UUID.randomUUID(),0,true,"HOSPITAL_POLICY").get("workByJobAllowed"));
@@ -181,6 +181,7 @@ final class PractitionerRegistryPgIntegrationTest {
   assertEquals(false,new PractitionerRegistryJdbc(scoped(gains)).workByJob(gains).get("mayTurnOn"));
   assertEquals("self_grant_refused",assertThrows(PractitionerRegistryJdbc.Refused.class,()->new PractitionerRegistryJdbc(scoped(gains)).changeWorkByJob(gains,UUID.randomUUID(),2,true,"HOSPITAL_POLICY")).code());
   var reader=who(clerk,"authority:read");assertEquals(false,new PractitionerRegistryJdbc(scoped(reader)).workByJob(reader).get("mayChange"));
+  }finally{server.stop(0);}
  }
  @Test void theAttestationNamesOnlyTheCallersCurrentPrivilegesForOneMinute()throws Exception{
   ready();start();try{

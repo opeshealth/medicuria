@@ -15,7 +15,7 @@ import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from 
 import {showTime} from "../../../lib/facility-profile";
 import {pageOf} from "../../../lib/list-output";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,savedWord,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {pageHref} from "./nav";
@@ -54,7 +54,7 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row,
   wire:{run:async(r,v)=>{
    /* The drawing refuses a correction that changes nothing: the history can never be edited, so an empty correction line would stay for ever. */
-   if(!s.f.some(f=>String(v[f.k]??"").trim()!==String(r.v[f.k]??"").trim()))return {ok:false,code:"nothing_changed"};
+   if(!s.f.some(f=>savedWord(f,String(v[f.k]??"").trim(),lang)!==String(r.v[f.k]??"").trim()))return {ok:false,code:"nothing_changed"};
    const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const attach=(row:Row,maxBytes?:number)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
   wire:{noReason:true,run:async(r,v)=>{const f=v.file;if(!(f instanceof File))return {ok:false,code:"file"};const x=await attachFile(page,r.key,f,maxBytes);if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
@@ -133,7 +133,7 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
   {s.note&&<div className="crit" role="alert"><Ico name="alert-triangle"/><div><b>{t.rule}</b><span>{bi(s.note,lang)}</span></div></div>}
   {phase==="none"&&<NotConnected lang={lang} text={t.notConnectedList} why={why}/>}
   {ready&&data.reads[page]?.stepsUnread&&<p className="fnote" role="status">{data.reads[page].stepsUnread==="forbidden"
-   ?lang==="fr"?"Les étapes enregistrées à la main sur ces dossiers ne sont pas montrées à votre poste ; un état peut avoir changé depuis.":"Steps recorded by hand on these records are not shown to your job; a state may have changed since."
+   ?lang==="fr"?"Cette liste montre ce que le service a enregistré. Les suites notées à la main sur un dossier sont lues par l’administrateur informatique : demandez-lui si un dossier a été clos ainsi.":"This list shows what the service recorded. Follow-ups noted by hand on a record are read by the IT administrator: ask them whether a record was closed that way."
    :lang==="fr"?"Les étapes enregistrées sur ces dossiers n’ont pas pu être lues ; un état peut avoir changé depuis.":"The steps recorded on these records could not be read; a state may have changed since."}</p>}
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
@@ -176,7 +176,7 @@ function RecordView({s,page,role,user,row,data,forms,preview,onBack,under}:{unde
  const [trail,setTrail]=useState<Trail|null>(null);
  useEffect(()=>{let live=true;void readTrail(page,row.key).then(r=>{if(live)setTrail(r.ok?r.trail:null);});return ()=>{live=false;};},[page,row.key,forms.trailVersion]);
  const label=(k:string)=>{const f=s.f.find(x=>x.k===k);return f?fieldLabel(f,lang):k;};
- const added=trail?trailLines(trail,lang,data.ctx.who,x=>showTime(x),label):[];
+ const added=trail?trailLines(trail,lang,data.ctx.who,x=>showTime(x),label,(k,v)=>savedWord(s.f.find(f=>f.k===k),v,lang)):[];
  const log=[...added,...row.log];
  const files=trail?.files??[];
  const details:[string,ReactNode][]=[...s.f.map(f=>[fieldLabel(f,lang),row.v[f.k]||""] as [string,ReactNode]),...(row.extra??[])];

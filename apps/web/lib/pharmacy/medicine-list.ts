@@ -4,6 +4,7 @@
  * the file. Quantities of different units are never added together, and stock that names no listed medicine keeps a line of its own.
  */
 import {batchCodes,medicineKey} from "./medicine-codes.mjs";
+import {controlOf,type Control} from "./medicine-control.mjs";
 
 type Row=Record<string,unknown>;
 export type Amount={text:string;amount:string;currency:string};
@@ -11,7 +12,7 @@ export type Entry={id:string;code:string;name:string;form:string};
 export type MedicineState="OK"|"Low"|"Expiring"|"Expired"|"Out of stock";
 export type MedicineRow=Entry&{/** What opens the medicine's page: its code, or its entry id when two medicines share the code. */ref:string;generic:string;strength:string;medicineClass:string;
  /** Per unit, in the order first met. */units:string[];available:Record<string,number>;total:Record<string,number>;expired:Record<string,number>;
- nearest:string;reorder:string;low:boolean;expiring:boolean;state:MedicineState;price:Amount|null;listed:boolean};
+ nearest:string;reorder:string;low:boolean;expiring:boolean;state:MedicineState;price:Amount|null;listed:boolean;/** Boxes on the shelf, and every one of them expired. */expiredOnly:boolean;/** The hospital's classification; null while the rules are not read, and for stock of no listed medicine. */control:Control|null};
 
 const s=(v:unknown)=>v===null||v===undefined?"":String(v);
 const up=(v:unknown)=>s(v).toUpperCase();
@@ -22,8 +23,8 @@ const any=(q:Record<string,number>)=>Object.values(q).some(x=>x>0);
 export const genericOf=(name:string)=>name.replace(/ \d.*$/,"");
 const strengthIn=(name:string)=>/ (\d.*)$/.exec(name)?.[1]??"";
 
-export function medicineRows({entries,batches,references,prices,today,expiresSoon,nameOf}:{entries:Entry[];batches:Row[];/** The approved reference of a medicine: strength, class, reorder level. */references:Row[];
- prices:Map<string,Amount>|null;/** YYYY-MM-DD at the hospital. */today:string;/** The pharmacy's rule for a day that is near. */expiresSoon:(day:string)=>boolean;/** The words for a batch whose medicine is not on the list. */nameOf:(code:string)=>string}):MedicineRow[]{
+export function medicineRows({entries,batches,references,prices,today,expiresSoon,nameOf,rules=null}:{entries:Entry[];batches:Row[];/** The approved reference of a medicine: strength, class, reorder level. */references:Row[];
+ prices:Map<string,Amount>|null;/** YYYY-MM-DD at the hospital. */today:string;/** The pharmacy's rule for a day that is near. */expiresSoon:(day:string)=>boolean;/** The words for a batch whose medicine is not on the list. */nameOf:(code:string)=>string;/** The PRODUCT_CONTROL rules; null when they are not read. */rules?:Row[]|null}):MedicineRow[]{
  const times=new Map<string,number>();for(const e of entries)if(e.code)times.set(up(e.code),(times.get(up(e.code))??0)+1);
  // A code two medicines share names neither of them for certain: only the entry id does.
  const own=(e:Entry)=>[up(e.id),...(e.code&&times.get(up(e.code))===1?[up(e.code)]:[])];
@@ -33,11 +34,12 @@ export function medicineRows({entries,batches,references,prices,today,expiresSoo
  for(const b of batches){const k=batchCodes(b).map((c:string)=>owner.get(c)).find(Boolean);if(k)put(held,k,b);else put(loose,medicineKey(b),b);}
  const refs=new Map<string,Row>();for(const r of references){const k=owner.get(up(r.productCode));if(k)refs.set(k,r);}
  const line=(e:Entry,mine:Row[],ref:Row|undefined,listed:boolean):MedicineRow=>{
-  const available:Record<string,number>={},total:Record<string,number>={},expired:Record<string,number>={},units:string[]=[];let nearest="",level=s(ref?.reorderLevel);
+  const available:Record<string,number>={},total:Record<string,number>={},expired:Record<string,number>={},units:string[]=[];let good=false,nearest="",level=s(ref?.reorderLevel);
   for(const b of mine){
    const u=s(b.unit),day=s(b.expiryDate).slice(0,10),past=day!==""&&day<=today,hand=n(b.onHand);
    if(!units.includes(u)){units.push(u);available[u]=total[u]=expired[u]=0;}
    total[u]=round(total[u]+hand);
+   if(!past&&hand>0)good=true;
    if(past)expired[u]=round(expired[u]+hand);
    // Usable as the pharmacy service counts it: an active batch, not expired, without what is reserved.
    else if(up(b.status)==="ACTIVE")available[u]=round(available[u]+hand-n(b.reserved));
@@ -48,7 +50,7 @@ export function medicineRows({entries,batches,references,prices,today,expiresSoo
   const low=level!==""&&(units.length?units.some(u=>available[u]<=n(level)):true),expiring=nearest!==""&&expiresSoon(nearest);
   const state:MedicineState=!any(available)?(any(expired)?"Expired":"Out of stock"):low?"Low":expiring?"Expiring":"OK";
   const code=up(e.code),price=prices?.get(up(e.id))??(listed&&times.get(code)===1?prices?.get(code):undefined)??null;
-  return {...e,ref:e.code&&times.get(code)===1?e.code:e.id,generic:genericOf(e.name),strength:s(ref?.strength)||strengthIn(e.name),medicineClass:s(ref?.medicineClass),units,available,total,expired,nearest,reorder:level,low,expiring,state,price,listed};
+  return {...e,ref:e.code&&times.get(code)===1?e.code:e.id,generic:genericOf(e.name),strength:s(ref?.strength)||strengthIn(e.name),medicineClass:s(ref?.medicineClass),units,available,total,expired,nearest,reorder:level,low,expiring,state,price,listed,expiredOnly:any(expired)&&!good,control:listed&&rules?controlOf(rules,e,(times.get(code)??0)>1):null};
  };
  const rows=entries.map(e=>line(e,held.get(up(e.id))??[],refs.get(up(e.id)),true));
  for(const mine of loose.values()){const code=s(mine[0].productCode);rows.push(line({id:code,code,name:nameOf(code),form:""},mine,undefined,false));}
@@ -61,9 +63,9 @@ export function quantityText(q:Record<string,number>,withUnit=true):string{
  return some.length?some.map(([u,x])=>x+(withUnit&&u?" "+u:"")).join(" + "):"0";
 }
 
-export const MEDICINE_PICKS=["all","found","stock","expiry","reorder"] as const;
+export const MEDICINE_PICKS=["all","found","stock","expiry","expiredOnly","reorder","controlled","unclassified"] as const;
 export type MedicinePick=(typeof MEDICINE_PICKS)[number];
-export const inPick=(r:MedicineRow,pick:Exclude<MedicinePick,"found">)=>pick==="all"||(pick==="stock"?any(r.available):pick==="expiry"?any(r.expired)||r.expiring:r.low);
+export const inPick=(r:MedicineRow,pick:Exclude<MedicinePick,"found">)=>pick==="all"||(pick==="stock"?any(r.available):pick==="expiry"?any(r.expired)||r.expiring:pick==="expiredOnly"?r.expiredOnly:pick==="controlled"?r.control?.state==="controlled":pick==="unclassified"?r.control?.state==="none":r.low);
 
 const plain=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 /** The words a medicine is found by; accents do not matter. */

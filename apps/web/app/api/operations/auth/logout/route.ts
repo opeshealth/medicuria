@@ -3,6 +3,7 @@ import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig,opsCookieOptions}
  from "../../../../../lib/operations-auth";
 import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
 import {reportSignOut} from "../../../../../lib/session-renewal.mjs";
+import {clearReturnPage} from "../../../../../lib/app-shell/return-page.mjs";
 import {clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 
 export async function POST(request:NextRequest){
@@ -16,7 +17,7 @@ export async function POST(request:NextRequest){
   const response=NextResponse.json({signedOut:true},{status:200});
   for(const name of [OPS_COOKIE.token,OPS_COOKIE.csrf,OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.reviewer])
    response.cookies.set(name,"",opsCookieOptions({maxAge:0,httpOnly:name!==OPS_COOKIE.csrf}));
-  clearScreenLock(response);
+  clearScreenLock(response);clearReturnPage(response,opsCookieOptions({maxAge:0}));
   return response;
  }catch{return NextResponse.json({error:"operations_identity_unavailable"},{status:503});}
 }

@@ -198,7 +198,7 @@ class SignInHttpPgTest {
     // The browser is sent back to the return address after a form post: Chrome needs its origin in form-action (and only its origin).
     assertTrue(en.headers().get("content-security-policy").contains("; form-action 'self' https://app.example.org; "), en.headers().get("content-security-policy"));
     Page fr = get("/start?state=" + STATE + "&lang=fr", null);
-    assertTrue(fr.body().contains("Identifiant d’agent") && fr.body().contains("Mot de passe") && fr.body().contains("lang=\"fr\""));
+    assertTrue(fr.body().contains("Matricule") && fr.body().contains("Mot de passe") && fr.body().contains("lang=\"fr\""));
   }
 
   @Test void startRefusesAMissingOrOddState() throws Exception {

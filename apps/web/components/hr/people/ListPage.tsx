@@ -65,7 +65,7 @@ function Inner({listKey}:{listKey:string}){
    ?<Btn kind="p" label={t("Open the import screen","Ouvrir l’écran d’import")} icon={Upload} href={screenPath("M24-S04")}/>
    :<Btn kind="p" label={pick(c.createLabel??["New","Nouveau"],lang)} icon={Plus} onClick={open}/>):undefined}/>
   {!connected&&<NotConnected c={c} what={t("No rows can be shown and nothing can be saved from this list.","Aucune ligne ne peut être montrée et rien ne peut être enregistré depuis cette liste.")}/>}
-  {data.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{data.failure?.kind==="forbidden"?t("Your job cannot read this list.","Votre poste ne peut pas lire cette liste."):data.failure?.kind==="unauthorized"?t("Sign in again to read this list.","Reconnectez-vous pour lire cette liste."):t("The HR service did not answer.","Le service RH n’a pas répondu.")}</b> <button type="button" className="lnk" onClick={data.reload}>{t("Try again","Réessayer")}</button></div>}
+  {data.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{data.failure?.kind==="forbidden"?t("Your job cannot read this list.","Votre poste ne peut pas lire cette liste."):data.failure?.kind==="unauthorized"?t("Sign in again to read this list.","Reconnectez-vous pour lire cette liste."):`${pick(c.title,lang)}: ${t("the HR service did not answer.","le service RH n’a pas répondu.")}`}</b> <button type="button" className="lnk" onClick={data.reload}>{t("Try again","Réessayer")}</button></div>}
   {/* Decided by the director or by HR, not proposed in this list: the rule for working before a registration is recorded. */}
   {listKey==="hr-rules"&&<WorkByJobSetting lang={lang==="fr"?"fr":"en"}/>}
   <div className="listtools">

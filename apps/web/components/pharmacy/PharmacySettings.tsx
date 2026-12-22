@@ -3,7 +3,8 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import styles from "./pharmacy.module.css";
 import {CODE,PHARMACY_SETTING_KINDS,pharmacySettingBody,type PharmacySettingKind} from "../../lib/pharmacy/settings";
-import {Archive,Check,Send,X} from "lucide-react";
+import {Archive,ArrowRight,Check,Send,X} from "lucide-react";
+import Link from "next/link";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {UnreadList} from "../app-shell/ListRead";
 import {Badge,StateMessage} from "../dashboards/kit";
@@ -67,6 +68,7 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
  const yesNo=(k:string,label:string)=><Field lang={lang} label={label}><select id={"m13set-"+k} value={f[k]??"false"} onChange={set(k)}><option value="false">{lang==="fr"?"Non":"No"}</option><option value="true">{lang==="fr"?"Oui":"Yes"}</option></select></Field>;
  return <section className={styles.panel+" "+drawn.sec} aria-labelledby="m13-settings">
   <h2 id="m13-settings">{t.title}</h2><p className={styles.intro}>{t.intro}</p>
+  <p><Link className="button-secondary" href="/workforce/clinical/first-day-setup"><ArrowRight aria-hidden="true"/>{lang==="fr"?"Mise en service clinique":"First-day clinical set-up"}</Link></p>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.kinds[kind]} columns={2}>

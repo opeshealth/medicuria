@@ -1306,6 +1306,103 @@
     }
    }
   },
+  "/api/v1/clinical/safety-config": {
+   "get": {
+    "summary": "Every version of the governed safety configuration and its state (facility:view)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "kind",
+             "version",
+             "status",
+             "evidenceRef",
+             "proposedBy",
+             "proposedByMe",
+             "approvedBy"
+            ],
+            "properties": {
+             "kind": {
+              "type": "string"
+             },
+             "version": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "status": {
+              "type": "string",
+              "enum": [
+               "DRAFT",
+               "ACTIVE",
+               "RETIRED"
+              ]
+             },
+             "payload": {
+              "type": "object",
+              "description": "Only for a holder of the propose or approve permission, and never for a retired version."
+             },
+             "evidenceRef": {
+              "type": "string"
+             },
+             "proposedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "proposedByMe": {
+              "type": "boolean"
+             },
+             "approvedBy": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "operationId": "listSafetyConfigVersions"
+   }
+  },
   "/api/v1/clinical/safety-config/{kind}": {
    "post": {
     "summary": "Maker proposes a DRAFT (safety:config:propose)",

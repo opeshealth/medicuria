@@ -115,12 +115,14 @@ public class PrivacyStore {
    directive.get("purpose"),directive.get("recipient"),directive.get("operation"),actor.id());
   if(matches.size()!=1)throw new Problem("authority_evidence_required");
  }
- private boolean active(Actor actor,Map<String,Object> d){
+ boolean active(Actor actor,Map<String,Object> d){
   if(!"ACTIVE".equals(d.get("status")))return false;
   java.time.Instant now=clock.instant();
   java.time.Instant start=((java.sql.Timestamp)d.get("effective_at")).toInstant();
   java.time.Instant until=((java.sql.Timestamp)d.get("expires_at")).toInstant();
   if(!allowed("ACTIVE",start,until,now,true))return false;
+  // Consent for care recorded at the desk has no separate attestation: the row itself says who took it, from whom and when (V009).
+  if("AT_DESK".equals(d.get("approval_mode")))return true;
   UUID proof=(UUID)d.get("proof_id");
   if(proof==null)return false;
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,32))",
@@ -149,7 +151,8 @@ public class PrivacyStore {
    event(actor,key,"directive",id,"CREATE",1);
    // Consent is now being recorded for this patient: close any open "consent pending" follow-up
    // (raised at Reception when consent was "Not possible now") in this same transaction.
-   ConsentFollowups.closeOnConsentRecorded(this,actor,key,request.subjectRef(),id);
+   // A follow-up that allows care for a time stays open: a draft, or consent for another purpose, must not end that care.
+   ConsentFollowups.closeOnConsentRecorded(this,actor,key,request.subjectRef(),id,false);
    return new Reply(201,result("directives",actor,id));
   });
  }
@@ -186,6 +189,8 @@ public class PrivacyStore {
     actor.id(),id,actor.cell(),actor.facility());
    event(actor,key,"directive",id,"ACTIVATE",v.expectedVersion()+1);
    supersede(actor,key,id,d);
+   if(CareConsents.isCare((String)d.get("purpose"),(String)d.get("recipient"),(String)d.get("operation")))
+    ConsentFollowups.closeOnConsentRecorded(this,actor,key,(UUID)d.get("subject_ref"),id,true);
    return new Reply(200,result("directives",actor,id));
   });
  }
@@ -209,6 +214,11 @@ public class PrivacyStore {
   actor.require("m32:policy_evaluate");
   code(purpose);code(recipient);code(operation);
   return scoped(actor,()->{
+   if(CareConsents.isCare(purpose,recipient,operation)){
+    // Care has more answers than yes: "blocked" tells the caller that the patient said no, so no other basis may be tried.
+    var care=CareConsents.state(this,actor,subject);
+    return Map.of("allowed",care.get("allowed"),"blocked","REFUSED".equals(care.get("state")),"evaluatedAt",clock.instant().toString());
+   }
    var items=jdbc.queryForList("SELECT * FROM medicuria_privacy.directives "+
     "WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose=? AND recipient=? AND operation=? "+
     "AND status='ACTIVE' ORDER BY created_at DESC,id LIMIT 100",
@@ -250,6 +260,20 @@ public class PrivacyStore {
    jdbc.update("UPDATE medicuria_privacy.directives SET status='SUPERSEDED',version=version+1,superseded_by=?,updated_at=clock_timestamp() "+
     "WHERE id=? AND cell_id=? AND facility_id=?",replacement,id,actor.cell(),actor.facility());
    event(actor,key,"directive",id,"SUPERSEDE",next);
+  }
+ }
+ void supersedeCare(Actor actor,UUID key,UUID replacement,UUID subject){
+  supersede(actor,key,replacement,Map.of("subject_ref",subject,"purpose",CareConsents.PURPOSE,"recipient",CareConsents.RECIPIENT,"operation",CareConsents.OPERATION));
+ }
+ /** The patient takes the consent for care back: every one in force is revoked in the caller's transaction. */
+ void endCareConsents(Actor actor,UUID key,UUID subject){
+  for(var d:jdbc.queryForList("SELECT id,version FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose=? "+
+    "AND recipient=? AND operation=? AND status='ACTIVE' ORDER BY id FOR UPDATE",actor.cell(),actor.facility(),subject,CareConsents.PURPOSE,CareConsents.RECIPIENT,CareConsents.OPERATION)){
+   UUID id=(UUID)d.get("id");
+   jdbc.update("UPDATE medicuria_privacy.directives SET status='REVOKED',version=version+1,revoked_by=?,revoked_at=clock_timestamp(),updated_at=clock_timestamp() "+
+    "WHERE id=? AND cell_id=? AND facility_id=?",actor.id(),id,actor.cell(),actor.facility());
+   event(actor,key,"directive",id,"REVOKE",((Number)d.get("version")).longValue()+1);
+   reevaluateDisclosures(actor,key,id,"CONSENT_REVOKED");
   }
  }
  /** An authorization must not outlive its consent: every AUTHORIZED disclosure under an ended directive moves to REVIEW_REQUIRED in the same transaction. */

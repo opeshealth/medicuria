@@ -327,6 +327,10 @@ public final class SyntheticTestCompositionRoot {
    for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.triage.QueueCallRelay.PREFIX+k);if(v!=null&&!v.isBlank())calls.put(org.medicuria.triage.QueueCallRelay.PREFIX+k,v);}
    String callChannels=env.apply(org.medicuria.triage.QueueCallRelay.CHANNELS);if(callChannels!=null)calls.put(org.medicuria.triage.QueueCallRelay.CHANNELS,callChannels);
    if(cell!=null&&tenant!=null){var queueCallMessages=org.medicuria.triage.QueueCallRelay.configured(calls,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(queueCallMessages!=null)queueCallMessages.start(java.time.Duration.ofSeconds(5));}
+   // Emergency arrivals open their consent follow-up at M32, as in production; off unless MEDICURIA_M32_FOLLOWUPS_* is set.
+   Map<String,String> followups=new HashMap<>();
+   for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.triage.EmergencyConsentRelay.PREFIX+k);if(v!=null&&!v.isBlank())followups.put(org.medicuria.triage.EmergencyConsentRelay.PREFIX+k,v);}
+   if(cell!=null&&tenant!=null){var emergencyConsents=org.medicuria.triage.EmergencyConsentRelay.configured(followups,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(emergencyConsents!=null)emergencyConsents.start(java.time.Duration.ofSeconds(5));}
    // Same programmes relay as production, off unless MEDICURIA_M11_PROGRAMMES_* is set.
    Map<String,String> programmes=new HashMap<>();
    String flag=env.apply(org.medicuria.laboratory.LabProgrammeRelay.PREFIX+"SYNTHETIC");if(flag!=null&&!flag.isBlank())programmes.put(org.medicuria.laboratory.LabProgrammeRelay.PREFIX+"SYNTHETIC",flag);

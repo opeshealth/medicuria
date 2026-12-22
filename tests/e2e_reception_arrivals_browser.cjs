@@ -123,6 +123,7 @@ async function findArrival(page, s) {
 const arrivalState = id => sql(CLIN, `SELECT state FROM consultation_arrivals WHERE arrival_id='${id}'`);
 
 const uniq = Date.now().toString(36);
+let documentsMade = 0; // Each registered person has an own document number: a number already on a record is refused (409).
 
 /* ---------------- My work ---------------- */
 async function myWork(page, lang) {
@@ -253,7 +254,7 @@ async function register(page, lang, s) {
   if (!ids.includes("NONE")) throw new Error("no choice for a person without papers");
   const real = ids.filter(x => x !== "NONE");
   await idType.selectOption(real[0] || "NONE");
-  if (real.length) { await reg.locator("#rx-reg-idn").fill(`SYN${uniq}`.toUpperCase()); await reg.locator("#rx-reg-iss").fill("SYNTHETIC"); }
+  if (real.length) { await reg.locator("#rx-reg-idn").fill(`SYN${uniq}${++documentsMade}`.toUpperCase()); await reg.locator("#rx-reg-iss").fill("SYNTHETIC"); }
   await reg.locator("[data-reception-consent]").selectOption("notpossible");
   const watch = () => [awaitResponse(page, r => isPost(r, /\/api\/registry\/proxy\/register$/)), awaitResponse(page, r => isPost(r, /consent-followups$/))];
   let [saved, follow] = watch();

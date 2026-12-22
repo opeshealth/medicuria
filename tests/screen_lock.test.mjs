@@ -152,6 +152,7 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
   if(name.endsWith("verified-oidc-session.mjs"))return {fetchIssuerJwks:async()=>({})};
   if(name.endsWith("verified-claims.mjs"))return {verifiedClaims:token=>token==="good"?{}:null};
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER};
+  if(name.endsWith("return-page.mjs"))return {LAST_PERSON_COOKIE:"person",RETURN_PAGE_COOKIE:"return",RETURN_PAGE_SECONDS:3600,returnAddress:()=>null};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
  const ask=(address,cookies)=>mod.exports.proxy({method:"GET",url:"https://h.test"+address,headers:new Headers(),nextUrl:new URL("https://h.test"+address),cookies:{get:n=>n in cookies?{value:cookies[n]}:undefined}});

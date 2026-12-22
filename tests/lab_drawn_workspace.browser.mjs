@@ -96,11 +96,11 @@ try{
 
  // Validation by a second person: my own entries wait, another person's can be verified.
  await view("results","Results");
- const verifyRows=page.getByRole("button",{name:"Verify results",exact:true});await verifyRows.nth(1).waitFor();
+ const verifyRows=page.getByRole("button",{name:"Validate",exact:true});await verifyRows.nth(1).waitFor();
  await verifyRows.nth(0).click();await dialog().getByText("another qualified person must validate them",{exact:false}).waitFor();
  assert.equal(await dialog().getByRole("button",{name:"Verify",exact:true}).count(),0);await close();
  await verifyRows.nth(1).click();await dialog().getByRole("button",{name:"Verify",exact:true}).click();
- await page.getByRole("status").filter({hasText:"Result verified"}).waitFor();
+ await page.getByRole("status").getByText("Result verified",{exact:false}).first().waitFor();
  assert.equal(posts(`/api/lab/proxy/results/${RD}/verifications`)[0].body.decision,"VERIFIED");assert.equal(posts(`/api/lab/proxy/results/${RC}/verifications`).length,0);pass();
  if(await dialog().count())await close();
 
@@ -114,7 +114,7 @@ try{
  assert.equal(posts("/api/lab/proxy/critical/").length,0);pass();
  await dialog().locator(`#lk-who option[value="${DOCTOR}"]`).waitFor({state:"attached"});await dialog().locator("#lk-who").selectOption(DOCTOR);
  await dialog().getByRole("button",{name:"Record attempt",exact:true}).click();
- await page.getByRole("status").filter({hasText:"Contact attempt recorded"}).waitFor();
+ await page.getByRole("status").getByText("Contact attempt recorded",{exact:false}).first().waitFor();
  const attempt=posts(`/api/lab/proxy/critical/${N1}/attempts`);assert.equal(attempt.length,1);
  const {commandId,...said}=attempt[0].body;assert.ok(commandId);assert.deepEqual(said,{methodCode:"PHONE",outcomeCode:"REACHED",reachedStaffId:DOCTOR});
  await dialog().getByLabel("The clinician read the result back correctly").check();
@@ -126,7 +126,7 @@ try{
  await dialog().getByRole("button",{name:"Correct report",exact:true}).click();
  await dialog().locator("#la-new").fill("5.5");await dialog().locator("#la-why").selectOption("Wrong value typed");
  await dialog().getByRole("button",{name:"Send for validation",exact:true}).click();
- await page.getByRole("status").filter({hasText:"Correction waits for validation"}).waitFor();
+ await page.getByRole("status").getByText("Correction waits for validation",{exact:false}).first().waitFor();
  const amend=posts(`/api/lab/proxy/results/${RE}/amendments`);assert.equal(amend.length,1);assert.equal(amend[0].body.value,"5.5");assert.match(amend[0].body.reasonCode,/^WRONG_VALUE/);
  assert.equal(fixture.calls.some(c=>c.method!=="GET"&&c.method!=="POST"),false,"a verified result is never edited in place");pass();
  await close();

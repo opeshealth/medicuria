@@ -3,6 +3,7 @@ import {CalendarClock} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {Badge,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
 import type {Column} from "../dashboards/kit";
+import {leaveFigure} from "../../lib/hr/hire-date";
 import {call} from "../../lib/hr/client";
 import type {Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
@@ -11,7 +12,7 @@ import {day,Facts,LoadFailure} from "./profile-ui";
 import type {Lang} from "./profile-ui";
 
 type Request={id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null};
-type Own={linked:boolean;balances?:{leaveType:string;paid:boolean;balance:string}[];requests?:Request[]};
+type Own={linked:boolean;balances?:{leaveType:string;paid:boolean;balance:string|null}[];requests?:Request[]};
 
 const copy={
  en:{title:"Leave record",note:"Your own requests only. Another authorised person decides them; nobody decides their own leave.",balances:"Days remaining",
@@ -48,7 +49,7 @@ export function MyLeaveRecord({lang}:{lang:Lang}){
   {state&&!state.ok&&<LoadFailure failure={state} lang={lang} onRetry={reload}/>}
   {data&&!data.linked&&<StateMessage kind="unavailable" message={t.unlinked}/>}
   {data?.linked&&<>
-   {(data.balances??[]).length>0&&<><h3>{t.balances}</h3><Facts rows={data.balances!.map(b=>[b.leaveType,b.paid?b.balance:t.unpaid] as [string,string])}/></>}
+   {(data.balances??[]).length>0&&<><h3>{t.balances}</h3><Facts rows={data.balances!.map(b=>[b.leaveType,b.paid?leaveFigure(b.balance,lang==="fr"):t.unpaid] as [string,string])}/></>}
    {(data.requests??[]).length===0?<StateMessage kind="empty" message={t.none}/>
     :<WorklistTable caption={t.caption} columns={columns} rows={data.requests!} rowKey={r=>r.id}/>}
   </>}

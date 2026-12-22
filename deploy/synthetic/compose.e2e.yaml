@@ -83,6 +83,13 @@ services:
       MEDICURIA_M06_ALERTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M06_ALERTS_CLIENT_ID: medicuria-synthetic-m06-alerts
       MEDICURIA_M06_ALERTS_CLIENT_SECRET_FILE: /run/medicuria/m06_alerts_client_secret
+      # Emergency intake opens the consent follow-up at M32 (init/care-consent-link.sh makes the client; the actor id arrives in service.env).
+      MEDICURIA_M32_FOLLOWUPS_ORIGIN: https://privacy-api-synthetic.test:8443
+      MEDICURIA_M32_FOLLOWUPS_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_M32_FOLLOWUPS_AUDIENCE: medicuria-synthetic-privacy
+      MEDICURIA_M32_FOLLOWUPS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_M32_FOLLOWUPS_CLIENT_ID: medicuria-synthetic-emergency-consent
+      MEDICURIA_M32_FOLLOWUPS_CLIENT_SECRET_FILE: /run/medicuria/m32_followups_client_secret
       # M08 reads the active, reviewed M30 formulary and rule package as a service principal (the issuer client is made by init/clinical-peers.sh; the actor id
       # arrives in service.env). The governed M08 settings and the M30 package of this key come from e2e/seed-demo-clinical-config.mjs.
       MEDICURIA_M08_CONTENT_ORIGIN: https://content-api-synthetic.test:8443

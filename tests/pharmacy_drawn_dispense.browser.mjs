@@ -72,7 +72,7 @@ try{
  await rowOf(OA).getByRole("button",{name:"Dispense",exact:true}).click();
  await dialog().getByText("Allergic to SYNTHETIC ALLERGEN",{exact:false}).waitFor();
  await dialog().getByText("SYNTHETIC OTHER MEDICINE",{exact:false}).waitFor();
- assert.match(await dialog().getAttribute("aria-label"),/^Give medicine · SYNTHETIC PATIENT A/);
+ assert.match(await dialog().evaluate(el=>document.getElementById(el.getAttribute("aria-labelledby"))?.textContent??""),/^Give medicine · SYNTHETIC PATIENT A/);
  const reserve=dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true});
  await reserve.click();
  assert.match(await alertText(),/Review the interaction first/);assert.equal(posts("/api/pharmacy/proxy/").length,0,"no command before the interaction review");pass();

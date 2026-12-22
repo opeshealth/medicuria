@@ -154,7 +154,13 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  "pay-periods":env=>async(v,key)=>{
   const l=await call<any>("GET","periods",{query:{size:1}});if(!l.ok)return l;
   const last=(l.data?.items??(Array.isArray(l.data)?l.data:[]))[0];
-  if(!last)return local(env.t("The first pay month is set up at installation.","Le premier mois de paie est créé à l’installation."));
+  if(!last){
+   // The first month of a hospital: the codes of its approved pay rates.
+   const rates=await call<{status:string;effectiveFrom:string;employerCode:string;countryCode:string;currency:string}[]>("GET","rule-sets");if(!rates.ok)return rates;
+   const r=rates.data.filter(x=>x.status==="APPROVED").sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
+   if(!r)return local(env.t("Approve the pay rates first: Payroll, Statutory deductions.","Faites d’abord approuver les taux : Paie, Retenues légales."));
+   return call("POST","periods",{key,body:{employerCode:r.employerCode,countryCode:r.countryCode,currency:String(r.currency).trim(),periodStart:v.from,periodEnd:v.to}});
+  }
   return call("POST","periods",{key,body:{employerCode:last.employerCode,countryCode:last.countryCode,currency:last.currency,periodStart:v.from,periodEnd:v.to}});
  },
  // Cover (2026-12-19): offered against the latest published roster version of the absent person's department that covers the date.
