@@ -58,6 +58,9 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
  /** Lists the signature as work by job in the transaction that writes it; the V1214 trigger refuses the row when the setting or the register does not allow it. */
  private static boolean signByJob(Connection writing,TrustedAccessContext a,UUID practitioner,String code,Instant at) throws SQLException {
   if(!signsByJob(a,practitioner))return false;
+  // The case transaction binds tenant, facility, patient and encounter but no person (LongitudinalJdbcScope). The database lets only the signed-in
+  // person work by job, so it is told who that is, from the verified identity and for this transaction only.
+  try(PreparedStatement s=writing.prepareStatement("SELECT set_config('app.actor_id',?,true)")){s.setQueryTimeout(5);s.setString(1,a.actorId().toString());s.execute();}
   try(PreparedStatement s=writing.prepareStatement("INSERT INTO professional_authority_job_uses (tenant_id,facility_id,practitioner_id,privilege_codes,operation,setting_version) "
     +"SELECT x.t,x.f,x.p,x.codes,'note.signature',x.v FROM (SELECT q.*,professional_authority_by_job(q.t,q.f,q.p,q.codes) v FROM (SELECT ?::uuid t,?::uuid f,?::uuid p,ARRAY[?::text] codes) q) x "
     +"WHERE x.v IS NOT NULL AND "+TRUSTED_TIME)){
