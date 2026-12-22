@@ -199,6 +199,7 @@ async function journeyM01(page) {
   await page.goto(WEB + "/workforce/patients/new-patient-registration", { waitUntil: "domcontentloaded" }); await settle(page); await setLang(page, "en");
   await page.locator("#rg-name").fill(name);
   await page.locator("#rg-dob").fill("1980-01-01");
+  await page.locator("#rg-idCode").selectOption("NONE");
   await page.locator("#rg-cleared").check();
   const post = page.waitForResponse(r => r.url().includes("/api/registry/proxy/register") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Register provisional patient" }).click();

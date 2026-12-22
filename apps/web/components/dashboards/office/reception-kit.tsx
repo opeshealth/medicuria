@@ -235,6 +235,8 @@ export type ReceptionSettings={blocks:ReceptionOption[];floors:ReceptionOption[]
  noAnswerButton:boolean;panelVisitType:boolean;reviewQuestionRow:boolean;phonePointPicker:boolean;teamExtended:boolean;consentReminders:boolean;gateScan:boolean;
  /** The red Emergency pill and row edge: shown unless the hospital hides it, because it is a patient-safety cue. */
  emergencyMark:boolean;
+ /** V1215, m01.reception.identityDocumentType: the identity document type must be chosen at registration (default). */
+ identityDocumentRequired:boolean;
  /** Ward id and task kind (category code) of Add a task; empty: the form asks. */
  defaultTaskWard:string;defaultTaskKind:string;
  /** Message role key behind Records office; empty: not offered. */
@@ -251,7 +253,7 @@ export const RECEPTION_DEFAULTS:ReceptionSettings={
  departments:[opt("Outpatients","Outpatients","Consultations externes"),opt("Maternal and child health","Maternal and child health","Santé maternelle et infantile"),opt("Surgery","Surgery","Chirurgie"),
   opt("Emergency","Emergency","Urgences"),opt("Laboratory","Laboratory","Laboratoire"),opt("Pharmacy","Pharmacy","Pharmacie")],
  registrationLanguage:"fr",stockRequestsScreen:"STOCK_REQUESTS",frenchWording:"CORRECTED",unsavedChangesWarning:false,displayLocaleFr:"fr-CM",displayLocaleEn:"en-CM",
- noAnswerButton:false,panelVisitType:false,reviewQuestionRow:false,phonePointPicker:false,teamExtended:false,consentReminders:false,gateScan:false,emergencyMark:true,
+ noAnswerButton:false,panelVisitType:false,reviewQuestionRow:false,phonePointPicker:false,teamExtended:false,consentReminders:false,gateScan:false,emergencyMark:true,identityDocumentRequired:true,
  defaultTaskWard:"",defaultTaskKind:"",recordsOfficeRole:"RECORDS_OFFICE",
  preparation:{en:"Come 15 minutes early with an identity document and your insurance card.",fr:"Venez 15 minutes avant avec une pièce d’identité et votre carte d’assurance."}};
 /** A list value as the settings service sends it: "code|en|fr" lines, or {code,en,fr} objects. Anything else: null (keep the default). */
@@ -278,7 +280,7 @@ function readReceptionSettings():Promise<ReceptionSettings>{
    unsavedChangesWarning:uw===true||uw==="ON",
    noAnswerButton:val("m01.reception.noAnswerButton")==="SHOWN",panelVisitType:val("m01.reception.panelVisitType")==="SHOWN",reviewQuestionRow:val("m01.reception.reviewQuestionRow")==="SHOWN",
    phonePointPicker:val("m01.reception.phonePointPicker")==="SHOWN",teamExtended:val("m01.reception.teamView")==="EXTENDED",consentReminders:val("m01.reception.consentRemindersOnTasks")==="SHOWN",
-   gateScan:val("m01.reception.workdayGateScan")==="ON",emergencyMark:val("m01.reception.emergencyMark")!=="HIDDEN",
+   gateScan:val("m01.reception.workdayGateScan")==="ON",emergencyMark:val("m01.reception.emergencyMark")!=="HIDDEN",identityDocumentRequired:val("m01.reception.identityDocumentType")!=="OPTIONAL",
    defaultTaskWard:words("defaultTaskWard",""),defaultTaskKind:words("defaultTaskKind",""),recordsOfficeRole:words("recordsOfficeRole",RECEPTION_DEFAULTS.recordsOfficeRole),
    preparation:{en:words("appointmentPreparationEn","")||RECEPTION_DEFAULTS.preparation.en,fr:words("appointmentPreparationFr","")||RECEPTION_DEFAULTS.preparation.fr},
    displayLocaleFr:localeOk(val("m01.facility.displayLocaleFr")??val("m01.reception.displayLocaleFr"),RECEPTION_DEFAULTS.displayLocaleFr),

@@ -168,7 +168,7 @@ async function ensureAppointment(page, lang, s) {
   s.legalName = `SYNTHETIC-E2E docs ${s.label}`;
   const cid = newUuid();
   const reg = await bffPost(page, "/api/registry/proxy/register", { commandId: cid, legalName: s.legalName, dateOfBirth: DOB, estimatedAgeYears: null,
-    birthInformation: "KNOWN", language: lang, administrativeSex: "female", duplicateReviewCleared: true }, cid);
+    birthInformation: "KNOWN", language: lang, administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" }, cid);
   if (reg.status !== 201 || !reg.json?.patientId) throw new Blocked(`registration ${reg.status}`);
   s.patient = reg.json.patientId;
   await signIn(page, "scheduler");

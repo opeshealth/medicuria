@@ -21,7 +21,8 @@ HANDLER_ROUTES = {
     ('GET', BASE + '/reception-day-plan'), ('POST', BASE + '/reception-day-plan'),  # V1156 My workday steps
 }
 ALLOW = {
-    'registerPatientProvisional': {'commandId', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'duplicateReviewCleared', 'administrativeSex'},
+    'registerPatientProvisional': {'commandId', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'duplicateReviewCleared', 'administrativeSex',
+                                   'identityDocumentType', 'identityDocumentNumber', 'identityDocumentIssuer', 'identityDocumentLater'},
     'changePatientDemographics': {'commandId', 'expectedRevision', 'correction', 'reasonCode', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'administrativeSex'},
     'verifyPatientIdentity': {'commandId', 'expectedRevision', 'evidenceRef'},
     'requestPatientMerge': {'commandId', 'sourcePatientId', 'targetPatientId', 'evidenceRef'},
@@ -35,7 +36,8 @@ ALLOW = {
     'recordProvisionalReason': {'commandId', 'reason', 'motherPatientId', 'noteRef'},
     'changeReceptionSettings': {'commandId', 'expectedVersion', 'pointBlocks', 'pointFloors', 'pointDepartments', 'defaultRegistrationLanguage', 'stockRequestsScreen', 'frenchWording', 'unsavedChangesWarning', 'displayLocaleFr', 'displayLocaleEn', 'reasonCode',
                                 'noAnswerButton', 'panelVisitType', 'emergencyMark', 'reviewQuestionRow', 'phonePointPicker', 'teamView', 'consentRemindersOnTasks', 'defaultTaskWard', 'defaultTaskKind',
-                                'recordsOfficeRole', 'appointmentPreparationFr', 'appointmentPreparationEn', 'dayPlan', 'workdayGateScan', 'installationType'},  # V1156
+                                'recordsOfficeRole', 'appointmentPreparationFr', 'appointmentPreparationEn', 'dayPlan', 'workdayGateScan', 'installationType',  # V1156
+                                'identityDocumentType'},  # V1215
     'markReceptionDayStepDone': {'commandId', 'stepTime'},
 }
 
@@ -87,6 +89,17 @@ class Parity(unittest.TestCase):
         for word in ('OTHER(', 'UNKNOWN(', 'INTERSEX'):
             self.assertNotIn(word, DRAFT.split('public enum AdministrativeSex')[1].split('public static')[0])
         self.assertIn('case SEX_REQUIRED->send(x,422,ClinicalResponse.problem(422,"administrative_sex_required")', JAVA)
+
+    def test_identity_document_type_is_compulsory_with_named_exemptions(self):
+        """Owner decision 2026-12-22. The exemptions of the contract are those of the service; emergency intake never passes through this rule."""
+        base = ROOT / 'services/clinical-core/src/main/java/org/medicuria'
+        rule = (base / 'registration/RegistrationIdentityDocument.java').read_text(encoding='utf-8')
+        op = SPEC['paths'][BASE]['post']
+        later = op['requestBody']['content']['application/json']['schema']['properties']['identityDocumentLater']['enum']
+        self.assertEqual({x for x in later if x}, set(re.findall(r'"([A-Z_]+)"', rule.split('LATER=Set.of(')[1].split(')')[0])))
+        self.assertIn('identity_document_required', op['responses']['422']['description'])
+        self.assertIn('case IDENTITY_DOCUMENT_REQUIRED->send(x,422,ClinicalResponse.problem(422,"identity_document_required")', JAVA)
+        self.assertNotIn('RegistrationIdentityDocument', (base / 'triage/EmergencyIntakeService.java').read_text(encoding='utf-8'))
 
     def test_handler_drift_is_detected(self):
         mutated = JAVA.replace('"evidenceRef");', '"evidenceRef","extra");', 1)

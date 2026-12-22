@@ -8,12 +8,14 @@ import type {LucideIcon} from "lucide-react";
 import {CornerDownRight,LoaderCircle,QrCode,RefreshCw,ShieldX,WifiOff} from "lucide-react";
 import {bff,newIntentKey} from "../../../lib/clinical-bff";
 import {markNoticesRead} from "../../../lib/app-shell/notice-read";
+import {searchWords} from "../../../lib/app-shell/search-words";
 import {uuidV4} from "../../../lib/uuid";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {facilityToday,facilityZone,showTime} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {classifyQuery,recordNumber,sexShort} from "../../../lib/registry/patient-search";
 import {activeCodes,attributeBody,EMPTY_FORM,type AttributeItem,type GovernedCode} from "../../../lib/registry/attributes";
+import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../../lib/registry/identity-document";
 import {identityCardPrintPath} from "../../../lib/print-bound/source-links";
 import {api as scheduling,serviceName} from "../../../lib/scheduling/client";
 import {RECEPTION_QUEUE_API,REMOVE_CODES,postDeskAction,type DeskAction,type DeskBody,type DeskEntry} from "../../../lib/consultation/reception-queue-client";
@@ -705,9 +707,9 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
 }
 
 /* ---------------- Register patient (the drawn three cards) ---------------- */
-/* "" is the drawn "Choose": refused at save. An ID document of "NONE" is the drawn "None shown" (nothing is recorded). */
+/* "" is the drawn "Choose": refused at save. The ID document starts empty (owner, 22 December 2026: the type must be chosen); "NONE" is "No document presented". */
 type Reg={fn:string;gn:string;al:string;bk:""|"KNOWN"|"ESTIMATED_AGE"|"UNKNOWN";dob:string;age:string;sex:""|"female"|"male";lg:""|"en"|"fr";ph:string;addr:string;kin:string;kph:string;idt:string;idn:string;iss:string;cs:string;notSame:boolean};
-const REG0:Reg={fn:"",gn:"",al:"",bk:"KNOWN",dob:"",age:"",sex:"",lg:"fr",ph:"",addr:"",kin:"",kph:"",idt:"NONE",idn:"",iss:"",cs:"",notSame:false};
+const REG0:Reg={fn:"",gn:"",al:"",bk:"KNOWN",dob:"",age:"",sex:"",lg:"fr",ph:"",addr:"",kin:"",kph:"",idt:"",idn:"",iss:"",cs:"",notSame:false};
 /**
  * What a registration said ("Patient saved: ..." and any detail that was not kept), left for the Confirm identity page it opens.
  * In memory only and tied to that arrival, so it never shows on another ticket.
@@ -743,7 +745,11 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const said=from?.declaredName?.trim()??"",nameFilled=useRef(false);
  useEffect(()=>{if(!said||nameFilled.current)return;nameFilled.current=true;const [first,...rest]=said.split(/\s+/);setV(x=>x.gn||x.fn?x:{...x,gn:first,fn:rest.join(" ")});},[said]);
  useEffect(()=>{if(!given||phoneFilled.current)return;phoneFilled.current=true;setV(x=>x.ph?x:{...x,ph:given});},[given]);
- const idCodes=activeCodes(codes??[],"IDENTIFIER"),useCodes=activeCodes(codes??[],"CONTACT");
+ // A list that cannot be read must not stop the desk: the standard types are offered and the service checks the choice.
+ const readIdCodes=activeCodes(codes??[],"IDENTIFIER"),idCodes=readIdCodes.length?readIdCodes:STANDARD_DOCUMENT_TYPES,useCodes=activeCodes(codes??[],"CONTACT");
+ // An emergency is never held up by papers: the document is completed later.
+ const docLater=from?.visitType==="EMERGENCY"||v.cs==="notpossible"?"EMERGENCY" as const:null;
+ const docForm={type:v.idt,number:v.idn,issuer:v.iss},docRequired=regSettings.identityDocumentRequired&&!docLater;
  const own=useCodes.find(c=>PHONE.test(c.code+" "+c.labelEn)&&!KIN.test(c.code+" "+c.labelEn))??useCodes.find(c=>!KIN.test(c.code+" "+c.labelEn));
  const kinCode=useCodes.find(c=>KIN.test(c.code+" "+c.labelEn));
  async function save(){
@@ -757,6 +763,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(v.bk==="ESTIMATED_AGE"&&!(/^\d{1,3}$/.test(v.age.trim())&&Number(v.age)<=130)){setError(t.badAge);return;}
   if(!v.bk){setError(t.needBk);return;}
   if(!v.cs){setError(t.consentNeeded);return;}
+  const missing=documentProblem(docForm,{required:docRequired,later:docLater,issuerRequired:!!idCodes.find(c=>c.code===v.idt)?.issuerRequired});
+  if(missing){setError(problemText(missing,lang));document.getElementById(missing==="type"?"rx-reg-idt":missing==="number"?"rx-reg-idn":"rx-reg-iss")?.focus();return;}
   setBusy(true);
   try{
    // The duplicate check reads the register before anything is created; a found record must be ruled out by the person at the desk.
@@ -768,10 +776,10 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
     if(found===null){setError(t.searchFailed);return;}
     if(found.length){const m=found[0];setMsg(fill(t.dupFound,{n:m.name||"—",m:recordNumber(m.patientId),d:dmy(m.dob)}));return;}
    }
-   const payload={legalName:full,dateOfBirth:dob,estimatedAgeYears:v.bk==="ESTIMATED_AGE"?Number(v.age):null,birthInformation:v.bk,language:v.lg,administrativeSex:v.sex,duplicateReviewCleared:true};
+   const payload={legalName:full,dateOfBirth:dob,estimatedAgeYears:v.bk==="ESTIMATED_AGE"?Number(v.age):null,birthInformation:v.bk,language:v.lg,administrativeSex:v.sex,duplicateReviewCleared:true,...documentBody(docForm,docLater)};
    const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
    const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
-   if(!r.ok){setError(t.refused+refusal(t,r));return;}
+   if(!r.ok){setError(t.refused+(documentRefusal(r.error,lang)?.text??refusal(t,r)));return;}
    const id=r.data.patientId;command.current=null;
    const extras:[string,Record<string,string>|null][]=[];
    const make=(label:string,f:Partial<typeof EMPTY_FORM>)=>extras.push([label,attributeBody({...EMPTY_FORM,...f},codes??[],"")]);
@@ -779,7 +787,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    if(v.ph.trim())make(t.phone,{kind:"CONTACT",code:own?.code??"",value:v.ph});
    if(v.kph.trim())make(t.kinPhone,{kind:"CONTACT",code:kinCode?.code??"",value:[v.kin.trim(),v.kph.trim()].filter(Boolean).join(" · ")});
    if(v.addr.trim())make(t.town,{kind:"ADDRESS",locality:v.addr});
-   if(v.idt&&v.idt!=="NONE"&&v.idn.trim())make(t.idDoc,{kind:"IDENTIFIER",code:v.idt,issuer:v.iss,value:v.idn});
+   // The identity document was kept with the registration itself.
    const missed:string[]=[];
    for(const [label,body] of extras){
     if(!body){missed.push(label+" ("+t.noContactType+")");continue;}
@@ -820,7 +828,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"kph"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
   // A switched-off field says why in visible text, linked with aria-describedby (a title alone is not announced or shown on touch).
-  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
+  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
  return <UnsavedScope lang={ctx.lang}><div data-reception-register>
   <Head icon={UserPlus} title={t.register} sub={t.registerSub}/>
   <Card data="who"><h2>{t.who}</h2><div className="cx-fields">
@@ -834,8 +842,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    {text("ph",t.phone,"tel")}{text("addr",t.town)}{text("kin",t.kin)}{text("kph",t.kinPhone,"tel")}
   </div></Card>
   <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">
-   <Field label={t.idDoc}><select className="in" value={v.idt} onChange={e=>set("idt")(e.target.value)}><option value="">{t.choose}</option><option value="NONE">{t.noneShown}</option>{idCodes.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
-   {text("idn",t.docNumber)}{text("iss",t.issuedBy)}
+   <Field label={t.idDoc+(docRequired?" *":"")}><select id="rx-reg-idt" className="in" value={v.idt} aria-required={docRequired} onChange={e=>set("idt")(e.target.value)} data-reception-id-type><option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{idCodes.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
+   {v.idt!==NO_DOCUMENT&&<>{text("idn",t.docNumber+(isDocument(v.idt)?" *":""))}{text("iss",t.issuedBy)}</>}
    <Field label={t.consent}><select className="in" value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option></select></Field>
   </div></Card>
   <Note icon={IdCard}>{t.ohnNote}</Note>
@@ -1278,8 +1286,8 @@ function DupWho({id,lang,born}:{id:string;lang:Lang;born:string}){
  return <Who name={m?.name||"—"} sub={recordNumber(id)+(m?.dob?" · "+born+" "+dmy(m.dob):"")}/>;
 }
 function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
- const lang=ctx.lang,{state,search}=useSearch(),wanted=ctx.params.get("patient"),asked=ctx.params.get("q")??"";
- // Words typed in the top bar search (?q=) are searched once on opening; ReceptionDesk opens the page afresh for new words.
+ const lang=ctx.lang,{state,search}=useSearch(),wanted=ctx.params.get("patient"),asked=searchWords(ctx.params.get("search"));
+ // Words typed in the top bar search (?search=, search-words.ts) are searched once on opening; ReceptionDesk opens the page afresh for new words.
  useEffect(()=>{if(asked)search(asked);},[asked]);   // eslint-disable-line react-hooks/exhaustive-deps
  const [sel,setSel]=useState<string|null>(wanted),[opened,setOpened]=useState<Match|null>(null);
  // Opened from a row elsewhere ("Open record"): that patient is read and shown first, with its panel open.

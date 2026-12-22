@@ -30,6 +30,7 @@ const FIELDS = {
   "m01.reception.recordsOfficeRole": "recordsOfficeRole", "m01.reception.appointmentPreparationFr": "appointmentPreparationFr",
   "m01.reception.appointmentPreparationEn": "appointmentPreparationEn", "m01.reception.dayPlan": "dayPlan", "m01.reception.workdayGateScan": "workdayGateScan",
   "m01.facility.installationType": "installationType",
+  "m01.reception.identityDocumentType": "identityDocumentType", // V1215
 };
 const asText = v => Array.isArray(v) ? v.map(x => typeof x === "string" ? x : [x.code, x.en ?? x.code, x.fr ?? x.en ?? x.code].join("|")).join("\n") : v;
 

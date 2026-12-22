@@ -24,13 +24,13 @@ const SCREEN={noAnswerButton:"HIDDEN",panelVisitType:"HIDDEN",emergencyMark:"SHO
  appointmentPreparationFr:"Venez 15 minutes avant avec une pièce d’identité et votre carte d’assurance.",
  appointmentPreparationEn:"Come 15 minutes early with an identity document and your insurance card.",
  dayPlan:"07:00|Open the desk and check-in points|Ouvrir le guichet et les points d’enregistrement\n07:05|Read the night handover|Lire la transmission de nuit\n08:00|Arrivals and registration|Arrivées et enregistrement\n12:30|Break|Pause\n14:45|Hand over to the afternoon shift|Transmettre à l’équipe de l’après-midi",
- workdayGateScan:"OFF",installationType:"ON_PREMISES"};
+ workdayGateScan:"OFF",installationType:"ON_PREMISES",identityDocumentType:"REQUIRED"};
 type ScreenKey=keyof typeof SCREEN;
 const SCREEN_KEYS=Object.keys(SCREEN) as ScreenKey[];
 /** The settings with two fixed values, in the order they are shown. */
 const CHOICES=[["noAnswerButton",["HIDDEN","SHOWN"]],["panelVisitType",["HIDDEN","SHOWN"]],["emergencyMark",["SHOWN","HIDDEN"]],["reviewQuestionRow",["HIDDEN","SHOWN"]],
  ["phonePointPicker",["HIDDEN","SHOWN"]],["teamView",["DRAWN","EXTENDED"]],["consentRemindersOnTasks",["HIDDEN","SHOWN"]],["workdayGateScan",["OFF","ON"]],
- ["installationType",["ON_PREMISES","HOSTED"]]] as const;
+ ["installationType",["ON_PREMISES","HOSTED"]],["identityDocumentType",["REQUIRED","OPTIONAL"]]] as const;
 type Values={pointBlocks:string;pointFloors:string;pointDepartments:string;defaultRegistrationLanguage:string;stockRequestsScreen:string;frenchWording:string;
  unsavedChangesWarning:string;displayLocaleFr:string;displayLocaleEn:string;reasonCode:string}&Record<ScreenKey,string>;
 /** Reason codes offered for a change (the server accepts any upper-case code; these are the plain ones). */
@@ -48,8 +48,8 @@ const W={
   pages:"What the reception pages show",
   screen:{noAnswerButton:"No answer button on a called person",panelVisitType:"Visit type line in the arrival panel",emergencyMark:"Red Emergency mark on arrivals and the queue",
    reviewQuestionRow:"Pregnancy question row on Review of a check-in point",phonePointPicker:"Check-in point list above the patient phone",teamView:"Team and roster",
-   consentRemindersOnTasks:"Consent reminders on Tasks",workdayGateScan:"Gate QR scan on My workday",installationType:"Where the hospital’s server runs"},
-  option:{SHOWN:"Show",HIDDEN:"Hide",DRAWN:"Today’s team only",EXTENDED:"Also another date and vacant shifts",ON:"On",OFF:"Off",ON_PREMISES:"In the hospital: Online (Local)",HOSTED:"Outside the hospital: Online"},
+   consentRemindersOnTasks:"Consent reminders on Tasks",workdayGateScan:"Gate QR scan on My workday",installationType:"Where the hospital’s server runs",identityDocumentType:"Type of identity document at registration (“No document presented” is always a choice)"},
+  option:{SHOWN:"Show",HIDDEN:"Hide",DRAWN:"Today’s team only",EXTENDED:"Also another date and vacant shifts",ON:"On",OFF:"Off",ON_PREMISES:"In the hospital: Online (Local)",HOSTED:"Outside the hospital: Online",REQUIRED:"Must be chosen",OPTIONAL:"May be left empty"},
   taskWard:"Department of a task added at reception",taskKind:"Kind of a task added at reception",taskHint:"Code of an active nursing task kind. While the department or the kind is empty, the form asks for both.",
   role:"Message role of the records office",roleHint:"Capital letters, for example RECORDS_OFFICE. Leave empty to remove it from Messages. The role needs an active message route.",
   prepFr:"Before an appointment, French",prepEn:"Before an appointment, English",plan:"Steps of the day on My workday",planHint:"One per line: 07:00|English|French"},
@@ -65,8 +65,8 @@ const W={
   pages:"Ce que montrent les pages de l’accueil",
   screen:{noAnswerButton:"Bouton Pas de réponse pour une personne appelée",panelVisitType:"Ligne Type de visite dans le détail de l’arrivée",emergencyMark:"Marque rouge Urgence sur les arrivées et la file",
    reviewQuestionRow:"Ligne de la question sur la grossesse à la vérification d’un point",phonePointPicker:"Liste des points au-dessus du téléphone du patient",teamView:"Équipe et planning",
-   consentRemindersOnTasks:"Rappels de consentement dans les tâches",workdayGateScan:"Scan du QR code du poste de garde dans Ma journée",installationType:"Emplacement du serveur de l’hôpital"},
-  option:{SHOWN:"Afficher",HIDDEN:"Masquer",DRAWN:"L’équipe du jour seulement",EXTENDED:"Aussi une autre date et les postes vacants",ON:"Activé",OFF:"Désactivé",ON_PREMISES:"Dans l’hôpital : en ligne (local)",HOSTED:"Hors de l’hôpital : en ligne"},
+   consentRemindersOnTasks:"Rappels de consentement dans les tâches",workdayGateScan:"Scan du QR code du poste de garde dans Ma journée",installationType:"Emplacement du serveur de l’hôpital",identityDocumentType:"Type de pièce d’identité à l’enregistrement (« Aucun document présenté » reste toujours possible)"},
+  option:{SHOWN:"Afficher",HIDDEN:"Masquer",DRAWN:"L’équipe du jour seulement",EXTENDED:"Aussi une autre date et les postes vacants",ON:"Activé",OFF:"Désactivé",ON_PREMISES:"Dans l’hôpital : en ligne (local)",HOSTED:"Hors de l’hôpital : en ligne",REQUIRED:"À choisir obligatoirement",OPTIONAL:"Peut rester vide"},
   taskWard:"Service d’une tâche ajoutée à l’accueil",taskKind:"Type d’une tâche ajoutée à l’accueil",taskHint:"Code d’un type de tâche infirmière actif. Tant que le service ou le type est vide, le formulaire demande les deux.",
   role:"Rôle de messagerie du bureau des dossiers",roleHint:"En majuscules, par exemple RECORDS_OFFICE. Laissez vide pour le retirer des messages. Le rôle a besoin d’un acheminement actif.",
   prepFr:"Avant un rendez-vous, en français",prepEn:"Avant un rendez-vous, en anglais",plan:"Étapes du jour dans Ma journée",planHint:"Une par ligne : 07:00|anglais|français"},

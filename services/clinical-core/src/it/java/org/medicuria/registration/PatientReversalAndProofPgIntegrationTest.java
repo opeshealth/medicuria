@@ -362,7 +362,7 @@ final class PatientReversalAndProofPgIntegrationTest {
   java.util.function.Supplier<Map<String,Object>> values=()->{Map<String,Object> m=new HashMap<>();
    for(var e:(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings"))m.put((String)e.get("key"),e.get("value"));return m;};
   var d=values.get();
-  assertEquals("SHOWN",d.get("m01.reception.emergencyMark"));assertEquals("ON_PREMISES",d.get("m01.facility.installationType"));
+  assertEquals("SHOWN",d.get("m01.reception.emergencyMark"));assertEquals("REQUIRED",d.get("m01.reception.identityDocumentType"));assertEquals("ON_PREMISES",d.get("m01.facility.installationType"));
   for(String k:List.of("noAnswerButton","panelVisitType","reviewQuestionRow","phonePointPicker","consentRemindersOnTasks"))assertEquals("HIDDEN",d.get("m01.reception."+k),k);
   assertEquals("DRAWN",d.get("m01.reception.teamView"));assertEquals("OFF",d.get("m01.reception.workdayGateScan"));assertEquals("",d.get("m01.reception.defaultTaskWard"));
   assertEquals(5,((List<?>)d.get("m01.reception.dayPlan")).size());

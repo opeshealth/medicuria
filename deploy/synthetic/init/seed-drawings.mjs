@@ -350,7 +350,7 @@ const STEPS = {
       let id = rowsOf(search.data).find(h => (h.legalName ?? h.displayName ?? name) === name)?.patientId, how = "reused";
       if (!id) {
         const key = ctx.k.fixed("patient", p.id);
-        const reg = await paced(() => ctx.post("registrar", R + "register", {commandId: key, legalName: name, ...birth, language: p.language, administrativeSex: p.sex, duplicateReviewCleared: true}, key));
+        const reg = await paced(() => ctx.post("registrar", R + "register", {commandId: key, legalName: name, ...birth, language: p.language, administrativeSex: p.sex, duplicateReviewCleared: true, identityDocumentType: "NONE"}, key));
         if (!reg.ok) { ctx.count("patients", "refused"); ctx.log(`${p.id}: register ${ctx.refusal(reg)}`); continue; }
         id = reg.data?.patientId; how = reg.data?.replay === true ? "reused" : "registered";
       }

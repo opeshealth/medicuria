@@ -136,7 +136,7 @@ export function buildPlan(tables, opts = {}) {
     const reg = add({stage: "registry", key: `registry:${p.id}`, source: {table: "patients", id: p.id}, persona: "registrar",
       method: "POST", path: "/api/v1/clinical/patients", mapsPatient: p.id,
       body: {commandId: sid(p.id, "register"), legalName: p.name, dateOfBirth: p.date_of_birth, birthInformation: "KNOWN",
-        language: p.language === "fr" ? "fr" : "en", duplicateReviewCleared: true /* the v4 patients are distinct by construction (validated above), so the duplicate review is cleared */, ...(p.sex ? {administrativeSex: p.sex} : {})}});
+        language: p.language === "fr" ? "fr" : "en", duplicateReviewCleared: true /* the v4 patients are distinct by construction (validated above), so the duplicate review is cleared */, identityDocumentLater: "IMPORT", ...(p.sex ? {administrativeSex: p.sex} : {})}});
     add({stage: "registry", key: `registry-readback:${p.id}`, needs: [reg], readback: true, source: {table: "patients", id: p.id}, persona: "registrar",
       method: "GET", path: ["/api/v1/clinical/patients/", pat(p.id)]});
     planned("patients");

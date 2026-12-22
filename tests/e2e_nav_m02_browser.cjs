@@ -111,7 +111,7 @@ async function registerPatient(page, label) {
   const legalName = `SYNTHETIC-E2E appt ${label} ${uniq}`;
   const commandId = newUuid();
   const resp = await bffPost(page, "/api/registry/proxy/register", { commandId, legalName, dateOfBirth: DOB, estimatedAgeYears: null, birthInformation: "KNOWN",
-    language: label.startsWith("fr") ? "fr" : "en", administrativeSex: "female", duplicateReviewCleared: true }, commandId);
+    language: label.startsWith("fr") ? "fr" : "en", administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" }, commandId);
   if (resp.status !== 201 || !resp.json?.patientId) throw new Blocked(`M01 registration unavailable (${resp.status})`);
   return { patient: resp.json.patientId, legalName };
 }

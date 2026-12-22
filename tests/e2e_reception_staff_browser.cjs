@@ -635,7 +635,7 @@ async function preconditions(browser) {
     // Consent follow-up: registrar opens one as reception does after "Not possible now" (POST consent-followups) for a new synthetic patient.
     const cmd = uuid();
     const reg = await bff(p, "POST", "/api/registry/proxy/register", { commandId: cmd, legalName: `SYNTHETIC-E2E consent later ${uniq}`, dateOfBirth: "1985-02-02",
-      estimatedAgeYears: null, birthInformation: "KNOWN", language: "fr", administrativeSex: "male", duplicateReviewCleared: true }, cmd);
+      estimatedAgeYears: null, birthInformation: "KNOWN", language: "fr", administrativeSex: "male", duplicateReviewCleared: true, identityDocumentType: "NONE" }, cmd);
     if (reg.status !== 201) note("consent-followup", `BLOCKED register ${reg.status}`);
     else {
       const f = await bff(p, "POST", "/api/privacy/proxy/consent-followups", { subjectRef: reg.json.patientId, reason: "PATIENT_UNABLE", source: "RECEPTION" }, uuid());

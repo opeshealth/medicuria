@@ -26,6 +26,9 @@ import {refusal} from "../../../identity-and-access/AccessFrame";
 import {handOffActivePatient} from "../../../../lib/patient-context/active-patient";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {uuidV4} from "../../../../lib/uuid";
+import {activeCodes,type GovernedCode} from "../../../../lib/registry/attributes";
+import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../../../lib/registry/identity-document";
+import {useReceptionSettings} from "../../office/reception-kit";
 import {showTime} from "../../../../lib/facility-profile";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
@@ -47,7 +50,7 @@ const T={
   dupTitle:"Duplicate check",dupNote:"Before a new record is created, the name and date of birth are compared with the patients already registered.",check:"Check for duplicates",
   checking:"Checking…",dupFailed:"The patient list could not be read. Nothing was registered.",dupNone:"No registered patient matches.",dupName:"Type the full name first (at least 2 letters, no digits).",
   cleared:"None of these is the same person",clearedNone:"I have asked the patient and they are not registered yet",register:"Register",
-  registered:"Patient registered. Add identity documents, contacts and address on the patient identity profile.",openProfile:"Open identity profile",notRegistered:"Not registered: ",
+  idType:"Identity document",idNumber:"Document number",idIssuer:"Issued by",registered:"Patient registered. Add contacts and address on the patient identity profile.",openProfile:"Open identity profile",notRegistered:"Not registered: ",
   required:"Required",badDate:"Enter a past date.",badAge:"Enter a whole number of years (0 to 130).",
   recordTitle:"Open the health record",openRecord:"Open health record",recordNote:"The care chart opens on this patient. The address carries no identifier.",
   emergencyTitle:"Emergency access",perms:"Access needed",noPerms:"Your account may not ask for emergency access at this hospital.",permsFailed:"The emergency permissions could not be read.",
@@ -68,7 +71,7 @@ const T={
   dupTitle:"Contrôle des doublons",dupNote:"Avant de créer un dossier, le nom et la date de naissance sont comparés aux patients déjà enregistrés.",check:"Rechercher les doublons",
   checking:"Recherche…",dupFailed:"La liste des patients n’a pas pu être lue. Rien n’a été enregistré.",dupNone:"Aucun patient enregistré ne correspond.",dupName:"Saisissez d’abord le nom complet (au moins 2 lettres, sans chiffres).",
   cleared:"Aucun de ces patients n’est la même personne",clearedNone:"J’ai demandé au patient : il n’est pas encore enregistré",register:"Enregistrer",
-  registered:"Patient enregistré. Ajoutez les pièces d’identité, contacts et adresse sur le profil d’identité du patient.",openProfile:"Ouvrir le profil d’identité",notRegistered:"Non enregistré : ",
+  idType:"Pièce d’identité",idNumber:"Numéro du document",idIssuer:"Délivré par",registered:"Patient enregistré. Ajoutez les contacts et l’adresse sur le profil d’identité du patient.",openProfile:"Ouvrir le profil d’identité",notRegistered:"Non enregistré : ",
   required:"Obligatoire",badDate:"Saisissez une date passée.",badAge:"Saisissez un nombre entier d’années (0 à 130).",
   recordTitle:"Ouvrir le dossier de santé",openRecord:"Ouvrir le dossier de santé",recordNote:"Le dossier de soins s’ouvre sur ce patient. L’adresse ne contient aucun identifiant.",
   emergencyTitle:"Accès d’urgence",perms:"Accès nécessaire",noPerms:"Votre compte ne peut pas demander d’accès d’urgence dans cet hôpital.",permsFailed:"Les autorisations d’urgence n’ont pas pu être lues.",
@@ -149,6 +152,13 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
  const [unknown,setUnknown]=useState(false);
  const [dup,setDup]=useState<Dup>(null),[errors,setErrors]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[done,setDone]=useState<string|null>(null);
  const run=useRef(0),command=useRef<{key:string;id:string}|null>(null);
+ // The identity document: the type is compulsory (hospital setting), except for an unknown patient, whose document is completed later.
+ const {identityDocumentRequired}=useReceptionSettings();
+ const [idDoc,setIdDoc]=useState({type:"",number:"",issuer:""}),[types,setTypes]=useState<readonly Pick<GovernedCode,"code"|"labelEn"|"labelFr"|"issuerRequired">[]>(STANDARD_DOCUMENT_TYPES);
+ useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{const own=r.ok&&Array.isArray(r.data?.items)?activeCodes(r.data.items,"IDENTIFIER"):[];if(live&&own.length)setTypes(own);});return()=>{live=false;};},[]);
+ const docLater=unknown||!v.name.trim()?"UNKNOWN_PATIENT" as const:null,docRequired=identityDocumentRequired&&!docLater,issuerNeeded=!!types.find(x=>x.code===idDoc.type)?.issuerRequired;
+ const setDoc=(k:keyof typeof idDoc)=>(value:string)=>{setIdDoc(x=>({...x,[k]:value}));setErrors(x=>({...x,idType:"",idNumber:"",idIssuer:""}));};
+ const DOC_FIELD={type:"idType",number:"idNumber",issuer:"idIssuer"} as const;
  const set=<K extends keyof typeof v>(k:K)=>(value:(typeof v)[K])=>{const identity=k==="name"||k==="dob"||k==="birth";
   if(identity){run.current++;setDup(null);}if(k==="name"&&value)setUnknown(false);setV(s=>({...s,[k]:value,...(identity?{cleared:false}:{})}));setErrors(e=>({...e,[k]:""}));};
  const check=async()=>{const name=v.name.trim();if(name.length<2||/\d/.test(name)){setDup("noName");return;}
@@ -166,15 +176,16 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   if(v.birth==="KNOWN"&&(!/^\d{4}-\d{2}-\d{2}$/.test(v.dob)||v.dob>today))e.dob=v.dob?t.badDate:t.required;
   if(v.birth==="ESTIMATED_AGE"&&(!/^\d{1,3}$/.test(v.age.trim())||Number(v.age)>130))e.age=v.age?t.badAge:t.required;
   if(v.sex!=="male"&&v.sex!=="female")e.sex=t.sexNeeded;
+  const missing=documentProblem(idDoc,{required:docRequired,later:docLater,issuerRequired:issuerNeeded});if(missing)e[DOC_FIELD[missing]]=problemText(missing,lang);
   setErrors(e);if(Object.keys(e).length||(!unknown&&(!Array.isArray(dup)||!v.cleared)))return;
   // Unknown emergency patient: no name to compare, so there is no duplicate search; the record is marked provisional below and reconciled later.
   const payload={legalName:unknown?null:v.name.trim()||null,dateOfBirth:v.birth==="KNOWN"?v.dob:null,estimatedAgeYears:v.birth==="ESTIMATED_AGE"?Number(v.age):null,
-   birthInformation:unknown?"UNKNOWN":v.birth,language:v.language,administrativeSex:v.sex,duplicateReviewCleared:unknown?true:v.cleared};
+   birthInformation:unknown?"UNKNOWN":v.birth,language:v.language,administrativeSex:v.sex,duplicateReviewCleared:unknown?true:v.cleared,...documentBody(idDoc,docLater)};
   const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
   setBusy(true);setFailure("");
   const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
   setBusy(false);
-  if(!r.ok){if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else setFailure(t.notRegistered+r.error);return;}
+  if(!r.ok){const doc=documentRefusal(r.error,lang);if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else if(doc)setErrors({[DOC_FIELD[doc.field]]:doc.text});else setFailure(t.notRegistered+r.error);return;}
   if(unknown){// Same commandId rule as Registry: one key per patient and reason, so a retry never records the reason twice.
    const reasonKey=uuidV4();const pr=await bff("registry","POST","provisional-reason/"+r.data.patientId,{body:{commandId:reasonKey,reason:"UNIDENTIFIED"},idempotencyKey:reasonKey});
    if(!pr.ok)setFailure(t.unknownReason+pr.error);}
@@ -196,6 +207,10 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
     <option value="">{t.choose}</option><option value="male">{t.male}</option><option value="female">{t.female}</option></select><Err text={errors.sex}/></Field>
    <Field label={t.language+" *"} id="pa-r-lang"><select id="pa-r-lang" className={cx.in} value={v.language} onChange={e=>set("language")(e.target.value)}>
     <option value="en">{t.english}</option><option value="fr">{t.french}</option></select></Field>
+   <Field label={t.idType+(docRequired?" *":"")} id="pa-r-idtype"><select id="pa-r-idtype" className={cx.in} value={idDoc.type} aria-required={docRequired} onChange={e=>setDoc("type")(e.target.value)}>
+    <option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{types.map(x=><option key={x.code} value={x.code}>{lang==="fr"?x.labelFr:x.labelEn}</option>)}</select><Err text={errors.idType}/></Field>
+   {isDocument(idDoc.type)&&<><Field label={t.idNumber+" *"} id="pa-r-idnumber"><input id="pa-r-idnumber" className={cx.in} maxLength={120} autoComplete="off" value={idDoc.number} onChange={e=>setDoc("number")(e.target.value)}/><Err text={errors.idNumber}/></Field>
+    <Field label={t.idIssuer+(issuerNeeded?" *":"")} id="pa-r-idissuer"><input id="pa-r-idissuer" className={cx.in} maxLength={120} autoComplete="off" value={idDoc.issuer} onChange={e=>setDoc("issuer")(e.target.value)}/><Err text={errors.idIssuer}/></Field></>}
    <fieldset className={cx.full}><legend>{t.dupTitle}</legend><p>{t.dupNote}</p>
     <Btn icon={Search} onClick={()=>void check()} busy={dup==="checking"}>{dup==="checking"?t.checking:t.check}</Btn>
     {dup==="noName"&&<p role="alert">{t.dupName}</p>}{dup==="failed"&&<p role="alert">{t.dupFailed}</p>}

@@ -87,6 +87,7 @@ async function M01(page, lang) {
   await field("dob").fill("01/01/1980"); // synthetic
   await field("sex").selectOption("female");
   await field("lg").selectOption(lang);
+  await reg.locator("[data-reception-id-type]").selectOption("NONE");
   await reg.locator("[data-reception-consent]").selectOption("notpossible");
   const post = awaitResponse(page, r => r.url().includes("/api/registry/proxy/register") && r.request().method() === "POST");
   await reg.locator("[data-reception-save-patient]").click();

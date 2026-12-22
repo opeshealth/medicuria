@@ -698,7 +698,7 @@ async function ensureDirective(patientId) {
 
       // The registrar registers three NEW patients and records the arrival of all four.
       for (const p of [B, C, D]) {
-        const r = await api(registrar.page, "POST", "/api/registry/proxy/register", { commandId: uuid(), legalName: p.name, dateOfBirth: "1990-01-01", estimatedAgeYears: null, birthInformation: "KNOWN", language: "en", administrativeSex: "female", duplicateReviewCleared: true });
+        const r = await api(registrar.page, "POST", "/api/registry/proxy/register", { commandId: uuid(), legalName: p.name, dateOfBirth: "1990-01-01", estimatedAgeYears: null, birthInformation: "KNOWN", language: "en", administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" });
         must(r.status === 201 && IS_UUID.test(r.json?.patientId || ""), `registering ${p.label} answered ${r.status} ${codeOf(r)}`);
         p.id = r.json.patientId;
       }

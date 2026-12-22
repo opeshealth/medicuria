@@ -246,8 +246,14 @@ async function register(page, lang, s) {
   await f(t.town).fill("Douala, Akwa");
   await f(t.kin).fill("SYNTHETIC kin");
   await f(t.kinPhone).fill("+237 6 77 00 00 02");
-  const ids = await f(t.idDoc).locator("option").evaluateAll(o => o.map(x => x.value).filter(Boolean));
-  if (ids.length) { await f(t.idDoc).selectOption(ids[0]); await f(t.docNumber).fill(`SYN${uniq}`.toUpperCase()); await f(t.issuedBy).fill("SYNTHETIC"); }
+  // The type is compulsory (22 December 2026) and starts empty; "No document presented" is always offered.
+  const idType = reg.locator("[data-reception-id-type]");
+  if (await idType.inputValue() !== "") throw new Error("the identity document type is chosen before anyone asked the patient");
+  const ids = await idType.locator("option").evaluateAll(o => o.map(x => x.value).filter(Boolean));
+  if (!ids.includes("NONE")) throw new Error("no choice for a person without papers");
+  const real = ids.filter(x => x !== "NONE");
+  await idType.selectOption(real[0] || "NONE");
+  if (real.length) { await reg.locator("#rx-reg-idn").fill(`SYN${uniq}`.toUpperCase()); await reg.locator("#rx-reg-iss").fill("SYNTHETIC"); }
   await reg.locator("[data-reception-consent]").selectOption("notpossible");
   const watch = () => [awaitResponse(page, r => isPost(r, /\/api\/registry\/proxy\/register$/)), awaitResponse(page, r => isPost(r, /consent-followups$/))];
   let [saved, follow] = watch();

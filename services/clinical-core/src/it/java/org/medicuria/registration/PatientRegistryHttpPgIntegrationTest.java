@@ -28,6 +28,11 @@ final class PatientRegistryHttpPgIntegrationTest {
  private long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
  private String str(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getString(1);}}}
 
+ private static final javax.crypto.SecretKey AES=new javax.crypto.spec.SecretKeySpec(new byte[32],"AES");
+ private static final org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver KEY_RESOLVER=new org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver(){
+  public String activeId(){return "syn-attr-1";}public javax.crypto.SecretKey activeKey(){return AES;}public javax.crypto.SecretKey resolve(String id){return AES;}};
+ private static final PatientAttributeKeys ATTRIBUTE_KEYS=new PatientAttributeKeys(){
+  public org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver envelope(){return KEY_RESOLVER;}public byte[] hmacKey(){return new byte[32];}};
  private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private void start()throws Exception{
   try(Connection c=admin()){
@@ -46,7 +51,7 @@ final class PatientRegistryHttpPgIntegrationTest {
     public boolean facilityActive(TrustedAccessContext a){return true;}
     public boolean shiftValid(TrustedAccessContext a,Instant n){return true;}
     public boolean grantsCurrent(TrustedAccessContext a,Instant n){return true;}},
-   Clock.systemUTC(),new byte[32]);
+   Clock.systemUTC(),new byte[32]).patientPhones(a->new PatientAttributeService(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;},ATTRIBUTE_KEYS,30));
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);server.createContext("/",handler);server.setExecutor(r->Thread.ofVirtual().start(r));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
  }
@@ -58,7 +63,7 @@ final class PatientRegistryHttpPgIntegrationTest {
   return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
  }
  private static String field(String json,String key){var m=java.util.regex.Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(json);return m.find()?m.group(1):null;}
- private String registerBody(UUID cmd,String name){return "{\"commandId\":\""+cmd+"\",\"legalName\":\""+name+"\",\"dateOfBirth\":\"1988-03-02\",\"birthInformation\":\"KNOWN\",\"language\":\"fr\",\"duplicateReviewCleared\":true,\"administrativeSex\":\"female\"}";}
+ private String registerBody(UUID cmd,String name){return "{\"commandId\":\""+cmd+"\",\"legalName\":\""+name+"\",\"dateOfBirth\":\"1988-03-02\",\"birthInformation\":\"KNOWN\",\"language\":\"fr\",\"duplicateReviewCleared\":true,\"administrativeSex\":\"female\",\"identityDocumentType\":\"NONE\"}";}
  private String update(UUID cmd,int rev,String name){return "{\"commandId\":\""+cmd+"\",\"expectedRevision\":"+rev+",\"reasonCode\":\"SPELLING_FIX\",\"legalName\":\""+name+"\",\"dateOfBirth\":\"1988-03-02\",\"birthInformation\":\"KNOWN\",\"language\":\"fr\",\"administrativeSex\":\"female\"}";}
 
  @Test void registerReadUpdateVerifyAndMergeOverRealHttpAndPostgres()throws Exception{
@@ -98,6 +103,49 @@ final class PatientRegistryHttpPgIntegrationTest {
    assertEquals("male",str("SELECT administrative_sex FROM patient_registration_demographics WHERE patient_id=?::uuid",p));
    var cleared=call("POST","/api/v1/clinical/patients/"+p+"/demographics",tok("ALICE"),update(UUID.randomUUID(),1,"Male Patient").replace(",\"administrativeSex\":\"female\"",""));
    assertEquals(422,cleared.statusCode(),"a recorded sex is never cleared: "+cleared.body());
+  }finally{server.stop(0);}
+ }
+
+ /** Owner decision 2026-12-22: the identity document type is compulsory; a real document needs its number and is kept with the registration. */
+ @Test void identityDocumentTypeIsCompulsoryAndKeptOnceWithTheRegistration()throws Exception{
+  ready();start();try{
+   String none=",\"identityDocumentType\":\"NONE\"";
+   var missing=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"No Type").replace(none,""));
+   assertEquals(422,missing.statusCode(),missing.body());assertTrue(missing.body().contains("identity_document_required"),missing.body());
+   var number=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"No Number").replace("\"NONE\"","\"PASSPORT\""));
+   assertEquals(422,number.statusCode(),number.body());assertTrue(number.body().contains("identity_document_number_required"),number.body());
+   assertEquals(0L,count("SELECT count(*) FROM patient_master_index WHERE tenant_id=?",tenant),"a refusal writes nothing");
+   String passport=registerBody(UUID.randomUUID(),"With Passport").replace("\"NONE\"","\"PASSPORT\",\"identityDocumentNumber\":\"SYN-0001\"");
+   var made=call("POST","/api/v1/clinical/patients",tok("ALICE"),passport);assertEquals(201,made.statusCode(),made.body());
+   var again=call("POST","/api/v1/clinical/patients",tok("ALICE"),passport);assertEquals(200,again.statusCode(),again.body());
+   assertEquals(field(made.body(),"patientId"),field(again.body(),"patientId"),"a retry after a lost reply is the same patient");
+   assertEquals(1L,count("SELECT count(*) FROM patient_master_index WHERE tenant_id=?",tenant));
+   assertEquals(1L,count("SELECT count(*) FROM patient_identity_attributes WHERE tenant_id=? AND attribute_kind='IDENTIFIER' AND code='PASSPORT'",tenant),"and one document");
+   var taken=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"Someone Else").replace("\"NONE\"","\"PASSPORT\",\"identityDocumentNumber\":\"SYN-0001\""));
+   assertEquals(409,taken.statusCode(),taken.body());assertTrue(taken.body().contains("identifier_in_use"),taken.body());
+   assertEquals(1L,count("SELECT count(*) FROM patient_master_index WHERE tenant_id=?",tenant),"the refused registration left no patient behind");
+   assertEquals(201,call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"Without Papers")).statusCode(),"no document presented is a valid choice");
+  }finally{server.stop(0);}
+ }
+ /** Care never waits for papers: a named reason, or a patient without a name, registers without a document while the setting is REQUIRED. */
+ @Test void emergencyNewbornImportAndUnknownPatientsAreNeverRefusedForTheDocument()throws Exception{
+  ready();start();try{
+   for(String why:RegistrationIdentityDocument.LATER){
+    var r=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"Later "+why).replace("\"identityDocumentType\":\"NONE\"","\"identityDocumentLater\":\""+why+"\""));
+    assertEquals(201,r.statusCode(),why+" "+r.body());
+   }
+   var unnamed=call("POST","/api/v1/clinical/patients",tok("ALICE"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"birthInformation\":\"UNKNOWN\",\"language\":\"fr\",\"duplicateReviewCleared\":true,\"administrativeSex\":\"male\"}");
+   assertEquals(201,unnamed.statusCode(),unnamed.body());
+  }finally{server.stop(0);}
+ }
+ /** The hospital setting m01.reception.identityDocumentType (V1215) is read for each registration. */
+ @Test void theHospitalCanMakeTheIdentityDocumentTypeOptional()throws Exception{
+  ready();start();try{
+   var a=new TrustedAccessContext(tenant,fac,bob,Set.of(ReceptionSettings.CHANGE),Set.of());var d=ReceptionSettings.DEFAULT;
+   ReceptionSettings.change(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;},a,UUID.randomUUID(),new ReceptionSettings(0,d.pointBlocks(),d.pointFloors(),d.pointDepartments(),d.defaultRegistrationLanguage(),
+    null,null,null,null,null,Map.of("identityDocumentType","OPTIONAL")),"HOSPITAL_POLICY",Instant.now());
+   var r=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),"Optional Type").replace(",\"identityDocumentType\":\"NONE\"",""));
+   assertEquals(201,r.statusCode(),r.body());
   }finally{server.stop(0);}
  }
 
