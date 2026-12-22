@@ -51,9 +51,34 @@ public class PackageService {
  }
  Map<String,Object> pkg(UUID id){return db.one("SELECT * FROM medicuria_content.rule_packages WHERE id=?",id);}
 
+ private static final String FULL="FULL",SHARED="SHARED";
+ private static void requireEither(Actor a,String full,String shared){if(!a.grants().contains(full))a.require(shared);}
+ /**
+  * How this person takes the step: with the full right, or with the shared right, which counts only while the hospital shares the rule package between
+  * three jobs. The answer is stamped on the row, where the database checks it again. Who the person is (never the author, never twice) is checked apart.
+  */
+ private String rightFor(Actor a,String full,String shared){
+  if(a.grants().contains(full))return FULL;
+  a.require(shared);
+  if(!GovernanceService.THREE_JOBS.equals(GovernanceService.heldRulePackageApproval(db,a)))throw new Violation("rule_package_medical_directors_only");
+  return SHARED;
+ }
+ /** The hospital's choice and the steps this person may take now, so a page offers only what the service accepts. No person or package is named. */
+ public Map<String,Object> approvalRule(Actor a){
+  a.require(Perm.PKG_READ);
+  return db.scoped(a,()->{
+   String mode=GovernanceService.rulePackageApproval(db);boolean open=GovernanceService.THREE_JOBS.equals(mode);Set<String> g=a.grants();
+   return m("rulePackageApproval",mode,"mayWrite",g.contains(Perm.PKG_AUTHOR)||open&&g.contains(Perm.PKG_AUTHOR_SHARED),
+    "mayValidate",g.contains(Perm.PKG_VALIDATE)||open&&g.contains(Perm.PKG_VALIDATE_SHARED),"mayReviewClinical",g.contains(Perm.REVIEW_CLINICAL),
+    "mayReviewPolicy",g.contains(Perm.REVIEW_POLICY)||open&&g.contains(Perm.REVIEW_POLICY_SHARED),"mayRevoke",g.contains(Perm.APPROVAL_REVOKE),"mayRetire",g.contains(Perm.PKG_RETIRE),
+    "mayReadGovernance",g.contains(Perm.GOV_READ));
+  });
+ }
+
  public Reply create(Actor a,UUID cmd,PackageRequest r){
-  a.require(Perm.PKG_AUTHOR);
+  requireEither(a,Perm.PKG_AUTHOR,Perm.PKG_AUTHOR_SHARED);
   return db.command(a,cmd,"PKG_CREATE",r,()->{
+   String right=rightFor(a,Perm.PKG_AUTHOR,Perm.PKG_AUTHOR_SHARED);
    if(r==null||r.packageKey()==null||!r.packageKey().matches("[A-Za-z0-9._-]{1,64}")||r.definition()==null||r.effectiveFrom()==null||
       r.sourceAttribution()==null||r.sourceAttribution().isBlank()||r.sourceAttribution().length()>500)throw new Violation("invalid_package");
    if(r.effectiveTo()!=null&&!r.effectiveTo().isAfter(r.effectiveFrom()))throw new Violation("invalid_effective_window");
@@ -67,13 +92,13 @@ public class PackageService {
    UUID id=UUID.randomUUID();
    String hash=Domain.sha256(canon(r.definition()));
    db.jdbc.update("INSERT INTO medicuria_content.rule_packages(id,cell_id,facility_id,package_key,version_no,status,definition,definition_hash,source_attribution,depends_on,"+
-    "effective_from,effective_to,previous_id,author_id,version) VALUES (?,?,?,?,?,'DRAFT',?::jsonb,?,?,?::jsonb,?,?,?,?,1)",id,a.cell(),a.facility(),r.packageKey(),next,
+    "effective_from,effective_to,previous_id,author_id,version,right_used) VALUES (?,?,?,?,?,'DRAFT',?::jsonb,?,?,?::jsonb,?,?,?,?,1,?)",id,a.cell(),a.facility(),r.packageKey(),next,
     db.encode(r.definition()),hash,r.sourceAttribution().strip(),db.encode(r.dependsOn()==null?List.of():r.dependsOn()),Timestamp.from(r.effectiveFrom()),
-    r.effectiveTo()==null?null:Timestamp.from(r.effectiveTo()),prev.isEmpty()?null:prev.getFirst().get("id"),a.id());
+    r.effectiveTo()==null?null:Timestamp.from(r.effectiveTo()),prev.isEmpty()?null:prev.getFirst().get("id"),a.id(),right);
    for(GoldenCase c:cases)
     db.jdbc.update("INSERT INTO medicuria_content.golden_cases(id,cell_id,facility_id,package_id,case_name,facts,expected) VALUES (?,?,?,?,?,?::jsonb,?::jsonb)",
      UUID.randomUUID(),a.cell(),a.facility(),id,c.name().strip(),db.encode(c.facts()),db.encode(c.expected()));
-   db.audit(a,cmd,"PACKAGE",id,"CREATE",null,"DRAFT",1,m("key",r.packageKey(),"versionNo",next,"hash",hash));
+   db.audit(a,cmd,"PACKAGE",id,"CREATE",null,"DRAFT",1,m("key",r.packageKey(),"versionNo",next,"hash",hash,"right",right));
    return new Reply(201,pkg(id));
   });
  }
@@ -103,8 +128,9 @@ public class PackageService {
 
  @SuppressWarnings("unchecked")
  public Reply validate(Actor a,UUID cmd,UUID id,Transition t){
-  a.require(Perm.PKG_VALIDATE);
+  requireEither(a,Perm.PKG_VALIDATE,Perm.PKG_VALIDATE_SHARED);
   return db.command(a,cmd,"PKG_VALIDATE|"+id,t,()->{
+   String right=rightFor(a,Perm.PKG_VALIDATE,Perm.PKG_VALIDATE_SHARED);
    Map<String,Object> p=lock(id,t.expectedVersion());
    if(!"DRAFT".equals(p.get("status")))throw new Violation("invalid_transition");
    Map<String,Object> def=(Map<String,Object>)p.get("definition");
@@ -148,23 +174,24 @@ public class PackageService {
    Map<String,Object> report=m("schemaErrors",schema,"goldenFailures",goldenDiffs,"integrityErrors",integrity,"dependencyErrors",deps,
     "regressionChanges",regression,"goldenCaseCount",cs.size(),"previousVersionId",p.get("previousId")==null?null:p.get("previousId").toString());
    String hash=(String)p.get("definitionHash");
-   db.jdbc.update("INSERT INTO medicuria_content.validation_runs(id,cell_id,facility_id,package_id,definition_hash,outcome,report,run_by) VALUES (?,?,?,?,?,?,?::jsonb,?)",
-    UUID.randomUUID(),a.cell(),a.facility(),id,hash,pass?"PASSED":"FAILED",db.encode(report),a.id());
+   db.jdbc.update("INSERT INTO medicuria_content.validation_runs(id,cell_id,facility_id,package_id,definition_hash,outcome,report,run_by,right_used) VALUES (?,?,?,?,?,?,?::jsonb,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),id,hash,pass?"PASSED":"FAILED",db.encode(report),a.id(),right);
    String to=pass?"VALIDATED":"VALIDATION_FAILED";
    db.jdbc.update("UPDATE medicuria_content.rule_packages SET status=?,validated_hash=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",to,pass?hash:null,id);
-   db.audit(a,cmd,"PACKAGE",id,"VALIDATE","DRAFT",to,t.expectedVersion()+1,m("outcome",pass?"PASSED":"FAILED","regressions",regression.size()));
+   db.audit(a,cmd,"PACKAGE",id,"VALIDATE","DRAFT",to,t.expectedVersion()+1,m("outcome",pass?"PASSED":"FAILED","regressions",regression.size(),"right",right));
    Map<String,Object> out=new LinkedHashMap<>(pkg(id));out.put("report",report);
    return new Reply(200,out);
   });
  }
 
  public Reply submit(Actor a,UUID cmd,UUID id,Transition t){
-  a.require(Perm.PKG_AUTHOR);
+  requireEither(a,Perm.PKG_AUTHOR,Perm.PKG_AUTHOR_SHARED);
   return db.command(a,cmd,"PKG_SUBMIT|"+id,t,()->{
+   String right=rightFor(a,Perm.PKG_AUTHOR,Perm.PKG_AUTHOR_SHARED);
    Map<String,Object> p=lock(id,t.expectedVersion());
    if(!PackageStatus.valueOf((String)p.get("status")).canMoveTo(PackageStatus.IN_REVIEW))throw new Violation("invalid_transition");
    db.jdbc.update("UPDATE medicuria_content.rule_packages SET status='IN_REVIEW',version=version+1,updated_at=clock_timestamp() WHERE id=?",id);
-   db.audit(a,cmd,"PACKAGE",id,"SUBMIT","VALIDATED","IN_REVIEW",t.expectedVersion()+1,m());
+   db.audit(a,cmd,"PACKAGE",id,"SUBMIT","VALIDATED","IN_REVIEW",t.expectedVersion()+1,m("right",right));
    return new Reply(200,pkg(id));
   });
  }
@@ -172,9 +199,9 @@ public class PackageService {
  /** One review per distinct, independent reviewer; CLINICAL and POLICY sign-offs are both required. */
  public Reply review(Actor a,UUID cmd,UUID id,ReviewRequest r){
   return db.command(a,cmd,"PKG_REVIEW|"+id,r,()->{
-   String role=r.role();
+   String role=r.role(),right=FULL;
    if("CLINICAL".equals(role))a.require(Perm.REVIEW_CLINICAL);
-   else if("POLICY".equals(role))a.require(Perm.REVIEW_POLICY);
+   else if("POLICY".equals(role))right=rightFor(a,Perm.REVIEW_POLICY,Perm.REVIEW_POLICY_SHARED);
    else throw new Violation("invalid_role");
    if(r.reason()==null||r.reason().isBlank()||r.reason().length()>500)throw new Violation("reason_required");
    if(r.validForDays()<1||r.validForDays()>365)throw new Violation("invalid_validity");
@@ -185,13 +212,13 @@ public class PackageService {
     throw new Violation("duplicate_record");
    Instant now=db.clock.instant();
    UUID aid=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_content.approvals(id,cell_id,facility_id,package_id,definition_hash,role,decision,reviewer_id,reason,decided_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-    aid,a.cell(),a.facility(),id,p.get("definitionHash"),role,r.approve()?"APPROVE":"REJECT",a.id(),r.reason().strip(),Timestamp.from(now),Timestamp.from(now.plus(Duration.ofDays(r.validForDays()))));
+   db.jdbc.update("INSERT INTO medicuria_content.approvals(id,cell_id,facility_id,package_id,definition_hash,role,decision,reviewer_id,reason,decided_at,expires_at,right_used) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    aid,a.cell(),a.facility(),id,p.get("definitionHash"),role,r.approve()?"APPROVE":"REJECT",a.id(),r.reason().strip(),Timestamp.from(now),Timestamp.from(now.plus(Duration.ofDays(r.validForDays()))),right);
    String to="IN_REVIEW";
    if(!r.approve())to="REJECTED";
    else if(db.jdbc.queryForObject("SELECT count(DISTINCT role) FROM medicuria_content.approvals WHERE package_id=? AND decision='APPROVE' AND revoked_at IS NULL",Integer.class,id)==2)to="APPROVED";
    db.jdbc.update("UPDATE medicuria_content.rule_packages SET status=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",to,id);
-   db.audit(a,cmd,"PACKAGE",id,"REVIEW_"+role+(r.approve()?"_APPROVE":"_REJECT"),"IN_REVIEW",to,r.expectedVersion()+1,m("approvalId",aid.toString()));
+   db.audit(a,cmd,"PACKAGE",id,"REVIEW_"+role+(r.approve()?"_APPROVE":"_REJECT"),"IN_REVIEW",to,r.expectedVersion()+1,m("approvalId",aid.toString(),"right",right));
    return new Reply(200,pkg(id));
   });
  }
@@ -243,9 +270,10 @@ public class PackageService {
  /** Advisory dry evaluation of a validated definition against caller-supplied facts. Writes nothing clinical. */
  @SuppressWarnings("unchecked")
  public Map<String,Object> evaluate(Actor a,UUID id,EvaluateRequest r){
-  a.require(Perm.PKG_VALIDATE);
+  requireEither(a,Perm.PKG_VALIDATE,Perm.PKG_VALIDATE_SHARED);
   if(r==null||r.facts()==null||db.encode(r.facts()).length()>64_000)throw new Violation("invalid_facts");
   return db.scoped(a,()->{
+   rightFor(a,Perm.PKG_VALIDATE,Perm.PKG_VALIDATE_SHARED);
    Map<String,Object> p=pkg(id);
    List<Advice> adv=Domain.evaluate((Map<String,Object>)p.get("definition"),r.facts());
    return m("advisoryOnly",true,"packageId",id.toString(),"definitionHash",p.get("definitionHash"),
@@ -259,7 +287,7 @@ public class PackageService {
    Map<String,Object> p=new LinkedHashMap<>(pkg(id));
    p.put("goldenCases",db.rows("SELECT case_name,facts,expected FROM medicuria_content.golden_cases WHERE package_id=? ORDER BY case_name",id));
    p.put("validationRuns",db.rows("SELECT id,definition_hash,outcome,report,run_by,run_at FROM medicuria_content.validation_runs WHERE package_id=? ORDER BY run_at DESC",id));
-   p.put("approvals",db.rows("SELECT id,role,decision,reviewer_id,reason,decided_at,expires_at,revoked_at,revoked_by,revoke_reason FROM medicuria_content.approvals WHERE package_id=? ORDER BY decided_at",id));
+   p.put("approvals",db.rows("SELECT id,role,decision,reviewer_id,right_used,reason,decided_at,expires_at,revoked_at,revoked_by,revoke_reason FROM medicuria_content.approvals WHERE package_id=? ORDER BY decided_at",id));
    p.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM medicuria_content.audit_events WHERE aggregate_type='PACKAGE' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
    return p;
   });

@@ -96,6 +96,8 @@ class DomainRulesTest {
  @Test void clinicalPermissionsAreSeparateFromEditorRoles(){
   Set<String> editor=Set.of(Perm.TERM_IMPORT,Perm.MAP_PROPOSE,Perm.FORM_EDIT,Perm.PKG_AUTHOR,Perm.PKG_VALIDATE,Perm.ACT_MANAGE,Perm.TERM_READ);
   assertTrue(editor.stream().noneMatch(Perm.CLINICAL_ONLY::contains));
+  assertTrue(Perm.CLINICAL_ONLY.contains(Perm.REVIEW_POLICY_SHARED),"a shared policy review is still an approval");
+  assertFalse(Perm.CLINICAL_ONLY.contains(Perm.PKG_AUTHOR_SHARED));
   var a=new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),editor);
   assertEquals("permission_denied",assertThrows(Violation.class,()->a.require(Perm.REVIEW_CLINICAL)).code());
  }

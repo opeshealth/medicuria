@@ -33,12 +33,16 @@ public final class Domain {
    EXPIRY_SWEEP="m30:expiry_sweep", GOV_READ="m30:governance_read", GOV_SUBMIT="m30:governance_submit",
    COMPETENCY_VERIFY="m30:competency_verify", GOV_DECIDE="m30:governance_decide", GOV_REVOKE="m30:governance_revoke",
    STOCK_MANAGE="m30:stocklist_manage", CATALOGUE_READ="m30:catalogue_read";
+  /** The same steps for the pharmacist and the head pharmacist. They count only while the hospital setting shares the rule package between three jobs. */
+  public static final String PKG_AUTHOR_SHARED="m30:package_author_shared", PKG_VALIDATE_SHARED="m30:package_validate_shared",
+   REVIEW_POLICY_SHARED="m30:review_policy_shared";
   public static final Set<String> ALL=Set.of(TERM_READ,TERM_IMPORT,MAP_PROPOSE,MAP_APPROVE,FORM_READ,FORM_EDIT,FORM_APPROVE,
    PKG_READ,PKG_AUTHOR,PKG_VALIDATE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,ACT_READ,ACT_MANAGE,ROLLBACK,PKG_RETIRE,EXPIRY_SWEEP,
-   GOV_READ,GOV_SUBMIT,COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,STOCK_MANAGE,CATALOGUE_READ);
+   GOV_READ,GOV_SUBMIT,COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,STOCK_MANAGE,CATALOGUE_READ,
+   PKG_AUTHOR_SHARED,PKG_VALIDATE_SHARED,REVIEW_POLICY_SHARED);
   /** Institutional clinical authority only; content editors and importers must never hold these. */
   public static final Set<String> CLINICAL_ONLY=Set.of(MAP_APPROVE,FORM_APPROVE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,PKG_RETIRE,
-   COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE);
+   COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,REVIEW_POLICY_SHARED);
  }
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
   public Actor{grants=Set.copyOf(grants);}

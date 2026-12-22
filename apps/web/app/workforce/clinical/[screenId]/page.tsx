@@ -182,6 +182,12 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // A pharmacy technician who dispenses (their menu is R12) works on the pharmacist's drawn pages. Their stores and
  // procurement pages (M21, M22-S01) stay the ones they had, stock requests open the department page, and a page the drawing does not have (Help) opens below.
  const pharmacyTechnician=drawnRole==="R12"&&shellState.pharmacyDispenser==="technician";
+ // The prescribing rule package (M30-S03, M30-S04): a pharmacist writes it and the head pharmacist reviews it, unless the hospital keeps it with the
+ // medical directors. Reached from First-day clinical set-up, never a menu line; the service decides each step.
+ if(drawnRole==="R11"&&(screenId==="M30-S03"||screenId==="M30-S04")){
+  const m30=shellState.statuses.M30;if(m30==="role"||m30==="off")redirect("/workforce?refused=1");
+  return screenId==="M30-S03"?<Packages/>:<Approvals/>;
+ }
  const pharmacyDrawn=drawnRole==="R11"||(pharmacyTechnician&&!/^(M21-|M22-S01$)/.test(screenId)&&!("none" in pharmacyRoute(screenId,searchParams?await searchParams:{})));
  if(pharmacyDrawn){
   const m13=shellState.statuses.M13;

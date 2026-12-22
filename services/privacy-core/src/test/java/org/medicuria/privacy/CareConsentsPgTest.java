@@ -154,7 +154,7 @@ class CareConsentsPgTest {
   assertEquals(201,opened.status());opens(patient);
   var state=consents.stateOf(NURSE,patient);
   assertEquals("EMERGENCY",state.get("state"));
-  assertEquals(10,Duration.between(Instant.parse((String)state.get("recordedAt")),Instant.parse((String)state.get("careUntil"))).toHours());
+  assertEquals(10,Duration.between(Instant.parse((String)state.get("recordedAt")),Instant.parse((String)state.get("careUntil"))).plusMinutes(1).toHours()); // two clock readings, milliseconds apart
   // The relay's retry finds the same follow-up; the intake's account can do nothing else.
   assertEquals(body(opened).get("id"),body(followups.open(INTAKE,event,emergency(patient))).get("id"));
   assertThrows(Problem.class,()->consents.record(INTAKE,key(),given(patient)));

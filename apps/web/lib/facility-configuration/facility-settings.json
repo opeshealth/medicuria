@@ -13967,6 +13967,30 @@
   }
  },
  {
+  "key": "m30.rulePackageApproval",
+  "module": "M30",
+  "labelEn": "Who writes and approves the prescribing rule package",
+  "labelFr": "Qui rédige et approuve les règles de prescription",
+  "type": "enum",
+  "default": "THREE_JOBS",
+  "options": [
+   "THREE_JOBS",
+   "MEDICAL_DIRECTORS"
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-content-core",
+  "readApi": "GET /api/v1/content/governance/settings",
+  "writeApi": "POST /api/v1/content/governance/settings",
+  "screenId": "M30-S04",
+  "permission": "m30:competency_verify",
+  "effect": "immediate",
+  "basis": "Owner decision, 22 December 2026: shared by the pharmacist, the head pharmacist and the medical director by default. The author and the two reviewers are always three different people.",
+  "state": "working",
+  "web": {
+   "read": "/api/content/proxy/governance/settings"
+  }
+ },
+ {
   "key": "m30.governance.competencyMaxDays",
   "module": "M30",
   "labelEn": "Longest competency validity (days)",

@@ -36,26 +36,43 @@ public class GovernanceService {
  }
 
  // ------------------------------------------------------------------ facility settings
- public record SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision){}
- private record Limits(int competency,int approval,int revision){}
+ /** Who may write and approve the prescribing rule package: shared by three jobs (the default), or the medical directors alone. */
+ public static final String THREE_JOBS="THREE_JOBS",MEDICAL_DIRECTORS="MEDICAL_DIRECTORS";
+ /** rulePackageApproval is optional: a caller that does not send it leaves the value as it is. */
+ public record SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval){}
+ private record Limits(int competency,int approval,int revision,String rulePackageApproval){}
  /** The caller is inside the facility scope. */
  private Limits limits(){
-  var r=db.rows("SELECT competency_max_days,approval_max_days,revision FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
-  return r.isEmpty()?new Limits(1096,366,0):new Limits(((Number)r.getFirst().get("competencyMaxDays")).intValue(),((Number)r.getFirst().get("approvalMaxDays")).intValue(),((Number)r.getFirst().get("revision")).intValue());
+  var r=db.rows("SELECT competency_max_days,approval_max_days,revision,rule_package_approval FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
+  return r.isEmpty()?new Limits(1096,366,0,THREE_JOBS):new Limits(((Number)r.getFirst().get("competencyMaxDays")).intValue(),((Number)r.getFirst().get("approvalMaxDays")).intValue(),((Number)r.getFirst().get("revision")).intValue(),(String)r.getFirst().get("rulePackageApproval"));
  }
- private static Map<String,Object> view(Limits l){return m("competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"revision",l.revision());}
+ /** The value in force, for the rule packages. The caller is inside the facility scope. */
+ static String rulePackageApproval(Db db){
+  var r=db.rows("SELECT rule_package_approval FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
+  return r.isEmpty()?THREE_JOBS:(String)r.getFirst().get("rulePackageApproval");
+ }
+ /** The value in force for the rest of this command: a change of the settings waits until the command has ended, and the command waits for a change. */
+ static String heldRulePackageApproval(Db db,Actor a){
+  db.jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(hashtextextended(?,0))::text",lockName(a,"settings",""));
+  return rulePackageApproval(db);
+ }
+ private static Map<String,Object> view(Limits l){return m("competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),"revision",l.revision());}
  public Map<String,Object> settings(Actor a){a.require(Perm.GOV_READ);return db.scoped(a,()->view(limits()));}
  /** Applies to new records at once. Records already made keep their own dates. */
  public Reply putSettings(Actor a,UUID cmd,SettingsRequest r){
   a.require(Perm.COMPETENCY_VERIFY);
   return db.command(a,cmd,"GOV_SETTINGS",r,()->{
    if(r.competencyMaxDays()<1||r.competencyMaxDays()>1096||r.approvalMaxDays()<1||r.approvalMaxDays()>366)throw new Violation("invalid_validity");
+   if(r.rulePackageApproval()!=null&&!THREE_JOBS.equals(r.rulePackageApproval())&&!MEDICAL_DIRECTORS.equals(r.rulePackageApproval()))throw new Violation("invalid_rule_package_approval");
    lock(a,"settings","");
-   if(limits().revision()!=r.expectedRevision())throw new Violation("stale_version");
+   Limits before=limits();
+   if(before.revision()!=r.expectedRevision())throw new Violation("stale_version");
+   String mode=r.rulePackageApproval()==null?before.rulePackageApproval():r.rulePackageApproval();
    int next=r.expectedRevision()+1;
-   db.jdbc.update("INSERT INTO medicuria_content.governance_settings(cell_id,facility_id,revision,competency_max_days,approval_max_days,actor_id,changed_at) VALUES (?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),next,r.competencyMaxDays(),r.approvalMaxDays(),a.id(),Timestamp.from(db.clock.instant()));
-   db.audit(a,cmd,"GOVERNANCE_SETTINGS",a.facility(),"CHANGE",null,"CHANGED",next,m("competencyMaxDays",r.competencyMaxDays(),"approvalMaxDays",r.approvalMaxDays()));
+   db.jdbc.update("INSERT INTO medicuria_content.governance_settings(cell_id,facility_id,revision,competency_max_days,approval_max_days,actor_id,changed_at,rule_package_approval) VALUES (?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),next,r.competencyMaxDays(),r.approvalMaxDays(),a.id(),Timestamp.from(db.clock.instant()),mode);
+   db.audit(a,cmd,"GOVERNANCE_SETTINGS",a.facility(),"CHANGE",null,"CHANGED",next,m("competencyMaxDays",r.competencyMaxDays(),"approvalMaxDays",r.approvalMaxDays(),
+    "rulePackageApproval",mode,"rulePackageApprovalBefore",before.rulePackageApproval()));
    return new Reply(200,view(limits()));
   });
  }
@@ -192,7 +209,8 @@ public class GovernanceService {
    return db.pageOf(db.rows("SELECT * FROM medicuria_content."+table+" ORDER BY "+order+" LIMIT ? OFFSET ?",size,(long)page*size),page,size,total);
   });
  }
+ private static String lockName(Actor a,String module,String workflow){return "m30governance|"+a.cell()+"|"+a.facility()+"|"+module+"|"+workflow;}
  private void lock(Actor a,String module,String workflow){
-  db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text","m30governance|"+a.cell()+"|"+a.facility()+"|"+module+"|"+workflow);
+  db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text",lockName(a,module,workflow));
  }
 }
