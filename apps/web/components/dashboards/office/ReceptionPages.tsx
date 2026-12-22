@@ -28,7 +28,8 @@ import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
 import {call as privacyCall} from "../../../lib/privacy/client";
-import {toCode} from "../../privacy/people";
+import {careConsentText,consentFailure,consentRequest,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
+import {CareConsentNotice} from "../../privacy/CareConsentNotice";
 import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
 import {INCIDENT_CATEGORIES,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
@@ -728,6 +729,7 @@ function isoOf(dmyText:string):string|null{
  const iso=`${m[3]}-${m[2]}-${m[1]}`,d=new Date(iso+"T00:00:00Z");
  return d.toISOString().slice(0,10)===iso&&iso<=new Date().toISOString().slice(0,10)?iso:null;
 }
+type ConsentDue={id:string;key:string;request:{route:string;body:Record<string,string>};missed:string[]};
 function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrival=ctx.params.get("arrival");
  // The form's first language is the hospital setting m01.reception.defaultRegistrationLanguage (default French).
@@ -752,6 +754,27 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const docForm={type:v.idt,number:v.idn,issuer:v.iss},docRequired=regSettings.identityDocumentRequired&&!docLater;
  const own=useCodes.find(c=>PHONE.test(c.code+" "+c.labelEn)&&!KIN.test(c.code+" "+c.labelEn))??useCodes.find(c=>!KIN.test(c.code+" "+c.labelEn));
  const kinCode=useCodes.find(c=>KIN.test(c.code+" "+c.labelEn));
+ /** The consent of a patient who is registered but whose consent did not reach the server: held until it is saved. */
+ const [consentDue,setConsentDue]=useState<(ConsentDue&{why:string})|null>(null);
+ async function recordConsent(due:ConsentDue){
+  const r=await privacyCall<Partial<CareConsent>>("POST",due.request.route,{key:due.key,body:due.request.body});
+  if(!r.ok){setOk(fill(t.saved,{m:recordNumber(due.id)})+(due.missed.length?" "+t.partial+due.missed.join(", "):""));setConsentDue({...due,why:consentFailure(r,lang)});return;}
+  setConsentDue(null);
+  finish(due.id,due.request.route==="consent-followups"?" "+t.consentLater:r.data.state==="WAITING_APPROVAL"?" "+careConsentText(lang).WAITING_APPROVAL:"",due.missed);
+ }
+ /** The registration is complete: on to Confirm identity, or to the desk. */
+ function finish(id:string,later:string,missed:string[]){
+  const text=fill(t.saved,{m:recordNumber(id)})+later+(missed.length?" "+t.partial+missed.join(", "):"");
+  setOk(text);
+  if(arrival){
+   savedNotice={arrival,text};
+   ctx.go(deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+id));
+  }else if(!missed.length){
+   // No arrival yet: the new patient goes on to the desk (same route as "Check in today"). Details that were not kept hold the page, so they are read.
+   saidNext=text;
+   ctx.go(deskHref("arrivals","walkin=1&patient="+id));
+  }
+ }
  async function save(){
   setError("");setOk("");
   const full=(v.gn.trim()+" "+v.fn.trim()).trim();
@@ -794,36 +817,15 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
     const s=await bff("registry","POST","attributes/"+id,{body:{...body,commandId:uuidV4()}});
     if(!s.ok)missed.push(label);
    }
-   // The drawn consent choice becomes a consent directive for the new record (M32, as on the doctor
-   // Patients page), saved as a draft a second person verifies. "Not possible now" (emergency) records
-   // no directive; a refusal is reported with the other details that were not kept, never blocking registration.
-   if(v.cs==="given"||v.cs==="relative"){
-    const now=new Date(),until=new Date(now);until.setFullYear(until.getFullYear()+1);
-    const s=await privacyCall("POST","directives",{body:{subjectRef:id,purpose:toCode("keep this record"),recipient:toCode("hospital care team"),operation:toCode("keep record and provide care"),
-     effectiveAt:now.toISOString(),expiresAt:until.toISOString(),evidenceRef:(v.cs==="relative"?"Relative consent at the registration desk ":"Patient consent at the registration desk ")+now.toISOString().slice(0,10)}});
-    if(!s.ok)missed.push(t.consentShort);
-   }
-   // "Not possible now": a consent follow-up (M32) reminds reception to collect consent later. One Idempotency-Key per
-   // registered patient, so a retry after a lost reply returns the same open follow-up. EMERGENCY when the linked arrival
-   // is an emergency visit, otherwise PATIENT_UNABLE. A refusal is shown in words; registration itself is never undone.
-   let later="";
-   if(v.cs==="notpossible"){
-    const emergency=arrivalsOf(ctx.day).some(a=>a.arrivalId===arrival&&a.visitType==="EMERGENCY");
-    const f=await privacyCall("POST","consent-followups",{key:uuidV4(),body:{subjectRef:id,reason:emergency?"EMERGENCY":"PATIENT_UNABLE",source:"RECEPTION"}});
-    later=f.ok?" "+t.consentLater:" "+t.consentFollowNotSaved+(f.status===403?t.forbidden:f.code);
-   }
+   // The drawn consent choice is recorded for the care team (M32 care-consents), or as the follow-up of "Not possible now", which allows care for a
+   // limited time. One Idempotency-Key per registered patient. A failure never undoes the registration, but the patient cannot be treated without
+   // it: the page stays, says so, and offers Try again.
+   const request=consentRequest(v.cs,id,{emergency:from?.visitType==="EMERGENCY"});
+   const due:ConsentDue|null=request?{id,key:uuidV4(),request,missed}:null;
    setV(reg0);setMsg("");
    forgetHalfDone();
    markSaved();  // the patient is registered (2xx); attribute or consent steps that missed are reported, not left as unsaved edits
-   setOk(fill(t.saved,{m:recordNumber(id)})+later+(missed.length?" "+t.partial+missed.join(", "):""));
-   if(arrival){
-    savedNotice={arrival,text:fill(t.saved,{m:recordNumber(id)})+later+(missed.length?" "+t.partial+missed.join(", "):"")};
-    ctx.go(deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+id));
-   }else if(!missed.length&&(!later||later===" "+t.consentLater)){
-    // No arrival yet: the new patient goes on to the desk (same route as "Check in today"). Details that were not kept hold the page, so they are read.
-    saidNext=fill(t.saved,{m:recordNumber(id)})+later;
-    ctx.go(deskHref("arrivals","walkin=1&patient="+id));
-   }
+   if(due)await recordConsent(due);else finish(id,"",missed);
   }finally{setBusy(false);}
  }
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"kph"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
@@ -851,8 +853,10 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <label className="rc-tick"><input type="checkbox" checked={v.notSame} onChange={e=>set("notSame")(e.target.checked)}/>{t.notSame}</label></div>}
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {ok&&<Note icon={CircleCheck} tone="ok" role="status">{ok}</Note>}
+  {consentDue&&<div role="alert" data-reception-consent-failed><Note icon={TriangleAlert} tone="urg">{consentDue.why}</Note>
+   <Row end><button type="button" className="button-primary" disabled={busy} onClick={()=>{setBusy(true);void recordConsent(consentDue).finally(()=>setBusy(false));}} data-reception-consent-retry><RotateCcw aria-hidden="true"/><span>{careConsentText(lang).retry}</span></button></Row></div>}
   <Row end><button type="button" className="button-secondary" onClick={()=>{setV(reg0);setMsg("");setError("");setOk("");}}><Eraser aria-hidden="true"/><span>{t.clear}</span></button>
-   <button type="button" className="button-primary" disabled={busy} onClick={()=>void save()} data-reception-save-patient><Check aria-hidden="true"/><span>{t.savePatient}</span></button></Row>
+   <button type="button" className="button-primary" disabled={busy||!!consentDue} onClick={()=>void save()} data-reception-save-patient><Check aria-hidden="true"/><span>{t.savePatient}</span></button></Row>
  </div></UnsavedScope>;
 }
 
@@ -1195,22 +1199,20 @@ function RegistryCounts({t,charts}:{t:T;charts:"state"|"sex"|"both"}){
  return charts==="state"?stateChart:charts==="sex"?sexChart:<>{stateChart}{sexChart}</>;
 }
 /**
- * The drawn Consent row of the patient panel, from the real consent directives (M32): only this patient's directives are read
- * (GET directives?subjectRef=<patient>, the privacy service filters on the server), and the newest one's state is shown.
+ * The drawn Consent row of the patient panel, from the patient's consent for care (M32, GET care-consents?subjectRef=<patient>).
  * An unreadable or absent record shows "—", never an invented state.
  */
-type ConsentState=""|"ACTIVE"|"REVOKED"|"PENDING";
-const consentWord=(t:T,s:ConsentState)=>s==="ACTIVE"?t.consents[0]:s==="REVOKED"?t.consentRevoked:s==="PENDING"?t.consentPending:"";
-function useConsentState(patientId:string):ConsentState{
+type ConsentState=""|"ACTIVE"|"RELATIVE"|"REVOKED"|"PENDING";
+const consentWord=(t:T,s:ConsentState)=>s==="ACTIVE"?t.consents[0]:s==="RELATIVE"?t.consents[1]:s==="REVOKED"?t.consentRevoked:s==="PENDING"?t.consentPending:"";
+function useConsentState(patientId:string,tick=0):ConsentState{
  const [state,setState]=useState<ConsentState>("");
  useEffect(()=>{let live=true;setState("");
-  void privacyCall<{subject_ref?:string;status?:string;created_at?:string}[]>("GET","directives",{query:{subjectRef:patientId,limit:20}}).then(r=>{
-   if(!live||!r.ok||!Array.isArray(r.data))return;
-   // Kept as a guard: a server that ignores subjectRef must still never show another patient's consent.
-   const mine=r.data.filter(d=>d.subject_ref===patientId).sort((x,y)=>String(y.created_at??"").localeCompare(String(x.created_at??"")));
-   const d=mine[0];if(!d)return;
-   setState(d.status==="ACTIVE"?"ACTIVE":d.status==="REVOKED"?"REVOKED":"PENDING");});
-  return()=>{live=false;};},[patientId]);
+  void privacyCall<CareConsent>("GET","care-consents",{query:{subjectRef:patientId}}).then(r=>{
+   // Kept as a guard: an answer about another patient is never shown.
+   if(!live||!r.ok||r.data?.subjectRef!==patientId)return;
+   const s=r.data.state;
+   setState(s==="RECORDED"?(r.data.givenBy==="RELATIVE"?"RELATIVE":"ACTIVE"):s==="REFUSED"?"REVOKED":s==="NOT_RECORDED"?"":"PENDING");});
+  return()=>{live=false;};},[patientId,tick]);
  return state;
 }
 /** What the drawn registration form prints about one patient; an empty value prints the drawn dotted line. */
@@ -1240,7 +1242,8 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
  const {d,read:reread}=useDetail(p.patientId);
  const detail=d&&d!=="failed"?d:null;
  const [form,setForm]=useState<""|"correct"|"verify">(""),[card,setCard]=useState(false);
- const {said,setSaid}=useSaid(),consent=useConsentState(p.patientId),healthId=useHealthIdLink(p.patientId),staff=useStaffDirectory();
+ const [consentTick,setConsentTick]=useState(0);
+ const {said,setSaid}=useSaid(),consent=useConsentState(p.patientId,consentTick),healthId=useHealthIdLink(p.patientId),staff=useStaffDirectory();
  const items=state.phase==="ready"?state.data.items:null;
  const kin=items?.find(i=>i.kind==="CONTACT"&&KIN.test(i.code??"")),addr=items?.find(i=>i.kind==="ADDRESS"),idDoc=items?.find(i=>i.kind==="IDENTIFIER");
  // Register patient keeps the next of kin as one contact, "name · phone": the form prints the two apart.
@@ -1262,6 +1265,7 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
   <h2>{detail?.legalName??p.name??"—"}</h2><Pill tone={statusTone(status)}>{STATUS_WORD(t,status)}</Pill>
   <Kv rows={[[t.record,recordNumber(p.patientId)],[t.born,bornText(t,person)],[t.sex.replace(/\s*\*$/,""),sexShort(detail?.administrativeSex??p.sex,lang)||"—"],[t.phone,p.phone||t.none],[t.town2,addr?.fields.locality||addr?.fields.line1||"—"],
    [t.languageShort,detail?.language==="en"?t.english:detail?.language==="fr"?"Français":"—"],[t.kinShort,kin?.fields.value||"—"],[t.idDocument,idText(lang)||"—"],[t.healthIdOhn,healthId?<Pill key="h" tone={healthId==="LINKED"?"ok":"warn"}>{healthIdWord(t,healthId)}</Pill>:<span key="h" className="g">—</span>],[t.consentShort,consentWord(t,consent)||"—"]]}/>
+  <CareConsentNotice patientId={p.patientId} lang={lang} onSaved={()=>setConsentTick(n=>n+1)}/>
   <Row><Go href={checkIn} icon={UserCheck} primary>{t.checkIn}</Go>
    <Go href={deskHref("appointments","book="+encodeURIComponent(p.patientId))} icon={Calendar}>{t.bookFor}</Go>
    {toggle("correct",t.correct,Pencil)}

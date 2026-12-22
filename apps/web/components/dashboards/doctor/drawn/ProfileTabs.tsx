@@ -11,6 +11,7 @@
  * What no service sends (blood group, card validity, duty names and places, payslips) is "—" with the reason; nothing is invented.
  */
 import {DateInput} from "../../../ui/DateInput";
+import {leaveFigure} from "../../../../lib/hr/hire-date";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {BadgeCheck,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye,EyeOff,FileText,Lock,MapPin,Plus,Printer,Send,Trash2,User,Wallet} from "lucide-react";
@@ -141,7 +142,7 @@ export function DrawnSchedule({lang,onLeave}:{lang:Lang;onLeave:()=>void}){
 
 /* ---------- Leave ---------- */
 type LeaveReq={id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null};
-type Own={linked:boolean;leaveTypes?:{id:string;code:string;paid:boolean}[];balances?:{leaveType:string;paid:boolean;balance:string}[];requests?:LeaveReq[]};
+type Own={linked:boolean;leaveTypes?:{id:string;code:string;paid:boolean}[];balances?:{leaveType:string;paid:boolean;balance:string|null}[];requests?:LeaveReq[]};
 const LEAVE_TONE:Record<string,Tone>={APPROVED:"ok",REJECTED:"urg",SUBMITTED:"warn"};
 const LEAVE_CODES:Record<Lang,Record<string,string>>={
  en:{insufficient_leave:"Your balance is too low for these days.",duplicate_record:"You already have a leave request covering these dates.",invalid_leave:"These dates cannot be requested. Check the dates and that they include a working day.",
@@ -175,7 +176,7 @@ export function DrawnLeave({lang,asking,onAsk}:{lang:Lang;asking:boolean;onAsk:(
     {(data.requests??[]).map(r=><tr key={r.id}><td>{r.leaveType}{r.decisionNote?<small className={p.small}>{t.note}: {r.decisionNote}</small>:null}</td><td>{day(r.fromDate)}</td><td>{day(r.toDate)}</td><td>{String(r.days)}</td>
      <td><Pill tone={LEAVE_TONE[r.status]??"grey"}>{enumLabel(lang,"leave",r.status)}</Pill></td></tr>)}
    </Table>
-   {(data.balances??[]).map(b=><small key={b.leaveType} className={p.small}>{fill(t.daysLeft,{t:b.leaveType,n:b.paid?b.balance:t.unpaid})}</small>)}
+   {(data.balances??[]).map(b=><small key={b.leaveType} className={p.small}>{b.paid&&b.balance===null?`${b.leaveType}: ${leaveFigure(null,lang==="fr")}`:fill(t.daysLeft,{t:b.leaveType,n:b.paid?b.balance??"—":t.unpaid})}</small>)}
    <small className={p.small}>{t.leaveNote}</small>
   </>}
   {asking&&data?.linked&&<Drawer title={t.requestLeave} onClose={()=>onAsk(false)} lang={lang}>

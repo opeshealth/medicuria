@@ -58,7 +58,8 @@ orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
 orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage
 orgeditor|audit||m34:read,m34:search,m34:timeline
 # Hospital administrator: may direct WARD-LEVEL nursing tasks to a named nurse (nursing_task:ward_assign: create, assign, reassign and follow the ones it assigned). It never reaches a patient task, a task list or patient data.
-orgeditor|clinical|aggregate|bed:read,bed:manage,nursing_task:ward_assign
+# The staff file also counts a person's tasks for the administrator and the director (nursing_task:staff_totals: counts only, no title, no patient).
+orgeditor|clinical|aggregate|bed:read,bed:manage,nursing_task:ward_assign,nursing_task:staff_totals
 # Statistician: reads the clinical figures too. Approving and downloading a governed export stays with a second person.
 analyticsviewer|analytics||m28:read_clinical,m28:stat_read,m28:stat_prepare,m28:stat_manual_entry,m28:stat_correction
 # Doctor: drafts, sends, withdraws and cancels referrals; marks one urgent, answers a received one and closes it (drawing 2-doctor, owner decision 2026-12-21).
@@ -127,7 +128,8 @@ registrar|operations||m37:inbox,m37:create,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
 # Pharmacist: registers a batch and records a delivery or an adjustment (drawing 5, Inventory). secrets.sh gives it to a new stack since 11 December
 # 2026; only this file reaches a stack built before that. A different person still approves every movement before the stock changes.
-pharmacist|pharmacy||pharmacy.reserve,pharmacy.stock.propose
+# The pharmacist also proposes a pharmacy rule, first of all which medicines are controlled; the service refuses the proposer as reviewer.
+pharmacist|pharmacy||pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
 # Doctor: answers the pharmacist's question and reads the pharmacy's hold, substitution and stop on a prescription this doctor may open (checked by the medication service). Never the queue, stock or dispensing.
 # Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
 pharmacychecker|pharmacy||pharmacy.exception.resolve
@@ -174,7 +176,7 @@ analyticschecker|specialty||m17:statistics_read
 # statistician), never an approval, export or settings grant.
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
 # Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
-hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read,authority:work_by_job
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read,authority:work_by_job,nursing_task:staff_totals
 hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,m37:inbox
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.

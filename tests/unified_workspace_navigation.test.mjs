@@ -296,7 +296,8 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  assert.ok(noInsurance.includes("Charges")&&!noInsurance.includes("Claims"),noInsurance.join());
  // Owner decision, 16 Dec 2026: the billing officer has no claims work even when insurance is on; the insurance officer has it.
  const billingRail=drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-BILLINGANDINSURANCEOFFICER"}})));
- assert.deepEqual(billingRail,["Patient accounts","Charges","Invoices","Price list","Reports","Help","Stock requests"]);
+ // Billing setup is not in the officer's drawing: the job proposes prices and set-up (m19:config) and had no other way to the page (22 December 2026).
+ assert.deepEqual(billingRail,["Patient accounts","Charges","Invoices","Price list","Reports","Billing setup","Help","Stock requests"]);
  // A drawn item this session may not open is not shown (a menu grants nothing).
  const narrow=drawnItems(sidebar(render({statuses:{M05:"available"},extra:{roleProfile:"R01"}})));
  assert.ok(narrow.includes("Consultations")&&!narrow.includes("Ward & beds"),narrow.join());

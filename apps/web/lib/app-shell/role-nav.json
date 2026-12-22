@@ -4996,6 +4996,14 @@
        "area": "M19"
       },
       {
+       "en": "Billing setup",
+       "fr": "Paramètres de facturation",
+       "icon": "Settings",
+       "ids": [
+        "M19-S08"
+       ]
+      },
+      {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
@@ -5297,6 +5305,13 @@
        "ids": [
         "M22-S03"
        ]
+      },
+      {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup",
+       "area": "M13"
       }
      ]
     }
@@ -6377,6 +6392,13 @@
        "ids": [
         "M22-S03"
        ]
+      },
+      {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup",
+       "area": "M13"
       }
      ]
     }
@@ -7120,6 +7142,13 @@
        "area": "M12"
       },
       {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup",
+       "area": "M12"
+      },
+      {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
@@ -7766,6 +7795,13 @@
        "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/radiology/settings",
+       "area": "M12"
+      },
+      {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup",
        "area": "M12"
       },
       {
@@ -8566,6 +8602,12 @@
        "area": "M28"
       },
       {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup"
+      },
+      {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
@@ -9073,6 +9115,12 @@
         "M37-S01",
         "M37-S02"
        ]
+      },
+      {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup"
       },
       {
        "en": "Help",
@@ -9606,6 +9654,12 @@
        ]
       },
       {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup"
+      },
+      {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
@@ -9835,6 +9889,12 @@
         "M37-S01",
         "M37-S02"
        ]
+      },
+      {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup"
       },
       {
        "en": "Help",
@@ -10425,6 +10485,12 @@
         "M37-S01",
         "M37-S02"
        ]
+      },
+      {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup"
       },
       {
        "en": "Help",
@@ -15204,6 +15270,12 @@
         "M37-S01",
         "M37-S02"
        ]
+      },
+      {
+       "en": "First-day set-up",
+       "fr": "Mise en service",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/clinical/first-day-setup"
       },
       {
        "en": "Help",

@@ -14,6 +14,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {newIntentKey,uuid} from "../../lib/clinical-bff";
 import {takeContext as takeTaskContext} from "../../lib/clinical-notes-and-diagnoses/task-context";
+import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {takeClinicalWorkspaceEntry} from "../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {Badge,StateMessage} from "../dashboards/kit";
 import ConsultationOverview from "../consultation/ConsultationOverview";
@@ -21,6 +22,7 @@ import {useM05NavigationHandoff} from "../notes/M05TaskLinks";
 import {StartVisit} from "../notes/StartVisit";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import {CareChartLink} from "../care-chart/CareChartLink";
+import {CareConsentNotice} from "../privacy/CareConsentNotice";
 import {PatientTaskLink} from "./PatientTaskLink";
 import {EncounterStatePanel} from "./EncounterCommands";
 import {QueueTriageRecord} from "../triage/QueueTriageRecord";
@@ -94,8 +96,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  // V1140: the patient withdrew "care team can read my record" in the portal. The chart still opens (treatment is never blocked); the
  // opening is recorded on the server and said here.
  const [againstChoice,setAgainstChoice]=useState(false);
+ /** The chart is closed because consent for care is missing or refused: said by CareConsentNotice instead of "could not be opened". */
+ const [consentStops,setConsentStops]=useState(false);
+ useEffect(()=>setConsentStops(false),[visit.patient]);
  const [noVisits,setNoVisits]=useState(false),[visitListKey,setVisitListKey]=useState(0);
  const opened=useRef("");
+ /** The visit is being checked in or activated: the patient stays as shown until the answer is there. */
+ const [stateBusy,setStateBusy]=useState(false);
  const [unlinkedTicket,setUnlinkedTicket]=useState(""),[triage,setTriage]=useState<{patient:string;entry:string}|null>(null);
  // The queue ticket of the consultation in progress: handed over by the queue, or found again on the server (see below).
  const [ticket,setTicket]=useState<{patient:string;entry:string}|null>(null);
@@ -133,16 +140,19 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),READ_TIMEOUT_MS);
   let live=true;
   // A refresh of the same visit keeps the chart on screen; only a newly chosen visit shows the opening message.
-  const key=visit.patient+"/"+visit.encounter;
+  const key=visit.patient+"/"+visit.encounter,session=observationSessionBoundary();
   setPhase(previous=>previous==="ready"&&opened.current===key?"ready":"loading");
+  const changedHands=()=>{if(observationSessionBoundary()===session)return false;setVisit({patient:"",encounter:""});setTicket(null);setTriage(null);return true;};
   void (async()=>{
    try{
     const r=await fetch("/api/clinical/longitudinal/"+visit.patient+"/"+visit.encounter+"/summary",{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
     if(!live)return;
+    // Another person signed in while this visit was being read: nothing asked for by the first person is shown to the second.
+    if(changedHands())return;
     if(r.status!==200){setPhase(r.status===401?"login":r.status===403||r.status===404?"denied":"unavailable");return;}
-    const body=await r.json() as {patientId?:unknown;encounterId?:unknown;data?:{stage?:unknown;openedAgainstPortalChoice?:unknown}};
-    if(!live)return;
-    if(body?.patientId!==visit.patient||body.encounterId!==visit.encounter||typeof body.data?.stage!=="string"){setPhase("unavailable");return;}
+    const body=await r.json() as {patientId?:unknown;encounterId?:unknown;data?:{encounterId?:unknown;stage?:unknown;openedAgainstPortalChoice?:unknown}};
+    if(!live||changedHands())return;
+    if(body?.patientId!==visit.patient||body.encounterId!==visit.encounter||(body.data?.encounterId!==undefined&&body.data.encounterId!==visit.encounter)||typeof body.data?.stage!=="string"){setPhase("unavailable");return;}
     opened.current=key;setStage(body.data.stage);setAgainstChoice(body.data.openedAgainstPortalChoice===true);setPhase("ready");
    }catch{if(live)setPhase("unavailable");}
    finally{clearTimeout(timer);}
@@ -311,21 +321,22 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    <FinishConsultationDialog open={confirmFinish} where="chart" lang={lang} patientName={patientName} busy={finish==="busy"}
    onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
   {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={continueOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
-  {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
+  {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} disabled={stateBusy} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
+  {uuid.test(visit.patient)&&(phase==="ready"||phase==="denied"||phase==="unavailable")&&<CareConsentNotice patientId={visit.patient} lang={lang} source="CONSULTATION" onStop={setConsentStops} onSaved={again}/>}
   <div data-visit-status={phase}>
    {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
    {phase==="login"&&<StateMessage kind="login" message={t.login} action={signIn}/>}
-   {phase==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
-   {phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className="sm" onClick={again}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
+   {phase==="denied"&&!consentStops&&<StateMessage kind="denied" message={t.denied}/>}
+   {phase==="unavailable"&&!consentStops&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className="sm" onClick={again}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
   </div>
   {chartReady&&<>
    {againstChoice&&<p className={workspace.context} role="note">{lang==="fr"
     ?"Ce patient a retiré dans son portail l’accord « L’équipe soignante peut lire mon dossier ». Vous pouvez soigner : cette ouverture du dossier est enregistrée."
     :"This patient withdrew “Care team can read my record” in their portal. You can still treat them: this opening of the chart is recorded."}</p>}
    {screen!=="M05-S01"&&<p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>}
-   {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onCommandComplete={again}/>}
+   {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onBusyChange={setStateBusy} onCommandComplete={again}/>}
    <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
     visitStage={stage||undefined}
     // On the patient page the visit's other ways in sit in the one action row, and finishing the consultation ends it (owner design 2026-12-12).

@@ -1375,6 +1375,91 @@
    }
   },
   "/api/v1/clinical/medication-administration-policies": {
+   "get": {
+    "summary": "Every version of the administration policy and its state (facility:view)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "policyVersion",
+             "status",
+             "evidenceRef",
+             "proposedBy",
+             "proposedByMe",
+             "approvedBy"
+            ],
+            "properties": {
+             "policyVersion": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "status": {
+              "type": "string",
+              "enum": [
+               "DRAFT",
+               "ACTIVE",
+               "RETIRED"
+              ]
+             },
+             "payload": {
+              "type": "object",
+              "description": "Only for a holder of the propose or approve permission, and never for a retired version."
+             },
+             "evidenceRef": {
+              "type": "string"
+             },
+             "proposedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "proposedByMe": {
+              "type": "boolean"
+             },
+             "approvedBy": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "operationId": "listAdministrationPolicyVersions"
+   },
    "post": {
     "summary": "Maker proposes a DRAFT policy (medication:policy:propose)",
     "security": [

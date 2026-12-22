@@ -14,7 +14,7 @@ const T={
 } as const;
 
 /** The server's answer to a renewal; null when none came. Without the readable form token the session cookies have already run out. */
-async function ask():Promise<SessionAnswer|null>{
+export async function askSession():Promise<SessionAnswer|null>{
  const headers=csrfHeader();
  if(!headers["x-synq-ops-csrf"])return {state:"ended"};
  const stop=new AbortController(),timer=window.setTimeout(()=>stop.abort(),12000);
@@ -30,10 +30,10 @@ async function ask():Promise<SessionAnswer|null>{
  * using the screen is covered by the screen lock; behind the lock the sign-in is kept too, and only their own PIN opens it. The page is never
  * left or read again when the sign-in ends, so what was typed stays; only when another person has signed in is it read again.
  */
-export function SessionKeeper({lang,person,tag,idleMs,locked}:{lang:"en"|"fr";person:string|null;tag:string|null;idleMs:number|null;locked:boolean}){
+export function SessionKeeper({lang,person,tag,idleMs,locked,onTag}:{lang:"en"|"fr";person:string|null;tag:string|null;idleMs:number|null;locked:boolean;/** The same person signed in again: the tag of their new sign-in, so use of any of their tabs counts for the idle lock. */onTag?:(tag:string)=>void}){
  const [notice,setNotice]=useState<SessionNotice>({show:"none"});
- const at=useRef({person,tag,idleMs,locked});
- at.current={person,tag,idleMs,locked};
+ const at=useRef({person,tag,idleMs,locked,onTag});
+ at.current={person,tag,idleMs,locked,onTag};
  useEffect(()=>{
   let used=Date.now(),live=true;
   const inUse=()=>{
@@ -45,9 +45,10 @@ export function SessionKeeper({lang,person,tag,idleMs,locked}:{lang:"en"|"fr";pe
    if(!live)return;
    const next=sessionNotice(answer,at.current.person);
    if(next.show==="reload"){window.location.reload();return;}
+   if(answer.state==="active"&&answer.tag&&answer.person===at.current.person&&answer.tag!==at.current.tag)at.current.onTag?.(answer.tag);
    setNotice(next);
   };
-  const keeper=createKeeper({ask:()=>oneAtATime(ask),inUse,show});
+  const keeper=createKeeper({ask:()=>oneAtATime(askSession),inUse,show});
   const look=()=>void keeper.look();
   const touch=()=>{used=Date.now();look();};
   // Back on this tab, perhaps after signing in again in another one: ask at once.

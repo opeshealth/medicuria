@@ -7,7 +7,7 @@ import { mx } from '../medicuria/gateway';
 import { ApiError } from '../api/client';
 
 export type LeaveType = { id: string; code: string; paid: boolean };
-export type LeaveBalance = { leaveType: string; paid: boolean; balance: string };
+export type LeaveBalance = { leaveType: string; paid: boolean; /** null while the hire date is not known yet */ balance: string | null };
 export type LeaveRequestRow = { id: string; leaveType: string; fromDate: string; toDate: string; days: string | number; status: string; decisionNote?: string | null };
 export type MyLeave = { linked: boolean; leaveTypes?: LeaveType[]; balances?: LeaveBalance[]; requests?: LeaveRequestRow[] };
 

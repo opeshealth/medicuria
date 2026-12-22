@@ -93,7 +93,10 @@ try{
   const printed=page.frameLocator('iframe[title="Print staff ID"]');
   assert.equal(await printed.locator("img").getAttribute("src"),image);
   assert.equal(await printed.locator("article p").last().textContent(),"Staff ID · STAFF01");
-  await page.getByText("Scan a staff ID",{exact:true}).click();
+  // Each part opens in front of the page; it is closed before the next one is opened.
+  const part=name=>page.getByRole("button",{name,exact:true}).first();
+  const shut=async()=>{for(let i=0;i<4&&await page.locator("dialog[open]").count();i++){await page.locator("dialog[open]").last().getByRole("button",{name:"Close",exact:true}).first().click();await page.waitForTimeout(80);}assert.equal(await page.locator("dialog[open]").count(),0);};
+  await shut();await part("Scan a staff ID").click();
   await page.getByRole("button",{name:"Check in",exact:true}).click();
   await page.getByText("The result is unconfirmed. Retry this crossing.").waitFor();
   assert.equal(await page.evaluate(()=>window.fixtureStream.getTracks()[0].readyState),"ended");
@@ -109,13 +112,14 @@ try{
   await page.getByRole("button",{name:"Check out",exact:true}).click();
   await page.getByText("This QR code does not match this scanner.").waitFor();
   assert.equal(gatePosts.length,2);
-  await page.getByText("Scan a staff ID",{exact:true}).click();
-  await page.getByText("My shifts and attendance",{exact:true}).click();
-  await page.getByText("Scan at the gate",{exact:true}).click();
+  await shut();
+  await part("My shifts and attendance").click();
+  await page.getByText("Scan at the gate",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Check out",exact:true}).click();
   await page.getByText(/Check-out recorded/).waitFor();
   assert.equal(gatePosts.length,3);assert.equal(gatePosts.at(-1).body.scan,gate);
   assert.deepEqual(witnessPosts,["a".repeat(64),"a".repeat(64)+"."+gate]);
+  await shut();await part("Staff ID badge").click();
   await page.getByRole("button",{name:"Revoke badge"}).click();
   await page.getByRole("button",{name:"Confirm",exact:true}).click();
   await page.getByText("Badge revoked",{exact:true}).waitFor();
@@ -130,43 +134,43 @@ try{
   assert.equal(lostBadge.length,2);assert.equal(lostBadge[0],lostBadge[1]);
   assert.equal(await page.getByAltText("Staff attendance QR code").count(),0);
   assert.equal(await page.getByRole("button",{name:"Issue or replace badge"}).count(),1);
-  lostBadge=null;
+  lostBadge=null;await shut();
   groups+=8;
   await page.setViewportSize({width:1280,height:900});
  }
- await page.locator("#m26-lang").selectOption("en");await page.locator("#at-sq").fill("fi");await page.getByRole("button",{name:/Alpha, Fixture/}).click();
- await page.locator("#ca-d").fill("2026-11-29");await page.locator("#ca-i").fill("2026-11-29T08:00");await page.locator("#ca-o").fill("2026-11-29T16:00");
+ await page.locator('select:has(option[value="fr"])').first().selectOption("en");await page.locator("#at-sq").fill("fi");await page.getByRole("button",{name:/Alpha, Fixture/}).click();
+ await page.locator("#ca-d").fill("29/11/2026");await page.locator("#ca-i").fill("29/11/2026 08:00");await page.locator("#ca-o").fill("29/11/2026 16:00");
  // Use the existing form's action, independent of localized section wording.
- const submit=page.locator("#ca-i").locator("xpath=ancestor::section").getByRole("button").last();
+ const submit=page.locator("#ca-i").locator("xpath=ancestor::section[1]").getByRole("button",{name:/^(Record attendance|Enregistrer)/}).first();
  mode="network";hold={started:defer(),release:defer()};await submit.click();await hold.started.promise;
  if(process.env.ATTENDANCE_REPRO==="1"){
   const editable=await page.locator("#ca-i").isEnabled(),staffEditable=await page.getByRole("button",{name:/Beta, Fixture/}).isEnabled();assert.equal(editable,true);assert.equal(staffEditable,true);
-  await page.locator("#ca-i").fill("2026-11-29T09:00");await page.getByRole("button",{name:/Beta, Fixture/}).click();mode="normal";hold.release.resolve();await page.waitForFunction(()=>!document.querySelector("#ca-i").value);hold=null;mode="empty";await page.locator("#ca-i").fill("2026-11-29T09:00");await submit.click();await page.waitForFunction(()=>!document.querySelector("#ca-i").value);
+  await page.locator("#ca-i").fill("29/11/2026 09:00");await page.getByRole("button",{name:/Beta, Fixture/}).click();mode="normal";hold.release.resolve();await page.waitForFunction(()=>!document.querySelector("#ca-i").value);hold=null;mode="empty";await page.locator("#ca-i").fill("29/11/2026 09:00");await submit.click();await page.waitForFunction(()=>!document.querySelector("#ca-i").value);
   console.log(JSON.stringify({baseline:true,pendingInputsEditable:editable,pendingStaffEditable:staffEditable,newerInputErased:true,empty2xxClearsDraft:true,submittedStaff:"synthetic-A",liveWrites:false}));
  }else{
   assert.equal(await page.locator("#ca-i").isDisabled(),true);assert.equal(await page.locator("#ca-d").isDisabled(),true);assert.equal(await page.locator("#ca-o").isDisabled(),true);assert.equal(await page.locator("#at-sq").isDisabled(),true);assert.equal(await page.getByRole("button",{name:/Beta, Fixture/}).isDisabled(),true);groups++;
   // Programmatic events cannot bypass the synchronous pending guard.
   await page.locator("#ca-i").evaluate(el=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;setter.call(el,"2026-11-29T09:00");el.dispatchEvent(new Event("input",{bubbles:true}));});
-  hold.release.resolve();hold=null;await page.getByRole("alert").first().waitFor();assert.equal(await page.locator("#ca-i").inputValue(),"2026-11-29T08:00");groups++;
+  hold.release.resolve();hold=null;await page.getByRole("alert").first().waitFor();assert.equal(await page.locator("#ca-i").inputValue(),"29/11/2026 08:00");groups++;
   for(const failure of ["denied","null","empty","wrong-staff","wrong-date","wrong-time"]){
-   mode=failure;await submit.click();await page.getByRole("alert").first().waitFor();assert.equal(await page.locator("#ca-i").inputValue(),"2026-11-29T08:00");assert.equal(posts.at(-1).key,posts[0].key);assert.deepEqual(posts.at(-1).body,posts[0].body);groups++;
+   mode=failure;await submit.click();await page.getByRole("alert").first().waitFor();assert.equal(await page.locator("#ca-i").inputValue(),"29/11/2026 08:00");assert.equal(posts.at(-1).key,posts[0].key);assert.deepEqual(posts.at(-1).body,posts[0].body);groups++;
   }
   mode="normal";await submit.click();await page.waitForFunction(()=>document.querySelector("#ca-i").value==="");assert.equal(posts.at(-1).key,posts[0].key);groups++;
-  await page.locator("#ca-i").fill("2026-11-29T09:00");await page.locator("#ca-o").fill("2026-11-29T17:00");mode="network";await submit.click();await page.getByRole("alert").first().waitFor();assert.notEqual(posts.at(-1).key,posts[0].key);groups++;
+  await page.locator("#ca-i").fill("29/11/2026 09:00");await page.locator("#ca-o").fill("29/11/2026 17:00");mode="network";await submit.click();await page.getByRole("alert").first().waitFor();assert.notEqual(posts.at(-1).key,posts[0].key);groups++;
   const previousKey=posts.at(-1).key;await page.getByRole("button",{name:/Beta, Fixture/}).click();await submit.click();await page.getByRole("alert").first().waitFor();assert.equal(posts.at(-1).body.staffId,B);assert.notEqual(posts.at(-1).key,previousKey);groups++;
-  await page.locator("#m26-lang").selectOption("fr");assert.equal(await page.locator("#ca-i").inputValue(),"2026-11-29T09:00");assert.equal(await page.locator("#ca-o").inputValue(),"2026-11-29T17:00");groups++;
+  await page.locator('select:has(option[value="fr"])').first().selectOption("fr");assert.equal(await page.locator("#ca-i").inputValue(),"29/11/2026 09:00");assert.equal(await page.locator("#ca-o").inputValue(),"29/11/2026 17:00");groups++;
   if(!process.env.ATTENDANCE_SOURCE){
    access={self:false,attendant:true,workday:false};gets.length=0;
    await page.setViewportSize({width:320,height:740});
    await page.goto("https://attendance.fixture/?attendance");await page.addScriptTag({path:path.join(temporary,"bundle.js")});
-   await page.getByText("Scanner un badge du personnel",{exact:true}).click();
+   await page.getByRole("button",{name:"Scanner un badge du personnel",exact:true}).click();
    await page.getByRole("button",{name:"Pointer la sortie"}).waitFor();
    assert.equal(await page.getByText("Mes horaires et ma présence").count(),0);
    assert.ok(gets.every(path=>path==="gate/access"));groups++;
    access={self:true,attendant:false,workday:true};gets.length=0;
    await page.reload();await page.addScriptTag({path:path.join(temporary,"bundle.js")});
-   await page.getByText("Mes horaires et ma présence",{exact:true}).click();
-   await page.getByText("Scanner au poste de garde",{exact:true}).click();
+   await page.getByRole("button",{name:"Mes horaires et ma présence",exact:true}).click();
+   await page.getByText("Scanner au poste de garde",{exact:true}).waitFor();
    await page.getByRole("button",{name:"Pointer la sortie"}).waitFor();
    assert.equal(await page.getByText("Scanner un badge du personnel",{exact:true}).count(),0);
    assert.ok(gets.every(path=>path==="gate/access"||path==="me/workday"));groups++;

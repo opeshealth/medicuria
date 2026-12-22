@@ -134,6 +134,16 @@ public final class DoseAdministrationJdbc {
    return draft;
   });
  }
+ /** Which versions of the policy exist and in what state (set-up page). The content is given only to the people who propose or approve it. */
+ public Map<String,Object> policyVersions(TrustedAccessContext a){
+  gate.authorizationRef();need(a,"facility:view");
+  boolean content=a.capabilities().contains(DoseAdministrationModel.CAP_PROPOSE)||a.capabilities().contains(DoseAdministrationModel.CAP_APPROVE);
+  return Map.of("items",tx(c->SafetySql.query(c,"SELECT policy_version,status,payload::text,evidence_ref,proposed_by,approved_by FROM medication_admin_policy WHERE tenant_id=? ORDER BY policy_version DESC",r->{
+   Map<String,Object> o=new java.util.LinkedHashMap<>();UUID by=r.getObject(5,UUID.class),ok=r.getObject(6,UUID.class);
+   o.put("policyVersion",(long)r.getInt(1));o.put("status",r.getString(2));
+   if(content&&!"RETIRED".equals(r.getString(2)))o.put("payload",SafetyJson.parseObject(r.getString(3)));
+   o.put("evidenceRef",r.getString(4));o.put("proposedBy",by.toString());o.put("proposedByMe",by.equals(a.actorId()));o.put("approvedBy",ok==null?null:ok.toString());return o;},a.tenantId())));
+ }
  private static Policy policy(Connection c,TrustedAccessContext a) throws SQLException {
   var row=SafetySql.one(c,"SELECT policy_version,payload::text FROM medication_admin_policy WHERE tenant_id=? AND status='ACTIVE'",r->new Object[]{r.getInt(1),r.getString(2)},a.tenantId()).orElseThrow(()->new SafetyRefused("policy_unconfigured"));
   return DoseAdministrationModel.parsePolicy((Integer)row[0],SafetyJson.parseObject((String)row[1]));

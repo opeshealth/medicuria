@@ -10,3 +10,6 @@ export const LOCK_CHANNEL:string;
 export function lastUsedEntry(tag:string|null,at:number):string;
 export function idleLeft(now:number,idleMs:number,ownLast:number,stored:string|null,tag:string|null):number;
 export function lockChange(at:{marked:boolean;locked:boolean;message?:{type?:string;tag?:string|null}|null;tag:string|null}):"none"|"lock"|"open"|"reload";
+export const LOCK_WARNING_MS:number;
+export function warningLength(idleMs:number):number;
+export function coverAfter(answer:{state:string;person?:string|null}|null,person:string|null):"stay"|"ended"|"open"|"reload";

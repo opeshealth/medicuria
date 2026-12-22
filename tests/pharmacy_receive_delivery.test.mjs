@@ -45,4 +45,5 @@ test("the set-up gives ordinary reasons, keeps the hospital's own, and each read
  for(const c of codes)assert.notEqual(stateLabel(c,"en"),stateLabel(c,"fr"),c);
  assert.equal(stateLabel("SUPPLIER_DELIVERY","fr"),"Livraison du fournisseur");
  assert.equal(stateLabel("SYNTHETIC_OPENING_STOCK","en"),"Opening stock");assert.equal(stateLabel("SYNTHETIC_MAIN","en"),"Main");
- assert.match(seed,/\[\.\.\.new Set\(\[\.\.\.own, \.\.\.body\.codes\.filter\(c => !own\.includes\("SYNTHETIC_" \+ 
+ assert.match(seed,/\[\.\.\.new Set\(\[\.\.\.own, \.\.\.body\.codes\.filter\(c => !own\.includes\("SYNTHETIC_" \+ c\)\)\]\)\]/);
+});

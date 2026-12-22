@@ -11,7 +11,7 @@ export type Contacts={preferredName?:string|null;workPhone?:string|null;personal
  emergencyPhone?:string|null;languages?:string[];consultationPoints?:string[];version:number};
 export type Credential={id:string;kind:string;title:string;number:string|null;issuer:string|null;issuedOn:string|null;expiresOn:string|null;
  documentRef:string|null;status:string;decisionNote?:string|null;version:number};
-export type Employment={staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentName?:string;positionTitle?:string;hireDate:string;terminationDate:string|null};
+export type Employment={staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentName?:string;positionTitle?:string;hireDate:string;/** false: not known yet (lib/hr/hire-date.ts) */hireDateKnown?:boolean;terminationDate:string|null};
 
 const en={
  employment:"Employment",changeWorkspace:"Change job or shift",staffNumber:"Staff ID",name:"Name",department:"Department",position:"Position",status:"Employment status",hired:"Hire date",

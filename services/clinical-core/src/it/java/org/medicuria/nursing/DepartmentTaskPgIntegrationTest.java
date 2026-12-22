@@ -58,6 +58,24 @@ final class DepartmentTaskPgIntegrationTest {
   assertEquals(1L,f.count("SELECT count(*) FROM nursing_task_events WHERE task_id=? AND event_type='REASSIGNED'",r.taskId()));
  }
 
+ /** Staff file, 22 December 2026: counts of one person's tasks, for its own right only. */
+ @Test void taskTotalsCountOnePersonAndNeedTheirOwnRight()throws Exception{
+  var f=fixture();var hr=new Hr();UUID d=UUID.randomUUID();var head=f.who(Set.of());hr.put(head,d,"HEAD");
+  var member=f.who(Set.of());UUID m=hr.put(member,d,"MEMBER");var other=f.who(Set.of());UUID o=hr.put(other,d,"MEMBER");
+  var done=service(f,hr,head).create(head,UUID.randomUUID(),d,task(f,600,m,null,null),f.now);
+  service(f,hr,head).create(head,UUID.randomUUID(),d,task(f,-60,m,null,null),f.now);
+  service(f,hr,head).create(head,UUID.randomUUID(),d,task(f,600,o,null,null),f.now);
+  service(f,hr,member).complete(member,UUID.randomUUID(),done.taskId(),2,null,f.now);
+  var director=f.who(Set.of(StaffTaskTotalsJdbc.READ));var from=f.now.minusSeconds(3600);var to=f.now.plusSeconds(3600);
+  var totals=new StaffTaskTotalsJdbc(f.scoped(director)::open).of(director,m,null,from,to,f.now);
+  assertEquals(2L,totals.get("assigned"));assertEquals(1L,totals.get("done"));assertEquals(1L,totals.get("openNow"));assertEquals(1L,totals.get("lateNow"));assertEquals(0L,totals.get("notDone"));
+  assertEquals(totals,new StaffTaskTotalsJdbc(f.scoped(director)::open).of(director,m,member.actorId(),from,to,f.now),"a task is counted once");
+  refused("permission_denied",()->new StaffTaskTotalsJdbc(f.scoped(head)::open).of(head,m,null,from,to,f.now));
+  refused("invalid_period",()->new StaffTaskTotalsJdbc(f.scoped(director)::open).of(director,m,null,to,from,f.now));
+  var elsewhere=f.who(f.tenant,f.fac2,Set.of(StaffTaskTotalsJdbc.READ));
+  assertEquals(0L,new StaffTaskTotalsJdbc(f.scoped(elsewhere)::open).of(elsewhere,m,null,from,to,f.now).get("assigned"));
+ }
+
  @Test void withoutAnAnswerFromHrNothingIsDirectedButTheHolderStillWorks()throws Exception{
   var f=fixture();var hr=new Hr();UUID d=UUID.randomUUID();var head=f.who(Set.of());UUID h=hr.put(head,d,"HEAD");
   var r=service(f,hr,head).create(head,UUID.randomUUID(),d,task(f,600,h,null,null),f.now);

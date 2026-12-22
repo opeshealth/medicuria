@@ -18,13 +18,15 @@ import {INTERACTION_ACK,type InteractionScreen} from "../../medication/Interacti
 import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
 import {uuidV4} from "../../../lib/uuid";
 import {isBatchOf,mayBeBatchOf} from "../../../lib/pharmacy/medicine-codes.mjs";
+import {usableBatch} from "../../record-detail/medicine-links.mjs";
+import {isExpired} from "../../../lib/pharmacy/expired-stock.mjs";
 import {StaffPicker} from "../../dashboards/kit";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {facilityToday} from "../../../lib/facility-profile";
 import {B,Check,Field,Note,Ok,Packs,Tag,css,isId,s,monthYear,qty as num,useIo,useRead,useSay,type Row} from "./kit";
 import {DocPreview} from "./prints";
-import {priorityOf,stageOf,statusOf,word,type MedicineNames} from "./data";
+import {priorityOf,stageOf,statusOf,usePatientName,word,type MedicineNames} from "./data";
 
 type Config=Row[];
 /** The viewer dispenses as a pharmacy technician, not as a pharmacist. It only words the screen: the service recognises and refuses by itself. */
@@ -61,8 +63,13 @@ export const refusalWords=(e:string,lang:"en"|"fr")=>OWN[e]?.[lang==="fr"?1:0]??
 const LESS:Record<string,[string,string]>={ALLERGY_DOCTOR_ASKED:["Allergy, doctor asked","Allergie, le médecin a demandé"],LOW_STOCK:["Low stock","Stock bas"],PATIENT_ASKED_PART:["Patient asked for part","Le patient n’en veut qu’une partie"],DOCTOR_CHANGED:["Doctor changed it","Le médecin a changé"]};
 const QTY=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
 
-export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;patient:string;med:MedicineNames;onDone:(msg:string)=>void;onLabel:(dispenseId:string)=>void;onCare:(kind:CareKind)=>void}){
+/** The patient in a drawer's title: the name appears there as soon as it is read. */
+export function PatientOf({r}:{r:Row}){const {lang}=useSay();return <>{usePatientName(r,lang).title}</>;}
+
+export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:MedicineNames;onDone:(msg:string)=>void;onLabel:(dispenseId:string)=>void;onCare:(kind:CareKind)=>void}){
  const {lang,say}=useSay();const {get,post,busy}=useIo();const technician=useContext(PharmacyTechnician);
+ // Nothing is given, checked or handed over while the patient has no name on this drawer.
+ const {title:patient,hold:nameHold}=usePatientName(row,lang);
  const stage=stageOf(row),orderRef=s(row.orderRef).toLowerCase();
  const me=useCurrentStaff(),staff=useStaffNames();
  const stock=useRead<Row[]>("stock");
@@ -96,11 +103,16 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  const reviewCmd=useRef("");
  const [careMode,setCareMode]=useState<""|"counsel">(""),[careMsg,setCareMsg]=useState(""),[shortReason,setShortReason]=useState(""),[docSlip,setDocSlip]=useState(false);
  const heldActive=s(row.holdStatus)==="ACTIVE";
+ // As the service reserves: active, not expired and not reserved. An expired batch is never offered, counted or used for its place.
+ const today=facilityToday(),canGive=(b:Row)=>usableBatch(b,today)&&Number(s(b.available)||"0")>0;
  // FEFO: the batch that expires first with stock for this medicine; its location is where the stock is taken from.
- const batches=Array.isArray(stock)?stock.filter(b=>isBatchOf(b,product)&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE").sort((a,b)=>(Boolean(b.useFirst)?1:0)-(Boolean(a.useFirst)?1:0)||s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
+ const batches=Array.isArray(stock)?stock.filter(b=>isBatchOf(b,product)&&canGive(b)).sort((a,b)=>(Boolean(b.useFirst)?1:0)-(Boolean(a.useFirst)?1:0)||s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
  const fefo=batches?.[0];
  // Usable stock whose saved code could mean this medicine or another: it is never given on a guess, and the page says why.
- const unclear=!fefo&&Array.isArray(stock)&&stock.some(b=>mayBeBatchOf(b,product)&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE");
+ const unclear=!fefo&&Array.isArray(stock)&&stock.some(b=>mayBeBatchOf(b,product)&&canGive(b));
+ // Boxes are on the shelf and every one is out of date: said in words, so nobody looks for a fault or gives one of them.
+ const onlyExpired=!fefo&&!unclear&&Array.isArray(stock)&&stock.some(b=>isBatchOf(b,product)&&isExpired(b,today)&&Number(s(b.available)||"0")>0);
+ const noStock=onlyExpired?say("Expired stock only. Do not give it.","Stock périmé seulement. Ne le remettez pas."):say("No usable batch in stock","Aucun lot utilisable en stock");
  const inStock=batches?batches.reduce((n,b)=>n+Number(s(b.available)||"0"),0):null;
  const refused=(e:string)=>setErr(e==="busy"?"":refusalWords(e,lang));
  const scr=screen&&screen!=="failed"?screen:null;
@@ -160,6 +172,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  // ---- Give medicine (To verify, To prepare) ----
  const give=async()=>{
   setErr("");
+  if(nameHold)return setErr(nameHold);
   if(techOff)return refused("technician_dispensing_off");
   if(allergyHeld&&technician)return refused("allergy_needs_pharmacist");
   if(scr?.blocked)return setErr(say("An interaction on the hospital's list stops this prescription. It cannot be dispensed.","Une interaction de la liste de l’hôpital arrête cette prescription."));
@@ -176,7 +189,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
   }
   let id=stage==="To verify"?made.current:dispenseId;
   if(!id){
-   if(!fefo)return setErr(say("No usable batch in stock","Aucun lot utilisable en stock"));
+   if(!fefo)return setErr(noStock);
    const r=await post("dispenses",{orderRef,productCode:product,quantity:qty,unit:s(row.unit),locationCode:s(fefo.locationCode),substitutionId:swapId||null,partialReasonCode:shortReason||null});
    if(!r.ok)return refused(r.error);
    const list=await get<Row[]>("orders/"+orderRef+"/dispenses");
@@ -196,7 +209,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  };
  // ---- Second check (a different person takes the release decision) ----
  const second=async()=>{
-  setErr("");if(technician&&twoPeople)return refused("pharmacist_required");if(!c2)return setErr(say("Tick the check.","Cochez le contrôle."));
+  setErr("");if(nameHold)return setErr(nameHold);if(technician&&twoPeople)return refused("pharmacist_required");if(!c2)return setErr(say("Tick the check.","Cochez le contrôle."));
   if(!dispenseId)return refused("unavailable");
   if(s(disp?.status)==="RELEASE_REQUESTED"){if(!await afterReview(dispenseId))return;}
   if(await releaseNow(dispenseId))onDone(say("Released. Ready to hand over","Libéré. Prêt à remettre"));
@@ -204,6 +217,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  // ---- Hand over ----
  const hand=async()=>{
   setErr("");
+  if(nameHold)return setErr(nameHold);
   if(!to||!idc||(witnessNeeded&&!wit)||!ack)return setErr(say("Fill who receives, the identity check"+(witnessNeeded?", the witness":"")+" and tick the instructions.","Indiquez qui reçoit, la vérification d’identité"+(witnessNeeded?", le témoin":"")+" et cochez les instructions."));
   const r=await post("dispenses/"+dispenseId+"/handover",{recipientRef:to,recipientCheckCode:idc,quantity:s(disp?.quantity)||s(row.quantity),instructionsAcknowledged:ack,witnessId:wit?wit.toLowerCase():null,occurredAt:new Date().toISOString()});
   if(r.ok){onDone(say("Handed over","Remis"));onLabel(dispenseId);}else refused(r.error);
@@ -213,7 +227,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  const pri=priorityOf(row),st=statusOf(row);
  const working=say("Working…","En cours…");
  const asked=Number(s(row.quantity)||"0"),short=allergic||(inStock!==null&&inStock<asked);
- const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {num(row.quantity)}{med.packs(product,row.quantity)&&<> · {med.packs(product,row.quantity)}</>}<br/><small>{!allergyOpen?say("Held: allergy","Retenu : allergie"):!batches?stock==="failed"?say("The stock could not be read. Trying again…","Le stock n’a pas pu être lu. Nouvel essai en cours…"):say("Reading the stock…","Lecture du stock…"):!fefo?unclear?refusalWords("medicine_code_ambiguous",lang):say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${monthYear(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${monthYear(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
+ const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {num(row.quantity)}{med.packs(product,row.quantity)&&<> · {med.packs(product,row.quantity)}</>}<br/><small>{!allergyOpen?say("Held: allergy","Retenu : allergie"):!batches?stock==="failed"?say("The stock could not be read. Trying again…","Le stock n’a pas pu être lu. Nouvel essai en cours…"):say("Reading the stock…","Lecture du stock…"):!fefo?unclear?refusalWords("medicine_code_ambiguous",lang):noStock:say(`Batch ${s(fefo.batchNo)} · expires ${monthYear(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${monthYear(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
   {ready||second_?<b>{num(s(disp?.quantity)||row.quantity)}</b>:!allergyOpen||(!fefo&&batches)?<Tag tone="Held" text={word(lang,"Held")}/>:<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={inStock===null?asked||undefined:Math.min(asked||inStock,inStock)} value={qty} onChange={e=>setQty(e.target.value)}/></label>}{!second_&&!ready&&<Packs text={med.packs(product,qty)}/>}</div>;
  const careSubmit=async()=>{
   setErr("");
@@ -225,7 +239,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
   <B icon={MessageCircleQuestion} onClick={()=>onCare("ask")}>{say("Ask the doctor","Demander au médecin")}</B>
   {second_||ready?<B icon={Undo2} off={busy&&working} onClick={()=>onCare("release")}>{say("Release reserved stock","Libérer le stock réservé")}</B>:<B icon={Replace} onClick={()=>onCare("subst")}>{say("Change medicine","Changer de médicament")}</B>}
   <B icon={heldActive?Play:PauseCircle} onClick={()=>onCare("hold")}>{heldActive?say("Remove hold","Lever l’attente"):say("Put on hold","Mettre en attente")}</B>
-  <B icon={FileText} onClick={()=>setDocSlip(true)}>{say("Patient instructions","Consignes au patient")}</B>
+  <B icon={FileText} off={nameHold||""} onClick={()=>setDocSlip(true)}>{say("Patient instructions","Consignes au patient")}</B>
   <B icon={MessageCircleQuestion} onClick={()=>{setCareMode(careMode==="counsel"?"":"counsel");setErr("");}}>{say("Counselling needed","Conseil nécessaire")}</B></div>
   {careMode==="counsel"&&<><Field label={say("What to explain","Ce qu’il faut expliquer")}><input value={careMsg} maxLength={200} onChange={e=>{setCareMsg(e.target.value);setErr("");}}/></Field>
    <Ok err={err} icon={Send} off={busy&&working} onClick={()=>void careSubmit()}>{say("Add to Counselling","Ajouter au Conseil")}</Ok></>}</>;
@@ -242,13 +256,13 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
   <Note tone={samePerson?"danger":twoPeople?"warn":""} icon={Users}>{preparer} {twoPeople?say("A different person must check before hand over.","Une autre personne doit contrôler avant la remise."):say("This medicine does not need a second person.","Ce médicament n’exige pas de seconde personne.")}</Note>
   <Field label={say("Second person","Seconde personne")}><select disabled aria-describedby="ph-second-why"><option>{say("You (signed in)","Vous (connecté)")}</option></select></Field><span id="ph-second-why" className={css.srOnly}>{say("The person signed in is recorded as the second person; for a medicine that needs two people the service refuses the person who prepared it.","La personne connectée est enregistrée comme seconde personne ; pour un médicament qui exige deux personnes, le service refuse celle qui a préparé.")}</span>
   <Check label={say("Right patient, medicine, dose and expiry checked","Bon patient, médicament, dose et péremption contrôlés")} checked={c2} onChange={setC2}/>
-  <Ok err={err} icon={ShieldCheck} off={technician&&twoPeople?say("A pharmacist must check it","Un pharmacien doit le contrôler"):samePerson?say("Another person must check it","Une autre personne doit le contrôler"):busy&&say("Working…","En cours…")} onClick={()=>void second()}>{say("Release for hand over","Libérer pour la remise")}</Ok></>;
+  <Ok err={err} icon={ShieldCheck} off={nameHold||(technician&&twoPeople?say("A pharmacist must check it","Un pharmacien doit le contrôler"):samePerson?say("Another person must check it","Une autre personne doit le contrôler"):busy&&say("Working…","En cours…"))} onClick={()=>void second()}>{say("Release for hand over","Libérer pour la remise")}</Ok></>;
  else if(ready)form=<>
   <Field label={say("Received by","Reçu par")}><select value={to} onChange={e=>setTo(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["The patient","Le patient"],["A relative","Un proche"],["Ward nurse","Infirmier du service"]].map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}</select></Field>
   <Field label={say("Identity check","Vérification d’identité")}><select value={idc} onChange={e=>setIdc(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(checks??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
   {witnessNeeded&&<div className={css.f}><StaffPicker id="ph-wit" label={say("Witness (controlled medicine)","Témoin (médicament contrôlé)")} lang={lang} value={wit} onChange={setWit}/></div>}
   <Check label={say("Instructions explained to the patient","Instructions expliquées au patient")} checked={ack} onChange={setAck}/>
-  <Ok err={err} icon={Printer} off={busy&&working} onClick={()=>void hand()}>{say("Hand over and print label","Remettre et imprimer l’étiquette")}</Ok></>;
+  <Ok err={err} icon={Printer} off={nameHold||(busy&&working)} onClick={()=>void hand()}>{say("Hand over and print label","Remettre et imprimer l’étiquette")}</Ok></>;
  else form=<>
   {allergyHeld&&technician&&<Note tone="danger" icon={AlertTriangle}>{refusalWords("allergy_needs_pharmacist",lang)}</Note>}
   {allergyHeld&&!technician&&<Field label={say("Why it can be given despite the allergy (3 letters or more)","Pourquoi il peut être remis malgré l’allergie (3 lettres ou plus)")}><textarea rows={2} maxLength={600} value={allergyWhy} onChange={e=>{setAllergyWhy(e.target.value);setErr("");}}/></Field>}
@@ -256,12 +270,13 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
   {(prep??[]).map(c=><Check key={c} label={stateLabel(c,lang)} checked={picked.includes(c)} onChange={on=>setPicked(x=>on?[...x,c]:x.filter(v=>v!==c))}/>)}
   {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{say("Preparation checks are not set up. An authorised person adds them under Settings.","Les contrôles de préparation ne sont pas définis. Une personne autorisée les ajoute dans Réglages.")}</Note>}
   {twoNeeded&&<Note tone="warn" icon={Users}>{controlled?say("Controlled medicine: a second person must check.","Médicament contrôlé : une seconde personne doit contrôler."):say("A second person must check this medicine.","Une seconde personne doit contrôler ce médicament.")}</Note>}
-  <Ok err={err} icon={twoNeeded?Users:Package} off={(busy||Boolean(scr?.blocked)||(batches!==null&&!fefo))&&(scr?.blocked?say("An interaction stops this prescription","Une interaction arrête cette prescription"):busy?working:say("No usable batch in stock","Aucun lot utilisable en stock"))} onClick={()=>void give()}>{twoNeeded?say("Send for second check","Envoyer au second contrôle"):say("Reserve stock and mark ready","Réserver le stock et marquer prêt")}</Ok></>;
+  <Ok err={err} icon={twoNeeded?Users:Package} off={nameHold||(busy||Boolean(scr?.blocked)||(batches!==null&&!fefo))&&(scr?.blocked?say("An interaction stops this prescription","Une interaction arrête cette prescription"):busy?working:noStock)} onClick={()=>void give()}>{twoNeeded?say("Send for second check","Envoyer au second contrôle"):say("Reserve stock and mark ready","Réserver le stock et marquer prêt")}</Ok></>;
  return <div data-testid="pharmacy-dispense-drawer">
   <p>{s(row.orderRef).slice(0,8).toUpperCase()} · {age?say(age+" years",age+" ans"):say("— years","— ans")} · {sex} · {isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"—"} · <Tag tone={pri} text={word(lang,pri)}/> <Tag tone={st} text={word(lang,st)}/></p>
   {techOff&&<Note tone="warn" icon={Users}>{refusalWords("technician_dispensing_off",lang)}</Note>}
+  {nameHold&&<div role="status" data-patient-name-hold=""><Note tone="warn" icon={AlertTriangle}>{nameHold}</Note></div>}
   {safety}{line}{actions}{form}
   {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:s(rx?.dose),route:s(rx?.route),frequency:s(rx?.frequency),duration:s(rx?.duration),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
  </div>;
 }
-export const drawerTitle=(stage:string,patient:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Transmettre"):say("Give medicine","Remettre le médicament"))+" · "+patient;
+export const drawerTitle=(stage:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Transmettre"):say("Give medicine","Remettre le médicament"));

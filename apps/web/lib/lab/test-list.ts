@@ -27,6 +27,14 @@ export function testLines(test:Setting,refs:Setting[],crits:Setting[]):TestLine[
  });
 }
 
+/** When a result line is critical, as the drawing writes it: "<7.0 or >20"; the limits themselves are not critical (LabResultService.evaluate). */
+export function criticalText(r:Setting|undefined,or:string):string{
+ const low=s(r?.lowerBound),high=s(r?.upperBound);
+ return [low&&"<"+low,high&&">"+high].filter(Boolean).join(" "+or+" ");
+}
+/** A test with at least one result line that can never raise a critical alert, because no critical limit in its unit is approved. */
+export const withoutCritical=(test:Setting,refs:Setting[],crits:Setting[]):boolean=>{const l=testLines(test,refs,crits);return !l.length||l.some(x=>!x.crit);};
+
 const plain=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 /** Search by code, name, terminology code or result line; accents do not matter. */
 export function matchesTest(test:Setting,query:string):boolean{
@@ -34,24 +42,24 @@ export function matchesTest(test:Setting,query:string):boolean{
 }
 
 const HEAD={
- en:{code:"Code",test:"Test",section:"Section",sample:"Sample",line:"Result line",unit:"Unit",range:"Normal range",price:"Price",currency:"Currency",ready:"Ready in"},
- fr:{code:"Code",test:"Analyse",section:"Section",sample:"Échantillon",line:"Ligne de résultat",unit:"Unité",range:"Valeurs normales",price:"Prix",currency:"Devise",ready:"Délai"},
+ en:{code:"Code",test:"Test",section:"Section",sample:"Sample",line:"Result line",unit:"Unit",range:"Normal range",critical:"Critical when",or:"or",noCritical:"No critical limits set",price:"Price",currency:"Currency",ready:"Ready in"},
+ fr:{code:"Code",test:"Analyse",section:"Section",sample:"Échantillon",line:"Ligne de résultat",unit:"Unité",range:"Valeurs normales",critical:"Critique si",or:"ou",noCritical:"Aucune limite critique fixée",price:"Prix",currency:"Devise",ready:"Délai"},
 };
 /** The printed list or the exported file. On paper a test is written once, above its lines; in the file every row repeats it, so it can be sorted. */
-export function listTable({tests,refs,crits,prices,columns,file=false,word,ready,lang}:{tests:Setting[];refs:Setting[];crits:Setting[];prices:Map<string,Price>|null;columns:ListColumns;file?:boolean;
+export function listTable({tests,refs,crits,prices,columns,file=false,word,ready,lang}:{tests:Setting[];refs:Setting[];/** null: they could not be read, so the column is left out rather than say that none is set. */crits:Setting[]|null;prices:Map<string,Price>|null;columns:ListColumns;file?:boolean;
  word:(code:string)=>string;ready:(test:Setting)=>string;lang:"en"|"fr"}):{head:string[];rows:string[][]}{
  const h=HEAD[lang],ranges=columns!=="prices",priced=columns!=="ranges",none=file?"":"—";
- const head=[h.code,h.test,h.section,h.sample,...(ranges?[h.line,h.unit,h.range]:[]),h.ready,...(priced?(file?[h.price,h.currency]:[h.price]):[])];
+ const head=[h.code,h.test,h.section,h.sample,...(ranges?[h.line,h.unit,h.range,...(crits?[h.critical]:[])]:[]),h.ready,...(priced?(file?[h.price,h.currency]:[h.price]):[])];
  const or=(v:string)=>v&&v!=="—"?v:none;
  const rows=tests.flatMap(test=>{
   const p=prices?.get(s(test.testCode));
   const first=[s(test.testCode),s(test.display)||word(s(test.testCode)),or(word(s(test.sectionCode))),or(word(s(test.specimenTypeCode)))];
   const last=[or(ready(test)),...(priced?(file?[p?.amount??"",p?.currency??""]:[p?.text??none]):[])];
   if(!ranges)return [[...first,...last]];
-  const lines=testLines(test,refs,crits);
+  const lines=testLines(test,refs,crits??[]);
   return (lines.length?lines:[{analyte:"",unit:""} as TestLine]).map((l,i)=>{
    const show=file||i===0,blank=(x:string[])=>show?x:x.map(()=>"");
-   return [...blank(first),or(l.analyte),or(l.unit),or(rangeText(l.ref)),...blank(last)];
+   return [...blank(first),or(l.analyte),or(l.unit),or(rangeText(l.ref)),...(crits?[criticalText(l.crit,h.or)||h.noCritical]:[]),...blank(last)];
   });
  });
  return {head,rows};

@@ -58,8 +58,8 @@ export async function correctRecord(page:string,key:string,values:Record<string,
  return post("correct|"+page+"|"+key+"|"+JSON.stringify(corrected)+"|"+why,base(page,key)+"/corrections",{corrected,reason:why.slice(0,500)});
 }
 /** History lines in the record page's own shape: newest first. */
-export function trailLines(t:Trail,lang:"en"|"fr",who:(id:unknown)=>string,when:(iso:string)=>string,label:(k:string)=>string):LogLine[]{
+export function trailLines(t:Trail,lang:"en"|"fr",who:(id:unknown)=>string,when:(iso:string)=>string,label:(k:string)=>string,say:(k:string,v:string)=>string=(_k,v)=>v):LogLine[]{
  return t.log.map(l=>({at:when(l.at),by:who(l.by),
-  what:l.what==="attached"?(lang==="fr"?"Fichier joint":"File attached"):(lang==="fr"?"Détails corrigés":"Details corrected")+(Object.keys(l.values).length?" ("+Object.entries(l.values).map(([k,v])=>label(k)+": "+v).join("; ")+")":""),
+  what:l.what==="attached"?(lang==="fr"?"Fichier joint":"File attached"):(lang==="fr"?"Détails corrigés":"Details corrected")+(Object.keys(l.values).length?" ("+Object.entries(l.values).map(([k,v])=>label(k)+": "+say(k,v)).join("; ")+")":""),
   note:l.note||undefined}));
 }

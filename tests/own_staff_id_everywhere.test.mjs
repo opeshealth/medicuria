@@ -14,7 +14,7 @@ test("a profile whose staff file is not linked still shows the person's own staf
 test("HR and the director read the sign-in staff ID in the list, its print and export, and the staff file",()=>{
  const list=read("apps/web/components/hr/people/StaffRegister.tsx"),file=read("apps/web/components/hr/people/StaffFile.tsx");
  assert.match(list,/sub=\{idOf\(r\)\}/);assert.equal((list.match(/idOf\(x\)/g)||[]).length,2);
- assert.match(file,/deptName\} · \{idOf\(s\)\}/);assert.match(file,/t\("Staff ID","Matricule"\),idOf\(s\)/);
+ assert.match(file,/<h1>\{name\}<\/h1><p><b>\{t\("Staff ID","Matricule"\)\} \{idOf\(s\)\}<\/b>/);assert.match(file,/t\("Staff ID","Matricule"\),idOf\(s\)/);
  assert.match(read("apps/web/lib/hr/people/source.ts"),/idOf=[^\n]*x\.staffId\?\?x\.staffNumber/);
 });
 test("the HR service links approved accounts by staff ID, and the set-up script keeps nothing without --apply",()=>{

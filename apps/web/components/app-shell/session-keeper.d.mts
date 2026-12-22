@@ -1,4 +1,4 @@
-export type SessionAnswer={state:"active"|"waiting"|"ended";person?:string|null;expiresIn?:number;endsIn?:number|null};
+export type SessionAnswer={state:"active"|"waiting"|"ended";person?:string|null;/** One-way tag of the sign-in the browser has now. */tag?:string|null;expiresIn?:number;endsIn?:number|null};
 export type SessionNotice={show:"none"|"ended"|"reload"}|{show:"soon";minutes:number};
 export const LOOK_MS:number;
 export const PAUSE_MS:number;

@@ -170,7 +170,12 @@ const ERR:Record<string,[string,string]>={
  reviewer_must_be_independent:["Another person must review: nobody reviews their own work.","Une autre personne doit vérifier : personne ne vérifie son propre travail."],
  attachment_too_large:["The file is larger than the hospital allows.","Le fichier dépasse la taille admise par l’hôpital."],
  content_digest_mismatch:["The file changed while it was being sent. Attach it again.","Le fichier a changé pendant l’envoi. Joignez-le à nouveau."],
- contract_missing:["This employee has no contract on record.","Cet employé n’a aucun contrat enregistré."],
+ contract_missing:["No active contract was found. Record it in the staff file with the same employer and country codes, and have it approved.","Aucun contrat actif trouvé. Enregistrez-le dans le dossier du personnel avec les mêmes codes employeur et pays, puis faites-le approuver."],
+ rules_not_approved:["No approved pay rates cover this whole month. In Statutory deductions, propose rates that start on or before its first day; another person approves them.","Aucun taux de paie approuvé ne couvre tout ce mois. Dans Retenues légales, proposez des taux qui commencent au plus tard le premier jour ; une autre personne les approuve."],
+ effective_date_conflict:["Approved rates already start on that day or later. Choose a later first day.","Des taux approuvés commencent déjà ce jour-là ou plus tard. Choisissez une date plus tardive."],
+ currency_mismatch:["The currency differs between the contract, the rates and the month. They must be the same.","La devise diffère entre le contrat, les taux et le mois. Elle doit être la même."],
+ invalid_period:["Check the month: capital-letter codes, and 31 days at most.","Vérifiez le mois : codes en majuscules, et 31 jours au plus."],
+ negative_net:["For this person the deductions are more than the pay. Correct the deductions, then calculate again.","Pour cette personne, les retenues dépassent la paie. Corrigez les retenues, puis recalculez."],
  staff_record_not_linked:["This account is not linked to a staff record. Ask HR to link it.","Ce compte n’est lié à aucune fiche du personnel. Demandez aux RH de le relier."],
  setting_not_approved:["This setting is not approved yet.","Ce paramètre n’est pas encore approuvé."],
  permission_denied:["Your role does not include this action.","Votre rôle ne comprend pas cette action."],
@@ -313,7 +318,9 @@ export function useCommand(){
 /** A form's answer: the sentence to show, or null when the service accepted it. */
 export function refusal(lang:Lang,r:Result<unknown>):string|null{
  if(r.ok)return null;
- return errorWords(lang,r.code)+(r.details.length?" "+r.details.join(" · "):"");
+ // These two details only repeat the sentence in code.
+ const more=r.details.filter(d=>d!=="POLICY_DOES_NOT_COVER_FULL_PERIOD"&&d!=="NO_PAYABLE_STAFF");
+ return errorWords(lang,r.code)+(more.length?" "+more.join(" · "):"");
 }
 /* ------------------------------------------------------------------ data */
 export function useApi<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[],refresh=false){

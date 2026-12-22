@@ -12,9 +12,11 @@ export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGiv
  |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk";
 
 /** `onSend`: when a service receives this form, the caller passes the call; Save is then on and nothing else about the form changes. */
-export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
+export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,initial}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
  /** approved salary grades (value = grade id), for "Change grade or step" (V737) */
- gradeOptions?:[string,string][]}){
+ gradeOptions?:[string,string][];
+ /** fields the service needs before the drawn ones, and the values the form opens with */
+ first?:FieldSpec[];initial?:Values}){
  const {t,l}=usePay();
  const staff=useStaffOptions();
  // 11-payroll draws money fields with the currency, e.g. "Monthly salary (XAF)": the facility currency setting, never a fixed XAF.
@@ -73,5 +75,5 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions}:{kind:NcK
   putInUse:{title:l("Put into use","Mettre en service"),submit:l("Put into use","Mettre en service"),fields:[{name:"ok",label:l("I have checked this","J’ai vérifié"),type:"check"}],reason:t("nc.bank")},
  };
  const s=spec[kind];
- return <PayForm title={s.title} intro={s.intro} fields={s.fields} submit={s.submit} onClose={onClose} offReason={onSend?null:s.reason??off} onSubmit={onSend??(async()=>t("nc.formOff"))}/>;
+ return <PayForm title={s.title} intro={s.intro} fields={[...(first??[]),...s.fields]} initial={initial} submit={s.submit} onClose={onClose} offReason={onSend?null:s.reason??off} onSubmit={onSend??(async()=>t("nc.formOff"))}/>;
 }

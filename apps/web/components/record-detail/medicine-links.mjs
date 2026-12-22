@@ -47,9 +47,10 @@ export function stockForProduct(rows,productCode,today){
  return {batches,totals:[...byUnit].map(([unit,values])=>({unit,available:addDecimals(values)}))};
 }
 /** True for an ACTIVE batch whose expiry date is today or later. */
+/** Usable as the pharmacy service counts it: active, and its expiry is after today (on the last day itself the service gives nothing of it). */
 export function usableBatch(b,today){
  const expiry=String(b?.expiryDate??"");
- return String(b?.status??"")==="ACTIVE"&&(!today||!/^\d{4}-\d{2}-\d{2}$/.test(expiry)||expiry>=today);
+ return String(b?.status??"")==="ACTIVE"&&(!today||!/^\d{4}-\d{2}-\d{2}$/.test(expiry)||expiry>today);
 }
 
 /**

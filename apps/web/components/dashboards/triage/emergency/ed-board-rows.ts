@@ -21,7 +21,8 @@ async function readRow(c:EdCaseState):Promise<QueueRow|null>{
  if(!s||s.caseId!==c.caseId||typeof s.stage!=="string"||typeof s.arrivedAt!=="string")return null;
  return {caseId:c.caseId,patientId:c.patientId,stage:s.stage,arrivedAt:s.arrivedAt,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,
   safetyHold:s.safetyHold===true,paused:s.paused===true,manualEscalation:s.manualEscalation===true,assigned:!!s.assignee,stationSet:!!s.station,
-  priorityCode:typeof rec?.priorityCode==="string"?rec.priorityCode:null,consultationPoint:null};
+  priorityCode:typeof rec?.priorityCode==="string"?rec.priorityCode:null,consultationPoint:null,
+  concern:typeof rec?.arrivalReason==="string"&&rec.arrivalReason.trim()?rec.arrivalReason.trim():null};
 }
 
 /** `known` is null until the triage queue was read, so nothing is read twice. */

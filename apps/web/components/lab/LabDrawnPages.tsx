@@ -29,7 +29,7 @@ import {DrawnTable as Table,EmptyLine as Empty,ReadLine,StaleLine} from "./lab-d
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
-import {changesOf,criticalLeftBehind,matchesTest,pageOf,rangeText,testLines,type ChangeField,type Price} from "../../lib/lab/test-list";
+import {changesOf,criticalLeftBehind,criticalText,withoutCritical,matchesTest,pageOf,rangeText,testLines,type ChangeField,type Price} from "../../lib/lab/test-list";
 import {LabTestListOutput} from "./LabTestListOutput";
 
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
@@ -95,6 +95,9 @@ const LIST={
   stdSystem:"Standard code list (optional)",stdCode:"Code in that list",ownCode:"None, the hospital's own code",nationalList:"Cameroon national laboratory list",otherList:"Another list",listAddress:"Name or address of the list, without spaces",stdHelp:"Leave it on the hospital's own code unless you have the official code in front of you.",
   linesHelp:"One code for each result line of the test, separated by commas. The normal range of each line is proposed after the test is approved.",sectionHelp:"Choose a section of the list, or write the hospital's own.",
   priceBy:"The billing officer proposes the price in the price list and links it to the test's code in Billing setup, Services charged automatically. The finance manager approves both.",priceLink:"Open the price list",noPrice:"no price yet",
+  noCrit:"no critical limits set",critShort:"critical",onlyNoCrit:"Without critical limits",critBtn:"Critical limits",critLow:"Critical when below",critHigh:"Critical when above",
+  critHelp:"A validated result below or above these values alerts the doctor, who must read it back. The value itself is not critical. Enter the limits your hospital approved; one side alone is allowed.",critUnitHelp:"Write the unit exactly as results are entered. In another unit no alert is raised.",
+  critUnit:(u:string)=>`The normal range of this line is in ${u}. Results in ${u} would raise no critical alert with this unit.`,noTimer:"No escalation time is approved: a critical result stays open until it is read back, but nobody else is alerted when the doctor does not answer. Set it under Escalation timer.",
   isNew:"New",now:"now",unitChange:"The range in the old unit is proposed for removal at the same time. Both need approval.",oldKept:"The new range was sent. The range in the old unit is still in use: its removal was not sent.",
   critical:(u:string)=>`The critical limit of this line is in ${u}. Results in the new unit raise no critical alert until a critical limit in that unit is also approved.`,
   fields:{name:"Name",terminology:"Terminology",sample:"Sample",section:"Section",analytes:"Result lines",readyIn:"Ready in (min)",container:"Container",volume:"Volume (mL)",collect:"How to collect",unit:"Unit",range:"Range"} as Record<ChangeField,string>},
@@ -105,6 +108,9 @@ const LIST={
   stdSystem:"Liste de codes standard (facultatif)",stdCode:"Code dans cette liste",ownCode:"Aucune, le code de l’hôpital",nationalList:"Liste nationale des analyses du Cameroun",otherList:"Une autre liste",listAddress:"Nom ou adresse de la liste, sans espace",stdHelp:"Laissez le code de l’hôpital, sauf si vous avez le code officiel sous les yeux.",
   linesHelp:"Un code pour chaque ligne de résultat de l’analyse, séparés par des virgules. Les valeurs normales de chaque ligne se proposent après l’approbation de l’analyse.",sectionHelp:"Choisissez une section de la liste ou écrivez celle de l’hôpital.",
   priceBy:"L’agent de facturation propose le prix dans la liste des prix et le relie au code de l’analyse dans la configuration de la facturation, Services facturés automatiquement. Le responsable financier approuve les deux.",priceLink:"Ouvrir la liste des prix",noPrice:"pas encore de prix",
+  noCrit:"aucune limite critique fixée",critShort:"critique",onlyNoCrit:"Sans limites critiques",critBtn:"Limites critiques",critLow:"Critique en dessous de",critHigh:"Critique au-dessus de",
+  critHelp:"Un résultat validé en dessous ou au-dessus de ces valeurs alerte le médecin, qui doit le relire. La valeur elle-même n’est pas critique. Entrez les limites approuvées par votre hôpital ; un seul côté suffit.",critUnitHelp:"Écrivez l’unité exactement comme à la saisie des résultats. Dans une autre unité, aucune alerte n’est donnée.",
+  critUnit:(u:string)=>`Les valeurs normales de cette ligne sont en ${u}. Avec cette unité, les résultats en ${u} ne donneraient aucune alerte critique.`,noTimer:"Aucun délai d’escalade n’est approuvé : un résultat critique reste ouvert jusqu’à sa relecture, mais personne d’autre n’est alerté si le médecin ne répond pas. Fixez-le dans Minuteur d’escalade.",
   isNew:"Nouveau",now:"actuellement",unitChange:"Le retrait de l’intervalle dans l’ancienne unité est proposé en même temps. Les deux doivent être approuvés.",oldKept:"Le nouvel intervalle est envoyé. L’intervalle dans l’ancienne unité reste en service : son retrait n’a pas été envoyé.",
   critical:(u:string)=>`La limite critique de cette ligne est en ${u}. Les résultats dans la nouvelle unité ne déclenchent aucune alerte critique tant qu’une limite critique dans cette unité n’est pas aussi approuvée.`,
   fields:{name:"Nom",terminology:"Terminologie",sample:"Échantillon",section:"Section",analytes:"Lignes de résultat",readyIn:"Délai (min)",container:"Récipient",volume:"Volume (mL)",collect:"Comment prélever",unit:"Unité",range:"Intervalle"} as Record<ChangeField,string>},
@@ -193,19 +199,23 @@ function TestCatalog({t}:{t:LabPageText}){
  // The drawn section chips: the sections the hospital's own tests carry, never a list made up here.
  const [sec,setSec]=useState("");
  const sections=[...new Set(active("TEST").map(r=>s(r.sectionCode)).filter(Boolean))];
- const tests=active("TEST").filter(r=>matchesTest(r,query)&&(!sec||s(r.sectionCode)===sec));
+ const found=active("TEST").filter(r=>matchesTest(r,query)&&(!sec||s(r.sectionCode)===sec));
+ // Tests with a line that can never raise a critical alert, so the hospital can complete them. Known only when both lists were read.
+ const [noCrit,setNoCrit]=useState(false),critsRead=!!lists?.CRITICAL_LIMIT&&!!lists.REFERENCE_INTERVAL;
+ const bare=critsRead?found.filter(r=>withoutCritical(r,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT"))):[];
+ const onlyBare=noCrit&&critsRead&&tab==="tests",tests=onlyBare?bare:found;
  // A new search, section or tab starts at its first page.
- useEffect(()=>{setPage(0);},[needle,sec,tab]);
+ useEffect(()=>{setPage(0);},[needle,sec,tab,noCrit]);
  /** The minutes a result takes, as the drawing writes it: "2 h" when whole hours, otherwise minutes. */
  const readyText=(r:Row)=>{const m=Number(r.readyInMinutes);return !Number.isFinite(m)||m<=0?"—":m%60===0?(m/60)+" "+t.hours:m+" "+t.min;};
  const volumeText=(r:Row)=>r.volumeMl!=null&&s(r.volumeMl)!==""?s(r.volumeMl)+" mL":"";
  const testCodes=new Set(tests.map(r=>s(r.testCode)));
  const name=(r:Row)=>s(r.display)||plainCode(s(r.testCode),lang);
  // Drawn: "<7.0 or >20".
- const critical=(r:Row)=>[r.lowerBound!=null?"<"+s(r.lowerBound):"",r.upperBound!=null?">"+s(r.upperBound):""].filter(Boolean).join(" "+t.or+" ")||"—";
+ const critical=(r:Row)=>criticalText(r,t.or)||"—";
  const who=(r:Row)=>r.proposedByMe?t.you:staff.people.find(p=>p.practitionerId.toLowerCase()===s(r.proposedBy).toLowerCase())?.displayName??t.staff;
  const value=(k:Kind,r:Row)=>k==="TEST"?s(r.testCode)+" · "+name(r):k==="REJECTION_REASON"?s(r.reasonCode)+" · "+s(r.display):k==="ESCALATION_TIMER"?Math.round(Number(r.timerSeconds)/60)+" "+t.minutes+" · "+plainCode(s(r.escalateToRoleCode),lang)
-  :s(r.testCode)+" · "+s(r.analyteCode)+" · "+bounds(r)+" "+s(r.unit);
+  :s(r.testCode)+" · "+s(r.analyteCode)+" · "+(k==="CRITICAL_LIMIT"?w.critShort+" "+critical(r):bounds(r))+" "+s(r.unit);
  const [proposeKind,setProposeKind]=useState<Kind|null>(null),[proposeErr,setProposeErr]=useState("");
  const [pf,setPf]=useState<Record<string,string>>({}),[pfBad,setPfBad]=useState<string[]>([]),[otherList,setOtherList]=useState(false);
  const {toast}=useSteps();
@@ -215,19 +225,26 @@ function TestCatalog({t}:{t:LabPageText}){
  const pfSet=(k:string)=>(e:{target:{value:string}})=>{setPfBad(x=>x.filter(y=>y!==k));setPf(x=>({...x,[k]:e.target.value}));};
  /** The label of a field, for the line that says what is still to fill. */
  const pfName=(k:string)=>({testCode:t.pfTest,display:t.pfDisplay,terminologySystem:w.stdSystem,terminologyCode:w.stdCode,specimenTypeCode:t.pfSpecimen,requiredAnalytes:t.pfAnalytes,sectionCode:t.pfSection,readyInMinutes:t.pfReadyIn,containerText:t.pfContainer,volumeMl:t.pfVolume,
-  collectionNote:t.pfCollect,analyteCode:t.pfAnalyte,unit:t.cols.unit,lowerBound:t.pfLower+" / "+t.pfUpper,upperBound:t.pfUpper,reasonCode:t.pfReason,timerMin:t.pfTimerMin,escalateToRoleCode:t.pfEscalateTo,sourceRef:t.pfSource} as Record<string,string>)[k]??k;
+  collectionNote:t.pfCollect,analyteCode:t.pfAnalyte,unit:t.cols.unit,...(proposeKind==="CRITICAL_LIMIT"?{lowerBound:w.critLow+" / "+w.critHigh,upperBound:w.critHigh}:{lowerBound:t.pfLower+" / "+t.pfUpper,upperBound:t.pfUpper}),reasonCode:t.pfReason,timerMin:t.pfTimerMin,escalateToRoleCode:t.pfEscalateTo,sourceRef:t.pfSource} as Record<string,string>)[k]??k;
  const need=proposeKind?LAB_REQUIRED[proposeKind]:[];
  const pfField=(k:string,label:string,extra:Record<string,unknown>={},help="")=>
   <div key={k}><label htmlFor={"pf-"+k}>{label}{need.includes(k)?" *":""}</label><input id={"pf-"+k} className={css.input} required={need.includes(k)} aria-invalid={pfBad.includes(k)||undefined} aria-describedby={help?"pf-"+k+"-help":undefined} value={pf[k]??""} autoComplete="off" spellCheck={false} maxLength={k==="sourceRef"?300:200} onChange={pfSet(k)} {...extra}/>{help&&<p id={"pf-"+k+"-help"} className={css.hint}>{help}</p>}</div>;
  /** The person changes the unit of a range in use. */
  const newUnit=proposeKind==="REFERENCE_INTERVAL"&&!!was&&was.kind==="REFERENCE_INTERVAL"&&!!(pf.unit??"").trim()&&s(was.unit)!==(pf.unit??"").trim()&&s(was.testCode)===(pf.testCode??"").trim()&&s(was.analyteCode)===(pf.analyteCode??"").trim();
  const leftBehind=proposeKind==="REFERENCE_INTERVAL"&&(pf.unit??"").trim()?criticalLeftBehind({testCode:(pf.testCode??"").trim(),analyteCode:(pf.analyteCode??"").trim(),unit:(pf.unit??"").trim()},active("CRITICAL_LIMIT")):null;
+ /** The critical limit is typed in another unit than the normal range of the same line: the service matches units exactly. */
+ const rangeUnits=proposeKind==="CRITICAL_LIMIT"&&(pf.unit??"").trim()?active("REFERENCE_INTERVAL").filter(r=>s(r.testCode)===(pf.testCode??"").trim()&&s(r.analyteCode)===(pf.analyteCode??"").trim()).map(r=>s(r.unit)):[];
+ const otherUnit=rangeUnits.length&&!rangeUnits.includes((pf.unit??"").trim())?rangeUnits[0]:"";
+ /** Range or critical limit: the values in use of the chosen kind are shown, so a normal range is never sent as a critical limit. */
+ const switchKind=(k:Kind)=>{setProposeKind(k);setPfBad([]);setProposeErr("");setPf(x=>{const own=active(k).find(r=>s(r.testCode)===(x.testCode??"").trim()&&s(r.analyteCode)===(x.analyteCode??"").trim()&&s(r.unit)===(x.unit??"").trim());return {...x,lowerBound:s(own?.lowerBound),upperBound:s(own?.upperBound)};});};
  /** One line per changed value, "12–17 → 12–16", for the person who approves. */
  const changeLines=(kind:Kind,r:Row):string[]=>{
   if(kind==="REJECTION_REASON"||kind==="ESCALATION_TIMER")return [];
   const found=changesOf({...r,kind},active(kind));
   const left=kind==="REFERENCE_INTERVAL"?criticalLeftBehind(r,active("CRITICAL_LIMIT")):null;
-  return [...(found?found.map(c=>w.fields[c.field]+": "+c.from+" → "+c.to):[w.isNew]),...(left?[w.critical(s(left.unit))]:[])];
+  // A critical limit is read as "<7 or >20", never as a range that looks normal.
+  const now=kind==="CRITICAL_LIMIT"?active(kind).filter(x=>s(x.testCode)===s(r.testCode)&&s(x.analyteCode)===s(r.analyteCode)):[],inUse=now.find(x=>s(x.unit)===s(r.unit))??now[0];
+  return [...(found?found.map(c=>c.field==="range"&&inUse?t.kinds.CRITICAL_LIMIT+": "+critical(inUse)+" → "+critical(r):w.fields[c.field]+": "+c.from+" → "+c.to):[w.isNew]),...(left?[w.critical(s(left.unit))]:[])];
  };
  const submitPropose=async()=>{
   if(!proposeKind)return;
@@ -287,7 +304,7 @@ function TestCatalog({t}:{t:LabPageText}){
    // The owner asked to read the ranges here (22 December 2026): the drawn count of analytes is the lines themselves, the first three, the rest under Open.
    case "tests":{const at=pageOf(tests,page,PAGE_ROWS);return <><Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,w.unitRange,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!tests.length&&<Empty inside>{needle||sec?t.noMatch:t.noTests}</Empty>}>
      {at.rows.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>{s(r.sectionCode)?plainCode(s(r.sectionCode),lang):"—"}</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td>
-      <td>{(()=>{const lines=testLines(r,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT"));return <>{lines.slice(0,3).map(l=><div key={l.analyte+l.unit}>{plainCode(l.analyte,lang)}: {lists.REFERENCE_INTERVAL?bounds(l.ref??{}):"?"} {l.unit}</div>)}{lines.length>3?<div className={css.muted}>+ {lines.length-3} {w.more}</div>:!lines.length&&"—"}</>;})()}</td><td title={prices instanceof Map?undefined:t.priceFromBilling}>{priceOf(r)}</td><td>{readyText(r)}</td><td>{state}</td>
+      <td>{(()=>{const lines=testLines(r,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT"));return <>{lines.slice(0,3).map(l=><div key={l.analyte+l.unit}>{plainCode(l.analyte,lang)}: {lists.REFERENCE_INTERVAL?bounds(l.ref??{}):"?"} {l.unit}{critsRead&&<> · <span className={l.crit?css.red:css.muted}>{l.crit?w.critShort+" "+critical(l.crit):w.noCrit}</span></>}</div>)}{lines.length>3?<div className={css.muted}>+ {lines.length-3} {w.more}</div>:!lines.length&&"—"}</>;})()}</td><td title={prices instanceof Map?undefined:t.priceFromBilling}>{priceOf(r)}</td><td>{readyText(r)}</td><td>{state}</td>
       <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>{tests.length>0&&<Pager at={at} total={tests.length} go={setPage} lang={own}/>}</>;}
    // Drawn rows: sample type, container, volume, Edit; the sample types are those of the hospital's tests, the container and volume those the tests of that type carry.
    case "sampleTypes":{const types=[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))];
@@ -332,16 +349,18 @@ function TestCatalog({t}:{t:LabPageText}){
    {/* The hospital's own sections, from its tests; "All sections" stands there even while no test carries a section. */}
    <div className={css.inRow} role="group" aria-label={t.cols.section}>
     {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>
-   <span className={css.spacer}/><LabTestListOutput lang={own} all={active("TEST")} shown={tests} filter={[query.trim(),sec?plainCode(sec,lang):""].filter(Boolean).join(" · ")} refs={lists?.REFERENCE_INTERVAL?active("REFERENCE_INTERVAL"):null} crits={active("CRITICAL_LIMIT")} prices={prices instanceof Map?prices:null} ready={readyText}/>
+   {tab==="tests"&&critsRead&&<button type="button" className={css.chip} aria-pressed={noCrit} onClick={()=>setNoCrit(x=>!x)}>{w.onlyNoCrit} ({bare.length})</button>}
+   <span className={css.spacer}/><LabTestListOutput lang={own} all={active("TEST")} shown={tests} filter={[query.trim(),sec?plainCode(sec,lang):"",onlyBare?w.onlyNoCrit:""].filter(Boolean).join(" · ")} refs={lists?.REFERENCE_INTERVAL?active("REFERENCE_INTERVAL"):null} crits={lists?.CRITICAL_LIMIT?active("CRITICAL_LIMIT"):null} prices={prices instanceof Map?prices:null} ready={readyText}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.proposeTest}</button></div>
   {tab==="tests"&&lists&&!lists.REFERENCE_INTERVAL&&<StaleLine reload={()=>void load()}/>}
   {body()}
+  {(tab==="critical"||tab==="timer")&&lists?.ESCALATION_TIMER&&!active("ESCALATION_TIMER").length&&<p className={css.hint} role="status">{w.noTimer}</p>}
   {tab==="tests"&&<p className={css.hint}>{w.priceBy}{maySetPrice&&<> <a href="/workforce/billing/billing-account?tab=prices">{w.priceLink}</a></>}</p>}
   {tab==="tests"&&prices==="refused"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
   {/* Drawn: the side panel with the title of what is proposed; Send for approval. */}
   <SidePanel open={!!proposeKind} onClose={()=>setProposeKind(null)} title={proposeKind?PROPOSE[lang==="fr"?"fr":"en"].titles[proposeKind]:""} closeLabel={t.close}>{proposeKind&&<>
    {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<><label htmlFor="pf-kind">{PROPOSE[lang==="fr"?"fr":"en"].kind}</label>
-    <select id="pf-kind" className={css.input} value={proposeKind} onChange={e=>setProposeKind(e.target.value as Kind)}>{(["REFERENCE_INTERVAL","CRITICAL_LIMIT"] as const).map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></>}
+    <select id="pf-kind" className={css.input} value={proposeKind} onChange={e=>switchKind(e.target.value as Kind)}>{(["REFERENCE_INTERVAL","CRITICAL_LIMIT"] as const).map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></>}
    {/* A test the hospital offers fills in the code, the name and its reference; sample type and analytes stay for the laboratory to enter. */}
    {proposeKind==="TEST"&&<OfferedLabPicker lang={lang==="fr"?"fr":"en"} value={pf.terminologySystem===LAB_REFERENCE_SYSTEM?pf.terminologyCode??"":""} onPick={(x,display)=>setPf(v=>({...v,testCode:x.refCode,display,terminologySystem:LAB_REFERENCE_SYSTEM,terminologyCode:x.refCode,sourceRef:"Cameroon national laboratory reference CM-2026-12-06 ("+x.refCode+")"}))}/>}
    <div>
@@ -350,12 +369,13 @@ function TestCatalog({t}:{t:LabPageText}){
       <option value="">{w.ownCode}</option><option value={LAB_REFERENCE_SYSTEM}>{w.nationalList}</option>{pf.terminologySystem&&!otherList&&pf.terminologySystem!==LAB_REFERENCE_SYSTEM&&<option value={pf.terminologySystem}>{pf.terminologySystem===LOCAL_CODE_SYSTEM?w.ownCode:pf.terminologySystem}</option>}<option value="*">{w.otherList}</option></select><p id="pf-std-help" className={css.hint}>{w.stdHelp}</p></div>
      {otherList&&<div><label htmlFor="pf-otherList">{w.listAddress}</label><input id="pf-otherList" className={css.input} maxLength={128} value={pf.terminologySystem??""} onChange={pfSet("terminologySystem")}/></div>}
      {(otherList||!!pf.terminologySystem&&pf.terminologySystem!==LOCAL_CODE_SYSTEM)&&pfField("terminologyCode",w.stdCode)}{pfField("specimenTypeCode",t.pfSpecimen,{list:"pf-samples"})}<datalist id="pf-samples">{[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))].map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</datalist>{pfField("requiredAnalytes",t.pfAnalytes,{},w.linesHelp)}{pfField("sectionCode",t.pfSection,{list:"pf-sections"},w.sectionHelp)}<datalist id="pf-sections">{[...new Set([...sections,...LAB_SECTIONS])].map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</datalist>{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
-    {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<>{pfField("testCode",t.pfTest)}{pfField("analyteCode",t.pfAnalyte)}{pfField("unit",t.cols.unit)}{pfField("lowerBound",t.pfLower,{inputMode:"decimal"})}{pfField("upperBound",t.pfUpper,{inputMode:"decimal"})}</>}
+    {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<>{pfField("testCode",t.pfTest)}{pfField("analyteCode",t.pfAnalyte)}{pfField("unit",t.cols.unit,{},proposeKind==="CRITICAL_LIMIT"?w.critUnitHelp:"")}{pfField("lowerBound",proposeKind==="CRITICAL_LIMIT"?w.critLow:t.pfLower,{inputMode:"decimal"})}{pfField("upperBound",proposeKind==="CRITICAL_LIMIT"?w.critHigh:t.pfUpper,{inputMode:"decimal"})}{proposeKind==="CRITICAL_LIMIT"&&<p className={css.hint}>{w.critHelp}</p>}</>}
     {proposeKind==="REJECTION_REASON"&&<>{pfField("reasonCode",t.pfReason)}{pfField("display",t.pfDisplay)}</>}
     {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"})}{pfField("escalateToRoleCode",t.pfEscalateTo)}</>}
     {pfField("sourceRef",t.pfSource)}
    </div>
    {newUnit&&<p className={css.hint} role="status">{w.unitChange}</p>}
+   {otherUnit&&<p className={css.err} role="alert">{w.critUnit(otherUnit)}</p>}
    {leftBehind&&<p className={css.err} role="alert">{w.critical(s(leftBehind.unit))}</p>}
    <p className={css.hint}>{w.approver}</p>
    {proposeErr&&<p className={css.err} role="alert">{proposeErr}</p>}
@@ -367,8 +387,9 @@ function TestCatalog({t}:{t:LabPageText}){
   <SidePanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
     <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)&&s(chosen.terminologySystem)!==LOCAL_CODE_SYSTEM?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: {priceOf(chosen)}{prices instanceof Map?prices.has(s(chosen.testCode))?"":" · "+w.noPrice:" ("+t.priceFromBilling+")"}</small><small>{w.priceBy}{maySetPrice&&<> <a href="/workforce/billing/billing-account?tab=prices">{w.priceLink}</a></>}</small></div>
-    <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>{lines.map(l=><tr key={l.analyte+l.unit}><td>{plainCode(l.analyte,lang)}</td><td>{l.unit||"—"}</td><td>{bounds(l.ref??{})}</td><td>{l.crit?critical(l.crit):"—"}</td>
-      <td><button type="button" className={css.chip} disabled={busy||!may.propose||!lists?.REFERENCE_INTERVAL} title={may.propose?undefined:w.noPropose} aria-label={w.change+": "+plainCode(l.analyte,lang)} onClick={()=>openPropose("REFERENCE_INTERVAL",l.ref?rangeForm(l.ref):{testCode:s(chosen.testCode),analyteCode:l.analyte,unit:l.unit},l.ref??null)}><Pencil aria-hidden="true"/>{w.change}</button></td></tr>)}</Table>
+    <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>{lines.map(l=><tr key={l.analyte+l.unit}><td>{plainCode(l.analyte,lang)}</td><td>{l.unit||"—"}</td><td>{bounds(l.ref??{})}</td><td>{l.crit?<span className={css.red}>{critical(l.crit)}</span>:critsRead?w.noCrit:"?"}</td>
+      <td><button type="button" className={css.chip} disabled={busy||!may.propose||!lists?.REFERENCE_INTERVAL} title={may.propose?undefined:w.noPropose} aria-label={w.change+": "+plainCode(l.analyte,lang)} onClick={()=>openPropose("REFERENCE_INTERVAL",l.ref?rangeForm(l.ref):{testCode:s(chosen.testCode),analyteCode:l.analyte,unit:l.unit},l.ref??null)}><Pencil aria-hidden="true"/>{w.change}</button>
+       <button type="button" className={css.chip} disabled={busy||!may.propose||!critsRead} title={may.propose?undefined:w.noPropose} aria-label={w.critBtn+": "+plainCode(l.analyte,lang)} onClick={()=>openPropose("CRITICAL_LIMIT",l.crit?rangeForm(l.crit):{testCode:s(chosen.testCode),analyteCode:l.analyte,unit:l.unit},l.crit??null)}><Pencil aria-hidden="true"/>{w.critBtn}</button></td></tr>)}</Table>
     {pendingHere&&<p className={css.hint} role="status">{w.waiting}</p>}
     {!may.propose&&<p className={css.hint}>{w.noPropose}</p>}
     {(s(chosen.containerText)||volumeText(chosen)||s(chosen.collectionNote))&&<div className={css.m}><b>{t.howToCollect}</b>

@@ -98,7 +98,7 @@ public final class ConsultationVisitOpener {
    try{s=gateway.summary(actor,read,scope,now);}
    catch(SecurityException|IllegalStateException unreadable){return null;}
    if(outpatientOnly&&s.admissionApproved())return null;
-   if(s.stage()==Stage.ACTIVE)return visit;
+   if(s.stage()==Stage.ACTIVE){becomeResponsible(actor,patient,scope,s.revision(),now);return visit;}
    if(s.stage()!=Stage.PLANNED)return null;
    var write=evidence.resolve(actor,patient,"encounter.write",now);
    if(write==null||write.isEmpty())return null;
@@ -110,6 +110,20 @@ public final class ConsultationVisitOpener {
    catch(IllegalStateException|IllegalArgumentException changedMeanwhile){/* read again */}
   }
   return null;
+ }
+
+ /**
+  * The doctor who starts the consultation answers for the visit when nobody does yet. Without a responsible clinician a visit can never be given a
+  * discharge plan, so it could not be closed, and an admitted patient was on no doctor's list. It is the same command staff use, for a caller who
+  * holds encounter.assign; a visit that already has a responsible clinician keeps that person (the command is refused without a change).
+  */
+ private void becomeResponsible(TrustedAccessContext actor,UUID patient,Scope scope,long revision,Instant now){
+  if(!actor.capabilities().contains("encounter.assign"))return;
+  try{
+   var write=evidence.resolve(actor,patient,"encounter.write",now);
+   if(write==null||write.isEmpty())return;
+   gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),revision,now),"encounter.assign_clinician",Map.of("clinicianId",actor.actorId().toString()),now);
+  }catch(SecurityException|IllegalStateException|IllegalArgumentException alreadyAnsweredFor){/* someone is responsible, or the visit changed meanwhile: the visit is used as it is */}
  }
 
  private List<UUID> openVisits(TrustedAccessContext actor,UUID patient,Instant now){

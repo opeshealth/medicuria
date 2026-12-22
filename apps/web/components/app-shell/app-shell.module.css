@@ -66,6 +66,13 @@
 .signoutError{flex-basis:100%;margin:0;color:var(--danger);font-size:var(--type-body)}
 .sessionNotice{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0;color:var(--danger);font-size:var(--type-body)}
 .sessionNotice a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);color:var(--navy);text-decoration:underline}
+/* The warning before the idle lock: over everything, also over an open window (popover). */
+.idleWarning{position:fixed;inset:auto 0 var(--space-6) 0;z-index:var(--layer-modal);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);box-sizing:border-box;width:fit-content;max-width:min(720px,calc(var(--window-w) - var(--space-6)));margin:0 auto;padding:var(--space-3) var(--space-4);background:var(--surface);color:var(--text);border:1px solid var(--danger);border-radius:var(--radius-control);font-size:var(--type-body)}
+.idleWarning>svg{flex:none;color:var(--danger)}
+.idleWarning>div{flex:1 1 240px}
+.idleWarning p{margin:0}
+.idleWarning b{font-variant-numeric:tabular-nums}
+.idleWarning button{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-4);background:var(--navy);color:var(--surface);border:1px solid var(--navy);border-radius:var(--radius-control);font:inherit;cursor:pointer}
 .iconButton{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--control-height);height:var(--control-height);padding:0;background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit;text-decoration:none;cursor:pointer}
 .iconButton:hover{background:var(--surface-hover)}
 .iconButton svg{flex:none;fill:none}

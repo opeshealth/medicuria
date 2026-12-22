@@ -28,6 +28,8 @@ export function safeSegments(parts:unknown):parts is string[]{
 const followupClose=new RegExp("^consent-followups/"+id+"/close$");
 export function isAllowed(method:"GET"|"POST",path:string){
  if(path==="consent-followups"||path==="consent-followups/settings")return true;
+ // Consent for care: one patient's state, what the patient or relative said, and the facility settings.
+ if(path==="care-consents"||path==="care-consents/settings")return true;
  if(method==="POST"&&followupClose.test(path))return true;
  if(path==="evidence/requests")return true;
  if(method==="GET"&&path==="evidence/settings")return true;
@@ -67,6 +69,9 @@ export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|nu
   copy.set("subject",subject);
   if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
   if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
+ }else if(path==="care-consents"){
+  if(keys.some(k=>k!=="subjectRef"))return null;
+  if(search.has("subjectRef")){const ref=search.get("subjectRef")!;if(!UUID.test(ref))return null;copy.set("subjectRef",ref);}
  }else if(path==="consent-followups"){
   // GET filters only; POST carries no query.
   if(keys.some(k=>!["status","overdueOnly","subjectRef","limit","offset"].includes(k)))return null;

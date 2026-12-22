@@ -62,7 +62,7 @@ try{
  await open(OC);await dialog().getByText("Allergy check: nothing found.",{exact:false}).waitFor();
  assert.equal(await dialog().getByLabel(/^Quantity/).inputValue(),"3");assert.equal(await allergyReason().count(),0,"the reason written for A is not offered for C");
  assert.equal(await dialog().getByLabel("I reviewed this interaction").count(),0);
- assert.equal(await dialog().getByText("SYNTHETIC ALLERGEN",{exact:false}).count(),0);assert.match(await dialog().getAttribute("aria-label"),/SYNTHETIC PATIENT C/);pass();
+ assert.equal(await dialog().getByText("SYNTHETIC ALLERGEN",{exact:false}).count(),0);assert.match(await dialog().evaluate(el=>document.getElementById(el.getAttribute("aria-labelledby"))?.textContent??""),/SYNTHETIC PATIENT C/);pass();
  await close();
  await open(OA);assert.equal(await dialog().getByLabel(/^Quantity/).inputValue(),"2","a reopened prescription starts from what was asked");
  assert.equal(await dialog().getByLabel("I reviewed this interaction").isChecked(),false);pass();

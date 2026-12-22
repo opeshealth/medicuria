@@ -5,6 +5,8 @@ const GET_ROUTES = [
  "facility-settings",
  "me/workday","gate/access","me/leave","me/payslips","me/documents",
  "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
+ // A person's shifts, clock records, absences and leave in a period (staff file: timetable and weekly summary)
+ `staff/${uuid}/work`,
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, "rosters/shifts", `rosters/${uuid}/check`, "roster-swaps",
  "attendance", "attendance/overlaps", "on-duty/now", "staff-figures", "decisions/mine", "establishment", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
@@ -45,7 +47,7 @@ const POST_ROUTES = [
  "me/requests",
  "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,
- `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
+ `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `staff/${uuid}/hire-date`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
  `rosters/${uuid}/(?:submit|review|revise|copy-last-week)`, "roster-swaps", `roster-swaps/${uuid}/decision`, "attendance", "attendance/import", `attendance/${uuid}/(?:dispute|correction|decision)`, "leave-requests",
  `leave-requests/${uuid}/decision`, "leave-types", "holidays", "rule-sets", `rule-sets/${uuid}/decision`, "periods", `periods/${uuid}/runs`, "adjustments",
  `adjustments/${uuid}/decision`, `runs/${uuid}/(?:submit|check|decision|reversal|export|payments|reconcile)`, `payments/${uuid}/confirmation`,

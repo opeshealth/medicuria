@@ -240,7 +240,7 @@ test("a list refused to a job says so, and an action a job may not do is not off
  const hub = read("components/hr/people/Hub.tsx");
  assert.match(hub, /rows\.failure\?\.kind==="forbidden"\?t\("Your job cannot read this list","Votre poste ne peut pas lire cette liste"\)/);
  assert.match(hub, /rows\.phase==="failed"\?failed:/);
- assert.match(read("components/hr/Employment.tsx"), /caps\.phase!=="loading"&&caps\.can\(M24\.staffApprove\)!==false&&<div className=\{styles\.actions\}><ActionButton need=\{M24\.staffApprove\} icon=\{CalendarCheck\}/);
+ assert.match(read("components/hr/Employment.tsx"), /const may=\(right:string\)=>caps\.phase!=="loading"&&caps\.can\(right\)!==false;[\s\S]*may\(M24\.staffApprove\)&&<div className=\{styles\.actions\}><ActionButton need=\{M24\.staffApprove\} icon=\{CalendarCheck\}/);
 });
 
 test("the staff list opens the full staff file, and the file leads to the employment record", () => {

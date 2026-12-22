@@ -2092,7 +2092,74 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "type": "object",
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "kind",
+             "version",
+             "status",
+             "evidenceRef",
+             "proposedBy",
+             "proposedByMe",
+             "approvedBy",
+             "payloadHash"
+            ],
+            "properties": {
+             "kind": {
+              "type": "string",
+              "enum": [
+               "M08_RULE_PACKAGE",
+               "M08_RELEASE_POLICY",
+               "M08_INTERACTION_CONTENT"
+              ]
+             },
+             "version": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "status": {
+              "type": "string",
+              "enum": [
+               "DRAFT",
+               "ACTIVE",
+               "RETIRED"
+              ]
+             },
+             "payload": {
+              "type": "object",
+              "description": "Only for a holder of the propose or approve permission; never for a retired version or for the interaction list."
+             },
+             "evidenceRef": {
+              "type": "string"
+             },
+             "proposedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "proposedByMe": {
+              "type": "boolean"
+             },
+             "approvedBy": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid"
+             },
+             "payloadHash": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
         }
        }
       }

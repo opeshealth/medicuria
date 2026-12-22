@@ -189,7 +189,7 @@ export type Org={departments:{id:string;code:string;name:string}[];positions:{id
 /** Staff files and the departments with their positions are read with the right to staff records; a job without it does not ask. */
 const NOT_ALLOWED:Failure={ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
 export const loadOrg=async(signal?:AbortSignal):Promise<Result<Org>>=>mayRead("hrStaff")?call<Org>("GET","organisation",{signal}):NOT_ALLOWED;
-export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
+export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;/** false: not known yet (lib/hr/hire-date.ts) */hireDateKnown?:boolean;version:number};
 /** What people call the staff ID: the one they sign in with. An older staff number stands in only for a file that has none. */
 export const idOf=(x:{staffId?:string|null;staffNumber:string})=>x.staffId??x.staffNumber;
 export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number},signal?:AbortSignal):Promise<Result<Page<StaffRow>>>=>

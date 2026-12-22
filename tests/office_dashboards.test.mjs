@@ -487,8 +487,8 @@ test("reception reaches no old page: every catalogued page of the receptionist o
  const ids=[...nav.roles.R08.groups,...find(jobs).groups].flatMap(g=>g.ids??[]).filter(id=>id!=="G-S04");
  for(const id of ids)assert.match(plan.replaces[id]??"",/^\/workforce(\?desk=[a-z]+)?$/,id);
  const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
- // The words searched for (?q=) go along; without them the drawn page opens as it is.
- assert.match(shell,/router\.replace\(q\?drawnReplacement\+\(drawnReplacement\.includes\("\?"\)\?"&":"\?"\)\+"q="\+encodeURIComponent\(q\):drawnReplacement\)/);assert.match(shell,/drawn\?\.allAreas!==false;[\s\S]*\{canListAreas&&<li>/);
+ // The search (?search=, a number, never the words) goes along; without them the drawn page opens as it is.
+ assert.match(shell,/router\.replace\(q\?drawnReplacement\+\(drawnReplacement\.includes\("\?"\)\?"&":"\?"\)\+"search="\+encodeURIComponent\(q\):drawnReplacement\)/);assert.match(shell,/drawn\?\.allAreas!==false;[\s\S]*\{canListAreas&&<li>/);
 });
 
 // The reception appointments-day read uses the hospital's day (facility zone), not the browser's.

@@ -281,6 +281,8 @@
 @media(max-width:1199px){
  .phWelcome>small,.phStat>small,.phHome .tbtn,.phHome .tbtn b,.phAuto,.phSearch input,.phHome table.phTable,.phHome table.phTable th,.phPick,.phAv,.phPresc,.phPresc+small,.pill,.phHome .dark,.phPager,
  .phBox>span,.phTabBody,.phHome table.phMeds,.phMeds th,.phMeds td b,.phMeds td small,.phNote,.phNew,.w,.phNotes,.phHome .b,.phFoot>p,.phHome .phQTile,.phQTile>small,.phMsg,.phFind,.phFind input,.phTile,.phLink,.phStock li a,.phStock .pillA{font-size:14px}
+ /* The pills also carry the drawing's own class (.dw-5 .pill, 11.5px): below the drawn page the shared helper size wins over it. */
+ .phHome .pillP.pillP,.phHome .pillS.pillS{font-size:var(--type-helper)}
  .phStat0>small{font-size:14px}
  .phBox>.phCnps,.phBox>.phCover,.phFacts,.phFoot>p b{font-size:14px}
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn{min-height:44px}

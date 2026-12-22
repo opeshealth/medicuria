@@ -14,7 +14,7 @@ import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
 import {preparesAccounts,csvText,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
-import {CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,requestsWaiting,unlockAccount,
+import {CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,canResetPin,requestsWaiting,resetPin,unlockAccount,
  alone,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
@@ -115,7 +115,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
  const router=useRouter();
  const [a,setA]=useState(first),[org,setOrg]=useState<Org|null>(null),[link,setLink]=useState<{state:LinkState;file:string|null}>({state:"unknown",file:null});
- const [dlg,setDlg]=useState<{kind:"add"}|{kind:"end";job:AccountJob}|{kind:"unlock"}|{kind:"password"}|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
+ const [dlg,setDlg]=useState<{kind:"add"}|{kind:"end";job:AccountJob}|{kind:"unlock"}|{kind:"pin"}|{kind:"password"}|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
  const [busy,setBusy]=useState(false),[failed,setFailed]=useState<Failed|null>(null);
  const notice=useSavedNotice(),say=notice.say;
  const load=useCallback(async()=>{const r=await readAccount(first.account_id);if(r.ok){setA(r.data.account);setFailed(null);}else setFailed(phaseOf(r));},[first.account_id]);
@@ -142,6 +142,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
   <Head icon="user-check" title={personOf(a)} sub={a.staff_id} id="admin-it-h" acts={<><StatePill s={state}/>
    {open&&a.one_time_password!=="used"&&["ready_for_first_sign_in","not_started"].includes(a.state)&&<Btn primary label={a.one_time_password==="none"?t("Give the one-time password","Donner le mot de passe à usage unique"):t("Make a new one-time password","Créer un nouveau mot de passe")} icon="key" haspopup disabled={busy} onClick={()=>void give()}/>}
    {open&&a.sign_in_locked&&<Btn primary label={t("Unlock","Débloquer")} icon="lock-open" haspopup onClick={()=>setDlg({kind:"unlock"})}/>}
+   {canResetPin(a,jobs)&&<Btn label={t("Reset PIN","Réinitialiser le PIN")} icon="key" haspopup onClick={()=>setDlg({kind:"pin"})}/>}
    {open&&a.one_time_password==="used"&&a.state!=="no_current_job"&&<Btn label={t("New one-time password","Nouveau mot de passe à usage unique")} icon="key" haspopup onClick={()=>setDlg({kind:"password"})}/>}
    {open&&<Btn label={t("Add a job","Ajouter un poste")} icon="plus" haspopup onClick={()=>setDlg({kind:"add"})}/>}
    {a.state==="refused"&&preparesAccounts(role)&&<Btn primary label={t("Correct and prepare again","Corriger et préparer de nouveau")} icon="pencil" onClick={()=>router.push(pageHref("onboarding",a.staff_id))}/>}</>}/>
@@ -168,6 +169,8 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
   {dlg?.kind==="end"&&<EndJobDialog job={dlg.job} lang={lang} onClose={()=>setDlg(null)} onDone={()=>{setDlg(null);say(t("The job is ended. The person is signed out.","Le poste est terminé. La personne est déconnectée."));changed();}}/>}
   {dlg?.kind==="unlock"&&<HelpDialog title={t("Unlock","Débloquer")} note={t("The person can sign in again at once with their own password or PIN.","La personne peut se reconnecter tout de suite avec son mot de passe ou son code.")} a={a} lang={lang} onClose={()=>setDlg(null)}
     send={async why=>{const r=await unlockAccount(a.account_id,why);if(!r.ok)return r.code;setDlg(null);say(t("Unlocked. The person can sign in.","Débloqué. La personne peut se connecter."));changed();return "";}}/>}
+  {dlg?.kind==="pin"&&<HelpDialog title={t("Reset PIN","Réinitialiser le PIN")} note={t("The PIN stops working at once. The person signs in with their own password and chooses a new PIN. If they forgot the password too, use New one-time password.","Le PIN ne marche plus aussitôt. La personne se connecte avec son mot de passe et choisit un nouveau PIN. Si elle a aussi oublié le mot de passe, utilisez Nouveau mot de passe à usage unique.")} a={a} lang={lang} onClose={()=>setDlg(null)}
+    send={async why=>{const r=await resetPin(a.account_id,why);if(!r.ok)return r.code;setDlg(null);say(t("PIN reset. The person signs in with their password and chooses a new PIN.","PIN réinitialisé. La personne se connecte avec son mot de passe et choisit un nouveau PIN."));changed();return "";}}/>}
   {dlg?.kind==="password"&&<HelpDialog title={t("New one-time password","Nouveau mot de passe à usage unique")} note={t("The person’s own password and PIN stop working, and they are signed out everywhere. They choose new ones at the next sign-in.","Le mot de passe et le code de la personne ne marchent plus, et elle est déconnectée partout. Elle en choisit de nouveaux à la prochaine connexion.")} a={a} lang={lang} onClose={()=>setDlg(null)}
     send={async why=>{const r=await replacePassword(a.account_id,why);if(!r.ok)return r.code;setDlg(null);setGiven({slips:[{account:a,password:r.data}],refused:[]});changed();return "";}}/>}
   {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}<Toast notice={notice}/>

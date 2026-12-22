@@ -35,6 +35,8 @@ const GET_ROUTES=[
  "task-reminder-settings","my-activity",
  // 19 Dec: the caller's own work totals for a period (My reports)
  "my-work-totals",
+ // 22 Dec: how many tasks one named person was given and finished in a period (staff file; the service asks for its own right)
+ "staff-task-totals",
  // V1153: who may reopen a task marked done (read by staff; changed by an administrator with clinical:workflow_rules on the hospital settings screen)
  "task-reopen-settings",
  // V1165/V1166: a report to the doctor and whether it arrived, the report behind a notification, and who receives them
@@ -114,6 +116,16 @@ export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchPar
    if(out.has(k))return null;
    if((k==="from"||k==="to")&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v))out.set(k,v);
    else if(k==="zone"&&/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(v))out.set(k,v);
+   else return null;
+  }
+  return out;
+ }
+ if(method==="GET"&&/^staff-task-totals$/i.test(route)){
+  const out=new URLSearchParams();
+  for(const [k,v] of search.entries()){
+   if(out.has(k))return null;
+   if((k==="from"||k==="to")&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v))out.set(k,v);
+   else if((k==="staffId"||k==="accountRef")&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
    else return null;
   }
   return out;

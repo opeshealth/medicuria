@@ -9,6 +9,8 @@ import {nextReadDelay} from "../../../lib/pharmacy/keep-reading.mjs";
 import {quantityInPacks,sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {holdForName,patientNameOf,patientTitle,type PatientName} from "../../../lib/pharmacy/patient-name.mjs";
+import {readNamesTogether} from "../../../lib/registry/names-together";
 import type {Lang,Row} from "./kit";
 import {s} from "./kit";
 
@@ -106,6 +108,25 @@ export const sortedWaiting=(rows:Row[])=>rows.map((r,i)=>({r,i})).sort((a,b)=>ur
 export function useClock(){useFacilityProfile();return {time:(v:unknown)=>s(v)?showTime(s(v),{part:"time"}):"—",date:(v:unknown)=>s(v)?showTime(s(v),{part:"date"}):"—",isToday:(v:unknown)=>Boolean(s(v))&&facilityDay(s(v))===facilityDay(new Date())};}
 /** The patient's name as the queue row gives it, else the registry name read. */
 export const nameOf=(r:Row,names:(id:unknown)=>string)=>{const l=s(r.patientLabel);return l&&!uuid.test(l)?l:names(r.patientRef);};
+/**
+ * Whose medicine an open drawer is about. The drawer may open before the names of the list are read (right after a reload), so it asks for this one
+ * patient itself, asks again while the registry cannot answer, and holds every giving step (`hold`) until the name is there.
+ */
+export function usePatientName(r:Row,lang:Lang):{title:string;hold:string}{
+ const label=s(r.patientLabel),given=label&&!uuid.test(label)?label:"",id=s(r.patientRef).toLowerCase();
+ const [read,setRead]=useState<{id:string;who:PatientName}|null>(null);
+ useEffect(()=>{
+  if(given||!uuid.test(id))return;
+  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined,failures=0;
+  const told=(who:PatientName)=>{if(controller.signal.aborted)return;setRead({id,who});if(who.state==="failed")timer=setTimeout(ask,nextReadDelay(failures++));};
+  const ask=()=>void readNamesTogether([id],answers=>told(patientNameOf(answers[id])),{signal:controller.signal,ttlMs:30_000}).catch(()=>told(patientNameOf(undefined)));
+  ask();
+  return()=>{controller.abort();clearTimeout(timer);};
+ },[given,id]);
+ if(given)return {title:given,hold:""};
+ const who:PatientName=!uuid.test(id)?patientNameOf(null):read?.id===id?read.who:{state:"reading",name:""};
+ return {title:patientTitle(who,id,lang),hold:holdForName(who.state,lang)};
+}
 /** Stock state of one batch row (the drawing's stockState). */
 export function stockState(b:Row,today=new Date()):string{
  const st=s(b.status).toUpperCase();

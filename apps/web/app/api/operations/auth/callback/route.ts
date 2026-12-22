@@ -9,6 +9,8 @@ import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
 import {reportSignOut,sessionId} from "../../../../../lib/session-renewal.mjs";
 import {nextReviewerProof,proofCookieOptions,signReviewerProof} from "../../../../../lib/app-shell/reviewer-proof.mjs";
 import {clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
+import {LAST_PERSON_COOKIE,LAST_PERSON_SECONDS,RETURN_PAGE_COOKIE,returnFor} from "../../../../../lib/app-shell/return-page.mjs";
+import {personMark} from "../../../../../lib/app-shell/person-mark.mjs";
 import {CHECKIN_RETURN_COOKIE,checkInPath} from "../../../../../lib/check-in/return.mjs";
 
 const FLOW_COOKIES=[OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.demoRole];
@@ -46,6 +48,7 @@ export async function GET(request:NextRequest){
   // A scanned consultation-point check-in resumes after sign-in; only the point token is remembered.
   const back=checkInPath(request.cookies.get(CHECKIN_RETURN_COOKIE)?.value);
   const clear=(target:NextResponse)=>{
+   target.cookies.set(RETURN_PAGE_COOKIE,"",opsCookieOptions({maxAge:0}));
    target.cookies.set(CHECKIN_RETURN_COOKIE,"",opsCookieOptions({maxAge:0}));
    for(const name of FLOW_COOKIES)
     target.cookies.set(name,"",opsCookieOptions({maxAge:0}));
@@ -61,7 +64,11 @@ export async function GET(request:NextRequest){
    landing.cookies.set(cookieName,portal.token,opsCookieOptions({maxAge}));
    return landing;
   }
-  const response=clear(NextResponse.redirect(redirectBase+(back??demo?.home??"/workforce"),303));
+  // Only the person whose sign-in ran out here returns to the page they were on; anybody else starts at their own first page.
+  const signedIn=await claimsWithKeptKeys(result.access_token,{issuer:config.issuer,audience:config.clientId}).catch(()=>null) as {sub?:unknown}|null;
+  const mark=personMark(config.clientSecret,signedIn?.sub);
+  const kept=returnFor(request.cookies.get(RETURN_PAGE_COOKIE)?.value,request.cookies.get(LAST_PERSON_COOKIE)?.value,mark);
+  const response=clear(NextResponse.redirect(redirectBase+(back??kept??demo?.home??"/workforce"),303));
   // The session this browser had until now ("Switch account", another person at the same computer) is not renewed again.
   const before=request.cookies.get(OPS_COOKIE.token)?.value;
   if(before)await reportSignOut(await claimsWithKeptKeys(before,{issuer:config.issuer,audience:config.clientId}).catch(()=>null));
@@ -74,6 +81,7 @@ export async function GET(request:NextRequest){
    if(proof)response.cookies.set(OPS_COOKIE.reviewer,signReviewerProof(config.clientSecret,proof),proofCookieOptions(proof));
    else response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
   }
+  response.cookies.set(LAST_PERSON_COOKIE,mark??"",opsCookieOptions({maxAge:mark?LAST_PERSON_SECONDS:0}));
   // Kept short on purpose: while the person works, the screen-lock address renews it after a new check of the account (lib/session-renewal.mjs).
   response.cookies.set(OPS_COOKIE.token,result.access_token,opsCookieOptions({sameSite:"strict",maxAge}));
   response.cookies.set(OPS_COOKIE.csrf,opsRandom(),opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));

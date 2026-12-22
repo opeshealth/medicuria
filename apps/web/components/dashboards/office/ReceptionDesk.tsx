@@ -279,8 +279,8 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
   href:(id:string)=>id.startsWith("G-")?routes.get(id):navigable(statuses?.[id.split("-")[0]])?routes.get(id):undefined,
   appts,params:{get:(k:string)=>params?.get(k)??null},go,charts:{byHour,byHow,byPoint,byWeek}};
  if(view&&view!=="points"&&view!=="phone"&&view!=="screen")return <Home data-reception-home data-reception-view={view}>
-  {/* A new search (?q=) or chosen patient (?patient=) from the top bar opens the page afresh on it. */}
-  <ReceptionPage key={[view,params?.get("arrival"),params?.get("q"),params?.get("patient")].join("|")} page={view as ReceptionPageId} ctx={ctx}/>
+  {/* A new search (?search=) or chosen patient (?patient=) from the top bar opens the page afresh on it. */}
+  <ReceptionPage key={[view,params?.get("arrival"),params?.get("search"),params?.get("patient")].join("|")} page={view as ReceptionPageId} ctx={ctx}/>
  </Home>;
  if(view==="points"){
   // The people waiting or called at a point: Edit warns that they will see the change on their phones.

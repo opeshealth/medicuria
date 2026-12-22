@@ -564,7 +564,7 @@
   }
  ],
  "missingFullSpecExtraction": true,
- "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the imaging schedule shows room names, never a raw id. No clinical approval.",
+ "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the imaging schedule shows room names, never a raw id. No clinical approval. Engineering only, 22 December 2026: closing a radiology report with unsaved text asks before the text is discarded.",
  "extractedSpecCrosswalk": {
   "specification": "registers/acceptance/specifications/imaging-and-radiology.json",
   "extractedItems": 30,

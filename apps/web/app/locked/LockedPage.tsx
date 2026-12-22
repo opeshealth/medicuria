@@ -13,8 +13,8 @@ export function LockedPage({lang,hospital}:{lang:"en"|"fr";hospital:ComponentPro
   let live=true;
   fetch(SCREEN_LOCK_ROUTE,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).then(async res=>{
    if(!live)return;
-   // No held session behind the lock (it ended): the sign-in page.
-   if(res.status===401){document.cookie=LOCKED_MARKER+"=; Path=/; Max-Age=0; Secure";window.location.replace("/login");return;}
+   // No held session behind the lock (it ended): the same address again, so the server sends to the sign-in page and remembers where to return.
+   if(res.status===401){document.cookie=LOCKED_MARKER+"=; Path=/; Max-Age=0; Secure";window.location.reload();return;}
    const body=res.ok?await res.json().catch(()=>null) as {idleMinutes?:number}|null:null;
    if(live&&Number.isInteger(body?.idleMinutes))setIdleMinutes(body!.idleMinutes!);
   }).catch(()=>{/* the lock stays */});

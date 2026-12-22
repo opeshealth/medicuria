@@ -135,7 +135,50 @@ components:
         closedBy: {type: [string, 'null'], format: uuid}
         closeReason: {type: [string, 'null']}
         directiveId: {type: [string, 'null'], format: uuid, description: The directive that recorded consent, when closed automatically.}
+        careUntil: {type: [string, 'null'], format: date-time, description: Care without a consent is allowed until then. Null on follow-ups made before this rule; they allow nothing.}
         version: {type: integer, minimum: 1}
+    CareConsentStatement:
+      type: object
+      required: [subjectRef, decision, givenBy]
+      additionalProperties: false
+      properties:
+        subjectRef: {type: string, format: uuid}
+        decision: {type: string, enum: [GIVEN, REFUSED]}
+        givenBy: {type: string, enum: [PATIENT, RELATIVE]}
+    CareConsent:
+      type: object
+      required: [subjectRef, state, allowed]
+      properties:
+        subjectRef: {type: string, format: uuid}
+        state: {type: string, enum: [RECORDED, EMERGENCY, REFUSED, WAITING_APPROVAL, EMERGENCY_ENDED, NOT_RECORDED], description: Only RECORDED and EMERGENCY allow care.}
+        allowed: {type: boolean}
+        mayRecord: {type: boolean, description: Whether the caller may record a consent. On GET only.}
+        directiveId: {type: string, format: uuid}
+        waitingDirectiveId: {type: string, format: uuid, description: A draft that still waits for the second and third person.}
+        givenBy: {type: [string, 'null'], enum: [PATIENT, RELATIVE, null]}
+        recordedBy: {type: string, format: uuid}
+        recordedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        careUntil: {type: string, format: date-time, description: End of the emergency period.}
+    CareConsentSetting:
+      type: object
+      required: [approval, validDays, emergencyHours, version, source]
+      properties:
+        approval: {type: string, enum: [AT_DESK, SECOND_PERSON]}
+        validDays: {type: integer, minimum: 1, maximum: 3650}
+        emergencyHours: {type: integer, minimum: 1, maximum: 720}
+        version: {type: integer, minimum: 0, description: 0 means the install defaults are in force.}
+        source: {type: string, enum: [INSTALL_DEFAULT, FACILITY]}
+        changedBy: {type: [string, 'null'], format: uuid}
+        changedAt: {type: [string, 'null'], format: date-time}
+    CareConsentSettingChange:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        approval: {type: string, enum: [AT_DESK, SECOND_PERSON]}
+        validDays: {type: integer, minimum: 1, maximum: 3650}
+        emergencyHours: {type: integer, minimum: 1, maximum: 720}
     ConsentFollowupWorklist:
       type: object
       required: [items, openCount, overdueCount, limit, offset]
@@ -217,7 +260,22 @@ paths:
         - {name: purpose, in: query, required: true, schema: {type: string}}
         - {name: recipient, in: query, required: true, schema: {type: string}}
         - {name: operation, in: query, required: true, schema: {type: string}}
-      responses: {'200': {description: Boolean eligibility evaluated at request time}}
+      description: >
+        Requires m32:policy_evaluate. For consent for care (CARE, CARE_TEAM, READ) the answer follows /care-consents: a recorded consent or
+        a running emergency period allows. blocked=true means that the patient refused or took the consent back: the caller must not try
+        another basis.
+      responses:
+        '200':
+          description: Boolean eligibility evaluated at request time
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed, evaluatedAt]
+                properties:
+                  allowed: {type: boolean}
+                  blocked: {type: boolean, description: Only for consent for care.}
+                  evaluatedAt: {type: string, format: date-time}
   /api/v1/privacy/disclosures:
     get:
       operationId: listDisclosures
@@ -277,15 +335,30 @@ paths:
       description: >
         Record "consent pending" for a patient. One open follow-up per patient and facility: when one is
         already open it is returned with 200. dueAt = now + facility setting m32.consentFollowup.dueHours
-        (default 24). Closed automatically when a directive is created for the same subjectRef.
+        (default 24). Requires m32:directive_create, m32:care_consent_record or m32:consent_followup_open. Care is allowed without a
+        consent until careUntil (facility setting privacy.careConsentEmergencyHours), unless the patient refused. When the period of an open
+        follow-up is over, it is closed as RENEWED and a new one is opened. Closed automatically when consent for care is in force. A
+        patient whose consent for care is already in force needs none: the answer is 200 with status CONSENT_RECORDED and no follow-up.
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupOpen'}}}
       responses:
         '201': {description: Follow-up opened, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowup'}}}}
-        '200': {description: Already open for this patient, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowup'}}}}
-        '403': {description: m32:directive_create missing}
+        '200':
+          description: Already open for this patient, or consent for care is already in force
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/ConsentFollowup'}
+                  - type: object
+                    required: [subjectRef, status]
+                    additionalProperties: false
+                    properties:
+                      subjectRef: {type: string, format: uuid}
+                      status: {type: string, const: CONSENT_RECORDED}
+        '403': {description: None of the three permissions}
   /api/v1/privacy/consent-followups/{id}/close:
     post:
       operationId: closeConsentFollowup
@@ -312,6 +385,48 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupSettingChange'}}}
       responses:
         '200': {description: Saved, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupSetting'}}}}
+  /api/v1/privacy/care-consents:
+    get:
+      operationId: careConsentState
+      description: >
+        Whether the hospital's own care team may read this patient's record now, and why. Requires m32:care_consent_record,
+        m32:directive_create or m32:read.
+      parameters:
+        - {name: subjectRef, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Current state, content: {application/json: {schema: {$ref: '#/components/schemas/CareConsent'}}}}
+        '403': {description: permission_denied}
+    post:
+      operationId: recordCareConsent
+      description: >
+        What the patient, or a relative, said about care by this hospital. Requires m32:care_consent_record or m32:directive_create. With
+        facility setting privacy.careConsentApproval AT_DESK (default) a given consent is in force at once; with SECOND_PERSON it is a draft that
+        two other people verify and activate. A consent already in force is returned unchanged with 200. REFUSED also ends a consent in force and
+        blocks at once, also during an emergency period; only a consent given later lifts it. Consent for any other purpose uses /directives.
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CareConsentStatement'}}}
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {$ref: '#/components/schemas/CareConsent'}}}}
+        '200': {description: Already recorded, content: {application/json: {schema: {$ref: '#/components/schemas/CareConsent'}}}}
+        '403': {description: permission_denied}
+        '409': {description: The Idempotency-Key was used for another request}
+  /api/v1/privacy/care-consents/settings:
+    get:
+      operationId: careConsentSetting
+      description: Facility settings of consent for care. Requires m32:care_consent_record, m32:directive_create or m32:read.
+      responses:
+        '200': {description: Current values, content: {application/json: {schema: {$ref: '#/components/schemas/CareConsentSetting'}}}}
+    post:
+      operationId: changeCareConsentSetting
+      description: Save new values (append-only versions, audited); a value left out stays. Requires m32:case_review. Consents already recorded keep the mode stamped on them.
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CareConsentSettingChange'}}}
+      responses:
+        '200': {description: Saved, content: {application/json: {schema: {$ref: '#/components/schemas/CareConsentSetting'}}}}
   /api/v1/privacy/disclosure-accounting:
     get:
       operationId: disclosureAccounting

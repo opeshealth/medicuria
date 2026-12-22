@@ -16,6 +16,7 @@ import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Activity,Ban,BedDouble,CircleAlert,CircleCheck,ClipboardCheck,ClipboardList,CreditCard,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Send,Siren,Stethoscope,TriangleAlert,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
 import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
+import {stepWords,triageStepOf} from "../../lib/triage/emergency-record.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
 import {ConsultationAssignStep} from "./ConsultationAssignStep";
 import {locateSignedCase,readRecordedAssessment,type RecordedAssessment} from "./signed-cases";
@@ -31,7 +32,7 @@ import {DrawnHead} from "../nursing/NursePage";
  * clinician (maker-checker) and is never offered here.
  */
 type Locale="en"|"fr";
-type Row={patientId:string;caseId:string;stage:string;revision:number;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
+type Row={patientId:string;caseId:string;stage:string;revision:number;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency?:boolean;firstLook?:string|null};
 type VitalKey=typeof VITAL_FIELDS[number]["key"];
 type Form={complaint:string;redFlags:string;takenAt:string;oxygen:string;avpu:string}&Record<VitalKey,string>;
 const blank=():Form=>({complaint:"",redFlags:"",takenAt:"",oxygen:"",avpu:"",systolic:"",diastolic:"",heartRate:"",respRate:"",spo2:"",temperature:"",gcs:"",pain:"",glucose:"",weight:"",height:"",oxygenFlow:""});
@@ -570,7 +571,8 @@ export function TriageAssessmentWorkspace(){
    {row.stage==="CALLED"&&<div className={styles.card}><p className={styles.calm}><Info aria-hidden="true"/>{t.stageCalled}</p>
     {noticeLine("begin")}
     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy} onClick={()=>void begin()}><Play aria-hidden="true"/>{busy==="begin"?t.saving:t.begin}</button></div></div>}
-   {(row.stage==="ARRIVED"||row.stage==="WAITING")&&calm(Info,t.stageOther)}
+   {(row.stage==="ARRIVED"||row.stage==="WAITING")&&<div className={styles.card}>{calm(Info,t.stageOther)}
+    <div className={styles.actions}><Link className={styles.primary} href={`${screenPath("M03-S01")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)} data-m03-next-step={triageStepOf(row)?.step}><Users aria-hidden="true"/>{stepWords(triageStepOf(row)?.step??"held",locale)}</Link></div></div>}
    {row.stage==="ASSESSED"&&calm(CircleCheck,t.stageSigned)}
    {row.stage==="ASSESSING"&&<>
     <form className={styles.formStack} onSubmit={e=>void save(e)} noValidate>

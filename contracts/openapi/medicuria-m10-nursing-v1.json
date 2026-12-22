@@ -8006,6 +8006,140 @@
     }
    }
   },
+  "/api/v1/clinical/nursing/staff-task-totals": {
+   "get": {
+    "operationId": "getStaffTaskTotals",
+    "summary": "How many tasks one person was given and finished in a period (staff file). Counts only: no title, no patient, no ward.",
+    "description": "Needs nursing_task:staff_totals (hospital director, administrator). Counts department tasks held by staffId and, when accountRef is sent, ward and patient tasks assigned to that account, in the caller's facility. from and to at most 93 days apart.",
+    "x-kind": "totals.staffTasks",
+    "x-permission": "nursing_task:staff_totals",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "staffId",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The HR staff file"
+     },
+     {
+      "name": "accountRef",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The linked sign-in account, when there is one"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "Start, included"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "End, excluded"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Task counts of one person",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "from",
+          "to",
+          "assigned",
+          "done",
+          "notDone",
+          "openNow",
+          "lateNow"
+         ],
+         "properties": {
+          "from": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "to": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "assigned": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Given to the person in the period"
+          },
+          "done": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Finished in the period"
+          },
+          "notDone": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Recorded as not done in the period"
+          },
+          "openNow": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Assigned and not finished, now"
+          },
+          "lateNow": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Of openNow, past the due time"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "invalid_period: from and to are both required, from before to, at most 93 days; zone must be an IANA zone"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/nursing/my-work-totals": {
    "get": {
     "operationId": "getMyWorkTotals",

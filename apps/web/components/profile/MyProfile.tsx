@@ -9,6 +9,7 @@ import type {TabItem} from "../dashboards/kit";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {call,hasActiveLicence} from "../../lib/hr/client";
 import type {Result} from "../../lib/hr/client";
+import {hireDateText} from "../../lib/hr/hire-date";
 import {facilityToday} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {COPY,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,NotYet,StatusBadge} from "./profile-ui";
@@ -145,7 +146,7 @@ function Overview({lang,data,employment,onSaved}:{lang:Lang;data:Mine;employment
      [t.emergency,has(c?.emergencyName,c?.emergencyPhone)],[t.languages,(c?.languages??[]).join(", ")]]}/>
    </Panel>
    <Panel title={m.appointment} icon={LayoutGrid} description={t.changeHr}>
-    <Facts rows={[[t.position,employment.positionTitle],[t.department,employment.departmentName],[t.status,label(employment.status,lang)],[t.hired,day(employment.hireDate)],
+    <Facts rows={[[t.position,employment.positionTitle],[t.department,employment.departmentName],[t.status,label(employment.status,lang)],[t.hired,hireDateText(employment,lang==="fr",day)],
      ...(employment.staffId&&employment.staffNumber!==employment.staffId?[[t.oldNumber,employment.staffNumber] as [string,string]]:[]),
      [m.room,(c?.consultationPoints??[]).join(", ")]]}/>
    </Panel>

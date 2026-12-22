@@ -20,6 +20,20 @@ export function lockMarkerPresent(cookie){
 export function idleDelay(minutes){
  return Number.isInteger(minutes)&&minutes>=1&&minutes<=120?minutes*60_000:null;
 }
+/** How long before the lock the warning is shown. At least 20 seconds are needed (WCAG 2.2.1); it never moves the lock itself, which is the hospital setting. */
+export const LOCK_WARNING_MS=60_000;
+/** Milliseconds before the lock at which the warning starts: one minute, or half of a very short idle time. */
+export function warningLength(idleMs){return Math.min(LOCK_WARNING_MS,idleMs/2);}
+/**
+ * What a covered page does when the lock went away without an unlock in this browser: the answer of the server says whose session the browser has
+ * now. The same person has just signed in again, so their page opens as they left it; another person never sees it (the page is read again);
+ * nobody signed in: the cover stays.
+ */
+export function coverAfter(answer,person){
+ if(!answer)return "stay";
+ if(answer.state==="ended")return "ended";
+ return person&&answer.person===person?"open":"reload";
+}
 /** What the lock screen does with the route's answer to an unlock. */
 export function unlockAnswer(status,body){
  if(status===200&&body?.result==="ok")return "unlocked";
