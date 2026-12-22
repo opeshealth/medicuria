@@ -22,7 +22,7 @@ import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshC
 import {NoteAttachments} from "../attachments/NoteAttachments";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
-type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>};
+type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>;/** false: this author signs alone (hospital rule at the time the note was started). */secondReviewRequired?:boolean};
 type Diagnosis={diagnosisId:string;codeSystem:string;code:string;display:string;certainty:string;role:string;status:string};
 type DxState={state:"idle"|"loading"|"ok"|"signin"|"denied"|"unavailable";rows:Diagnosis[]};
 /** The four section keys named by the M05-S02 screen specification; note.set_section stores them as given. */
@@ -295,11 +295,11 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    try{
     const r=await fetch(base+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
     if(!live||r.status!==200)return;
-    const j=await r.json() as {patientId?:string;encounterId?:string;data?:{notes?:{id:string;status:string}[]}};
+    const j=await r.json() as {patientId?:string;encounterId?:string;data?:{notes?:{id:string;status:string;secondReviewRequired?:boolean}[]}};
     if(!live||j?.patientId!==patient||j?.encounterId!==encounter||!Array.isArray(j.data?.notes))return;
     const notes=j.data.notes.filter(n=>n&&uuid.test(n.id));
     if(!notes.length){setNoNotes(true);return;}
-    const preferred=screen==="M05-S02"?notes.find(n=>n.status==="DRAFT"):screen==="M05-S04"?notes.find(n=>n.status==="REVIEW"||n.status==="READY"):notes.find(n=>n.status==="SIGNED"||n.status==="AMENDED");
+    const preferred=screen==="M05-S02"?notes.find(n=>n.status==="DRAFT"):screen==="M05-S04"?(notes.find(n=>n.status==="REVIEW"||n.status==="READY")??notes.find(n=>n.status==="DRAFT"&&n.secondReviewRequired===false)):notes.find(n=>n.status==="SIGNED"||n.status==="AMENDED");
     const pick=preferred??notes[0];
     if(activeScope.current.patient!==patient||activeScope.current.encounter!==encounter||activeScope.current.screen!==screen)return;
     activeScope.current={patient,encounter,note:pick.id,screen};
@@ -403,7 +403,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    {screen==="M05-S04"&&<div className="syn-note-actions">
     {btn(x.ready,()=>{void send("note.ready_to_sign",nid);},status==="REVIEW"&&!editorDirty,ClipboardCheck)}
     {btn(x.revise,()=>{void send("note.request_revision",nid);},status==="REVIEW"&&!editorDirty,Undo2)}
-    {btn(x.sign,()=>{void confirmCommit(x.sign).then(ok=>{if(ok)void send("note.sign",nid);});},status==="READY"&&!editorDirty,PenLine,true)}
+    {btn(x.sign,()=>{void confirmCommit(x.sign).then(ok=>{if(ok)void send("note.sign",nid);});},(status==="READY"||status==="DRAFT"&&note?.secondReviewRequired===false)&&!editorDirty,PenLine,true)}
    </div>}
    {screen==="M05-S05"&&<>
     <div className="syn-note-actions">

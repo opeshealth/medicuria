@@ -27694,6 +27694,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_training_visit_browser.cjs",
     "tests/human_readable_workforce_routes.test.mjs",
     "tests/m05_note_commands_web.test.mjs",
     "tests/nav_m05_browser.cjs",
@@ -28756,6 +28757,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_training_visit_browser.cjs",
     "tests/human_readable_workforce_routes.test.mjs",
     "tests/m05_note_commands_web.test.mjs",
     "tests/nav_m05_browser.cjs",
@@ -28797,6 +28799,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_training_visit_browser.cjs",
     "tests/human_readable_workforce_routes.test.mjs",
     "tests/m05_note_commands_web.test.mjs",
     "tests/nav_m05_browser.cjs",

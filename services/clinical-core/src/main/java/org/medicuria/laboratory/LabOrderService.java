@@ -250,7 +250,8 @@ public final class LabOrderService {
    if (!Set.of("ACCEPTED", "COLLECTED", "RECOLLECT_REQUIRED").contains(s[5])) throw new Refused("order_state");
    k.checkPatient(c, a, (UUID) s[4]);
    if (!s[2].equals(col.labelReadback())) throw new Refused("label_mismatch");
-   if (col.collectedAt().isAfter(now) || col.collectedAt().isBefore((Instant) s[6])) throw new Refused("invalid_collection_time");
+   // The form gives the time to the minute: a sample taken in the same minute as the request is accepted.
+   if (col.collectedAt().isAfter(now) || col.collectedAt().isBefore(((Instant) s[6]).truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) throw new Refused("invalid_collection_time");
    if (exec(c, "UPDATE lab_specimens SET status='COLLECTED', version=version+1, container_code=?, collected_by=?, collected_at=?, identifiers_verified=?, collect_label_readback=? WHERE specimen_id=? AND status='AWAITING_COLLECTION' AND version=?",
      col.containerCode(), a.actorId(), col.collectedAt(), col.identifiersVerified().toArray(new String[0]), col.labelReadback(), specimenId, s[1]) != 1) throw new Refused("specimen_state");
    if (comment != null && exec(c, "INSERT INTO lab_specimen_collect_comments (tenant_id,facility_id,specimen_id,comment,written_by,written_at) VALUES (?,?,?,?,?,?)",

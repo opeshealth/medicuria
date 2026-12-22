@@ -20,6 +20,7 @@ import {ordersGap,triageStepOf} from "../../../../lib/triage/emergency-record.mj
 import {BEFORE_CALL,DOCTOR_STAGES,OpenLink,PriorityPill,StagePill,StepLink,Wait,reassessHref,targetOf,useEd,useTrEd} from "./ed-context";
 import {rememberCase,useEdForms} from "./EdScreens";
 import type {EmText} from "./emergency-text";
+import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ageYears} from "../../../../lib/registry/patient-search";
 import {readIdentity,saveIdentity,type RegistryDetail} from "./ed-identity";
@@ -202,6 +203,8 @@ export function CaseView({caseId}:{caseId:string}){
  const word=(w:Record<string,[string,string]>,k:string|null)=>k&&w[k]?w[k][L==="fr"?1:0]:k??"—";
  const content:Record<CaseTab,React.ReactNode>={
   summary:<div className="home2"><div>
+    {/* Consent still to be collected after the emergency: said, and recorded, where the nurse works. */}
+    <CareConsentNotice patientId={row.patientId} lang={L} source="EMERGENCY"/>
     <Card title={tr("Next action","Action suivante")} id="cs-next">{next}</Card>
     <Card title={tr("Summary","Résumé")} id="cs-sum"><Kv rows={[[tr("Concern","Motif"),asr?.arrivalReason||"—"],[tr("Arrived","Arrivée"),showTime(row.arrivedAt)],[tr("Waiting","Attente"),<Wait key="w" r={row}/>],[tr("Doctor","Médecin"),row.assigned?tr("Assigned","Affecté"):"—"],[tr("Where","Situation"),stageWord+(row.consultationPoint?" · "+row.consultationPoint:"")]]}/>
      {asWhy&&nc(asWhy)}</Card></div>
