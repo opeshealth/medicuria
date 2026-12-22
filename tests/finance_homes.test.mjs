@@ -72,6 +72,7 @@ test("cashier home in French",()=>{
  const html=cashier(base,"fr");
  assert.match(html,/Encaisser le suivant/);assert.match(html,/À encaisser, par catégorie/);assert.match(html,/18\s000\sFCFA/);
  assert.doesNotMatch(html,/Take next payment|Quick actions|Latest receipts/);
+ assert.match(html,/data-finance-card="receipts"[\s\S]*Espèces/);assert.doesNotMatch(html,/>Cash</);
 });
 // Added 2026-12-13 (side-by-side check against the drawing): six quick actions, the last "Print a report" opening the cashier's drawn Reports page.
 test("cashier home: the drawn quick actions the cashier may use (five: Cover & permission is not in the cashier menu, W4 18 Dec), Print a report last, opening the drawn Reports page",()=>{

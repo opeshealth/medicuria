@@ -167,9 +167,11 @@ export type ServerList={q:string;onQ:(q:string)=>void;chip:string;onChip:(k:stri
 export function Pager({page,pages,hasNext,busy,onPage}:{page:number;pages:string|number;hasNext:boolean;busy?:boolean;onPage:(n:number)=>void}){const w=useW();
  return <div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={page===0||!!busy} reason={w("This is the first page")} onClick={()=>onPage(page-1)}/><span>{w("Page")} {page+1} {w("of")} {pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!hasNext||!!busy} reason={w("This is the last page")} onClick={()=>onPage(page+1)}/></div>;
 }
-export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server}:{
+export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading}:{
  rows:T[];total?:number;cols:Col<T>[];rowKey:(r:T)=>string;search:(r:T)=>string;chips?:{key:string;label:string}[];chipOf?:(r:T)=>string[];chipIcons?:Record<string,ReactNode>;
  panel?:(r:T)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;empty?:string;per?:number;
+ /** The first read is still running: the list says so instead of saying it is empty. */
+ loading?:boolean;
  /** Rows that must be seen before anything routine (stored urgency, e.g. an emergency patient): a thin, even red edge, no side strip. */
  rowUrgent?:(r:T)=>boolean;
  /** Server paging: rows already read are shown 12 a page; "Next" on the last page reads the next server page, so every record stays reachable. */
@@ -192,7 +194,7 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
   {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
    <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
     {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
-   :server?.busy?<Empty icon={<Search aria-hidden="true"/>} title={w("Searching…")}/>
+   :server?.busy||(loading&&!rows.length)?<Empty icon={<Search aria-hidden="true"/>} title={loading?w("Loading…"):w("Searching…")}/>
    :q||chip!=="All"?<Empty icon={<Meh aria-hidden="true"/>} title={rows.length||server?w("Nothing matches"):empty||w("Nothing matches")} sub={w("Change the search or the filter.")}/>
    /* Nobody searched or filtered: the list is simply empty, so it does not ask for another search. */
    :<Empty icon={<Meh aria-hidden="true"/>} title={empty||w("Nothing here")}/>}

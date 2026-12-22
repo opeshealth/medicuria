@@ -72,6 +72,22 @@ function flattenGradients(rootNode) {
   });
 }
 
+// A drawing hides its whole page in print and shows only its own paper (.rsheet, or #cx-preview directly under the page). On the platform those
+// papers exist only while one is open, so without a condition every ordinary page printed as a blank sheet (Ctrl+P, training note T42).
+// The hiding rules therefore apply only while the paper they make room for is on the page (:where keeps their weight as drawn). (.dw-5 keeps its own preview inside #cx-preview.)
+function printOnlyWithPaper(rootNode, wrap) {
+  rootNode.walkAtRules("media", (at) => {
+    if (!/\bprint\b/.test(at.params)) return;
+    const paper = at.toString().includes(".rsheet") ? ".rsheet" : '#cx-preview,[role="dialog"][aria-modal="true"]';
+    at.walkRules((r) => {
+      const hides = r.nodes.some((d) => (d.prop === "visibility" && d.value === "hidden") || (d.prop === "display" && d.value === "none"));
+      if (!hides) return;
+      r.selectors = r.selectors.map((sel) => sel === `${wrap} *` ? `${wrap}:has(:where(${paper})) *`
+        : sel === `${wrap}>*:not(#cx-preview)` ? `${wrap}:has(>:where(#cx-preview))>*:not(#cx-preview)` : sel);
+    });
+  });
+}
+
 function renameAnimations(rootNode, names) {
   if (!names.size) return;
   rootNode.walkDecls(/^(-webkit-)?animation(-name)?$/i, (d) => {
@@ -175,6 +191,7 @@ for (const f of files) {
   renameAnimations(tree, names);
   dropTemplatePlaceholders(tree);
   flattenGradients(tree);
+  printOnlyWithPaper(tree, wrap);
   // The drawings' body keeps the browser's line-height:normal; the app body sets 24px, which inherits into every
   // drawn tile. Unless the drawing sets its own page line-height, the wrapper restores normal (first rule, so the
   // drawing's own rules still win).

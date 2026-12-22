@@ -83,6 +83,7 @@ export function SelfRegistration({lang,token,staffSignIn,onUnavailable,patientVi
  if(receipt)return <TicketView lang={lang} receipt={receipt} patientView={patientView} onAgain={()=>{forget(token);setReceipt(null);void load();}}/>;
  if(info==="loading")return <p role="status">{t.loading}</p>;
  if(info==="invalid"||info==="failed")return <>{onUnavailable(info==="invalid")}</>;
+ if(info==="off"&&patientView)return <div role="alert"><b>{t.form}</b><p>{t.notConfigured}</p></div>;
  if(info==="off")return <section className={styles.card} role="alert"><h2><QrCode className="icon-md" aria-hidden="true"/>{t.form}</h2><p>{t.notConfigured}</p>{staffSignIn}</section>;
  if(!info.active)return <section className={styles.card} role="alert"><h2><QrCode className="icon-md" aria-hidden="true"/>{lang==="fr"?info.nameFr:info.nameEn}</h2><p>{t.closed}</p></section>;
  return <>

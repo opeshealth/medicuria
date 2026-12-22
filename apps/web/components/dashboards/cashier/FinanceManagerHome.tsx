@@ -7,10 +7,9 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,words,
+import {TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
-import {Card,Chart,Columns,Hero,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
-import {Dw1} from "../../drawn/Dw1";
+import {Card,Chart,Columns,Hero,HomePage,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
 
 export function FinanceManagerHome(props:{lang:Lang;statuses:Statuses;who?:Who;now?:Date}){
  const {src,refresh}=useFinanceHome("finance",props.statuses);
@@ -51,7 +50,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const approvals=billingHref(statuses,"approvals"),expensesHref=billingHref(statuses,"expenses"),receiptHref=screenHref(statuses,"M19-S05");
  const asker=(id:unknown)=>{const e=directory.find(str(id));return e?.displayName?.trim()||"—";};
 
- return <Dw1><div className={styles.home} data-finance-home="finance">
+ return <HomePage name="finance">
   {attention&&<div className={styles.note+" "+styles.warn} role="status" data-finance-attention><AlertTriangle aria-hidden="true"/><span>{t.needsAttention}{attention}</span></div>}
   <Hero who={who} job={t.finance} dept={hospital} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
    {key:"next",label:t.decideNext,icon:Play,href:approvals,primary:true},{key:"find",label:t.findDocument,icon:FileSearch,href:billingHref(statuses,"verify")},
@@ -97,7 +96,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    {src.payments?.phase==="ready"&&<Rows caption={t.latestReceipts} empty={t.nothingYet} cols={[{key:"r",label:t.receipt},{key:"p",label:t.patient},{key:"h",label:t.how},{key:"a",label:t.amount},{key:"s",label:t.state}]}
     rows={payments.filter(p=>p.status!=="REVERSED").slice(0,5).map((p:Row)=>{const [st,tone]=stateOf(p.status,lang);return {key:str(p.paymentId),cells:[
      <span key="r"><b>{str(p.receiptNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,<span key="p">—</span>,
-     <span key="h">{words(p.tenderCode)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
+     <span key="h">{tenderWord(p.tenderCode,lang)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
   </Card>
- </div></Dw1>;
+ </HomePage>;
 }

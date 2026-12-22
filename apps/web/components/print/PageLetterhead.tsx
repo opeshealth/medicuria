@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PrintFooter,PrintLetterhead,usePrintLetterhead} from "./Letterhead";
 import {installPagePrintReleases} from "./print-release";
+import {PAGE_PRINT_CSS} from "./page-print-css";
 
 /**
  * Drawing 0 (0-letterhead.html) on every page printed with the browser's own print (window.print()) that does not build its own paper.
@@ -20,7 +21,7 @@ export function PageLetterhead({part}:{part:"head"|"foot"}){
  useEffect(()=>{installPagePrintReleases();},[]);
  useEffect(()=>{const on=()=>setAt(new Date().toISOString());window.addEventListener("beforeprint",on);return()=>window.removeEventListener("beforeprint",on);},[]);
  return part==="head"?<>
-  <style data-page-letterhead="">{CSS}</style>
+  <style data-page-letterhead="">{CSS+PAGE_PRINT_CSS}</style>
   <div className="mc-auto-lh mc-lh" aria-hidden="true" data-print-letterhead="head"><PrintLetterhead model={model} lang={l}/></div>
  </>:<div className="mc-auto-lh mc-auto-lh-foot mc-lh" aria-hidden="true" data-print-letterhead="foot"><PrintFooter model={model} lang={l} printedAt={at}/></div>;
 }

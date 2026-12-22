@@ -65,7 +65,7 @@
 .dw-5 .ph-lh{display:flex;gap:10px;align-items:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:8px}.dw-5 .ph-seal{width:46px;height:46px;border:2px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
 .dw-5 .ph-dup{border:2px solid #000;font-weight:800;text-align:center;margin:6px 0;padding:2px}
 .dw-5 .ph-sign{display:flex;gap:30px;margin-top:34px}.dw-5 .ph-sign span{flex:1;border-top:1px solid #000;padding-top:4px}
-@media print{.dw-5 *{visibility:hidden}.dw-5 #app{transform:none!important;height:auto!important;overflow:visible!important}.dw-5 #cx-preview,.dw-5 #cx-preview *{visibility:visible}.dw-5 #veil{position:static}.dw-5 #box{position:static;overflow:visible;width:auto!important}.dw-5 #cx-preview{position:absolute;left:0;top:0;width:100%;background:none;padding:0;margin:0}.dw-5 .ph-paper{border:0}.dw-5 .page,.dw-5 .card,.dw-5 .nav,.dw-5 .a{position:static}}
+@media print{.dw-5:has(:where(#cx-preview,[role="dialog"][aria-modal="true"])) *{visibility:hidden}.dw-5 #app{transform:none!important;height:auto!important;overflow:visible!important}.dw-5 #cx-preview,.dw-5 #cx-preview *{visibility:visible}.dw-5 #veil{position:static}.dw-5 #box{position:static;overflow:visible;width:auto!important}.dw-5 #cx-preview{position:absolute;left:0;top:0;width:100%;background:none;padding:0;margin:0}.dw-5 .ph-paper{border:0}.dw-5 .page,.dw-5 .card,.dw-5 .nav,.dw-5 .a{position:static}}
 .dw-5 .ph-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 .dw-5 .ph-steps{display:flex;gap:22px;margin:4px 0 14px;font-size:13px;color:#526174}.dw-5 .ph-steps span{display:flex;gap:6px;align-items:center}.dw-5 .ph-steps .on{color:#166534;font-weight:700}
 

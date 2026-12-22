@@ -69,8 +69,10 @@ export function CashierDesk(){
  const allRead=!unpaid.more.has;
  const rows=useMemo(()=>{const have=new Set(unpaid.items.map(rowOf));const apart=allRead&&unpaid.items.length?[]:listOf(wanted.data).filter(r=>!have.has(rowOf(r)));
   return [...apart,...unpaid.items].filter(r=>numv(r.patientDueMinor)>0).sort((a,b)=>Number(emg(b))-Number(emg(a)));},[unpaid.items,wanted.data,allRead]);
+ // With nothing to add up, the figure is 0 in the hospital's only currency, never a dash.
+ const only=Object.keys(digits).length===1?Object.keys(digits)[0]:"";
  const cur=str(rows[0]?.currency);const oneCur=rows.every(r=>str(r.currency)===cur);
- const outstanding=allRead&&oneCur?rows.reduce((s,r)=>s+numv(r.patientDueMinor),0):null;
+ const outstanding=!unpaid.failure&&!(unpaid.loading&&!unpaid.items.length)&&allRead&&oneCur?rows.reduce((s,r)=>s+numv(r.patientDueMinor),0):null;
  const today=listOf(pays.data).filter(p=>isToday(p.createdAt??p.issuedAt));
  const todayCur=str(today[0]?.currency);const received=today.every(p=>str(p.currency)===todayCur)?today.reduce((s,p)=>s+numv(p.amountMinor),0):null;
  const cols:Col<Row>[]=[
@@ -81,18 +83,20 @@ export function CashierDesk(){
  const chips=[...CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)})),{key:"Emergency",label:w("Emergency")}];
  const selected=sel?rows.find(r=>namedBy(r,sel))??(issuedAs?.row===sel?rows.find(r=>namedBy(r,issuedAs.invoice)):undefined):undefined;
  return <Page>
-  {/* The drawn head action "My shift" repeats the sidebar item: AGENTS.md section 6 forbids page actions that repeat the sidebar (CONFLICT 2). */}
-  <Head icon={<Banknote/>} title={w("Cashier desk")} sub={w("Everyone with a balance, emergencies first")}/>
+  {/* As drawn: My shift stands in the heading, solid while no shift is open (cash cannot be taken before it is). The owner asked for the drawn page, 22 Dec 2026. */}
+  <Head icon={<Banknote/>} title={w("Cashier desk")} sub={w("Everyone with a balance, emergencies first")}>
+   <Btn kind={myShift?"":"p"} label={w("My shift")} icon={<Clock aria-hidden="true"/>} onClick={()=>flow.go("S07")}/>
+  </Head>
   <Kpis items={[
    {t:w("Waiting to pay"),v:unpaid.loading&&!unpaid.items.length?"—":String(unpaid.total),icon:<Users/>},
-   {t:w("Total outstanding"),v:outstanding===null?"—":f.money(outstanding,cur),icon:<Coins/>},
-   {t:w("Received today"),v:received===null||pays.failure?"—":f.money(received,todayCur),icon:<Banknote/>,tone:"ok"},
+   {t:w("Total outstanding"),v:outstanding===null?"—":f.money(outstanding,cur||only),icon:<Coins/>},
+   {t:w("Received today"),v:received===null||pays.failure||!pays.data?"—":f.money(received,todayCur||only),icon:<Banknote/>,tone:"ok"},
    {t:w("Shift"),v:myShift?w("Open since")+" "+f.time(myShift.openedAt):w("Closed"),icon:<Clock/>,tone:myShift?"ok":"urg"}]}/>
   {unpaid.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {w("An administrator sets the fee in Billing setup.")}</Note>}
   <List label={w("Cashier desk")} rows={rows} total={unpaid.total} cols={cols} rowKey={rowOf} rowUrgent={emg} search={r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)}
    chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
-   sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(null);if(k)flow.ackQueueAlerts(k);}} empty={w("Nobody is waiting to pay")}
+   sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(null);if(k)flow.ackQueueAlerts(k);}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
    panel={r=><DeskPanel key={rowOf(r)} r={r} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
     done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId});}}/>}/>
   {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}

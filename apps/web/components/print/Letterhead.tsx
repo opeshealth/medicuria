@@ -39,8 +39,8 @@ export function PrintTitle({title,paper="a4",lang,...meta}:{title:string;paper?:
 export function PrintPatient({rows,paper="a4",lang}:{rows:[string,string][];paper?:Paper;lang:PrintLang}){return toReact(patientNode(rows,paper,lang));}
 export function PrintSigns({paper="a4",lang}:{paper?:Paper;lang:PrintLang}){return toReact(signsNode(paper,lang));}
 /** The footer drawn on the reception sheets: code, printed by and copy number as text (deskFootNode). */
-export function PrintDeskFooter({model,paper="a4",words,printedAt,printedBy,copyNumber}:{model:LetterheadModel;paper?:Paper;words:DeskFootWords;printedAt:string;printedBy?:string|null;copyNumber?:number|null}){
- return toReact(deskFootNode(model,paper,words,{printedAt,printedBy,copyNumber}));
+export function PrintDeskFooter({model,paper="a4",words,printedAt,printedBy,copyNumber,pages}:{model:LetterheadModel;paper?:Paper;words:DeskFootWords;printedAt:string;printedBy?:string|null;copyNumber?:number|null;pages?:number|null}){
+ return toReact(deskFootNode(model,paper,words,{printedAt,printedBy,copyNumber,pages}));
 }
 export function PrintFooter({model,paper="a4",lang,printedAt,printedBy,copyNumber,checkCode,verifyUrl}:{model:LetterheadModel;paper?:Paper;lang:PrintLang;printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null;verifyUrl?:string|null}){
  // A paper printed through printWithRelease shows the copy number and QR the release service gave, unless the caller passed its own.

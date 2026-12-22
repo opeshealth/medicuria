@@ -135,6 +135,10 @@ export function dayWords(now:Date,lang:Lang,timeZone?:string|null){
 }
 /** A code as plain words: MTN_MOBILE_MONEY -> Mtn mobile money. */
 export const words=(code:unknown)=>{const s=str(code).replace(/[_-]+/g," ").trim().toLowerCase();return s?s.charAt(0).toUpperCase()+s.slice(1):"—";};
+/** The ways to pay every hospital has, in both languages. Another code of the hospital's list is shown as plain words. */
+const TENDER:Record<string,[string,string]>={CASH:["Cash","Espèces"],CARD:["Card","Carte"],MOBILE_MONEY:["Mobile money","Mobile money"],MTN_MOBILE_MONEY:["MTN Mobile Money","MTN Mobile Money"],
+ ORANGE_MONEY:["Orange Money","Orange Money"],BANK_TRANSFER:["Bank transfer","Virement bancaire"],CHEQUE:["Cheque","Chèque"],OTHER:["Other","Autre"]};
+export const tenderWord=(code:unknown,lang:Lang)=>TENDER[str(code).toUpperCase()]?.[lang==="fr"?1:0]??words(code);
 export const initials=(n:string)=>n.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join("").toUpperCase()||"—";
 
 // ------------------------------------------------------------------ wording (the drawing is English; French added)

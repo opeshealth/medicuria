@@ -66,7 +66,7 @@ const P={
   arrivals:"Arrivals",arrivalsSub:"to handle · from QR codes, the desk and appointments",walkIn:"Add walk-in",printRegister:"Print arrivals register",confirm:"Confirm identity",
   cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",payLaterNeed:"Pay later needs an emergency visit and a reason",choosePay:"Choose how this visit is paid",chooseService:"Choose the service",sentCashier:"Sent to cashier",joinedQueue:"{n} joined the triage queue",
   calling:"Calling {n}",callingTo:"Calling {n} to Door {d}",calledAgain:"{n} called again. Shown on the waiting room screen.",
-  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
+  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stReadFailed:"This page could not be read. Press Retry; if it stays, tell your head of department.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
   record:"Record",notLinked:"Not linked yet",reason:"Reason",where:"Where",notChosen:"Not chosen",none:"None",
   walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",add:"Add",walkNeed:"Enter the name, service and reason",
   removeTitle:"Remove {n} from the queue",reasons:["Patient left","Registered twice","Sent to emergency","Other"],movedPoint:"Sent to another check-in point",
@@ -133,7 +133,7 @@ const P={
   arrivals:"Arrivées",arrivalsSub:"à traiter · QR codes, guichet et rendez-vous",walkIn:"Ajouter sans rendez-vous",printRegister:"Imprimer le registre des arrivées",confirm:"Confirmer l’identité",
   cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",payLaterNeed:"Le paiement différé exige une visite d’urgence et un motif",choosePay:"Choisissez comment cette visite est payée",chooseService:"Choisissez le service",sentCashier:"Envoyé à la caisse",joinedQueue:"{n} est dans la file du triage",
   calling:"Appel de {n}",callingTo:"Appel de {n} à la porte {d}",calledAgain:"Nouvel appel : {n}. Affiché sur l’écran de la salle d’attente.",
-  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
+  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stReadFailed:"Cette page n’a pas pu être lue. Appuyez sur Réessayer ; si cela continue, prévenez votre chef de service.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
   record:"Dossier",notLinked:"Pas encore lié",reason:"Motif",where:"Où",notChosen:"Non choisi",none:"Aucun",
   walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",
   removeTitle:"Retirer {n} de la file",reasons:["Patient parti","Enregistré deux fois","Envoyé aux urgences","Autre"],movedPoint:"Envoyé à un autre point d’accueil",
@@ -1249,7 +1249,7 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
  const who=(id:string)=><DupWho id={id} lang={lang} born={w.born}/>;
  return <>
   <h2>{detail?.legalName??p.name??"—"}</h2><Pill tone={statusTone(status)}>{STATUS_WORD(t,status)}</Pill>
-  <Kv rows={[[t.record,recordNumber(p.patientId)],[t.born,bornText(t,person)],[t.sex,sexShort(detail?.administrativeSex??p.sex,lang)||"—"],[t.phone,p.phone||t.none],[t.town2,addr?.fields.locality||addr?.fields.line1||"—"],
+  <Kv rows={[[t.record,recordNumber(p.patientId)],[t.born,bornText(t,person)],[t.sex.replace(/\s*\*$/,""),sexShort(detail?.administrativeSex??p.sex,lang)||"—"],[t.phone,p.phone||t.none],[t.town2,addr?.fields.locality||addr?.fields.line1||"—"],
    [t.languageShort,detail?.language==="en"?t.english:detail?.language==="fr"?"Français":"—"],[t.kinShort,kin?.fields.value||"—"],[t.idDocument,idText(lang)||"—"],[t.healthIdOhn,healthId?<Pill key="h" tone={healthId==="LINKED"?"ok":"warn"}>{healthIdWord(t,healthId)}</Pill>:<span key="h" className="g">—</span>],[t.consentShort,consentWord(t,consent)||"—"]]}/>
   <Row><Go href={checkIn} icon={UserCheck} primary>{t.checkIn}</Go>
    <Go href={deskHref("appointments","book="+encodeURIComponent(p.patientId))} icon={Calendar}>{t.bookFor}</Go>
@@ -1302,8 +1302,8 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   return()=>{live=false;};},[idKey]);
  const cols:Col<Match>[]=[
   {t:t.patient,f:p=><Who name={p.name||"—"} sub={[recordNumber(p.patientId),sexShort(p.sex,lang)].filter(Boolean).join(" · ")}/>,sort:p=>p.name??""},
-  {t:t.born,f:p=>bornText(t,p),sort:p=>p.dob??""},
-  {t:t.phone,f:p=>p.phone||"—"},
+  {t:t.born,f:p=><span className="rc-line">{bornText(t,p)}</span>,sort:p=>p.dob??""},
+  {t:t.phone,f:p=><span className="rc-line">{p.phone||"—"}</span>},
   // The drawn pill; the number OHN issued stays under it. "?" is an answer that could not be read: a dash, never "Not linked".
   {t:t.healthId,f:p=>{const h=hid[p.patientId];return <span data-patient-health-id>{h===undefined||h==="?"?"—":h?<><Pill tone="ok">{t.linkedOhn}</Pill><small>{h}</small></>:<Pill tone="warn">{t.notLinkedOhn}</Pill>}</span>;}},
   {t:t.state,f:p=><><Pill tone={statusTone(p.status)}>{STATUS_WORD(t,p.status)}</Pill>{follow?.bySubject[p.patientId]&&<> <FollowPill f={follow.bySubject[p.patientId]} t={t}/></>}</>,sort:p=>p.status??""},
@@ -1508,10 +1508,11 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
  </FormCard><Said text={said}/>{error&&<p className="cx-note urg" role="alert">{error}</p>}{staff.phase==="failed"&&!replying&&<p className="g" role="status">{t.staffFailed}</p>}</div>;
 }
 /** The drawing's STATES card for the pages below: Loading, No connection (a failed read), signed out (401) or Not allowed, each with Retry. */
-function StateCard({phase:read,signedOut,t,retry}:{phase:string;signedOut?:boolean;t:T;retry:()=>void}){
+/** offline: what to do when this page cannot be read; without it the drawn sentence about the paper queue list, which only fits the queue. */
+function StateCard({phase:read,signedOut,t,retry,offline}:{offline?:string;phase:string;signedOut?:boolean;t:T;retry:()=>void}){
  const phase=signedOut?"signedout":read;
  const [I,title,sub]:[LucideIcon,string,string]=phase==="loading"?[LoaderCircle,t.loading,t.stLoading]:phase==="signedout"?[Lock,t.stOut,t.stOutSub]
-  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:phase==="unlinked"?[UsersRound,t.stUnlinked,t.stUnlinkedSub]:[WifiOff,t.stOffline,t.stOfflineSub];
+  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:phase==="unlinked"?[UsersRound,t.stUnlinked,t.stUnlinkedSub]:[WifiOff,t.stOffline,offline??t.stOfflineSub];
  return <div className="cx-card cx-empty" role={phase==="loading"?"status":"alert"} data-reception-state={phase}><I aria-hidden="true"/><b>{title}</b><span>{sub}</span>
   <button type="button" className="button-primary" onClick={retry}><RefreshCw aria-hidden="true"/><span>{t.stRetry}</span></button></div>;
 }
@@ -1574,7 +1575,7 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {compose&&<MessageCompose ctx={ctx} t={t} to={to||undefined} onClose={()=>{setCompose(false);setTo("");}} onDone={m=>{setCompose(false);setTo("");setSaid(m);void read();void sentRead.read();}}/>}
   {sentRows.some(m=>m.held_reason==="role_not_addressable")&&<Note icon={Hourglass} tone="warn" role="status">{t.heldAny}</Note>}
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
-  {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} retry={()=>void read()}/>
+  {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} offline={t.stReadFailed} retry={()=>void read()}/>
    :<List rows={rows} cols={cols} rowKey={m=>m.item_id} lang={ctx.lang} empty={t.noMessages} data="messages" search={m=>[from(m),m.title,m.body].join(" ")}
      sel={sel} onSel={k=>k?void open(rows.find(m=>m.item_id===k)):setSel(null)}
      panel={m=><><h2>{m.title||"—"}</h2><small>{from(m)} · {msgWhen(m.created_at,ctx,t)}</small>{m.body&&<p>{m.body}</p>}
@@ -1641,7 +1642,7 @@ function WorkdayPage({ctx,t}:{ctx:DeskCtx;t:T}){
    {canGate&&<Note icon={QrCode}>{t.gateNote}</Note>}
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
    {showGate&&canGate&&<Card data="gate"><GateAttendance embedded kind="GATE" lang={ctx.lang} next={onSite?"OUT":"IN"} onRecorded={()=>void read()}/></Card>}
-  {plan.state.phase!=="ready"?<StateCard phase={plan.state.phase} signedOut={plan.state.signedOut} t={t} retry={()=>void plan.read()}/>
+  {plan.state.phase!=="ready"?<StateCard phase={plan.state.phase} signedOut={plan.state.signedOut} t={t} offline={t.stReadFailed} retry={()=>void plan.read()}/>
    :<List rows={rows} cols={cols} rowKey={r=>r.k} lang={ctx.lang} empty={t.nothingPlanned} data="workday" search={r=>r.work} chips={[["todo",t.todo],["done",t.done]]} chipOf={r=>r.done?"done":"todo"}/>}
   {grid(<div key="h">{ctx.charts.byHour}</div>,<Chart key="d" title={t.dayProgress} sub={t.stepsDone}>{plan.state.phase==="ready"?<Donut rows={[[t.done,rows.filter(r=>r.step&&r.done).length],[t.todo,rows.filter(r=>r.step&&!r.done).length]]} label={t.dayProgress} t={t}/>:<Problem text={why(t,plan.state.phase)} t={t}/>}</Chart>)}
  </>;
@@ -1927,7 +1928,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <Field label={t.note} wide><textarea className="in" value={noteText} onChange={e=>{setNoteText(e.target.value);setError("");}} data-reception-handover-note/></Field>
   </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</div>}
   {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
-  {failed||!read?<StateCard phase={failed||"loading"} t={t} retry={()=>void load()}/>
+  {failed||!read?<StateCard phase={failed||"loading"} t={t} offline={t.stReadFailed} retry={()=>void load()}/>
    :<List rows={rows} cols={cols} rowKey={n=>n.noteId} lang={ctx.lang} empty={t.noHandover} data="handover" search={n=>[n.body,nameOf(n.senderId)].join(" ")}
      chips={[["toRead",t.toRead],["read",t.read],["toHand",t.toHand]]} chipOf={stateOf}/>}
   {grid(<StateChart key="s" ctx={ctx} t={t}/>,<div key="p">{ctx.charts.byPoint}</div>)}
@@ -2000,7 +2001,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <Field label={t.whatHappened} wide><textarea className="in" value={what} onChange={e=>{setWhat(e.target.value);setError("");}} data-reception-incident-what/></Field>
   </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</div>}
   {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
-  {read.failed||read.rows===null?<StateCard signedOut={read.failed&&read.status===401} phase={!read.failed?"loading":[401,403,404].includes(read.status??0)?"denied":"failed"} t={t} retry={()=>setTick(n=>n+1)}/>
+  {read.failed||read.rows===null?<StateCard signedOut={read.failed&&read.status===401} phase={!read.failed?"loading":[401,403,404].includes(read.status??0)?"denied":"failed"} t={t} offline={t.stReadFailed} retry={()=>setTick(n=>n+1)}/>
    :<List rows={rows} cols={cols} rowKey={r=>r.id} lang={lang} empty={t.incNone} data="incidents" sel={picked} onSel={setPicked} search={r=>[incidentNo(r),kindWord(r.category,t),r.description].join(" ")}
      chips={[["sent",t.sent],["underReview",t.underReview],["closed",t.closed]]} chipOf={stateOf}
      panel={r=><><h2>{incidentNo(r)} · {kindWord(r.category,t)}</h2><Pill tone={stateTone(r)}>{stateWord(r,t)}</Pill>
@@ -2067,7 +2068,7 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
  return <>
   <Head icon={UsersRound} title={t.team} sub={t.teamSub}/>
   {teamExtended&&<Row><Field label={t.date}><DateInput className="in" type="date" value={date} onChange={e=>setDate(e.target.value||today)} data-reception-team-date/></Field></Row>}
-  {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} retry={()=>void read()}/>
+  {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} offline={t.stReadFailed} retry={()=>void read()}/>
    :<List rows={rows} cols={cols} rowKey={s=>s.shiftId+":"+s.staffId} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.displayName,s.staffNumber,s.role,s.shiftCode,word(s.state)].join(" ")}
      chips={[["on",t.onDutyS],["off",t.offDuty]]} chipOf={s=>onDutyNow(s.state)?"on":"off"}/>}
   {teamExtended&&vacant&&vacant.length>0&&<Card data="team-vacant"><table className="list-rows"><caption className="visually-hidden">{t.vacant}</caption>
@@ -2115,7 +2116,7 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <div className="cx-kpis" data-reception-report-counts>
    {kpi(1,UserCheck,t.kArrivals,fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length),t.today.toLowerCase(),deskHref("arrivals"))}
    {kpi(2,CheckCheck,t.seen,fig(dc?.byStage.SEEN,list.filter(a=>stepOf(a)==="seen").length),t.goneInS,deskHref("queue"),"ok")}
-   {kpi(3,UserX,t.kMissed,counts?counts.NO_SHOW??0:null,liveTotal!==null?`${t.of} ${liveTotal} ${t.today.toLowerCase()}`:t.today.toLowerCase(),deskHref("appointments"),"urg")}
+   {kpi(3,UserX,t.kMissed,counts?counts.NO_SHOW??0:null,counts===null?(day?.phase==="loading"?t.loading:day?.phase==="denied"?t.denied:t.failed):liveTotal!==null?`${t.of} ${liveTotal} ${t.today.toLowerCase()}`:t.today.toLowerCase(),deskHref("appointments"),"urg")}
    {kpi(4,ShieldCheck,t.kVerify,provN,t.records,deskHref("patients"),"warn")}
   </div>
   <Tabs tabs={tabs} value={tab} onChange={setTab}/>
@@ -2142,7 +2143,7 @@ function HelpPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang;
  return <>
   <Head icon={CircleHelp} title={t.help} sub={t.helpSub}/>
-  <List rows={HELP} rowKey={h=>h.en[0]} lang={lang} empty={t.nothing} data="help" search={h=>h[lang].join(" ")}
+  <List rows={HELP} rowKey={h=>h.en[0]} lang={lang} empty={t.nothing} data="help" urgent={h=>!h.page} search={h=>h[lang].join(" ")}
    cols={[{t:t.task,f:h=><b>{h[lang][0]}</b>},{t:t.steps,f:h=>h[lang][1]},{t:t.action,f:h=><Go href={h.page?deskHref(h.page):"/workforce"} icon={ArrowRight}>{t.open}</Go>}]}/>
  </>;
 }

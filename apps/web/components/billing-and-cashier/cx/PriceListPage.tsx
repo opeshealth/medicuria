@@ -9,6 +9,9 @@
  */
 import {useState} from "react";
 import {Archive,CheckCheck,Clock,Pencil,Plus,Printer,Send,Tags,X} from "lucide-react";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {PageMore} from "../../dashboards/doctor/PageMore";
+import {reportJob} from "../DrawnPages";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {everyPage,itemName} from "../../../lib/billing-and-cashier/price-list";
@@ -56,7 +59,7 @@ export function PriceListPage(){
  const cols:Col<PriceItem>[]=[{t:w("Code"),f:r=><code>{r.chargeCode||"—"}</code>,sort:r=>r.chargeCode},
   {t:w("Item"),f:r=><Who n={nm(r)} sub={w(cat(r))} sq icon={CAT_ICON[cat(r)]}/>,sort:r=>nm(r)},{t:w("Unit"),f:unit},
   {t:w("Price"),num:true,f:r=><b>{price(r)}</b>,sort:r=>numv(r.unitPriceMinor)},{t:w("Insurance"),f:()=>coverWord},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
- const canConfig=flow.can("m19:config");
+ const canConfig=flow.can("m19:config"),cashier=reportJob(flow.can,useSidebarRoutes())==="C";
  const income=listOf(ledger.data).filter(x=>str(x.status)==="ACTIVE"&&str(x.account_type)==="REVENUE");const curs=listOf(currencies.data).filter(x=>str(x.status)==="ACTIVE");
  const newItem:Act={id:"newp",label:w("New item"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:canConfig?undefined:w("Your job does not change prices."),
   form:{title:w("New item"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,onChange:(k,v)=>{if(k==="c")setNewCat(v);},
@@ -107,15 +110,17 @@ export function PriceListPage(){
    <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w("In use since"),f.day(r.effectiveFrom)||"—"],[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
    {next&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("New price")} {price(next)} {w("from")} {f.day(next.effectiveFrom)||"—"}, {w("proposed by")} {by}.</Note>}
    {next?decide(next):prop?decide(r):null}
-   <Actions items={[active&&change,active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
+   <Actions items={[canConfig&&active&&change,canConfig&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
   </>;};
  const groups=list.counts?.byGroup??{};const chipCounts={All:Object.values(groups).reduce((n,x)=>n+x,0),...Object.fromEntries(CATS.map(c=>[c,groups[groupOf(c)]??0]))};
  const byState=Object.entries(whole?.counts?.byState??{}).map(([k,n])=>[w(st({status:k})),n] as [string,number]);
  const byCat=CATS.map(c=>[w(c),whole?.counts?.byGroup?.[groupOf(c)]??0] as [string,number]).filter(x=>x[1]>0);
  return <Page>
   <Head icon={<Tags/>} title={w("Price list")} sub={w("Hospital tariff · each hospital sets its own")}>
-   <Actions items={[newItem]} open={headOpen} setOpen={setHeadOpen} onDone={done}/>
+   {/* Drawn for billing and finance only. A cashier whose account may change prices finds it under More; without that permission it is not shown. */}
+   {canConfig&&(!cashier||headOpen==="newp")&&<Actions items={[newItem]} open={headOpen} setOpen={setHeadOpen} onDone={done}/>}
    <PriceListPrint lang={lang==="fr"?"fr":"en"} label={w("Print list")} title={w("Price list")+" · "+(profile.values.hospitalName??"")} head={[w("Code"),w("Item"),w("Unit"),w("Price"),w("Insurance"),w("State")]} empty={!whole?.total} load={printLines}/>
+   {canConfig&&cashier&&headOpen!=="newp"&&<PageMore always lang={lang==="fr"?"fr":"en"} items={[{key:"newp",icon:Plus,label:w("New item"),onClick:()=>setHeadOpen("newp")}]}/>}
   </Head>
   {list.failure&&<Note tone="urg">{list.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}
   <List label={w("Price list")} rows={list.rows} cols={cols} rowKey={r=>r.priceId} search={()=>""} per={12}

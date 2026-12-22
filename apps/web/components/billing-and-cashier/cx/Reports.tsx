@@ -7,7 +7,7 @@
  * not shown because nothing here is a sample.
  */
 import {useEffect,useRef,useState} from "react";
-import {Banknote,Calculator,Clock,Coins,Download,Eye,FileText,PiggyBank,Printer,Receipt,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
+import {Banknote,Calculator,ChartColumn,Clock,Coins,Download,Eye,FileText,PiggyBank,Printer,ReceiptText,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {api} from "../../../lib/insurance/client";
@@ -19,6 +19,7 @@ import {dayWords} from "../../dashboards/cashier/finance-home";
 import {useBilling,useBillingFlow} from "../ui";
 import type {PrintedDoc} from "../PrintPreview";
 import {DOCS,DOC_PAGES,reportJob} from "../DrawnPages";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Form,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,useToast} from "./Kit";
 import type {Act,Field} from "./Kit";
 import {listOf,numv,shareByCategory,stateWord,str,useFmt,useGet,useTenders} from "./data";
@@ -35,7 +36,7 @@ const main=(rows:R[])=>Object.entries(rows.reduce<Record<string,number>>((m,r)=>
 const DOC_ACT:Record<string,string>={"DOC-M19-15":"exitpass","DOC-M19-16":"proforma","DOC-M19-17":"instalment","DOC-M19-18":"exemption-cert","DOC-M19-19":"billetage","DOC-M19-20":"cashbook","DOC-M19-21":"depslip","DOC-M19-22":"pettycash","DOC-M19-23":"agedbalance","DOC-M19-24":"bankrec","DOC-M19-25":"insurerbatch","DOC-M19-26":"ledstmt","DOC-M19-27":"ledstmt","DOC-M19-28":"ledstmt","DOC-M19-29":"ledstmt","DOC-M19-30":"pricelist","DOC-M20-01":"eligibility","DOC-M20-02":"priorauth","DOC-M20-03":"claimform","DOC-M20-07":"remittance"};
 
 export function Reports(){
- const w=useW();const {lang}=useBilling();const zone=useFacilityProfile().timeZone;const flow=useBillingFlow();const job=reportJob(flow.can);
+ const w=useW();const {lang}=useBilling();const zone=useFacilityProfile().timeZone;const flow=useBillingFlow();const job=reportJob(flow.can,useSidebarRoutes());
  // The buttons that print a chosen record straight from this page are not drawn: shown only when the hospital asks for them (M19 setting, default 0).
  const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
  const shortcuts=numv((cfg.data?.settings??[]).find(x=>x.key==="reports_show_print_shortcuts")?.value)===1;
@@ -50,7 +51,7 @@ export function Reports(){
   const lines=[[w("Code"),w("Document"),w("Paper"),w("In platform")].map(cell).join(","),...docs.map(d=>[d[0],d[1]+" / "+d[2],d[3],d[4]?w("Yes"):w("To build")].map(cell).join(","))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="report-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);};
  return <Page>
-  <Head icon={<TrendingUp/>} title={w("Reports")} sub={w(SUB[job])+", "+dayWords(new Date(),lang==="fr"?"fr":"en",zone)}>
+  <Head icon={<ChartColumn/>} title={w("Reports")} sub={w(SUB[job])+", "+dayWords(new Date(),lang==="fr"?"fr":"en",zone)}>
    <Btn label={w("Export to Excel")} icon={<Download aria-hidden="true"/>} onClick={csv}/><Btn label={w("Print")} icon={<Printer aria-hidden="true"/>} onClick={()=>window.print()}/>
   </Head>
   <section className="cx-card"><h2>{w("Documents to preview and print")}</h2><small>{w("Every paper this job produces. “To be built” means the platform does not print it yet.")}</small>
@@ -117,7 +118,7 @@ function Today(){
  const cats=byCategory(todays,w);const got=sumOn(today),yest=sumOn(days[5]);
  const hour=(r:R)=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:zone??undefined,hour:"2-digit",hourCycle:"h23"}).format(new Date(str(r.createdAt))));
  return <>
-  <Kpis items={[{t:w("Money received"),v:f.money(got,cur),icon:<Banknote/>,tone:"ok"},{t:w("Receipts"),v:String(todays.length),icon:<Receipt/>},
+  <Kpis items={[{t:w("Money received"),v:f.money(got,cur),icon:<Banknote/>,tone:"ok"},{t:w("Receipts"),v:String(todays.length),icon:<ReceiptText/>},
    {t:w("Average receipt"),v:todays.length?f.money(Math.round(got/todays.length),cur):"—",icon:<Calculator/>},{t:w("Against yesterday"),v:yest?(got>=yest?"+":"")+Math.round((got/yest-1)*100)+"%":"—",icon:<TrendingUp/>,tone:got>=yest?"ok":"warn"}]}/>
   <Grid2>
    <Chart wide title={w("Money received, last 7 days")} sub={w("Today is darker")}><Cols label={w("Last 7 days")} rows={days.map(d=>[d.slice(8)+"/"+d.slice(5,7),sumOn(d)])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} lastIsNow/></Chart>

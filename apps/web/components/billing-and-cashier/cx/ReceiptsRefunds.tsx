@@ -8,7 +8,7 @@
  */
 import {useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
-import {Banknote,Checks,FileMinus,FileText,PiggyBank,Printer,Receipt,Send,Undo2} from "./icons";
+import {Banknote,Checks,FileMinus,FileText,PiggyBank,Printer,ReceiptText,Send,Undo2} from "./icons";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
@@ -66,11 +66,12 @@ export function ReceiptsRefunds(){
   {t:w("Amount"),num:true,f:p=><b>{f.money(p.amountMinor,p.currency)}</b>,sort:p=>numv(p.amountMinor)},
   {t:w("State"),f:p=><Badge s={stateOf(p)}/>}];
  return <Page>
-  <Head icon={<Receipt/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
+  <Head icon={<ReceiptText/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
   {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
   {(deps.failure||depRefunds.failure)&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
   <List label={w("Receipts & refunds")} rows={rows} total={rows.length+Math.max(0,deps.total-deps.items.length)} more={deps.more} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+str(p.externalRef)+" "+nameOf(p)}
-   chips={[...CATS.filter(k=>k!=="Other"),"Deposit","Refund approved"].map(k=>({key:k,label:w(k)}))} chipIcons={{...CAT_ICON,Deposit:<PiggyBank aria-hidden="true"/>,"Refund approved":<Undo2 aria-hidden="true"/>}}
+   /* Drawn chips end at Maternity. Deposit and Refund approved join them only while the list holds such a receipt, so the cashier still finds it. */
+   chips={[...CATS.filter(k=>k!=="Other"),...(rows.some(p=>p.isDeposit===true)?["Deposit"]:[]),...(rows.some(p=>stateOf(p)==="Refund approved")?["Refund approved"]:[])].map(k=>({key:k,label:w(k)}))} chipIcons={{...CAT_ICON,Deposit:<PiggyBank aria-hidden="true"/>,"Refund approved":<Undo2 aria-hidden="true"/>}}
    chipOf={p=>[...(p.isDeposit===true?["Deposit"]:catsOf(p).map(c=>c[0])),...(stateOf(p)==="Refund approved"?["Refund approved"]:[])]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
    panel={p=>p.isDeposit===true?<DepositPanel key={str(p.paymentId)} d={p} name={nameOf(p)} refund={openDepositRefund(p,drf)} state={stateOf(p)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:<ReceiptPanel key={str(p.paymentId)} p={p} name={nameOf(p)} refund={rf.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED")} state={receiptState(p,rf)} open={open} setOpen={setOpen}
     done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>

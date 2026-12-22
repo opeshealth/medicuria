@@ -344,7 +344,7 @@
 @media(max-width:700px){.dw-1 .cx-top .cx-greet,.dw-1 .cx-top .cx-three{flex:1 1 100%}}
 @media(max-width:1100px){.dw-1 .cx-split.two,.dw-1 .cx-grid3{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.dw-1 .cx-homepage{position:static!important;width:auto!important;left:auto!important;top:auto!important}.dw-1 .cx-grid2{grid-template-columns:minmax(0,1fr)}.dw-1 .cx-bar2{grid-template-columns:110px 1fr 100px}.dw-1 .cx-tb thead{display:none}.dw-1 .cx-tb,.dw-1 .cx-tb tbody,.dw-1 .cx-tb tr,.dw-1 .cx-tb td{display:block;width:auto}.dw-1 .cx-tb tr{padding:8px 0;border-bottom:1px solid var(--border)}.dw-1 .cx-tb td{border:0;padding:3px 14px}.dw-1 .cx-tb .n{text-align:left}.dw-1 .cx-tb td.n::before{content:attr(data-l) ": ";color:var(--muted)}.dw-1 .cx-q{grid-template-columns:1fr auto}.dw-1 .cx-acts>.cx-form{min-width:0;width:100%}}
-@media print{.dw-1 *{visibility:hidden!important}.dw-1 .rsheet,.dw-1 .rsheet *{visibility:visible!important}.dw-1 .rsheet{position:fixed;left:0;top:0}}
+@media print{.dw-1:has(:where(.rsheet)) *{visibility:hidden!important}.dw-1 .rsheet,.dw-1 .rsheet *{visibility:visible!important}.dw-1 .rsheet{position:fixed;left:0;top:0}}
 
 /* copied from apps/web/app/globals.css and action-colors.css */
 .dw-1 .page.cx,.dw-1 .cx-homepage,.dw-1 .m-home,.dw-1 #cx-preview{color-scheme:light;

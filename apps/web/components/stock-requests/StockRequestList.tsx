@@ -49,6 +49,7 @@ export function StockRequestList(){
  const staff=useStaffDirectory();
  const by=(r:StockRequestSummary)=>r.requestedByName??staff.find(r.requestedBy)?.displayName??t.unknownPerson;
 
+ const refused=[units,rows].some(x=>x.state==="failed"&&x.f.kind==="denied");
  const all=rows.state==="ok"?rows.value:[];
  const unitName=(code:string)=>{const u=units.state==="ok"?units.value.find(x=>x.unitCode===code):undefined;return u?u[lang]:code;};
  const shown=useMemo(()=>{
@@ -68,7 +69,8 @@ export function StockRequestList(){
      <option value="">{t.allUnits}</option>
      {units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
     </select></label>}
-   {!(units.state==="ok"&&units.value.length===0)&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
+   {/* Offered only while the service has not refused: a person who may not ask for stock is not sent into a form that cannot be saved. */}
+   {!(units.state==="ok"&&units.value.length===0)&&!refused&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
   </PageHead>
 
   {units.state==="ok"&&units.value.length===0?<StateMessage kind="denied" lang={lang} message={t.noUnit}/>:
@@ -80,7 +82,7 @@ export function StockRequestList(){
    </div>
    <label className={css.search}><Search aria-hidden="true"/><input type="search" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}} placeholder={t.search} aria-label={t.search}/></label>
    {rows.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:
-    shown.length===0?<div className={cx(css.card,css.empty)}>{all.length?t.noMatch:t.noRequests}</div>:<>
+    shown.length===0?<div className={cx(css.card,css.empty)}>{all.length&&(q.trim()||tab!=="ALL")?t.noMatch:t.noRequests}</div>:<>
     <div className="list-rows-wrap" data-reception-list={frontDesk?"stock":undefined}><table className="list-rows">
      <caption className="visually-hidden">{t.stockRequests}</caption>
      <thead><tr><th scope="col">{t.request}</th><th scope="col">{t.items}</th><th scope="col">{t.neededBy}</th><th scope="col">{t.priority}</th><th scope="col">{t.status}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>

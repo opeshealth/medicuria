@@ -57,8 +57,10 @@ export const DOCS:[string,string,string,string,boolean,Job[]][]=[
  ["DOC-M20-07","Insurer remittance","Avis de règlement assureur","A4",true,["B","F"]],
 ];
 export const DOC_PAGES=(routes as {documents?:Record<string,string>}).documents??{};
-/** The job whose drawn report this session sees, from its billing permissions (the service still checks every read). */
-export function reportJob(can:(p:string)=>boolean):Job{
+/** The job whose drawn pages this session sees: the drawn menu first (a menu with the Cashier desk and no Approvals is the cashier's, whatever
+ * extra permissions the account holds), then its billing permissions. The service still checks every read. */
+export function reportJob(can:(p:string)=>boolean,menu:readonly string[]=[]):Job{
+ if(can("m19:cashier")&&menu.some(x=>x.includes("/billing/cashier-payment"))&&!menu.some(x=>x.includes("tab=approvals")))return "C";
  if(can("m19:post")||can("m19:shift_approve")||can("m19:config_approve"))return "F";
  if(can("m19:cashier"))return "C";
  return "B";

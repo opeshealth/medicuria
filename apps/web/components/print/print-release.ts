@@ -20,9 +20,11 @@ function csrf():string{
  return v?decodeURIComponent(v.slice(CSRF.length)):"";
 }
 
+/** A print never waits longer than this for the release service: after it, the paper prints without a code. */
+const RELEASE_WAIT_MS=5000;
 export async function recordPrintRelease(req:PrintReleaseRequest,commandId:string=uuidV4()):Promise<PrintRelease|null>{
  try{
-  const r=await fetch("/api/operations/proxy/M31/print-releases",{method:"POST",credentials:"same-origin",cache:"no-store",
+  const r=await fetch("/api/operations/proxy/M31/print-releases",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(RELEASE_WAIT_MS),
    headers:{"Content-Type":"application/json",Accept:"application/json","Idempotency-Key":commandId,"x-synq-ops-csrf":csrf()},
    body:JSON.stringify({commandId,documentKind:req.documentKind,documentRef:req.documentRef,documentVersion:req.documentVersion??1,
     documentTitle:req.documentTitle??null,purpose:req.purpose??null,...(req.language?{language:req.language}:{}),...(req.paper?{paper:req.paper}:{})})});
@@ -100,17 +102,20 @@ export function stampFooter(doc:Document,rel:PrintRelease){
  const src=url?qrDataUrl(url):null;
  doc.querySelectorAll(".mc-lh-qr").forEach(q=>{
   q.textContent="";q.removeAttribute("data-not-connected");q.removeAttribute("data-awaiting-setting");q.setAttribute("data-verification-code",rel.verificationCode);
-  if(src){const img=doc.createElement("img");img.className="mc-lh-qr-img";img.src=src;img.alt=t.scan;img.width=58;img.height=58;q.appendChild(img);}
+  if(src){const img=doc.createElement("img");img.className="mc-lh-qr-img";img.src=src;img.alt=q.getAttribute("data-scan")||t.scan;img.width=58;img.height=58;q.appendChild(img);}
   else{const box=doc.createElement("span");box.className="mc-lh-qr-box";box.textContent=rel.verificationCode;q.appendChild(box);}
-  const cap=doc.createElement("span");cap.className="mc-lh-qr-cap";cap.textContent=q.getAttribute("data-scan")||t.scan;q.appendChild(cap);
  });
 }
 
 /**
  * Every other browser print of a page (PageLetterhead puts the letterhead and footer on it): window.print() is wrapped once so the
- * page's own print buttons record a release first. Ctrl+P cannot wait for the service, so that path still prints "Not connected".
+ * page's own print buttons record a release first. Ctrl+P (Cmd+P) goes the same way, so its paper carries the copy number and QR too; with a
+ * print preview open it presses that preview's own Print button, so the paper shown is the paper printed. The browser menu's Print cannot be
+ * held back: its paper has no code.
  */
 let nativePrint:(()=>void)|null=null;
+/** Ctrl+P or Cmd+P alone; with Shift or Alt it stays the browser's own. */
+export const isPrintKey=(e:{key:string;ctrlKey:boolean;metaKey:boolean;shiftKey:boolean;altKey:boolean})=>(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="p";
 export function installPagePrintReleases(){
  if(typeof window==="undefined"||nativePrint)return;
  nativePrint=window.print;
@@ -119,4 +124,12 @@ export function installPagePrintReleases(){
   const ref=window.location.pathname.replace(/[^A-Za-z0-9._:-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"page";
   void printWithRelease({documentKind:"PAGE",documentRef:ref,documentTitle:document.title.slice(0,160)||null});
  };
+ window.addEventListener("keydown",e=>{
+  if(!isPrintKey(e)||e.defaultPrevented)return;
+  e.preventDefault();
+  if(e.repeat)return;
+  const preview=document.querySelector<HTMLButtonElement>("#cx-preview .pv-bar .button-primary");
+  if(preview){if(!preview.disabled)preview.click();return;}
+  window.print();
+ });
 }

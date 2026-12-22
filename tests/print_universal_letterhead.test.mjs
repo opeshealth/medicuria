@@ -32,15 +32,18 @@ test("nothing is invented: no settings, no hospital, and the drawn slots without
  const m=letterheadModel(null,{},"fr"),h=html(m,"a4","fr");
  assert.equal(m.name,null);assert.equal(m.address,null);assert.equal(m.phone,null);
  assert.ok(h.includes(LETTERHEAD_TEXT.fr.noName),"says the name is not set");
- for(const slot of ["tax-number licence-number","confidentiality-line"]){
+ for(const slot of ["tax-number licence-number"]){
   const re=new RegExp("<(p|div|b)[^>]*data-awaiting-setting=\""+slot+"\"[^>]*></\\1>");
   assert.match(renderHtml(headNode(letterheadModel(profile,branding,"en"),"a4","en"))+renderHtml(footNode(letterheadModel(profile,branding,"en"),"a4","en")),re,slot+" keeps an empty slot");
  }
  assert.doesNotMatch(renderHtml(footNode(letterheadModel(profile,branding,"en"),"a4","en")),/<svg|<rect/,"no picture of a verification code is drawn");
  assert.equal(m.taxNumber,null);assert.equal(m.licenceNumber,null);assert.equal(m.confidentiality,null);
  const foot=renderHtml(footNode(letterheadModel(profile,branding,"en"),"a4","en")),pied=renderHtml(footNode(letterheadModel(profile,branding,"fr"),"a4","fr"));
- assert.match(foot,/data-not-connected="verification-code"[^>]*><span class="mc-lh-qr-box">Not connected: verification code<\/span><span class="mc-lh-qr-cap">Scan to verify<\/span>/,"scan-to-verify block says it is not connected");
- assert.match(pied,/Non connecté: code de vérification.*Scanner pour vérifier/);
+ assert.match(foot,/data-not-connected="verification-code"[^>]*><span class="mc-lh-qr-box">Not connected: verification code<\/span><\/div><div class="mc-lh-m"><b class="mc-lh-cap">Scan to verify<\/b>/,"the words stand beside the code, as drawn; without a code the box says so on screen");
+ assert.match(pied,/Non connecté: code de vérification.*Scannez pour vérifier/);
+ assert.ok(LETTERHEAD_CSS.includes("@media print{.mc-lh-qr[data-not-connected]{display:none}}"),"no empty box on the paper");
+ assert.match(foot,/data-confidentiality-line="">Confidential: protected medical information\.</,"the drawn standard line until the hospital writes its own");
+ assert.match(pied,/data-confidentiality-line="">Confidentiel : informations médicales protégées\.</);
  assert.match(foot,/<span class="mc-lh-screen" data-not-connected="copy-number">Not connected: copy number<\/span>/,"copy number: not connected, on screen only");
  assert.ok(LETTERHEAD_CSS.includes("@media print{.mc-lh-wm{position:fixed}.mc-lh-screen{display:none}}"),"copy-number note never printed");
  const set=letterheadModel({values:{...profile.values,confidentialityLine:"Confidential medical document",sealWatermark:true}},branding,"en");

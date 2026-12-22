@@ -1,11 +1,12 @@
 "use client";
-import {Fragment,cloneElement,isValidElement,useRef,useState,type ReactElement,type ReactNode} from "react";
+import {Fragment,cloneElement,isValidElement,useEffect,useRef,useState,type ReactElement,type ReactNode} from "react";
 import {Printer} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {LetterheadStyles,PrintDeskFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {paperOf} from "../../print/letterhead-model";
 import {showTime} from "../../../lib/facility-profile";
 import {stampFooter,type PrintRelease} from "../../print/print-release";
+import {openPrintFrame} from "../../print/print-frame";
 import {PrintPreview,workflowText,type PrintLang,type PrintRecord} from "./ReceptionWorkflows";
 
 /**
@@ -61,19 +62,18 @@ export function downloadCsv(sheet:Sheet){
 }
 
 /**
- * Prints the sheet alone in its own window, with the copy number and QR of the release PrintPreview records for this print. It records
+ * Prints the sheet alone from a frame of its own (never a pop-up, which a browser may block), with the copy number and QR of the release PrintPreview records for this print. It records
  * nothing itself: the nursing printSheet also records a NURSING_SHEET release, which counted every reception print twice.
  * When the release service does not answer, the paper still prints and its footer keeps a dash for the code.
  * The chosen paper sets the page: A4 or A5 with 10 mm margins, or an 80 mm roll with 3 mm margins, as long as the ticket.
  */
 async function printSheetOnly(node:HTMLElement|null,title:string,release:Promise<PrintRelease|null>,paper:Paper,lang:PrintLang){
  if(!node)return;
- const w=window.open("","_blank","width=820,height=900");
- if(!w)return;
- const d=w.document;
+ const frame=openPrintFrame(title,lang==="en"?"en":"fr");
+ if(!frame)return;
+ const {win:w,doc:d}=frame;
  const roll=paper==="80mm";
- d.title=title;d.documentElement.lang=lang==="en"?"en":"fr";
- // The window has none of the page's styles: the sheet's own rules, with the page's colour tokens as they are on the preview.
+ // The frame has none of the page's styles: the sheet's own rules, with the page's colour tokens as they are on the preview.
  const tokens=getComputedStyle(node),keep=["--navy","--border","--text","--font-ui","--paper-watermark"].map(n=>n+":"+(tokens.getPropertyValue(n).trim()||"currentColor")).join(";");
  const style=d.createElement("style");
  style.textContent=":root{"+keep+"}body{margin:0;color:var(--text);font-family:var(--font-ui),Inter,system-ui,sans-serif;font-size:"+(roll?"11px;width:74mm":"10.5pt")+";line-height:1.45}"
@@ -120,10 +120,16 @@ function Meta({rows}:{rows:string[][]}){
  return <div className="cx-meta">{rows.map(([k,v],i)=><Fragment key={i}><span>{k}</span><b>{v||BLANK}</b></Fragment>)}</div>;
 }
 /** One sheet on the hospital letterhead, in one language or in both (then the letterhead has the French name first, as drawn). */
+/** The height in px of one printed page inside its 10 mm margins (96 px to the inch). */
+const PAGE_PX={A4:277*96/25.4,A5:190*96/25.4} as const;
 function OneSheet({sheet,lang,paper,copy}:{sheet:Sheet;lang:PrintLang;paper:Paper;copy:number|null}){
+ const box=useRef<HTMLDivElement>(null),[pages,setPages]=useState(1);
+ // How many pages the sheet fills, for the drawn "Page 1 / n" of the preview; the paper itself is numbered by the browser.
+ useEffect(()=>{const el=box.current;if(!el||paper==="80mm"||typeof ResizeObserver==="undefined")return;
+  const ro=new ResizeObserver(()=>setPages(Math.max(1,Math.ceil(el.scrollHeight/PAGE_PX[paper]))));ro.observe(el);return()=>ro.disconnect();},[paper]);
  const l:Lang=lang==="en"?"en":"fr",size=paperOf(paper),model=usePrintLetterhead(l),now=showTime(new Date());
  const w=(french:string,english:string)=>lang==="both"?two(french,english):lang==="fr"?french:english;
- return <><LetterheadStyles/><div className="mc-lh-paper">
+ return <><LetterheadStyles/><div className="mc-lh-paper" ref={box}>
    <PrintWatermark model={model}/><PrintLetterhead model={model} lang={l} paper={size}/><PrintTitle title={sheet.title.toUpperCase()} number={sheet.number} date={now} lang={l} paper={size}/>
    {sheet.body??(!sheet.head.length?<Meta rows={sheet.rows}/>:<table className="cx-items"><caption className="visually-hidden">{sheet.title}</caption><thead><tr>{sheet.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{sheet.rows.map((r,i)=><tr key={i}>{r.map((c,k)=><td key={k}>{c}</td>)}</tr>)}{!sheet.rows.length&&<tr><td colSpan={sheet.head.length}>—</td></tr>}</tbody></table>)}
    {sheet.total&&<p><b>{sheet.total}</b></p>}
@@ -131,8 +137,8 @@ function OneSheet({sheet,lang,paper,copy}:{sheet:Sheet;lang:PrintLang;paper:Pape
    {sheet.noteHead&&<h4>{sheet.noteHead}</h4>}
    {sheet.note&&<p>{sheet.note}</p>}
    {sheet.signs&&sheet.signs.length>0&&<div className="cx-signs">{sheet.signs.map(s=><div key={s}>{s}</div>)}</div>}
-   <PrintDeskFooter model={model} paper={size} printedAt={now} printedBy={PRINTED_BY} copyNumber={copy}
-    words={{code:w("Code de vérification","Verification code"),printedBy:w("Imprimé par","Printed by"),copy:w("Exemplaire","Copy"),scan:w("Scanner pour vérifier","Scan to verify")}}/>
+   <PrintDeskFooter model={model} paper={size} printedAt={now} printedBy={PRINTED_BY} copyNumber={copy} pages={pages}
+    words={{code:w("Code de vérification","Verification code"),printedBy:w("Imprimé par","Printed by"),copy:w("Exemplaire","Copy"),scan:w("Scannez pour vérifier","Scan to verify"),confidential:w("Confidentiel : informations médicales protégées.","Confidential: protected medical information.")}}/>
   </div></>;
 }
 /** A drawn print button and the preview it opens. */

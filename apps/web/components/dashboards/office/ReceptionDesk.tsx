@@ -4,7 +4,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "reac
 import qrcode from "qrcode-generator";
 import Link from "next/link";
 import {useRouter,useSearchParams} from "next/navigation";
-import {Ambulance,ArrowRight,ArrowRightLeft,Banknote,Calendar,Check,CheckCheck,CircleCheck,DoorOpen,History,IdCard,Info,Languages,Lock,LockOpen,Pencil,PieChart,Play,Plus,QrCode,Search,Smartphone,TriangleAlert,Tv,UserCheck,Users,X,Volume2} from "lucide-react";
+import {Ambulance,ArrowRight,ArrowRightLeft,Banknote,Calendar,Check,CheckCheck,CircleCheck,DoorOpen,ExternalLink,History,IdCard,Info,Languages,Lock,LockOpen,Pencil,PieChart,Play,Plus,QrCode,Search,Smartphone,TriangleAlert,Tv,UserCheck,Users,X,Volume2} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -30,6 +30,7 @@ import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_VIEWS} from "./reception-views";
 import {ReceptionPage,useNames,type ReceptionPageId} from "./ReceptionPages";
 import {serviceName} from "../../../lib/scheduling/client";
+import {serviceWords} from "../../../lib/service-words";
 
 type Lang="en"|"fr";
 type Statuses=Record<string,string|undefined>|undefined;
@@ -52,7 +53,7 @@ const TEXT={
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
   confirm:"Confirm identity",cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",register:"Register patient",
-  nextAppts:"Next appointments",noAppts:"None left today.",checkIn:"Self check-in",noPoints:"No check-in point has been set up.",open:"Open",closed:"Closed",
+  nextAppts:"Next appointments",noAppts:"None left today.",checkIn:"Self check-in",noPoints:"No check-in point has been set up.",open:"Open",closed:"Closed",openPage:"Open the check-in page in a new window",
   block:"Block",door:"Door",floor:"Floor",SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",APPOINTMENT:"Appointment",
   byHour:"Arrivals by hour",byHourSub:"Today",byHow:"How they came",byHowSub:"Today's arrivals",byPoint:"Queue by service",byPointSub:"Waiting or called now",
   byWeek:"Arrivals, last 7 days",byWeekSub:"Today is the dark column",nothing:"Nothing yet",total:"total",activity:"Latest activity",arrived:"arrived",scannedQr:"scanned the QR code",addedDesk:"added at the desk",calledTo:"called to Door {d}",calledNow:"called",nothingHalf:"Nothing is half done",
@@ -77,7 +78,7 @@ const TEXT={
   arrivalsToday:"Arrivées du jour",seen:"vus",counts:"Compteurs",
   desk:"En attente au guichet",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
   confirm:"Confirmer l’identité",cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",register:"Enregistrer un patient",
-  nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Clôturé",
+  nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Clôturé",openPage:"Ouvrir la page d’enregistrement dans une nouvelle fenêtre",
   block:"Bloc",door:"Porte",floor:"Étage",SELF:"QR code",GATE:"Guichet",TRIAGE:"Triage",APPOINTMENT:"Rendez-vous",
   byHour:"Arrivées par heure",byHourSub:"Aujourd’hui",byHow:"Mode d’arrivée",byHowSub:"Arrivées du jour",byPoint:"File par service",byPointSub:"En attente ou appelé",
   byWeek:"Arrivées, 7 derniers jours",byWeekSub:"La colonne foncée est aujourd’hui",nothing:"Rien pour l’instant",total:"total",activity:"Activité récente",arrived:"est arrivé(e)",scannedQr:"a scanné le QR code",addedDesk:"ajouté au guichet",calledTo:"appelé(e) à la porte {d}",calledNow:"appelé(e)",nothingHalf:"Rien n’est en cours",
@@ -454,10 +455,19 @@ function placeWords(t:T,place:{block?:string|null;floor?:string|null;door?:strin
  const named=place?.floor?floorWord(place.floor):null,floor=named&&place?.block&&t.block==="Bloc"?named.charAt(0).toLowerCase()+named.slice(1):named;
  return [place?.block?t.block+" "+place.block:null,floor,place?.door?t.door+" "+place.door:null].filter(Boolean).join(" · ");
 }
+/** A point's service in the reader's language: the hospital's own department list first, then the known service words. Never a code. */
+export function departmentWord(department:string|null|undefined,lang:Lang,list:readonly {code:string;en:string;fr:string}[]):string{
+ const d=(department??"").trim(),known=list.find(x=>[x.code,x.en,x.fr].some(v=>v.toLowerCase()===d.toLowerCase()));
+ return known?known[lang]:serviceWords(d,lang);
+}
 function PointLine({point:p,lang}:{point:Point;lang:Lang}){
- const t=TEXT[lang];
+ const t=TEXT[lang],{departments}=usePlaceLists();
+ const page=p.active&&p.qrToken?pointLinks(p,lang).phone:null;
  const floorWord=useFloorWord(lang),where=placeWords(t,usePointPlace(p.pointId,p.revision),floorWord);
- return <Line title={lang==="fr"?p.nameFr:p.nameEn} sub={where||p.department} right={<Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill>}/>;
+ return <Line title={lang==="fr"?p.nameFr:p.nameEn} sub={where||departmentWord(p.department,lang,departments)} right={<>
+  {/* As drawn, the "open in a new window" mark stands before the state of an open point: it opens the page its QR code leads to. */}
+  {page&&<a className="rc-point-open" href={page} target="_blank" rel="noopener noreferrer" aria-label={t.openPage+": "+(lang==="fr"?p.nameFr:p.nameEn)} title={t.openPage}><ExternalLink aria-hidden="true"/></a>}
+  <Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill></>}/>;
 }
 /** The check-in points page as drawn (points()): New point, the saved note, search, Open/Closed chips, one row per point with its place, doctor and
  *  nurse, state, and Poster, Door card, Edit and Close/Open; New point and Edit open the drawn five steps (wizard()). Poster and Door card open the
@@ -472,7 +482,7 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
  useEffect(()=>{let live=true;void readPlaces(false).then(m=>{if(live)setPlaces(m);});return()=>{live=false;};},[points]);
  const lists=usePlaceLists(),floorWord=useFloorWord(lang);
  const placeOf=(p:Point)=>placeWords(t,places?.get(p.pointId),floorWord);
- const deptOf=(p:Point)=>lists.departments.find(o=>o.code===p.department)?.[lang]??p.department;
+ const deptOf=(p:Point)=>departmentWord(p.department,lang,lists.departments);
  const manage=points.kind==="ready"&&points.canManage;
  const keys=useRef<Record<string,string>>({});
  async function toggle(p:Point){
@@ -524,7 +534,7 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
 function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|"card";lang:Lang;onClose:()=>void}){
  const t=TEXT[lang],w=workflowText(lang);
  const place=usePointPlace(p.pointId,p.revision);
- const lists=usePlaceLists(),floor=lists.floors.find(f=>f.code===place?.floor),dept=lists.departments.find(d=>d.code===p.department);
+ const lists=usePlaceLists(),floor=lists.floors.find(f=>f.code===place?.floor);
  // The preview's Print runs the sheet's own print (its A4 or A5 frame), handed over by PointPosters once the sheet is drawn.
  const printer=useRef<((kind:"poster"|"card")=>void)|null>(null);
  const [sheetLang,setSheetLang]=useState<PrintLang>("both");   // as every reception sheet: opens on FR + EN, or one language alone
@@ -535,7 +545,7 @@ function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|
  // Export: the facts printed on the sheet, in the language or languages chosen for the sheet itself.
  const staff=(role:string)=>(p.staff??[]).filter(s=>s.role===role).map(s=>s.displayName).join(", ")||"—";
  const both=sheetLang==="both",label=(fr:string,en:string)=>both?fr+" / "+en:sheetLang==="fr"?fr:en;
- const deptName=(sheetLang==="fr"?dept?.fr:dept?.en)??p.department;
+ const deptName=departmentWord(p.department,sheetLang==="fr"?"fr":"en",lists.departments);
  const floorName=both?[...new Set([floor?.fr,floor?.en??place?.floor].filter(Boolean))].join(" / "):(sheetLang==="fr"?floor?.fr:floor?.en)??place?.floor;
  const facts=()=>downloadCsv({title:p.code,file:(sheet==="poster"?"poster-":"door-card-")+p.code,head:[],rows:[...(sheetLang==="en"?[]:[["Français",p.nameFr]]),...(sheetLang==="fr"?[]:[["English",p.nameEn]]),[label("Département","Department"),deptName||"—"],
   [label("Bloc","Block"),place?.block||"—"],[label("Étage","Floor"),floorName||"—"],[label("Porte","Door"),place?.door||"—"],
@@ -553,7 +563,7 @@ export function pointLinks(p:Pick<Point,"pointId"|"qrToken">,lang:Lang){
  return {screen:"/queue-display?point="+encodeURIComponent(p.pointId)+"&lang="+lang,phone:token?"/check-in?point="+token+"&lang="+lang:null};
 }
 function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:string;onPrint:()=>void}){
- const t=TEXT[lang];
+ const t=TEXT[lang],{departments}=usePlaceLists();
  const where=placeWords(t,usePointPlace(p.pointId,p.revision));
  const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
  const printable=!!p.qrToken;   // as drawn: a closed point keeps its poster and door card printable
@@ -561,7 +571,7 @@ function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:str
   ?<Link href={admin} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,admin)} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></Link>
   :<button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></button>;};
  return <tr data-point={p.pointId}>
-  <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
+  <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,departmentWord(p.department,lang,departments)].filter(Boolean).join(" · ")}</small></td>
   <td data-label={t.place}>{where||t.notSet}</td>
   <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small>{others.join(", ")||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>}</td>
   <td data-label={t.state}><Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill></td>
@@ -594,9 +604,23 @@ function PhonePreview({state,retry,lang}:{state:PointsState;retry:()=>Promise<vo
   <div className="rc-phone" data-reception-phone>
    <div className="cx-row between"><b>{profile?.values?.hospitalName||"—"}</b>
     <button type="button" className="button-secondary" onClick={()=>setShown(other)} lang={other} data-reception-phone-lang><Languages aria-hidden="true"/><span>{other==="fr"?"Français":"English"}</span></button></div>
-   <section className="cx-card rc-phone-card">{phone?<iframe key={phone} className="rc-phone-frame" src={phone} title={t.phoneFrame}/>:<Empty icon={Smartphone} title={t.noPhone}/>}</section>
+   <section className="cx-card rc-phone-card">{phone?<PhoneFrame key={phone} src={phone} title={t.phoneFrame}/>:<Empty icon={Smartphone} title={t.noPhone}/>}</section>
   </div>
  </>;
+}
+/** The patient's page in the phone, as tall as what it shows (the drawn phone hugs its form); its first height is the drawing's until it is read. */
+function PhoneFrame({src,title}:{src:string;title:string}){
+ const [height,setHeight]=useState<number|null>(null),watch=useRef<ResizeObserver|null>(null);
+ useEffect(()=>()=>watch.current?.disconnect(),[]);
+ const fit=(frame:HTMLIFrameElement)=>{
+  watch.current?.disconnect();
+  const body=frame.contentDocument?.body;
+  if(!body||typeof ResizeObserver==="undefined")return;
+  // The content's own bottom edge, not the document height, which is never less than the frame itself.
+  const read=()=>{const at=Math.max(0,...[...body.querySelectorAll("form,section,p,button,[role=status]")].map(e=>e.getBoundingClientRect().bottom+(frame.contentWindow?.scrollY??0)));if(at>0)setHeight(Math.ceil(at)+16);};
+  watch.current=new ResizeObserver(read);watch.current.observe(body);for(const e of body.children)watch.current.observe(e);read();
+ };
+ return <iframe className="rc-phone-frame" src={src} title={title} onLoad={e=>fit(e.currentTarget)} style={height?{height}:undefined}/>;
 }
 /** Waiting room screen as drawn (screen()): numbers and doors only, from today's arrivals: called now, next in line, already seen; with the drawn
  *  Play announcement (spoken by the browser, in the voice chosen) and Voice buttons. Each open point's own full-screen display (/queue-display,
