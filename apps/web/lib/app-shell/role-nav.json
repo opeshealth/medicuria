@@ -557,7 +557,9 @@
   ],
   [
    "R40",
-   "m30:package_read"
+   "m30:package_read",
+   "!m30:package_author_shared",
+   "!m30:review_policy_shared"
   ],
   [
    "R01",
