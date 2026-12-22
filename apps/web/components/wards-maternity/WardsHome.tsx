@@ -61,7 +61,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
 /* M06 unresolved observation alerts of the facility and M04 outcomes awaiting a second person. Each read is optional: a refusal or a failure
     keeps the drawn line saying so, never an empty list or a zero. */
  const [alerts,setAlerts]=useState<{alertId:string;patientId:string;kind:string;reason:string|null}[]|"off"|null>(null);
- const [toAuthorise,setToAuthorise]=useState<number|null>(null);
+ const [toAuthorise,setToAuthorise]=useState<number|null>(null),mayOutcomes=useMayRead("bedOutcomes");
  useEffect(()=>{
   let live=true;
   void (async()=>{
@@ -70,11 +70,12 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
     const j=r.status===200?await r.json().catch(()=>null):null;
     if(live)setAlerts(Array.isArray(j?.items)?j.items.filter((a:{alertId?:unknown;patientId?:unknown})=>typeof a?.alertId==="string"&&typeof a?.patientId==="string"):"off");
    }catch{if(live)setAlerts("off");}
+   if(!mayOutcomes)return;// a job that neither proposes nor confirms a discharge does not ask for the list
    const o=await bff<{items:unknown[]}>("beds","GET","outcomes-pending");
    if(live)setToAuthorise(o.ok&&Array.isArray(o.data?.items)?o.data.items.length:null);
   })();
   return()=>{live=false;};
- },[]);
+ },[mayOutcomes]);
  /* Admissions asked for and not yet in a bed. "off": not readable for this role or not answered; never shown as nobody waiting. */
  const [requests,setRequests]=useState<BedRequest[]|"off"|null>(null);
  useEffect(()=>{

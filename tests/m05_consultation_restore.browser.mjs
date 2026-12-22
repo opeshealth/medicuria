@@ -90,6 +90,8 @@ try{
   await page.route(url=>/^\/api\/lab\/proxy\/patients\/[^/]+\/orders$/.test(url.pathname),r=>{const patientId=new URL(r.request().url()).pathname.split("/")[5];
    return r.fulfill({json:{orders:[{orderId:"55555555-5555-4555-8555-555555555555",patientId,encounterId:patientId===P1?V1:V2}]}});});
   await page.route(url=>url.pathname==="/api/lab/proxy/critical/open",r=>r.fulfill({json:{notifications:critical}}));
+  // The gate also reads the imaging requests; a list it cannot read stops the check before the critical results are judged.
+  await page.route(url=>url.pathname==="/api/imaging/proxy/worklists/requests",r=>r.fulfill({json:{items:[]}}));
   await page.route(url=>url.pathname===api,r=>{
    const search=new URL(r.request().url()).search;
    if(search==="?scope=mine-in-consultation"){ownReads.push(ownStatus);return ownStatus===200?r.fulfill({json:page200(own)}):r.fulfill({status:ownStatus,json:{status:ownStatus,code:"consultation_unavailable"}});}

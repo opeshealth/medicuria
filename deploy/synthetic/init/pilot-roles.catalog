@@ -332,6 +332,8 @@ billingapprover|insurance||m20:read,m20:settle,m20:writeoff_decide
 billingapprover|operations||m19:read,m19:post,m19:config,m19:finance_manager
 # IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
 itadmin|privacy||m32:read
+# IT administrator: reads the register of module competency on its drawn page (15-administration-it); recording, confirming and withdrawing stay with the content jobs.
+itadmin|content||m30:governance_read
 # Receptionist: opens a consent follow-up when consent is "Not possible now" at registration, and reads the follow-up worklist (Tasks).
 registrar|privacy||m32:directive_create,m32:read
 # Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
@@ -348,7 +350,9 @@ storesapprover|operations||m21:read
 storessupervisor|operations||m21:read
 occhealth|hr||m24:payroll_read
 occhealth|operations||m33:read
-payrollaccountant|hr||m24:staff_read
+# Payroll officer and accountant: their drawn Overtime page (11-payroll) lists the overtime of the published rosters. Reading only; authorising stays with the roster jobs.
+payrollofficer|hr||m24:roster_read
+payrollaccountant|hr||m24:staff_read,m24:roster_read
 payrolldirector|hr||m24:staff_read
 payrollstaff|hr||m24:staff_read,m24:payroll_read
 actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage

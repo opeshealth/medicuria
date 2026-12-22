@@ -17,7 +17,7 @@ const id=adminId=>({adminId,cell,facility});
 
 // The authorities the write functions already check: m33s_authority (m33_authorities) and bg_assert_authority (bg_authorities).
 const SCREENS_CAPS=["ONBOARD","VERIFY","PRIV_REQUEST","PRIV_APPROVE","SESSION_REVOKE","SESSION_VIEW"];
-const BG_CAPS=["REQUEST","REVIEW"];
+const BG_CAPS=["REQUEST","REVIEW","VIEW"];
 // route -> [list function of the service, which authority table, which authorities may read it]
 const READS={
  accounts:["listAccounts","screens",["ONBOARD","VERIFY","PRIV_REQUEST"]],
@@ -26,7 +26,7 @@ const READS={
  procedures:["listProcedures","screens",["PRIV_REQUEST","PRIV_APPROVE"]],
  sessions:["listSessions","screens",["SESSION_REVOKE","SESSION_VIEW"]],
  audit:["listAudit","screens",SCREENS_CAPS.filter(c=>c!=="SESSION_VIEW")],// seeing the sessions list does not open the history of account changes
- "break-glass":["listBreakGlass","breakGlass",["REQUEST","REVIEW"]],
+ "break-glass":["listBreakGlass","breakGlass",["REQUEST","REVIEW","VIEW"]],
  "break-glass-eligible":["listBgEligible","breakGlass",["REQUEST","REVIEW"]],
  "break-glass-audit":["readBreakGlassAudit","breakGlass",["REVIEW"]],
 };

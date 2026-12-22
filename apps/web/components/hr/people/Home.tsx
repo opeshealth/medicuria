@@ -4,6 +4,7 @@ import {CalendarPlus,History,Inbox,LogIn,Play,Search} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
 import {call} from "../../../lib/hr/client";
+import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {AREAS,ROLE_TITLE,col,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {COLLECTIONS} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
@@ -58,7 +59,7 @@ export function WorkHome(){
  useEffect(()=>{
   const c=new AbortController();
   void call<any>("GET","me/profile",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setMe({name:r.data?.givenName??r.data?.displayName});});
-  void call<any>("GET","me/workday",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setDay(r.data);});
+  void readMyWorkday<any>(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setDay(r.data);});
   if(mine)void call<any>("GET","me/leave",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setLeave(r.data?.balances??[]);});
   else void loadStaffPage({page:0,size:100},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff({rows:r.data.items,total:r.data.total});});
   try{const x=sessionStorage.getItem(RESUME_KEY);if(x)setResume(JSON.parse(x));}catch{/* none */}

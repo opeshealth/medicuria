@@ -66,6 +66,7 @@ const READS=Object.freeze({
  "read.patientSearch":["clinical",["patient:search"]],
  "read.duplicates":["clinical",["patient:identity-review"]],
  "read.allergies":["clinical",["allergy:read"]],
+ "read.bedOutcomes":["clinical",["adt:outcome:propose","adt:outcome:confirm"]],
  "read.maternity":["clinical",["maternity:read","maternity:write"]],
  "read.imagingAudit":["clinical",["imaging:audit"]],
  "read.specialty":["specialty",["m17:read"]],

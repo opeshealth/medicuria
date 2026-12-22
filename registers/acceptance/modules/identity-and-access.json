@@ -545,7 +545,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the privacy and audit officer may see access reviews and signed-in sessions, as drawing 15 gives them, and can change neither (access_review_viewer_v1.sql); lists refused to a job are named with who holds them. No security or production approval.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the privacy and audit officer may see access reviews and signed-in sessions, as drawing 15 gives them, and can change neither (access_review_viewer_v1.sql); lists refused to a job are named with who holds them. No security or production approval. The system administrator sees emergency accesses (can_view_queue: no request, no review).",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/identity-and-access.json",
     "extractedItems": 28,

@@ -9,7 +9,7 @@ import {readRecordedAssessment} from "../triage/signed-cases";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {activityWords,parseOwnActivity,type ActivityItem} from "../../lib/clinical/own-activity";
 import {facilityDayOf,facilityToday,showTime} from "../../lib/facility-profile";
-import {call} from "../../lib/hr/client";
+import {readMyWorkday} from "../../lib/hr/my-workday";
 import {nursingCall} from "../../lib/nursing/client";
 import {useNearScreen} from "../../lib/near-screen";
 
@@ -40,7 +40,7 @@ export function useArrivalReasons(rows:{patientId:string;caseId:string;visitReas
 const ACTIVITY_ROWS=6;
 /** When the shift the nurse is on now began, from her own published shifts of today (M24 me/workday); null without one. */
 async function shiftStart(signal:AbortSignal):Promise<number|null>{
- const r=await call<{shifts?:{startsAt?:string;endsAt?:string|null}[]}>("GET","me/workday",{signal});
+ const r=await readMyWorkday<{shifts?:{startsAt?:string;endsAt?:string|null}[]}>(signal);
  const now=Date.now(),on=r.ok&&Array.isArray(r.data?.shifts)?r.data.shifts.find(s=>Date.parse(s.startsAt??"")<=now&&(!s.endsAt||Date.parse(s.endsAt)>=now)):undefined;
  return on?Date.parse(on.startsAt??""):null;
 }

@@ -67,7 +67,8 @@ const READS={
  // SESSION_VIEW: the privacy and audit officer sees the list and can end no session.
  sessions:{list:"listSessions",ask:"screensAuthority",any:["SESSION_REVOKE","SESSION_VIEW"]},
  audit:{list:"listAudit",ask:"screensAuthority",any:SCREENS_ANY},
- "break-glass":{list:"listBreakGlass",ask:"breakGlassAuthority",any:["REQUEST","REVIEW"]},
+ // VIEW: the system administrator sees the emergency accesses, as drawn, and can neither ask for one nor review it.
+ "break-glass":{list:"listBreakGlass",ask:"breakGlassAuthority",any:["REQUEST","REVIEW","VIEW"]},
  "break-glass-eligible":{list:"listBgEligible",ask:"breakGlassAuthority",any:["REQUEST","REVIEW"]},
  "break-glass-audit":{ask:"breakGlassAuthority",any:["REVIEW"]},
 };
@@ -92,7 +93,7 @@ export async function handleScreens({method,segments,body,idempotencyKey,identit
    if(!read.any.some(name=>names.includes(name)))throw new GrantAdminError("authority_denied",403);
    if(route==="break-glass-audit")return {status:200,body:await service.readBreakGlassAudit(identity)};
    // A reviewer reads the whole queue. A person who may only request emergency access reads their own grants, to follow or end them.
-   if(route==="break-glass")return {status:200,body:{items:await service.listBreakGlass(identity,{everyone:names.includes("REVIEW")})}};
+   if(route==="break-glass")return {status:200,body:{items:await service.listBreakGlass(identity,{everyone:names.includes("REVIEW")||names.includes("VIEW")})}};
    return {status:200,body:{items:await service[read.list](identity)}};
   }
   if(method==="POST"){

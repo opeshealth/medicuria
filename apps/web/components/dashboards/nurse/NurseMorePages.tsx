@@ -9,6 +9,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {ChevronLeft,ChevronRight,Eye,type LucideIcon} from "lucide-react";
 import {call,type Result} from "../../../lib/hr/client";
+import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {showTime} from "../../../lib/facility-profile";
 import {StateMessage} from "../kit/index";
 import {listClass,ofText} from "../../nursing/NurseKit";
@@ -85,8 +86,9 @@ type Entry={startsAt:string;endsAt:string|null;status:string};
 export function WorkdayShift({lang,department}:{lang:Lang;department?:string|null}){
  const w=MORE_TEXT[lang];
  const [r,setR]=useState<Result<{shifts:Entry[]}>|null>(null);
- useEffect(()=>{const c=new AbortController();void call<{shifts:Entry[]}>("GET","me/workday",{signal:c.signal}).then(x=>{if(!c.signal.aborted)setR(x);});return()=>c.abort();},[]);
+ useEffect(()=>{const c=new AbortController();void readMyWorkday<{shifts:Entry[]}>(c.signal).then(x=>{if(!c.signal.aborted)setR(x);});return()=>c.abort();},[]);
  if(!r)return <StateMessage kind="loading" message={w.shiftLoading}/>;
+ if(!r.ok&&r.code==="not_linked")return <StateMessage kind="denied" message={lang==="fr"?"Votre compte n’est pas encore relié à votre dossier du personnel. Faites la demande dans Mon profil ; les ressources humaines l’approuvent.":"Your account is not linked to your staff file yet. Ask for it in My profile; Human Resources approve it."}/>;
  if(!r.ok)return ["unauthorized","forbidden","notfound"].includes(r.kind)?<StateMessage kind="denied" message={w.shiftDenied}/>:<StateMessage kind="unavailable" message={w.shiftFailed}/>;
  const shifts=Array.isArray(r.data?.shifts)?r.data.shifts.filter(s=>typeof s.startsAt==="string"):[];
  if(!shifts.length)return <p className="g">{w.noShift}</p>;

@@ -143,6 +143,10 @@ V="now()+interval '1 year'"
    INSERT INTO medicuria_identity.admin_authorities(cell_id,facility_id,admin_id,active,valid_until,can_view_grants) VALUES('$CELL','$FAC','$a',true,$V,true) ON CONFLICT (cell_id,facility_id,admin_id) DO UPDATE SET can_view_grants=true;
    INSERT INTO medicuria_identity.m33_authorities(cell_id,facility_id,admin_id,active,valid_until,can_view_sessions) VALUES('$CELL','$FAC','$a',true,$V,true) ON CONFLICT (cell_id,facility_id,admin_id) DO UPDATE SET can_view_sessions=true;"
   done
+  # The system administrator sees the emergency accesses on their drawn page: no request, no review.
+  for k in jobitadministrator jobitadministrator2; do
+    a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until,can_view_queue) VALUES('$CELL','$FAC','$a',false,false,true,$V,true) ON CONFLICT (cell_id,facility_id,actor_id) DO UPDATE SET can_view_queue=true;"
+  done
   for k in clinician prescriber surgeon specialtyclinician wardnurse triagenurse marnurse theatrenurse; do
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',true,false,true,$V) ON CONFLICT DO NOTHING;"
   done

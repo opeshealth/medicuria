@@ -76,9 +76,9 @@ export function createScreensService({pool}){
     ["PRIV_APPROVE","can_approve_privilege"],["SESSION_REVOKE","can_revoke_session"],["SESSION_VIEW","can_view_sessions"]])),
   /** Which emergency access authorities this person holds now, by the names bg_assert_authority checks (same bg_authorities row). */
   breakGlassAuthority:identity=>B(identity,async c=>names((await c.query(
-   `SELECT a.can_request,a.can_review FROM medicuria_identity.bg_authorities a
+   `SELECT a.can_request,a.can_review,COALESCE((to_jsonb(a)->>'can_view_queue')::boolean,false) AS can_view_queue FROM medicuria_identity.bg_authorities a
      WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.actor_id=$3 AND a.active AND a.valid_until>clock_timestamp() LIMIT 1`,
-   [identity.cell,identity.facility,identity.adminId])).rows[0],[["REQUEST","can_request"],["REVIEW","can_review"]])),
+   [identity.cell,identity.facility,identity.adminId])).rows[0],[["REQUEST","can_request"],["REVIEW","can_review"],["VIEW","can_view_queue"]])),
   listAccounts:identity=>S(identity,async c=>(await c.query(
    `SELECT account_id,subject_id,organization,evidence_ref,contact_ref,employment_ref,roles,status,expires_at,submitted_by,
      created_at,verified_by,verified_at FROM medicuria_identity.workforce_accounts WHERE facility_id=$1

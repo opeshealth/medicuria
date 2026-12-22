@@ -99,3 +99,19 @@ test("search: 'nobody matched' is said for an answered search only, in both lang
  for(const w of ["No patient matched.","Aucun patient ne correspond.","Your job searches only its own patients.","Votre poste ne cherche que ses propres patients."])assert.ok(s.includes(w),w);
  assert.match(s,/nobody = !allPages && !loading && !problem && answered !== "" && answered === query\.trim\(\)/);
 });
+
+test("own workday: an account without a staff file never asks for it; a linked one, or an unread link, does",async()=>{
+ const {readMyWorkday}=await import("../apps/web/lib/hr/my-workday.ts");
+ const run=async me=>{const asked=[];const r=await readMyWorkday(undefined,async(_m,p)=>{asked.push(p);return p==="me/profile"?me:{ok:true,status:200,data:{shifts:[]}};});return {asked,r};};
+ const none=await run({ok:true,status:200,data:{linked:false}});
+ assert.deepEqual(none.asked,["me/profile"]);assert.equal(none.r.code,"not_linked");
+ for(const me of [{ok:true,status:200,data:{linked:true}},{ok:false,status:503,kind:"unavailable",code:"x",details:[]}])assert.deepEqual((await run(me)).asked,["me/profile","me/workday"]);
+});
+
+test("the rights added for drawn pages only read",()=>{
+ const c=read("deploy/synthetic/init/pilot-roles.catalog");
+ for(const l of ["itadmin|content||m30:governance_read","payrollofficer|hr||m24:roster_read","payrollaccountant|hr||m24:staff_read,m24:roster_read"])assert.ok(c.includes("\n"+l+"\n"),l);
+ const init=read("deploy/synthetic/init/identity-init.sh");
+ assert.match(init,/for k in jobitadministrator jobitadministrator2; do\n.*can_view_queue\) VALUES\('\$CELL','\$FAC','\$a',false,false,true,\$V,true\)/);
+ assert.match(read("apps/web/components/wards-maternity/WardsHome.tsx"),/if\(!mayOutcomes\)return;/);
+});
