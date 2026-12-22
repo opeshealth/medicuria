@@ -133,7 +133,7 @@ final class TriageSignAndSendPgIntegrationTest {
   UUID caseId=UUID.randomUUID();
   int r=readyToSign(caseId,false,"Synthetic cough");
   payments.put(caseId,PAID);
-  expect(post(SIGNER,caseId,sign(UUID.randomUUID(),r,roomA)),200,queuedAt(roomA));
+  expect(post(NURSE,caseId,sign(UUID.randomUUID(),r,roomA)),200,queuedAt(roomA));
   var list=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/triage/facility-queue?view=AWAITING_PRIORITY")).header("Authorization","Bearer "+NURSE).header("Accept","application/json").GET().build(),HttpResponse.BodyHandlers.ofString());
   expect(list,200,"\"visitReason\":\"Synthetic cough\"","\"standing\":"+standing(queuedAt(roomA),"WAITING"));
   assertEquals(standing(queuedAt(roomA),"WAITING"),get(NURSE,caseId,"/handoff").body());

@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.6.0, OpenAPI 3.1.0, 18 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.7.0, OpenAPI 3.1.0, 18 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:
@@ -44,7 +44,7 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-117 other contract files are in `contracts/openapi`: 117 written as OpenAPI 3.1.0.
+121 other contract files are in `contracts/openapi`: 121 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
@@ -81,7 +81,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m04-transfer-details-v1.json`](../../contracts/openapi/medicuria-m04-transfer-details-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m040506-restricted-v1.json`](../../contracts/openapi/medicuria-m040506-restricted-v1.json) | 3.1.0 | 0.62.0 |
 | [`medicuria-m05-attachments-authority-v1.json`](../../contracts/openapi/medicuria-m05-attachments-authority-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m05-consultation-summary-v1.json`](../../contracts/openapi/medicuria-m05-consultation-summary-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-m05-consultation-summary-v1.json`](../../contracts/openapi/medicuria-m05-consultation-summary-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m05-diagnoses-v1.json`](../../contracts/openapi/medicuria-m05-diagnoses-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m05-doctor-desk-v1.json`](../../contracts/openapi/medicuria-m05-doctor-desk-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m05-note-signature-worklist-v1.json`](../../contracts/openapi/medicuria-m05-note-signature-worklist-v1.json) | 3.1.0 | 1.1.0 |
@@ -97,13 +97,15 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m12-imaging-v1.json`](../../contracts/openapi/medicuria-m12-imaging-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-admin-requests-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-admin-requests-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-medicine-reference-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-medicine-reference-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m13-pharmacy-supplier-follow-up-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-supplier-follow-up-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-v1.json`](../../contracts/openapi/medicuria-m13-pharmacy-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-case-records-v1.json`](../../contracts/openapi/medicuria-m14-case-records-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m14-cases-list-v1.json`](../../contracts/openapi/medicuria-m14-cases-list-v1.json) | 3.1.0 | 1.2.0 |
+| [`medicuria-m14-cases-list-v1.json`](../../contracts/openapi/medicuria-m14-cases-list-v1.json) | 3.1.0 | 1.3.0 |
 | [`medicuria-m14-cssd-v1.json`](../../contracts/openapi/medicuria-m14-cssd-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-drawn-rules-v1.json`](../../contracts/openapi/medicuria-m14-drawn-rules-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-periop-v1.json`](../../contracts/openapi/medicuria-m14-periop-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-recovery-handover-v1.json`](../../contracts/openapi/medicuria-m14-recovery-handover-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-m14-ward-links-v1.json`](../../contracts/openapi/medicuria-m14-ward-links-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m16-referrals-v1.yaml`](../../contracts/openapi/medicuria-m16-referrals-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m18-portal-admin-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-admin-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m18-portal-care-family-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-care-family-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -115,6 +117,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m21-procurement-routes-v1.json`](../../contracts/openapi/medicuria-m21-procurement-routes-v1.json) | 3.1.0 | 0.1.0-route-parity |
 | [`medicuria-m23-maintenance-v1.yaml`](../../contracts/openapi/medicuria-m23-maintenance-v1.yaml) | 3.1.0 | 1.0.0-draft |
 | [`medicuria-m24-hr-v1.yaml`](../../contracts/openapi/medicuria-m24-hr-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m24-leaving-v1.yaml`](../../contracts/openapi/medicuria-m24-leaving-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m24-self-requests-v1.json`](../../contracts/openapi/medicuria-m24-self-requests-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m26-nutrition-v1.yaml`](../../contracts/openapi/medicuria-m26-nutrition-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m27-mortuary-registers-v1.yaml`](../../contracts/openapi/medicuria-m27-mortuary-registers-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -141,7 +144,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-operations-facility-settings-v1.json`](../../contracts/openapi/medicuria-operations-facility-settings-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-operations-m15-blood-donors-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-donors-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-operations-m15-blood-requests-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-requests-v1.yaml) | 3.1.0 | 1.2.0 |
-| [`medicuria-operations-m15-blood-units-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-units-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-operations-m15-blood-units-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-units-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-operations-m19-batch-cost-v1.yaml`](../../contracts/openapi/medicuria-operations-m19-batch-cost-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m19-billing-v1.json`](../../contracts/openapi/medicuria-operations-m19-billing-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m19-pharmacy-cover-v1.yaml`](../../contracts/openapi/medicuria-operations-m19-pharmacy-cover-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -163,6 +166,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-referrals-registers-v1.yaml`](../../contracts/openapi/medicuria-referrals-registers-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-registration-draft.yaml`](../../contracts/openapi/medicuria-registration-draft.yaml) | 3.1.0 | 0.13.0-draft |
 | [`medicuria-registration-release-gate.yaml`](../../contracts/openapi/medicuria-registration-release-gate.yaml) | 3.1.0 | 0.14.0-draft |
+| [`medicuria-staff-signin-leaving-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-leaving-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-staff-signin-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-statistics-v1.yaml`](../../contracts/openapi/medicuria-statistics-v1.yaml) | 3.1.0 | 1.0.0 |
 <!-- END GENERATED: contracts -->

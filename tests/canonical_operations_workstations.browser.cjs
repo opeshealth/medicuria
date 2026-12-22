@@ -8,13 +8,16 @@ assert.equal(origin.hostname, "127.0.0.1");
 // tests/human_readable_workforce_routes.browser.mjs and tests/legacy_coded_redirect_matrix.test.mjs.
 const screens = catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens)).filter(screen => screen.legacyRoute && !screen.legacyRoute.includes("?"));
 assert.equal(screens.length, 45);
+// Blood bank (M15) and devices (M36) are on by the owner's order of 11 December 2026 (issue71-module-gate.mjs); specialties (M17) and insurance (M20) are not.
 // This job starts the application with no module authorised. A gated module that is switched off is never shown: its plain address leads to the
 // staff home. Its old address must still lead, in one step, to the plain address. The other screens open.
-const gated = new Set(catalog.groups.flatMap(group => group.modules).filter(module => module.gated).flatMap(module => module.screens.map(screen => screen.id)));
-assert.equal(screens.filter(screen => gated.has(screen.id)).length, 22);
+let gated = new Set();
 const api = ["/api/blood-bank/proxy/units", "/api/specialty/proxy/list", "/api/insurance/proxy/claims", "/api/devices-and-gateways/proxy/devices", "/api/identity-and-access/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
 
 async function run() {
+  const {moduleAuthorized} = await import("../apps/web/lib/issue71-module-gate.mjs");
+  gated = new Set(catalog.groups.flatMap(group => group.modules).filter(module => module.gated && !moduleAuthorized(module.id, {})).flatMap(module => module.screens.map(screen => screen.id)));
+  assert.equal(screens.filter(screen => gated.has(screen.id)).length, 11);
   const executablePath = process.env.MEDICURIA_CHROMIUM_EXECUTABLE;
   const browser = await chromium.launch({headless: true, ...(executablePath ? {executablePath} : {})});
   const titles = new Map();
@@ -78,7 +81,7 @@ async function run() {
         await page.getByText(language === "fr" ? "Aucune session du personnel n’a été trouvée dans ce navigateur." : "No staff session was found in this browser.").waitFor();
         assert.deepEqual(writes, []);
         assert.deepEqual(errors, []);
-        console.log(language + " passed: 23 workstations open, 22 switched-off ones refused, 45 single redirects with query, unknown screens refused, a refused old episode link leaves no episode in the address, eight service refusals, unsigned session lock");
+        console.log(language + " passed: 34 workstations open, 11 switched-off ones refused, 45 single redirects with query, unknown screens refused, a refused old episode link leaves no episode in the address, eight service refusals, unsigned session lock");
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }

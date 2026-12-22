@@ -1478,7 +1478,7 @@
                           "pausedReason": null,
                           "pausedAt": null,
                           "sentInAt": null,
-                          "recordNumber": "00000000"
+                          "recordNumber": "0000000A"
                         }
                       ],
                       "assignedPoints": 1,
@@ -1522,7 +1522,7 @@
                           "pausedReason": null,
                           "pausedAt": null,
                           "sentInAt": null,
-                          "recordNumber": "00000000"
+                          "recordNumber": "0000000A"
                         }
                       ],
                       "assignedPoints": 1,
@@ -5010,7 +5010,7 @@
           "recordNumber": {
             "type": "string",
             "pattern": "^[0-9A-F]{8}$",
-            "description": "The short record number (M01), as printed on the patient's card."
+            "description": "The short record number, as printed on the patient's card."
           }
         }
       },
@@ -6089,6 +6089,26 @@
                 "type": "null"
               }
             ]
+          },
+          "author": {
+            "description": "Who wrote the note. Optional: older cells omit it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the note was signed; null until then. Optional: older cells omit it."
+          },
+          "secondReviewRequired": {
+            "type": "boolean",
+            "description": "true when the hospital requires a second clinician to review this note before it is final. Optional: older cells omit it."
           }
         }
       },

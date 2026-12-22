@@ -123,7 +123,10 @@ try{
   const noSidewaysScroll=async step=>{
    const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0,
     // Names what stands past the right edge, so a failure says which element to correct.
-    past:[...document.querySelectorAll("body *")].filter(e=>e.getBoundingClientRect().right>window.innerWidth+0.01).slice(0,5).map(e=>e.tagName+"."+String(e.getAttribute("class")??"")+" "+e.getBoundingClientRect().right)};});
+    // Hidden table headings are left out (they are clipped to one pixel), and words are measured as well as boxes: a word can stand out of its box.
+    past:[...document.querySelectorAll("body *")].filter(e=>!e.closest("thead")).flatMap(e=>{
+     const own=[...e.childNodes].filter(n=>n.nodeType===3&&n.data.trim()).map(n=>{const r=document.createRange();r.selectNodeContents(n);return [r.getBoundingClientRect().right,n.data.trim().slice(0,30)];});
+     return [[e.getBoundingClientRect().right,""],...own].filter(([right])=>right>window.innerWidth+0.01).map(([right,words])=>e.tagName+"."+String(e.getAttribute("class")??"")+" "+words+" "+right);}).slice(0,8)};});
    assert.ok(m.page<=0,lang+" "+step+": the page scrolls sideways by "+m.page+"px: "+m.past.join(" | "));
    assert.ok(m.list<=0,lang+" "+step+": the list scrolls sideways by "+m.list+"px");
   };

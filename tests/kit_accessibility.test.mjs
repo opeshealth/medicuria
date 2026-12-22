@@ -74,7 +74,7 @@ test('L-04: nurse patient labels and the cards that hold them can shrink and wra
  const nurse=read('components/dashboards/nurse/nurse.module.css');
  assert.doesNotMatch(nurse,/\.ref\{[^}]*nowrap/);
  // Patients are always a list (owner rule): handover and bed cards became list rows; the ward cards hold no patients.
- for(const sel of ['censusCard'])assert.match(nurse,new RegExp('\.'+sel.replace('>','>')+'\{[^}]*min-width:0'),sel);
+ for(const sel of ['censusCard'])assert.match(nurse,new RegExp('\\.'+sel+'\\{[^}]*min-width:0'),sel);
 });
 test('L-13: the visually hidden statistics header row is clipped (overflow:clip, not hidden) inside its positioned frame',()=>{
  const stats=read('components/statistics/statistics.module.css');

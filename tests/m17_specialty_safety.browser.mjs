@@ -54,11 +54,11 @@ try{
  await page.evaluate(()=>window.__screen('M17-S03'));
  const episode=page.locator('select').filter({has:page.locator('option[value="'+A+'"]')}).first();
  await episode.selectOption(A);
- const followup=page.locator('li').filter({hasText:'CALENDAR_REVIEW'});
+ const followup=page.locator('li').filter({hasText:'Calendar review'});
  await followup.waitFor();
  assert.equal((await followup.innerText()).split(' · ')[0],'2026-05-29');
  await episode.selectOption(B);
- await page.waitForFunction(()=>!document.body.innerText.includes('CALENDAR_REVIEW'));
+ await page.waitForFunction(()=>!/calendar.review/i.test(document.body.innerText));
  assert.deepEqual(errors,[]);
  if(calendarOnly){
   console.log(JSON.stringify({scope:'synthetic_API_actual_React_Chrome',screens:['M17-S01','M17-S03'],calendarAssertions:4}));

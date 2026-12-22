@@ -39,7 +39,7 @@ function sql(db, query) {
 }
 const CLIN = "clinical_synthetic_test", OPS = "operations_synthetic_test", PRIV = "privacy_synthetic_test";
 const count = (db, q) => Number(sql(db, q) || "0");
-const esc = s => String(s).replace(/'/g, "''").replace(/"/g, '\\"');
+const esc = s => String(s).replace(/\\/g, "\\\\").replace(/'/g, "''").replace(/"/g, '\\"');
 
 // Visible words (ReceptionPages.tsx P.en / P.fr). Only words the steps match on are pinned; everything else is reached by data-* selectors.
 const T = {

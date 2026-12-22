@@ -54,7 +54,7 @@ try{
      await page.getByRole("table").first().waitFor();
      if(scenario==="governance"){
       await page.locator("#gov-tab-policies").click();
-      await page.getByRole("cell",{name:"Private marker"}).waitFor();
+      await page.getByRole("cell",{name:"Private marker",exact:true}).waitFor();
       await page.getByRole("row").last().getByRole("button").click();
       await page.getByRole("dialog").getByRole("button").last().click();
      }else{

@@ -134,6 +134,9 @@ const SELECTORS = {
   visit: { owner: F.visit, css: '[data-real-screen-id="M05-S01"]' },
   visitReady: { owner: F.visit, css: '[data-visit-status="ready"]' },
   visitFinish: { owner: F.visit, role: "button", name: /^(Finish consultation|Terminer la consultation)$/ },
+  // "Before you finish": the tests of the visit and open critical results come first; Continue opens the confirmation.
+  finishGate: { owner: F.visit, css: "[data-finish-gates]" },
+  finishGateContinue: { owner: F.visit, role: "button", name: /^(Continue|Continuer)$/ },
   visitFinishConfirm: { owner: F.visit, role: "button", name: /^(Finish and return to the queue|Terminer et revenir à la file)$/ },
   ownConsultations: { owner: F.own, css: "[data-own-consultations]" },
   ownResume: { owner: F.own, role: "button", name: /^(Resume consultation|Reprendre la consultation): / },
@@ -966,6 +969,12 @@ async function ensureDirective(patientId) {
       const during = await send(point.other.pointId);
       must(during.status === 409 && codeOf(during) === "in_consultation", `sending the patient to another point during the consultation answered ${during.status} ${codeOf(during)}, expected 409 in_consultation`);
       await el(page, "visitFinish").first().click();
+      // No test was ordered in this journey: Continue stays closed until the doctor says that none is needed.
+      const gate = el(page, "finishGate"), noTests = gate.getByRole("checkbox");
+      await noTests.waitFor({ state: "visible", timeout: 30000 });
+      must(await el(gate, "finishGateContinue").isDisabled(), "the consultation could be finished before the question about tests was answered");
+      await noTests.check();
+      await el(gate, "finishGateContinue").click();
       const [finished] = await Promise.all([
         page.waitForResponse(r => isPost(r, `/api/clinical/triage/consultation/queue/${ui.entryA.entryId}`) && actionOf(r).action === "COMPLETE", { timeout: 30000 }),
         el(el(page, "dialog"), "visitFinishConfirm").click()]);

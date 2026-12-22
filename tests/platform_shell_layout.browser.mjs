@@ -31,6 +31,7 @@ async function ready(){
  }
  throw Error("Next.js did not become ready");
 }
+// The body is shown at --page-zoom (globals.css): its own scrollWidth is in its unzoomed pixels, so it is multiplied back before it is compared.
 const scenarios=[];
 const homeScenarios=[];
 const pages=["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09"];
@@ -59,7 +60,7 @@ try{
     assert.equal(renderedText.includes("\uFFFD"),false,"rendered French labels contain no replacement characters");
     assert.equal(/[\u00c2\u00c3]|\u00e2\u20ac/.test(renderedText),false,"rendered labels retain UTF-8 accents and punctuation");
     assert.doesNotMatch(renderedText,/\bG-S\d{2}\b/,"no screen codes on screen");
-    const overflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
+    const overflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth*document.body.currentCSSZoom)-innerWidth);
     assert.ok(overflow<=2,`document overflow ${overflow}px ${id}/${language}/${width}`);
     const filled=await page.locator(".ops001-page svg").evaluateAll(elements=>elements.filter(element=>getComputedStyle(element).fill!=="none").map(element=>`${getComputedStyle(element).fill} ${element.outerHTML.slice(0,200)}`));
     assert.deepEqual(filled,[],`outline iconography ${id}/${language}/${width}`);
@@ -84,7 +85,7 @@ try{
     assert.doesNotMatch(homeText,/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,"home does not expose technical screen/module IDs");
     assert.doesNotMatch(homeText,/\uFFFD|[\u00c2\u00c3]|\u00e2\u20ac/,"home uses intact UTF-8 translations");
     assert.equal(await page.locator("#app-sidebar details").count(),0,"home hides unverified workarea trees");
-    const homeOverflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
+    const homeOverflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth*document.body.currentCSSZoom)-innerWidth);
     assert.ok(homeOverflow<=2,`home overflow ${homeOverflow}px ${home}/${language}/${width}`);
     await page.screenshot({path:path.join(artifactDirectory,`${home.slice(1)}-home-${nextLanguage}-${width}.png`),fullPage:true});
     homeScenarios.push({home,language:nextLanguage,width,overflow:homeOverflow,passed:true});
@@ -97,7 +98,7 @@ try{
  const page=await context.newPage();
  await page.goto(origin+"/workforce/workspace/role-home-and-task-hub",{waitUntil:"domcontentloaded"});
  await page.evaluate(()=>{document.documentElement.style.fontSize="200%";});
- const scaledOverflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
+ const scaledOverflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth*document.body.currentCSSZoom)-innerWidth);
  assert.ok(scaledOverflow<=2,`200% text overflow ${scaledOverflow}px`);
  await context.close();
  const evidence={qualification:"real_next_and_chrome_unauthenticated_layout_only",clinicalAcceptance:false,routeWidthLanguageChecks:scenarios.length,homeWidthLanguageChecks:homeScenarios.length,scenarios,homeScenarios,textScaling:{percent:200,overflow:scaledOverflow},workingTree:"work/codex-platform-ui-2026-11-28",artifactDirectory};

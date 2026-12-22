@@ -31,9 +31,9 @@
 .phWelcome>span{font-size:14px}
 .phWelcome>b{font-size:23px;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phWelcome>small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* A long name or post: two lines each in smaller letters, inside the drawn 114 px. */
+/* A long name or post: smaller letters over as many lines as it needs, never cut; two lines each fit the drawn 114 px. */
 .phWelcome[data-long]{line-height:1.2}
-.phWelcome[data-long]>:is(b,small){white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.phWelcome[data-long]>:is(b,small){white-space:normal;overflow-wrap:break-word;overflow:visible}
 .phWelcome[data-long]>b{font-size:16px}
 .phWelcome[data-long]>:is(span,small){font-size:12px}
 

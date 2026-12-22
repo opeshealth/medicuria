@@ -367,7 +367,7 @@ class StaffAccountPgTest {
     refusal(403, "human_resources_approves", decide(waiting, checker, true));
     ok(decide(next, checker, true));
     // The HR job ends: the right ends with it.
-    owner("UPDATE medicuria_identity.staff_assignments SET ends_at=now()-interval '1 second' WHERE actor_id=? AND profile_code='JOB_HR_OFFICER'", hr);
+    owner("UPDATE medicuria_identity.staff_assignments SET starts_at=now()-interval '1 day',ends_at=now()-interval '1 second' WHERE actor_id=? AND profile_code='JOB_HR_OFFICER'", hr);
     refusal(403, "human_resources_approves", decide(waiting, hr, true));
   }
 

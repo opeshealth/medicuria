@@ -87,7 +87,9 @@ HANDLERS = {
     # Reception's "Today's queue" (1.4.0): front-desk fields only, behind consultation:arrival, through the same queue store.
     "reception-queue": {
         "source": "triage/ReceptionQueueHttpHandler.java",
-        "wired": 'route("triage-reception-queue",u->org.medicuria.triage.ReceptionQueueHttpHandler.handles(u.getRawPath()),',
+        # a Spring MVC controller (its own @RequestMapping): the composition root hands it to the server in the list of controllers
+        "wired": "new org.medicuria.triage.ReceptionQueueHttpHandler(",
+        "listed": ",receptionQueue),Map.of());",
         "paths": ["/triage/reception-queue", "/triage/reception-queue/{entryId}"],
         # status(code) answers the store's database refusals mapped by SafetySql (forbidden, lock_timeout, unavailable, ...)
         "also": [("safety/SafetySql.java", r'->\s*"([a-z_]+)";')],
@@ -497,6 +499,8 @@ class Routes(unittest.TestCase):
         for name, entry in HANDLERS.items():
             with self.subTest(handler=name):
                 self.assertEqual(COMPOSITION.count(entry["wired"]), 1)
+                if "listed" in entry:
+                    self.assertEqual(COMPOSITION.count(entry["listed"]), 1)
 
     def test_every_contract_path_is_a_route_of_its_handler(self):
         for name, entry in HANDLERS.items():
@@ -522,7 +526,7 @@ class Routes(unittest.TestCase):
             "commands": ('if(!"POST".equals(x.getRequestMethod()))return 405;', {"post"}, "invalid_request"),
             "triage-read": ('if(!"GET".equals(x.getRequestMethod()))return 405;', {"get"}, "invalid_request"),
             "facility-queue": ('if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
-            "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
+            "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical||"my-stages".equals(home)){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "consultation-patients": ('if(!"GET".equals(x.getRequestMethod())){refuse(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
             "reception-queue": ('if(read?entry!=null:!"POST".equals(method)||entry==null){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "provisioning": ('if(!x.getRequestMethod().equals("POST")){reply(x,405,"method_not_allowed",rid);return;}', {"post"}, "method_not_allowed"),

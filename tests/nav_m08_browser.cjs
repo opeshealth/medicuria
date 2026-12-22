@@ -319,6 +319,8 @@ async function mobile(browser, lang) {
     await page.locator("#app-sidebar").waitFor({ state: "attached" });
     await page.keyboard.press("Tab");
     if (!(await page.evaluate(() => document.activeElement?.getAttribute("href") === "#app-content"))) throw new Error("first Tab is not the skip link");
+    // The skip link shows over the corner that holds Menu while it has the focus: the next Tab moves on, as a keyboard user does.
+    await page.keyboard.press("Tab");
     const menu = await shellControls.openPhoneMenu(page).then(b => b, () => null);
     if (!menu) throw new Error("no phone menu button");
     if ((await menu.getAttribute("aria-expanded")) === "true") { await menu.click(); }

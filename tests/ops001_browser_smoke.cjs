@@ -61,28 +61,33 @@ let browser=null;
     :page.locator('.ops001-page[data-screen-id="'+id+'"]');
    await locator.waitFor({timeout:20000});
    if(isLiveRegistry){
-    assert.equal(await page.locator("#rg-cleared").isChecked(),false,
+    // The box that clears the duplicate check is offered only once the check has read the register; until then nobody can be registered.
+    assert.equal(await page.locator("#rg-cleared").count(),0,
      "registration cannot presume duplicate review was completed");
-    assert.equal(await page.getByRole("button",{name:"Register provisional patient"}).isDisabled(),true,
-     "provisional registration must wait for explicit duplicate review");
-    assert.match(await page.locator("main[lang] p").last().textContent()||"",/Not clinically certified/);
+    assert.equal(await page.getByRole("button",{name:"Register patient",exact:true}).isDisabled(),true,
+     "registration must wait for explicit duplicate review");
+    assert.doesNotMatch((await page.locator("#app-content").innerText()).replace(/not clinically certified/gi,""),/clinically (certified|approved)/i,"the page claims no clinical certification");
    }else{
     assert.equal(await locator.getAttribute("data-acceptance"),"partial-not-certified");
    }
    const overflow=await page.evaluate(()=>{
     const w=window.innerWidth;
-    return Math.max(document.body.scrollWidth,document.documentElement.scrollWidth)-w;
+    return Math.max(document.body.scrollWidth*document.body.currentCSSZoom,document.documentElement.scrollWidth)-w;
    });
    assert.ok(overflow<=2,"horizontal document overflow "+overflow+"px at "+width+" for "+id);
    assert.equal(failures.length,0,"client runtime error at "+width+" for "+id+": "+failures.join("; "));
    const h1=isLiveRegistry?locator:locator.locator("h1");
    assert.ok((await h1.textContent()||"").trim().length>5,"screen title missing");
    if(id==="G-S05"){
-    assert.equal(await page.locator("#ops001-patient").isDisabled(),true,
-     "patient entry must remain locked until verified session");
+    // Without a session the server refuses the search and the page shows no patient.
+    await page.locator('.ops001-page input[type="search"]').fill("Synthetic");
+    const [answer]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==="/api/registry/proxy/search",{timeout:20000}),
+     page.getByRole("button",{name:"Search",exact:true}).click()]);
+    assert.ok([401,403,404,503].includes(answer.status()),"a search without a session must be refused, got "+answer.status());
+    assert.equal(await page.locator('.ops001-page a[href="'+screenPath("M01-S03")+'"]').count(),0,"no patient is shown without a session");
    }
    if(id==="G-S09"){
-    assert.equal(await page.locator(".ops001-card button").isDisabled(),true,
+    assert.equal(await page.locator(".ops001-page").getByRole("button").count(),0,
      "no unauthorized emergency-grant action");
    }
    if(width===320&&id==="G-S01"){

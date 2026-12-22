@@ -14,7 +14,7 @@ if (process.argv.includes("--installed-desktop") || process.env.E2E_INSTALLED_DE
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
-const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
+const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
@@ -80,10 +80,7 @@ function record(id, module, persona, route, status, detail) {
 
 async function signIn(context, persona) {
   const page = await context.newPage();
-  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  const button = page.locator(`button[data-persona="${persona}"]`);
-  await revealAccount(page, button);
-  await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce"), { timeout: 45000 }), button.click()]);
+  await personaSignIn(page, WEB, persona, Error);
   await page.close();
 }
 

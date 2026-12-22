@@ -176,6 +176,8 @@ jobs:
             tests/saves_are_real.test.mjs \
             tests/screen_server_route_parity.test.mjs \
             tests/send_to_pharmacy.test.mjs \
+            tests/doctor_consultations_calls.test.mjs \
+            tests/shell_top_bar_and_size.test.mjs \
             tests/server_code_fallbacks.test.mjs \
             tests/settings_cash_denominations.test.mjs \
             tests/settings_editor_value_types.test.mjs \

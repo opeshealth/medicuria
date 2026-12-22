@@ -73,10 +73,15 @@ function handlerPaths(service){
  const walk=dir=>{for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else if(name.endsWith("HttpHandler.java")){
   const text=readFileSync(p,"utf8");
   for(const m of text.matchAll(/"(\/api\/v1\/[a-z0-9\/-]+)"/g))out.push(["GET",m[1]],["POST",m[1]]);
+  // A constant built on another one: TO_MORTUARY=PATH+"/sent-to-mortuary".
+  for(const m of text.matchAll(/\bString\s+[A-Z_]+\s*=\s*([A-Z_]+)\s*\+\s*"(\/[a-z0-9\/-]+)"\s*;/g)){
+   const base=text.match(new RegExp("\\bString\\s+"+m[1]+"\\s*=\\s*\"(/api/v1/[a-z0-9/-]+)\"\\s*;"));
+   if(base)out.push(["GET",base[1]+m[2]],["POST",base[1]+m[2]]);
+  }
   for(const m of text.matchAll(/Pattern\.compile\(\s*("\^?\/api\/v1\/.*?")\s*(?:,[^)]*)?\);/g)){
    const joined=m[1].replace(/"\s*\+\s*[A-Za-z_]+\s*\+\s*"/g,"[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}");
    if(!/^"[^"]*"$/.test(joined))continue;
-   for(const path of expand(joined.slice(1,-1).replace(/\\/g,"\\")))out.push(["GET",path],["POST",path]);
+   for(const path of expand(joined.slice(1,-1)))out.push(["GET",path],["POST",path]);
   }
  }}};
  walk(join(ROOT,"services",service,"src/main/java"));

@@ -8,7 +8,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
-const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
+const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
@@ -18,10 +18,7 @@ const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-wire-platform-r
 const token = crypto.randomBytes(4).toString("hex");
 
 async function signIn(page, persona) {
-  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  const button = await revealAccount(page, page.locator(`button[data-persona="${persona}"]`));
-  await button.click();
-  await page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname === "/", { timeout: 30000 });
+  await personaSignIn(page, WEB, persona, Error);
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
 }
 async function followWorkspaceLink(page, scope, route) {
