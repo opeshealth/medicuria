@@ -398,6 +398,8 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      await visit(syntheticHospital({}),{lang,width,pathname:"/queue"},async c=>{
       const link="__t.find('a',"+JSON.stringify(T[lang].resume)+")";
       await c.until("!!"+link,"the next step of the row");
+      // Only up and down: whether the row fits sideways is what is measured.
+      await c.ask("(window.scrollBy(0,"+link+".getBoundingClientRect().top-innerHeight/2),true)");
       const inView=await c.ask("(e=>{const r=e.getBoundingClientRect(),w=e.closest('.list-rows-wrap').getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);"+
        "return r.left>=w.left-0.5&&r.right<=Math.min(w.right,innerWidth)+0.5&&!!hit&&(hit===e||e.contains(hit));})("+link+")");
       assert.equal(inView,true,"the next step is inside the visible list ["+lang+" "+width+"]");

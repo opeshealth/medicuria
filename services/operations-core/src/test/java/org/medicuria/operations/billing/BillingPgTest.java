@@ -203,7 +203,7 @@ final class BillingPgTest {
  @Test void theReceiptBalanceSubtractsCreditNotes(){
   ready();Fx f=new Fx(false).configured();UUID inv=f.issuedInvoice();f.openShift(f.cashierA,0);   // 2200 due
   f.billing.creditNote(f.c(f.issuer),inv,f.m("amountMinor",700,"reason","Test: counted twice"));
-  f.pay(f.cashierA,inv,"CASH",1000,"credit-then-pay");
+  f.pay(f.cashierA,inv,"CASH",1000,"credit-then-pay","receivedMinor",1000);
   assertEquals(500L,admin().queryForObject("SELECT balance_after_minor FROM medicuria_operations.m19_receipts WHERE cell_id=? AND facility_id=? AND invoice_id=?",Long.class,f.cell,f.fac,inv));
  }
 

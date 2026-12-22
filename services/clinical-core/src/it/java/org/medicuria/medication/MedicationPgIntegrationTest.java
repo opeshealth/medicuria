@@ -463,6 +463,9 @@ final class MedicationPgIntegrationTest {
   refused("invalid_reconciliation",()->s.svc(a).prepareReconciliation(a,UUID.randomUUID(),p,enc,List.of(new ReconLine("REPORTED",null,null,null,null,null,null,false,null,"CONTINUE")),s.now()));
   UUID r1=id(s.svc(a).prepareReconciliation(a,UUID.randomUUID(),p,enc,List.of(line("UNRESOLVED",true)),s.now()),"reconciliationId");
   refused("reconciliation_open",()->s.svc(a).prepareReconciliation(a,UUID.randomUUID(),p,enc,List.of(line("CONTINUE",false)),s.now()));
+  // V1219: a second person confirms only where the hospital switched the rule on.
+  var admin=s.fx.who(Set.of(org.medicuria.workflowrules.WorkflowRules.CHANGE));
+  s.fx.inTx(admin,c->org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),"medication.reconciliation_second_person",0L,true,"HOSPITAL_POLICY",s.now()));
   refused("maker_checker_violation",()->s.svc(a).decideReconciliation(a,UUID.randomUUID(),r1,"CONFIRM",null,s.now()));
   refused("unresolved_lines",()->s.svc(b).decideReconciliation(b,UUID.randomUUID(),r1,"CONFIRM",null,s.now()));
   assertEquals("REJECTED",s.svc(b).decideReconciliation(b,UUID.randomUUID(),r1,"REJECT","SYNTH_REASON",s.now()).get("status"));

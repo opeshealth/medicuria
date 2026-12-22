@@ -2958,7 +2958,6 @@
   "/api/v1/operations/M19/billing/folios/{id}/deposits": {
    "post": {
     "operationId": "BillingApi_post_folios_id_deposits",
-    "description": "businessKey (optional) names one intention of the cashier: sent again after a lost answer, the deposit already recorded is returned and no second one is made.",
     "tags": [
      "BillingApi"
     ],
@@ -3035,7 +3034,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Advance deposit on an open folio: Dr the tender's ledger account, Cr the PATIENT_DEPOSITS system account (422 posting_account_not_configured until the hospital sets it). Cash goes into the cashier's own open drawer. A provider-confirmed tender is refused (409 deposit_tender_needs_gateway). A mobile money, card or bank transaction number belongs to one receipt of its tender: a number already on another payment or deposit answers 409 external_ref_reused."
+    "description": "Advance deposit on an open folio: Dr the tender's ledger account, Cr the PATIENT_DEPOSITS system account (422 posting_account_not_configured until the hospital sets it). Cash goes into the cashier's own open drawer. A provider-confirmed tender is refused (409 deposit_tender_needs_gateway). A mobile money, card or bank transaction number belongs to one receipt of its tender: a number already on another payment or deposit answers 409 external_ref_reused. businessKey (optional) names one intention of the cashier: sent again after a lost answer, the deposit already recorded is returned and no second one is made."
    }
   },
   "/api/v1/operations/M19/billing/folios/{id}/interim-bill": {

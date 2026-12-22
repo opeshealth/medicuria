@@ -63,7 +63,7 @@ final class MedicationContentBindingPgIntegrationTest {
  private UUID draft(UUID p){return draft(p,"7","R1","routine");}
  private Map<String,Object> authorize(UUID order,UUID p,String override)throws SQLException{return orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),override,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);}
  /** What a prescriber who read the patient's allergies sends: nothing when none is recorded. */
- private String allergiesRead(UUID p){var m=orders(prescriber).allergyCheck(prescriber,p);return ((List<?>)m.get("allergies")).isEmpty()?null:(String)m.get("allergyListDigest");}
+ private String allergiesRead(UUID p){var m=orders(prescriber).allergyCheck(prescriber,p);return (String)m.get("allergyListDigest");}
  private record Dose(UUID order,int version,UUID patient,UUID dose){}
  @SuppressWarnings("unchecked") private Dose dose()throws Exception{
   UUID p=assessed(),o=draft(p);int v=((Long)authorize(o,p,null).get("version")).intValue();
@@ -80,17 +80,17 @@ final class MedicationContentBindingPgIntegrationTest {
   ready();setup();UUID p=assessed(),o=draft(p);
   assertEquals("PASS",orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),o,1,fx.now).get("outcome"));
   UUID command=UUID.randomUUID();long basis=rev(p);
-  var z=orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,fx.now);
+  var z=orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);
   var pins=(List<Map<String,Object>>)orders(prescriber).detail(new TrustedAccessContext(fx.tenant,fx.fac,prescriber.actorId(),PRESCRIBER,Set.of(p)),o).get("contentPins");
   assertEquals(4,pins.size(),"the assessment and the authorization each pin the package and the formulary entry");
   var used=pins.stream().filter(x->z.get("assessmentId").equals(x.get("assessmentId"))&&"RULE_PACKAGE".equals(x.get("subjectType"))).findFirst().orElseThrow();
   assertEquals(peers.packageActivation.toString(),used.get("activationId"));assertEquals(MedicationContentPeers.hash(peers.definition),used.get("definitionHash"));
   // a lost response: M30 is down when the caller retries, and the first answer still comes back
   peers.down=true;
-  assertEquals(true,orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,fx.now).get("replay"));
+  assertEquals(true,orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now).get("replay"));
   peers.down=false;
   var release=new MedicationRelease(fx.scoped(pharmacy),m08);UUID dispense=UUID.randomUUID();int v=((Long)z.get("version")).intValue();
-  orders(pharmacy).reviewInteractions(pharmacy,UUID.randomUUID(),o,v,"SCREENING_NOT_CONFIGURED",null,fx.now);   // pharmacy interaction review before release (no approved interaction list here)
+  orders(pharmacy).reviewInteractions(pharmacy,UUID.randomUUID(),o,v,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);   // pharmacy interaction review before release (no approved interaction list here)
   var t=release.issue(pharmacy,UUID.randomUUID(),o,dispense,v,p,"a".repeat(64),new Quantity(new BigDecimal("10"),UNITS,"U1"),fx.now);
   release.consume(pharmacy,UUID.randomUUID(),UUID.fromString((String)t.get("ticketId")),dispense,v,"a".repeat(64),fx.now);
   assertEquals(1L,count("SELECT count(*) FROM medication_release_decisions d JOIN medication_release_tickets k ON k.ticket_id=d.ticket_id WHERE k.order_id=? AND d.decision='AUTHORIZED_FOR_HANDOVER'",o));
@@ -118,7 +118,7 @@ final class MedicationContentBindingPgIntegrationTest {
   UUID p=assessed(),o=draft(p);long seen=(Long)orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),o,1,fx.now).get("safetyRevision");
   var nurse=fx.who(M07_CAPS);
   new AllergyJdbc(fx.scoped(nurse),m07).record(nurse,UUID.randomUUID(),p,allergy("S1",null),fx.now);
-  refused("stale_revision",()->orders(prescriber).authorize(prescriber,UUID.randomUUID(),o,1,seen,null,"SCREENING_NOT_CONFIGURED",null,fx.now));
+  refused("stale_revision",()->orders(prescriber).authorize(prescriber,UUID.randomUUID(),o,1,seen,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now));
   refused("rule_rejected",()->call(()->authorize(o,p,null)));   // looked at again, the newly recorded substance is a hard stop of the reviewed package
   UUID q=assessed(),free=draft(q);
   new AllergyJdbc(fx.scoped(nurse),m07).record(nurse,UUID.randomUUID(),q,allergy(null,"free text substance"),fx.now);
@@ -236,7 +236,7 @@ final class MedicationContentBindingPgIntegrationTest {
   m09(a).check(a,UUID.randomUUID(),check(g,peers.scan(g.patient(),MedicationContentPeers.GTIN,fx.now.minusSeconds(5))),fx.now);
   // M08 authorization
   UUID p=assessed(),o=draft(p);var m08svc=orders(prescriber);m08svc.ticks=()->nanos.getAndAdd(Duration.ofSeconds(6).toNanos());
-  long basis=rev(p);refused("evidence_expired",()->m08svc.authorize(prescriber,UUID.randomUUID(),o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,fx.now));
+  long basis=rev(p);refused("evidence_expired",()->m08svc.authorize(prescriber,UUID.randomUUID(),o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now));
   assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));
  }
 

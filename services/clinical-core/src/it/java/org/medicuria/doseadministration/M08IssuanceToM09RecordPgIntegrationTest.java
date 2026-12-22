@@ -62,12 +62,14 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   int v=fx.inTx(maker,c->MedicationConfig.propose(c,maker,MedicationConfig.RULE_PACKAGE,SafetyJson.parseObject("{\"requiredInputIds\":[\""+INPUT+"\"],\"rules\":[{\"synthetic\":true}],\"overrideReasonCodes\":[\"SYNTH_OVERRIDE\"]}"),"SYNTHETIC-EVIDENCE-0001",AUTH,fx.now));
   fx.inTx(checker,c->{MedicationConfig.approve(c,checker,MedicationConfig.RULE_PACKAGE,v,fx.now);return null;});
  }
+ /** The prescriber's tick on the allergies as read; a patient nobody asked needs it too (V1217). */
+ private String allergiesRead(UUID p){return (String)orders(prescriber).allergyCheck(prescriber,p).get("allergyListDigest");}
  private record Authorized(UUID order,int version,UUID patient){}
  private Authorized authorized()throws Exception{
   UUID p=fx.patient();m.assess(p);
   var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
   UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
-  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,"SCREENING_NOT_CONFIGURED",null,fx.now);
+  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);
   return new Authorized(order,((Long)z.get("version")).intValue(),p);
  }
  @SuppressWarnings("unchecked") private UUID issue(Authorized o,int plusHours){
@@ -132,7 +134,7 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
   UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
   var chk=fx.who(Set.of("medication:facility","medication:order:check","medication:read"));orders(chk).independentCheck(chk,UUID.randomUUID(),order,1,fx.now);
-  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,"SCREENING_NOT_CONFIGURED",null,fx.now);
+  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);
   var o=new Authorized(order,((Long)z.get("version")).intValue(),p);UUID dose=issue(o,0);var a=m.nurse();
   List<DoseOrder> due=fx.inTx(a,c->adapter.dueDoses(c,a,p));
   assertEquals(1,due.size());var d=due.get(0);

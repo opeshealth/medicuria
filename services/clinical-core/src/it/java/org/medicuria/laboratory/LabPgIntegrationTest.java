@@ -788,7 +788,7 @@ final class LabPgIntegrationTest {
       identifiers_verified,collect_label_readback,received_by,received_at,receive_label_readback,condition_acceptable)
     SELECT tenant_id,facility_id,gen_random_uuid(),order_id,patient_id,label,'SYN-SPECIMEN','RECEIVED',
       accepted_by,accepted_at,'SYN-CONTAINER',accepted_by,accepted_at,ARRAY['NAME','BIRTH_DATE'],label,
-      accepted_by,accepted_at,label,true FROM specimens
+      gen_random_uuid(),accepted_at,label,true FROM specimens
     """, allowed.specimen(), fx.tenant, fx.fac, otherPatient, clinician, tech);
   }
   var facilityReader = fx.ctx(tech, "lab:read");

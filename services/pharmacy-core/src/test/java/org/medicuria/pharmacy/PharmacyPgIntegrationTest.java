@@ -231,7 +231,7 @@ class PharmacyPgIntegrationTest {
   assertEquals("substitute_check_not_acknowledged",refused(()->dispense.requestRelease(pharm,k(),d)));
   assertEquals("substitute_override_required",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,digest,null,null))));
   m08.allergy="HAS_ALLERGIES";
-  assertEquals("substitute_check_changed",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,digest,"SYN_REASON",null))),"an allergy recorded since is read first");
+  assertEquals("substitute_check_changed",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,digest,"SYN_REASON","synthetic reason"))),"an allergy recorded since is read first");
   String again=(String)dispense.substituteCheck(pharm,s).get("digest");
   dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,again,"SYN_REASON","synthetic reason"));
   assertEquals("SYN_REASON",scalar("SELECT details->>'substituteOverrideReasonCode' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='RELEASE_TICKET_ISSUED'",d));

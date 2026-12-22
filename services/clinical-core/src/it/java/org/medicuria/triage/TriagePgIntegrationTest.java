@@ -156,7 +156,13 @@ final class TriagePgIntegrationTest {
 
  /** R1220: "Escalate now" by a nurse who holds triage:assess and not triage:prioritize leaves one alert event, also after a retry, with identifiers only. */
  @Test void anEscalationWritesOneAlertEventInItsOwnTransaction()throws Exception{
-  ready();UUID id=UUID.randomUUID();int r=arrive(id).revision();
+  ready();UUID cell=UUID.randomUUID();
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);
+   exec(c,"INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES(?,?,'ACTIVE')",tenant,cell);
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,facility,"TE-"+facility);
+  }
+  UUID id=UUID.randomUUID();int r=arrive(id).revision();
   var alerting=new TriageAuthenticatedCommandGateway(coordinator).alertingEscalations(TriageEscalationRelay::raise);
   var nurse=who(tenant,facility,actor,patient,Set.of("triage:read","triage:assess"));var command=cmd(r);
   var in=TriageAuthenticatedCommandGateway.Input.simple("ESCALATION_RAISED");
