@@ -25,6 +25,7 @@ export const roleWords=(role:RoleKey,lang:Lang)=>{const p=SPEC.people.find(x=>x.
 /** The IT administrator prepares staff accounts and Human Resources approve them (owner, 22 December 2026), so these two pages open for that job too.
  * The server still decides what each person may do there. */
 const STAFF_PAGES=["accounts","onboarding"];
+export const preparesAccounts=(role:RoleKey)=>role==="admin"||role==="it";
 export const canOpen=(role:RoleKey,page:string)=>menuFor(role).includes(page)||(role==="it"&&STAFF_PAGES.includes(page));
 export const allowed=(by:string[]|undefined,role:RoleKey)=>!by||by.length===0||by.includes(role);
 

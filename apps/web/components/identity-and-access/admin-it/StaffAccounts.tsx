@@ -12,7 +12,7 @@ import {usePreview} from "../../drawn-support/DualPreview";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
-import {csvText,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
+import {preparesAccounts,csvText,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,requestsWaiting,
  type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
@@ -72,7 +72,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const known=new Set(all.map(a=>a.account_id)),before=(earlier.rows.accounts??[]).filter(r=>!known.has(r.key)),title=t("Staff accounts","Comptes du personnel");
  return <>
   <Head icon="users" title={title} sub={t("Who can sign in, with which job and until when.","Qui se connecte, avec quel poste et jusqu’à quand.")} id="admin-it-h"
-   acts={role==="admin"&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
+   acts={preparesAccounts(role)&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   <div className="cx-card">
    {st.phase!=="ready"?<PhaseMessage bare phase={st.phase} lang={lang} onRetry={()=>void st.retry()}/>:<>
@@ -138,7 +138,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
   <Head icon="user-check" title={personOf(a)} sub={a.staff_id} id="admin-it-h" acts={<><StatePill s={state}/>
    {open&&a.one_time_password!=="used"&&["ready_for_first_sign_in","not_started"].includes(a.state)&&<Btn primary label={a.one_time_password==="none"?t("Give the one-time password","Donner le mot de passe à usage unique"):t("Make a new one-time password","Créer un nouveau mot de passe")} icon="key" haspopup disabled={busy} onClick={()=>void give()}/>}
    {open&&<Btn label={t("Add a job","Ajouter un poste")} icon="plus" haspopup onClick={()=>setDlg({kind:"add"})}/>}
-   {a.state==="refused"&&role==="admin"&&<Btn primary label={t("Correct and prepare again","Corriger et préparer de nouveau")} icon="pencil" onClick={()=>router.push(pageHref("onboarding",a.staff_id))}/>}</>}/>
+   {a.state==="refused"&&preparesAccounts(role)&&<Btn primary label={t("Correct and prepare again","Corriger et préparer de nouveau")} icon="pencil" onClick={()=>router.push(pageHref("onboarding",a.staff_id))}/>}</>}/>
   {failed&&<PhaseMessage phase={failed} lang={lang} onRetry={()=>void load()}/>}
   {a.state==="refused"&&<Warn title={t("Refused","Refusé")+(a.decided_by_name?" · "+a.decided_by_name:"")}>{a.decision_note}</Warn>}
   {requests.length>0&&<Card title={t("Waiting for approval","En attente d’approbation")}>
