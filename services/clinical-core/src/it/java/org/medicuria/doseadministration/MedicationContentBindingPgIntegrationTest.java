@@ -90,7 +90,7 @@ final class MedicationContentBindingPgIntegrationTest {
   assertEquals(true,orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now).get("replay"));
   peers.down=false;
   var release=new MedicationRelease(fx.scoped(pharmacy),m08);UUID dispense=UUID.randomUUID();int v=((Long)z.get("version")).intValue();
-  orders(pharmacy).reviewInteractions(pharmacy,UUID.randomUUID(),o,v,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);   // pharmacy interaction review before release (no approved interaction list here)
+  orders(pharmacy).reviewInteractions(pharmacy,UUID.randomUUID(),o,v,"SCREENING_NOT_CONFIGURED",null,fx.now);   // pharmacy interaction review before release (no approved interaction list here)
   var t=release.issue(pharmacy,UUID.randomUUID(),o,dispense,v,p,"a".repeat(64),new Quantity(new BigDecimal("10"),UNITS,"U1"),fx.now);
   release.consume(pharmacy,UUID.randomUUID(),UUID.fromString((String)t.get("ticketId")),dispense,v,"a".repeat(64),fx.now);
   assertEquals(1L,count("SELECT count(*) FROM medication_release_decisions d JOIN medication_release_tickets k ON k.ticket_id=d.ticket_id WHERE k.order_id=? AND d.decision='AUTHORIZED_FOR_HANDOVER'",o));
