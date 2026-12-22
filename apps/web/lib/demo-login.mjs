@@ -288,4 +288,13 @@ export function demoLoginEnabled(env){
   env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===syntheticIssuer(env)&&
   !env?.MEDICURIA_OIDC_ISSUER;
 }
+/**
+ * Who may use the one-click job sign-in while it is on (MEDICURIA_DEMO_LOGIN_FOR): "everyone" (also when nothing is set) or only the "reviewers"
+ * who signed in with their own password. Any other value counts as "reviewers", so a typing mistake closes the door instead of opening it.
+ * The issuer reads the same variable (deploy/synthetic/oidc-issuer/Issuer.java).
+ */
+export function demoReviewersOnly(env){
+ const who=env?.MEDICURIA_DEMO_LOGIN_FOR;
+ return who!==undefined&&who!=="everyone";
+}
 export function demoRole(id){return DEMO_SIGN_IN_ROLES.find(r=>r.id===id)??null;}

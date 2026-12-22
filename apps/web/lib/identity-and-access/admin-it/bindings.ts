@@ -20,6 +20,7 @@ import {stateWord as word} from "../../../components/reliability/state-words";
 import {SPEC} from "./spec.ts";
 import type {FieldDef} from "./spec-types.ts";
 import type {Bi} from "./spec-types.ts";
+import {permissionCount} from "./model.ts";
 import type {Lang,LogLine,Row} from "./model.ts";
 
 export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
@@ -44,6 +45,8 @@ export type Binding={
  read:()=>Promise<ReadResult>;
  map:(raw:Record<string,unknown>,ctx:Ctx)=>Row;
  patientRefs?:(raw:Record<string,unknown>)=>unknown[];
+ /** Said when the list was read and holds nothing, where a plain "nothing here" would mislead. */
+ none?:Bi;
  /** Why the steps and forms that are not connected are not. */
  why:Bi;
  acts?:Record<string,Wire>;
@@ -179,6 +182,9 @@ const PRIVILEGES:Binding={
 const sessionOwner=new Map<string,string>();
 const SESSIONS:Binding={
  read:()=>screensList("sessions"),
+ // This register is written by the identity sign-in only; the staff ID sign-in keeps its own history per person (staff-signin) and adds no row here.
+ none:["No session is recorded in this list. Sign-ins with a staff ID and password or PIN, and one-click job sign-ins, are not recorded here, so people may be signed in now.",
+  "Aucune session n’est enregistrée dans cette liste. Les connexions par matricule et mot de passe ou code PIN, et les connexions en un clic par poste, n’y sont pas enregistrées : des personnes peuvent donc être connectées en ce moment."],
  map:(r,ctx)=>(sessionOwner.set(s(r.session_ref),s(r.actor_id)),row(s(r.session_ref),r.revoked_at?"CLOSED":r.active?"ACTIVE":"CLOSED",{who:ctx.who(r.actor_id),device:"",how:word(ctx.lang,r.authenticator),last:when(r.last_activity_at,ctx.lang)},
   {title:ctx.who(r.actor_id),at:s(r.last_activity_at),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Session retirée":"Session ended",note:s(r.revoke_reason)||undefined}]:[]})),
  why:["The service ends a session. Device lost blocks the device the person last signed in from (sign-in service) and ends their sessions; Unblock lifts it. Nobody blocks their own device.",
@@ -249,7 +255,7 @@ const REQUESTS:Binding={
 const REVIEWS:Binding={
  read:()=>grantList("grants"),
  map:(r,ctx)=>row(s(r.actor_id),r.active?"OPEN":"CLOSED",{who:ctx.who(r.actor_id),grant:arr(r.permissions).map(x=>word(ctx.lang,x)).join(", "),used:"",due:dateOnly(r.shift_until,ctx.lang)},
-  {title:ctx.who(r.actor_id),at:s(r.shift_until),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Accès retiré":"Access removed",note:s(r.revocation_reason)||undefined}]:[]}),
+  {short:{grant:permissionCount(arr(r.permissions).length)},title:ctx.who(r.actor_id),at:s(r.shift_until),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Accès retiré":"Access removed",note:s(r.revocation_reason)||undefined}]:[]}),
  why:["The list shows the access held today; the service does not record when it was last used or a periodic review, so Start a review and Keep the access have no step yet. Removing an access works at once.",
   "La liste montre l’accès détenu aujourd’hui ; le service n’enregistre ni le dernier usage ni une revue périodique : Lancer une revue et Maintenir l’accès n’ont pas encore d’étape. Retirer un accès agit tout de suite."],
  acts:{revoke:{

@@ -50,7 +50,35 @@ public final class Issuer {
    */
   private record ExchangeClient(String id, String secret, String subjectAudience, List<String> targetAudiences) {}
   /** role: the demo sign-in card the visitor chose (presentation only: it picks the menu, never a permission), or null. */
-  private record Grant(Persona p, String challenge, String redirect, String client, String role) {}
+  private record Grant(Persona p, String challenge, String redirect, String client, String role, String how) {}
+  /**
+   * How a sign-in was made, written into the session token as medicuria_sign_in: "password" after the staff sign-in pages, "reviewer" for a job account
+   * the web server opened for a reviewer. A job account opened by anybody (the default) carries no such claim, so it never counts as either.
+   */
+  private static final String BY_PASSWORD = "password", BY_REVIEWER = "reviewer";
+  /**
+   * Who may open a job account without a password (MEDICURIA_DEMO_LOGIN_FOR, the same variable as the web server's): everyone when it is absent or says
+   * so; any other value means reviewers only. Then this address opens one only with the web server's signed request, and account buttons are off.
+   */
+  private static boolean reviewersOnly = reviewersOnly(System.getenv("MEDICURIA_DEMO_LOGIN_FOR"));
+  private static boolean reviewersOnly(String who) { return who != null && !who.equals("everyone"); }
+  /**
+   * The web server's signed request (apps/web/lib/app-shell/reviewer-proof.mjs, demoTicket): "end in epoch seconds.signature", made with the web
+   * client's secret over every value that decides who signs in and where the code goes. Bound to one attempt by its state and PKCE challenge.
+   */
+  private static boolean demoTicketOk(Map<String, String> q, String secret, long now) {
+    String ticket = q.get("demo_ticket");
+    if (ticket == null || secret == null || secret.length() < 32 || !ticket.matches("[0-9]{1,12}\\.[A-Za-z0-9_-]{43}")) return false;
+    String end = ticket.substring(0, ticket.indexOf('.'));
+    if (Long.parseLong(end) <= now) return false;
+    try {
+      var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+      mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+      String text = String.join("\n", "medicuria-demo-ticket-v1", end, q.getOrDefault("login_hint", ""), q.getOrDefault("demo_role", ""), q.getOrDefault("client_id", ""),
+          q.getOrDefault("redirect_uri", ""), q.getOrDefault("state", ""), q.getOrDefault("code_challenge", ""));
+      return same(B64.encodeToString(mac.doFinal(text.getBytes(StandardCharsets.UTF_8))), ticket.substring(ticket.indexOf('.') + 1));
+    } catch (java.security.GeneralSecurityException e) { return false; }
+  }
   /** A public native client: no secret, one exact redirect, and only the listed service audiences. */
   private record MobileClient(String id, String redirect, List<String> audiences) {}
   private static final Map<String, Grant> CODES = new ConcurrentHashMap<>();
@@ -182,15 +210,17 @@ public final class Issuer {
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint.
    * medicuria_persona (and medicuria_role, the chosen demo card) let the web pick the role menu; they grant nothing. Only this token carries them:
    * service tokens keep each service's exact claim contract. A renewed token keeps the sign-in's own sid and auth_time and never runs past end. */
-  private static String session(Persona p, String client, String role, String sid, long signedIn, long end) throws Exception {
+  private static String session(Persona p, String client, String role, String sid, long signedIn, long end, String how) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label)
-        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid)
+        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + (how == null ? "" : ",\"medicuria_sign_in\":" + q(how)) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid)
         + (end == Long.MAX_VALUE ? "" : ",\"session_end\":" + end) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, Math.min(p.until, end)) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
   }
+  private static String session(Persona p, String client, String role, String sid, long signedIn, long end) throws Exception { return session(p, client, role, sid, signedIn, end, null); }
   /** The first token of a new sign-in. */
-  private static String session(Persona p, String client, String role) throws Exception {
-    return session(p, client, role, jti(), Instant.now().getEpochSecond(), Long.MAX_VALUE);
+  private static String session(Persona p, String client, String role) throws Exception { return firstSession(p, client, role, null); }
+  private static String firstSession(Persona p, String client, String role, String how) throws Exception {
+    return session(p, client, role, jti(), Instant.now().getEpochSecond(), Long.MAX_VALUE, how);
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
   private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null, 1, Long.MAX_VALUE); }
@@ -264,12 +294,13 @@ public final class Issuer {
       // login_hint names one persona of this stack, chosen on the web demo panel. It selects who signs in, never what they may do: claims still come from the persona file.
       String hint = q.get("login_hint");
       if (hint != null && !demoPersonas) { send(x, 400, "text/plain", "persona sign-in is switched off; sign in with your staff ID"); return; }
+      if (hint != null && reviewersOnly && !demoTicketOk(q, clientSecret, Instant.now().getEpochSecond())) { send(x, 403, "text/plain", "persona sign-in is for reviewers only; sign in with your staff ID"); return; }
       if (hint != null) {
         Persona hinted = personas.get(hint);
         if (hinted == null || q.get("state") == null) { send(x, 400, "text/plain", "invalid synthetic login_hint"); return; }
         // demo_role: the card chosen on the web demo panel, a plain slug; anything else is ignored.
         String role = q.get("demo_role");
-        issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"), role != null && role.matches("[a-z][a-z-]{0,47}") ? role : null);
+        issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"), role != null && role.matches("[a-z][a-z-]{0,47}") ? role : null, reviewersOnly ? BY_REVIEWER : null);
         return;
       }
       String handoff = startStaffSignin(q);
@@ -279,15 +310,17 @@ public final class Issuer {
         x.close();
         return;
       }
+      if (reviewersOnly) { send(x, 503, "text/plain", "staff sign-in is not set up and persona sign-in is for reviewers only"); return; }
       send(x, 200, "text/html; charset=utf-8", accountPicker(q));
       return;
     }
     if (!demoPersonas) { send(x, 400, "text/plain", "persona sign-in is switched off; sign in with your staff ID"); return; }
+    if (reviewersOnly) { send(x, 403, "text/plain", "persona sign-in is for reviewers only; sign in with your staff ID"); return; }
     if (!m.equals("POST")) { send(x, 405, "text/plain", "method"); return; }
     var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
     Persona p = personas.get(f.get("persona"));
     if (p == null || !knownRedirect(f.get("client_id"), f.get("redirect_uri"))) { send(x, 400, "text/plain", "invalid"); return; }
-    issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"), null);
+    issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"), null, null);
   }
 
   /** Remembers the validated authorization request under an opaque key and returns where to send the person, or null when staff sign-in is off. */
@@ -332,7 +365,7 @@ public final class Issuer {
     if (!x.getRequestMethod().equals("GET") || staffSigninUrl == null) { send(x, 404, "text/plain", "not found"); return; }
     var q = form(x.getRequestURI().getRawQuery());
     Finish f = finishStaffSignin(q.get("code"), q.get("state"), Issuer::redeemOverBackChannel);
-    if (f.persona() != null) { issueCode(x, f.persona(), f.pending().challenge(), f.pending().redirect(), f.pending().state(), f.pending().client(), null); return; }
+    if (f.persona() != null) { issueCode(x, f.persona(), f.pending().challenge(), f.pending().redirect(), f.pending().state(), f.pending().client(), null, BY_PASSWORD); return; }
     String body = switch (f.refusal()) {
       case "no_access" -> "Your staff account has no access to Medicuria yet. Ask the IT administrator. / Votre compte d’agent n’a pas encore accès à Medicuria. Demandez à l’administrateur informatique.";
       default -> "This sign-in has expired. Go back to Medicuria and sign in again. / Cette connexion a expiré. Revenez à Medicuria et connectez-vous à nouveau.";
@@ -341,11 +374,11 @@ public final class Issuer {
   }
 
   /** The single-use, PKCE-bound authorization code, returned to the registered redirect URI. */
-  private static void issueCode(HttpExchange x, Persona p, String challenge, String redirect, String state, String client, String role) throws IOException {
+  private static void issueCode(HttpExchange x, Persona p, String challenge, String redirect, String state, String client, String role, String how) throws IOException {
     byte[] raw = new byte[32];
     new java.security.SecureRandom().nextBytes(raw);
     String code = B64.encodeToString(raw);
-    CODES.put(code, new Grant(p, challenge, redirect, client, role));
+    CODES.put(code, new Grant(p, challenge, redirect, client, role, how));
     x.getResponseHeaders().set("Location", redirect + "?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8));
     x.sendResponseHeaders(303, -1);
     x.close();
@@ -408,9 +441,11 @@ public final class Issuer {
     String body = sessionClaims(token, client);
     if (body == null) return "invalid_grant";
     // A token from before this change has no sid: its own id names the session.
-    String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid"), role = claim(body, "medicuria_role");
+    String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid"), role = claim(body, "medicuria_role"), how = claim(body, "medicuria_sign_in");
     long signedIn = number(body, "auth_time"), hours = DEFAULT_SESSION_HOURS;
     if (sub == null || sid == null || signedIn == 0) return "invalid_grant";
+    // Reviewers only: a job account somebody opened without a password before the change is not carried on; it ends with its short token.
+    if (reviewersOnly && !BY_PASSWORD.equals(how) && !BY_REVIEWER.equals(how)) return "access_denied";
     if (staffSigninUrl != null) {
       String answer = sessionCheck.apply("user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8) + "&signed_in_at=" + signedIn);
       if (answer == null) return "temporarily_unavailable";
@@ -424,7 +459,7 @@ public final class Issuer {
     if (end <= Instant.now().getEpochSecond()) return "access_denied";
     // Two job accounts may stand for one person: the one that signed in stays.
     Persona named = personas.get(claim(body, "medicuria_persona")), p = named != null && named.sub.equals(sub) ? named : person(sub);
-    return p == null ? "invalid_grant" : session(p, client, role, sid, signedIn, end);
+    return p == null ? "invalid_grant" : session(p, client, role, sid, signedIn, end, how);
   }
   /** Only the web server, with its secret, may renew; a phone app or a service may not. */
   private static void renewal(HttpExchange x, Map<String, String> f) throws Exception {
@@ -496,7 +531,7 @@ public final class Issuer {
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
       if (g == null || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
           || f.get("code_verifier") == null || !challenge(f.get("code_verifier")).equals(g.challenge)) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(session(g.p, g.client, g.role)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      json(x, 200, "{\"access_token\":" + q(firstSession(g.p, g.client, g.role, g.how)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 

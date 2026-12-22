@@ -10,6 +10,9 @@ import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormErro
 import {StaffField} from "./StaffField";
 import {showTime} from "../../lib/facility-profile";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
+import {pageOf} from "../../lib/list-output";
+import {LIST_PAGE,permissionCount} from "../../lib/identity-and-access/admin-it/model";
+import {Pages} from "./admin-it/ui";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
 export type Screen="M33-S03"|"M33-S05";
@@ -18,7 +21,7 @@ const T={
   lead03:"Ask for the permissions a member of staff needs for a shift. Another administrator approves before anything is granted.",
   lead05:"See who holds access now, withdraw it at once when needed, and read the history of every change.",
   requests:"Permission requests",newRequest:"New permission request",actor:"Staff member",
-  perms:"Permissions (separated by commas)",profile:"Hospital role profile",noProfile:"No profile (enter permissions)",
+  perms:"Permissions (separated by commas)",permsHeld:"Permissions",profile:"Hospital role profile",noProfile:"No profile (enter permissions)",
   manage:"Role profiles of this hospital",install:"Add the standard profiles",editProfile:"Edit",newProfile:"New profile",saveProfile:"Save profile",code:"Short name (capital letters, digits, _)",
   nameEn:"English name",nameFr:"French name",category:"Category",services:"Work areas (separated by commas)",inUse:"In use",off:"Switched off",
   manageNote:"Only an administrator with approval authority can change a profile. A change applies to new requests; access already granted stays as approved.",
@@ -35,7 +38,7 @@ const T={
   lead03:"Demandez les permissions dont un membre du personnel a besoin pour un quart. Un autre administrateur approuve avant tout octroi.",
   lead05:"Voyez qui détient un accès, retirez-le immédiatement si nécessaire et consultez l'historique de chaque changement.",
   requests:"Demandes de permissions",newRequest:"Nouvelle demande de permissions",actor:"Membre du personnel",
-  perms:"Permissions (séparées par des virgules)",profile:"Profil de rôle hospitalier",noProfile:"Aucun profil (saisir les permissions)",
+  perms:"Permissions (séparées par des virgules)",permsHeld:"Permissions",profile:"Profil de rôle hospitalier",noProfile:"Aucun profil (saisir les permissions)",
   manage:"Profils de rôle de cet hôpital",install:"Ajouter les profils standard",editProfile:"Modifier",newProfile:"Nouveau profil",saveProfile:"Enregistrer le profil",code:"Nom court (majuscules, chiffres, _)",
   nameEn:"Nom anglais",nameFr:"Nom français",category:"Catégorie",services:"Secteurs de travail (séparés par des virgules)",inUse:"Utilisé",off:"Désactivé",
   manageNote:"Seul un administrateur habilité à approuver peut modifier un profil. Une modification s'applique aux nouvelles demandes ; les accès déjà accordés restent tels qu'approuvés.",
@@ -136,6 +139,9 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  };
  const requestList=useWorklist(requests,r=>r.status,r=>who(r.actor_id)+" "+who(r.requested_by),lang,"req-status");
  const grantList=useWorklist(grants,g=>g.active?"ACTIVE":"REVOKED",g=>who(g.actor_id),lang,"grant-status");
+ // The page once drew every grant with every permission name, and 200 lines of history, at once. Each list is now read a page at a time.
+ const [grantPage,setGrantPage]=useState(0);const [auditPage,setAuditPage]=useState(0);
+ const grantsAt=pageOf(grantList.shown,grantPage,LIST_PAGE),auditAt=pageOf(audit,auditPage,LIST_PAGE);
  const empty=(filtered:boolean)=>({kind:"empty" as const,message:filtered?t.noMatch:t.none});
  return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={screen==="M33-S03"?t.lead03:t.lead05}>
   {dialog}
@@ -210,13 +216,14 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
    <Panel title={t.grants}>
     {grantList.controls}
     <TabPanel idPrefix="grant-status" tabKey={grantList.active} active>
-     <WorklistTable caption={t.grants} rows={grantList.shown} rowKey={g=>g.actor_id} state={grantList.shown.length===0?empty(grantList.filtered):undefined} columns={[
+     <WorklistTable caption={t.grants} rows={grantsAt.rows} rowKey={g=>g.actor_id} state={grantList.shown.length===0?empty(grantList.filtered):undefined} columns={[
       {key:"actor",label:t.actor,render:g=>who(g.actor_id)},
-      {key:"perms",label:t.perms,render:g=>g.permissions.join(", ")},
+      {key:"perms",label:t.permsHeld,render:g=><details><summary>{permissionCount(g.permissions.length)}</summary>{g.permissions.join(", ")}</details>},
       {key:"until",label:t.until,render:g=>showTime(g.shift_until)},
       {key:"status",label:t.status,render:g=><><Badge tone={g.active?"good":"urgent"}>{g.active?t.active:t.revoked}</Badge>{!g.active&&g.revocation_reason?" "+g.revocation_reason:""}</>},
       {key:"actions",label:t.actions,render:g=>g.active&&<Button icon={Ban} disabled={busy} onClick={()=>{setRevoking(g.actor_id);setReason("");setFormError("");}}>{t.revoke}</Button>}
      ]}/>
+     <Pages at={grantsAt} total={grantList.shown.length} go={setGrantPage} lang={lang}/>
     </TabPanel>
     <InFrontDialog open={revoking!==null} onClose={()=>{setRevoking(null);setFormError("");}} title={t.revokeTitle} description={revoking?who(revoking):undefined} icon={Ban} size="simple" lang={lang} busy={busy}>
     {revoking&&<form className="form-stack" noValidate aria-label={t.revokeTitle} onSubmit={e=>{e.preventDefault();void doRevoke();}}>
@@ -226,11 +233,12 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
     </InFrontDialog>
    </Panel>
    <Panel title={t.audit}>
-    <WorklistTable caption={t.audit} rows={audit} rowKey={a=>a.seq} state={audit.length===0?empty(false):undefined} columns={[
+    <WorklistTable caption={t.audit} rows={auditAt.rows} rowKey={a=>a.seq} state={audit.length===0?empty(false):undefined} columns={[
      {key:"when",label:t.when,render:a=>showTime(a.occurred_at)},
      {key:"kind",label:t.kind,render:a=>stateWord(lang,a.kind)},
      {key:"actor",label:t.actor,render:a=>who(a.actor_id)}
     ]}/>
+    <Pages at={auditAt} total={audit.length} go={setAuditPage} lang={lang}/>
    </Panel></>}
  </AccessFrame>;
 }

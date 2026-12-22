@@ -146,3 +146,17 @@ test("personal settings and help sit under My profile, not in any sidebar",()=>{
  for(const word of ["myProfile","preferences","help"])assert.match(shell,new RegExp("<li><Link href=[^\\n]*\\{t\\."+word+"\\}</Link></li>"),"account menu: "+word);
  assert.doesNotMatch(shell,/workspaceTabs|crumbs/,"no second navigation over the page");
 });
+
+// 22 December 2026: with ?lang=fr in the address the nurse menu marked "Mon travail" on the vital signs page.
+test("the menu marks the open page whatever the language in the address",async()=>{
+ const {sameView,canonicalRedirect}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
+ assert.equal(sameView("?view=vitals","?view=vitals&lang=fr"),true);
+ assert.equal(sameView("?view=vitals","?lang=fr&view=vitals"),true);
+ assert.equal(sameView("?view=vitals","?view=tasks&lang=fr"),false);
+ assert.equal(sameView("?view=vitals","?lang=fr"),false);
+ const shell=readFileSync(new URL("../apps/web/components/app-shell/AppShell.tsx",import.meta.url),"utf8");
+ assert.match(shell,/sameView\(target\.search,here\.search\)/);
+ // The address without its last "s" opens the registered page and keeps what else it carried.
+ assert.equal(canonicalRedirect("/workforce/integrations/developer-application-and-credential","?lang=fr"),"/workforce/integrations/developer-application-and-credentials?lang=fr");
+ assert.equal(canonicalRedirect("/workforce/integrations/developer-application-and-credentials",""),null);
+});

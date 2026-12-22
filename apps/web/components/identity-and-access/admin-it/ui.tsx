@@ -26,6 +26,14 @@ export function Btn({label,icon:name,onClick,primary,disabled,title,haspopup,des
 export function Head({icon:name,title,sub,acts,id}:{icon:string;title:string;sub?:string;acts?:ReactNode;id?:string}){
  return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Ico name={name}/></span><div><h1 id={id}>{title}</h1>{sub&&<p>{sub}</p>}</div></div>{acts&&<div className="cx-acts">{acts}</div>}</div>;
 }
+/** Which rows of how many are on the screen, and the way to the others. Nothing is drawn while everything fits on one page. */
+export function Pages({at,total,go,lang}:{at:{page:number;pages:number;from:number;to:number};total:number;go:(page:number)=>void;lang:Lang}){
+ if(at.pages<2)return null;
+ const fr=lang==="fr";
+ return <div className="cx-bar"><Btn label={fr?"Précédent":"Previous"} icon="chevron-left" disabled={at.page===0} onClick={()=>go(at.page-1)}/>
+  <span role="status">{fr?`${at.from} à ${at.to} sur ${total}`:`${at.from} to ${at.to} of ${total}`}</span>
+  <Btn label={fr?"Suivant":"Next"} icon="chevron-right" disabled={at.page+1>=at.pages} onClick={()=>go(at.page+1)}/></div>;
+}
 export function Card({title,children,extra}:{title:string;children:ReactNode;extra?:ReactNode}){
  return <div className="cx-card"><div className="ch"><h2>{title}</h2>{extra}</div>{children}</div>;
 }

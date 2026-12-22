@@ -74,7 +74,7 @@ function Inner(){
        `${deptName(r.departmentCode)} · ${r.positionTitle}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
        fmtDay(r.hireDate),
-       <Link className="button-secondary b" href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true"/><span>{t("dir.open")}</span></Link>])}/>
+       <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
    <DwTools><PrintListButton title={t("pr.register")} label={t("pr.printRegister")} columns={[t("pr.colId"),t("pr.colName"),t("common.department"),t("pr.colJob"),t("pr.colHired"),t("common.status")]}

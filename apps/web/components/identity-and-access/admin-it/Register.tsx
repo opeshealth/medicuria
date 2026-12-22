@@ -13,12 +13,13 @@ import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
 import {showTime} from "../../../lib/facility-profile";
+import {pageOf} from "../../../lib/list-output";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,readerWords,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {pageHref} from "./nav";
-import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,PhaseMessage,Pill,Timeline,Toast,cx,stateText} from "./ui";
+import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,cx,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
 import css from "./admin-it.module.css";
 
@@ -106,13 +107,16 @@ export function RegisterPage({page,role,record,below,user,under}:{under?:boolean
 function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
  preview:ReturnType<typeof usePreview>;name:string;why:string;onOpen:(r:Row)=>void}){
  const {lang}=data,t=TEXT[lang];
- const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");
+ const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");const [shownPage,setPage]=useState(0);
+ useEffect(()=>{setPage(0);},[page,tab,q,sort]);
  const cols=s.f.slice(0,s.show);
  const states=useMemo(()=>[...new Set(rows.map(r=>r.st))],[rows]);
  const active=tab&&states.includes(tab)?tab:"";
  const term=q.trim().toLowerCase();
  let shown=rows.filter(r=>(!active||r.st===active)&&(!term||registerText(s,r,lang).includes(term)));
  if(sort==="name")shown=[...shown].sort((a,b)=>(a.title??"").localeCompare(b.title??""));
+ // The screen shows one page of the list; the search, the file and the paper take the whole list.
+ const at=pageOf(shown,shownPage,LIST_PAGE);
  const head=[...cols.map(c=>fieldLabel(c,lang)),t.state];
  const cell=(r:Row,f:typeof cols[number])=>r.v[f.k]||"";
  const table=()=>({columns:head,rows:shown.map(r=>[...cols.map(c=>cell(r,c)),stateText(r.st,lang)])});
@@ -139,14 +143,14 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
    <div className="cx-bar fil">
     <label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t.search} aria-label={t.searchLabel} disabled={!ready} onChange={e=>setQ(e.target.value)}/></label>
     <label className="fsel">{t.sort}<select value={sort} disabled={!ready} onChange={e=>setSort(e.target.value)}><option value="">{t.asListed}</option><option value="name">{t.byName}</option></select></label>
-    <span className="cx-count">{shown.length} / {rows.length}</span>
+    <span className="cx-count">{at.pages>1?`${at.from}–${at.to} / ${shown.length}`:`${shown.length} / ${rows.length}`}</span>
    </div>
    {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{name}</caption>
     <thead><tr>{head.map((c,i)=><th key={i} scope="col">{c}</th>)}<th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
-    <tbody>{shown.map(r=>{
+    <tbody>{at.rows.map(r=>{
      const list=actsFor(s,r,role);const first=list[0];
      return <tr key={r.key} className={r.urgent?css.urgRow:undefined}>
-      {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?(cell(r,c)||"—"):<b>{cell(r,c)||r.title||"—"}</b>}</div></td>)}
+      {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?((r.short?.[c.k]??cell(r,c))||"—"):<b>{cell(r,c)||r.title||"—"}</b>}</div></td>)}
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
@@ -154,7 +158,8 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
         disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
     :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} holder={readerWords(page,lang)} onRetry={()=>void data.reloadAll()}/>
-    :<Empty text={ready?t.nothing:t.notConnectedList}/>}
+    :<Empty text={ready?(!rows.length&&bi(BINDINGS[page]?.none,lang)||t.nothing):t.notConnectedList} icon={ready&&!rows.length&&BINDINGS[page]?.none?"info":undefined}/>}
+   <Pages at={at} total={shown.length} go={setPage} lang={lang}/>
   </div>
   <div className="listtools">
    <Btn label={t.export} icon="download" disabled={!shown.length} onClick={exportCsv}/>

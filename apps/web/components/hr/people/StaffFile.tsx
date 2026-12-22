@@ -1,6 +1,6 @@
 "use client";
 /** A person's staff file (9-hr.html, staffPage() with its 14 tabs). Real data where the HR service serves it; the rest is drawn in place with "Not connected". */
-import {Building2,CalendarPlus,Check,DoorOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
+import {Building2,CalendarPlus,Check,DoorOpen,FolderOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
@@ -9,6 +9,7 @@ import {col,hasStaff,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {isConnected,loadAccountLink,loadPersonAccount,loadPersonPay,loadPersonShifts,type PersonAccount,type PersonPay,type PersonShift} from "../../../lib/hr/people/source";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
 import {Entries} from "./entries";
@@ -98,11 +99,14 @@ function RecCard({title,keys,staffId,own}:{title:string;keys:string[];staffId:st
   {add.length>0&&<Row>{add.map(c=><Btn key={c.key} label={pick(c.createLabel??c.one,lang)} icon={Plus} onClick={()=>p.openForm(createSpec(c,env,{staffId}))}/>)}</Row>}
  </DwCard>;
 }
+/** A list the job may not read was refused on purpose: it is said in words, never as a service that failed. */
+const refused=(f:Failure|null|undefined)=>f?.kind==="forbidden";
 function RecRows({c,staffId,empty}:{c:Collection;staffId:string;empty?:boolean}){
  const {t,lang}=usePeople();const org=useOrg();
  const opts=useMemo(()=>({staffId}),[staffId]);
  const d=useRows(c.key,opts);
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
+ if(d.phase==="failed"&&refused(d.failure))return <p className="fnote">{pick(c.title,lang)}: {t("your job does not show this list.","votre poste n’affiche pas cette liste.")}</p>;
  if(d.phase==="failed")return <p className="fnote" role="alert">{pick(c.title,lang)}: {t("the HR service did not answer.","le service RH n’a pas répondu.")}</p>;
  if(!d.rows.length)return empty?<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>:null;
  const cols=c.fields.filter(f=>f.col&&f.k!=="staff").slice(0,3);
@@ -126,6 +130,7 @@ export function StaffFile({id}:{id:string}){
  const p=usePeople();const {t,lang,role}=p;
  const router=useRouter();const params=useSearchParams();
  const org=useOrg();
+ const seesFiles=useMayRead("hrStaff");
  const [tick,setTick]=useState(0);
  const staff=useLoaded<Staff>(`staff/${id}`,[tick]);
  const prof=useLoaded<Profile>(`staff/${id}/profile`,[tick]);
@@ -189,6 +194,7 @@ export function StaffFile({id}:{id:string}){
     {(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))}/>}
     {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,onDone:reload}))}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
+    {seesFiles&&role!=="self"&&<Btn label={t("Employment record","Dossier d’emploi")} icon={FolderOpen} href={`${screenPath("M24-S02")}?staffId=${s.id}`}/>}
     {gradeDecider&&!own&&proposal&&<>
      <Btn kind="p" label={t(`Approve grade ${proposal.gradeCode} · ${proposal.step}`,`Approuver le grade ${proposal.gradeCode} · ${proposal.step}`)} icon={Check} onClick={()=>decideGrade(true)}/>
      <Btn label={t("Refuse grade","Refuser le grade")} icon={X} onClick={()=>decideGrade(false)}/></>}
@@ -217,7 +223,7 @@ function Attendance({id,name,staffNo}:{id:string;name:string;staffNo:string}){
  return <>
   <Kpis><Kpi icon="Clock" label={t("Hours, last records","Heures, derniers relevés")} value={d.phase==="ready"?Math.round(hrs*10)/10:"—"}/><Kpi icon="UserCheck" label={t("Records","Relevés")} value={d.phase==="ready"?sorted.length:"—"} tone="ok"/></Kpis>
   <DwCard title={t("Daily record","Relevé journalier")}>
-   {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:d.phase==="failed"?<NotConnected reason={t("Attendance records are not shown: not allowed for your role or not answered.","Relevés de présence non affichés : non autorisé pour votre rôle ou sans réponse.")}/>:sorted.length?
+   {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:d.phase==="failed"?(refused(d.failure)?<p className="fnote">{t("Your job does not show the daily attendance records of this person.","Votre poste n’affiche pas les pointages journaliers de cette personne.")}</p>:<p className="fnote" role="alert">{t("Attendance records: the HR service did not answer.","Pointages : le service RH n’a pas répondu.")}</p>):sorted.length?
     <DwTable cols={[t("Date","Date"),t("In","Arrivée"),t("Out","Départ"),t("Hours","Heures"),t("Status","Statut")]} keys={sorted.map(r=>r.id)}
      rows={sorted.map(r=>{const st=statusOf(c,r.status);return [fmtDate(r.f.date,lang),r.f.in||"—",r.f.out||"—",r.f.hours||"—",<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
    <Btn label={t("Print timesheet","Imprimer la feuille")} icon={Printer} onClick={print} disabled={!sorted.length} title={t("No record to print","Aucun relevé à imprimer")}/>
@@ -241,6 +247,7 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
  const name=`${s.givenName} ${s.familyName}`;
  const join=(...v:(string|null|undefined)[])=>v.filter(Boolean).join(", ")||"—";
  const contracts=col("contracts")!;
+ const seesAttendance=useMayRead("hrAttendance"); // said once, in the daily record above
  const weekly=<Btn label={t("Weekly roster","Planning de la semaine")} icon={icon("CalendarClock")} href={screenPath("M24-S03")}/>;
  const rc=(title:string,keys:string[])=><RecCard title={title} keys={keys} staffId={s.id} own={own}/>;
  switch(tab){
@@ -285,7 +292,7 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <Two a={<DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard>}
     b={<DwCard title={t("Month","Mois")}><PersonShifts staffId={s.id} span="month"/><Balances id={s.id}/></DwCard>}/>
    {rc(t("Swaps, on-call and cover","Échanges, astreintes et remplacements"),["shifts","oncall","callbacks","cover","overtime","time-off","premiums","permissions"])}</>;
-  case "attendance":return <><Attendance id={s.id} name={name} staffNo={s.staffNumber}/>{rc(t("Exceptions and follow-up","Anomalies et suivi"),["attendance","absences"])}</>;
+  case "attendance":return <><Attendance id={s.id} name={name} staffNo={s.staffNumber}/>{rc(t("Exceptions and follow-up","Anomalies et suivi"),seesAttendance||own?["attendance","absences"]:["absences"])}</>;
   case "leave":return <><Balances id={s.id}/>{rc(t("Leave requests and plan","Demandes et plan de congés"),["leave","leave-plan"])}</>;
   case "pay":return <>
    <Two a={<DwCard title={t("Monthly pay","Paie mensuelle")}><PersonPayCard staffId={s.id}/><Btn label={t("Payroll","Paie")} icon={icon("Calculator")} href={screenPath("M24-S05")}/></DwCard>}

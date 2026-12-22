@@ -1,6 +1,7 @@
 import {createHash, randomBytes, timingSafeEqual} from "node:crypto";
 import {NextResponse,type NextRequest} from "next/server";
-import {demoLoginEnabled} from "./demo-login.mjs";
+import {demoLoginEnabled,demoReviewersOnly} from "./demo-login.mjs";
+import {demoTicket} from "./app-shell/reviewer-proof.mjs";
 import {installSyntheticPreviewFetch} from "./synthetic-preview/install.mjs";
 
 export const OPS_COOKIE={
@@ -9,7 +10,8 @@ export const OPS_COOKIE={
   verifier:"__Host-synq_ops_oauth_verifier",
   csrf:"__Host-synq_ops_csrf",
   demoRole:"__Host-synq_ops_demo_role",
-  /** The person who opened this job account came from the reviewer account: shows "Switch account" in the menu. It grants nothing. */
+  /** The person who opened this job account came from the reviewer account: shows "Switch account" in the menu. It grants nothing.
+   * With MEDICURIA_DEMO_LOGIN_FOR=reviewers it holds the signed proof of app-shell/reviewer-proof.mjs instead, and that proof is checked. */
   reviewer:"__Host-synq_ops_reviewer"
 } as const;
 export type OpsConfig={issuer:string;clientId:string;webOrigin:string;apiOrigin:string;clientSecret?:string};
@@ -112,6 +114,8 @@ export async function opsBeginLogin(loginHint?:string,demoRole?:string):Promise<
  };
  if(loginHint)entries.login_hint=loginHint;
  if(loginHint&&demoRole&&/^[a-z][a-z-]{0,47}$/.test(demoRole))entries.demo_role=demoRole;
+ // Reviewers only: the issuer opens a job account without a password only with this web server's own signed request.
+ if(loginHint&&demoReviewersOnly(process.env))entries.demo_ticket=demoTicket(config.clientSecret,entries);
  for(const [name,value] of Object.entries(entries))url.searchParams.set(name,value);
  const response=NextResponse.redirect(url,loginHint?303:302);
  response.cookies.set(OPS_COOKIE.state,state,opsCookieOptions({maxAge:300}));

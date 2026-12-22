@@ -9,7 +9,14 @@ export type FixedPage="home"|"reports"|"settings"|"notices"|"help";
 /** One line of a record's history. The service writes it; nothing here edits or removes one. */
 export type LogLine={at:string;by:string;what:string;note?:string};
 /** A record as a drawn register shows it. `v` holds ready-to-show text per field key; `key` is the service's own identifier and is never shown. */
-export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:string;by?:string;log:LogLine[];files:string[];urgent?:boolean;extra?:[string,string][]};
+export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:string;by?:string;log:LogLine[];files:string[];urgent?:boolean;extra?:[string,string][];
+ /** Shorter words for a cell of the list; the opened record, the search, the file and the paper keep the full text of `v`. */
+ short?:Record<string,string>};
+
+/** "12 permissions" in place of twelve names, in a list. The word is the same in French. */
+export const permissionCount=(n:number)=>n+(n===1?" permission":" permissions");
+/** Rows of one page of a long access list on the screen. */
+export const LIST_PAGE=50;
 
 export const isRegister=(page:string)=>Object.hasOwn(SPEC.screens,page);
 export const screenOf=(page:string):ScreenDef|null=>isRegister(page)?SPEC.screens[page]:null;

@@ -10,8 +10,10 @@ import {featureStatuses,moduleStatus,type ExchangeResult,type ModuleStatus} from
 import catalog from "./catalog.json";
 import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
 import {hiddenMenuEntries,resolveRoleProfile} from "./role-profile.mjs";
-import {demoLoginEnabled,demoRole} from "../demo-login.mjs";
+import {demoLoginEnabled,demoReviewersOnly,demoRole} from "../demo-login.mjs";
 import {isReviewerPersona} from "./reviewer.mjs";
+import {readReviewerProof} from "./reviewer-proof.mjs";
+import {sessionId} from "../session-renewal.mjs";
 import {readShellPerson,type ShellPerson} from "./shell-person";
 
 export type ShellState={
@@ -146,7 +148,9 @@ const readSession=cache(async():Promise<ShellState>=>{
  const roleProfile=signedIn?resolveRoleProfile({claims,demoMenu:demo?.menu??null,permissions:Object.values(known).flatMap(list=>list??[])}):null;
  // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
  const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
- const reviewer=signedIn&&demoLoginEnabled(process.env)&&(isReviewerPersona(claims?.medicuria_persona)||jar.get(OPS_COOKIE.reviewer)?.value==="1");
+ const reviewer=signedIn&&demoLoginEnabled(process.env)&&(demoReviewersOnly(process.env)
+  ?readReviewerProof(config?.clientSecret,jar.get(OPS_COOKIE.reviewer)?.value,sessionId(claims))!==null
+  :isReviewerPersona(claims?.medicuria_persona)||jar.get(OPS_COOKIE.reviewer)?.value==="1");
  return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
 });
 

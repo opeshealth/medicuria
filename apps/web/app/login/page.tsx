@@ -1,8 +1,12 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bilingualTitle} from "../../lib/app-shell/page-title";
 import Link from "next/link";
-import {DRAWN_SIGN_IN_GROUPS,demoLoginEnabled,withSecondPerson} from "../../lib/demo-login.mjs";
-import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
+import {cookies} from "next/headers";
+import {DRAWN_SIGN_IN_GROUPS,demoLoginEnabled,demoReviewersOnly,withSecondPerson} from "../../lib/demo-login.mjs";
+import {OPS_COOKIE,opsConfig,opsDiscovery} from "../../lib/operations-auth";
+import {readReviewerProof} from "../../lib/app-shell/reviewer-proof.mjs";
+import {claimsWithKeptKeys} from "../../lib/issuer-keys.mjs";
+import {sessionId} from "../../lib/session-renewal.mjs";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {ArrowRight,ChevronDown,CircleHelp,FileText,Languages,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
@@ -19,6 +23,15 @@ import {LOGIN_TEXT as TEXT} from "./login-text";
 export const dynamic="force-dynamic";
 export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion · Medicuria",{robots:{index:false,follow:false}});
 
+/** Reviewers only (MEDICURIA_DEMO_LOGIN_FOR): the job list is shown to the browser that the start address would accept, and to nobody else. */
+async function reviewerHere(){
+ try{
+  const jar=await cookies(),token=jar.get(OPS_COOKIE.token)?.value,config=opsConfig();
+  const session=token?await claimsWithKeptKeys(token,{issuer:config.issuer,audience:config.clientId}):null;
+  return !!session&&readReviewerProof(config.clientSecret,jar.get(OPS_COOKIE.reviewer)?.value,sessionId(session))!==null;
+ }catch{return false;}
+}
+
 /**
  * The sign-in gate of the drawings (2-doctor.html, function gate): brand panel on the left, the form panel on the right. The drawing's own
  * class names (gbrand, gform, gseal, gsub, gmsg, glang, gnote, gfoot2, sm) are used as they are, with the drawing's sheet loaded by Dw2.
@@ -28,7 +41,7 @@ export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion �
  */
 export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[];switch?:string|string[]}>}){
  const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
- const demo=demoLoginEnabled(process.env);
+ const demo=demoLoginEnabled(process.env)&&(!demoReviewersOnly(process.env)||await reviewerHere());
  const operations=params.workspace==="operations";
  const verifiedStaff=!operations&&!process.env.MEDICURIA_OPS_OIDC_ISSUER&&Boolean(process.env.MEDICURIA_OIDC_ISSUER);
  const loginUrl=(language:"en"|"fr")=>"/login?lang="+language+(operations?"&workspace=operations":"");
@@ -42,7 +55,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  };
  const [{identity:hospital}]=await Promise.all([readPublicIdentity(2000),check()]);
  const contact=[hospital.address,hospital.phone].filter(Boolean).join(" · ");
- const roleGroups=DRAWN_SIGN_IN_GROUPS.map(({drawing,en,fr,roles})=>({drawing,en,fr,roles:(params.switch==="1"?withSecondPerson(roles):roles).map(({id,en,fr})=>({id,en,fr}))}));
+ const roleGroups=!demo?[]:DRAWN_SIGN_IN_GROUPS.map(({drawing,en,fr,roles})=>({drawing,en,fr,roles:(params.switch==="1"?withSecondPerson(roles):roles).map(({id,en,fr})=>({id,en,fr}))}));
 
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>

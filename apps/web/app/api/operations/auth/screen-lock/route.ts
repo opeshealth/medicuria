@@ -40,6 +40,7 @@ async function renew(request:NextRequest,config:ReturnType<typeof opsConfig>){
   // The account or this session may not go on: the session ends here and now, not when the token runs out.
   const response=json({state:"ended"},200);
   clearScreenLock(response);
+  response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
   response.cookies.set(OPS_COOKIE.token,"",opsCookieOptions({maxAge:0}));
   return response;
  }
@@ -118,6 +119,7 @@ export async function POST(request:NextRequest){
      await reportSignOut(who);
      const response=json({result:"refused",signOut:true},403);
      clearScreenLock(response);
+     response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
      return response;
     }
     return json({result:"refused",signOut:false},403);
@@ -131,7 +133,7 @@ export async function POST(request:NextRequest){
    await reportSignOut(await sessionClaims(request.cookies.get(HELD_SESSION)?.value??request.cookies.get(OPS_COOKIE.token)?.value,config).catch(()=>null));
    const response=json({signedOut:true},200);
    clearScreenLock(response);
-   for(const name of [OPS_COOKIE.token,OPS_COOKIE.csrf,OPS_COOKIE.state,OPS_COOKIE.verifier])
+   for(const name of [OPS_COOKIE.token,OPS_COOKIE.csrf,OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.reviewer])
     response.cookies.set(name,"",opsCookieOptions({maxAge:0,httpOnly:name!==OPS_COOKIE.csrf}));
    return response;
   }

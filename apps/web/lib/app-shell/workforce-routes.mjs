@@ -56,6 +56,11 @@ function legacyScreenId(path){
  return null;
 }
 const ORIGIN="https://medicuria.invalid";
+/** Do two addresses ask for the same view of a page? The language (?lang=fr) is how the page is read, not which page it is. */
+export function sameView(a,b){
+ const plain=search=>{const p=new URLSearchParams(search);p.delete("lang");return p.toString();};
+ return plain(a)===plain(b);
+}
 export function screenIdForHref(href){
  const u=new URL(href||"/",ORIGIN);if(u.origin!==ORIGIN)return null;
  const direct=pathScreenId(u.pathname)??legacyScreenId(u.pathname);
@@ -98,6 +103,8 @@ export function canonicalRedirect(pathname,search){
  // The staff office was once addressed by an abbreviation. A saved link is an input only: it redirects to the words.
  const staffOffice=pathname.match(/^\/workforce\/hr(-manager|\/[a-z0-9-]+)$/);
  if(staffOffice){const words="/workforce/human-resources"+staffOffice[1];if(byPath.has(words)||byHome.has(words))return local(words,["area","screen"]);}
+ // An address noted without the last "s" of the registered one opens the registered page.
+ if(pathname==="/workforce/integrations/developer-application-and-credential")return local(pathname+"s",["area","screen"]);
  const legacy=legacyScreenId(pathname);
  if(legacy)return local(screenPath(legacy),["area","screen"]);
  // The first billing set-up address is an old address like any other: one redirect, then the registered page.

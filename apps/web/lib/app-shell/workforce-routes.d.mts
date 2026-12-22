@@ -7,6 +7,7 @@ export function moduleLabel(id:string,lang?:"en"|"fr"):string;
 export function homePath(area?:string|null):string;
 export function homeArea(path:string):string|null;
 export function moduleAnchor(id:string):string;
+export function sameView(a:string,b:string):boolean;
 export function screenIdForHref(href:string):string|null;
 export function billingTabPath(tab:string):string;
 export function billingTabForHref(href:string):string|null;

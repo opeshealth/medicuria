@@ -31,7 +31,7 @@ function emptyDrafts(){
 }
 
 function Inner(){
- const {t,lang,who}=useHr();
+ const {t,lang,who,caps}=useHr();
  const [staffId,setStaffId]=useState("");const [q,setQ]=useState("");
  const original=useRef(emptyDrafts());
  const [ch,setCh]=useState(original.current.ch);
@@ -231,7 +231,8 @@ function Inner(){
        <ActionButton need={M24.staffApprove} icon={Check} label={t("common.approve")} confirmFor={`${c.familyName} · ${enumLabel(lang,"kind",c.kind)}`} busy={busy} onClick={()=>void run(()=>decision(`changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("common.approve")))}/>
        <ActionButton need={M24.staffApprove} icon={X} label={t("common.reject")} onClick={()=>{setRej({id:c.id,version:c.version,kind:"change"});setRejNote("");}}/>
       </div></li>)}</ul>}
-     <div className={styles.actions}><ActionButton need={M24.staffApprove} icon={CalendarCheck} label={t("emp.applyDue")} busy={busy} onClick={()=>void run(()=>decision("changes/apply-due",{}),()=>setDone(t("emp.applyDue")),undefined,"applied")}/></div>
+     {/* Not shown to a job that may not do it (the director reads these pages); the service still decides for everyone else. */}
+     {caps.phase!=="loading"&&caps.can(M24.staffApprove)!==false&&<div className={styles.actions}><ActionButton need={M24.staffApprove} icon={CalendarCheck} label={t("emp.applyDue")} busy={busy} onClick={()=>void run(()=>decision("changes/apply-due",{}),()=>setDone(t("emp.applyDue")),undefined,"applied")}/></div>}
      {rej&&<div className={styles.formGrid}>
       <Field id="rj-n" required label={t("common.reason")} wide><input id="rj-n" autoFocus maxLength={300} value={rejNote} onChange={e=>setRejNote(e.target.value)}/></Field>
       <div className={styles.actions}><ActionButton need={rej.kind==="change"?M24.staffApprove:M24.contractApprove} icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}

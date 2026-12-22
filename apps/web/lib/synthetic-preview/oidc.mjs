@@ -5,7 +5,7 @@
  */
 import {createHash, createPublicKey, generateKeyPairSync, randomBytes, sign} from "node:crypto";
 import {verifiedClaims} from "../app-shell/verified-claims.mjs";
-import {DEMO_ROLES, SYNTHETIC_ISSUER, demoLoginEnabled} from "../demo-login.mjs";
+import {DEMO_ROLES, SYNTHETIC_ISSUER, demoLoginEnabled, demoReviewersOnly} from "../demo-login.mjs";
 
 export const SYNTHETIC_CELL_ID = "11111111-1111-4111-8111-111111111111";
 export const SYNTHETIC_TENANT_ID = "22222222-2222-4222-8222-222222222222";
@@ -13,8 +13,9 @@ export const SYNTHETIC_FACILITY_ID = "33333333-3333-4333-8333-333333333333";
 
 const KEY_ID = "synthetic-preview-rsa-1";
 
+/** Never with "reviewers" only: this issuer knows no passwords, so it could not tell a reviewer from anybody else. */
 export function syntheticInProcessEnabled(env = process.env) {
-  return demoLoginEnabled(env) && env?.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";
+  return demoLoginEnabled(env) && !demoReviewersOnly(env) && env?.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";
 }
 
 function getState() {

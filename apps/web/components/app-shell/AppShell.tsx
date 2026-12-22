@@ -6,7 +6,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type Re
 import catalog from "../../lib/app-shell/catalog.json";
 import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
 import jobCards from "../../lib/job-cards.json";
-import {homePath as roleHomePath,homeArea,roleHomes,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {homePath as roleHomePath,homeArea,roleHomes,sameView,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
@@ -353,7 +353,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const here=new URL(currentHref,"https://medicuria.invalid");
  // A drawn desk page (?desk=patients) stays the current menu item when it is opened on a search or a record (&q=, &patient=).
  const sameDesk=(target:URL)=>[...target.searchParams.keys()].join()==="desk"&&target.searchParams.get("desk")===here.searchParams.get("desk");
- const linkActive=(href:string)=>{const target=new URL(href,"https://medicuria.invalid");return target.pathname===here.pathname&&(!target.hash||target.hash===here.hash)&&(!target.search||target.search===here.search||sameDesk(target));};
+ const linkActive=(href:string)=>{const target=new URL(href,"https://medicuria.invalid");return target.pathname===here.pathname&&(!target.hash||target.hash===here.hash)&&(!target.search||sameView(target.search,here.search)||sameDesk(target));};
  // The pages of this role (role-nav.json roles) that this session can open; pages use the list to offer a link only where it opens.
  const roleGroups=effectiveRoleKey?ROLE_MENUS[effectiveRoleKey]?.groups??[]:[];
  const rolePages=roleGroups.filter(group=>!group.ids.includes("G-S04")).flatMap(group=>group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:MenuScreen}=>!!x.screen&&!ACCOUNT_SCREENS.includes(x.id)&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route)));

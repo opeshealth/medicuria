@@ -165,5 +165,94 @@ class StaffSigninHandoff(unittest.TestCase):
         self.assertEqual(self.lines["OFF"], "null")
 
 
+# The one-click job sign-in for reviewers only (MEDICURIA_DEMO_LOGIN_FOR), asked of /authorize itself, as somebody who goes round the web server would.
+REVIEWERS_PROBE = r"""
+import com.sun.net.httpserver.*;import java.io.*;import java.lang.reflect.*;import java.net.*;import java.nio.charset.StandardCharsets;import java.util.*;import java.util.function.*;
+public final class ReviewersProbe {
+ static final class Ask extends HttpExchange {
+  final Headers in=new Headers(),out=new Headers();final String method;final URI uri;final InputStream body;final ByteArrayOutputStream answer=new ByteArrayOutputStream();int code;
+  Ask(String method,String query,String form){this.method=method;uri=URI.create("/authorize?"+query);body=new ByteArrayInputStream(form.getBytes(StandardCharsets.UTF_8));}
+  public Headers getRequestHeaders(){return in;} public Headers getResponseHeaders(){return out;} public URI getRequestURI(){return uri;} public String getRequestMethod(){return method;}
+  public HttpContext getHttpContext(){return null;} public void close(){} public InputStream getRequestBody(){return body;} public OutputStream getResponseBody(){return answer;}
+  public void sendResponseHeaders(int c,long n){code=c;} public InetSocketAddress getRemoteAddress(){return null;} public int getResponseCode(){return code;} public InetSocketAddress getLocalAddress(){return null;}
+  public String getProtocol(){return "HTTP/1.1";} public Object getAttribute(String n){return null;} public void setAttribute(String n,Object v){} public void setStreams(InputStream i,OutputStream o){} public HttpPrincipal getPrincipal(){return null;}
+ }
+ static Method m(String name,Class<?>... t)throws Exception{Method x=Class.forName("Issuer").getDeclaredMethod(name,t);x.setAccessible(true);return x;}
+ static void set(String f,Object v)throws Exception{Field x=Class.forName("Issuer").getDeclaredField(f);x.setAccessible(true);x.set(null,v);}
+ static String ask(String method,String query,String form)throws Exception{
+  Ask a=new Ask(method,query,form);m("authorize",HttpExchange.class).invoke(null,a);
+  String to=a.out.getFirst("Location");return a.code+(to==null?"":to.contains("?code=")?"-code":"-staff-pages");}
+ /** The claim of the session token behind the last code. */
+ @SuppressWarnings("unchecked") static String how()throws Exception{
+  Field f=Class.forName("Issuer").getDeclaredField("CODES");f.setAccessible(true);var codes=(Map<String,Object>)f.get(null);Object g=codes.values().iterator().next();codes.clear();
+  Method how=g.getClass().getDeclaredMethod("how");how.setAccessible(true);return String.valueOf(how.invoke(g));}
+ public static void main(String[] a)throws Exception{
+  Class<?> persona=Class.forName("Issuer$Persona");var make=persona.getDeclaredConstructor(String.class,String.class,String.class,String.class,String.class,String.class,Map.class);make.setAccessible(true);
+  Map<String,Object> ps=new LinkedHashMap<>();String sub="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  for(String k:List.of("jobnurse","hospitalreviewer2"))ps.put(k,make.newInstance(k,k,sub,"t","f","c",Map.of()));
+  set("personas",ps);set("issuer","https://h.test/oidc");set("clientId","web");set("clientSecret",a[0]);set("redirectUri","https://h.test/cb");set("staffSigninUrl","https://h.test/staff-signin");
+  String base="response_type=code&client_id=web&redirect_uri=https%3A%2F%2Fh.test%2Fcb&state=st&code_challenge=ch&code_challenge_method=S256",nurse=base+"&login_hint=jobnurse&demo_role=job-nurse",form="persona=jobnurse&client_id=web&redirect_uri=https%3A%2F%2Fh.test%2Fcb&state=st&code_challenge=ch";
+  Method mode=m("reviewersOnly",String.class);
+  System.out.println("MODES "+mode.invoke(null,(Object)null)+" "+mode.invoke(null,"everyone")+" "+mode.invoke(null,"reviewers")+" "+mode.invoke(null,"Everyone")+" "+mode.invoke(null,""));
+  System.out.println("EVERYONE "+ask("GET",nurse,"")+" "+how()+" "+ask("POST","",form)+" "+how()+" "+ask("GET",base,""));
+  set("reviewersOnly",true);String t="&demo_ticket=";
+  System.out.println("STRANGER "+ask("GET",nurse,"")+" "+ask("GET",base+"&login_hint=hospitalreviewer2","")+" "+ask("POST","",form)+" "+ask("GET",base,""));
+  System.out.println("FORGED "+ask("GET",nurse+t+a[2],"")+" "+ask("GET",nurse+t+a[1].substring(0,a[1].length()-4)+"AAAA","")+" "+ask("GET",nurse+t+a[3],"")+" "+ask("GET",nurse.replace("jobnurse","hospitalreviewer2")+t+a[1],"")+" "+ask("GET",nurse.replace("state=st","state=other")+t+a[1],"")+" "+ask("GET",nurse.replace("code_challenge=ch","code_challenge=mine")+t+a[1],""));
+  System.out.println("TICKET "+ask("GET",nurse+t+a[1],"")+" "+how());
+  var pair=java.security.KeyPairGenerator.getInstance("RSA");pair.initialize(2048);var keys=pair.generateKeyPair();set("key",keys.getPrivate());set("publicKey",keys.getPublic());set("kid","k");
+  set("sessionCheck",(UnaryOperator<String>)f->"{\"allowed\":true,\"known\":true,\"maxHours\":12}");
+  StringBuilder out=new StringBuilder();
+  for(String how:new String[]{null,"password","reviewer"}){
+   String s=(String)m("firstSession",persona,String.class,String.class,String.class).invoke(null,ps.get("jobnurse"),"web",null,how),next=(String)m("renew",String.class,String.class).invoke(null,s,"web");
+   out.append(next.indexOf('.')<0?next:new String(Base64.getUrlDecoder().decode(next.split("\\.")[1])).contains("\"medicuria_sign_in\":\""+how+"\"")).append(' ');}
+  System.out.println("RENEW "+out.toString().strip());
+ }
+}
+"""
+
+
+class ReviewersOnly(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory(prefix="medicuria-issuer-reviewers-")
+        work = Path(cls.temp.name)
+        javac = shutil.which("javac", path=str(Path(os.environ["JAVA_HOME"]) / "bin")) if os.environ.get("JAVA_HOME") else None
+        javac = javac or shutil.which("javac")
+        java = Path(javac).parent / ("java.exe" if os.name == "nt" else "java")
+        (work / "ReviewersProbe.java").write_text(REVIEWERS_PROBE, encoding="utf-8")
+        subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(work), str(SOURCE), str(work / "ReviewersProbe.java")], check=True, capture_output=True, text=True)
+        # The tickets come from the web server's own code, so both sides are proven to agree.
+        secret = "s" * 48
+        script = ("import {demoTicket} from " + repr((ROOT / "apps/web/lib/app-shell/reviewer-proof.mjs").as_uri()) + ";"
+                  "const e={login_hint:'jobnurse',demo_role:'job-nurse',client_id:'web',redirect_uri:'https://h.test/cb',state:'st',code_challenge:'ch'},s='s'.repeat(48);"
+                  "console.log([demoTicket(s,e),demoTicket('x'.repeat(48),e),demoTicket(s,e,Date.now()-200000)].join(' '));")
+        tickets = subprocess.check_output([shutil.which("node"), "--input-type=module", "-e", script], text=True).split()
+        env = {k: v for k, v in os.environ.items() if k != "MEDICURIA_DEMO_LOGIN_FOR"}
+        out = subprocess.check_output([str(java), "-cp", str(work), "ReviewersProbe", secret, *tickets], text=True, encoding="utf-8", env=env)
+        cls.lines = dict(line.split(" ", 1) for line in out.strip().splitlines())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def test_only_nothing_or_the_exact_word_everyone_leaves_it_open(self):
+        self.assertEqual(self.lines["MODES"], "false false true true true")
+
+    def test_the_default_is_as_before_and_such_a_sign_in_never_counts_as_a_password(self):
+        self.assertEqual(self.lines["EVERYONE"], "303-code null 303-code null 303-staff-pages")
+
+    def test_calling_the_issuer_directly_opens_nothing(self):
+        self.assertEqual(self.lines["STRANGER"], "403 403 403 303-staff-pages", "a hint, a reviewer's account as hint, an account button; the staff pages stay open")
+
+    def test_a_made_up_old_or_moved_ticket_opens_nothing(self):
+        self.assertEqual(self.lines["FORGED"], " ".join(["403"] * 6), "other key, changed, old, other account, other attempt, other challenge")
+
+    def test_the_web_servers_ticket_opens_the_job_marked_as_a_reviewers(self):
+        self.assertEqual(self.lines["TICKET"], "303-code reviewer")
+
+    def test_a_job_opened_by_anybody_before_the_change_is_not_renewed(self):
+        self.assertEqual(self.lines["RENEW"], "access_denied true true")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -15,7 +15,9 @@ function ListTile({c,waiting}:{c:Collection;waiting:number}){
  const {t,lang}=usePeople();
  const connected=isConnected(c.key);
  const rows=useRows(c.key);
- const sub=!connected?t("Not connected","Non connecté"):rows.phase==="loading"?t("Loading…","Chargement…"):rows.phase==="failed"?t("Did not answer","Sans réponse"):
+ // A list this job may not read was refused on purpose; it is not a service that failed.
+ const failed=rows.failure?.kind==="forbidden"?t("Your job cannot read this list","Votre poste ne peut pas lire cette liste"):t("Did not answer","Sans réponse");
+ const sub=!connected?t("Not connected","Non connecté"):rows.phase==="loading"?t("Loading…","Chargement…"):rows.phase==="failed"?failed:
   `${rows.total} ${t("records","fiches")}${waiting?` · ${waiting} ${t("waiting","en attente")}`:""}`;
  return <Tile icon={c.icon} title={pick(c.title,lang)} sub={sub} href={HR_PATH.list(c.key)}/>;
 }

@@ -50,7 +50,7 @@ test("only deploy/synthetic sets the flag",()=>{
  const walk=d=>{for(const n of readdirSync(new URL("../"+d,import.meta.url))){
   const p=d+"/"+n;
   if(statSync(new URL("../"+p,import.meta.url)).isDirectory())walk(p);
-  else if(read(p).includes("MEDICURIA_DEMO_LOGIN"))hits.push(p);
+  else if(/MEDICURIA_DEMO_LOGIN(?!_FOR)/.test(read(p)))hits.push(p);
  }};
  walk("deploy");
  assert.deepEqual(hits,["deploy/synthetic/compose.e2e.yaml"]);
@@ -69,7 +69,7 @@ test("server routes re-check the gate and demo sign-in is POST, same-origin",()=
  const startRoute=read("apps/web/app/api/operations/auth/start/route.ts");
  const preview=startRoute.indexOf("if(syntheticInProcessEnabled(process.env)){"),previewEnd=startRoute.indexOf("return response;",preview);
  assert.ok(preview>0&&previewEnd>preview,"the preview branch is gated and returns");
- assert.match(read("apps/web/lib/synthetic-preview/oidc.mjs"),/return demoLoginEnabled\(env\) && env\?\.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";/);
+ assert.match(read("apps/web/lib/synthetic-preview/oidc.mjs"),/return demoLoginEnabled\(env\) && !demoReviewersOnly\(env\) && env\?\.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";/);
  assert.doesNotMatch(startRoute.slice(0,preview)+startRoute.slice(previewEnd),/login_hint|persona|demo/i);
  assert.match(startRoute.slice(previewEnd),/return await opsBeginLogin\(\);/);
  assert.match(read("apps/web/app/login/page.tsx"),/const demo=demoLoginEnabled\(process\.env\)/);

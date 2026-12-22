@@ -2,11 +2,12 @@ import {operationsSignInError} from "../../../../../lib/auth-navigation-error.mj
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCallback,opsConfig,opsCookieOptions,
  opsDiscovery,opsEqual,opsRandom,opsRequestOrigin} from "../../../../../lib/operations-auth";
-import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
+import {demoLoginEnabled,demoReviewersOnly,demoRole} from "../../../../../lib/demo-login.mjs";
 import {patientCookieName} from "../../../../../lib/patient-portal/patient-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
-import {reportSignOut} from "../../../../../lib/session-renewal.mjs";
+import {reportSignOut,sessionId} from "../../../../../lib/session-renewal.mjs";
+import {nextReviewerProof,proofCookieOptions,signReviewerProof} from "../../../../../lib/app-shell/reviewer-proof.mjs";
 import {clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {CHECKIN_RETURN_COOKIE,checkInPath} from "../../../../../lib/check-in/return.mjs";
 
@@ -66,6 +67,13 @@ export async function GET(request:NextRequest){
   if(before)await reportSignOut(await claimsWithKeptKeys(before,{issuer:config.issuer,audience:config.clientId}).catch(()=>null));
   // Somebody signed in with their own account: what the reviewer left in this browser ends.
   if(!demo)response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
+  if(demoLoginEnabled(process.env)&&demoReviewersOnly(process.env)){
+   // Reviewers only: the issuer's signed word on how this sign-in was made decides, never the cookies of the browser alone.
+   const claims=await claimsWithKeptKeys(result.access_token,{issuer:config.issuer,audience:config.clientId}).catch(()=>null);
+   const proof=nextReviewerProof(config.clientSecret,claims,claims?sessionId(claims):null,request.cookies.get(OPS_COOKIE.reviewer)?.value);
+   if(proof)response.cookies.set(OPS_COOKIE.reviewer,signReviewerProof(config.clientSecret,proof),proofCookieOptions(proof));
+   else response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
+  }
   // Kept short on purpose: while the person works, the screen-lock address renews it after a new check of the account (lib/session-renewal.mjs).
   response.cookies.set(OPS_COOKIE.token,result.access_token,opsCookieOptions({sameSite:"strict",maxAge}));
   response.cookies.set(OPS_COOKIE.csrf,opsRandom(),opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));

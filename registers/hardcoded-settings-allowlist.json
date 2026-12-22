@@ -5317,6 +5317,22 @@
    "count": 2,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic (next midnight at the hospital), not a chosen duration."
+  },
+  {
+   "file": "apps/web/lib/app-shell/reviewer-proof.mjs",
+   "kind": "duration",
+   "text": "PROOF_SECONDS=12",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "How long the signed proof of a reviewer's password sign-in may last; it also ends with the session."
+  },
+  {
+   "file": "apps/web/lib/app-shell/reviewer-proof.mjs",
+   "kind": "duration",
+   "text": "TICKET_SECONDS=120",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "A one-use job sign-in address signed for the sign-in issuer is valid for two minutes."
   }
  ]
 }

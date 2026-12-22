@@ -12,4 +12,5 @@ export const PICKER_ROLES:readonly DemoRole[];
 export const DEMO_SIGN_IN_ROLES:readonly DemoRole[];
 export const NO_SIGN_IN:Readonly<Record<string,string>>;
 export function demoLoginEnabled(env:Record<string,string|undefined>):boolean;
+export function demoReviewersOnly(env:Record<string,string|undefined>):boolean;
 export function demoRole(id:unknown):DemoRole|null;
