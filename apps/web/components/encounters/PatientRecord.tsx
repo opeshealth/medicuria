@@ -20,6 +20,7 @@ import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {plainCode} from "../../lib/dashboards/plain-code";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {allergyCall} from "../../lib/allergies/client";
+import {allergyGapWords,allergyName,readAllergySummary,type AllergyReadingResult} from "../../lib/allergies/allergy-reading.mjs";
 import {showDate,showTime} from "../../lib/facility-profile";
 import {rowFacts} from "../../lib/consultation/queue-row-words.mjs";
 import {printElement} from "../consultation/print-document";
@@ -60,7 +61,7 @@ const T={
   triageAnswers:"Triage answers",qReason:"Why did you come today?",qAssessment:"Triage assessment",qAddendum:"Added later",question:"Question asked at triage",answer:"Answer",addDx:"Add diagnosis",addAllergy:"Add allergy",signSend:"Sign and send to pharmacy",addAmend:"Add amendment",
   result:"Result",preview:"Preview",dose:"Dose",howOften:"How often",route:"Route",orderedBy:"Ordered by",verifiedBy:"Verified by",verifiedAt:"Verified",patient:"Patient",note:"Note",author:"Author",signedBy:"Signed by",
   order:"Order",labTest:"Laboratory test",imaging:"Imaging",blood:"Blood",rxOrder:"Prescribe / order",issueDoc:"Issue document",allergyPill:"Allergy",urgent:"Urgent",qr:"Patient QR code (wristband and card)",
-  notAssessed:"Allergies not yet assessed",allergyUnread:"Allergies not read: check before prescribing",critical:"Critical finding",reportReady:"Report ready",openReport:"Open report",openResult:"Open result",
+  allergyUnnamed:"Allergies recorded: open the allergy record",critical:"Critical finding",reportReady:"Report ready",openReport:"Open report",openResult:"Open result",
   valueUnread:"Not read",readMore:"Read {n} more",moreNotes:"This visit has more notes than are listed here. Open the notes to see them all.",noteHidden:"This note could not be read, or your role cannot read it.",noResult:"No result yet",mrn:"MRN {m}",printOne:"Print",flag:"Flag",text:"Text"},
  fr:{tabs:{summary:"Résumé",triage:"Triage",consultations:"Consultations",vitals:"Constantes",results:"Résultats",orders:"Demandes et ordonnances",problems:"Problèmes et allergies",notes:"Notes",
    visits:"Visites",documents:"Documents et orientations",admission:"Admission",bills:"Factures et paiements"},
@@ -77,7 +78,7 @@ const T={
   triageAnswers:"Réponses du triage",qReason:"Pourquoi venez-vous aujourd’hui ?",qAssessment:"Évaluation de triage",qAddendum:"Ajout ultérieur",question:"Question posée au triage",answer:"Réponse",addDx:"Ajouter un diagnostic",addAllergy:"Ajouter une allergie",signSend:"Signer et envoyer à la pharmacie",addAmend:"Ajouter un amendement",
   result:"Résultat",preview:"Aperçu",dose:"Dose",howOften:"Fréquence",route:"Voie",orderedBy:"Prescrit par",verifiedBy:"Validé par",verifiedAt:"Validé",patient:"Patient",note:"Note",author:"Auteur",signedBy:"Signée par",
   order:"Demande",labTest:"Analyse de laboratoire",imaging:"Imagerie",blood:"Sang",rxOrder:"Prescrire / demander",issueDoc:"Délivrer un document",allergyPill:"Allergie",urgent:"Urgent",qr:"Code QR du patient (bracelet et carte)",
-  notAssessed:"Allergies non encore évaluées",allergyUnread:"Allergies non lues : vérifier avant de prescrire",critical:"Résultat critique",reportReady:"Compte rendu disponible",openReport:"Ouvrir le compte rendu",openResult:"Ouvrir le résultat",
+  allergyUnnamed:"Allergies enregistrées : ouvrir le dossier des allergies",critical:"Résultat critique",reportReady:"Compte rendu disponible",openReport:"Ouvrir le compte rendu",openResult:"Ouvrir le résultat",
   valueUnread:"Non lu",readMore:"Lire {n} de plus",moreNotes:"Cette visite a plus de notes que cette liste. Ouvrez les notes pour les voir toutes.",noteHidden:"Cette note n’a pas pu être lue, ou votre rôle ne peut pas la lire.",noResult:"Pas encore de résultat",mrn:"N° de dossier {m}",printOne:"Imprimer",flag:"Alerte",text:"Texte"},
 } as const;
 
@@ -136,12 +137,12 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const [shown,setShown]=useState<Shown|null>(null),[bloodForm,setBloodForm]=useState(false);
  const referrals=useParsed(base1,REF,b=>{const l=listOf(b,["items","referrals"]);return l?l.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===p):null;});
  const place=useParsed(visit,PL||null,b=>b&&typeof b==="object"?b as Row:null);
- const [allergies,setAllergies]=useState<{phase:"reading"|"ready"|"failed";rows:Allergy[];assessment:string}>({phase:"reading",rows:[],assessment:""});
- useEffect(()=>{let live=true;void allergyCall<{entries?:Row[];assessmentState?:unknown}>("GET","summary/"+p).then(res=>{if(!live)return;
-  const entries=res.ok?res.data?.entries:undefined;
-  if(!Array.isArray(entries)){setAllergies({phase:"failed",rows:[],assessment:""});return;}
-  setAllergies({phase:"ready",assessment:str(res.ok?res.data?.assessmentState:""),rows:entries.filter(x=>str(x.clinicalStatus)==="active").map(x=>{const s=x.substance as Row|undefined;return {substance:str(s?.display)||str(s?.text)||"—",reaction:str(x.reactionText)||str(x.reaction),status:str(x.criticality)};})});});
+ // "No known allergy" only when the service says a complete assessment found none (allergy-reading.mjs); the answer is kept with its patient.
+ const [allergyRead,setAllergyRead]=useState<{of:string;value:AllergyReadingResult}|null>(null);
+ useEffect(()=>{let live=true;setAllergyRead(null);void allergyCall<unknown>("GET","summary/"+p).then(res=>{if(!live)return;
+  setAllergyRead({of:p,value:res.ok?readAllergySummary(res.data,p):{status:"unknown",why:res.status===403?"denied":"unread",active:[]}});});
   return()=>{live=false;};},[p]);
+ const allergies:AllergyReadingResult=allergyRead?.of===p?allergyRead.value:{status:"unknown",why:"reading",active:[]};
  const vitals=(()=>{
   const by=new Map<string,Record<string,string>>();
   VITALS.forEach(([code,col],i)=>{const url=obsUrls[i];const s=url?visit[url]:undefined;if(s?.phase!=="ready")return;
@@ -171,7 +172,9 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const labValues=(id:string)=>{const s=values[`/api/lab/proxy/orders/${id}/results`];return !s||s.phase==="reading"?null:s.phase==="ready"?parseLabResults(s.body)??"failed" as const:"failed" as const;};
  const dosage=(id:string)=>{const s=values[`/api/medication/proxy/detail/${id}`];return !s||s.phase==="reading"?null:s.phase==="ready"?parseDosage(s.body)??"failed" as const:"failed" as const;};
  const readMore=(left:number,more:()=>void)=>left>0?<div className={r.acts}><button type="button" className="sm" onClick={more}><Plus size={14} aria-hidden="true"/>{t.readMore.replace("{n}",String(Math.min(left,READ_STEP)))}</button></div>:null;
- const allergyRows=allergies.phase==="ready"?allergies.rows:[];
+ const allergyRows:Allergy[]=allergies.active.map(x=>({substance:allergyName(x)||"—",reaction:str(x.reactionText)||str(x.reaction),status:str(x.criticality)}));
+ /** The state in words when no substance is listed: only an explicit, complete assessment may say "no known allergy". */
+ const allergySaid=allergies.status==="none"?t.noKnown:allergies.status==="present"?t.allergyUnnamed:allergyGapWords(allergies.why,lang);
  const go=(screen:string)=>({screen,patient:patientId,encounter:e});
 
  const visitsTable=(withView:boolean)=>guard(visits.phase,()=>table([t.date,t.stage,...(withView?[""]:[])],visitsList.map(v=><tr key={v.encounterId}><td>{when(v.startedAt)}</td><td>{v.stage?words(v.stage):"—"}</td>
@@ -182,7 +185,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
   summary:()=><>
    <p className={r.state}>{t.summaryFacts}</p>
    <dl className={r.dl}>
-    <dt>{t.allergies}</dt><dd>{allergies.phase!=="ready"?ph(allergies.phase):allergyRows.length?allergyRows.map(a=>a.substance).join("; "):allergies.assessment==="NOT_ASSESSED"?t.notAssessed:t.noKnown}</dd>
+    <dt>{t.allergies}</dt><dd>{allergyRows.length?allergyRows.map(a=>a.substance).join("; "):allergies.status==="none"?allergySaid:<Tag tone={allergies.status==="present"?"urg":"warn"} icon={AlertTriangle}>{allergySaid}</Tag>}</dd>
     <dt>{t.activeDx}</dt><dd>{dx.phase==="ready"?activeDx.map(d=>d.display).join("; ")||t.none:e?ph(dx.phase):t.noVisit}</dd>
     <dt>{t.latest}</dt><dd>{visits.phase==="ready"?(visitsList[0]?when(visitsList[0].startedAt)+" · "+(visitsList[0].stage?words(visitsList[0].stage):"—"):t.noVisit):ph(visits.phase)}</dd>
    </dl>
@@ -236,7 +239,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
    <div className={r.acts}><PatientTaskLink {...go("M08-S03")} className="sm p"><Send size={14} aria-hidden="true"/>{t.signSend}</PatientTaskLink></div></>,
   problems:()=><>
    <h2>{t.allergies}</h2>
-   {allergies.phase!=="ready"?<p className={r.state}>{ph(allergies.phase)}</p>:table([t.allergy,t.reaction],allergyRows.map((a,i)=><tr key={i}><td>{a.substance}</td><td>{a.reaction||"—"}</td></tr>),!allergyRows.length)}
+   {!allergyRows.length?(allergies.status==="none"?<p className={r.state}>{allergySaid}</p>:<Tag tone={allergies.status==="present"?"urg":"warn"} icon={AlertTriangle}>{allergySaid}</Tag>):table([t.allergy,t.reaction],allergyRows.map((a,i)=><tr key={i}><td>{a.substance}</td><td>{a.reaction||"—"}</td></tr>),false)}
    <h2>{t.activeDx}</h2>
    {e?guard(dx.phase,()=>table([t.problem,t.status],activeDx.map(d=><tr key={d.id}><td>{(d.code?d.code+" ":"")+d.display}</td><td>{[d.status,d.certainty].filter(Boolean).map(words).join(" · ")}</td></tr>),!activeDx.length)):<p className={r.state}>{t.noVisit}</p>}
    <div className={r.acts}>
@@ -264,9 +267,8 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
 
  // The same code as the wristband and the patient card: an identifier only, never a name.
  const qr=useMemo(()=>{const payload=patientQrPayload(patientId);if(!payload)return null;const c=qrcode(0,"M");c.addData(payload);c.make();return c.createDataURL(3,0);},[patientId]);
- const allergyPill=allergies.phase==="reading"?null:allergies.phase==="failed"?<Tag tone="urg" icon={AlertTriangle}>{t.allergyUnread}</Tag>
-  :allergyRows.length?<Tag tone="urg" icon={AlertTriangle}>{t.allergyPill+": "+allergyRows.map(a=>a.substance+(a.reaction?" — "+a.reaction:"")).join("; ")}</Tag>
-  :allergies.assessment==="NOT_ASSESSED"?<Tag tone="warn" icon={AlertTriangle}>{t.notAssessed}</Tag>:<Tag tone="ok" icon={ShieldCheck}>{t.noKnown}</Tag>;
+ const allergyPill=allergyRows.length?<Tag tone="urg" icon={AlertTriangle}>{t.allergyPill+": "+allergyRows.map(a=>a.substance+(a.reaction?" — "+a.reaction:"")).join("; ")}</Tag>
+  :allergies.status==="none"?<Tag tone="ok" icon={ShieldCheck}>{allergySaid}</Tag>:<Tag tone={allergies.status==="present"?"urg":"warn"} icon={AlertTriangle}>{allergySaid}</Tag>;
 
  if(detail)return <ConsultationRecord patientId={patientId} encounterId={detail} lang={lang} onBack={()=>setDetail(null)}/>;
  return <Dw2 className={cx.root}><div className={r.mv} data-patient-record="">

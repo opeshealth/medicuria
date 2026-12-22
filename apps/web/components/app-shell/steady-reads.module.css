@@ -1,0 +1,7 @@
+/* The note while lists are read again: at the foot of the screen, over nothing that moves. Tokens from app/globals.css only. */
+.holder{position:fixed;inset-inline:0;bottom:var(--space-4);z-index:var(--layer-toast);display:flex;justify-content:center;padding:0 var(--space-4);pointer-events:none}
+.note{display:flex;align-items:center;gap:var(--space-2);max-width:65ch;margin:0;padding:var(--space-2) var(--space-3);background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);border-radius:var(--radius-control);font-size:var(--type-small)}
+.note svg{flex:none}
+/* Above the bottom bar of the phone. */
+@media(max-width:767px){.holder{bottom:calc(var(--space-4) + 64px)}}
+@media print{.holder{display:none}}

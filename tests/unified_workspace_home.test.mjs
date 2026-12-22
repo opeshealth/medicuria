@@ -147,12 +147,31 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed role ge
   assert.equal(count(html,new RegExp(marker,"g")),1,profile);
   assert.doesNotMatch(html,/data-role-dashboard|data-role-alerts/,profile+": a dedicated home is the whole home");
  }
- // A role without a dedicated dashboard gets the generic home of its own area: its own worklist and page actions.
- // Updated 2026-12-19: the mortuary attendant has a drawn home now (16-blood-bank-mortuary); the statistician (M28) keeps the generic home.
- const statistician=render(everything,{roleProfile:"JOB-STATISTICIAN"});
- assert.match(statistician,/data-work-area="M28"/);assert.match(statistician,/<p class="homeRole">Operations and analytics<\/p>/);assert.match(pageActions(statistician),/Prepare monthly report/);
+ // 22 December 2026: the biomedical technician, specialist doctor and statistician open the drawn home of 18-support-services-clinics on their own area,
+ // the privacy officer and the IT administrator that of 15-administration-it, never the older general home.
+ for(const [profile,marker,role] of [["JOB-BIOMEDICALANDFACILITIESTECHNICIAN",'data-clinic-home="biomed"',"Biomedical technician"],["JOB-SPECIALISTDOCTOR",'data-clinic-home="specialist"',"Specialist doctor"],["JOB-STATISTICIAN",'data-clinic-home="stat"',"Statistician"],
+  ["JOB-PRIVACYANDAUDITOFFICER",'data-admin-it-home="security"',"Security and privacy officer"],["JOB-ITADMINISTRATOR",'data-admin-it-home="admin"',"System administrator"]]){
+  const html=render(everything,{roleProfile:profile,user:"Amina Fouda"},"workforce",profileHome(profile));
+  assert.equal(count(html,new RegExp(marker,"g")),1,profile);assert.equal(count(html,/<h1[ >]/g),1,profile+": one h1");
+  for(const words of ["<b>Amina Fouda</b>",role+" · ","Waiting for me","Work waiting","Waiting by area","Latest activity"])assert.ok(html.includes(words),profile+": "+words);
+  assert.match(html,/<(a|button)[^>]*class="[^"]*cx-kpi[^"]*"[^>]*>(?:(?!<\/(?:a|button)>)[\s\S])*Waiting for me/,profile+": the first card opens the work it counts");
+  assert.doesNotMatch(html,/data-role-dashboard|data-role-alerts/,profile);
+ }
+ // After a refusal the notice stays on screen with a link: the page does not send the person on by itself.
+ assert.match(source,/useEffect\(\(\)=>\{if\(!stay\)router\.replace\(href\);\}/);assert.match(source,/stay=\{refused\}/);
+ // The landing address of a job whose drawn home is a page of its own opens that page on the server; a refusal is shown first.
+ const landing=readFileSync(path.join(repository,"apps/web/app/workforce/page.tsx"),"utf8");
+ assert.match(landing,/state\.signedIn&&!refused\?ownHomePage\(state\.roleProfile,state\.statuses,workArea\):null;\r?\n if\(ownPage\)redirect\(ownPage\);/);
+ const {ownHomePage}=load("apps/web/lib/app-shell/own-home.ts");
+ for(const [profile,address] of [["JOB-TRIAGENURSE","/workforce/emergency"],["JOB-MEDICALRECORDSOFFICER","/workforce/records?role=records"]]){
+  assert.equal(ownHomePage(profile,everything,profileHome(profile)),address,profile);assert.equal(ownHomePage(profile,everything),address,profile);
+  assert.equal(ownHomePage(profile,everything,"M12"),null,profile+": another area is not the person's home");
+ }
+ assert.equal(ownHomePage("JOB-NURSE",everything),null);assert.equal(ownHomePage(null,everything),null);
  const mortuary=render(everything,{roleProfile:"JOB-MORTUARYATTENDANT"});
- assert.equal(count(mortuary,/data-support-home="M27"/g),1);assert.equal(count(mortuary,/<h1[ >]/g),1);assert.doesNotMatch(mortuary,/data-role-dashboard|data-role-alerts/);
+ assert.equal(count(mortuary,/data-support-home="M27"/g),1);
+ assert.match(mortuary,/<a[^>]*class="cx-kpi[^>]*>(?:(?!<\/a>)[\s\S])*Waiting for me/,"the first card opens the work it counts");
+ assert.equal(count(mortuary,/<h1[ >]/g),1);assert.doesNotMatch(mortuary,/data-role-dashboard|data-role-alerts/);
  // The role's own area must be open to this session; otherwise the general home stays, as for a role that is unknown.
  for(const [profile,area] of [["JOB-NURSE","M10"],["JOB-DOCTOR","M05"],["JOB-RECEPTIONIST","M01"],["JOB-CASHIER","M19"],["JOB-MORTUARYATTENDANT","M27"],["R53","programmes"]])
   for(const status of ["role","off","setup","unreachable","signin",undefined]){

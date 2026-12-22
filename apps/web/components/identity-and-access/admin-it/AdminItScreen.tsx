@@ -40,8 +40,8 @@ export function StaffPageFromAddress({page}:{page:"accounts"|"onboarding"}){
 /** `profile` is the shell's role profile (R-code); `role` names the drawing's role directly. Either one is enough. */
 export function AdminItFromAddress({screenId,profile,role,user,below}:{screenId:string;profile?:string|null;role?:RoleKey;user?:string|null;below?:(page:string)=>ReactNode}){
  const q=useSearchParams();
- const r=role??roleForProfile(profile);
  const page=pageFor(screenId,q.get("view"));
+ const r=role??roleForProfile(profile,page);
  if(!r||!page)return null;
  return <AdminItScreen page={page} role={r} record={q.get("record")} user={user} below={below?.(page)}/>;
 }

@@ -10,6 +10,78 @@
  },
  "entries": [
   {
+    "file": "apps/web/lib/steady-reads.mjs",
+    "kind": "duration",
+    "text": "5*60_000",
+    "count": 1,
+    "category": "technical_timeout",
+    "reason": "How long the last good list stays on screen, marked with its time, while the service does not answer; after that the page says it could not be read."
+  },
+  {
+    "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInLimiter.java",
+    "kind": "duration",
+    "text": "LONGEST_WAIT_SECONDS = 5",
+    "count": 1,
+    "category": "security_ceiling",
+    "reason": "Longest wait of an answer after repeated wrong tries (owner order, 22 December 2026). An account is never paused, whatever the settings say."
+  },
+  {
+    "file": "apps/web/components/app-shell/session-keeper.mjs",
+    "kind": "duration",
+    "text": "RENEW_AT_SECONDS=600",
+    "count": 1,
+    "category": "technical_timeout",
+    "reason": "When a page asks for the next short session token; the same value as KEEP_SECONDS on the server. How long a person stays signed in is the setting m33.session.maxHours."
+  },
+  {
+    "file": "apps/web/components/app-shell/session-keeper.mjs",
+    "kind": "duration",
+    "text": "USED_WITHIN_MINUTES=5",
+    "count": 1,
+    "category": "security_ceiling",
+    "reason": "Only where the hospital's idle time (m33.screenLock.idleMinutes) cannot be read: a session is then renewed only for somebody who used the page within this time."
+  },
+  {
+    "file": "apps/web/components/app-shell/session-keeper.mjs",
+    "kind": "duration",
+    "text": "WARN_SECONDS=600",
+    "count": 1,
+    "category": "technical_timeout",
+    "reason": "How early the page says that the sign-in ends; the end itself is the setting m33.session.maxHours."
+  },
+  {
+    "file": "apps/web/components/app-shell/session-keeper.mjs",
+    "kind": "duration",
+    "text": "WARN_UNRENEWED_SECONDS=240",
+    "count": 1,
+    "category": "technical_timeout",
+    "reason": "How early the page says that a renewal gets no answer and the short session runs out."
+  },
+  {
+    "file": "apps/web/lib/session-renewal.mjs",
+    "kind": "duration",
+    "text": "KEEP_SECONDS=600",
+    "count": 1,
+    "category": "technical_timeout",
+    "reason": "A session token with more time left than this is kept, so many tabs do not each ask the issuer."
+  },
+  {
+    "file": "apps/web/lib/session-renewal.mjs",
+    "kind": "duration",
+    "text": "MAX_TOKEN_SECONDS=900",
+    "count": 1,
+    "category": "security_ceiling",
+    "reason": "Longest life of one session cookie: a locked or closed account loses access within this time. Never a hospital choice."
+  },
+  {
+    "file": "apps/web/lib/synthetic-preview/oidc.mjs",
+    "kind": "duration",
+    "text": "12 * 3600",
+    "count": 1,
+    "category": "example_text",
+    "reason": "The in-process preview issuer has no hospital settings; it uses the default of m33.session.maxHours."
+  },
+  {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(4)",
@@ -5149,6 +5221,70 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "The widest span the stores service accepts, used to read every dated lot; not a hospital's expiry warning."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx",
+   "kind": "duration",
+   "text": "days:1",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
+   "kind": "duration",
+   "text": "days:1",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/Reports.tsx",
+   "kind": "duration",
+   "text": "days=1",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/dashboards/cashier/finance-home.ts",
+   "kind": "duration",
+   "text": "days:1",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/dashboards/cashier/finance-home.ts",
+   "kind": "duration",
+   "text": "days:7",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
+  },
+  {
+   "file": "apps/web/lib/dashboards/office.mjs",
+   "kind": "duration",
+   "text": "days=1",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "The day or week a chart draws (today, or today and the six days before), as the drawing shows it; not a hospital choice."
+  },
+  {
+   "file": "apps/web/lib/synthetic-preview/m19-state.mjs",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "example_text",
+   "reason": "The in-process preview has no hospital settings; the real sum uses the hospital time zone."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next midnight at the hospital), not a chosen duration."
   }
  ]
 }

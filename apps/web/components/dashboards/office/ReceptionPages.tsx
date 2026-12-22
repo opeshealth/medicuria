@@ -1,4 +1,5 @@
 "use client";
+import {SavedNotice as NoticeBox,useSavedNotice,type Notice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
@@ -300,13 +301,12 @@ const isQueue=(v:unknown):v is {entries:Entry[]}=>!!v&&Array.isArray((v as {entr
 const entryOf=(a:Arrival,entries:Entry[]|null)=>entries?entries.find(e=>e.arrivalId===a.arrivalId)??null:null;
 /** The same press again (ticket, action, revision and reason): its command id is reused so a retry after a lost reply is replayed, not repeated. */
 const samePress=(c:DeskCommand|null,e:Entry,action:DeskAction,code?:string)=>!!c&&c.entryId===e.entryId&&c.body.action===action&&c.body.expectedRevision===e.revision&&(c.body.reasonCode??"")===(code??"");
-/** The drawing's toast words on the arrivals pages: said once, gone after a few seconds. */
+/** The drawing's toast words on the arrivals pages: setSaid for a success, failSaid for what must be corrected first (it stays until closed). */
 function useSaid(){
- const [said,setSaid]=useState("");
- useEffect(()=>{if(!said)return;const timer=setTimeout(()=>setSaid(""),4000);return()=>clearTimeout(timer);},[said]);
- return {said,setSaid};
+ const said=useSavedNotice();
+ return {said,setSaid:said.say,failSaid:said.fail};
 }
-function Said({text}:{text:string}){return <div role="status" data-reception-said={text?"":undefined}>{text&&<div className="toast">{text}</div>}</div>;}
+function Said({text}:{text:Notice}){return <NoticeBox notice={text} className="toast" data={{"data-reception-said":""}}/>;}
 /** Where Resume on My work (ReceptionDesk) finds the half-done page of this browser session; forgotten once that work is saved. */
 const HALF_DONE="medicuria.reception.resume";
 function forgetHalfDone(){try{sessionStorage.removeItem(HALF_DONE);}catch{/* storage refused */}}
@@ -1349,11 +1349,9 @@ const docTitle=(id:string,l:Lang)=>DOCS[id][l].replace(/'/g,"’");
 /* The print preview of one drawn document. Without a chosen record it opens on the drawn default: the first patient, the first waiting
    arrival, the first confirmed appointment, the first check-in point. Each part reads only what its own document needs, once it is open. */
 type DocPick={id:string;patient?:Match;appt?:SRow};
-/** What is said instead of a sheet: loading, or why there is none (then it goes away by itself). */
+/** What is said instead of a sheet: loading, or why there is none (it stays until it is closed). */
 function DocWait({text,onClose}:{text:string;onClose?:()=>void}){
- const close=useRef(onClose);close.current=onClose;
- const over=!!onClose;
- useEffect(()=>{if(!over)return;const timer=setTimeout(()=>close.current?.(),4000);return()=>clearTimeout(timer);},[over]);
+ if(onClose)return <NoticeBox notice={{text,error:true,clear:onClose}} className="toast" data={{"data-reception-doc-wait":""}}/>;
  return <div role="status" data-reception-doc-wait><div className="toast">{text}</div></div>;
 }
 /** One patient's identity card or registration form, from the record, its attributes, consent and Health ID link. */
@@ -1481,11 +1479,11 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
  const staff=useStaffDirectory(),people=staff.entries.filter(e=>e.userRef),{recordsOfficeRole}=useReceptionSettings();
  const [dest,setDest]=useState(to??""),[subj,setSubj]=useState(subject??""),[body,setBody]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
- const key=useRef<{k:string;id:string}|null>(null),{said,setSaid}=useSaid();
+ const key=useRef<{k:string;id:string}|null>(null),{said,failSaid}=useSaid();
  async function sendMsg(){
   // The drawing's need(): a toast naming the first empty field.
   const empty=!dest?t.to:!subj.trim()?t.subject:!body.trim()?t.message:"";
-  if(empty){setSaid(t.fillIn+empty);return;}
+  if(empty){failSaid(t.fillIn+empty);return;}
   // A person, or the records office role (its people are the role's active M37 route; without one the message waits, held and audited).
   const payload={recipientRef:dest.startsWith("role:")?dest:"staff:"+dest,title:subj.trim(),body:body.trim(),severity:"MEDIUM",locale:ctx.lang};
   const ks=JSON.stringify(payload);if(key.current?.k!==ks)key.current={k:ks,id:uuidV4()};
@@ -1659,7 +1657,7 @@ const tkStr=(v:unknown)=>typeof v==="string"?v:"";
  */
 function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:string;onWard:(w:string)=>void;onDone:(m:string,taskId:string)=>void;onClose:()=>void}){
  const [what,setWhat]=useState(""),[dueOpt,setDueOpt]=useState<""|"today"|"tomorrow"|"week">(""),[priority,setPriority]=useState(""),[policyId,setPolicyId]=useState("");
- const {said,setSaid}=useSaid();
+ const {said,setSaid,failSaid}=useSaid();
  const [policies,setPolicies]=useState<{rows:TaskPolicy[]|null;failed:boolean}>({rows:null,failed:false});
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const intent=useRef<{key:string;id:string}|null>(null);
@@ -1674,7 +1672,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
  async function submit(){
   const policy=fixed?preset:(policies.rows??[]).find(p=>p.policyId===policyId),dept=fixed?defaultTaskWard:ward;
   const empty=!what.trim()?t.whatTodo:!dept?t.department:!policy?t.taskKind:!dueOpt?t.due:!priority?t.priority:"";
-  if(empty||!policy){setSaid(t.fillIn+empty);return;}
+  if(empty||!policy){failSaid(t.fillIn+empty);return;}
   const base=facilityDay(ctx.now,ctx.timeZone);if(!base){setError(t.unknown);return;}
   const d=new Date(base+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(dueOpt==="today"?0:dueOpt==="tomorrow"?1:7));
   const dueAt=facilityInputToIso(d.toISOString().slice(0,10)+"T23:59",ctx.timeZone||undefined);
@@ -1869,7 +1867,7 @@ type HoNote={noteId:string;toRole:string;senderId:string;body:string;status:stri
 function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const staff=useStaffDirectory();
  const [read,setRead]=useState<{rows:HoNote[];mine:Set<string>}|null>(null),[failed,setFailed]=useState<""|"failed"|"denied"|"signedout">("");
- const [busy,setBusy]=useState(""),[error,setError]=useState(""),{said,setSaid}=useSaid();
+ const [busy,setBusy]=useState(""),[error,setError]=useState(""),{said,setSaid,failSaid}=useSaid();
  const [showForm,setShowForm]=useState(false),[noteText,setNoteText]=useState("");
  const ackKeys=useRef(new Map<string,string>()),addKey=useRef<{key:string;id:string}|null>(null);
  const load=useCallback(async()=>{
@@ -1899,7 +1897,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  async function addNote(){
   const bodyText=noteText.trim();
-  if(!bodyText){setSaid(t.fillIn+t.note);return;}
+  if(!bodyText){failSaid(t.fillIn+t.note);return;}
   if(!addKey.current||addKey.current.key!==bodyText)addKey.current={key:bodyText,id:uuidV4()};
   setBusy("new");setError("");
   const r=await nursingCall("POST","handover-notes",{commandId:addKey.current.id,toRole:"RECEPTION",body:bodyText});
@@ -1952,7 +1950,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  useEffect(()=>{let live=true;setRead(r=>({rows:r.rows,failed:false}));
   void listIncidents("mine").then(r=>{if(live)setRead(r);});return()=>{live=false;};},[tick]);
  const [showForm,setShowForm]=useState(false),[kind,setKind]=useState(""),[sev,setSev]=useState(""),[what,setWhat]=useState("");
- const [busy,setBusy]=useState(false),[error,setError]=useState(""),{said,setSaid}=useSaid();
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),{said,setSaid,failSaid}=useSaid();
  const intent=useRef<{key:string;id:string}|null>(null);
  const kindWord=(code:string,tt:T)=>{const drawn=INC_KINDS.find(([,c])=>c===code&&code!=="OTHER")??INC_KINDS.find(([k,c])=>c===code);
   if(drawn)return tt[drawn[0]];
@@ -1971,7 +1969,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  async function submit(){
   const drawnKind=INC_KINDS.find(([k])=>k===kind);
   const empty=!drawnKind?t.kind:!sev?t.severity:!what.trim()?t.whatHappened:"";
-  if(empty||!drawnKind){setSaid(t.fillIn+empty);return;}
+  if(empty||!drawnKind){failSaid(t.fillIn+empty);return;}
   const description=what.trim().replace(/\s*[\r\n]+\s*/g,"; ");   // the service refuses line breaks: sent as one line
   const key=JSON.stringify([drawnKind[1],sev,description]);
   if(!intent.current||intent.current.key!==key)intent.current={key,id:uuidV4()};

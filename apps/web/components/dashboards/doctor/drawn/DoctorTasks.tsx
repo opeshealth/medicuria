@@ -94,7 +94,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const who=usePatientIdentities(all.map(x=>s(x.patientId)).filter(id=>UUID.test(id)).map(id=>id.toLowerCase()));
  const [tab,setTab]=useState<Tab>("mine");
  const [open,setOpen]=useState<{task:Task;mineSide:boolean}|null>(null),[creating,setCreating]=useState(false);
- const [toast,say]=useToast();
+ const [toast,say,sayFailed]=useToast();
  const myOpen=mine.rows.filter(isOpen),givenOpen=given.rows.filter(isOpen);
  const missed=[...myOpen,...givenOpen].filter(x=>x.overdue===true);
  const completed=[...mine.rows,...given.rows].filter(x=>DONE.includes(s(x.status).toUpperCase()));
@@ -108,11 +108,11 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const isGiven=(x:Task)=>given.rows.includes(x);
  /** Remind: the task service has no reminder command, so the reminder is sent to the assignee as an internal message
   *  (M37 compose, the reception Messages pattern). One command id per reminder attempt set of words. */
- const remindTask=async(x:Task)=>{const to=s(x.assignedTo);if(!UUID.test(to)){say(t.remindFailed);return;}
+ const remindTask=async(x:Task)=>{const to=s(x.assignedTo);if(!UUID.test(to)){sayFailed(t.remindFailed);return;}
   const words=(s(x.description)||s(x.categoryDisplay)||t.task)+(s(x.dueAt)?" — "+showTime(s(x.dueAt)):"");
   const key=uuidV4();
   try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});
-   say(r.ok?fill(t.remindSent,{n:name(x.assignedTo)??"—"}):t.remindFailed);}catch{say(t.remindFailed);}};
+   if(r.ok)say(fill(t.remindSent,{n:name(x.assignedTo)??"—"}));else sayFailed(t.remindFailed);}catch{sayFailed(t.remindFailed);}};
  const card=(x:Task)=>{const id=s(x.taskId),pid=s(x.patientId).toLowerCase(),urgent=urgentTask(x),late=x.overdue===true&&typeof x.overdueSeconds==="number"?x.overdueSeconds:null,side=isGiven(x),closed=!isOpen(x);
   return <div key={id+(side?"g":"m")} className={cx.item}>
    <span className={cx.ico} data-tone={urgent?"urg":undefined} aria-hidden="true"><Ic icon={taskIcon(x)}/></span>

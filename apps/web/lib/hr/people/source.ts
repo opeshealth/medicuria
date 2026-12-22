@@ -2,6 +2,7 @@
 // nothing is made up. Responses are read defensively: a missing field is shown as a dash, never replaced by a guess.
 import {call,type Failure,type Page,type Result} from "../client";
 import {mayRead,type ReadName} from "../../app-shell/viewer-access";
+import {readKinds,shareReads} from "./batches";
 
 export type Row={id:string;ref:string;createdAt:string;status:string;staffId?:string;staffName?:string;staffNo?:string;version?:number;f:Record<string,string>};
 type Item=Record<string,any>;
@@ -158,12 +159,24 @@ const NEEDS:Record<string,ReadName>={attendance:"hrAttendance","attendance-impor
 export const mayReadList=(key:string)=>!NEEDS[key]||mayRead(NEEDS[key]);
 
 export type Loaded={rows:Row[];total:number;capped:boolean};
-export async function loadRows(key:string,signal?:AbortSignal,opts?:{staffId?:string}):Promise<Result<Loaded>>{
+/** Several lists at once, each with the answer loadRows gives it: the staff-record lists travel together and identical reads are sent once. */
+export async function loadManyRows(keys:readonly string[],signal?:AbortSignal):Promise<Map<string,Result<Loaded>>>{
+ const plain=(k:string)=>ADAPTERS[k]?.path==="staff-records"&&!ADAPTERS[k].load;
+ const share=shareReads(url=>{const {path,query}=JSON.parse(url) as {path:string;query:Record<string,string|number>};return call<any>("GET",path,{signal,query});});
+ const [kinds,others]=await Promise.all([readKinds(keys.filter(plain),query=>call<any>("GET","staff-records",{signal,query})),
+  Promise.all(keys.filter(k=>!plain(k)).map(async k=>[k,await loadRows(k,signal,undefined,share)] as const))]);
+ return new Map<string,Result<Loaded>>([...[...kinds].map(([k,r])=>[k,r.ok?loadedOf(ADAPTERS[k],r.data,r.status):r as Failure] as const),...others]);
+}
+export async function loadRows(key:string,signal?:AbortSignal,opts?:{staffId?:string},share?:(url:string)=>Promise<Result<any>>):Promise<Result<Loaded>>{
  const a=ADAPTERS[key];
  if(!a)return {ok:false,kind:"notconfigured",status:0,code:"not_connected",details:[]};
  if(!mayReadList(key))return {ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
- const res=a.load?await a.load(signal):await call<any>("GET",a.path,{signal,query:{size:100,...(a.query??{}),staffId:opts?.staffId}});
+ const res=a.load?await a.load(signal):share?await share(JSON.stringify({path:a.path,query:{size:100,...(a.query??{})}})):await call<any>("GET",a.path,{signal,query:{size:100,...(a.query??{}),staffId:opts?.staffId}});
  if(!res.ok)return res;
+ return loadedOf(a,res.data,res.status,opts);
+}
+function loadedOf(a:Adapter,data:any,status:number,opts?:{staffId?:string}):Result<Loaded>{
+ const res={data,status};
  const list=a.items?a.items(res.data):(res.data as Page<Item>)?.items??[];
  const total=typeof res.data?.total==="number"?res.data.total:list.length;
  let rows=list.map(a.map).filter((r:Row|null):r is Row=>!!r);
@@ -219,9 +232,8 @@ export async function loadPersonAccount(staffId:string,signal?:AbortSignal):Prom
 /** Contracts ending and verified credentials expiring within the window: the counts the HR home shows. */
 export type Expiring={contracts:number;credentials:number};
 export async function loadExpiring(days:number=WATCH_DAYS,signal?:AbortSignal):Promise<Result<Expiring>>{
- const c=await call<any>("GET","contracts",{signal,query:{expiringWithinDays:days,size:1}});
+ const [c,k]=await Promise.all([call<any>("GET","contracts",{signal,query:{expiringWithinDays:days,size:1}}),call<any>("GET","credentials",{signal,query:{expiringWithinDays:days,size:1}})]);
  if(!c.ok)return c;
- const k=await call<any>("GET","credentials",{signal,query:{expiringWithinDays:days,size:1}});
  if(!k.ok)return k;
  return {ok:true,status:k.status,data:{contracts:Number(c.data?.total)||0,credentials:Number(k.data?.total)||0}};
 }

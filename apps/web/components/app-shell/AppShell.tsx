@@ -13,6 +13,7 @@ import {cachedGetJson} from "../../lib/request-cache.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {Activity,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,Receipt,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
+import {OWN_SEARCH_WORDS,patientSearchBy} from "../../lib/registry/own-patients.ts";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import styles from "./app-shell.module.css";
 import {Seal} from "../brand/Brand";
@@ -30,6 +31,8 @@ import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
 import {ScreenLock} from "./ScreenLock";
+import {SessionKeeper} from "./SessionKeeper";
+import {oneAtATime} from "./session-keeper.mjs";
 import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
@@ -516,7 +519,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const place=drawn?.place?.[lang]??departmentName(me?.department??null,lang)??area;
  // drawnBar: the search and scan box of a drawing (pharmacy, laboratory). ownBar: the pharmacy drawing's own bar, the only one that really differs.
  const drawnBar=drawn?.bar??null,ownBar=drawnBar?.sideLogo?drawnBar:null;
- const searchHint=drawn?.searchText?.[lang]??t.searchDrawn;
+ // The drawn words promise a patient search: a job whose service refuses it gets words for what the box does look in (its own lists, or pages).
+ const searchBy=patientSearchBy(state.statuses,roleArea),ownWords=searchBy==="registry"?null:OWN_SEARCH_WORDS[searchBy??"none"][lang];
+ const searchHint=ownWords??drawn?.searchText?.[lang]??t.searchDrawn,barHint=ownWords??drawnBar?.search[lang]??searchHint;
  // Reception types in the bar itself: Enter opens Patients filtered by the words. Ctrl + K keeps the quick search over patients and screens.
  const findPatients=(words:string)=>{
   const q=words.trim(),to="/workforce?desk=patients"+(q?"&q="+encodeURIComponent(q):"");
@@ -579,7 +584,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   // The cover goes up at once, before the server answers; without an answer the sign-in ends below.
   if(lockSettings){setLockName(personName);setLocked(true);}
   try{
-   const res=await fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"lock"})});
+   const res=await oneAtATime(()=>fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"lock"})}));
    if(res.ok){setLockName(personName);setLocked(true);lockingRef.current=false;tellTabs("locked");return;}
   }catch{/* falls back below */}
   // No PIN screen lock here: the session-lock screen ends the sign-in instead, so the screen is never left open.
@@ -617,7 +622,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   setSignOutError(false);
   forgetSession();
   try{
-   const res=await fetch("/api/operations/auth/logout",{method:"POST",headers:csrfHeader(),credentials:"same-origin",cache:"no-store"});
+   const res=await oneAtATime(()=>fetch("/api/operations/auth/logout",{method:"POST",headers:csrfHeader(),credentials:"same-origin",cache:"no-store"}));
    if(res.ok){window.location.href="/";return;}
   }catch{/* reported below */}
   setSignOutError(true);
@@ -645,9 +650,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    {/* Drawings: the Medicuria logo (one picture for every account), a divider, then the hospital seal with the hospital over the department. */}
    <Link className={ownBar?styles.brand+" "+styles.brandPhone:styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label="Medicuria">{/* eslint-disable-next-line @next/next/no-img-element -- a data image, nothing to optimise */}<img className={styles.drawnLogo} src={DRAWN_LOGO} alt="" width={204} height={45}/></Link>
    {state.signedIn&&!ownBar&&<span className={styles.barRule} aria-hidden="true" data-bar-rule/>}
-   {state.signedIn&&!ownBar&&<p className={styles.place} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={48} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={37} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
+   {state.signedIn&&!ownBar&&<p className={styles.place} title={hospital??undefined} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={48} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={37} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
    {/* The pharmacy drawing's search: one wide box with the search words and a barcode button. No scanner is connected yet, so the button says why. */}
-   {state.signedIn&&drawnBar&&<div className={styles.barSearch} data-drawn-search><button type="button" className={styles.barSearchOpen} onClick={()=>setSearchOpen(true)} data-shell-search title={drawnBar.search[lang]} aria-label={drawnBar.search[lang]} aria-haspopup="dialog"><Search size={24} aria-hidden="true"/><span>{drawnBar.search[lang]}</span></button>{drawnBar.scan&&drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-label={drawnBar.scan[lang]} title={drawnBar.scan[lang]} aria-haspopup="dialog" data-shell-scan onClick={()=>window.dispatchEvent(new Event(SHELL_SCAN_EVENT))}><QrCode size={24} aria-hidden="true"/></button>}{drawnBar.scan&&!drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-disabled="true" aria-label={drawnBar.scan[lang]+". "+t.scanSoon} title={t.scanSoon} data-shell-scan onClick={event=>event.preventDefault()}><Barcode size={30} aria-hidden="true"/></button>}</div>}
+   {state.signedIn&&drawnBar&&<div className={styles.barSearch} data-drawn-search><button type="button" className={styles.barSearchOpen} onClick={()=>setSearchOpen(true)} data-shell-search title={barHint} aria-label={barHint} aria-haspopup="dialog"><Search size={24} aria-hidden="true"/><span>{barHint}</span></button>{drawnBar.scan&&drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-label={drawnBar.scan[lang]} title={drawnBar.scan[lang]} aria-haspopup="dialog" data-shell-scan onClick={()=>window.dispatchEvent(new Event(SHELL_SCAN_EVENT))}><QrCode size={24} aria-hidden="true"/></button>}{drawnBar.scan&&!drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-disabled="true" aria-label={drawnBar.scan[lang]+". "+t.scanSoon} title={t.scanSoon} data-shell-scan onClick={event=>event.preventDefault()}><Barcode size={30} aria-hidden="true"/></button>}</div>}
    {state.signedIn&&reception&&searchHref&&<form className={styles.search} role="search" onSubmit={event=>{event.preventDefault();findPatients(String(new FormData(event.currentTarget).get("q")??""));}} data-shell-search><Search size={22} aria-hidden="true"/><input name="q" type="search" className={styles.searchType} placeholder={searchHint} aria-label={searchHint} autoComplete="off" enterKeyHint="search"/><kbd className={styles.keyHint}>Ctrl + K</kbd><kbd className={styles.enterHint}>{t.pressEnter}</kbd></form>}
    {state.signedIn&&!drawnBar&&!(reception&&searchHref)&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={searchHint} aria-label={searchHint} aria-haspopup="dialog"><Search size={22} aria-hidden="true"/><span>{searchHint}</span><kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&!ownBar&&(offlineHref
@@ -700,6 +705,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
      :<a className={styles.signin} href="/login"><LogIn size={20} aria-hidden="true"/>{t.signIn}</a>}
    </div>
    {signOutError&&<p role="alert" className={styles.signoutError}>{t.signOutFailed}</p>}
+   {lockable&&<SessionKeeper lang={lang} person={state.staffId??null} tag={signInTag} idleMs={idleMs} locked={locked}/>}
   </header>
   <div className={styles.body}>
    {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);focusMenu();}} aria-hidden="true"/>}
@@ -747,7 +753,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>
-  {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}
+  {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={searchBy==="registry"} ownPatients={searchBy==="registry"?null:searchBy} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}
   {state.signedIn&&canListAreas&&<GlobalSearchModal open={pagesOpen&&!locked} onClose={()=>setPagesOpen(false)} screens={everyPage} patientSearchHref={null} canSearchPatients={false} lang={lang} allPages onNavigate={setCurrentHref}/>}
   {state.signedIn&&<KeyboardShortcutsModal open={shortcutsOpen&&!locked} onClose={()=>setShortcutsOpen(false)} lang={lang}/>}
  </div>;

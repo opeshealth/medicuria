@@ -45,9 +45,9 @@ function UnconnectedLists({role}:{role:ReturnType<typeof usePeople>["role"]}){
 }
 
 export function WorkHome(){
- const p=usePeople();const {t,lang,role}=p;
+ const p=usePeople();const {t,lang,role,caps}=p;
  const router=useRouter();
- const w=useWaiting(role);
+ const w=useWaiting(role,caps.phase!=="loading");
  const org=useOrg();
  const [me,setMe]=useState<{name?:string}|null>(null);
  const [staff,setStaff]=useState<{rows:StaffRow[];total:number}|null>(null);
@@ -116,8 +116,8 @@ export function WorkHome(){
 const notAllowedWords=(t:(en:string,fr:string)=>string,n:number)=>n===1?t("1 list is not open to your job; other people decide it.","1 liste n’est pas ouverte à votre poste ; d’autres personnes la traitent."):t(`${n} lists are not open to your job; other people decide them.`,`${n} listes ne sont pas ouvertes à votre poste ; d’autres personnes les traitent.`);
 
 export function WaitingPage(){
- const {t,lang,role}=usePeople();
- const w=useWaiting(role);
+ const {t,lang,role,caps}=usePeople();
+ const w=useWaiting(role,caps.phase!=="loading");
  const [kind,setKind]=useState("All");
  const kinds=useMemo(()=>[...new Set(w.items.map(x=>x.c.key))],[w.items]);
  const shown=w.items.filter(x=>kind==="All"||x.c.key===kind);
@@ -140,9 +140,11 @@ function ExpiringCard({t}:{t:(en:string,fr:string)=>string}){
  const setting=useFacilityNumber("/api/hr/proxy/facility-settings","hr_expiry_warning_days");
  const days=setting??EXPIRY_FALLBACK_DAYS;
  const [d,setD]=useState<{phase:"loading"}|{phase:"failed"}|{phase:"ready";x:ExpiringCounts}>({phase:"loading"});
- useEffect(()=>{if(setting!==null)setExpiryWindow(setting);const ctl=new AbortController();setD({phase:"loading"});
+ useEffect(()=>{if(setting!==null)setExpiryWindow(setting);},[setting]);
+ // Read again only when the hospital's window differs from the one already counted.
+ useEffect(()=>{const ctl=new AbortController();setD({phase:"loading"});
   void loadExpiring(days,ctl.signal).then(r=>{if(!ctl.signal.aborted)setD(r.ok?{phase:"ready",x:r.data}:{phase:"failed"});}).catch(()=>{if(!ctl.signal.aborted)setD({phase:"failed"});});
-  return()=>ctl.abort();},[days,setting]);
+  return()=>ctl.abort();},[days]);
  return <DwCard title={t("Expiring soon","Échéances proches")}>
   {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
    d.phase==="failed"?<NotConnected reason={t("End dates are not shown: not allowed for your role or not answered.","Les échéances ne sont pas affichées : non autorisé pour votre rôle ou sans réponse.")}/>:

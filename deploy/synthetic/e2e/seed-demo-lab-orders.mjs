@@ -43,7 +43,7 @@ for (const [target, tests, priority, values] of PLAN) {
     if (!r.ok) { why = `${name} as ${who.persona}: ${refusal(r)}`; return null; }
     reached = name; return r.data;
   };
-  const made = await step("REQUESTED", doctor, "orders", {patientId: v.patient, encounterId: v.encounter, priority, tests, indication: "SYNTHETIC demo request"});
+  const made = await step("REQUESTED", doctor, "orders", {patientId: v.patient, encounterId: v.encounter, priority, tests, indication: "Request entered at set-up, not a clinical indication"});
   const id = made?.id;
   const read = async () => (await tech.get(lab + "orders/" + id)).data;
   // With the order-flow setting on (the default) the order is already accepted when it is placed.

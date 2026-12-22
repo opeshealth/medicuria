@@ -4,6 +4,7 @@
  * list with chips, sort, export and print, the pending banner, KPI tiles, timeline and the "Not connected" line. It emits the drawing's own
  * class names inside `.dw-11`; pay.module.css holds only the few app rules that differ (flat, icon scale, control heights, focus).
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {Check,CircleAlert,Download,Plug,Printer,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
@@ -49,13 +50,12 @@ export function PayProvider({children}:{children:ReactNode}){
  const {ask,dialog}=useConfirmDialog(lang);
  const caps=useCapabilities("hr",PERMS);
  const [online,setOnline]=useState(true);
- const [toast,setToast]=useState("");
- const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const notice=useSavedNotice(),say=notice.say;
  useEffect(()=>{
   setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
   window.addEventListener("online",up);window.addEventListener("offline",down);
-  return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);if(timer.current)clearTimeout(timer.current);};
+  return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);};
  },[]);
  const t=useCallback((k:PayKey,v?:PayVars)=>pt(lang,k,v),[lang]);
  const who=useCallback((id:string|null|undefined)=>{
@@ -63,11 +63,10 @@ export function PayProvider({children}:{children:ReactNode}){
   const found=names.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase());
   return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
  },[names,lang]);
- const say=useCallback((m:string)=>{setToast(m);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),3200);},[]);
  const l=useCallback((en:string,fr:string)=>lang==="fr"?fr:en,[lang]);
  const hrt=useCallback((k:HrKey,v?:PayVars)=>translate(lang,k,v),[lang]);
  const value=useMemo(()=>({lang,t,l,hrt,online,caps,ask,who,say}),[lang,t,l,hrt,online,caps,ask,who,say]);
- return <PayContext.Provider value={value}>{children}{dialog}{toast&&<div id="toast" role="status" style={{display:"block"}}>{toast}</div>}</PayContext.Provider>;
+ return <PayContext.Provider value={value}>{children}{dialog}<SavedNotice notice={notice} id="toast"/></PayContext.Provider>;
 }
 
 /** The page frame of a payroll route: the drawing's own scope, the language switch outside the shell, the offline banner. */

@@ -45,6 +45,12 @@ test("the shell's role profiles map to the five drawn roles", () => {
  assert.equal(roleForProfile("R44"), "it");
  assert.equal(roleForProfile("R38"), "director");
  assert.equal(roleForProfile("R01"), null);
+ // The IT administrator does both jobs of the drawing: System administrator first, IT engineer for the pages only that role has.
+ assert.equal(roleForProfile("JOB-ITADMINISTRATOR"), "admin");
+ for(const page of menuFor("admin"))assert.equal(roleForProfile("JOB-ITADMINISTRATOR",page),"admin",page);
+ for(const page of registersFor("it"))assert.equal(canOpen(roleForProfile("JOB-ITADMINISTRATOR",page),page),true,page);
+ assert.equal(roleForProfile("JOB-ITADMINISTRATOR","audit"),"admin");
+ assert.equal(canOpen("admin","audit"),false);
 });
 
 test("steps are offered by state and role", () => {

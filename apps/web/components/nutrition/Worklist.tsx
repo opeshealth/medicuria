@@ -37,7 +37,7 @@ function Inner(){
   const al=r.allergenCodes;
   return <>
    {al===null?<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>
-    :al.length===0?<span>{t("wl.noAllergy")}</span>
+    :al.length===0?(r.noKnownAllergies===true?<span>{t("wl.noAllergy")}</span>:<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>)
     :<span className={styles.badges}>{al.map(a=><Badge key={a} tone="danger">{a}</Badge>)}</span>}
    {(r.restrictions??[]).length>0&&<div className={styles.badges+" "+styles.gapTop}>{r.restrictions!.map(x=><Badge key={x} tone="neutral">{x}</Badge>)}</div>}
    {r.allergyVerifiedAt&&<div className={styles.hint}>{t("wl.verified",{time:fmtTime(lang,r.allergyVerifiedAt)})}</div>}

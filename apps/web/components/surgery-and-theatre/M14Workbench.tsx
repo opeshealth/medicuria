@@ -9,6 +9,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
@@ -458,6 +459,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   return <>
    {back}
    {caseAllergy.status==="present"&&<div className="crit" role="alert"><ShieldAlert aria-hidden="true"/><div><b>{x.allergy}</b><span>{caseAllergy.summary}</span></div></div>}
+   {/* Silence would read as "no allergy" in the theatre: a gap is said in words. */}
+   {caseAllergy.status==="unknown"&&<Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(caseAllergy.why,locale)}</Pill>}
    <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+recordNumber(caseRef):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
     <Pill tone={caseRow.priority==="EMERGENCY"?"urgent":caseRow.priority==="URGENT"?"waiting":"idle"}>{state(caseRow.priority)}</Pill> {pill(caseRow.state)}
    </Profile>

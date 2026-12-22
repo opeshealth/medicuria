@@ -123,7 +123,7 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const items=d.rx?.items??[];
    return {head:["Médicament · Medicine","Dose","Voie · Route","Fréquence · Frequency","Durée · Duration","Qté · Qty"],
     rows:items.map(i=>[i.medicine,i.dose||"—",i.route||"—",i.frequency||"—",i.duration||"—",i.quantity]),
-    note:d.rx?`${d.rx.patientLine} · Prescripteur · Prescriber: ${d.rx.prescriber||"—"} · Allergies: ${d.rx.allergy||"—"}`:undefined};}
+    note:d.rx?`${d.rx.patientLine} · Prescripteur · Prescriber: ${d.rx.prescriber||"—"} · Allergies: ${d.rx.allergy||"non lues, à vérifier avec le patient · not read, check with the patient"}`:undefined};}
   case "drugsheet":{
    const code=s(d.drug?.name);
    const rows=(d.stock??[]).filter(b=>d.med(b.productCode)===code||s(b.productCode)===code).map(b=>[s(b.batchNo),s(b.expiryDate)||"—",s(b.available)+" "+s(b.unit),batchState(b,d.today)]);

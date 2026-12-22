@@ -4,6 +4,7 @@
  * Signs genuine RS256 JWTs with PKCE S256 verification and RFC 8693 audience-scoped token exchange.
  */
 import {createHash, createPublicKey, generateKeyPairSync, randomBytes, sign} from "node:crypto";
+import {verifiedClaims} from "../app-shell/verified-claims.mjs";
 import {DEMO_ROLES, SYNTHETIC_ISSUER, demoLoginEnabled} from "../demo-login.mjs";
 
 export const SYNTHETIC_CELL_ID = "11111111-1111-4111-8111-111111111111";
@@ -426,6 +427,7 @@ export function handleSyntheticTokenPost(bodyText, env = process.env) {
       iat: now,
       exp: now + lifetime,
       auth_time: now,
+      sid: randomBytes(16).toString("hex"),
       name: record.name,
       preferred_username: record.roleId,
       medicuria_persona: record.persona,
@@ -443,6 +445,18 @@ export function handleSyntheticTokenPost(bodyText, env = process.env) {
         expires_in: lifetime,
       },
     };
+  }
+
+  // The next short token of a running session: same person, same sign-in, at most 12 hours after it (this preview has no hospital settings).
+  if (grantType === "urn:medicuria:params:oauth:grant-type:session-renewal") {
+    const token = params.get("subject_token") || "";
+    const claims = verifiedClaims(token, {issuer: SYNTHETIC_ISSUER, audience: clientId, jwks: state.jwks});
+    const end = Number(claims?.auth_time) + 12 * 3600;
+    if (!claims || !(end > now)) {
+      return {status: 400, body: {error: "invalid_grant"}};
+    }
+    const exp = Math.min(now + lifetime, end);
+    return {status: 200, body: {token_type: "Bearer", expires_in: exp - now, access_token: signJwt({...claims, iat: now, exp, session_end: end, medicuria_grant_expires: exp})}};
   }
 
   if (grantType === "urn:ietf:params:oauth:grant-type:token-exchange") {

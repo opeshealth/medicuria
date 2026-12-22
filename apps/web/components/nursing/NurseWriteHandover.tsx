@@ -15,6 +15,7 @@
  * opened again, dropped on send or Cancel; nothing is stored or sent). One command id per patient and intent, kept until
  * answered: a retry after a lost answer is a replay, and a patient already sent is not sent again.
  */
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Bed,Clock,FilePen,LayoutGrid,NotebookText,Pencil,Save,Send,User,UserRound,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -78,7 +79,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  const [wards,setWards]=useState<{rows:{wardId:string;name:string}[]|null;failed:boolean}>({rows:null,failed:false});
  const [ward,setWard]=useState(kept?.ward??""),[shift,setShift]=useState(kept?.shift??0),[to,setTo]=useState(kept?.to??""),[general,setGeneral]=useState(kept?.general??"");
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
- const [notes,setNotes]=useState<Note[]>([]),[bad,setBad]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false);
+ const [notes,setNotes]=useState<Note[]>([]),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{if(!kept?.ward)try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}
   void fetch("/api/beds/proxy/occupancy",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
    const b=r.ok?await r.json() as {wards?:unknown}:null;
@@ -96,12 +97,13 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   setNotes(beds.rows.map(b=>{const h=latest(b.patientId);const base:Note={patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"Stable",
    s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:str(h?.recommendation),td:"",pd:""};
    const d=saved[b.patientId];return d?{...d,encounterId:b.encounterId,bed:b.bed}:base;}));},[beds.rows,received]);
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
+ const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const who=usePatientIdentities(notes.map(n=>n.patientId));
  const people=useMemo(()=>staff.entries.filter(e=>e.userRef),[staff.entries]);
  const setNote=(i:number,k:keyof Note,v:string|boolean)=>{setBad("");setNotes(ns=>ns.map((n,j)=>j===i?{...n,[k]:v}:n));};
  const name=(pid:string)=>who[pid]?.name??(who[pid]?.loading?"…":t.someone);
- const saveDraft=()=>{kept={ward,shift,to,general,notes:Object.fromEntries(notes.map(n=>[n.patientId,n]))};setToast(t.draftKept);};
+ const saveDraft=()=>{kept={ward,shift,to,general,notes:Object.fromEntries(notes.map(n=>[n.patientId,n]))};say(t.draftKept);};
  const cancel=()=>{kept=null;onClose("");};
  async function send(){
   if(busy)return;
@@ -173,7 +175,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
     <button type="button" className={"button-secondary "+s.btn} onClick={cancel} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
    </div>
   </form>
-  <p className={s.toast} role="status" aria-live="polite" data-nurse-handover-toast="">{toast}</p>
+  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-handover-toast":""}}/>
  </Dw3Page>;
 }
 export default NurseWriteHandover;

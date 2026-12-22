@@ -26,11 +26,11 @@ for (const [patient, target] of PLAN) {
   if (!EXISTING[patient]) { const r = await nurse.post("/api/clinical/triage/intake", {caseId, commandId: randomUUID(), patientId: patient}); if (!r.ok) why = `intake: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 160)}`; }
   const read = async () => (await nurse.get(`/api/clinical/triage/${patient}/${caseId}`)).data?.case;
   const plan = [
-    ["ARRIVAL_REASON", {text: COMPLAINTS[k % COMPLAINTS.length] + " (SYNTHETIC)"}],
-    ["FIRST_LOOK", emergency ? {text: "EMERGENCY", rationale: "SYNTHETIC demo: emergency signs at first look"} : {text: "NO_EMERGENCY_SIGNS"}],
+    ["ARRIVAL_REASON", {text: COMPLAINTS[k % COMPLAINTS.length]}],
+    ["FIRST_LOOK", emergency ? {text: "EMERGENCY", rationale: "Emergency signs at first look"} : {text: "NO_EMERGENCY_SIGNS"}],
     ["QUEUE_ENQUEUE", {reference: STATION}],
     ...(target === "QUEUED" || emergency ? [] : [["PAYMENT_CHECK", {}], ["QUEUE_CALL", {}], ["ASSESSMENT_BEGIN", {}],
-      ["ASSESSMENT_NARRATIVE", {text: "Presenting complaint: " + COMPLAINTS[k % COMPLAINTS.length] + " (SYNTHETIC demo)"}],
+      ["ASSESSMENT_NARRATIVE", {text: "Presenting complaint: " + COMPLAINTS[k % COMPLAINTS.length]}],
       ...VITALS.map(([code, unit, values]) => ["OBSERVATION_RECORD", {observation: {id: randomUUID(), code, value: values[k % values.length], unit, takenAt: new Date().toISOString()}}]),
       ...(target === "SIGNED" ? [["ASSESSMENT_ATTEST", {}]] : [])]),
   ];

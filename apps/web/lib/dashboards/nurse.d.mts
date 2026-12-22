@@ -13,7 +13,7 @@ export type ObservationAlert={alertId:string;patientId:string|null;kind:string;d
 export type DutyAlert={id:string;title:string;severity:string|null;state:string;escalated:boolean;ackDeadline:string|null;createdAt:string|null};
 export type Roster={id:string;department:string;periodStart:string|null;periodEnd:string|null;status:string};
 export type Shift={id:string;template:string;staffNumber:string|null;familyName:string|null;startsAt:string|null;endsAt:string|null;overtime:boolean};
-export type Allergy={state:"HAS_ALLERGIES"|"NO_KNOWN_ALLERGIES"|"NOT_ASSESSED";substances:string[];high:boolean};
+export type Allergy={state:"HAS_ALLERGIES"|"NO_KNOWN_ALLERGIES"|"NOT_ASSESSED"|"UNKNOWN";substances:string[];high:boolean};
 export type BoardAllergy=null|{phase:"unread"|Phase}|({phase:"ready"}&Allergy);
 export type BoardRow=Bed&{occupied:boolean;tasksOpen:number|null;tasksOverdue:number|null;dosesDue:number|null;dosesOverdue:number|null;alerts:number|null;allergy:BoardAllergy};
 export type SourceKey="occupancy"|"census"|"throughput"|"encounters"|"doses"|"myTasks"|"verify"|"handovers"|"observations"|"duty"|"rosters"|"consultQueue"|"triageQueue"|"myAssignments";
@@ -39,6 +39,8 @@ export function allergyUrl(patientId:string):string|null;
 export function allergiesUrl(patientIds:readonly string[]):string|null;
 export function allergiesOf(status:number,body:unknown):Map<string,Read<Allergy>>|null;
 export function rosterUrl(id:string):string|null;
+import type {AllergyState} from "../../components/dashboards/kit";
+export function allergyStateOfRead(phase:string|null|undefined,x:{state?:string;substances?:string[]}|null|undefined,lang:string):AllergyState;
 export const MAX_ALLERGY_READS:number;
 export const PANEL_ROWS:number;
 export function sourcesFor(area?:string):SourceKey[];
@@ -46,6 +48,8 @@ export function readsForPage(page:string,area?:string,drawnNurse?:boolean):{list
 export function mayRead(statuses:Record<string,string|undefined>|undefined,key:SourceKey):boolean;
 export const PARSERS:Readonly<Record<string,(body:unknown)=>unknown[]|null>>;
 export function parserFor(key:string):(body:unknown)=>unknown[]|null;
+export type Unread="denied"|"login"|"off"|"unavailable";
+export function whyUnread(result:{ok:boolean;status:number;error?:string}):Unread;
 export function readPhase(status:number,body:unknown,parse?:(body:unknown)=>unknown[]|null):Read<any>;
 export function hasRows(s:Read<unknown>|undefined):boolean;
 export function patientRef(id:string|null|undefined):string;

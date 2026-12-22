@@ -9,6 +9,7 @@ import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {queueCommand,sendQueueCommand,ticketForVisit,type OwnConsultation,type QueueCommand} from "../../lib/consultation/queue-commands.mjs";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
+import {finishGate,type FinishGate,type GatePart,type GateRead} from "../../lib/consultation/finish-gate.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {newIntentKey,uuid} from "../../lib/clinical-bff";
@@ -72,9 +73,10 @@ const pauseText={
 /** The drawn Finish-step gates (2-doctor.html journey: "No tests needed", acknowledge critical results before signing):
  *  finishing is blocked until the visit's real lab/imaging orders are read and either ticked as ordered or marked
  *  "No tests needed", and no critical laboratory notification for this patient is still open. A failed read blocks too. */
+const READING_GATE={phase:"reading",unread:[] as GatePart[],tests:0,criticalOpen:0} as const satisfies {phase:"reading";unread:GatePart[];tests:number;criticalOpen:number};
 const gateText={
- en:{title:"Before you finish",testsOrdered:"Tests were ordered for this visit",testsNone:"No tests needed",testsCount:"Tests ordered for this visit: {n}",criticalOk:"No critical result is waiting for your acknowledgement",criticalBlocked:"A critical result for this patient has not been acknowledged yet. Read it in the Results inbox before finishing.",testsBlocked:"Tick “No tests needed” or order the tests this visit needs before finishing.",unread:"This visit's tests and critical results could not be read, so finishing is blocked. Try again.",continueBtn:"Continue",cancelGate:"Cancel",readingGate:"Reading this visit's tests and critical results.",openResults:"Open Results inbox",retryGate:"Try again"},
- fr:{title:"Avant de terminer",testsOrdered:"Des examens ont été demandés pour cette consultation",testsNone:"Aucun examen nécessaire",testsCount:"Examens demandés pour cette consultation : {n}",criticalOk:"Aucun résultat critique n’attend votre acquittement",criticalBlocked:"Un résultat critique de ce patient n’a pas encore été acquitté. Lisez-le dans la boîte des résultats avant de terminer.",testsBlocked:"Cochez « Aucun examen nécessaire » ou demandez les examens dont cette consultation a besoin avant de terminer.",unread:"Les examens et résultats critiques de cette consultation n’ont pas pu être lus : la clôture est bloquée. Réessayez.",continueBtn:"Continuer",cancelGate:"Annuler",readingGate:"Lecture des examens et résultats critiques de cette consultation.",openResults:"Ouvrir la boîte des résultats",retryGate:"Réessayer"},
+ en:{title:"Before you finish",testsOrdered:"Tests were ordered for this visit",testsNone:"No tests needed",testsCount:"Tests ordered for this visit: {n}",criticalOk:"No critical result is waiting for your acknowledgement",criticalBlocked:"A critical result for this patient has not been acknowledged yet. Read it in the Results inbox before finishing.",testsBlocked:"Tick “No tests needed” or order the tests this visit needs before finishing.",unread:"{l} could not be read. This does not mean there are none, so finishing is blocked. Try again.",unread_lab:"This patient's laboratory orders",unread_imaging:"This patient's imaging requests",unread_critical:"This patient's critical results",continueBtn:"Continue",cancelGate:"Cancel",readingGate:"Reading this visit's tests and critical results.",openResults:"Open Results inbox",retryGate:"Try again"},
+ fr:{title:"Avant de terminer",testsOrdered:"Des examens ont été demandés pour cette consultation",testsNone:"Aucun examen nécessaire",testsCount:"Examens demandés pour cette consultation : {n}",criticalOk:"Aucun résultat critique n’attend votre acquittement",criticalBlocked:"Un résultat critique de ce patient n’a pas encore été acquitté. Lisez-le dans la boîte des résultats avant de terminer.",testsBlocked:"Cochez « Aucun examen nécessaire » ou demandez les examens dont cette consultation a besoin avant de terminer.",unread:"Lecture impossible : {l}. Cela ne veut pas dire qu’il n’y en a pas : la clôture est bloquée. Réessayez.",unread_lab:"les demandes de laboratoire de ce patient",unread_imaging:"les demandes d’imagerie de ce patient",unread_critical:"les résultats critiques de ce patient",continueBtn:"Continuer",cancelGate:"Annuler",readingGate:"Lecture des examens et résultats critiques de cette consultation.",openResults:"Ouvrir la boîte des résultats",retryGate:"Réessayer"},
 } as const;
 const text={
  en:{intro:"History, vitals, notes, diagnoses, orders and follow-up for one visit.",loading:"Opening the visit.",login:"Your session has ended. Sign in again.",
@@ -159,32 +161,26 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const patientName=patientLabel(who[visit.patient],lang);
  const [confirmFinish,setConfirmFinish]=useState(false),[finish,setFinish]=useState<Finish>("idle");
  const [gateOpen,setGateOpen]=useState(false),[gateNoTests,setGateNoTests]=useState(false),[gateRetry,setGateRetry]=useState(0);
- const [gate,setGate]=useState<{phase:"reading"|"ready"|"failed";tests:number;criticalOpen:number}>({phase:"reading",tests:0,criticalOpen:0});
+ const [gate,setGate]=useState<FinishGate|{phase:"reading";unread:GatePart[];tests:number;criticalOpen:number}>(READING_GATE);
  useEffect(()=>{setGateNoTests(false);setGateOpen(false);},[visit.patient,visit.encounter]);
  // Every opening starts as "reading": the answer of an earlier opening is never shown, nor lets Continue be pressed, before the new one arrives.
- const openGate=()=>{setGate({phase:"reading",tests:0,criticalOpen:0});setGateOpen(true);};
+ const openGate=()=>{setGate(READING_GATE);setGateOpen(true);};
  useEffect(()=>{if(!gateOpen||!uuid.test(visit.patient)||!uuid.test(visit.encounter))return;
-  const c=new AbortController();setGate({phase:"reading",tests:0,criticalOpen:0});
+  const c=new AbortController();setGate(READING_GATE);
   void (async()=>{
-   const get=async(u:string)=>{try{const r=await fetch(u,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});return r.status===200?await r.json() as Record<string,unknown>:null;}catch{return null;}};
-   const [lab,img,crit]=await Promise.all([
+   const get=async(u:string):Promise<GateRead>=>{try{const r=await fetch(u,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});return {status:r.status,body:await r.json().catch(()=>null) as unknown};}catch{return {status:0,body:null};}};
+   const [lab,imaging,critical]=await Promise.all([
     get("/api/lab/proxy/patients/"+visit.patient+"/orders"),
     get("/api/imaging/proxy/worklists/requests"),
     get("/api/lab/proxy/critical/open")]);
    if(c.signal.aborted)return;
-   const enc=visit.encounter.toLowerCase(),pat=visit.patient.toLowerCase();
-   const rows=(b:Record<string,unknown>|null,k:string)=>b&&Array.isArray(b[k])?(b[k] as Record<string,unknown>[]).filter(x=>!!x&&typeof x==="object"):[];
-   const labRows=rows(lab,"orders").length?rows(lab,"orders"):rows(lab,"items");
-   const labTests=labRows.filter(o=>{const e=typeof o.encounterId==="string"?o.encounterId.toLowerCase():typeof o.encounter==="string"?o.encounter.toLowerCase():null;return e===enc||e===null;}).length;
-   const imgRows=rows(img,"items").filter(o=>typeof o.patientId==="string"&&(o.patientId as string).toLowerCase()===pat&&(typeof o.encounterId!=="string"||(o.encounterId as string).toLowerCase()===enc));
-   const critRows=rows(crit,"notifications").filter(n=>typeof n.patientId==="string"&&(n.patientId as string).toLowerCase()===pat&&!["ACKNOWLEDGED","RESOLVED","CLOSED"].includes(String(n.status??"").toUpperCase()));
-   // "No critical result is waiting" may only be said after the critical results were really read; any other answer blocks finishing.
-   if(!crit||!Array.isArray(crit.notifications)){setGate({phase:"failed",tests:0,criticalOpen:0});return;}
-   setGate({phase:"ready",tests:labTests+imgRows.length,criticalOpen:critRows.length});
+   // "No tests" and "no critical result" may only be said after all three were really read; a read that failed is named and blocks finishing.
+   setGate(finishGate({lab,imaging,critical},visit.patient,visit.encounter));
   })();
   return()=>c.abort();},[gateOpen,gateRetry,visit.patient,visit.encounter]);
  const g=gateText[lang];
- const gateBlocked=gate.phase==="failed"?g.unread:gate.phase==="ready"&&gate.criticalOpen>0?g.criticalBlocked:gate.phase==="ready"&&gate.tests===0&&!gateNoTests?g.testsBlocked:null;
+ const unreadParts=gate.unread.map(x=>g[`unread_${x}`]).join(", "),gateUnread=g.unread.replace("{l}",unreadParts);
+ const gateBlocked=gate.phase==="failed"?gateUnread:gate.phase==="ready"&&gate.criticalOpen>0?g.criticalBlocked:gate.phase==="ready"&&gate.tests===0&&!gateNoTests?g.testsBlocked:null;
  // "Finish consultation" is offered whenever the open visit belongs to a ticket in consultation that this clinician started:
  // the ticket the queue handed over, or (after a reload, or when the visit was opened from a list) the one the server returned.
  const ticketId=screen!=="M05-S01"?null:ticket&&ticket.patient===visit.patient?ticket.entry:ticketForVisit(own.own,visit.patient,visit.encounter)?.entryId??null;
@@ -297,7 +293,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   {gateOpen&&screen==="M05-S01"&&<section aria-labelledby="cw-gate-h" data-finish-gates="">
     <h2 id="cw-gate-h" tabIndex={-1} ref={focusOnOpen}>{g.title}</h2>
     {gate.phase==="reading"&&<StateMessage kind="loading" message={g.readingGate}/>}
-    {gate.phase==="failed"&&<><StateMessage kind="error" message={g.unread} onRetry={()=>setGateRetry(n=>n+1)} lang={lang}/></>}
+    {gate.phase==="failed"&&<><StateMessage kind="error" message={gateUnread} onRetry={()=>setGateRetry(n=>n+1)} lang={lang}/></>}
     {gate.phase==="ready"&&<>
      {gate.tests>0?<p role="status">✓ {g.testsCount.replace("{n}",String(gate.tests))}</p>
      :<label><input type="checkbox" checked={gateNoTests} onChange={e=>setGateNoTests(e.target.checked)}/> {g.testsNone}</label>}

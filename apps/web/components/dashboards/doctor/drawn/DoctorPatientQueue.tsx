@@ -41,7 +41,7 @@ const TEXT={
 export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
  {en:"Triage queue",fr:"File de triage",lineEn:"Patients waiting after triage, most urgent first",lineFr:"Patients en attente après le triage, les plus urgents d’abord",icon:ClipboardPlus},
  {en:"Queue and handover",fr:"File et transmission",lineEn:"Move a patient to another clinician or service",lineFr:"Confier un patient à un autre soignant ou service",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"With",fr:"Avec"},{en:"Service",fr:"Service"},{en:"State",fr:"État"}]}},
- {en:"Encounter worklist",fr:"Liste des rencontres",lineEn:"Open visits you are responsible for",lineFr:"Les visites ouvertes dont vous êtes responsable",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"Visit",fr:"Visite"},{en:"Started",fr:"Début"},{en:"State",fr:"État"}]}},
+ {en:"Encounter worklist",fr:"Liste des consultations",lineEn:"Open visits you are responsible for",lineFr:"Les visites ouvertes dont vous êtes responsable",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"Visit",fr:"Visite"},{en:"Started",fr:"Début"},{en:"State",fr:"État"}]}},
  {en:"Emergency intake",fr:"Admission en urgence",lineEn:"Register an arrival that cannot wait",lineFr:"Enregistrer une arrivée qui ne peut pas attendre",icon:TriangleAlert},
  {en:"Triage assessment",fr:"Évaluation de triage",lineEn:"Vital signs, questions asked and acuity",lineFr:"Constantes, questions posées et gravité",icon:ClipboardPlus},
  {en:"Triage reassessment",fr:"Réévaluation du triage",lineEn:"Repeat triage for a patient still waiting",lineFr:"Refaire le triage d’un patient qui attend encore",icon:ClipboardPlus},

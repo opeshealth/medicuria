@@ -4,6 +4,7 @@
  * the list (search, chips with counts, sortable columns, pages) and the right-hand drawer (#veil/#box). Markup and class order follow the
  * drawing so its own scoped sheet (Dw5) applies as drawn; only the app's section 6 changes are in pharmacy-drawn-overrides.module.css. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {ArrowUpDown,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
@@ -127,14 +128,13 @@ export function Check({label,checked,onChange}:{label:ReactNode;checked:boolean;
 
 /** Pharmacy service reads and commands for the drawn pages, through /api/pharmacy/proxy; one Idempotency-Key per intent (a retry after a lost reply replays). */
 export type Blocked=""|"signedout"|"notallowed"|"off"|"offline";
-export type Io={get:(<X>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry:(route:string)=>boolean};post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;toast:(m:string)=>void};
+export type Io={get:(<X>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry:(route:string)=>boolean};post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;/** A step that was saved. */toast:(m:string)=>void;/** A refusal or a failed read: it stays until closed. */fail:(m:string)=>void};
 const IoContext=createContext<Io|null>(null);
 export function useIo(){const io=useContext(IoContext);if(!io)throw new Error("pharmacy io");return io;}
 /** bare: wraps drawers opened from another page, without the page layout of its own. */
 export function PharmacyFrame({title:given,page,bare,children}:{title:string|readonly [string,string];page?:string;bare?:boolean;children:ReactNode}){
  const [lang]=useShellLanguage();
- const [toast,setToast]=useState("");const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const showToast=useCallback((m:string)=>{setToast(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),2200);},[]);
+ const notice=useSavedNotice();
  const [blocked,setBlocked]=useState<Blocked>(""),[busy,setBusy]=useState(false);const intents=useRef<Record<string,string>>({});const pending=useRef(false);
  const explain=useCallback((status:number,error:string)=>{if(status===401)setBlocked("signedout");else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&error!=="permission_denied"&&!error.endsWith("_must_be_independent"))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[]);
  const outages=useRef(new Set<string>());
@@ -153,11 +153,11 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  const main=blocked==="signedout"?<><h2>{say("Signed out","Déconnecté")}</h2><Note tone="warn" icon={LockIcon}>{say("You are signed out.","Vous êtes déconnecté.")}</Note><Bar><B icon={LogInIcon} primary href="/login">{say("Sign in again","Se reconnecter")}</B></Bar></>
   :blocked==="notallowed"||blocked==="off"?<><h2>{say("Not allowed","Non autorisé")}</h2><Note tone="danger" icon={LockIcon}>{blocked==="off"?say("Dispensing is not switched on in this hospital. An administrator switches it on.","La dispensation n’est pas activée dans cet hôpital. Un administrateur l’active."):say("This is not part of the pharmacist's work.","Ceci ne fait pas partie du travail du pharmacien.")}</Note><Bar><B icon={HomeIcon} primary href="/workforce">{say("Back to the dashboard","Retour au tableau de bord")}</B></Bar></>
   :<><h2>{title}</h2>{children}</>;
- return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:showToast}}>
+ return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:notice.say,fail:notice.fail}}>
   <Dw5 className={over.host}><div lang={lang} data-pharmacy-page={page}>
    {blocked==="offline"&&<div className="ph-off" role="status">{say("Offline. You can read, but nothing can be changed until the server is back.","Hors ligne. Vous pouvez lire, mais rien ne peut être modifié avant le retour du serveur.")}</div>}
    {bare?main:<div className="page cx" tabIndex={-1}>{main}</div>}
-   {toast&&<div className={css.toast} role="status">{toast}</div>}</div></Dw5>
+   <SavedNotice notice={notice} className={css.toast}/></div></Dw5>
  </IoContext.Provider></LangContext.Provider>;
 }
 export const isId=(v:unknown)=>uuid.test(s(v));

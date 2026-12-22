@@ -24,6 +24,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {SOURCES,hasRows,parserFor,patientRef,readPhase,type TriageWaiting} from "../../lib/dashboards/nurse.mjs";
@@ -48,13 +49,13 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 
 export const PATIENT_RECORD_TEXT={
  en:{title:"Patient record",summary:"Summary",vitals:"Vital signs",medicines:"Medicines",orders:"Orders and samples",chart:"Ward chart",careplan:"Care plan",documents:"Documents",
-  tabs:"Patient record sections",years:"years",female:"Female",male:"Male",notRecorded:"Not recorded",allergy:"Allergy: {a}",noAllergy:"No known allergy",allergyUnknown:"Allergies not checked yet",
+  tabs:"Patient record sections",years:"years",female:"Female",male:"Male",notRecorded:"Not recorded",allergy:"Allergy: {a}",noAllergy:"No known allergy",
   inFor:"In for",dueToday:"Checks due today",nothingDue:"Nothing listed for today.",planUnread:"The check list could not be read.",loading:"Loading…",failed:"This part could not be loaded. This does not mean there is nothing here.",
   when:"Time",by:"By",readings:"Readings",medicine:"Medicine",route:"Route",due:"Due",state:"State",orderOrSample:"Order or sample",sample:"Sample: {t}",latestVitals:"Latest vital signs",bloodGroup:"Blood group",today:"Today",where:"Where",score:"Warning score",triage:"Triage",noReadings:"No readings yet.",noMedicine:"No medicine is prescribed.",noOrder:"No order.",conscious:"Consciousness",problem:"Problem",review:"Review",
   recordVitals:"Record vital signs",wardRound:"Bedside",giveMedicines:"Give medicines",openCarePlan:"Open care plan",noPatient:"Choose the patient from Inpatients first.",backInpatients:"Inpatients",
   ordersWord:"Doctor's orders",noTitle:"No title written",newCarePlan:"New care plan"},
  fr:{title:"Dossier patient",summary:"Résumé",vitals:"Signes vitaux",medicines:"Médicaments",orders:"Prescriptions et prélèvements",chart:"Feuille du service",careplan:"Plan de soins",documents:"Documents",
-  tabs:"Sections du dossier patient",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",noAllergy:"Aucune allergie connue",allergyUnknown:"Allergies pas encore vérifiées",
+  tabs:"Sections du dossier patient",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",noAllergy:"Aucune allergie connue",
   inFor:"Motif",dueToday:"Contrôles dus aujourd’hui",nothingDue:"Rien n’est listé pour aujourd’hui.",planUnread:"La liste des contrôles n’a pas pu être lue.",loading:"Chargement…",failed:"Cette partie n’a pas pu être chargée. Cela ne veut pas dire qu’il n’y a rien.",
   when:"Heure",by:"Par",readings:"Mesures",medicine:"Médicament",route:"Voie",due:"À faire",state:"État",orderOrSample:"Prescription ou prélèvement",sample:"Prélèvement : {t}",latestVitals:"Dernières constantes",bloodGroup:"Groupe sanguin",today:"Aujourd’hui",where:"Lieu",score:"Score d’alerte",triage:"Triage",noReadings:"Aucune mesure pour l’instant.",noMedicine:"Aucun médicament n’est prescrit.",noOrder:"Aucune prescription.",conscious:"Conscience",problem:"Problème",review:"Révision",
   recordVitals:"Noter les constantes",wardRound:"Au chevet",giveMedicines:"Donner les médicaments",openCarePlan:"Ouvrir le plan",noPatient:"Choisissez d’abord le patient dans Hospitalisés.",backInpatients:"Hospitalisés",
@@ -178,7 +179,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
    {demo?<div className={s.g}>{demo}</div>:null}
    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
     :allergy.status==="none"?<div className={s.pill+" "+s.mt8} data-tone="ok">{t.noAllergy}</div>
-    :<div className={s.pill+" "+s.mt8} data-tone="warn">{t.allergyUnknown}</div>}
+    :<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>}
    <div className={s.row}>
     {waiting&&<PatientTaskLink screen="M03-S03" patient={pid} encounter={enc} triageCase={waiting.caseId} className={"button-primary "+s.btn}><Stethoscope aria-hidden="true"/>{t.triage}</PatientTaskLink>}
     <PatientTaskLink screen="M06-S01" patient={pid} encounter={enc} className={"button-secondary "+s.btn}><HeartPulse aria-hidden="true"/>{t.recordVitals}</PatientTaskLink>

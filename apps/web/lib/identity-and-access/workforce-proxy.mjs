@@ -4,7 +4,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
 const jobCode = /^JOB_[A-Z0-9_]{1,56}$/;
 /** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
-const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr"];
+const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr", "hrs"];
 const FORBIDDEN = ["actor_ref", "facility_id", "actorRef", "facilityId", "cell", "cellId"];
 
 /** The staff-signin path for a browser path and method, or null when not allowed. */
@@ -20,9 +20,9 @@ export function target(method, segments) {
   // Settings: propose a change; a second person approves or refuses it.
   if (a === "settings" && b === "proposals" && segments.length === 2) return "/internal/workforce/settings/proposals";
   if (a === "settings-proposals" && uuid.test(b ?? "") && c === "decision") return `/internal/workforce/settings/proposals/${b}/decision`;
-  // Staff accounts: prepare, decide, one-time password, one more job; one job decided or ended.
+  // Staff accounts: prepare, decide, one-time password, one more job, end a lock, new PIN; one job decided or ended.
   if (a === "staff-accounts" && segments.length === 1) return "/internal/workforce/staff-accounts";
-  if (a === "staff-accounts" && uuid.test(b ?? "") && ["decision", "one-time-password", "jobs"].includes(c)) return `/internal/workforce/staff-accounts/${b}/${c}`;
+  if (a === "staff-accounts" && uuid.test(b ?? "") && ["decision", "one-time-password", "jobs", "unlock", "pin-reset"].includes(c)) return `/internal/workforce/staff-accounts/${b}/${c}`;
   if (a === "staff-job-assignments" && uuid.test(b ?? "") && ["decision", "end"].includes(c)) return `/internal/workforce/staff-job-assignments/${b}/${c}`;
   if (a === "accounts" && uuid.test(b ?? "") && c === "changes") return `/internal/workforce/accounts/${b}/changes`;
   if (a === "account-changes" && uuid.test(b ?? "") && c === "decision") return `/internal/workforce/account-changes/${b}/decision`;
@@ -31,6 +31,8 @@ export function target(method, segments) {
   if (a === "roles" && uuid.test(b ?? "") && (c === "decision" || c === "retirement")) return `/internal/workforce/roles/${b}/${c}`;
   return null;
 }
+
+const goodReason = v => typeof v === "string" && v.trim().length >= 5 && v.length <= 300;
 
 /** The form body for staff-signin, or an error code. Only the fields the step takes are passed on. */
 export function formBody(path, body, identity) {
@@ -76,7 +78,15 @@ export function formBody(path, body, identity) {
     }
     if (create && !(f.get("given_name")?.trim() && f.get("family_name")?.trim())) return { error: "name_required" };
   } else if (path.endsWith("/one-time-password")) {
-    // Nothing but the command id: the password is made by the server and shown once in its answer.
+    // The password is made by the server and shown once in its answer. A reset replaces the person's own password too, so it needs a reason.
+    if (body.reset != null && typeof body.reset !== "boolean") return { error: "invalid_request" };
+    if (body.reset) {
+      if (!goodReason(body.reason)) return { error: "reason_required" };
+      f.set("reset", "true"); f.set("reason", body.reason);
+    }
+  } else if (path.startsWith("/internal/workforce/staff-accounts/") && (path.endsWith("/unlock") || path.endsWith("/pin-reset"))) {
+    if (!goodReason(body.reason)) return { error: "reason_required" };
+    f.set("reason", body.reason);
   } else if (path.startsWith("/internal/workforce/staff-job-assignments/") && path.endsWith("/end")) {
     if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.length > 500) return { error: "reason_required" };
     f.set("reason", body.reason);

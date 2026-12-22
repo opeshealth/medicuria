@@ -85,7 +85,9 @@ class StaffAccountPgTest {
       public String accountApprover() throws Exception { return real.accountApprover(); }
       public int highestSequence(String p) throws Exception { return real.highestSequence(p); }
       public boolean staffIdUsed(String s) throws Exception { return real.staffIdUsed(s); }
-      public CredentialStore.OneTimePassword issue(String s, UUID p, boolean o, UUID i, UUID m) throws Exception { return real.issue(s, p, o, i, m); }
+      public CredentialStore.OneTimePassword issue(String s, UUID p, boolean o, UUID i, UUID m, String why) throws Exception { return real.issue(s, p, o, i, m, why); }
+      public void unlock(String s, UUID by, String why) throws Exception { real.unlock(s, by, why); }
+      public void resetPin(String s, UUID by, String why) throws Exception { real.resetPin(s, by, why); }
       public Map<UUID, CredentialStore.FirstSignIn> firstSignIns(Collection<UUID> p) throws Exception { return real.firstSignIns(p); }
       public void endSessions(UUID p, String why) throws Exception { ended.add(p); real.endSessions(p, why); }
     });
@@ -411,6 +413,28 @@ class StaffAccountPgTest {
     assertEquals(0, count("staff_notices", "status='PENDING'"));
   }
 
+  /** V439: helping a person who cannot get in. The same administrators as the one-time password, a reason, never for oneself. */
+  @Test void anAdministratorUnlocksResetsThePinAndReplacesThePassword() throws Exception {
+    String[] n = nurse();
+    var why = new String[] {"reason", "Identity checked at the desk"};
+    refusal(409, "no_sign_in_yet", api.unlock(form(maker, UUID.randomUUID(), why), n[0]));
+    String first = field(ok(api.oneTimePassword(form(maker, UUID.randomUUID()), n[0])), "one_time_password");
+    assertEquals(CredentialStore.SetResult.OK, store.completeFirstSignIn(cell, n[2], first.toCharArray(), "a long own password".toCharArray(), "402917".toCharArray(), Instant.now()));
+    try (var c = CredentialStore.scoped(this::signIn, cell).open(); var s = c.createStatement()) { s.execute("UPDATE medicuria_signin.credentials SET admin_locked=true"); }
+    assertTrue(ok(api.account(form(maker, UUID.randomUUID()), n[0])).getBody().replace(" ", "").contains("\"sign_in_locked\":true"));
+    refusal(422, "reason_required", api.unlock(form(maker, UUID.randomUUID()), n[0]));
+    refusal(403, "authority_denied", api.unlock(form(stranger, UUID.randomUUID(), why), n[0]));
+    owner("INSERT INTO medicuria_identity.m33_authorities VALUES(?,?,?::uuid,true,false,false,false,false,true,now()+interval '1 year')", cell, fac, n[1]);
+    refusal(403, "maker_checker_required", api.unlock(form(UUID.fromString(n[1]), UUID.randomUUID(), why), n[0]));
+    assertTrue(ok(api.unlock(form(maker, UUID.randomUUID(), why), n[0])).getBody().replace(" ", "").contains("\"sign_in_locked\":false"));
+    ok(api.resetPin(form(maker, UUID.randomUUID(), why), n[0]));
+    assertEquals(CredentialStore.Outcome.MUST_SET_PIN, store.signIn(cell, n[2], CredentialStore.Method.PASSWORD, "a long own password".toCharArray(), true, Instant.now()).outcome());
+    refusal(409, "already_active", api.oneTimePassword(form(maker, UUID.randomUUID()), n[0]));
+    refusal(422, "reason_required", api.oneTimePassword(form(maker, UUID.randomUUID(), "reset", "true"), n[0]));
+    String again = field(ok(api.oneTimePassword(form(maker, UUID.randomUUID(), "reset", "true", "reason", "Forgot the password"), n[0])), "one_time_password");
+    assertEquals(CredentialStore.Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, n[2], CredentialStore.Method.PASSWORD, again.toCharArray(), true, Instant.now()).outcome());
+  }
+
   /** The drawing-15 settings: reached through the running service (AdminSettingsController is imported), read, proposed and approved. */
   @Test void theStaffAccountSettingsAreChangedByTwoPeople() throws Exception {
     owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
@@ -420,12 +444,13 @@ class StaffAccountPgTest {
     var read = ok(settings.read("Bearer web", maker.toString(), fac.toString()));
     assertTrue(read.getBody().replace(" ", "").contains("\"otp\":\"72\",\"pfx\":\"ACC\",\"appr\":\"HUMAN_RESOURCES\""), read.getBody());
     refusal(403, "authority_denied", settings.read("Bearer web", stranger.toString(), fac.toString()));
-    for (var bad : List.of(Map.entry("otp", "0"), Map.entry("otp", "337"), Map.entry("pfx", "acc"), Map.entry("appr", "NOBODY")))
+    for (var bad : List.of(Map.entry("otp", "0"), Map.entry("otp", "337"), Map.entry("pfx", "acc"), Map.entry("appr", "NOBODY"), Map.entry("hrs", "25")))
       refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, bad.getKey(), bad.getValue())));
-    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "otp", "48", "pfx", "PPH", "appr", "SECOND_ADMINISTRATOR"))), "status"));
+    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "otp", "48", "pfx", "PPH", "appr", "SECOND_ADMINISTRATOR", "hrs", "10"))), "status"));
     String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
     refusal(403, "maker_checker_required", settings.decide("Bearer web", id, maker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
     assertEquals("APPROVED", field(ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null)), "status"));
+    assertTrue(ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "").contains("\"hrs\":\"10\""));
     assertEquals("PPH", store.accountIdPrefix(cell)); assertEquals("SECOND_ADMINISTRATOR", store.accountApprover(cell));
     String[] n = nurse();
     assertEquals(StaffId.format("PPH", 1), n[2]);

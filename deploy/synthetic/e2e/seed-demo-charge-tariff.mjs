@@ -6,7 +6,7 @@
 // Run: node deploy/synthetic/e2e/seed-demo-charge-tariff.mjs
 import {signIn} from "./demo-session.mjs";
 
-const BASIS = "SYNTHETIC-DEMO invented tariff - not a hospital price";
+const BASIS = "Invented price - not a hospital price";
 const BASE = "/api/billing-and-cashier/proxy/config/";
 let failed = 0;
 function must(r, what) {
@@ -34,11 +34,11 @@ const code = r => r.code;
 
 // Ledger and charge codes: the currency and the patient receivable already exist (the v4 billing import); a revenue account for services is new.
 await step("ledger account SYN-REV-SERVICES", () => ensure("ledger-accounts",
-  {code: "SYN-REV-SERVICES", name: "SYNTHETIC-DEMO service revenue", accountType: "REVENUE", normalSide: "CREDIT"}, byCode("SYN-REV-SERVICES"), code));
+  {code: "SYN-REV-SERVICES", name: "Service revenue", accountType: "REVENUE", normalSide: "CREDIT"}, byCode("SYN-REV-SERVICES"), code));
 
 const charges = [
-  {code: "SYN-DEMO-LAB-TEST", description: "Laboratory test (SYNTHETIC-DEMO tariff)", price: 1500},
-  {code: "SYN-DEMO-MEDICINE-UNIT", description: "Medicine, per unit dispensed (SYNTHETIC-DEMO tariff)", price: 50},
+  {code: "SYN-DEMO-LAB-TEST", description: "Laboratory test", price: 1500},
+  {code: "SYN-DEMO-MEDICINE-UNIT", description: "Medicine, per unit dispensed", price: 50},
 ];
 for (const c of charges) {
   await step(`charge code ${c.code}`, () => ensure("charge-codes",

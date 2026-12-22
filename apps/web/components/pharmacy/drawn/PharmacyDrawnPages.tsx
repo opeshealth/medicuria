@@ -12,7 +12,9 @@ import {PharmacyMedicineRequests} from "../../stores/PharmacyMedicineRequests";
 import Link from "next/link";
 import {createContext,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import type {PharmacyFocus} from "./route";
-import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {allergyStateFrom,usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {allergyCall} from "../../../lib/allergies/client";
+import {allergyGapWords,allergyWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {AlertTriangle,Archive,ArrowLeft,ArrowLeftRight,ArrowUpCircle,Barcode,BookOpen,CalendarClock,Check as CheckIcon,CheckCheck,CircleCheck,ClipboardCheck,Download,Eye,FileText,FolderOpen,Hand,Info,List as ListIcon,Lock,MessageCircleQuestion,MoreHorizontal,PauseCircle,Pill,Play,Plus,Printer,RefreshCw,Send,ShieldCheck,Replace,ShoppingCart,SlidersHorizontal,X,Trash2,Truck,Undo2,Users} from "lucide-react";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -102,11 +104,11 @@ const caution=(lang:string,code:string)=>{if(/^NOT_/.test(code))return "";const 
 
 /** A paper is opened only when what it prints has been read: an unread list would print as an empty one. */
 function useDocOpener(open:(id:DocId)=>void){
- const {say}=useSay();const {toast}=useIo();
- return (id:DocId,...reads:unknown[])=>reads.some(v=>v===null||v===undefined||v==="failed")?toast(say("These records are not read yet. Try again in a moment.","Ces données ne sont pas encore lues. Réessayez dans un instant.")):open(id);
+ const {say}=useSay();const {fail}=useIo();
+ return (id:DocId,...reads:unknown[])=>reads.some(v=>v===null||v===undefined||v==="failed")?fail(say("These records are not read yet. Try again in a moment.","Ces données ne sont pas encore lues. Réessayez dans un instant.")):open(id);
 }
 function QueuePage(){
- const {say}=useSay();const {toast}=useIo();const q=useQueue();const {time}=useClock();
+ const {say}=useSay();const {fail}=useIo();const q=useQueue();const {time}=useClock();
  const waiting=q.rows?sortedWaiting(q.rows.filter(r=>stageOf(r)!=="Handed over")):null;
  const next=waiting?.find(r=>!r.stopRequested&&stageOf(r)!=="Exception"&&s(r.holdStatus)!=="ACTIVE");
  const whyNone=q.raw==="failed"?say("The queue could not be read.","La file n’a pas pu être lue."):waiting===null?say("Reading the queue…","Lecture de la file…"):waiting.length?say("Those waiting are on hold, stopped or have a problem.","Celles qui attendent sont suspendues, arrêtées ou ont un problème."):say("No prescription is waiting.","Aucune ordonnance n’attend.");
@@ -114,7 +116,7 @@ function QueuePage(){
  useOnce(!!order&&!!q.rows,()=>{const r=q.rows?.find(x=>s(x.orderRef).toLowerCase()===order!.toLowerCase());if(r)q.disp(r);});
  return <>
   {/* As drawn the button keeps its colour with nothing to take: pressing it says why, and the same words stand beside it. */}
-  <Bar><B icon={Play} primary onClick={()=>next?q.disp(next):toast(whyNone)}>{say("Take next prescription","Prendre l’ordonnance suivante")}</B><B icon={Barcode} onClick={()=>q.drawer.open({title:say("Scan barcode","Scanner le code-barres"),body:<ScanForm q={q}/>})}>{say("Scan barcode","Scanner le code-barres")}</B>
+  <Bar><B icon={Play} primary onClick={()=>next?q.disp(next):fail(whyNone)}>{say("Take next prescription","Prendre l’ordonnance suivante")}</B><B icon={Barcode} onClick={()=>q.drawer.open({title:say("Scan barcode","Scanner le code-barres"),body:<ScanForm q={q}/>})}>{say("Scan barcode","Scanner le code-barres")}</B>
    {!next&&<span data-why-off style={{alignSelf:"center"}}>{whyNone}</span>}</Bar>
   {q.raw==="failed"?<Note tone="danger" icon={AlertTriangle}>{say("The queue could not be read. This does not mean it is empty. Trying again…","La file n’a pas pu être lue. Cela ne signifie pas qu’elle est vide. Nouvel essai en cours…")}</Note>
    :<QueueList rows={waiting} q={q} time={time}/>}
@@ -328,7 +330,7 @@ function DispensingPage(){
 const OUTCOMES:[string,string,string][]=[["HANDED_OVER","Handed over","Remis"],["NOT_HANDED_OVER","Not handed over","Non transmis"],["NO_STOCK_EFFECT","No effect on stock","Sans effet sur le stock"]];
 /** One problem, as drawn: open (propose an outcome with evidence), proposed (a different person confirms) or resolved (read only). */
 function ExceptionBody({e,patient,done}:{e:Row;patient:string;done:(m:string)=>void}){
- const {lang,say}=useSay();const {post,busy,toast}=useIo();const me=useCurrentStaff(),staff=useStaffNames();const [err,setErr]=useState(""),[print,setPrint]=useState(false);
+ const {lang,say}=useSay();const {post,busy,toast,fail}=useIo();const me=useCurrentStaff(),staff=useStaffNames();const [err,setErr]=useState(""),[print,setPrint]=useState(false);
  const all=rowsOf(useRead<Row[]>(print?"exceptions":null)),names=usePatientNames((all??[]).map(x=>s(x.patientRef)));const med=useMedicineNames(lang);
  const id=s(e.exceptionId).toLowerCase(),state=s(e.status),what=s(e.evidence)||stateLabel(e.kind,lang);
  const outcome=(v:unknown)=>{const o=OUTCOMES.find(x=>x[0]===s(v));return o?say(o[1],o[2]):s(v)||"—";};
@@ -341,7 +343,7 @@ function ExceptionBody({e,patient,done}:{e:Row;patient:string;done:(m:string)=>v
     :<Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(r=>r.ok?done(say("Problem resolved","Problème résolu")):setErr(refusalWords(r.error,lang)))}>{say("Confirm","Confirmer")}</Ok>}</>;
  }
  return <>{lead}<ProposeOutcome e={e} done={done}>
-   <Bar>{s(e.kind)==="UNCONFIRMED_HANDOVER"&&isId(e.dispenseId)&&<B icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>void post("dispenses/"+s(e.dispenseId).toLowerCase()+"/handover-confirmation",{}).then(r=>toast(r.ok?say("Confirmation sent","Confirmation envoyée"):refusalWords(r.error,lang)))}>{say("Send confirmation to prescriber again","Renvoyer la confirmation au prescripteur")}</B>}
+   <Bar>{s(e.kind)==="UNCONFIRMED_HANDOVER"&&isId(e.dispenseId)&&<B icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>void post("dispenses/"+s(e.dispenseId).toLowerCase()+"/handover-confirmation",{}).then(r=>r.ok?toast(say("Confirmation sent","Confirmation envoyée")):fail(refusalWords(r.error,lang)))}>{say("Send confirmation to prescriber again","Renvoyer la confirmation au prescripteur")}</B>}
     <B icon={Printer} onClick={()=>setPrint(true)}>{say("Print problem list","Imprimer la liste des problèmes")}</B></Bar></ProposeOutcome>
   {print&&all&&<DocPreview docId="problems" lang={lang} onClose={()=>setPrint(false)} data={{exceptions:all.map(x=>s(x.exceptionId)===s(e.exceptionId)?{...x,patientRef:s(x.patientRef)||s(e.patientRef)}:x),med,person:v=>s(v)&&s(v)===s(e.patientRef)?patient:names(v),today:todayStr()}}/>}</>;
 }
@@ -377,7 +379,7 @@ function PatientsPage(){
   cols={[{head:say("Patient","Patient"),cell:g=>nameOf(g[0],q.names),sort:g=>nameOf(g[0],q.names)},{head:say("Current medicines","Médicaments actuels"),cell:g=>say(`${g.length} active`,`${g.length} en cours`),sort:g=>g.length},
    {head:say("Allergy","Allergie"),cell:g=><AllergyCell patient={s(g[0].patientRef)}/>,sort:g=>g.some(r=>r.allergyOnRecord===true)?0:g.some(r=>r.allergyOnRecord===false)?1:2},{head:"",cell:g=><B icon={FolderOpen} href={prescriptionHref(g[0].orderRef)}>{say("Open record","Ouvrir le dossier")}</B>}]}/>;
 }
-function AllergyCell({patient}:{patient:string}){const {lang,say}=useSay();const a=usePatientAllergyStatus(patient||null,lang);return <>{a.status==="present"?a.summary:a.status==="none"?say("None known","Aucune connue"):"—"}</>;}
+function AllergyCell({patient}:{patient:string}){const {lang,say}=useSay();const a=usePatientAllergyStatus(patient||null,lang);return <>{a.status==="present"?a.summary:a.status==="none"?say("None known","Aucune connue"):allergyGapWords(a.why,lang)}</>;}
 
 // ---------------- Drug Information ----------------
 function DrugInfoPage(){
@@ -787,7 +789,7 @@ function InteractionListSection({back}:{back:()=>void}){
 const NEEDS_RECORD:DocId[]=["label","slip","countsheet","variance","shelf"];
 /** Which record the paper is for: a supply, a prescription, a stock count or a batch, each from the pharmacy's own lists. */
 function PickRecordForm({id,dispenses,stock,med,onLabel,onPick}:{id:DocId;dispenses:Row[]|null;stock:Row[]|null;med:(c:unknown)=>string;onLabel:(dispenseId:string)=>void;onPick:(d:Partial<DocData>)=>void}){
- const {say}=useSay();const {get}=useIo();const {date}=useClock();const [v,setV]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false);
+ const {lang,say}=useSay();const {get}=useIo();const {date}=useClock();const [v,setV]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false);
  const isCount=id==="countsheet"||id==="variance";
  const queue=useRead<Row[]>(id==="slip"?"queue":null),counts=useRead<Row[]>(isCount?"counts":null);
  const asked=id==="slip"?queue:counts;
@@ -805,7 +807,10 @@ function PickRecordForm({id,dispenses,stock,med,onLabel,onPick}:{id:DocId;dispen
    // Dose, route, frequency and duration come from the prescription itself. Without them the paper would tell the patient nothing.
    const p=await medicationCall<Row>("GET","prescription/"+s(x.orderRef).toLowerCase());
    if(!p.ok)return setErr(say("The prescription could not be read. The instructions cannot be printed without it.","L’ordonnance n’a pas pu être lue. Les consignes ne peuvent pas être imprimées sans elle."));
-   onPick({rx:{patientLine:nameOf(x,names),prescriber:"",allergy:"",items:[{medicine:med(x.productCode),dose:s(p.data.dose),route:s(p.data.route),frequency:s(p.data.frequency),duration:s(p.data.duration),quantity:`${qty(x.quantity)} ${s(x.unit)}`}]}});
+   // The paper always says what is known about allergies, or that they could not be read.
+   const patient=s(x.patientRef).toLowerCase(),al=isId(patient)?await allergyCall<unknown>("GET","summary/"+patient):null;
+   const allergy=allergyWords(al?.ok?allergyStateFrom(al.data,patient,lang==="fr"?"fr":"en"):{status:"unknown",why:al?.status===403?"denied":"unread"},lang);
+   onPick({rx:{patientLine:nameOf(x,names),prescriber:"",allergy,items:[{medicine:med(x.productCode),dose:s(p.data.dose),route:s(p.data.route),frequency:s(p.data.frequency),duration:s(p.data.duration),quantity:`${qty(x.quantity)} ${s(x.unit)}`}]}});
   }finally{setBusy(false);}
  };
  const what=id==="shelf"?say("Batch","Lot"):isCount?say("Stock count","Inventaire"):id==="slip"?say("Prescription","Ordonnance"):say("Medicine given","Médicament donné");

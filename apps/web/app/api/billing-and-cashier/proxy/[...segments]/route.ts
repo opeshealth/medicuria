@@ -3,6 +3,7 @@ import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {isAllowed,isSafeSegments,safeQuery,upstreamPath,isSettingsChange} from "../../../../../lib/billing-and-cashier/proxy-policy";
+import {BILLING_FIELDS,plainFields} from "../../../../../lib/plain-label.mjs";
 
 /**
  * Same-origin proxy for the M19 billing screens. Adds the bearer token from the HttpOnly operations session cookie,
@@ -53,7 +54,8 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   if(raw.length>2097152)return send("billing_unavailable",503);
   let data;
   try{data=JSON.parse(raw);}catch{return send("billing_unavailable",503);}
-  return NextResponse.json(data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  const plain=method==="GET"?plainFields(data,path.startsWith("config/")?[...BILLING_FIELDS,"name"]:BILLING_FIELDS):data;
+  return NextResponse.json(plain,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return send("billing_unavailable",503);}
 }
 export async function GET(request:NextRequest,context:RouteContext){return proxy(request,context,"GET");}

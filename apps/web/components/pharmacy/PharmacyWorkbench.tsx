@@ -156,6 +156,9 @@ function useMissingSetup():string[]|null{
 const codeText=(t:T,code:unknown)=>stateLabel(s(code),langOfT(t));
 /** Plain sentences for the refusals the pharmacy service gives. Wording only: the code and the server's decision are never changed. Any other code keeps the general sentence. */
 const REFUSALS:Record<string,[string,string]>={
+ batch_recalled:["This batch was recalled. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot a été rappelé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
+ batch_quarantined:["This batch is on hold. Do not hand it over until the hold is lifted, or prepare another batch.","Ce lot est mis en attente. Ne le remettez pas avant la levée de l’attente, ou préparez un autre lot."],
+ batch_expired:["This batch has expired. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot est périmé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
  stop_requested:["The prescriber stopped this order. Do not hand it over. Record what physically happened under exceptions.","Le prescripteur a arrêté cette ordonnance. Ne la remettez pas. Consignez ce qui s’est réellement passé dans les exceptions."],
  release_authorization_required:["The clinical release has not been authorized, so this cannot be handed over. Complete the release review first.","La libération clinique n’est pas autorisée : la remise est impossible. Terminez d’abord la revue de libération."],
  release_ticket_required:["There is no valid release request. Request the clinical release first.","Aucune demande de libération valide. Demandez d’abord la libération clinique."],

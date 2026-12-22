@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import {DisplayLanguageProvider} from '../components/app-shell/DisplayLanguageProvider';
 import {StyleRecovery} from '../components/app-shell/StyleRecovery';
+import {SteadyReads} from '../components/app-shell/SteadyReads';
 import {requestLanguage} from '../lib/app-shell/request-language';
 import './globals.css';
 /** Description in the language of the request (audit I18N-08). */
@@ -10,5 +11,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function RootLayout({children}:{children:React.ReactNode}) {
   const language = await requestLanguage();
-  return <html lang={language}><body><StyleRecovery/><DisplayLanguageProvider language={language}>{children}</DisplayLanguageProvider></body></html>;
+  return <html lang={language}><body><StyleRecovery/><DisplayLanguageProvider language={language}>{children}<SteadyReads/></DisplayLanguageProvider></body></html>;
 }

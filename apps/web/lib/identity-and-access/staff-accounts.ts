@@ -14,7 +14,7 @@ export type AccountJob={assignment_id:string;code:string;name_en:string;name_fr:
  status:string;requested_by_name?:string|null;requested_at?:string;decision_note?:string|null;can_be_decided_by_you?:boolean;decision_block?:string|null};
 export type StaffAccount={account_id:string;user_ref:string;staff_id:string;given_name:string;family_name:string;account_status:string;state:string;created_at?:string;decided_at?:string|null;
  decision_note?:string|null;approver?:Approver;created_by_name?:string|null;decided_by_name?:string|null;can_be_decided_by_you:boolean;decision_block?:string|null;jobs:AccountJob[];
- one_time_password:"none"|"issued"|"expired"|"used";one_time_password_expires_at?:string|null;still_needed:{code:string}[]};
+ sign_in_locked?:boolean;one_time_password:"none"|"issued"|"expired"|"used";one_time_password_expires_at?:string|null;still_needed:{code:string}[]};
 export type AccountList={accounts:StaffAccount[];approver:Approver;approvers:number;limit:number};
 export type OneTimePassword={staff_id:string;one_time_password:string;expires_at:string};
 
@@ -38,6 +38,9 @@ export const decideJob=(id:string,approve:boolean,note?:string)=>send<{status:st
 export const endJob=(id:string,reason:string)=>send<{status:string;sessions_ended:boolean}>("staff-job-assignments/"+id+"/end",{reason});
 /** The answer is the only time the password exists outside the server: the caller keeps it in the open window and nowhere else. */
 export const issuePassword=(id:string)=>send<OneTimePassword>("staff-accounts/"+id+"/one-time-password",{});
+/** For a person who cannot get in with their own password any more: it and the PIN stop working, and their sessions end. */
+export const replacePassword=(id:string,reason:string)=>send<OneTimePassword>("staff-accounts/"+id+"/one-time-password",{reset:true,reason});
+export const unlockAccount=(id:string,reason:string)=>send<{account:StaffAccount}>("staff-accounts/"+id+"/unlock",{reason});
 
 type Two=readonly [string,string];
 const say=(x:Two,l:Lang)=>x[l==="fr"?1:0];
@@ -63,7 +66,9 @@ const REFUSALS:Record<string,Two>={
  idempotency_conflict:["This was already sent with other details. Reload the page.","Ceci a déjà été envoyé avec d’autres détails. Rechargez la page."],
  account_not_active:["The account is not active.","Le compte n’est pas actif."],
  no_approved_job:["No job is approved yet, so no password can be given.","Aucun poste n’est encore approuvé : aucun mot de passe ne peut être donné."],
- already_active:["This person has already chosen their own password. Use the recovery code instead (Reset PIN).","Cette personne a déjà choisi son mot de passe. Utilisez le code de récupération (Réinitialiser le code)."],
+ already_active:["This person has already chosen their own password. Press New one-time password if they cannot sign in.","Cette personne a déjà choisi son mot de passe. Appuyez sur Nouveau mot de passe à usage unique si elle ne peut plus se connecter."],
+ password_only:["This job signs in with a password only, so there is no PIN to reset.","Ce poste se connecte avec un mot de passe seulement : il n’y a pas de code à réinitialiser."],
+ no_sign_in_yet:["No one-time password was given yet, so there is nothing to unlock.","Aucun mot de passe à usage unique n’a encore été donné : il n’y a rien à débloquer."],
  already_issued:["The password was made, but it could not be shown. Press again to make a new one; the first one stops working.","Le mot de passe a été créé, mais n’a pas pu être affiché. Appuyez de nouveau pour en créer un autre ; le premier ne marchera plus."],
  invalid_request:["Something in the form is not valid. Check it and try again.","Une valeur du formulaire n’est pas valable. Vérifiez et réessayez."],
  not_configured:["Staff accounts are not set up on this system.","Les comptes du personnel ne sont pas configurés sur ce système."],

@@ -26,7 +26,7 @@ public final class SignInMain {
     if (accountStatus != null) store.withAccountStatus(accountStatus);
     if (args.length == 3 && args[0].equals("seed-demo")) {
       // Demo stack only: seed-demo <issuer personas.txt> <handout file>. Appends one line per new account: staff ID|persona|label|one-time password.
-      var made = DemoAccounts.seed(store, cell, java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "DEMO",
+      var made = DemoAccounts.seed(store, cell, java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "NEW",
           java.util.List.of(System.getenv().getOrDefault("MEDICURIA_SIGNIN_DEMO_PASSWORD_ONLY", "itadmin").split(",")));
       var out = new StringBuilder();
       for (var m : made) out.append(m.staffId()).append('|').append(m.personaKey()).append('|').append(m.label()).append('|').append(m.oneTimePassword()).append(System.lineSeparator());

@@ -421,6 +421,29 @@ class PharmacyPgIntegrationTest {
   assertEquals("synthetic answer",dispense.questionsOf(pharm,o).getFirst().get("replyText"));
  }
 
+ @Test void theHandoverReadsTheBatchAgain(){
+  configure();
+  String direct="INSERT INTO medicuria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,now())";
+  // on hold after the release: refused, then given once a second person lifts the hold
+  UUID b=batch(PROD,"AGAIN",days(30),"10");
+  UUID held=prepared(order("2"),"2");dispense.consume(pharm,k(),held);
+  stock.quarantine(pharm,k(),b,new StockService.Hold("synthetic hold"));
+  assertEquals("batch_quarantined",refused(()->dispense.handover(pharm,k(),held,hand("2",null))));
+  assertEquals("23514",attempt(pharm,direct,cell,fac,held,pharm.id()),"the database refuses the same");
+  stock.releaseQuarantine(second,k(),b);
+  // expired since the reservation, on the hospital's calendar
+  NOW.set(Instant.now().plus(Duration.ofDays(31)));
+  assertEquals("batch_expired",refused(()->dispense.handover(pharm,k(),held,hand("2",null))));
+  NOW.set(null);
+  assertEquals("HANDED_OVER",body(dispense.handover(pharm,k(),held,hand("2",null))).get("status"));
+  // recalled after the release
+  UUID recalled=prepared(order("2"),"2");dispense.consume(pharm,k(),recalled);
+  stock.recall(pharm,k(),b,new StockService.Hold("synthetic recall"));
+  assertEquals("batch_recalled",refused(()->dispense.handover(pharm,k(),recalled,hand("2",null))));
+  assertEquals("23514",attempt(pharm,direct,cell,fac,recalled,pharm.id()));
+  same("8",bal(b,"on_hand"));same("2",bal(b,"reserved"));
+ }
+
  @Test void aStopRequestBlocksHandoverAndIsDeduplicated(){
   configure();
   batch(PROD,"B",days(30),"10");

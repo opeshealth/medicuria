@@ -54,7 +54,13 @@ export function pageFor(screenId:string,view?:string|null):string|null{
 
 /** The drawing's role for the shell's role profile (R-code or job code). Anything else is not one of these five. */
 const ROLE_OF_PROFILE:Record<string,RoleKey>={R39:"admin",R43:"admin",R43C:"admin",R41:"security",R42:"security",R40:"content",R44:"it",R45:"it",R47:"it",R60:"it",R38:"director"};
-export const roleForProfile=(id:string|null|undefined):RoleKey|null=>id&&Object.hasOwn(ROLE_OF_PROFILE,id)?ROLE_OF_PROFILE[id]:null;
+/** One hospital job can do the work of two people of the drawing: the IT administrator is its System administrator and its IT engineer (there is no
+ * access administrator job, owner 22 December 2026). The first role is the job's home; a page only the second one has opens with that role. */
+const ROLES_OF_JOB:Record<string,RoleKey[]>={"JOB-ITADMINISTRATOR":["admin","it"]};
+export const roleForProfile=(id:string|null|undefined,page?:string|null):RoleKey|null=>{
+ if(id&&Object.hasOwn(ROLES_OF_JOB,id)){const roles=ROLES_OF_JOB[id];return (page&&roles.find(r=>canOpen(r,page)))||roles[0];}
+ return id&&Object.hasOwn(ROLE_OF_PROFILE,id)?ROLE_OF_PROFILE[id]:null;
+};
 
 /** Text written "English|French" in the drawing is shown in the chosen language. */
 export const L2=(v:unknown,lang:Lang)=>{const s=String(v??"");const i=s.indexOf("|");return i<0?s:lang==="en"?s.slice(0,i):s.slice(i+1);};

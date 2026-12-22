@@ -19,6 +19,7 @@ import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDialog,Patien
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
@@ -694,7 +695,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
       const overdueCount=open.filter(r=>r.overdue===true).length;
       const criticalCount=open.filter(r=>r.critical===true).length;
       const activePlans=(planList.rows??[]).filter(p=>p.status==="ACTIVE"||p.status==="REVISED");
-      const allergyLine=allergyStatus.status==="present"?(lang==="fr"?`Allergies connues : ${allergyStatus.summary||"oui"}`:`Known allergies: ${allergyStatus.summary||"yes"}`):allergyStatus.status==="none"?(lang==="fr"?"Aucune allergie connue (NKDA)":"No known allergies (NKDA)"):(lang==="fr"?"Allergies à vérifier dans le dossier":"Allergies: verify in chart");
+      const allergyLine=allergyStatus.status==="present"?(lang==="fr"?`Allergies connues : ${allergyStatus.summary||"oui"}`:`Known allergies: ${allergyStatus.summary||"yes"}`):allergyStatus.status==="none"?(lang==="fr"?"Aucune allergie connue (NKDA)":"No known allergies (NKDA)"):allergyGapWords(allergyStatus.why,lang);
       setF(prev=>({
        ...prev,
        situation:prev.situation.trim()?prev.situation:(lang==="fr"?`${patientName(f.patient)} — Relève de poste. ${allergyLine}.`:`${patientName(f.patient)} — Shift handover. ${allergyLine}.`),

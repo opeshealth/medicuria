@@ -5,6 +5,8 @@ import {OPS_COOKIE,opsCallback,opsConfig,opsCookieOptions,
 import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
 import {patientCookieName} from "../../../../../lib/patient-portal/patient-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
+import {reportSignOut} from "../../../../../lib/session-renewal.mjs";
 import {clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {CHECKIN_RETURN_COOKIE,checkInPath} from "../../../../../lib/check-in/return.mjs";
 
@@ -59,8 +61,12 @@ export async function GET(request:NextRequest){
    return landing;
   }
   const response=clear(NextResponse.redirect(redirectBase+(back??demo?.home??"/workforce"),303));
+  // The session this browser had until now ("Switch account", another person at the same computer) is not renewed again.
+  const before=request.cookies.get(OPS_COOKIE.token)?.value;
+  if(before)await reportSignOut(await claimsWithKeptKeys(before,{issuer:config.issuer,audience:config.clientId}).catch(()=>null));
   // Somebody signed in with their own account: what the reviewer left in this browser ends.
   if(!demo)response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
+  // Kept short on purpose: while the person works, the screen-lock address renews it after a new check of the account (lib/session-renewal.mjs).
   response.cookies.set(OPS_COOKIE.token,result.access_token,opsCookieOptions({sameSite:"strict",maxAge}));
   response.cookies.set(OPS_COOKIE.csrf,opsRandom(),opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));
   return response;

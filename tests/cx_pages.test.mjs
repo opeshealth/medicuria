@@ -31,6 +31,15 @@ test("the drawing's own sheet (through Dw1) is the only styling of the drawn pag
  for(const sel of [".dw-1 .cx-chips button",".dw-1 #cx-preview",".dw-1 .mcv-bar"])assert.ok(css.includes(sel),sel);
  assert.doesNotMatch(css,/box-shadow:(?!none)/,"flat: no shadows");
 });
+test("day totals come from the service's own sum, a used transaction number is named, and Reverse says why it cannot be used",()=>{
+ for(const f of ["CashierDesk.tsx","Reports.tsx","ReceiptsRefunds.tsx"])assert.match(read(f),/"payments\/totals"/,f);
+ assert.doesNotMatch(read("Reports.tsx"),/"payments",\{status:"CONFIRMED"\}/);
+ assert.match(read("CashierDesk.tsx"),/external_ref_reused[^\n]*was already used"\)\+": "\+number/);
+ const books=read("Books.tsx"),words=read("words.ts");
+ for(const x of ["IS_REVERSAL","OTHER_DOCUMENT","REVERSED","SAME_PERSON"])assert.ok(books.includes('b==="'+x+'"'),x);
+ for(const [,s] of books.slice(books.indexOf("const noReversal"),books.indexOf("const cols",books.indexOf("const noReversal"))).matchAll(/return "([^"]+)";/g))assert.ok(words.includes('"'+s+'":'),"in French: "+s);
+ for(const f of ["Approvals.tsx","Accounts.tsx"])assert.match(read(f),/"deposits\/"\+str\(\w+\.checkId\)\+"\/verification"/,f+" checks a transferred deposit like a payment");
+});
 test("money is only added: payments, refunds, shifts and decisions are POSTs; nothing edits or deletes",()=>{
  for(const f of pages)assert.doesNotMatch(read(f),/"(PUT|PATCH|DELETE)"/,f);
  const desk=read("CashierDesk.tsx"),rr=read("ReceiptsRefunds.tsx"),sh=read("MyShift.tsx"),ap=read("Approvals.tsx");
@@ -60,7 +69,7 @@ test("what only the older screens could do is on the drawn pages",()=>{
  assert.match(acc,/"accounts\/"\+id\+"\/visit",\{body:\{visitRef:ref\}\}/);assert.match(acc,/!linked&&link/);assert.match(acc,/str\(x\.patientId\)===patientRef/,"only this patient's visits are offered");
  // a payment without an answer is listed, never counted as received, and asked about again
  assert.match(rr,/status:"UNKNOWN_PENDING_LOOKUP"/);assert.match(rr,/status:"INITIATED"/);assert.match(rr,/"payments\/"\+str\(p\.paymentId\)\+"\/lookup"/);
- assert.match(rr,/<ReceiptCharts rows=\{rows\.filter\(p=>stateOf\(p\)!=="Waiting"\)\}\/>/);
+ assert.match(rr,/<ReceiptCharts rows=\{rows\.filter\(p=>stateOf\(p\)!=="Waiting"\)\} tick=\{tick\}\/>/);
  // services charged automatically: proposed, approved by another person, retired
  assert.match(setup,/proposeForm\("service-tariffs"/);for(const op of ["approve","retire"])assert.ok(setup.includes('step(r,"'+op+'","service-tariffs")'),op);
  // the record pages stay reachable

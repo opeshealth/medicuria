@@ -4,6 +4,7 @@
  * history), with every drawn form. It reads through the programmes BFF where a service exists (lib/programmes/drawn/connectors.ts) and otherwise keeps the
  * drawn layout and says "Not connected: <reason>"; it never shows a sample row. Colours come from the stored status.
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {Download,Eye,Paperclip,Pencil,Plus,Printer,Search} from "lucide-react";
@@ -61,12 +62,12 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const read=useRegisterRead(allowed?id:null);
  const conn=connectorOf(id);
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
- const [form,setForm]=useState<FormSpec|null>(null),[said,setSaid]=useState("");
+ const [form,setForm]=useState<FormSpec|null>(null);
+ const said=useSavedNotice(),say=said.say;
  const preview=usePreview(lang);
  const keys=useRef(intentIds()).current;
  const item=recordKey?read.items.find(x=>x.id===recordKey)??null:null;
  const history=useCaseHistory(id,item);
- const say=useCallback((m:string)=>{setSaid(m);window.setTimeout(()=>setSaid(""),4000);},[]);
  useEffect(()=>{setTab("All");setQ("");setSort("");},[id]);
 
  const cols=s.f.slice(0,3);
@@ -156,7 +157,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
     <button type="button" className="button-secondary b" onClick={()=>preview.open(recordDoc(s,item,lang,history))}><Printer aria-hidden="true"/><span>{w.print}</span></button>
     {detailedLink}
    </Head>
-   {said&&<p className={css.busy} role="status">{said}</p>}
+   <SavedNotice notice={said} className={css.busy}/>
    <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string])]}/></Card>
    <Card title={w.attachments} extra={<button type="button" className="button-secondary b" onClick={openAttach}><Paperclip aria-hidden="true"/><span>{w.attach}</span></button>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{CASE_SCREENS.includes(id)
@@ -174,7 +175,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
   </Head>
   {!conn&&<NotConnected lang={lang} why={why}/>}
   <ReadNotice phase={read.phase} lang={lang} retry={read.reload}/>
-  {said&&<p className={css.busy} role="status">{said}</p>}
+  <SavedNotice notice={said} className={css.busy}/>
   <div className="cx-card">
    {kinds.length>0&&<div className="cx-chips" role="group" aria-label={w.state}>
     {["All",...kinds.map(k=>k[0])].map(k=><button key={k||"-"} type="button" aria-pressed={tab===k} onClick={()=>setTab(k)}>

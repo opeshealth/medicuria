@@ -26,7 +26,7 @@ const en={
   team:"Seen by the laboratory Major: who works when, and who does what. Each technician sees their own tasks and hours.",
   settings:"Each hospital sets these; nothing is fixed in the program.",
   stock:"Laboratory requests to the stock office, and where each one stands."} as Record<LabPage,string>,
- notBuilt:"Not built yet",dash:"—",
+ notBuilt:"Not available yet",dash:"—",
  // Test catalog
  catalogTabs:{tests:"Tests",sampleTypes:"Sample types",ranges:"Reference ranges",critical:"Critical limits",reasons:"Rejection reasons",timer:"Escalation timer",waiting:"Waiting for approval"},
  findTest:"Find by code, name or LOINC",proposeTest:"Propose new test",addTest:"Add test",edit:"Edit",criticalPrefix:"Critical:",proposeChange:"Propose change",open:"Open",

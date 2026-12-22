@@ -89,7 +89,8 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
    {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
    {loading&&!unread.length&&<p className="visually-hidden" role="status">{w.loading}</p>}
    <div className="cx-kpis" aria-busy={loading||undefined}>
-    <div className={cx("cx-kpi",todo.length?"warn":"ok",css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></div>
+    {/* The drawing's first card opens the work it counts: where the first item waits, or the first list when nothing waits. */}
+    <Link href={first?open(first.a):open(spec.areas[0])} className={cx("cx-kpi",todo.length?"warn":"ok",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
     {areas.slice(0,3).map(({a,items})=><Link key={a.id} href={open(a)} className={cx("cx-kpi",css.kpiLink,css.gl)}><span><a.icon aria-hidden="true"/></span><div><small>{a.label[l]}</small><b>{a.off?<span title={w.notConnected}>—<span className="visually-hidden"> {w.notConnected}</span></span>:items?items.length:loading?"…":w.notRead}</b></div></Link>)}
    </div>
    <div className="stack">

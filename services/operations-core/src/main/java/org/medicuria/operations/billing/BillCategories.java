@@ -55,6 +55,21 @@ final class BillCategories {
   for(List<Map<String,Object>> l:out.values())l.sort(Comparator.comparingInt(m->ORDER.indexOf((String)m.get("category"))));
   return out;
  }
+ /**
+  * An amount paid on a bill, shared over the bill's categories in proportion to their part of it. The shares always add up to the amount: the last
+  * category takes what rounding leaves. A bill without lines counts as OTHER.
+  */
+ static Map<String,Long> share(List<Map<String,Object>> categories,long paid){
+  Map<String,Long> out=new LinkedHashMap<>();long whole=0,left=paid;
+  for(Map<String,Object> m:categories)whole+=((Number)m.get("amountMinor")).longValue();
+  if(whole<=0){out.put("OTHER",paid);return out;}
+  for(int i=0;i<categories.size();i++){
+   Map<String,Object> m=categories.get(i);
+   long part=i==categories.size()-1?left:Math.round((double)paid*((Number)m.get("amountMinor")).longValue()/whole);
+   left-=part;out.merge((String)m.get("category"),part,Long::sum);
+  }
+  return out;
+ }
  /** The category with the largest amount (the first one drawn when equal); null for a bill without lines. */
  static String main(List<Map<String,Object>> categories){
   String best=null;long most=Long.MIN_VALUE;

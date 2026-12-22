@@ -42,8 +42,8 @@ public class PaymentClearance {
   try{m=core.jdbc.queryForMap("SELECT a.currency,"+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('CALCULATED','POSTED','INVOICED'))-(SELECT COALESCE(sum(i.credited_minor),0) FROM "+T+"m19_invoices i WHERE i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id AND i.status IN('ISSUED','SETTLED')) AS obligation,"+
    "f.confirmed,f.unverified,"+
-   // a deposit applied to an invoice (V511) is money already in the hospital's hands
-   "(SELECT COALESCE(sum(x.amount_minor),0) FROM "+T+"m19_deposit_applications x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS applied,"+
+   // a deposit applied to an invoice (V511) is confirmed money when it came in cash or a second person checked the transfer (V1320)
+   "g.applied,g.applied_unverified,"+
    // an insurer share counts once per claim, and only when it belongs to a claim or is already settled
    "(SELECT COALESCE(sum(x.amt),0) FROM (SELECT max(l.amount_minor) AS amt FROM "+T+"m19_payer_allocations l JOIN "+T+"m19_invoices i ON i.cell_id=l.cell_id AND i.facility_id=l.facility_id AND i.invoice_id=l.invoice_id "+
    "WHERE l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND i.account_id=a.account_id AND (l.status='SETTLED' OR (l.status='ALLOCATED' AND l.claim_ref IS NOT NULL)) GROUP BY COALESCE(l.claim_ref,l.allocation_id::text)) x) AS insured,"+
@@ -55,11 +55,14 @@ public class PaymentClearance {
    "FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
    "JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
    "WHERE p.cell_id=a.cell_id AND p.facility_id=a.facility_id AND i.account_id=a.account_id AND p.status<>'FAILED') q) f "+
+   "CROSS JOIN LATERAL (SELECT COALESCE(sum(q.amount_minor) FILTER(WHERE q.ok),0) AS applied,COALESCE(sum(q.amount_minor) FILTER(WHERE NOT q.ok),0) AS applied_unverified FROM (SELECT x.amount_minor,"+DepositService.VERIFIED+" AS ok "+
+   "FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
+   "WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) q) g "+
    "LEFT JOIN "+T+"m19_coverages k ON k.cell_id=a.cell_id AND k.facility_id=a.facility_id AND k.account_id=a.account_id AND k.status='APPROVED' AND k.valid_until>clock_timestamp() "+
    "WHERE a.cell_id=? AND a.facility_id=? AND a.account_id=?",a.cell(),a.facility(),account);
   }catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
   Policy p=policy(a);
-  long obligation=n(m,"obligation"),confirmed=n(m,"confirmed")+n(m,"applied"),unverified=n(m,"unverified"),insured=p.insurance()?n(m,"insured"):0;
+  long obligation=n(m,"obligation"),confirmed=n(m,"confirmed")+n(m,"applied"),unverified=n(m,"unverified")+n(m,"applied_unverified"),insured=p.insurance()?n(m,"insured"):0;
   String kind=(String)m.get("kind");
   if("CREDIT".equals(kind)?!p.credit():!p.exemption())kind=null;
   return new Decision(state(obligation,confirmed,unverified,insured,(Boolean)m.get("disputed"),"EXEMPTION".equals(kind),"CREDIT".equals(kind)?n(m,"limit_minor"):0),
@@ -162,6 +165,10 @@ public class PaymentClearance {
     "FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
     "JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code WHERE p.cell_id=? AND p.facility_id=? AND i.account_id=? AND p.status='CONFIRMED' AND NOT "+VERIFIED+" ORDER BY p.created_at LIMIT 50",
     a.cell(),a.facility(),account));
+   // Deposits received without cash that a second person has not checked yet, whether or not they were already used on a bill.
+   out.put("unverifiedDeposits",core.jdbc.queryForList("SELECT d.deposit_id AS \"depositId\",d.receipt_number AS \"receiptNumber\",d.tender_code AS \"tenderCode\",d.amount_minor AS \"amountMinor\",d.external_ref AS \"externalRef\",(d.received_by=?) AS \"receivedByMe\" "+
+    "FROM "+T+"m19_folio_deposits d WHERE d.cell_id=? AND d.facility_id=? AND d.account_id=? AND d.refunded_minor<d.amount_minor AND NOT "+DepositService.VERIFIED+" ORDER BY d.issued_at LIMIT 50",
+    a.actor(),a.cell(),a.facility(),account));
    out.put("history",core.jdbc.queryForList("SELECT version,state,cleared,decided_at AS \"decidedAt\" FROM "+T+"m19_clearance_decisions WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY version DESC LIMIT 50",a.cell(),a.facility(),account));
    return out;
   });

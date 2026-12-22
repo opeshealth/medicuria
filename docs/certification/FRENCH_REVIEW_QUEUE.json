@@ -12800,8 +12800,8 @@
    "reviewed": false
   },
   {
-   "key": "print.Values, units, reference intervals, critical flags and issued status must be bound to versioned laboratory observations. No synthetic medical results are shown.",
-   "en": "Values, units, reference intervals, critical flags and issued status must be bound to versioned laboratory observations. No synthetic medical results are shown.",
+   "key": "print.Values, units, reference intervals, critical flags and issued status must be bound to versioned laboratory observations. No invented medical results are shown.",
+   "en": "Values, units, reference intervals, critical flags and issued status must be bound to versioned laboratory observations. No invented medical results are shown.",
    "fr": "Les valeurs, unités, intervalles de référence, alertes critiques et statut d'émission doivent être liés à des observations de laboratoire versionnées. Aucun résultat médical fictif n'est affiché.",
    "source": [
     "apps/web/components/print-marks/print-fr.json"

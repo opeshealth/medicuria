@@ -36,7 +36,7 @@ $CL -c "INSERT INTO hospital_cells(cell_id,cell_status) VALUES('$CELL','ACTIVE')
 $CL -c "INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES('$TENANT','$CELL','ACTIVE')"
 $CL -c "INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES('$TENANT','$CELL','$FACILITY','SYNTHETIC-FACILITY','ACTIVE')"
 WARD_ID=$(cat /proc/sys/kernel/random/uuid)
-$CL -c "INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES('$TENANT','$FACILITY','$WARD_ID','SYN-W1','SYNTHETIC ward','ACTIVE',now())"
+$CL -c "INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES('$TENANT','$FACILITY','$WARD_ID','SYN-W1','General ward','ACTIVE',now())"
 $CL -c "INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES('$TENANT','$FACILITY',gen_random_uuid(),'$WARD_ID','SYN-B1','IN_SERVICE',now())"
 # The M07 to M26 delivery worker may serve this one facility for the life of the throw-away stack.
 $CL -c "INSERT INTO m07_nutrition_delivery.bindings VALUES('medicuria_nutrition_relay','$CELL','$TENANT','$FACILITY','$NUTRIWRITER','https://nutrition-api-synthetic.test:8443','medicuria-synthetic-nutrition','${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}','https://privacy-api-synthetic.test:8443','SYNTHETIC_CARE_TEAM',now(),now()+interval '45 days')"
@@ -45,7 +45,7 @@ $CL -c "INSERT INTO m07_nutrition_delivery.bindings VALUES('medicuria_nutrition_
 $CL -c "INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES('$TENANT','$PATIENT','$FACILITY','PROVISIONAL')"
 $CL -c "INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,recorded_at) VALUES('$TENANT','$PATIENT','$FACILITY','SYNTHETIC Patient','1990-01-01','KNOWN','en',now())"
 # M05 register rows for the staff a consultation point can be given (M03 staff picker). Synthetic names only.
-for row in "$CONSULT_CLINICIAN|SYNTHETIC clinician|DOCTOR" "$CONSULT_TRIAGE|SYNTHETIC triage nurse|NURSE" "$CONSULT_WARDNURSE|SYNTHETIC ward nurse|NURSE"; do
+for row in "$CONSULT_CLINICIAN|Clinician|DOCTOR" "$CONSULT_TRIAGE|Triage nurse|NURSE" "$CONSULT_WARDNURSE|Ward nurse|NURSE"; do
   IFS='|' read -r who name profession <<EOR
 $row
 EOR
@@ -95,7 +95,7 @@ SQL
     echo "seeded SYNTHETIC-DEMO patients outside the care scope: $n"
     echo "seeded SYNTHETIC-DEMO inpatients: $i"
   fi
-  echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_code LIKE 'W-%'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM medicuria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
+  echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_code LIKE 'W-%'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM medicuria_operations.items WHERE id IN (SELECT item_id FROM medicuria_operations.audit_events WHERE event_id=md5('SYNTHETIC-DEMO:event:'||item_id)::uuid)")"
 else
   echo "demo dataset not mounted: SYNTHETIC-DEMO records skipped"
 fi

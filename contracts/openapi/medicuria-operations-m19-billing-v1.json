@@ -48,6 +48,165 @@
      }
     }
    },
+   "PaymentTotals": {
+    "type": "object",
+    "required": [
+     "today",
+     "days",
+     "timeZone",
+     "currencies"
+    ],
+    "properties": {
+     "today": {
+      "type": "string",
+      "format": "date"
+     },
+     "days": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "timeZone": {
+      "type": "string"
+     },
+     "currencies": {
+      "type": "array",
+      "description": "One entry per currency received in these days; empty when nothing was received.",
+      "items": {
+       "type": "object",
+       "required": [
+        "currency",
+        "todayMinor",
+        "todayReceipts",
+        "byDay",
+        "byHour",
+        "byTender",
+        "byCategory"
+       ],
+       "properties": {
+        "currency": {
+         "type": "string",
+         "pattern": "^[A-Z]{3}$"
+        },
+        "todayMinor": {
+         "type": "integer"
+        },
+        "todayReceipts": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "byDay": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "day",
+           "amountMinor"
+          ],
+          "properties": {
+           "day": {
+            "type": "string",
+            "format": "date"
+           },
+           "amountMinor": {
+            "type": "integer"
+           },
+           "receipts": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         }
+        },
+        "byHour": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "hour",
+           "amountMinor"
+          ],
+          "properties": {
+           "hour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+           },
+           "amountMinor": {
+            "type": "integer"
+           },
+           "receipts": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         }
+        },
+        "byTender": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "tenderCode",
+           "amountMinor"
+          ],
+          "properties": {
+           "tenderCode": {
+            "type": "string"
+           },
+           "amountMinor": {
+            "type": "integer"
+           },
+           "receipts": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "kind": {
+            "type": "string"
+           },
+           "checkedMinor": {
+            "type": "integer"
+           },
+           "toCheckMinor": {
+            "type": "integer",
+            "description": "Transfers a second person has not checked yet."
+           }
+          }
+         }
+        },
+        "byCategory": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "category",
+           "amountMinor"
+          ],
+          "properties": {
+           "category": {
+            "type": "string",
+            "enum": [
+             "CONSULTATION",
+             "LAB_TEST",
+             "IMAGING",
+             "MEDICATION",
+             "PROCEDURE",
+             "WARD",
+             "THEATRE",
+             "MATERNITY",
+             "OTHER"
+            ]
+           },
+           "amountMinor": {
+            "type": "integer"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
    "LedgerJournal": {
     "type": "object",
     "required": [
@@ -91,6 +250,24 @@
        "null"
       ],
       "format": "uuid"
+     },
+     "postedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "reversalBlock": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "IS_REVERSAL",
+       "OTHER_DOCUMENT",
+       "REVERSED",
+       "SAME_PERSON",
+       null
+      ],
+      "description": "Why the reader cannot reverse this entry; null when a reversing entry is accepted. OTHER_DOCUMENT: it belongs to a payment, refund, deposit, bill, expense or transfer and is corrected there. SAME_PERSON: the reader posted it, a different person reverses it."
      },
      "postedAt": {
       "type": "string",
@@ -2710,7 +2887,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Advance deposit on an open folio: Dr the tender's ledger account, Cr the PATIENT_DEPOSITS system account (422 posting_account_not_configured until the hospital sets it). Cash goes into the cashier's own open drawer. A provider-confirmed tender is refused (409 deposit_tender_needs_gateway)."
+    "description": "Advance deposit on an open folio: Dr the tender's ledger account, Cr the PATIENT_DEPOSITS system account (422 posting_account_not_configured until the hospital sets it). Cash goes into the cashier's own open drawer. A provider-confirmed tender is refused (409 deposit_tender_needs_gateway). A mobile money, card or bank transaction number belongs to one receipt of its tender: a number already on another payment or deposit answers 409 external_ref_reused."
    }
   },
   "/api/v1/operations/M19/billing/folios/{id}/interim-bill": {
@@ -3894,6 +4071,7 @@
   "/api/v1/operations/M19/billing/payments": {
    "post": {
     "operationId": "BillingApi_post_payments",
+    "description": "A mobile money, card or bank transaction number belongs to one receipt of its tender: a number already on another payment or deposit answers 409 external_ref_reused.",
     "tags": [
      "BillingApi"
     ],
@@ -4009,6 +4187,7 @@
   "/api/v1/operations/M19/billing/payments/batch": {
    "post": {
     "operationId": "BillingApi_post_payments_batch",
+    "description": "A mobile money, card or bank transaction number belongs to one receipt of its tender: a number already on another payment or deposit answers 409 external_ref_reused.",
     "tags": [
      "BillingApi"
     ],
@@ -4401,6 +4580,74 @@
       "description": "Workflow rule or missing facility configuration."
      }
     }
+   }
+  },
+  "/api/v1/operations/M19/billing/payments/totals": {
+   "get": {
+    "operationId": "BillingApi_get_payments_totals",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "cashier.totals",
+    "x-required-permission": "m19:read",
+    "responses": {
+     "200": {
+      "description": "The totals.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentTotals"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 366,
+       "default": 1
+      }
+     }
+    ],
+    "x-alternative-permission": {
+     "permission": "m19:cash_bank_read",
+     "condition": "read only; balances of the cash_bank_account_prefixes setting accounts (default SYSCOHADA 52, 57); no patient data"
+    },
+    "summary": "Cash and bank balances per ledger account and currency",
+    "description": "Money received on each of the last days (hospital time zone, today included) and today's money by hour, way to pay and category, summed over every confirmed payment. Payments only: refunds are not taken off and deposits are not included. Currencies are never added together."
    }
   },
   "/api/v1/operations/M19/billing/payments/{id}/verification": {
@@ -7610,6 +7857,84 @@
     "description": "Applies part or all of what a deposit still holds to an ISSUED invoice of the same folio: Dr PATIENT_DEPOSITS, Cr PATIENT_RECEIVABLE; the invoice paid amount grows and payment clearance counts it. 409 deposit_amount_exceeds_held, deposit_amount_exceeds_due, deposit_invoice_other_folio, invoice_not_issued, currency_mismatch."
    }
   },
+  "/api/v1/operations/M19/billing/deposits/{id}/verification": {
+   "post": {
+    "operationId": "DepositApi_post_deposits_id_verification",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.verify",
+    "x-required-permission": "m19:payment_verify",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "evidenceRef": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "A second person confirms, against a statement or the provider, that a deposit received without cash really arrived. Until then what was used from it on a bill counts as not verified in payment clearance. 403 maker_checker_violation: the person who received the deposit. 409 verification_not_applicable (cash) or deposit_already_verified."
+   }
+  },
   "/api/v1/operations/M19/billing/deposits/{id}/refunds": {
    "post": {
     "operationId": "DepositApi_post_deposits_id_refunds",
@@ -8312,6 +8637,7 @@
   "/api/v1/operations/M19/billing/payments/manual": {
    "post": {
     "operationId": "BillingApi_post_payments_manual",
+    "description": "A mobile money, card or bank transaction number belongs to one receipt of its tender: a number already on another payment or deposit answers 409 external_ref_reused.",
     "tags": [
      "BillingApi"
     ],
@@ -9714,6 +10040,7 @@
     "x-browser-reachable": true,
     "x-java-service-method": "ledger.reverseJournal",
     "x-required-permission": "m19:post",
+    "description": "Reverses one manual entry with a mirror entry dated today. 409 journal_belongs_to_document: the entry belongs to a payment, refund, deposit, bill, expense or transfer and is corrected through that document. 403 journal_reversal_same_person: the person who posted an entry never reverses it. 409 reversal_cannot_be_reversed, journal_already_reversed, or a locked month.",
     "parameters": [
      {
       "name": "id",

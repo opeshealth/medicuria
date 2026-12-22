@@ -15,6 +15,11 @@ on:
       - 'contracts/openapi/medicuria-m26-nutrition-v1.yaml'
       - 'tests/test_m07_allergy_contract.py'
       - 'tests/m07_allergies_web.test.mjs'
+      - 'tests/allergy_words_and_finish_gate.test.mjs'
+      - 'apps/web/lib/saved-notice.mjs'
+      - 'apps/web/lib/consultation/**'
+      - 'apps/web/lib/dashboards/nurse.mjs'
+      - 'apps/web/components/**'
       - 'tools/pg_required/**'
       - 'apps/web/components/allergies/**'
       - 'apps/web/lib/allergies/**'
@@ -37,6 +42,11 @@ on:
       - 'contracts/openapi/medicuria-m07-allergies-v1.json'
       - 'tests/test_m07_allergy_contract.py'
       - 'tests/m07_allergies_web.test.mjs'
+      - 'tests/allergy_words_and_finish_gate.test.mjs'
+      - 'apps/web/lib/saved-notice.mjs'
+      - 'apps/web/lib/consultation/**'
+      - 'apps/web/lib/dashboards/nurse.mjs'
+      - 'apps/web/components/**'
       - '.github/workflows/m07-safety-state-ci.yml'
 permissions:
   contents: read
@@ -65,7 +75,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-      - run: node --test tests/m07_allergies_web.test.mjs
+      - run: node --test tests/m07_allergies_web.test.mjs tests/allergy_words_and_finish_gate.test.mjs
   java25-pg18:
     name: Java25 + PostgreSQL18.6, restricted NOBYPASSRLS runtime role, clinical schema and M07 projection overlays
     runs-on: ubuntu-latest

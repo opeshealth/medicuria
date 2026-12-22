@@ -13,6 +13,7 @@ import {PatientBanner} from "../dashboards/kit";
 import {DRAWING_OF,DrawnBack,DrawnFacts,DrawnFrame,DrawnHead,DrawnLinks,DrawnTable,DrawnTimeline,Panel,StateMessage,useVariant,type DrawingWrap} from "./drawn-kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {recordNumber,sexShort} from "../../lib/registry/patient-search";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -187,7 +188,7 @@ export function RecordPatient({patientId,detail}:{patientId:unknown;detail?:stri
  if(!known)return null;
  const person=who[id],sex=sexShort(person?.sex,lang);
  if(drawn){
-  const allergyWords=allergy.status==="present"?(lang==="fr"?"Allergies : ":"Allergies: ")+(allergy.summary??""):allergy.status==="none"?(lang==="fr"?"Aucune allergie connue":"No known allergies"):(lang==="fr"?"Allergies non vérifiées":"Allergies not verified");
+  const allergyWords=allergy.status==="present"?(lang==="fr"?"Allergies : ":"Allergies: ")+(allergy.summary??""):allergy.status==="none"?(lang==="fr"?"Aucune allergie connue":"No known allergies"):allergyGapWords(allergy.why,lang);
   return <Panel title={t.patient} icon={FolderOpen} action={<Link className={drawn==="nt"?"nt-b":"button-secondary b"} href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(id)}><FolderOpen aria-hidden="true"/><span>{t.openChart}</span></Link>}>
    <DrawnFacts facts={[{label:t.patient,value:<b>{person?.name??patientLabel(person,lang)}</b>},{label:lang==="fr"?"Âge et sexe":"Age and sex",value:[person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):"",sex].filter(Boolean).join(" · ")||t.notRecorded},
     {label:lang==="fr"?"N° de dossier":"Record no.",value:recordNumber(id)},{label:lang==="fr"?"Allergies":"Allergies",value:allergyWords}]}/>

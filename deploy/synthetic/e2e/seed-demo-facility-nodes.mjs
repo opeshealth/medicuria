@@ -18,7 +18,7 @@ for (const [key, title, description, parent] of NODES) {
   let node = (await tree()).find(n => n.key === key), note = "already recorded";
   if (!node) {
     const made = await editor.post(B + "items", {recordType: "CONFIGURATION", commandId: randomUUID(), fields: {title, locationRef: key, schemaVersion: "1", description, ...(parent ? {parentRef: parent} : {}),
-      changeImpact: "Initial hospital configuration node for the demonstration stack", effectiveAt: new Date(Date.now() + 3600000).toISOString()}});
+      changeImpact: "Initial hospital configuration node", effectiveAt: new Date(Date.now() + 3600000).toISOString()}});
     if (!made.ok) { failed++; console.log(`${key}: create REFUSED ${refusal(made)}`); continue; }
     node = {id: made.data.id, status: made.data.status, version: made.data.version}; note = "created";
   }

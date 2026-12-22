@@ -1,0 +1,121 @@
+// Patient-safety displays (training blockers T54, T55, T59, T60). Engineering evidence only; nothing here is a clinical approval.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {activeAllergies,allergyGapWords,allergyWords,readAllergySummary} from "../apps/web/lib/allergies/allergy-reading.mjs";
+import {parseAllergies} from "../apps/web/lib/consultation/patient-summary.mjs";
+import {allergyStateOfRead,parserFor} from "../apps/web/lib/dashboards/nurse.mjs";
+import {finishGate} from "../apps/web/lib/consultation/finish-gate.mjs";
+import {SAVED_NOTICE_MS,createNotice} from "../apps/web/lib/saved-notice.mjs";
+
+const web=path.join(path.dirname(fileURLToPath(import.meta.url)),"..","apps","web"),read=f=>readFileSync(path.join(web,f),"utf8").replaceAll("\r\n","\n");
+const P="11111111-1111-4111-8111-111111111111",Q="22222222-2222-4222-8222-222222222222",E="33333333-3333-4333-8333-333333333333";
+const entry=(text,more={})=>({substance:{text},clinicalStatus:"active",verificationStatus:"confirmed",...more});
+const summary=(assessmentState,entries=[])=>({patientId:P,assessmentState,entries});
+
+test("only an explicit, complete assessment reads as no known allergy",()=>{
+ assert.equal(readAllergySummary(summary("NO_KNOWN_ALLERGIES"),P).status,"none");
+ for(const [body,why] of [[summary("NOT_ASSESSED"),"not-assessed"],[summary("UNKNOWN"),"incomplete"],[summary("SOMETHING_NEW"),"unread"],[summary(undefined),"unread"],[null,"unread"],[{},"unread"],
+  [{patientId:P,assessmentState:"NO_KNOWN_ALLERGIES"},"unread"],[summary("NO_KNOWN_ALLERGIES",[null]),"unread"],[{...summary("NO_KNOWN_ALLERGIES"),patientId:Q},"unread"]]){
+  const r=readAllergySummary(body,P);assert.equal(r.status,"unknown",JSON.stringify(body));assert.equal(r.why,why);
+ }
+});
+
+test("an active allergy always wins, whatever the assessment says; only closed entries are left out",()=>{
+ for(const state of ["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","UNKNOWN","NOT_ASSESSED"])assert.equal(readAllergySummary(summary(state,[entry("Synthetic A")]),P).status,"present",state);
+ assert.equal(readAllergySummary(summary("HAS_ALLERGIES"),P).status,"present","the service says there are allergies even when none is listed");
+ const kept=activeAllergies([entry("a"),entry("b",{clinicalStatus:null}),entry("c",{clinicalStatus:"recurrence"}),entry("d",{clinicalStatus:"resolved"}),entry("e",{clinicalStatus:"inactive"}),entry("f",{verificationStatus:"refuted"}),entry("g",{verificationStatus:"entered-in-error"})]);
+ assert.deepEqual(kept.map(e=>e.substance.text),["a","b","c"]);
+});
+
+test("every gap has its own words in English and French, and none of them says there is no allergy",()=>{
+ for(const lang of ["en","fr"]){
+  const words=["reading","not-assessed","incomplete","unread","denied",undefined].map(w=>allergyGapWords(w,lang));
+  assert.equal(new Set(words).size,words.length);
+  for(const w of words)assert.ok(w&&!/no known|aucune allergie|^—$/i.test(w),w);
+ }
+ assert.equal(allergyWords({status:"unknown",why:"incomplete"},"en"),allergyGapWords("incomplete","en"));
+ assert.match(allergyWords(null,"en"),/not verified/);
+});
+
+test("the consultation and nurse readers keep the same rule",()=>{
+ assert.equal(parseAllergies({assessmentState:"NO_KNOWN_ALLERGIES"}),null,"an answer without its list is not an answer");
+ assert.equal(parseAllergies(summary("NO_KNOWN_ALLERGIES",[entry("Synthetic A")])).state,"HAS_ALLERGIES");
+ assert.equal(parseAllergies(summary("UNKNOWN")).state,"UNKNOWN");
+ const nurse=b=>allergyStateOfRead("ready",parserFor("allergy")(b)?.[0],"en");
+ assert.deepEqual(nurse(summary("UNKNOWN")),{status:"unknown",why:"incomplete"});
+ assert.deepEqual(nurse(summary("NO_KNOWN_ALLERGIES")),{status:"none"});
+ assert.equal(nurse(summary("HAS_ALLERGIES",["a","b","c","d","e","f"].map(x=>entry(x)))).summary,"a, b, c, d, e, f","no allergy is cut from the list");
+ for(const phase of ["denied","unavailable","off","unread",undefined])assert.equal(allergyStateOfRead(phase,undefined,"en").status,"unknown");
+});
+
+test("the patient record is green only for the explicit answer",()=>{
+ const src=read("components/encounters/PatientRecord.tsx");
+ assert.ok(src.includes("readAllergySummary(res.data,p)"));
+ assert.ok(!/assessment==="NOT_ASSESSED"/.test(src),"the old rule: everything but not assessed was green");
+ assert.equal(src.match(/tone="ok" icon=\{ShieldCheck\}/g).length,1);
+ assert.match(src,/allergies\.status==="none"\?<Tag tone="ok" icon=\{ShieldCheck\}>/);
+});
+
+test("bedside, theatre, ward, pharmacy and printed displays say why an allergy status is not known",()=>{
+ for(const f of ["nursing/NurseSamples","nursing/NurseTriage","nursing/NurseTriageAgain","nursing/NurseVitalsRecord","nursing/NursePatientRecord","nursing/NursePatientPrints","nursing/NurseMedicationRound","nursing/NursingWorkbench","nursing/WardRound",
+  "surgery-and-theatre/M14Workbench","wards-maternity/InpatientRecord","pharmacy/drawn/dispense","pharmacy/drawn/PharmacyDrawnPages","pharmacy/PharmacyDetailPages","lab/drawn/LabFlow","record-detail/RecordDetail",
+  "dashboards/diagnostics/LabHomePanels","dashboards/diagnostics/DiagnosticsDashboard","dashboards/doctor/drawn/OrderPanel","dashboards/doctor/drawn/ResultReviewDrawer","consultation/ConsultationOverview","consultation/PatientSummaryCard"])
+  assert.ok(read("components/"+f+".tsx").includes("allergyGapWords("),f);
+ assert.ok(!read("components/pharmacy/drawn/PharmacyDrawnPages.tsx").includes('prescriber:"",allergy:""'),"the prescription slip is not printed with an empty allergy line");
+ assert.ok(!read("components/pharmacy/drawn/prints-data.ts").includes('d.rx.allergy||"—"'));
+ assert.ok(!read("components/wards-maternity/InpatientRecord.tsx").includes('d?.allergies||"—"'),"the wristband");
+ assert.match(read("components/nutrition/Worklist.tsx"),/noKnownAllergies===true\?/);
+});
+
+const ok=body=>({status:200,body}),good=(o={})=>({lab:ok({orders:[]}),imaging:ok({items:[]}),critical:ok({notifications:[]}),...o});
+test("a failed read of orders is never counted as no orders",()=>{
+ assert.deepEqual(finishGate(good(),P,E),{phase:"ready",unread:[],tests:0,criticalOpen:0});
+ for(const part of ["lab","imaging","critical"])for(const bad of [{status:0,body:null},{status:500,body:{}},{status:403,body:{code:"permission_denied"}},{status:404,body:null},ok(null),ok({}),ok({orders:"x",items:"x",notifications:"x"})]){
+  const g=finishGate(good({[part]:bad}),P,E);
+  assert.equal(g.phase,"failed",part+" "+JSON.stringify(bad));assert.deepEqual(g.unread,[part]);
+ }
+ assert.deepEqual(finishGate({lab:{status:0},imaging:{status:0},critical:{status:0}},P,E).unread,["lab","imaging","critical"]);
+});
+test("imaging that the hospital has not switched on is not a failed read; the same answer for critical results still blocks",()=>{
+ const off={status:503,body:{code:"module_not_authorized"}};
+ assert.equal(finishGate(good({imaging:off}),P,E).phase,"ready");
+ assert.equal(finishGate(good({critical:off}),P,E).phase,"failed");assert.equal(finishGate(good({lab:off}),P,E).phase,"failed");
+});
+test("the orders of this visit and the open critical results of this patient are counted",()=>{
+ const g=finishGate({lab:ok({items:[{encounterId:E.toUpperCase()},{encounterId:null},{encounterId:Q}]}),
+  imaging:ok({items:[{patientId:P,encounterId:E},{patientId:Q,encounterId:E},{patientId:P,encounterId:Q}]}),
+  critical:ok({notifications:[{patientId:P,status:"OPEN"},{patientId:P,status:"ACKNOWLEDGED"},{patientId:Q,status:"OPEN"}]})},P,E);
+ assert.deepEqual(g,{phase:"ready",unread:[],tests:3,criticalOpen:1});
+});
+test("the consultation screen names the part that could not be read, in both languages",()=>{
+ const src=read("components/encounters/EncounterOverview.tsx");
+ assert.ok(src.includes("finishGate({lab,imaging,critical},visit.patient,visit.encounter)"));
+ for(const part of ["lab","imaging","critical"])assert.equal(src.split("unread_"+part+":").length,3,part);
+ assert.match(src,/\{l\} could not be read\. This does not mean there are none/);
+});
+
+test("a saved message can be read before it goes; a failure stays until it is closed or replaced",()=>{
+ assert.ok(SAVED_NOTICE_MS>=6000);
+ const shown=[],timers=new Map();let n=0;
+ const notice=createNotice(s=>shown.push(s),{later:(f,ms)=>{timers.set(++n,{f,ms});return n;},cancel:id=>timers.delete(id)});
+ notice.say("Saved");assert.deepEqual(shown.at(-1),{text:"Saved",error:false});assert.equal([...timers.values()][0].ms,SAVED_NOTICE_MS);
+ notice.fail("Refused");assert.equal(timers.size,0,"the earlier success cannot take the failure away");assert.deepEqual(shown.at(-1),{text:"Refused",error:true});
+ notice.say("Saved again");assert.equal(timers.size,1);[...timers.values()][0].f();assert.equal(shown.at(-1).text,"");
+ notice.fail("Refused");notice.clear();assert.equal(shown.at(-1).text,"");
+ const src=read("components/ui/SavedNotice.tsx");
+ assert.ok(src.includes('role="status"')&&src.includes('role="alert"')&&src.includes("Close message")&&src.includes("Fermer le message"));
+});
+
+const files=(dir,out=[])=>{for(const e of readdirSync(path.join(web,dir),{withFileTypes:true})){const f=dir+"/"+e.name;if(e.isDirectory())files(f,out);else if(/\.(tsx?|mjs)$/.test(e.name))out.push(f);}return out;};
+const sources=[...files("components"),...files("app"),...files("lib")];
+test("no page takes its message away with a short timer of its own",()=>{
+ const short=sources.filter(f=>[...read(f).matchAll(/setTimeout\(\(\)=>\{?\s*set\w*(?:toast|said|msg|message|notice|saved)\w*\((?:""|null|false)\)\}?,\s*([\d_]+)/gi)].some(m=>Number(m[1].replaceAll("_",""))<6000));
+ assert.deepEqual(short,[]);
+});
+test("screens say Consultation and Not available yet, not Rencontre or Not built yet",()=>{
+ const said=sources.filter(f=>/\brencontres?\b|not built yet|pas encore construit/i.test(read(f)));
+ assert.deepEqual(said,[]);
+});

@@ -18,12 +18,12 @@ for (const p of (process.env.PATIENTS || "").split(",").filter(Boolean)) {
 if (!visits.length) { console.log("no open visit in the care scope (set PATIENTS=id,id)"); process.exit(1); }
 // procedure code, name, modality, priority, target stage
 const PLAN = [
-  ["SYN-CXR", "SYNTHETIC Chest X-ray", "DX", "ROUTINE", "REQUESTED"], ["SYN-US", "SYNTHETIC Abdominal ultrasound", "US", "ROUTINE", "REQUESTED"],
-  ["SYN-CXR", "SYNTHETIC Chest X-ray", "DX", "STAT", "REQUESTED"], ["SYN-US", "SYNTHETIC Abdominal ultrasound", "US", "URGENT", "REQUESTED"],
-  ["SYN-CXR", "SYNTHETIC Chest X-ray", "DX", "ROUTINE", "REVIEW"], ["SYN-US", "SYNTHETIC Abdominal ultrasound", "US", "ROUTINE", "REVIEW"],
-  ["SYN-CXR", "SYNTHETIC Chest X-ray", "DX", "URGENT", "REVIEW"],
-  ["SYN-US", "SYNTHETIC Abdominal ultrasound", "US", "ROUTINE", "APPROVED"], ["SYN-CXR", "SYNTHETIC Chest X-ray", "DX", "ROUTINE", "APPROVED"],
-  ["SYN-CXR", "SYNTHETIC Chest X-ray", "DX", "ROUTINE", "DECLINED"],
+  ["SYN-CXR", "Chest X-ray", "DX", "ROUTINE", "REQUESTED"], ["SYN-US", "Abdominal ultrasound", "US", "ROUTINE", "REQUESTED"],
+  ["SYN-CXR", "Chest X-ray", "DX", "STAT", "REQUESTED"], ["SYN-US", "Abdominal ultrasound", "US", "URGENT", "REQUESTED"],
+  ["SYN-CXR", "Chest X-ray", "DX", "ROUTINE", "REVIEW"], ["SYN-US", "Abdominal ultrasound", "US", "ROUTINE", "REVIEW"],
+  ["SYN-CXR", "Chest X-ray", "DX", "URGENT", "REVIEW"],
+  ["SYN-US", "Abdominal ultrasound", "US", "ROUTINE", "APPROVED"], ["SYN-CXR", "Chest X-ray", "DX", "ROUTINE", "APPROVED"],
+  ["SYN-CXR", "Chest X-ray", "DX", "ROUTINE", "DECLINED"],
 ].slice(0, Number(process.env.LIMIT || 1e9));
 const refusal = r => `HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`;
 let stopped = 0, n = 0;
@@ -31,7 +31,7 @@ for (const [code, display, modality, priority, target] of PLAN) {
   const v = visits[n++ % visits.length];
   let why = "";
   const made = await doctor.post(img + "requests", {commandId: randomUUID(), patientId: v.patient, encounterId: v.encounter, procedureSystem: "LOCAL", procedureCode: code, procedureDisplay: display,
-    modalityCode: modality, priority, indication: "SYNTHETIC demo request", contrastRequired: false, screeningOutcome: target === "REQUESTED" ? "CLEARED" : "REFERRED_TO_REVIEWER", screeningAnswers: {}});
+    modalityCode: modality, priority, indication: "Request entered at set-up, not a clinical indication", contrastRequired: false, screeningOutcome: target === "REQUESTED" ? "CLEARED" : "REFERRED_TO_REVIEWER", screeningAnswers: {}});
   if (!made.ok) why = "request as clinician: " + refusal(made);
   const id = made.data?.requestId;
   if (id && (target === "APPROVED" || target === "DECLINED")) {

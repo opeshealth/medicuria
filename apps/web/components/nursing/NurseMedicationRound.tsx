@@ -18,6 +18,7 @@
  * below only choose which drawn fields are shown (site, rate); they decide nothing about the dose.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
@@ -30,6 +31,7 @@ import {medicationCall} from "../../lib/dose-administration/client";
 import {nursingCall} from "../../lib/nursing/client";
 import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -95,9 +97,8 @@ export function NurseMedicationRound(){
  const [lang]=useShellLanguage();const t=useCallback((k:MedKey)=>MED_ROUND_TEXT[lang as Lang][k],[lang]);
  const staff=useStaffDirectory();
  const staffName=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??t("unknown"):"—";
- const [toastText,setToastText]=useState("");const toastTimer=useRef<number|undefined>(undefined);
- const toast=(m:string)=>{setToastText(m);window.clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToastText(""),4000);};
- useEffect(()=>()=>window.clearTimeout(toastTimer.current),[]);
+ // toast: what was refused or is still missing (stays until closed, or until the next message); saved: what was recorded.
+ const notice=useSavedNotice(),toast=notice.fail,saved=notice.say;
  const [refusal,setRefusal]=useState("");
  const [busy,setBusy]=useState(false);
  // ---- lists ----
@@ -217,7 +218,7 @@ export function NurseMedicationRound(){
  const back=()=>{clearPin();setCur(null);setOpen("");setMode("");void loadWork(true);};
  const waiting=(d:Due)=>!given[d.doseId]&&!stops[d.doseId]&&!later[d.doseId]&&!phOf(d);
  const next=()=>{const items=(work?.items??[]).filter(d=>waiting(d)&&d.patientId!==cur);const d=items.find(x=>x.overdue)??items[0];
-  if(d)start(d.patientId,d.doseId);else toast(t("tNoOther"));};
+  if(d)start(d.patientId,d.doseId);else saved(t("tNoOther"));};
  // ---- MAR dose of the open card: prefill the amount once it is read ----
  useEffect(()=>{if(!mar||!open)return;const d=mar.doses.find(x=>x.doseId===open);if(d)setForm(f=>f.amt?f:{...f,amt:d.doseValue??""});},[mar,open]);
  // ---- identity ----
@@ -245,7 +246,7 @@ export function NurseMedicationRound(){
      substance:alg.substance.code?{system:alg.substance.system,code:alg.substance.code,...(alg.substance.display?{display:alg.substance.display}:{})}:{text:alg.substance.text.trim()}}});
   setBusy(false);
   if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.error));
-  setAlgLocal(alg.choice==="none"?{status:"none"}:{status:"present",summary:alg.substance.display||alg.substance.text.trim()});toast(t("allergySaved"));
+  setAlgLocal(alg.choice==="none"?{status:"none"}:{status:"present",summary:alg.substance.display||alg.substance.text.trim()});saved(t("allergySaved"));
  };
  // ---- give ----
  const occurred=()=>todayAt(form.tm);
@@ -306,7 +307,7 @@ export function NurseMedicationRound(){
    batchNumber:form.lot.trim(),productExpiry:expiry,...(form.rate.trim()?{rate:form.rate.trim()}:{}),...(form.pain!==""?{painScore:Number(form.pain)}:{}),
    ...(form.waste.trim()?{wastedAmount:form.waste.trim()}:{}),...(form.com.trim()?{comment:form.com.trim()}:{})});
   if(!r.ok){if(r.code==="check_expired"||r.code==="stale_revision")forgetCheck(d.doseId);if(r.code==="late_entry_required")setLateAsked(d.doseId);return toast(t("denied")+failText(r.code));}
-  setGiven(g=>({...g,[d.doseId]:form.tm}));setOpen("");toast(t("tRecorded"));if(cur)void loadMar(cur);
+  setGiven(g=>({...g,[d.doseId]:form.tm}));setOpen("");saved(t("tRecorded"));if(cur)void loadMar(cur);
  };
  // ---- not given ----
  const notGiven=async(d:Dose,why:string,escalation:string)=>{
@@ -314,7 +315,7 @@ export function NurseMedicationRound(){
   if(!why)return toast(t("tReason"));
   if(why.startsWith("later:")){
    if(!/^\d{2}:\d{2}$/.test(form.tryAt))return toast(t("tLater"));
-   setLater(l=>({...l,[d.doseId]:form.tryAt}));setOpen("");setMode("");return toast(fill(t("stillDue"),{t:form.tryAt}));
+   setLater(l=>({...l,[d.doseId]:form.tryAt}));setOpen("");setMode("");return saved(fill(t("stillDue"),{t:form.tryAt}));
   }
   const [outcome,reasonCode]=[why.slice(0,why.indexOf(":")),why.slice(why.indexOf(":")+1)];
   const needsEsc=(pick.data?.escalationRequiredOutcomes??[]).includes(outcome);
@@ -323,9 +324,9 @@ export function NurseMedicationRound(){
   const r=await send("outcome",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),orderVersion:d.orderVersion,outcome,reasonCode,occurredAt:new Date().toISOString().replace(/\.\d{3}Z$/,"Z"),...(needsEsc?{escalationRef:escalation.trim(),reviewAt:nextAt(form.rev)}:{}),
    ...(form.det.trim()?{details:form.det.trim()}:{})});
   if(!r.ok)return toast(t("denied")+failText(r.code));
-  setGiven(g=>({...g,[d.doseId]:nowHHMM()}));setOpen("");setMode("");toast(t("tRecorded"));if(cur)void loadMar(cur);
+  setGiven(g=>({...g,[d.doseId]:nowHHMM()}));setOpen("");setMode("");saved(t("tRecorded"));if(cur)void loadMar(cur);
   // The server tells the doctor from the dose record itself (V1165); this line says so only when the hospital's setting includes this outcome.
-  void doseIsReported(outcome).then(told=>{if(told)toast(DOCTOR_REPORT_TEXT[lang==="fr"?"fr":"en"].doseTold);});
+  void doseIsReported(outcome).then(told=>{if(told)saved(DOCTOR_REPORT_TEXT[lang==="fr"?"fr":"en"].doseTold);});
  };
  // ---- correction note ----
  const addNote=async(d:Dose)=>{
@@ -341,7 +342,7 @@ export function NurseMedicationRound(){
   const seen=Number(h.corrections.at(-1)?.correctionSeq??0);
   const r=await send("correct",d.doseId,{kind:noteForm.kind,reasonCode:noteForm.reason,...(noteForm.kind==="AMEND"?{occurredAt:todayAt(noteForm.tm)}:{}),...(attestation?{witnessAttestationId:attestation}:{})},{ifMatch:seen});
   if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.code));
-  setNote("");setNoteForm({kind:"",reason:"",tm:""});toast(t("tRecorded"));void loadHist(d.doseId);
+  setNote("");setNoteForm({kind:"",reason:"",tm:""});saved(t("tRecorded"));void loadHist(d.doseId);
  };
  // ---- ask pharmacy / ask the doctor (M37 compose: one internal message to one staff member) ----
  const [askOpen,setAskOpen]=useState<string|null>(null); // dose id with the question form open
@@ -356,7 +357,7 @@ export function NurseMedicationRound(){
   setBusy(true);
   try{
    const res=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":askKey.current.id,...csrfHeader()},credentials:"same-origin",cache:"no-store",body:JSON.stringify({...payload,commandId:askKey.current.id})});
-   if(res.ok){askKey.current=null;if(askOpen){const dose=askOpen,at=nowHHMM();setAsked(a=>({...a,[dose]:at}));}setAskOpen(null);setAskQuestion("");return toast(t("askSent"));}
+   if(res.ok){askKey.current=null;if(askOpen){const dose=askOpen,at=nowHHMM();setAsked(a=>({...a,[dose]:at}));}setAskOpen(null);setAskQuestion("");return saved(t("askSent"));}
    let code="";try{const v=await res.json() as {code?:unknown;error?:unknown};code=String(v.code??v.error??"");}catch{/* unreadable */}
    toast(t("askRefused")+serverMessage(code||"request_failed",lang as Lang));
   }catch{toast(t("askRefused")+serverMessage("operations_unavailable",lang as Lang));}
@@ -366,7 +367,7 @@ export function NurseMedicationRound(){
   if(!window.confirm(`${name(w.patientId)} · ${w.medicationDisplay??""}. ${t("wqConfirm")}`))return;
   const r=await send("witness",w.doseId,{doseId:w.doseId.toLowerCase(),patientId:w.patientId.toLowerCase(),purpose:"ADMINISTRATION",checkId:w.checkId.toLowerCase()});
   if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.code));
-  toast(t("tRecorded"));void loadWitnessQueue();
+  saved(t("tRecorded"));void loadWitnessQueue();
  };
  // ---- small drawn parts ----
  const pill=(tone:"urg"|"warn"|"rou"|"ok",icon:ReactNode,text:ReactNode,alert?:boolean)=><span className={css.pill} data-tone={tone} role={alert?"alert":undefined}>{icon}{text}</span>;
@@ -407,7 +408,7 @@ export function NurseMedicationRound(){
  const paged=usePages(shown,[chip,query,sort.key,sort.dir].join("|"));
 
  if(refusal)return <Dw3Page className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></Dw3Page>;
- const toastLine=<div className={css.toast} role="status" aria-live="polite">{toastText}</div>;
+ const toastLine=<SavedNotice notice={notice} className={css.toast}/>;
 
  // ================= patient page =================
  if(cur){
@@ -415,7 +416,7 @@ export function NurseMedicationRound(){
   const rest=(work?.items??[]).some(d=>d.patientId!==cur&&waiting(d));
   const algPill=allergy.status==="present"?pill("urg",<TriangleAlert aria-hidden="true"/>,fill(t("allergy"),{a:allergy.summary}))
    :allergy.status==="none"?pill("rou",<TriangleAlert aria-hidden="true"/>,fill(t("allergy"),{a:t("noKnownAllergy")}))
-   :<>{pill("warn",<HelpCircle aria-hidden="true"/>,t("allergyNotAsked"),true)}
+   :<>{pill("warn",<HelpCircle aria-hidden="true"/>,allergy.why==="not-assessed"?t("allergyNotAsked"):allergyGapWords(allergy.why,lang),true)}
     <div className={css.row}>
      {field("mr-alg",t("askRecord"),<select className={css.in} id="mr-alg" value={alg.choice} onChange={e=>setAlg(a=>({...a,choice:e.target.value}))}><option value="">{t("choose")}</option><option value="none">{t("noKnownAllergy")}</option><option value="has">{t("hasAllergy")}</option></select>)}
      {field("mr-alg-src",t("whoAnswered"),<select className={css.in} id="mr-alg-src" value={alg.source} onChange={e=>setAlg(a=>({...a,source:e.target.value}))}><option value="">{t("choose")}</option><option value="PATIENT">{t("srcPATIENT")}</option><option value="CAREGIVER">{t("srcCAREGIVER")}</option></select>)}
@@ -511,7 +512,7 @@ export function NurseMedicationRound(){
    const key=doseId+"|"+effect;const commandId=effCmds.current[key]??=uuidV4();
    const r=await nursingCall("POST","doses/"+doseId.toLowerCase()+"/effect-checks",{commandId,effect});
    if(!r.ok){toast(t("denied")+errorText(lang as Lang,r.error));return;}
-   delete effCmds.current[key];setEffPick(p=>({...p,[doseId]:""}));toast(effect==="SIDE_EFFECT"?DOCTOR_REPORT_TEXT[lang==="fr"?"fr":"en"].doseTold:t("effSaved"));void loadEffects(doseId);
+   delete effCmds.current[key];setEffPick(p=>({...p,[doseId]:""}));saved(effect==="SIDE_EFFECT"?DOCTOR_REPORT_TEXT[lang==="fr"?"fr":"en"].doseTold:t("effSaved"));void loadEffects(doseId);
   };
   const record=(d:Dose)=>{
    const h=hist[d.doseId];

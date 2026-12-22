@@ -38,7 +38,10 @@ class StaffAccountController {
     String accountApprover() throws Exception;
     int highestSequence(String prefix) throws Exception;
     boolean staffIdUsed(String staffId) throws Exception;
-    CredentialStore.OneTimePassword issue(String staffId, UUID person, boolean passwordOnly, UUID issuer, UUID command) throws Exception;
+    /** resetReason null: only until the person has their own password. With a reason their own password and PIN are replaced. */
+    CredentialStore.OneTimePassword issue(String staffId, UUID person, boolean passwordOnly, UUID issuer, UUID command, String resetReason) throws Exception;
+    void unlock(String staffId, UUID by, String reason) throws Exception;
+    void resetPin(String staffId, UUID by, String reason) throws Exception;
     Map<UUID, CredentialStore.FirstSignIn> firstSignIns(Collection<UUID> people) throws Exception;
     void endSessions(UUID person, String why) throws Exception;
   }
@@ -63,9 +66,11 @@ class StaffAccountController {
       public String accountApprover() throws Exception { return store.accountApprover(cell.get()); }
       public int highestSequence(String prefix) throws Exception { return store.highestSequence(cell.get(), prefix); }
       public boolean staffIdUsed(String staffId) throws Exception { return store.staffIdUsed(cell.get(), staffId); }
-      public CredentialStore.OneTimePassword issue(String staffId, UUID person, boolean passwordOnly, UUID by, UUID command) throws Exception {
-        return store.issueOneTimePassword(cell.get(), staffId, person, passwordOnly, by, command, Instant.now());
+      public CredentialStore.OneTimePassword issue(String staffId, UUID person, boolean passwordOnly, UUID by, UUID command, String resetReason) throws Exception {
+        return store.issueOneTimePassword(cell.get(), staffId, person, passwordOnly, by, command, resetReason, Instant.now());
       }
+      public void unlock(String staffId, UUID by, String reason) throws Exception { store.adminUnlock(cell.get(), staffId, by, reason); }
+      public void resetPin(String staffId, UUID by, String reason) throws Exception { store.adminResetPin(cell.get(), staffId, by, reason); }
       public Map<UUID, CredentialStore.FirstSignIn> firstSignIns(Collection<UUID> people) throws Exception { return store.firstSignIns(cell.get(), people); }
       public void endSessions(UUID person, String why) throws Exception { store.endSessions(cell.get(), person, Instant.now(), why); }
     };
@@ -214,6 +219,7 @@ class StaffAccountController {
       Map<String, Object> more = new LinkedHashMap<>();
       more.put("state", state(k.status(), k.running(), k.waiting(), s));
       more.put("one_time_password", oneTimePassword(s, now));
+      more.put("sign_in_locked", s != null && s.locked());
       more.put("one_time_password_expires_at", s == null || s.ownPasswordSet() || s.oneTimePasswordExpiresAt() == null ? null : s.oneTimePasswordExpiresAt().toString());
       more.put("still_needed", k.steps().stream().map(StaffAccountController::step).toList());
       // Both halves are JSON objects: the first loses its closing brace, the second its opening one.
@@ -305,23 +311,61 @@ class StaffAccountController {
     });
   }
 
-  /** The one-time password, shown in this answer only. Asking again (new command id) replaces it, until the person has set their own. */
+  /** The person behind an account, when this administrator may help them sign in: active account, approved job, never oneself (identity database). */
+  private record Helped(UUID person, String staffId, boolean passwordOnly) {}
+  private Helped helped(UUID actor, UUID fac, UUID account) throws Exception {
+    Helped[] who = new Helped[1];
+    identity.inTx(fac, c -> {
+      try (var s = c.prepareStatement("SELECT a->>'subject',a->>'staff_id',a->>'password_only' FROM medicuria_identity.staff_account_for_password(?,?,?,?) a")) {
+        s.setObject(1, cell.get()); s.setObject(2, fac); s.setObject(3, account); s.setObject(4, actor);
+        try (var r = s.executeQuery()) { r.next(); who[0] = new Helped(UUID.fromString(r.getString(1)), r.getString(2), Boolean.parseBoolean(r.getString(3))); }
+      }
+      return "";
+    });
+    return who[0];
+  }
+  private static String reason(Form f) {
+    String v = f.limited("reason", 300);
+    if (v == null || v.length() < 5) throw new Bad(422, "reason_required");
+    return v;
+  }
+
+  /** Ends a lock and the count of wrong tries. A repeated call changes nothing. An account of somebody who left is refused by the identity database. */
+  @PostMapping("/internal/workforce/staff-accounts/{accountId}/unlock")
+  ResponseEntity<String> unlock(HttpServletRequest q, @PathVariable String accountId) { return unlock(Form.of(q), accountId); }
+  ResponseEntity<String> unlock(Form f, String accountId) { return help(f, accountId, signIns::unlock); }
+
+  /** The person signs in with their password and chooses a new PIN. */
+  @PostMapping("/internal/workforce/staff-accounts/{accountId}/pin-reset")
+  ResponseEntity<String> resetPin(HttpServletRequest q, @PathVariable String accountId) { return resetPin(Form.of(q), accountId); }
+  ResponseEntity<String> resetPin(Form f, String accountId) { return help(f, accountId, signIns::resetPin); }
+
+  @FunctionalInterface private interface Help { void give(String staffId, UUID by, String reason) throws Exception; }
+  private ResponseEntity<String> help(Form f, String accountId, Help help) {
+    return asAdministrator(f, (actor, fac) -> {
+      UUID account = path(accountId);
+      String why = reason(f);
+      var who = helped(actor, fac, account);
+      if (!signIns.firstSignIns(List.of(who.person())).containsKey(who.person())) throw new CredentialStore.NotIssued("no_sign_in_yet");
+      help.give(who.staffId(), actor, why);
+      return one(actor, fac, account, 200);
+    });
+  }
+
+  /**
+   * The one-time password, shown in this answer only. Asking again (new command id) replaces it, until the person has set their own. With
+   * reset=true and a reason it also replaces the password and PIN of a person who can no longer get in, and ends their sessions.
+   */
   @PostMapping("/internal/workforce/staff-accounts/{accountId}/one-time-password")
   ResponseEntity<String> oneTimePassword(HttpServletRequest q, @PathVariable String accountId) { return oneTimePassword(Form.of(q), accountId); }
   ResponseEntity<String> oneTimePassword(Form f, String accountId) {
     return asAdministrator(f, (actor, fac) -> {
       UUID account = path(accountId), command = f.ref("command_id");
-      String[] who = new String[3];
-      identity.inTx(fac, c -> {
-        try (var s = c.prepareStatement("SELECT a->>'subject',a->>'staff_id',a->>'password_only' FROM medicuria_identity.staff_account_for_password(?,?,?,?) a")) {
-          s.setObject(1, cell.get()); s.setObject(2, fac); s.setObject(3, account); s.setObject(4, actor);
-          try (var r = s.executeQuery()) { r.next(); for (int i = 0; i < 3; i++) who[i] = r.getString(i + 1); }
-        }
-        return "";
-      });
-      var otp = signIns.issue(who[1], UUID.fromString(who[0]), Boolean.parseBoolean(who[2]), actor, command);
+      String why = f.text("reset") != null && f.flag("reset") ? reason(f) : null;
+      var who = helped(actor, fac, account);
+      var otp = signIns.issue(who.staffId(), who.person(), who.passwordOnly(), actor, command, why);
       Map<String, Object> out = new LinkedHashMap<>();
-      out.put("staff_id", who[1]); out.put("one_time_password", otp.value()); out.put("expires_at", otp.expiresAt().toString());
+      out.put("staff_id", who.staffId()); out.put("one_time_password", otp.value()); out.put("expires_at", otp.expiresAt().toString());
       return answer(200, out);
     });
   }

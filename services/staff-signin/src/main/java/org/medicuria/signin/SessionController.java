@@ -1,0 +1,65 @@
+package org.medicuria.signin;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+
+/**
+ * The length of a sign-in (V438, contracts/openapi/medicuria-staff-signin-v1.yaml). Sessions are short and the sign-in issuer renews them
+ * while the person works; before each renewal it asks here whether the account may go on. The web server reports a sign-out here, so that
+ * session is never renewed again. Two callers, each with its own secret; neither can do the other's work.
+ */
+@Controller
+class SessionController {
+  private static final Pattern REF = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+  private static final Pattern SESSION = Pattern.compile("[A-Za-z0-9_-]{16,64}");
+  private final SignInServer server;
+
+  SessionController(SignInServer server) { this.server = server; }
+
+  /** For the issuer only. allowed false says no more than that; an answer other than 200 means "not known now" and nothing is renewed. */
+  @PostMapping("/internal/session-check")
+  ResponseEntity<String> check(HttpServletRequest q) {
+    if (!server.issuerCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
+    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
+    Instant signedIn = instant(q.getParameter("signed_in_at"));
+    if (!valid(ref, session) || signedIn == null) return answer(400, "{\"error\":\"invalid_request\"}");
+    try {
+      var s = server.store().sessionCheck(server.cell(), UUID.fromString(ref), session, signedIn, Instant.now());
+      return answer(200, "{\"allowed\":" + s.allowed() + ",\"known\":" + s.known() + ",\"maxHours\":" + s.maxHours() + "}");
+    } catch (Exception e) { return unavailable("session check", e); }
+  }
+
+  /** For the web server only: the person signed out of this one session. Repeating it changes nothing. */
+  @PostMapping("/internal/session-end")
+  ResponseEntity<String> end(HttpServletRequest q) {
+    if (!server.backChannelCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
+    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
+    if (!valid(ref, session)) return answer(400, "{\"error\":\"invalid_request\"}");
+    try {
+      server.store().endSession(server.cell(), UUID.fromString(ref), session, Instant.now());
+      return answer(200, "{\"ended\":true}");
+    } catch (Exception e) { return unavailable("sign-out", e); }
+  }
+
+  private static boolean valid(String ref, String session) {
+    return ref != null && REF.matcher(ref).matches() && session != null && SESSION.matcher(session).matches();
+  }
+  private static Instant instant(String seconds) {
+    if (seconds == null || !seconds.matches("[0-9]{1,12}")) return null;
+    try { return Instant.ofEpochSecond(Long.parseLong(seconds)); } catch (DateTimeException e) { return null; }
+  }
+  private static ResponseEntity<String> unavailable(String what, Exception e) {
+    System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, what + " not possible (" + e.getClass().getSimpleName() + ")");
+    return answer(503, "{\"error\":\"unavailable\"}");
+  }
+  private static ResponseEntity<String> answer(int status, String body) {
+    return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).header("Content-Type", "application/json").body(body);
+  }
+}

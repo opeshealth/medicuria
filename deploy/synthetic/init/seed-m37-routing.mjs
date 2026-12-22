@@ -81,7 +81,7 @@ export async function seed(cfg,{schedulingBase,operationsBase,now=Date.now(),day
  const routes=expect(await proposer("GET","/api/v1/operations/connectors/M37/role-routes"),[200],"role routes read");
  if(routes.some(r=>r.roleKey===ROLE&&r.status==="ACTIVE"&&r.resourceIds.includes(resourceId))){log("M37 role:"+ROLE+" already active");return {resourceId,shifts};}
  const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/role-routes",
-  {roleKey:ROLE,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"SYNTHETIC demo on-duty team for M06 critical alerts"}),[200],"role route proposal");
+  {roleKey:ROLE,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"On-duty team for critical observation alerts"}),[200],"role route proposal");
  // The proposer cannot activate its own proposal: prove the server refuses, then let the second person activate.
  const self=await proposer("POST","/api/v1/operations/connectors/M37/role-routes/activate",{roleKey:ROLE,version});
  if(self.status<400)throw new Error("the proposer activated its own role route");
@@ -137,7 +137,7 @@ export async function seedAdmins(cfg,{schedulingBase,operationsBase,now=Date.now
  const routes=expect(await proposer("GET","/api/v1/operations/connectors/M37/role-routes"),[200],"role routes read");
  if(!routes.some(r=>r.roleKey===ADMIN_ROLE&&r.status==="ACTIVE"&&r.resourceIds.includes(resourceId))){
   const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/role-routes",
-   {roleKey:ADMIN_ROLE,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"SYNTHETIC demo administrator for OHN certificate notices"}),[200],"administrator role route proposal");
+   {roleKey:ADMIN_ROLE,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"Administrator for OHN certificate notices"}),[200],"administrator role route proposal");
   expect(await activator("POST","/api/v1/operations/connectors/M37/role-routes/activate",{roleKey:ADMIN_ROLE,version}),[204],"administrator role route activation");
  }
  log("M37 SYNTHETIC role:"+ADMIN_ROLE+" routed to the demo administrator; template "+ADMIN_TEMPLATE+" active (en, fr)");
@@ -174,7 +174,7 @@ export async function seedRoleRoutes(cfg,routes,{schedulingBase,operationsBase,n
   const active=expect(await proposer("GET","/api/v1/operations/connectors/M37/role-routes"),[200],"role routes read");
   if(!active.some(x=>x.roleKey===r.role&&x.status==="ACTIVE"&&x.resourceIds.includes(resourceId))){
    const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/role-routes",
-    {roleKey:r.role,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"SYNTHETIC demo route for register reminders"}),[200],r.role+" role route proposal");
+    {roleKey:r.role,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"Route for register reminders"}),[200],r.role+" role route proposal");
    expect(await activator("POST","/api/v1/operations/connectors/M37/role-routes/activate",{roleKey:r.role,version}),[204],r.role+" role route activation");
   }
   log("M37 SYNTHETIC role:"+r.role+" routed to "+r.staff.length+" demo account(s); template "+r.template+" active (en, fr)");

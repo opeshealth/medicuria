@@ -202,6 +202,7 @@ public class CashierService {
     if(ext==null&&!gw)throw BillingException.bad("invalid_externalRef");
    }
    if(gw&&!gateway().configured())throw BillingException.notConfigured("gateway_not_configured");
+   core.transactionNumberFree(a,tender,ext);
    UUID id=UUID.randomUUID();
    try{
     core.jdbc.update("INSERT INTO medicuria_operations.m19_payments(cell_id,facility_id,payment_id,invoice_id,shift_id,tender_code,amount_minor,currency,received_minor,business_key,external_ref,status,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,'INITIATED',?)",
@@ -254,6 +255,16 @@ public class CashierService {
    long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue()-billing.pending(a,invoiceId);
    // Parts of this intent already recorded are inside paid/pending: only a first attempt has to fit in the balance as a whole.
    if(recorded==0&&total>due)throw BillingException.conflict("amount_exceeds_balance");
+   // A transaction number already used, on an earlier receipt or twice in this list, is refused before any part is taken. Parts this intent
+   // recorded earlier keep their number. The numbers are asked in one fixed order, so two cashiers never wait for each other.
+   TreeSet<String> numbers=new TreeSet<>();
+   for(int n=1;n<=parts.size();n++){
+    Body lb=Body.of(parts.get(n-1),"tenderCode","amountMinor","externalRef","receivedMinor");
+    String tender=lb.code("tenderCode"),ext=lb.optText("externalRef",120);
+    if(ext==null||one("SELECT 1 FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND business_key=?",a,key+"#"+n)!=null)continue;
+    if(!numbers.add(tender+"|"+ext.replaceAll("\\s+","").toUpperCase(Locale.ROOT))&&numbered(a,tender))throw BillingException.conflict("external_ref_reused");
+   }
+   for(String t:numbers)core.transactionNumberFree(a,t.substring(0,t.indexOf('|')),t.substring(t.indexOf('|')+1));
    return 0;
   });
   List<Map<String,Object>> results=new ArrayList<>();String stopped=null;
@@ -278,6 +289,10 @@ public class CashierService {
   out.put("invoiceId",invoiceId.toString());out.put("legs",results);out.put("primary",results.getFirst());
   out.put("complete",results.stream().allMatch(r->"CONFIRMED".equals(r.get("status"))));
   return out;
+ }
+ /** True for a tender whose transaction number belongs to one receipt (V1320); a provider-confirmed tender carries the payer's phone number instead. */
+ private boolean numbered(OperationWorkflow.Actor a,String tender){
+  return one("SELECT 1 FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND kind IN('MOBILE_MONEY','CARD','BANK_TRANSFER') AND NOT requires_gateway",a,tender)!=null;
  }
  /** Resolve an INITIATED / UNKNOWN_PENDING_LOOKUP payment by asking the provider; never creates a new charge. */
  public Map<String,Object> lookup(Cmd c,UUID paymentId){
@@ -394,6 +409,66 @@ public class CashierService {
    return rows;
   });
  }
+
+ /**
+  * GET payments/totals?days=n: money received on each of the last n days of the hospital (today included) and today's money by hour, way to pay and
+  * category, added up here over every confirmed payment. The lists of payments stop at 200 rows, so no screen adds up a day from them.
+  * Payments only, on the day they were confirmed, as on the receipts: refunds are not taken off and deposits are not included. Currencies are never
+  * added together. A payment is shared over the categories of its bill in proportion to their amounts on it; the parts add up to the payment.
+  */
+ public Map<String,Object> totals(OperationWorkflow.Actor a,int days){
+  a.require("m19:read");
+  if(days<1||days>366)throw BillingException.bad("invalid_days");
+  java.time.ZoneId zone=billing.zone(a);
+  java.time.LocalDate today=java.time.LocalDate.now(zone),first=today.minusDays(days-1L);
+  java.sql.Timestamp from=java.sql.Timestamp.from(first.atStartOfDay(zone).toInstant()),day=java.sql.Timestamp.from(today.atStartOfDay(zone).toInstant()),
+   until=java.sql.Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant());
+  String tz=zone.equals(java.time.ZoneOffset.UTC)?"UTC":zone.getId();
+  String where="WHERE p.cell_id=? AND p.facility_id=? AND p.status='CONFIRMED' AND p.resolved_at>=? AND p.resolved_at<? ";
+  return core.scoped(a,()->{
+   Map<String,Map<String,Object>> out=new TreeMap<>();
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,to_char(p.resolved_at AT TIME ZONE ?,'YYYY-MM-DD') AS d,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2",
+     tz,a.cell(),a.facility(),from,until)){
+    Map<String,Object> c=out.computeIfAbsent(r.get("currency").toString().trim(),k->{
+     Map<String,Object> m=new LinkedHashMap<>();List<Map<String,Object>> all=new ArrayList<>();
+     for(java.time.LocalDate x=first;!x.isAfter(today);x=x.plusDays(1))all.add(amount("day",x.toString(),0,0));
+     m.put("currency",k);m.put("todayMinor",0L);m.put("todayReceipts",0L);m.put("byDay",all);
+     m.put("byHour",new ArrayList<Map<String,Object>>());m.put("byTender",new ArrayList<Map<String,Object>>());m.put("byCategory",new ArrayList<Map<String,Object>>());
+     return m;});
+    long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
+    for(Map<String,Object> x:list(c,"byDay"))if(x.get("day").equals(r.get("d"))){x.put("amountMinor",amount);x.put("receipts",receipts);}
+    if(today.toString().equals(r.get("d"))){c.put("todayMinor",amount);c.put("todayReceipts",receipts);}
+   }
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,extract(hour FROM p.resolved_at AT TIME ZONE ?)::int AS h,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2 ORDER BY 1,2",
+     tz,a.cell(),a.facility(),day,until))
+    list(out.get(r.get("currency").toString().trim()),"byHour").add(amount("hour",((Number)r.get("h")).intValue(),((Number)r.get("amount")).longValue(),((Number)r.get("receipts")).longValue()));
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,x.tender_code,x.kind,sum(x.amount_minor) AS amount,count(*) AS receipts,COALESCE(sum(x.amount_minor) FILTER(WHERE NOT x.checked),0) AS waiting FROM ("+
+     "SELECT p.currency,p.tender_code,t.kind,p.amount_minor,(t.kind='CASH' OR t.requires_gateway OR EXISTS(SELECT 1 FROM medicuria_operations.m19_payment_verifications v WHERE v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id)) AS checked "+
+     "FROM medicuria_operations.m19_payments p JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+where+") x GROUP BY 1,2,3 ORDER BY 1,2",
+     a.cell(),a.facility(),day,until)){
+    long amount=((Number)r.get("amount")).longValue(),waiting=((Number)r.get("waiting")).longValue();
+    Map<String,Object> m=amount("tenderCode",r.get("tender_code"),amount,((Number)r.get("receipts")).longValue());
+    m.put("kind",r.get("kind"));m.put("checkedMinor",amount-waiting);m.put("toCheckMinor",waiting);
+    list(out.get(r.get("currency").toString().trim()),"byTender").add(m);
+   }
+   List<Map<String,Object>> bills=core.jdbc.queryForList("SELECT p.currency,p.invoice_id,sum(p.amount_minor) AS amount FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2",a.cell(),a.facility(),day,until);
+   Map<UUID,List<Map<String,Object>>> categories=BillCategories.of(core,a,bills.stream().map(r->(UUID)r.get("invoice_id")).toList());
+   Map<String,Map<String,Long>> shares=new TreeMap<>();
+   for(Map<String,Object> r:bills){
+    Map<String,Long> into=shares.computeIfAbsent(r.get("currency").toString().trim(),k->new HashMap<>());
+    BillCategories.share(categories.getOrDefault((UUID)r.get("invoice_id"),List.of()),((Number)r.get("amount")).longValue()).forEach((k,v)->into.merge(k,v,Long::sum));
+   }
+   shares.forEach((cur,by)->{for(String k:BillCategories.ORDER)if(by.getOrDefault(k,0L)!=0){Map<String,Object> m=new LinkedHashMap<>();m.put("category",k);m.put("amountMinor",by.get(k));list(out.get(cur),"byCategory").add(m);}});
+   Map<String,Object> answer=new LinkedHashMap<>();
+   answer.put("today",today.toString());answer.put("days",days);answer.put("timeZone",tz);answer.put("currencies",new ArrayList<>(out.values()));
+   return answer;
+  });
+ }
+ private static Map<String,Object> amount(String key,Object value,long amount,long receipts){
+  Map<String,Object> m=new LinkedHashMap<>();m.put(key,value);m.put("amountMinor",amount);m.put("receipts",receipts);return m;
+ }
+ /** One list of a currency; a currency first received while the totals are being read appears on the next read. */
+ @SuppressWarnings("unchecked") private static List<Map<String,Object>> list(Map<String,Object> m,String key){return m==null?new ArrayList<>():(List<Map<String,Object>>)m.get(key);}
 
  // ------------------------------------------------------------------ receipts
  public Map<String,Object> receipt(OperationWorkflow.Actor a,UUID paymentId){

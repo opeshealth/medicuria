@@ -11,3 +11,5 @@ SignInEventsPgTest
 StaffAdminPgTest
 StaffAccountPgTest
 LeavingAccessPgTest
+SessionLengthPgTest
+WrongTriesPgTest

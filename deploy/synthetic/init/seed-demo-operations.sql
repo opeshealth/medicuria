@@ -2,7 +2,8 @@
 -- Run by init/seed.sh as the admin role with: -v cell -v facility -v storekeeper -v assetofficer; it reads /demo/medicuria-demo.json itself (too large for a command-line variable).
 -- Records start in each module's first status, created by the maker persona, so the separate checker persona can act on them in the browser.
 -- Record ids are RFC 4122 shaped (version 4, variant 8): the web proxy and workbench only open records whose id has valid version and variant digits.
--- Idempotent: ids derive from the DEMO id; ON CONFLICT DO NOTHING. Every record is titled and described SYNTHETIC-DEMO.
+-- Idempotent: ids derive from the DEMO id; ON CONFLICT DO NOTHING. Titles are plain words (owner, 22 December 2026); the first audit
+-- line of each record (event id made from 'SYNTHETIC-DEMO:event:'||id) is how reset-demo-hospital.catalog recognises these rows.
 DO $$ BEGIN
   IF coalesce(current_setting('medicuria.synthetic_only', true),'') <> 'yes' THEN
     RAISE EXCEPTION 'refused: set medicuria.synthetic_only=yes to confirm this is a synthetic-data database';
@@ -20,8 +21,8 @@ CREATE TEMP TABLE demo_items(id uuid,module_id text,record_type text,status text
 -- M22: the demo's non-medication stores events become general-store stock items (no medication class is ever used).
 INSERT INTO demo_items
 SELECT overlay(overlay(md5('SYNTHETIC-DEMO:M22:'||(r->>'id')) placing '4' from 13) placing '8' from 17)::uuid,'M22','STOCK_ITEM','QUARANTINED',:'storekeeper'::uuid,
-       jsonb_build_object('title',left('SYNTHETIC-DEMO '||(r->>'display'),120),'sku','DEMO-'||right(r->>'id',4),'unit','EA',
-         'description','SYNTHETIC-DEMO record '||(r->>'id')||' ('||(r->>'record_type')||')',
+       jsonb_build_object('title',left(r->>'display',120),'sku','GS-'||right(r->>'id',4),'unit','EA',
+         'description',r->>'record_type',
          'stockClass',CASE r->>'record_type' WHEN 'Linen issue' THEN 'LINEN' WHEN 'Cleaning checklist' THEN 'HOUSEKEEPING' ELSE 'GENERAL_SUPPLIES' END,
          'medication','false')
 FROM demo,jsonb_array_elements(d->'scenario_records') r
@@ -30,8 +31,8 @@ WHERE r->>'record_type' IN ('Linen issue','Cleaning checklist') AND upper(r->>'d
 -- M23: the demo's beds become registered assets awaiting commissioning.
 INSERT INTO demo_items
 SELECT overlay(overlay(md5('SYNTHETIC-DEMO:M23:'||(b->>'id')) placing '4' from 13) placing '8' from 17)::uuid,'M23','ASSET','REGISTERED',:'assetofficer'::uuid,
-       jsonb_build_object('title',left('SYNTHETIC-DEMO '||(rm->>'label')||' '||(b->>'label'),120),
-         'description','SYNTHETIC-DEMO record '||(b->>'id'))
+       jsonb_build_object('title',left((rm->>'label')||' '||(b->>'label'),120),
+         'description','Hospital bed')
 FROM demo,jsonb_array_elements(d->'baseline'->'records'->'beds') b
 JOIN jsonb_array_elements((SELECT d->'baseline'->'records'->'rooms' FROM demo)) rm ON rm->>'id'=b->>'room_id';
 

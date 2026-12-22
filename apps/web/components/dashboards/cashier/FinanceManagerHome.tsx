@@ -6,8 +6,9 @@ import {AlertTriangle,Banknote,Building2,CheckCheck,Clock,Coins,FileSearch,Histo
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {mainTotals,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,tenderWord,
+import {TEXT,billingHref,dayWords,fill,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Columns,Hero,HomePage,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
 
@@ -24,8 +25,9 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const directory=useStaffDirectory();
  const today=now??new Date(),todayDay=facilityDay(today,zone);
  const ph=(id:string)=>src[id]?.phase??"loading";
- const payments=rows(src.payments)??[],confirmed=payments.filter(p=>p.status==="CONFIRMED");
- const paidToday=confirmed.filter(p=>isToday(p.createdAt,zone,today)),toCheck=payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP").length;
+ const payments=rows(src.payments)??[];
+ // Today's money and the seven days are added up by the service over whole days; the list of payments stops at 200 and only gives the latest receipts.
+ const received=totalsOf(src.totals?.phase==="ready"?src.totals.data:null),main=mainTotals(received),toCheck=payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP").length;
  const refunds=rows(src.refunds)??[],discounts=rows(src.discounts)??[],coverages=rows(src.coverages)??[];
  const waiting=[...refunds.map(r=>({kind:"refund" as const,r})),...discounts.map(r=>({kind:"discount" as const,r})),...coverages.map(r=>({kind:"coverage" as const,r}))];
  const patientName=usePatientNames([...discounts.slice(0,6),...coverages.slice(0,6)].map(r=>str(r.patientRef)));
@@ -40,10 +42,10 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const claims=(rows(src.claims)??[]).filter(c=>c.status==="SUBMITTED").length,auths=(rows(src.auths)??[]).filter(a=>a.status==="SUBMITTED").length;
  const attention=[src.disputes?.phase==="ready"&&fill(t.disputedInvoice,disputes),src.claims?.phase==="ready"&&fill(t.claimAwaiting,claims),
   src.auths?.phase==="ready"&&fill(t.permAwaiting,auths),src.payments?.phase==="ready"&&fill(t.paymentsToCheck,toCheck)].filter(Boolean).join(" · ");
- const cur=mainCurrency(confirmed);
+ const cur=main?.currency??"";
  const days:Point[]=[6,5,4,3,2,1,0].map(k=>{const d=facilityDay(today.getTime()-k*86400000,zone);
   const label=new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(d+"T00:00:00Z"));
-  return [label,confirmed.filter(p=>str(p.currency)===cur&&typeof p.createdAt==="string"&&facilityDay(p.createdAt,zone)===d).reduce((s,p)=>s+num(p.amountMinor),0)];});
+  return [label,main?.byDay.find(x=>x.day===d)?.amountMinor??0];});
  const trial=rows(src.trial)??[];
  const held:Point[]=trial.filter(a=>/^5/.test(str(a.accountCode))).map(a=>[str(a.accountCode)+" "+(str(a.name)||str(a.accountName)),num(a.debitMinor)-num(a.creditMinor)] as Point).filter(x=>x[1]);
  const tcur=mainCurrency(trial)||cur;
@@ -57,7 +59,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    {key:"resume",label:t.resumeRec,icon:History,href:recs.length?expensesHref:undefined,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:t.discountsRefunds,icon:CheckCheck,tone:waiting.length?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
-   {key:"received",label:t.receivedToday,value:src.payments?.phase==="ready"?money.sum(paidToday,"amountMinor"):null,sub:fill(t.receipts,paidToday.length),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("payments"),t)},
+   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"todayMinor"):null,sub:fill(t.receipts,receiptsToday(received)),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
    {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?money.sum(debt,"outstandingDebtMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"reports"),why:stateWhy(ph("debt"),t)},
    {key:"bills",label:t.billsToPay,value:src.expenses?.phase==="ready"?money.sum(bills,"totalMinor"):null,sub:fill(t.overdue,overdue.length),icon:Wallet,tone:overdue.length?"urg":"",href:expensesHref,why:stateWhy(ph("expenses"),t)}]}/>
   <div className={styles.grid3}>
@@ -82,9 +84,9 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    </div>
   </div>
   <div className={styles.grid2}>
-   <Chart id="received7" title={t.received7} sub={payments.length>=200?t.last200:t.todayDarker}>
-    <ReadState phase={ph("payments")} t={t} onRetry={refresh}/>
-    {src.payments?.phase==="ready"&&<Columns list={days} label={t.received7} short={v=>money.short(v,cur)} show={v=>money.one(v,cur)}/>}
+   <Chart id="received7" title={t.received7} sub={t.todayDarker}>
+    <ReadState phase={ph("totals")} t={t} onRetry={refresh}/>
+    {src.totals?.phase==="ready"&&<Columns list={days} label={t.received7} short={v=>money.short(v,cur)} show={v=>money.one(v,cur)}/>}
    </Chart>
    <Chart id="held" title={t.moneyHeld} sub={t.heldSub}>
     <ReadState phase={ph("trial")} t={t} onRetry={refresh}/>

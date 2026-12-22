@@ -20,6 +20,7 @@ import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {usePatientAllergyStatus} from "../../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {printElement} from "../../../consultation/print-document";
@@ -27,14 +28,14 @@ import {fill,text,type Desk,type ResultItem} from "../desk";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang,type Tone} from "./Kit";
 
 const TEXT={
- en:{title:"Result · {n}",mrn:"MRN",allergy:"Allergy: ",noAllergy:"No known allergy",allergyUnknown:"Allergies not recorded",critical:"Critical: {v}. Act and record what you did.",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",
+ en:{title:"Result · {n}",mrn:"MRN",allergy:"Allergy: ",noAllergy:"No known allergy",critical:"Critical: {v}. Act and record what you did.",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",
   test:"Test",result:"Result",range:"Normal range",unit:"Unit",flag:"Flag",below:"Below {v}",above:"Above {v}",report:"Report",detail:"Detail",findings:"Findings",conclusion:"Conclusion",compared:"Compared with",earlier:"Earlier: ",noEarlier:"No earlier result",
   unverified:"{n} value(s) are not verified yet and are not shown.",none:"No verified value is recorded.",notEvaluated:"No range set",normal:"Normal",high:"High",low:"Low",outside:"Out of range",did:"What did you do?",choose:"Choose an action…",readBack:"I read this critical result back and confirm it.",
   ack:"Acknowledge and record, then next",mark:"Mark reviewed, then next",needAction:"Choose what you did before acknowledging.",needRead:"Confirm that you read the critical result back.",notYours:"Only the doctor the laboratory told, or their escalation, can acknowledge this value.",
   notKept:"The result is acknowledged, but it could not be added to your Reviewed list: ",retry:"Add to Reviewed",next:"Next result",reviewed:"Reviewed by you",
   rx:"Prescribe",repeat:"Repeat test",call:"Call patient",admit:"Admit",follow:"Follow-up",record:"Full record",print:"Print",full:"Open full result",grouping:"Blood group",crossmatch:"Cross-match",
   phone:"Phone",message:"Message",saveCall:"Record the call",callNot:"Write what you told the patient.",callDone:"Call recorded.",callBad:"The number must be digits, with + ( ) . - or spaces.",refused:"Not recorded: "},
- fr:{title:"Résultat · {n}",mrn:"N° de dossier",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",allergyUnknown:"Allergies non renseignées",critical:"Critique : {v}. Agissez et notez ce que vous avez fait.",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",
+ fr:{title:"Résultat · {n}",mrn:"N° de dossier",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",critical:"Critique : {v}. Agissez et notez ce que vous avez fait.",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",
   test:"Examen",result:"Résultat",range:"Valeurs normales",unit:"Unité",flag:"Alerte",below:"Moins de {v}",above:"Plus de {v}",report:"Compte rendu",detail:"Détail",findings:"Description",conclusion:"Conclusion",compared:"Comparé à",earlier:"Avant : ",noEarlier:"Aucun résultat antérieur",
   unverified:"{n} valeur(s) ne sont pas encore validées et ne sont pas affichées.",none:"Aucune valeur validée n’est enregistrée.",notEvaluated:"Aucune norme définie",normal:"Normal",high:"Élevé",low:"Bas",outside:"Hors norme",did:"Qu’avez-vous fait ?",choose:"Choisir une action…",readBack:"J’ai relu ce résultat critique et je le confirme.",
   ack:"Accuser réception et noter, puis suivant",mark:"Marquer comme lu, puis suivant",needAction:"Choisissez ce que vous avez fait avant d’accuser réception.",needRead:"Confirmez que vous avez relu le résultat critique.",notYours:"Seul le médecin prévenu par le laboratoire, ou son relais, peut accuser réception de cette valeur.",
@@ -129,7 +130,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  return <Drawer title={fill(t.title,{n:patient})} onClose={onClose} width={860} lang={lang}>
   <div ref={paper}>
    <PatientWho who={who} lang={lang} line={[facts,t.mrn+" "+recordNumber(item.patientId)].filter(Boolean).join(" · ")}/>
-   <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:t.allergyUnknown}</Pill></p>
+   <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:allergyGapWords(allergy.why,lang)}</Pill></p>
    <p><b>{item.name}</b><br/><small>{item.dept+(item.at?" · "+showTime(item.at):"")}</small></p>
    {item.critical&&<p><Pill tone="urg" icon={AlertTriangle}>{fill(t.critical,{v:item.value??item.name})}</Pill></p>}
    {phase==="reading"&&<p role="status">{t.reading}</p>}

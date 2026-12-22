@@ -11,6 +11,6 @@ const SETTINGS_WHY=["Meal, equipment, clinic and reporting settings sit in the s
  * `screen` is an address segment (patients-and-diets, work-orders, hospital-operations, ...) or a register id; `role` is the drawing's role key
  * (diet, kitchen, nurse, biomed, specialist, chief, director, stat) and picks which registers My work counts.
  */
-export function SupportClinicsScreen({screen,recordId,role}:{screen:string;recordId?:string|null;role?:string|null}){
- return <DrawnEntry dw={18} spec={SPEC_18} conns={CONNS_18} routes={ROUTES_18} slugs={SLUGS_18} slug={screen} recordId={recordId} role={role} settingsWhy={SETTINGS_WHY}/>;
+export function SupportClinicsScreen({screen,recordId,role,user}:{screen:string;recordId?:string|null;role?:string|null;user?:string|null}){
+ return <DrawnEntry dw={18} spec={SPEC_18} conns={CONNS_18} routes={ROUTES_18} slugs={SLUGS_18} slug={screen} recordId={recordId} role={role} user={user} settingsWhy={SETTINGS_WHY}/>;
 }

@@ -101,21 +101,24 @@ export function Approvals(){
  </Page>;
 }
 
-/** Payments still waiting for a supervisor's check: the payments read marks each one verified or not (cash and gateway-confirmed payments are already verified by the service). Checking records the evidence reference; the service refuses the payment's own creator. */
+/** Payments and deposits still waiting for a supervisor's check: each read marks each one verified or not (cash and gateway-confirmed payments are already verified by the service). Checking records the evidence reference; the service refuses the person who took the money. */
 function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();
- const pays=useGet<R[]>("payments",{status:"CONFIRMED"},[tick]);
- const rows=listOf(pays.data).filter(p=>p.verified===false);
+ const pays=useGet<R[]>("payments",{status:"CONFIRMED"},[tick]);const deps=useGet<{items?:R[]}>("deposits",{limit:200},[tick]);
+ const rows:R[]=[...listOf(pays.data).filter(p=>p.verified===false).map(p=>({...p,checkId:str(p.paymentId)})),
+  // A deposit given back in full has nothing left to check.
+  ...listOf(deps.data).filter(d=>d.verified===false&&numv(d.refundedMinor)<numv(d.amountMinor)).map(d=>({...d,checkId:str(d.depositId),deposit:true}))];
  const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)).filter(Boolean));
- const check=async(p:R)=>{const ref=str(p.externalRef)||str(p.receiptNumber);const r=await call("POST","payments/"+str(p.paymentId)+"/verification",{body:{evidenceRef:ref}});
+ const check=async(p:R)=>{const ref=str(p.externalRef)||str(p.receiptNumber);const r=await call("POST",p.deposit===true?"deposits/"+str(p.checkId)+"/verification":"payments/"+str(p.checkId)+"/verification",{body:{evidenceRef:ref}});
   done(r.ok?w("Saved"):refusal(w,r.code));};
  return <Card title={w("Mobile money, card and bank payments to check")}>
+  {!pays.failure&&deps.failure&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
   {pays.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :pays.loading&&pays.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
    :<table className="list-rows cx-tb"><caption className="sr">{w("Mobile money, card and bank payments to check")}</caption>
     <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Reference")}</th><th scope="col">{w("Amount")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
-    <tbody>{rows.map(p=><tr key={str(p.paymentId)}><td data-l={w("Receipt")}>{str(p.receiptNumber)||"—"}</td><td data-l={w("Patient")}>{p.patientRef?<Who n={names(p.patientRef)}/>:"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
+    <tbody>{rows.map(p=><tr key={str(p.checkId)}><td data-l={w("Receipt")}>{str(p.receiptNumber)||"—"}{p.deposit===true&&<small>{w("Deposit")}</small>}</td><td data-l={w("Patient")}>{p.patientRef?<Who n={str(p.patientName)||names(p.patientRef)}/>:"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
      <td data-l={w("Reference")}>{str(p.externalRef)||"—"}</td><td data-l={w("Amount")}>{f.money(p.amountMinor,p.currency)}</td>
      <td><Btn label={w("Checked on the statement")} kind="p" icon={<ShieldCheck aria-hidden="true"/>} disabled={!flow.can("m19:payment_verify")} reason={w("Your job does not check payments.")} onClick={()=>void check(p)}/></td></tr>)}</tbody></table>}
  </Card>;

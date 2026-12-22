@@ -161,12 +161,12 @@ test("every proxy route is served by a billing controller (no screen can call a 
  }
  const matches = (method, path) => mapped.some(([m, p]) => m === method && new RegExp("^" + p.replace(/^\//, "").replace(/\{[^}]+\}/g, "[^/]+") + "$").test(path));
  const samples = {
-  GET: ["config/currencies", "print/templates", "verify", "accounts", `accounts/${U}`, `accounts/${U}/clearance`, "invoices", `invoices/${U}`, "disputes", "shifts", "payments", `payments/${U}`,
+  GET: ["config/currencies", "print/templates", "verify", "accounts", `accounts/${U}`, `accounts/${U}/clearance`, "invoices", `invoices/${U}`, "disputes", "shifts", "payments", "payments/totals", `payments/${U}`,
    "worklists/unpaid", "worklists/uninvoiced", "worklists/unpriced", "worklists/patient-debt", "worklists/consultation-fees", `folios/${U}`, "deposits", `payments/${U}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals",
    "ledger/statements", "ledger/aging", "expenses", `expenses/${U}`, "reconciliations"],
   POST: ["config/currencies", "config/currencies/CC1/approve", "print/templates", `print/templates/${U}/approve`, "accounts", `accounts/${U}/invoices`, `accounts/${U}/close`, `accounts/${U}/visit`, `accounts/${U}/coverages`,
    `coverages/${U}/decision`, `coverages/${U}/revoke`, "charges", `charges/${U}/post`, `charges/${U}/discount`, `charges/${U}/reverse`, `invoices/${U}/issue`, `invoices/${U}/cancel`, `invoices/${U}/disputes`, `disputes/${U}/resolve`,
-   "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`,
+   "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`, `deposits/${U}/verification`,
    `print/invoices/${U}`, `print/shifts/${U}`, `print/credit-notes/${U}`, "print/statements", `refunds/${U}/decision`, `refunds/${U}/settle`, `consultation-fees/${U}/collect`,
    "folios/census-accrue", `folios/${U}/bed-accrual`, `folios/${U}/deposits`, `folios/${U}/interim-bill`,
    `invoices/${U}/allocations`, "ledger/journals", "expenses", `expenses/${U}/approve`, `expenses/${U}/pay`, "reconciliations", `reconciliations/${U}/close`,
@@ -226,7 +226,7 @@ test("every billing write keeps ONE idempotency key per intent: reused on retry,
  // One payment keeps one business key while it is retried, and gets a new one only after the service has answered.
  const desk = cx("CashierDesk.tsx");
  assert.ok(desk.includes("const bk=useRef(newKey())") && desk.includes("businessKey:bk.current"));
- assert.equal((desk.match(/if\(!res\.ok\)return refusal\(w,res\.code\);bk\.current=newKey\(\);/g) ?? []).length, 2, "one tender and two ways");
+ assert.equal((desk.match(/if\(!res\.ok\)return refusal\(w,res\.code,\(v\.ref\?\?""\)\.trim\(\)\);bk\.current=newKey\(\);/g) ?? []).length, 2, "one tender and two ways");
 });
 
 test("M19 French text is written with its accents (no unaccented forms of common words)",()=>{

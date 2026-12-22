@@ -1,0 +1,4 @@
+export function plainLabel(text: string): string;
+export function plainFields<T>(value: T, fields: readonly string[]): T;
+export const CONTENT_FIELDS: readonly string[];
+export const BILLING_FIELDS: readonly string[];

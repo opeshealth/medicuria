@@ -14790,7 +14790,7 @@
   "screenId": "M33-S06",
   "permission": "m33:read",
   "effect": "immediate",
-  "basis": "Doctor and nurse drawings, 13 December 2026: the lock button covers the screen and keeps the sign-in; the person's own PIN unlocks it. Industry default 3 tries, then sign-out. Wrong PINs also count in the sign-in lockout (lock_after), which is never weakened.",
+  "basis": "Doctor and nurse drawings, 13 December 2026: the lock button covers the screen and keeps the sign-in; the person's own PIN unlocks it. Industry default 3 tries, then sign-out. Wrong PINs also count with the wrong sign-ins and slow the answers; they never pause or lock the account.",
   "table": "medicuria_signin.settings.screen_unlock_tries",
   "state": "gap",
   "clinical": false,
@@ -14822,6 +14822,54 @@
   "clinical": false,
   "gapEn": "Stored in the sign-in service (default 5). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
   "gapFr": "Enregistré dans le service de connexion (5 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.session.maxHours",
+  "module": "M33",
+  "labelEn": "Hours after a sign-in when the person must sign in again",
+  "labelFr": "Heures après une connexion au bout desquelles la personne doit se reconnecter",
+  "type": "integer",
+  "default": 12,
+  "min": 1,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "One work shift, and the usual limit for signing in again on workstations with personal data (NIST SP 800-63B, AAL2: at least once every 12 hours). The session itself stays short and is renewed only while the person works, after a new check of the account; an unused screen is covered by the screen lock. A change applies from the next renewal, also to people who are signed in.",
+  "table": "medicuria_signin.settings.session_max_hours",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.signin.triesPerMinutePerAddress",
+  "module": "M33",
+  "labelEn": "Sign-in tries a minute from one network address",
+  "labelFr": "Tentatives de connexion par minute depuis une même adresse réseau",
+  "type": "integer",
+  "default": 120,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE on the sign-in service; it applies when that service restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE sur le service de connexion ; s'applique au redémarrage de ce service. Pas encore d'écran de paramètres.",
   "web": {
    "read": ""
   }

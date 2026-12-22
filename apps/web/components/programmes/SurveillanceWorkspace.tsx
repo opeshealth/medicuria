@@ -61,7 +61,7 @@ function Signals({c}:{c:Ctx}){
     {([["sourceRef","Source reference","Référence de la source"],["ruleRef","Approved rule (required for diagnosis and laboratory)","Règle approuvée (requise pour diagnostic et laboratoire)"],["evidence","Evidence references, one per line","Références des preuves, une par ligne"]] as const)
      .map(([k,en,fr])=><Text key={k} id={"s-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="evidence"}/>)}
     <Pick id="s-type" label="Type" value={f.type} set={v=>setF({...f,type:v})} options={["MANUAL","EVENT","DIAGNOSIS","LAB"]}/>
-    <Pick id="s-syn" label={L(c,"Synthetic data","Données synthétiques")} value={f.synthetic} set={v=>setF({...f,synthetic:v})} options={["true","false"]}/></div>
+    <Pick id="s-syn" label={L(c,"Not about a real patient","Ne concerne pas un vrai patient")} value={f.synthetic} set={v=>setF({...f,synthetic:v})} options={["true","false"]}/></div>
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("sur/signals",{sourceRef:f.sourceRef,sourceVersion:1,condition:f.condition,ruleRef:f.ruleRef||null,
     patient:patient||null,encounter:null,observedAt:new Date().toISOString(),signalType:f.type,evidence:lines(f.evidence??""),synthetic:f.synthetic==="true"})}><Send aria-hidden="true"/>{c.w("raise")}</button></div>{cmd.view}</section>
   <Conditions c={c}/></>;

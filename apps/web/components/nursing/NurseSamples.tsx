@@ -16,6 +16,7 @@
  * read-back or container field: both are added to the drawn card (CONFLICTS in FILES.md). One command id per intent: a lost answer replays.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Clock,FlaskConical,MousePointerClick,NotebookText,Printer,ScanBarcode,Send,TestTube,TriangleAlert} from "lucide-react";
@@ -27,6 +28,7 @@ import {uuidV4} from "../../lib/uuid";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {facilityInputToIso,facilityNowInput} from "../dashboards/kit";
 import {printLabel} from "../lab/specimen-label";
@@ -104,7 +106,7 @@ export function NurseSamples(){
  const [names,setNames]=useState<Record<string,string>>({});
  const [blocked,setBlocked]=useState<Blocked>(""),[tick,setTick]=useState(0);
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:number;dir:1|-1}>({col:0,dir:1});
- const [sel,setSel]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false),[bad,setBad]=useState("");
+ const [sel,setSel]=useState(""),[busy,setBusy]=useState(false),[bad,setBad]=useState("");
  const [f,setF]=useState({idc:false,lbl:false,readback:"",container:"",at:"",com:""});
  const commands=useRef<Record<string,string>>({});
  useEffect(()=>{let live=true;
@@ -113,7 +115,8 @@ export function NurseSamples(){
    setBlocked("");setOrders({rows:list(r.data.orders).filter(o=>UUID.test(str(o.orderId))),failed:false});});
   void bff<{versions?:unknown}>("lab","GET","config/TEST").then(r=>{if(live&&r.ok)setNames(Object.fromEntries(list(r.data.versions).filter(v=>v.status==="ACTIVE").map(v=>[str(v.testCode),str(v.display)||plainCode(str(v.testCode),L)])));});
   return()=>{live=false;};},[tick,L]);
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
+ const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const waiting=(orders.rows??[]).filter(o=>["ACCEPTED","RECOLLECT_REQUIRED"].includes(str(o.status)));
  const sentRows=(orders.rows??[]).filter(o=>str(o.status)==="COLLECTED");
  // Each listed order's specimens (the tube to use, the time sent), read once per order.
@@ -147,7 +150,7 @@ export function NurseSamples(){
   const iso=/^\d{2}:\d{2}$/.test(f.at)?facilityInputToIso(facilityToday()+"T"+f.at,profile.timeZone||undefined):"";
   const ok=printLabel({accession:str(specimen.accessionNo),patient:pname(str(order.patientId)),recordNo:recordNumber(str(order.patientId)),tests:tests(order),
    type:plainCode(str(specimen.specimenTypeCode),L),collectedAt:showTime(iso||new Date().toISOString()),lang:L,recollect:!!specimen.replacesSpecimenId});
-  setToast(ok?t.printed:t.printBlocked);
+  if(ok)say(t.printed);else setToast(t.printBlocked);
  }
  async function send(){
   if(busy||!order)return;
@@ -160,10 +163,10 @@ export function NurseSamples(){
    if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
    if(!r.ok){const b=blockedOf(r.status,r.error);if(b==="signin"){setToast(t.signin);return;}if(b==="denied"){setToast(t.denied);return;}
     setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
-   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});setToast(t.sentOk); // V741: the comment is stored with the collection
+   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});say(t.sentOk); // V741: the comment is stored with the collection
   }finally{setBusy(false);}
  }
- const toastEl=<p className={s.toast} role="status" aria-live="polite" data-nurse-samples-toast="">{toast}</p>;
+ const toastEl=<SavedNotice notice={notice} className={s.toast} data={{"data-nurse-samples-toast":""}}/>;
  const blockedEl=blocked?<p className={s.g} role="alert">{t[blocked]}</p>:null;
  // ---- the Collect sample page ----
  if(order){
@@ -176,7 +179,8 @@ export function NurseSamples(){
    <DrawnHead icon={TestTube} title={t.collectTitle} sub={pname(pid)+" · "+tests(order)}/>
    <section className={s.card} aria-label={pname(pid)} data-nurse-samples-banner="">
     <b className={s.who}>{pname(pid)}</b>{demo?<div className={s.g}>{demo}</div>:null}
-    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>:null}
+    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
+    :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
    </section>
    <form className={s.card} noValidate onSubmit={e=>{e.preventDefault();void send();}} data-nurse-samples-card="">
     <div className={s.pill} data-tone="rou"><TestTube aria-hidden="true"/>{t.tubeIs.replace("{t}",tubeOf(order))}</div>

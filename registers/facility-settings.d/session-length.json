@@ -1,0 +1,23 @@
+[
+ {
+  "key": "m33.session.maxHours",
+  "module": "M33",
+  "labelEn": "Hours after a sign-in when the person must sign in again",
+  "labelFr": "Heures après une connexion au bout desquelles la personne doit se reconnecter",
+  "type": "integer",
+  "default": 12,
+  "min": 1,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "One work shift, and the usual limit for signing in again on workstations with personal data (NIST SP 800-63B, AAL2: at least once every 12 hours). The session itself stays short and is renewed only while the person works, after a new check of the account; an unused screen is covered by the screen lock. A change applies from the next renewal, also to people who are signed in.",
+  "table": "medicuria_signin.settings.session_max_hours",
+  "state": "working",
+  "clinical": false
+ }
+]

@@ -131,7 +131,8 @@ const readSession=cache(async():Promise<ShellState>=>{
   const issuer=config.issuer;
   const answers=await Promise.all(services.map(service=>exchangeResult(token,service,issuer,jwks)));
   services.forEach((service,i)=>{exchanges[service]=answers[i].result;facility=facility||answers[i].facility;});
-  scopeKey=workspaceScopeKey(token,answers.map((answer,i)=>({service:services[i],scope:answer.scope??null,result:answer.result})));
+  // Every token of one sign-in carries the same sid, so a renewal does not empty the open forms. A token without one counts as its own sign-in.
+  scopeKey=workspaceScopeKey(typeof claims?.sid==="string"?"sid:"+claims.sid:token,answers.map((answer,i)=>({service:services[i],scope:answer.scope??null,result:answer.result})));
  }
  // The role menu follows the signed-in person: a role claim of the identity provider, then (synthetic stack only) the demo sign-in the
  // issuer signed into the token, then the persona claim, then the permissions the services granted. Never the display name.

@@ -103,10 +103,10 @@ export function Flags({p,data,t}:{p:MyPatient;data:DoctorData;t:T}){
  const alerts=(data.data.alerts??[]).filter(x=>x.patientId===p.patientId&&!x.acknowledged);
  const crit=alerts.some(x=>x.kind==="CRITICAL");
  return <span className={styles.flags}>
-  <AllergyLink patient={p.patientId} t={t}>{data.allergiesConnected?(a===undefined?<span className={styles.muted}>{data.settled?t.allergyUnknown:t.loading}</span>
+  <AllergyLink patient={p.patientId} t={t}>{data.allergiesConnected?(a===undefined?(data.settled?<Badge tone="warning">{t.allergyUnknown}</Badge>:<span className={styles.muted}>{t.loading}</span>)
    :typeof a==="object"?(a.state==="present"?<Badge tone={a.high?"urgent":"warning"}>{a.high?t.allergyHigh:t.allergy}{a.count>1?" ×"+a.count:""}</Badge>
     :a.state==="not-assessed"?<Badge tone="warning">{t.notAssessed}</Badge>:<Badge tone="good">{t.nka}</Badge>)
-   :<span className={styles.muted}>{t.allergyUnknown}</span>):<span className={styles.muted}>{t.allergy}: {t.notConnected}</span>}</AllergyLink>
+   :<Badge tone="warning">{t.allergyUnknown}</Badge>):<Badge tone="warning">{t.allergy}: {t.notConnected}</Badge>}</AllergyLink>
   {alerts.length>0&&<Badge tone={crit?"urgent":"warning"}>{crit?t.critical+" · ":""}{t.alert}</Badge>}
  </span>;
 }

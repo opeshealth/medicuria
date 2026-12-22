@@ -3,6 +3,7 @@ import {useCallback,useContext,useEffect,useId,useRef,useState,type KeyboardEven
 import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X} from "lucide-react";
 import styles from "./kit.module.css";
 import {InFrontContext} from "./in-front-context";
+import {allergyGapWords,type AllergyGap} from "../../../lib/allergies/allergy-reading.mjs";
 
 export type TabItem<K extends string = string> = {
  key: K;
@@ -231,7 +232,8 @@ export function ConfirmDialog({
 export type AllergyState =
  | { status: "present"; summary: string }
  | { status: "none" }
- | { status: "unknown" };
+ /** why: what is known about the gap (not assessed, not complete, not read, refused); the words are in lib/allergies/allergy-reading.mjs. */
+ | { status: "unknown"; why?: AllergyGap };
 
 /**
  * The one patient banner at the top of a task (UI_RULES 3.5): name, age, sex, record number and the allergies flag,
@@ -267,7 +269,7 @@ export function PatientBanner({
    ? `${fr ? "Allergies : " : "Allergies: "}${allergy.summary}`
    : allergy.status === "none"
     ? fr ? "Aucune allergie connue (vérifié)" : "No known allergies (verified)"
-    : fr ? "Statut allergique non vérifié" : "Allergy status unverified";
+    : (fr ? "Statut allergique non vérifié" : "Allergy status unverified")+(allergy.why ? (fr ? " : " : ": ")+allergyGapWords(allergy.why,lang) : "");
 
  return (
   <aside

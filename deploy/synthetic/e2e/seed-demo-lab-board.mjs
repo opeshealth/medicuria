@@ -6,7 +6,7 @@ import {createHash,randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 const TAG = process.env.TAG || "board-1";
 const sid = (...p) => { const h = createHash("sha1").update("lab-board|" + TAG + "|" + p.join("|")).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
-const lab = "/api/lab/proxy/", SOURCE = "SYNTHETIC demo values, not for clinical use";
+const lab = "/api/lab/proxy/", SOURCE = "Invented values, not for clinical use";
 const show = r => `HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 160)}`;
 const [doctor, tech, verifier, maker, checker] = [await signIn("clinician"), await signIn("labtech"), await signIn("labverifier"), await signIn("labconfigmaker"), await signIn("labconfigchecker")];
 const receiver = await signIn("labreceiver");
@@ -23,14 +23,15 @@ const TESTS = {
 async function setting(kind, body) {
   const list = (await maker.get(lab + "config/" + kind)).data?.versions ?? [];
   const same = list.filter(x => x.testCode === body.testCode && (x.analyteCode ?? "") === (body.analyteCode ?? "") && (x.unit ?? "") === (body.unit ?? ""));
-  if (same.some(x => x.status === "ACTIVE")) return;
-  let id = same.find(x => x.status === "PROPOSED")?.configId;
+  const oldWords = x => /SYNTHETIC/.test(x.display ?? ""); // a name with the old marker is replaced by a new version
+  if (same.some(x => x.status === "ACTIVE" && !oldWords(x))) return;
+  let id = same.find(x => x.status === "PROPOSED" && !oldWords(x))?.configId;
   if (!id) { const made = await maker.post(lab + "config/" + kind, {commandId: randomUUID(), ...body, sourceRef: SOURCE}); if (!made.ok) return console.log(`${kind} ${body.testCode} propose: ${show(made)}`); id = made.data.id; }
   const done = await checker.post(lab + `config/versions/${id}/review`, {commandId: randomUUID(), decision: "ACTIVATE"});
   if (!done.ok) console.log(`${kind} ${body.testCode} approve: ${show(done)}`);
 }
 for (const [code, [name, specimen, analytes]] of Object.entries(TESTS)) {
-  await setting("TEST", {testCode: code, display: name + " (SYNTHETIC)", terminologySystem: "urn:medicuria:synthetic", terminologyCode: code, specimenTypeCode: specimen, requiredAnalytes: analytes.map(a => a[0])});
+  await setting("TEST", {testCode: code, display: name, terminologySystem: "urn:medicuria:synthetic", terminologyCode: code, specimenTypeCode: specimen, requiredAnalytes: analytes.map(a => a[0])});
   for (const [analyte, unit, lower, upper, critLow, critHigh] of analytes) if (unit) {
     const base = {testCode: code, analyteCode: analyte, unit};
     await setting("REFERENCE_INTERVAL", {...base, lowerBound: lower, upperBound: upper});
@@ -70,7 +71,7 @@ for (const [k, [tests, priority, target, values = {}]] of BOARD.entries()) {
     if (!r.ok) { why = `${name}: ${show(r)}`; return null; }
     return r.data;
   };
-  const id = (await step("order", doctor, "orders", {patientId: v.patient, encounterId: v.encounter, priority, tests, indication: "SYNTHETIC demo request"}))?.id;
+  const id = (await step("order", doctor, "orders", {patientId: v.patient, encounterId: v.encounter, priority, tests, indication: "Request entered at set-up, not a clinical indication"}))?.id;
   const read = async () => (await tech.get(lab + "orders/" + id)).data;
   if (id && at >= 1 && (await read())?.status === "REQUESTED") await step("accept", tech, `orders/${id}/accept`, {});
   const specimens = id && at >= 2 ? (await read()).specimens ?? [] : [];

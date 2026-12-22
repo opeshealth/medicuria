@@ -79,7 +79,7 @@ test("the route: same origin and CSRF, the person from the verified held token, 
  assert.doesNotMatch(route,/body\.(user|user_ref|sub|staff)/);
  assert.match(route,/"\/internal\/unlock"/);assert.match(route,/"\/internal\/screen-lock-settings"/);
  assert.match(route,/Authorization:"Bearer "\+channel!?\.secret/);
- assert.match(route,/secret\.length<32/);
+ assert.match(route,/signinChannel\(\)/);assert.match(read("apps/web/lib/session-renewal.mjs"),/secret\.length<32/,"the address and secret rules are shared with the session renewal");
  assert.match(route,/path:SCREEN_LOCK_ROUTE,maxAge,sameSite:"strict"/,"the held session goes to this address only");
  assert.match(route,/response\.cookies\.set\(OPS_COOKIE\.token,"",opsCookieOptions\(\{maxAge:0\}\)\)/,"locking removes the session cookie");
  assert.match(route,/"Cache-Control":"no-store, private"/);

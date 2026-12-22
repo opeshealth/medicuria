@@ -16,6 +16,7 @@
  * a retry after a lost answer resends the same commands and skips the ones already confirmed, so no reading is stored twice.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
@@ -30,6 +31,7 @@ import {NEWS_RESPONSE,triageNews} from "../../lib/triage-news.mjs";
 import {VITAL_CODES,checkVitals,newsReadings,vitalsCommands,type VitalsForm} from "../../lib/nursing/carry-out.mjs";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {DrawnHead,kit} from "./NurseKit";
@@ -88,12 +90,13 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t:T=VITALS_RECORD_TEXT[L];
  const who=usePatientIdentities(UUID.test(patientId)?[patientId.toLowerCase()]:[])[patientId.toLowerCase()];
  const allergy=usePatientAllergyStatus(patientId,L);
- const [f,setF]=useState<Form>(BLANK),[bad,setBad]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false);
+ const [f,setF]=useState<Form>(BLANK),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  // Saved readings outside the range for which the hospital's limits raised no alert: the nurse tells the doctor from here (V1165).
  const [flagged,setFlagged]=useState<{note:string;line:string}|null>(null);
  const batch=useRef<{key:string;commands:ReturnType<typeof vitalsCommands>;next:number;revision:number|null}|null>(null);
  const mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed).
+ const notice=useSavedNotice(),setToast=notice.fail;
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>{setBad("");setF(x=>({...x,[k]:e.target.value}));};
  const news=triageNews(newsReadings(f));
  const complete=!!news&&VITALS.every(v=>v.id==="dia"||f[v.id].trim())&&!!f.avpu&&!!f.oxygen;
@@ -168,7 +171,8 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   <section className={s.card} aria-label={name} data-nurse-vitals-banner="">
    <b className={s.who}>{name}</b>
    {demo?<div className={s.g}>{demo}</div>:null}
-   {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>:null}
+   {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
+    :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
   </section>
   {flagged?<section className={s.card} data-nurse-vitals-flagged="">
    <div className={s.pill+" "+s.warn} data-tone="urg" role="alert"><TriangleAlert aria-hidden="true"/>{t.flagged} {flagged.note}</div>
@@ -198,7 +202,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
     <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} data-nurse-vitals-save=""><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>
    </div>
   </form>}
-  <p className={s.toast} role="status" aria-live="polite" data-nurse-vitals-toast="">{toast}</p>
+  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-vitals-toast":""}}/>
  </Dw3Page>;
 }
 

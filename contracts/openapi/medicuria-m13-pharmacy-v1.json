@@ -1432,7 +1432,7 @@
   },
   "/api/v1/pharmacy/dispenses/{id}/handover": {
    "post": {
-    "description": "409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER before the stock was reserved.",
+    "description": "409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER before the stock was reserved. 409 batch_recalled, batch_quarantined or batch_expired: the batch is read again at the handover, and one that may no longer be used is not given.",
     "operationId": "handover",
     "parameters": [
      {

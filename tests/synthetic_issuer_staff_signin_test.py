@@ -72,6 +72,30 @@ public final class HandoffProbe {
   for(String bad:new String[]{null,"down",line.replace(nurse,"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),line.replace("|"+soon,"|1000"),line.replace("m22:read","*"),line.substring(0,line.lastIndexOf('|')),"{\"error\":\"unavailable\"}"}){
    rights.put(nurse,bad);out.append(call("sessionPersona",two,session,"web")==null?"refused ":"ADMITTED ");}
   System.out.println("LATER "+out.toString().strip());
+  // Renewal of a running session: the sign-in service is asked each time; the next token is of the same sign-in.
+  rights.put(nurse,line);
+  long signed=java.time.Instant.now().getEpochSecond()-3600;
+  Class<?>[] whole={persona,String.class,String.class,String.class,long.class,long.class};
+  String running=(String)call("session",whole,ps.get("clinician"),"web","doctor","sign-in-number-one",signed,Long.MAX_VALUE);
+  String[] says={"{\"allowed\":true,\"known\":true,\"maxHours\":12}"};Object[] form={null};
+  set("sessionCheck",(UnaryOperator<String>)f->{form[0]=f;return says[0];});
+  String next=(String)call("renew",two,running,"web"),body=new String(Base64.getUrlDecoder().decode(next.split("\\.")[1]));
+  System.out.println("RENEWED "+body.contains("\"sid\":\"sign-in-number-one\"")+" "+body.contains("\"auth_time\":"+signed+",")+" "+body.contains("\"medicuria_role\":\"doctor\"")+" "+body.contains("\"medicuria_persona\":\"clinician\"")
+   +" "+body.contains("\"session_end\":"+(signed+43200)+",")+" "+!next.equals(running));
+  System.out.println("CHECKED "+form[0].equals("user_ref=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&session_id=sign-in-number-one&signed_in_at="+signed));
+  System.out.println("TWICE "+(((String)call("renew",two,running,"web")).indexOf('.')>0&&((String)call("renew",two,next,"web")).indexOf('.')>0));
+  says[0]="{\"allowed\":true,\"known\":true,\"maxHours\":2}";
+  String late=(String)call("session",whole,ps.get("clinician"),"web",null,"sign-in-number-two",signed-3500,Long.MAX_VALUE);
+  String capped=new String(Base64.getUrlDecoder().decode(((String)call("renew",two,late,"web")).split("\\.")[1]));
+  System.out.println("CAPPED "+capped.contains("\"exp\":"+(signed-3500+7200)+","));
+  StringBuilder no=new StringBuilder();
+  for(String s:new String[]{"{\"allowed\":false,\"known\":true,\"maxHours\":12}","{\"allowed\":true,\"known\":true,\"maxHours\":1}",null,"{}"}){says[0]=s;no.append(call("renew",two,running,"web")).append(' ');}
+  says[0]="{\"allowed\":true,\"known\":false,\"maxHours\":12}";
+  no.append(((String)call("renew",two,running,"web")).indexOf('.')>0?"button ":"");set("demoPersonas",false);no.append(call("renew",two,running,"web")).append(' ');
+  says[0]="{\"allowed\":true,\"known\":true,\"maxHours\":12}";
+  no.append(call("renew",two,running.substring(0,running.length()-8)+"AAAAAAAA","web")).append(' ').append(call("renew",two,running,"phone")).append(' ');
+  rights.put(nurse,null);no.append(call("renew",two,session,"web"));
+  System.out.println("NOTRENEWED "+no);
   set("staffSigninUrl",null);
   System.out.println("OFF "+call("startStaffSignin",new Class<?>[]{Map.class},q));
  }
@@ -126,6 +150,16 @@ class StaffSigninHandoff(unittest.TestCase):
 
     def test_no_good_answer_means_no_access_at_the_next_token(self):
         self.assertEqual(self.lines["LATER"], " ".join(["refused"] * 7))
+
+    def test_a_running_session_is_renewed_as_the_same_sign_in_after_a_new_check(self):
+        self.assertEqual(self.lines["RENEWED"], " ".join(["true"] * 6), "sid, sign-in time, menu, persona, end of the shift, a new token")
+        self.assertEqual(self.lines["CHECKED"], "true", "the sign-in service hears who, which session and since when")
+        self.assertEqual(self.lines["TWICE"], "true", "two tabs may renew the same token")
+        self.assertEqual(self.lines["CAPPED"], "true", "no token runs past the hospital's longest sign-in")
+
+    def test_a_session_is_not_renewed_without_a_good_answer(self):
+        self.assertEqual(self.lines["NOTRENEWED"], "access_denied access_denied temporarily_unavailable temporarily_unavailable "
+                         "button access_denied invalid_grant invalid_grant invalid_grant")
 
     def test_switched_off_means_no_hand_off(self):
         self.assertEqual(self.lines["OFF"], "null")

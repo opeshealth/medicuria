@@ -544,6 +544,11 @@ public class DispenseService {
    // Only when the hospital asked for it (stamped at the reservation); the database refuses the same (V565).
    if(Boolean.TRUE.equals(d.get("counsellingBlocksHandover"))&&!db.rows("SELECT 1 FROM "+S+"counselling_records c JOIN "+S+"dispenses x ON x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.dispense_id=c.dispense_id WHERE x.order_ref=? AND c.status='WAITING' LIMIT 1",d.get("orderRef")).isEmpty())
     throw new Violation("counselling_waiting");
+   // The batch was usable when it was reserved; it is read again now, with the same rule, because it may have expired or been recalled since.
+   Map<String,Object> batch=db.one("SELECT status,expiry_date>? AS in_date FROM "+S+"batches WHERE batch_id=? FOR SHARE",db.today(),Db.uuid(d.get("batchId")));
+   if("RECALLED".equals(batch.get("status")))throw new Violation("batch_recalled");
+   if(!"ACTIVE".equals(batch.get("status")))throw new Violation("batch_quarantined");
+   if(!Boolean.TRUE.equals(batch.get("inDate")))throw new Violation("batch_expired");
    if(new BigDecimal(d.get("quantity").toString()).compareTo(q)!=0)throw new Violation("handover_quantity_mismatch");
    if(!db.activeCodes("RECIPIENT_CHECKS","DEFAULT","recipient_checks_not_configured").contains(b.recipientCheckCode()))throw new Violation("recipient_check_not_configured");
    if(Boolean.TRUE.equals(d.get("witnessRequired"))&&b.witnessId()==null)throw new Violation("witness_required");

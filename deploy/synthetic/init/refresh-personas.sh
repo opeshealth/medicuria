@@ -15,6 +15,11 @@ grep -v '^#' /init/personas.catalog | while IFS='|' read -r module key label aud
   if [ "$audience" = operations ]; then printf '%s %s\n' "$sub" "$perms" >> "$OUT/seed/ops_roster.txt"; fi
   echo "persona minted: $key ($audience)"
 done
+# The names staff read (field 2) follow the catalogue: an installation made before 22 December 2026 still carries the old ones. Only the name changes;
+# key, subject, scope and permissions stay as they are. The file is written in place, so its owner and mode stay too.
+awk -F'|' -v OFS='|' 'NR==FNR{if($0!~/^#/&&$2!=""&&$3!="")name[$2]=$3;next} $0!~/^#/&&($1 in name){$2=name[$1]} {print}' /init/personas.catalog "$OUT/issuer/personas.txt" > "$OUT/issuer/personas.names.tmp"
+[ "$(cut -d'|' -f1,3- "$OUT/issuer/personas.names.tmp")" = "$(cut -d'|' -f1,3- "$OUT/issuer/personas.txt")" ] || { rm -f "$OUT/issuer/personas.names.tmp"; echo "persona names: something other than a name would change; nothing was changed" >&2; exit 1; }
+cat "$OUT/issuer/personas.names.tmp" > "$OUT/issuer/personas.txt"; rm -f "$OUT/issuer/personas.names.tmp"
 # Staff self-service on the HR audience (own profile, own gate scan, own workday), also for the personas just minted. Idempotent.
 sh /init/staff-self-profile.sh "$OUT"
 # The staff app's public client exchanges for HR as well as offline sync (Attendance); a volume made before that gets the audience added once.

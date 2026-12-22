@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Lock,LockOpen,LogOut,UserRound} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {SCREEN_LOCK_ROUTE,unlockAnswer} from "./screen-lock.mjs";
+import {oneAtATime} from "./session-keeper.mjs";
 import {Seal,WhiteSeal} from "../brand/Brand";
 import {Dw2} from "../drawn/Dw2";
 import {LoginAnatomy,LoginStatus} from "../../app/login/LoginAnatomy";
@@ -93,7 +94,7 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
  },[]);
  const signOut=async()=>{
   setBusy(true);
-  try{await fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"signout"})});}catch{/* the cookies expire with the session anyway */}
+  try{await oneAtATime(()=>fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"signout"})}));}catch{/* the cookies expire with the session anyway */}
   onSignedOut();
  };
  const submit=async(event:FormEvent)=>{
@@ -103,7 +104,7 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
   setBusy(true);setMessage(null);
   let outcome:ReturnType<typeof unlockAnswer>="unavailable";
   try{
-   const res=await fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"unlock",pin})});
+   const res=await oneAtATime(()=>fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"unlock",pin})}));
    outcome=unlockAnswer(res.status,await res.json().catch(()=>null));
   }catch{/* reported as unavailable */}
   setPin("");setBusy(false);

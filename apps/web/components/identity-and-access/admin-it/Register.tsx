@@ -4,6 +4,7 @@
  * the service named in bindings.ts; a register with no list says "Not connected" with the reason, and a step with no service keeps its form
  * but its Save stays off. Nothing is shown that was not read.
  */
+import {useSavedNotice} from "../../ui/SavedNotice";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
@@ -39,10 +40,9 @@ const anotherPerson=(lang:"en"|"fr")=>lang==="fr"?"Une autre personne doit le fa
 function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Record<string,unknown>[]){
  const {lang,ctx}=data,t=TEXT[lang];
  const [dlg,setDlg]=useState<Dlg>(null);
- const [toast,setToast]=useState("");
+ const notice=useSavedNotice(),say=notice.say;
  const binding=BINDINGS[page];
  const why=bi(binding?.why??UNCONNECTED[page],lang)||(lang==="fr"?"Aucun service n’enregistre encore cette étape.":"No service records this step yet.");
- const say=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(""),3000);};
  const base=(title:string,submit:string,x:Partial<FormSpec>):FormSpec=>({title,submit,fields:[],wire:null,why,...x});
  const create=()=>{const make=binding?.create;setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:[...s.f,...(make?.add??[])],
   create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:t.done}:{ok:false as const,code:r.code};}:undefined}));};
@@ -69,7 +69,7 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  };
  const node=<>
   {dlg&&<FormDialog spec={dlg} lang={lang} ctx={ctx} onClose={()=>setDlg(null)} onDone={m=>{setDlg(null);say(m);void data.reload();}}/>}
-  <Toast message={toast}/>
+  <Toast notice={notice}/>
  </>;
  void role;
  return {create,act,correct,attach,tool,node,say,trailVersion};

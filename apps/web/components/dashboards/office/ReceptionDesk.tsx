@@ -1,4 +1,6 @@
 "use client";
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
+import {SAVED_NOTICE_MS} from "../../../lib/saved-notice.mjs";
 import {Home} from "./reception-home";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
@@ -207,9 +209,8 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
  useEffect(()=>{if(!arrivals||!canHandover)return;let live=true;
   void nursingCall("GET","handover-notes",undefined,"scope=inbox&limit=100").then(r=>{if(live)setHoCount(r.ok&&Array.isArray(r.data.notes)?r.data.notes.length:"failed");}).catch(()=>{if(live)setHoCount("failed");});
   return()=>{live=false;};},[arrivals,canHandover]);
- /* The drawing's toast on the home: one short line, gone after a few seconds. */
- const [said,setSaid]=useState("");
- useEffect(()=>{if(!said)return;const timer=setTimeout(()=>setSaid(""),4000);return()=>clearTimeout(timer);},[said]);
+ /* The drawing's toast on the home: one short line (SavedNotice). */
+ const said=useSavedNotice(),setSaid=said.say;
  const appts=dayAppointments(loaded);
  // The names of the next appointments shown on the home, read from the registry when the viewer may (M01).
  const apptNames=useNames(can("M01")&&!view?appts.rows.slice(0,3).map(apptPatient).filter((x):x is string=>!!x):[]);
@@ -295,7 +296,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
     <button type="button" className="button-secondary" data-reception-action="resume" onClick={resume}><History aria-hidden="true"/><span>{t.resume}</span></button>
    </nav>
   </div>
-  <div role="status" data-reception-said={said?"":undefined}>{said&&<div className="toast">{said}</div>}</div>
+  <SavedNotice notice={said} className="toast" data={{"data-reception-said":""}}/>
 
   <div className="cx-note urg" role="note" data-reception-emergency>
    <TriangleAlert aria-hidden="true"/><span className="rc-grow">{t.emergency}</span>
@@ -416,10 +417,10 @@ function AlertNurse({t,lang}:{t:T;lang:Lang}){
   }catch{setSt("failed");}
  };
  // The answer is a toast, as drawn: a success goes after a few seconds, a failure or refusal stays until the next press.
- useEffect(()=>{if(st!=="sent")return;const timer=setTimeout(()=>setSt("idle"),4000);return()=>clearTimeout(timer);},[st]);
+ useEffect(()=>{if(st!=="sent")return;const timer=setTimeout(()=>setSt("idle"),SAVED_NOTICE_MS);return()=>clearTimeout(timer);},[st]);
  const msg=st==="sent"?t.alertSent:st==="held"?t.alertHeld:st==="unsure"?t.alertUnsure:st==="failed"?t.alertFailed:st==="denied"?t.alertDenied:"";
  return <><button type="button" className="button-secondary" disabled={st==="busy"} aria-busy={st==="busy"} title={msg||undefined} onClick={()=>void send()} data-reception-action="alert-nurse">
-  <Ambulance aria-hidden="true"/><span>{t.alertNurse}</span></button><span role="status" className={msg?"toast":"visually-hidden"} data-reception-said={msg?"":undefined}>{msg}</span></>;
+  <Ambulance aria-hidden="true"/><span>{t.alertNurse}</span></button><SavedNotice notice={{text:msg,error:st!=="sent",clear:()=>setSt("idle")}} className="toast" data={{"data-reception-said":""}}/></>;
 }
 /** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
 function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){
@@ -630,8 +631,7 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
  const [voice,setVoice]=useState<Lang>("en");   // the drawn voice starts in English
  const floorWord=useFloorWord(lang);
  // What was announced, also written on the screen for a few seconds (drawn toast), so it works in a browser that cannot speak.
- const [said,setSaid]=useState("");
- useEffect(()=>{if(!said)return;const id=setTimeout(()=>setSaid(""),6000);return()=>clearTimeout(id);},[said]);
+ const said=useSavedNotice(),setSaid=said.say;
  const list=day.kind==="ready"?day.day.arrivals:[];
  const stage=(a:Arrival)=>receptionStage(a);
  const order=(l:Arrival[])=>[...l].sort((a,b)=>a.queueNumber-b.queueNumber);
@@ -658,7 +658,7 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
   <Head icon={Tv} title={t.screen} sub={t.screenSub} acts={<>
    <button type="button" className="button-secondary" disabled={day.kind!=="ready"} title={day.kind!=="ready"?why:undefined} onClick={play} data-reception-announce><Volume2 aria-hidden="true"/><span>{t.play}</span></button>
    <button type="button" className="button-secondary" onClick={()=>setVoice(voice==="en"?"fr":"en")} data-reception-voice><Languages aria-hidden="true"/><span>{t.voices[voice]}</span></button></>}/>
-  {said&&<p role="status" className="toast" data-reception-said lang={said===t.nobodyCalled?undefined:voice}>{said}</p>}
+  <SavedNotice notice={said} className="toast" data={{"data-reception-said":""}} lang={said.text===t.nobodyCalled?undefined:voice}/>
   {day.kind!=="ready"?<section className="cx-card"><Problem text={why} t={t}/></section>
    :<section className="rc-screen" aria-label={t.screen} aria-live="polite" data-reception-screen>
     <div className="rc-screen-head">{t.nowCalling}</div>

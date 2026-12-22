@@ -139,7 +139,8 @@ function AllergyPart({read,t}:{read:Read<AllergySummary>;t:Dict}){
  if(read.phase==="loading")return <StateMessage kind="loading" message={t.loading}/>;
  if(read.phase!=="ready")return <StateMessage kind={read.phase==="off"?"empty":"error"} message={read.phase==="off"?t.allergyOff:read.phase==="denied"?t.allergyDenied:read.phase==="login"?t.login:t.allergyFailed}/>;
  const v=read.value;
- return <><p>{t[v.state]}</p>{v.items.length>0&&<ul>{v.items.map((a,i)=><li key={i}>{a.substance}{a.criticality==="high"&&<> <span className={styles.high}><TriangleAlert aria-hidden="true" className="icon-xs"/>{t.high}</span></>}</li>)}</ul>}</>;
+ const known=v.state==="HAS_ALLERGIES"||v.state==="NO_KNOWN_ALLERGIES";
+ return <><p>{known?t[v.state]:<span className={styles.high}><TriangleAlert aria-hidden="true" className="icon-xs"/>{t[v.state]}</span>}</p>{v.items.length>0&&<ul>{v.items.map((a,i)=><li key={i}>{a.substance}{a.criticality==="high"&&<> <span className={styles.high}><TriangleAlert aria-hidden="true" className="icon-xs"/>{t.high}</span></>}</li>)}</ul>}</>;
 }
 
 function CoverPart({read,t}:{read:Read<Coverage[]>;t:Dict}){

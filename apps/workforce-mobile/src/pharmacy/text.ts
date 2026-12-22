@@ -55,6 +55,9 @@ export function usePharmacyText(): PharmacyText {
 const CODES: Record<string, [string, string]> = {
   invalid_transition: ['This step does not fit the dispense’s current state. Reload.', 'Cette étape ne correspond pas à l’état actuel de la dispensation. Rechargez.'],
   order_not_active: ['This prescription is no longer active.', 'Cette prescription n’est plus active.'],
+  batch_recalled: ['This batch was recalled. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.', 'Ce lot a été rappelé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot.'],
+  batch_quarantined: ['This batch is on hold. Do not hand it over until the hold is lifted, or prepare another batch.', 'Ce lot est mis en attente. Ne le remettez pas avant la levée de l’attente, ou préparez un autre lot.'],
+  batch_expired: ['This batch has expired. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.', 'Ce lot est périmé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot.'],
   stop_requested: ['A stop was requested for this prescription. Do not hand over.', 'Un arrêt a été demandé pour cette prescription. Ne remettez pas.'],
   release_authorization_required: ['The release has not been authorized yet.', 'La libération n’a pas encore été autorisée.'],
   release_ticket_required: ['Request the clinical release first.', 'Demandez d’abord la libération clinique.'],

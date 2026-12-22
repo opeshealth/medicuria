@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef} from "react";
+import {READS_BACK} from "../steady-reads.mjs";
 
 const QUEUE_REFRESH_MS=30_000;
 /** A card that appeared less than this before the common beat has just read its data; it waits for the next one. */
@@ -16,13 +17,13 @@ function onBeat(run:()=>void,everyMs:number):()=>void{
   const all=()=>each(Infinity);
   beat={runs,all,timer:window.setInterval(()=>{if(document.visibilityState==="visible")each(Date.now()-JUST_READ_MS);},everyMs)};
   beats.set(everyMs,beat);
-  document.addEventListener("visibilitychange",all);window.addEventListener("online",all);
+  document.addEventListener("visibilitychange",all);window.addEventListener("online",all);window.addEventListener(READS_BACK,all); // lost reads answer again
  }
  const own=beat;own.runs.set(run,Date.now());
  return()=>{
   own.runs.delete(run);
   if(own.runs.size)return;
-  window.clearInterval(own.timer);document.removeEventListener("visibilitychange",own.all);window.removeEventListener("online",own.all);
+  window.clearInterval(own.timer);document.removeEventListener("visibilitychange",own.all);window.removeEventListener("online",own.all);window.removeEventListener(READS_BACK,own.all);
   if(beats.get(everyMs)===own)beats.delete(everyMs);
  };
 }

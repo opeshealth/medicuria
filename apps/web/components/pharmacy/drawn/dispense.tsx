@@ -12,6 +12,7 @@
 import {useEffect,useRef,useState} from "react";
 import {AlertTriangle,CircleCheck,FileText,Info,MessageCircleQuestion,Package,PauseCircle,Play,Printer,Replace,Send,ShieldCheck,Undo2,Users} from "lucide-react";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords,allergyWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {medicationCall} from "../../../lib/medication/client";
 import {INTERACTION_ACK,type InteractionScreen} from "../../medication/InteractionPanel";
 import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
@@ -44,6 +45,9 @@ const ALLERGY_NOTE="Allergy on record / Allergie connue";
 const OWN:Record<string,[string,string]>={
  release_approver_must_be_independent:["The person who prepared this medicine cannot check it. A different person must do it.","La personne qui a préparé ce médicament ne peut pas le contrôler. Une autre personne doit le faire."],
  outcome_unknown_use_status_lookup:["The release answer was lost. Look up its status under Exceptions first.","La réponse de libération a été perdue. Consultez d’abord son état dans Exceptions."],
+ batch_recalled:["This batch was recalled. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot a été rappelé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
+ batch_quarantined:["This batch is on hold. Do not hand it over until the hold is lifted, or prepare another batch.","Ce lot est mis en attente. Ne le remettez pas avant la levée de l’attente, ou préparez un autre lot."],
+ batch_expired:["This batch has expired. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot est périmé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
  stop_requested:["The doctor asked to stop this prescription. It cannot be handed over.","Le médecin a demandé l’arrêt de cette ordonnance. Elle ne peut pas être remise."],
  medicine_code_ambiguous:["This product code names more than one medicine. Choose the exact medicine. For stock already saved with this code, ask the pharmacist to check the box and register it again under the exact medicine.","Ce code produit désigne plusieurs médicaments. Choisissez le médicament exact. Pour un stock déjà enregistré sous ce code, demandez au pharmacien de vérifier la boîte et de l’enregistrer à nouveau sous le médicament exact."],
  medicines_list_unavailable:["The medicines list could not be read, so the medicine of an older batch could not be checked. Try again in a moment.","La liste des médicaments n’a pas pu être lue ; le médicament d’un ancien lot n’a pas pu être vérifié. Réessayez dans un instant."],
@@ -111,7 +115,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  const safety=<>
   {allergy.status==="present"?<Note tone="danger" icon={AlertTriangle}><b>{say("Allergic to ","Allergique à ")}{allergy.summary}.</b> {say(`Check ${med(product)} against it before giving it, or ask the doctor.`,`Vérifiez ${med(product)} avant de le remettre, ou demandez au médecin.`)}</Note>
    :allergy.status==="none"?<Note tone="ok" icon={CircleCheck}>{say("Allergy check: nothing found.","Contrôle des allergies : rien trouvé.")}</Note>
-   :<Note tone="warn" icon={AlertTriangle}>{say("Allergies could not be read. Check them with the patient before giving.","Les allergies n’ont pas pu être lues. Vérifiez-les avec le patient avant la remise.")}</Note>}
+   :<Note tone="warn" icon={AlertTriangle}>{allergyGapWords(allergy.why,lang)+(lang==="fr"?". Vérifiez-les avec le patient avant la remise.":". Check them with the patient before giving.")}</Note>}
   {product!==prescribed&&<Note tone="warn" icon={Replace}><b>{say("Changed medicine: ","Médicament changé : ")}{med(prescribed)} → {med(product)}.</b> {say("The interaction check was made for the prescribed medicine. Check the new one yourself before giving it.","Le contrôle des interactions a été fait pour le médicament prescrit. Vérifiez vous-même le nouveau avant de le remettre.")}</Note>}
   {row.substitutionWaiting===true&&stage==="To verify"&&<Note icon={Users}>{say("A change of medicine waits for another person’s approval (Medication Review).","Un changement de médicament attend l’approbation d’une autre personne (Revue médicamenteuse).")}</Note>}
   {questions.map(q=><Note key={s(q.questionId)} tone={s(q.status)==="REPLIED"?"ok":"warn"} icon={MessageCircleQuestion}><b>{say("Asked the doctor: ","Demandé au médecin : ")}</b>{s(q.message)}<br/>{s(q.status)==="REPLIED"?<><b>{say("Answer from ","Réponse de ")}{staffName(staff,s(q.repliedBy),lang)}{say(": "," : ")}</b>{s(q.replyText)}</>:say("No answer yet.","Pas encore de réponse.")}</Note>)}
@@ -249,7 +253,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  return <div data-testid="pharmacy-dispense-drawer">
   <p>{s(row.orderRef).slice(0,8).toUpperCase()} · {age?say(age+" years",age+" ans"):say("— years","— ans")} · {sex} · {isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"—"} · <Tag tone={pri} text={word(lang,pri)}/> <Tag tone={st} text={word(lang,st)}/></p>
   {safety}{line}{actions}{form}
-  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergy.status==="present"?allergy.summary:"",items:[{medicine:med(product),dose:s(rx?.dose),route:s(rx?.route),frequency:s(rx?.frequency),duration:s(rx?.duration),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
+  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:s(rx?.dose),route:s(rx?.route),frequency:s(rx?.frequency),duration:s(rx?.duration),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
  </div>;
 }
 export const drawerTitle=(stage:string,patient:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Transmettre"):say("Give medicine","Remettre le médicament"))+" · "+patient;

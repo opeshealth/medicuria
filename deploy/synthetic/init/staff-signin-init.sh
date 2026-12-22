@@ -133,6 +133,14 @@ if [ -s "$S/staff-signin/retired_subjects.txt" ]; then
   done
   rm -f "$S/staff-signin/retired_subjects.txt"
 fi
+# Staff IDs of the installed accounts start with the letters of the department (staff-id-prefixes.catalog); the number and its check digit stay.
+# Only accounts that still carry the installer's own letters change, and only while nothing else refers to the staff ID.
+{ echo "SET ROLE medicuria_signin_owner; SELECT set_config('medicuria.signin_cell','$CELL',false);"
+  grep -v '^#' "$S/issuer/personas.txt" | cut -d'|' -f1,3 | while IFS='|' read -r key sub; do
+    [ "${#sub}" = 36 ] || continue
+    letters=$(tr -d '\r' < /init/staff-id-prefixes.catalog | awk -F'|' -v k="$key" 'BEGIN{b=k; sub(/2$/,"",b)} $1==k{a=$2} $1==b{f=$2} END{print a!=""?a:f!=""?f:"STF"}')
+    echo "UPDATE medicuria_signin.credentials c SET staff_id='$letters'||substring(staff_id from '-.*'),updated_at=clock_timestamp() WHERE cell_id='$CELL' AND user_ref='$sub' AND staff_id ~ '^(DEMO|NEW)-' AND NOT EXISTS(SELECT 1 FROM medicuria_signin.credentials o WHERE o.cell_id=c.cell_id AND o.staff_id='$letters'||substring(c.staff_id from '-.*')) AND NOT EXISTS(SELECT 1 FROM medicuria_signin.recovery_codes o WHERE o.cell_id=c.cell_id AND o.staff_id=c.staff_id) AND NOT EXISTS(SELECT 1 FROM medicuria_signin.one_time_password_issues o WHERE o.cell_id=c.cell_id AND o.staff_id=c.staff_id);"
+  done; } | $D >/dev/null
 # Login names of the job accounts (login-names.catalog), when this installation has an address ending. An account that already has a name keeps it, a
 # name somebody else holds is left with them, and an account made after this step gets its name on the next run.
 DOMAIN=$(printf '%s' "${MEDICURIA_SYNTHETIC_LOGIN_DOMAIN:-}" | tr 'A-Z' 'a-z')

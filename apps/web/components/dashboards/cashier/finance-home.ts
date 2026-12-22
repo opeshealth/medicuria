@@ -45,13 +45,13 @@ type Source={id:string;billing?:string;insurance?:string;query?:Record<string,st
 const B=(id:string,billing:string,query?:Record<string,string|number>):Source=>({id,billing,query});
 const INS=(id:string,insurance:string):Source=>({id,insurance});
 const SOURCES:Record<Job,Source[]>={
- cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:100}),B("payments","payments"),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
+ cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:100}),B("payments","payments"),B("totals","payments/totals",{days:1}),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
   B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests")],
  billing:[B("currencies","config/currencies"),B("settings","settings"),B("uninvoiced","worklists/uninvoiced",{limit:100}),B("drafts","invoices",{status:"DRAFT",limit:100}),
   B("disputes","disputes"),B("debt","worklists/patient-debt",{limit:100})],
  insurance:[B("currencies","config/currencies"),B("settings","settings"),
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),INS("payers","payers?limit=100")],
- finance:[B("currencies","config/currencies"),B("settings","settings"),B("payments","payments"),B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests"),B("coverages","worklists/coverage-requests",{status:"REQUESTED"}),
+ finance:[B("currencies","config/currencies"),B("settings","settings"),B("payments","payments"),B("totals","payments/totals",{days:7}),B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests"),B("coverages","worklists/coverage-requests",{status:"REQUESTED"}),
   B("debt","worklists/patient-debt",{limit:100}),B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
   B("trial","ledger/trial-balance"),B("disputes","disputes"),// Only how many wait for approval (total): the price list has about 1,800 lines and this page refreshes itself.
   B("tariffs","config/tariff-prices/page",{status:"DRAFT",limit:1}),B("serviceTariffs","config/service-tariffs/page",{status:"DRAFT",limit:1}),
@@ -165,7 +165,7 @@ export const TEXT={
   waitingApproval:"Waiting approval",discountsRefunds:"discounts, refunds, credit",stillOwedK:"Still owed",byPatients:"by patients",billsToPay:"Bills to pay",overdue:"{n} overdue",
   decision:"Waiting for your decision",request:"Request",askedBy:"Asked by",discount:"Discount",refund:"Refund",credit:"Credit",exemption:"Exemption",closingDay:"Closing the day",cashierShifts:"Cashier shifts",
   toClose:"{n} to close",noneWaiting:"None waiting",bankRec:"Bank reconciliation",overdueBills:"Overdue bills",nBills:"{n} bills",priceChanges:"Price changes",toApprove:"{n} to approve",
-  received7:"Money received, last 7 days",todayDarker:"Today is darker",last200:"Today is darker. From the latest 200 payments.",moneyHeld:"Money held",heldSub:"Cash, mobile money, bank",
+  received7:"Money received, last 7 days",todayDarker:"Today is darker",moneyHeld:"Money held",heldSub:"Cash, mobile money, bank",
   nEmergency:"{n} emergency",emergency:"Emergency",emergencyWaiting:"{n} emergency patients waiting",emergencyWaitingOne:"1 emergency patient waiting",treatFirst:"Treat first, pay after"},
  fr:{welcome:"Bon retour,",myWork:"Mon travail",actions:"Actions de la page",figures:"Chiffres",viewAll:"Tout voir",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
   retry:"Réessayer",allDone:"Tout est fait",nothingFollow:"Rien à suivre",nothingYet:"Rien pour l’instant",notYet:"Pas encore disponible",
@@ -189,7 +189,7 @@ export const TEXT={
   waitingApproval:"En attente d’approbation",discountsRefunds:"remises, remboursements, crédits",stillOwedK:"Encore dû",byPatients:"par les patients",billsToPay:"Factures fournisseurs à payer",overdue:"{n} en retard",
   decision:"En attente de votre décision",request:"Demande",askedBy:"Demandé par",discount:"Remise",refund:"Remboursement",credit:"Crédit",exemption:"Exonération",closingDay:"Clôture de la journée",cashierShifts:"Sessions de caisse",
   toClose:"{n} à clôturer",noneWaiting:"Aucune en attente",bankRec:"Rapprochement bancaire",overdueBills:"Factures en retard",nBills:"{n} factures",priceChanges:"Changements de prix",toApprove:"{n} à approuver",
-  received7:"Encaissements, 7 derniers jours",todayDarker:"Aujourd’hui est plus foncé",last200:"Aujourd’hui est plus foncé. D’après les 200 derniers paiements.",moneyHeld:"Fonds détenus",heldSub:"Espèces, mobile money, banque",
+  received7:"Encaissements, 7 derniers jours",todayDarker:"Aujourd’hui est plus foncé",moneyHeld:"Fonds détenus",heldSub:"Espèces, mobile money, banque",
   nEmergency:"{n} urgence(s)",emergency:"Urgence",emergencyWaiting:"{n} patients en urgence en attente",emergencyWaitingOne:"1 patient en urgence en attente",treatFirst:"Soigner d’abord, payer après"}
 } as const;
 export type T={[K in keyof (typeof TEXT)["en"]]:string};

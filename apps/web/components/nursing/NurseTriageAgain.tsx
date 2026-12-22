@@ -14,6 +14,7 @@
  * as typed. One command id (and one observation id) per intent, kept until answered: a retry after a lost answer replays and records
  * nothing twice.
  */
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import {useEffect,useRef,useState} from "react";
 import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,History,MessageSquare,NotebookText,Scale,Send,Smile,Stethoscope,TriangleAlert} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -25,6 +26,7 @@ import {commandLedger,sendToPoint,sendTriageSteps,type TriageStep} from "../../l
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {NEWS_RESPONSE,triageNews} from "../../lib/triage-news.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {readRecordedAssessment} from "../triage/signed-cases";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
@@ -76,12 +78,13 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
   .then(async r=>{if(live&&r.status===200){const v=await r.json() as {points?:{pointId:string;nameEn:string;nameFr:string;active:boolean}[]};
    if(live)setPoints((v.points??[]).filter(p=>p&&p.active&&typeof p.pointId==="string"));}}).catch(()=>{});return()=>{live=false;};},[]);
  // <<< enable-nurse-2
- const [form,setForm]=useState<Form>(blank()),[bad,setBad]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false);
+ const [form,setForm]=useState<Form>(blank()),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),rev=useRef<number|null>(null),measured=useRef(new Map<string,Record<string,string>>());
  useEffect(()=>{let live=true;void readRecordedAssessment(patientId,caseId).then(r=>{if(!live)return;
   if(r.state!=="ready"){setRevision("unreadable");return;}setRevision(r.record.revision);rev.current=r.record.revision;setForm(blank(r.record.arrivalReason??""));});
   return()=>{live=false;};},[patientId,caseId]);
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed).
+ const notice=useSavedNotice(),setToast=notice.fail;
  const female=/^f/i.test(who?.sex??""),age=who?.age??null,child=age!==null&&age<13,pregnancyAsked=female&&age!==null&&age>=12&&age<=55;
  const VIT=[{id:"t",label:"temp"},{id:"sys",label:"sys"},{id:"dia",label:"dia"},{id:"hr",label:"hr"},{id:"rr",label:"rr"},{id:"o2",label:"o2"}] as const;
  const news=triageNews(newsReadings({...form,avpu:""}));
@@ -159,7 +162,8 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
   <DrawnHead icon={Stethoscope} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",waitText(waited,L)):"",a.repeat].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-triage-banner="">
    <b className={s.who}>{name}</b>{demo?<div className={s.g}>{demo}</div>:null}
-   {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>:null}
+   {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
+    :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
   </section>
   {revision==="unreadable"?<section className={s.card}><p className={s.g} role="alert">{a.unreadable}</p><div className={s.end}><button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")}><ArrowLeft aria-hidden="true"/>{t.cancel}</button></div></section>:
   <form className={s.card} onSubmit={e=>{e.preventDefault();void save();}} noValidate data-nurse-triage-card="again">
@@ -190,7 +194,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
     <button type="submit" className={"button-primary "+s.btn} disabled={busy||typeof revision!=="number"} aria-busy={busy||undefined} data-nurse-triage-save-again=""><Check aria-hidden="true"/>{busy?a.saving:a.save}</button>
    </div>
   </form>}
-  <p className={s.toast} role="status" aria-live="polite" data-nurse-triage-again-toast="">{toast}</p>
+  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-triage-again-toast":""}}/>
  </Dw3Page>;
 }
 export default NurseTriageAgain;

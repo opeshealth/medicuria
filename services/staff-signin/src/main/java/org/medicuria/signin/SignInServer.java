@@ -83,7 +83,7 @@ public final class SignInServer {
   private static final String DEVICE_COOKIE = "medicuria_device";
   private static final Duration FLOW_TTL = Duration.ofMinutes(10), CODE_TTL = Duration.ofSeconds(60);
   /** Unlock attempts per person per minute: a software ceiling under the hospital's own PIN tries, not a hospital choice. */
-  static final int UNLOCKS_PER_MINUTE = 5;
+  static final int UNLOCKS_PER_MINUTE = 10;
   private static final Pattern USER_REF = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
   private final CredentialStore store;
   private final Config config;
@@ -416,7 +416,7 @@ public final class SignInServer {
 
   /**
    * PIN step-up over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml /internal/step-up). Only the web server calls
-   * it, with its unlock secret, for the user_ref of the session it has verified. Same failure counter and lockout as the screen lock;
+   * it, with its unlock secret, for the user_ref of the session it has verified. Same failure counter as the screen lock;
    * audited in CredentialStore. On success returns a proof bound to the person, purpose and request hash, valid STEP_UP_SECONDS.
    * MEDICATION_WITNESS names the person by a typed staff_id instead; an unknown one is refused exactly like a wrong PIN.
    */

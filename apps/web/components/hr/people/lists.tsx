@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useState} from "react";
 import {COLLECTIONS,type Collection,type Field,type Role} from "../../../lib/hr/people/catalogue";
 import {fieldOpt,isWaitingAction,listed,offersFor,statusOf,type Lang} from "../../../lib/hr/people/model";
-import {isConnected,mayReadList,loadOrg,loadRows,type Loaded,type Org,type Row} from "../../../lib/hr/people/source";
+import {isConnected,mayReadList,loadManyRows,loadOrg,loadRows,type Loaded,type Org,type Row} from "../../../lib/hr/people/source";
 import type {Failure} from "../../../lib/hr/client";
 import {localiseCurrency,useCurrencyCode} from "../../../lib/facility-currency";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
@@ -41,22 +41,27 @@ export function useOrg():Org|null{
 export type Waiting={c:Collection;r:Row};
 /** Everything waiting for this role in the lists the HR service serves, oldest first. Lists it does not serve are counted, not guessed.
  * A list this job may not read is not asked, and one the service refuses is counted apart (notAllowed): neither is a list that did not answer. */
-export function useWaiting(role:Role){
+export function useWaiting(role:Role,ready=true){
  const [st,setSt]=useState<{phase:"loading"|"ready";items:Waiting[];failed:number;notAllowed:number}>({phase:"loading",items:[],failed:0,notAllowed:0});
  const [tick,setTick]=useState(0);
  useEffect(()=>{
+  // The role is only final once the person's rights are known: reading before that sent every list twice.
+  if(!ready)return;
   const ctl=new AbortController();
-  const connected=COLLECTIONS.filter(c=>isConnected(c.key)&&listed(c,role)),lists=connected.filter(c=>mayReadList(c.key));
+  const connected=COLLECTIONS.filter(c=>isConnected(c.key)&&listed(c,role)),open=connected.filter(c=>mayReadList(c.key));
+  // A list whose steps this role never takes cannot hold work for it, so it is not read here (it is read when it is opened).
+  const lists=open.filter(c=>c.actions.some(a=>a.roles.includes(role)&&(!a.own||role==="self")&&isWaitingAction(a)));
   setSt(s=>({...s,phase:"loading"}));
-  void Promise.all(lists.map(async c=>({c,res:await loadRows(c.key,ctl.signal)}))).then(all=>{
+  void loadManyRows(lists.map(c=>c.key),ctl.signal).then(answers=>{
    if(ctl.signal.aborted)return;
+   const all=lists.map(c=>({c,res:answers.get(c.key)!}));
    const items=all.flatMap(({c,res})=>res.ok?res.data.rows.filter(r=>offersFor(c,r.status,role,role==="self").some(isWaitingAction)).map(r=>({c,r})):[]);
    items.sort((a,b)=>a.r.createdAt.localeCompare(b.r.createdAt));
    const refused=all.filter(x=>!x.res.ok&&x.res.kind==="forbidden").length;
-   setSt({phase:"ready",items,failed:all.filter(x=>!x.res.ok).length-refused,notAllowed:connected.length-lists.length+refused});
+   setSt({phase:"ready",items,failed:all.filter(x=>!x.res.ok).length-refused,notAllowed:connected.length-open.length+refused});
   });
   return()=>ctl.abort();
- },[role,tick]);
+ },[role,ready,tick]);
  const unconnected=COLLECTIONS.filter(c=>!isConnected(c.key)&&listed(c,role)).length;
  return {...st,unconnected,reload:()=>setTick(x=>x+1)};
 }

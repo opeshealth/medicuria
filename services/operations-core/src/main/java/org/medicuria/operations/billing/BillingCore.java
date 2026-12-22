@@ -110,6 +110,15 @@ public class BillingCore {
   return r.getFirst();
  }
 
+ /**
+  * Refuses a mobile money, card or bank transaction number that is already on another payment or deposit of the same tender (V1320). The database
+  * trigger refuses it as well; asking first gives the cashier a plain answer before anything is recorded. Call inside the scoped transaction.
+  */
+ void transactionNumberFree(OperationWorkflow.Actor a,String tender,String externalRef){
+  if(externalRef!=null&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.m19_transaction_number_used(?,?,?,?)",Boolean.class,a.cell(),a.facility(),tender,externalRef)))
+   throw BillingException.conflict("external_ref_reused");
+ }
+
  /** Writes one balanced journal (checked again by deferred database triggers). */
  UUID post(OperationWorkflow.Actor a,String kind,String sourceType,UUID sourceId,String currency,UUID reverses,List<Line> lines){
   long d=0,cr=0;

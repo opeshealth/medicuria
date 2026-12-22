@@ -1,0 +1,10 @@
+export const RENEWAL_GRANT:string;
+export const KEEP_SECONDS:number;
+export type SessionClaims={sub?:unknown;sid?:unknown;jti?:unknown;exp?:unknown;session_end?:unknown}|null|undefined;
+export function signinChannel(env?:Record<string,string|undefined>):{url:string;secret:string}|null;
+export function renewToken(token:string,at:{tokenEndpoint:string;clientId:string;clientSecret:string;fetcher?:typeof fetch}):Promise<{state:"renewed";token:string}|{state:"ended"}|{state:"unavailable"}>;
+export function sessionId(claims:SessionClaims):string|null;
+export function sameSession(before:SessionClaims,after:SessionClaims):boolean;
+export function secondsLeft(claims:SessionClaims,now?:number):number;
+export function sessionTimes(claims:SessionClaims,now?:number):{expiresIn:number;endsIn:number|null};
+export function reportSignOut(claims:SessionClaims,at?:{env?:Record<string,string|undefined>;fetcher?:typeof fetch}):Promise<boolean>;

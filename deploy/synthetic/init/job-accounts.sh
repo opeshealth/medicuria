@@ -45,7 +45,7 @@ account() {
     printf '%s' "$ents" | tr ';' '\n' | grep -q '^medicuria-synthetic-clinical=' || ents="$ents;medicuria-synthetic-clinical="
   fi
   grep -v "^$key|" "$PERSONAS" > "$PERSONAS.tmp" || true
-  printf '%s|SYNTHETIC %s|%s|%s|%s|%s|%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$ents" >> "$PERSONAS.tmp"
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$ents" >> "$PERSONAS.tmp"
   cat "$PERSONAS.tmp" > "$PERSONAS"; rm -f "$PERSONAS.tmp"
   ops=$(printf '%s' "$ents" | tr ';' '\n' | grep '^medicuria-synthetic-operations=' | cut -d= -f2 || true)
   grep -v "^$sub|" "$OPS" > "$OPS.tmp" || true

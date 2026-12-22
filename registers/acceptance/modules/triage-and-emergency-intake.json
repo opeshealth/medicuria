@@ -615,6 +615,8 @@
     {
       "date": "2026-12-22",
       "note": "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run, Java not compiled, no browser run): the facility queue rows carry visitReason and the two waiting views carry the reporting standing (contract 1.7.0), so the triage queue is read once and not patient by patient; the queue never says 0 waiting while it is being read. Tests: apps/web/components/triage/signed-cases.test.ts, tests/clinical_wiring_bff.test.mjs, tests/test_triage_to_consultation_contract.py."
-    }
+    },
+    "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and the touched files type-checked; no build, browser or print run): an allergy status reads as no known allergy only for an explicit, complete assessment; not assessed, incomplete, unread or refused is said in words with a warning (nurse triage, triage again, emergency file); messages after a step stay 8 seconds with a Close button and failures stay until closed (components/ui/SavedNotice.tsx).",
+    "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and touched components partly type-checked; no build, browser or PostgreSQL run): the triage nurse's landing address opens the drawn emergency home on the server (lib/app-shell/own-home.ts), no longer through an interim page."
   ]
 }

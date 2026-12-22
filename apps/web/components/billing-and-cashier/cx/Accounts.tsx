@@ -33,6 +33,7 @@ import {frenchWords} from "./words-fr-number";
 import {useSetting} from "./Books";
 import {askDepositRefundAct,depositRefusal,depositToBillAct,dueBills,heldDeposits} from "./Deposits";
 import {useIns} from "./Insurance";
+import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SOURCES=["CONSULTATION","LAB_TEST","IMAGING","DISPENSE","BED","REGISTRATION","OTHER"];
@@ -77,6 +78,10 @@ export function PatientAccounts(){
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);const [headOpen,setHeadOpen]=useState<string|null>(null);
  const accts=usePaged("accounts",{},[tick]);
  const debt=useGet<{items?:R[]}>("worklists/patient-debt",{kind:"ALL",limit:200},[tick]);
+ // The patient chosen in the top search: their account opens once, when the list has it.
+ const [asked,setAsked]=useState<string|null>(null);
+ useEffect(()=>{const p=takeActivePatient();if(p)setAsked(p.patient);},[]);
+ useEffect(()=>{const a=asked&&accts.items.find(x=>str(x.patientRef).toLowerCase()===asked);if(!a)return;setAsked(null);setSel(str(a.accountId));},[asked,accts.items]);
  const cur=useGet<R[]>("config/currencies");const active=listOf(cur.data).filter(x=>str(x.status)==="ACTIVE");
  const byAcct=useMemo(()=>new Map(listOf(debt.data).map(d=>[str(d.accountId),d])),[debt.data]);
  // The registry is asked only for the accounts the billing service names nowhere.
@@ -170,7 +175,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
    run:async v=>{const m=toMinor(v.amt,dec);if(dec===null||!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Deposit");const cash=str(tenders.active.find(x=>str(x.code)===v.how)?.kind)==="CASH";
     if(!cash&&v.ref.trim().length<6)return w("Enter the transaction number");
-    const r=await call<{deposit?:R}>("POST","folios/"+id+"/deposits",{body:{amountMinor:m.minor,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim()}});if(!r.ok)return refusal(w,r.code);
+    const r=await call<{deposit?:R}>("POST","folios/"+id+"/deposits",{body:{amountMinor:m.minor,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim()}});if(!r.ok)return refusal(w,r.code,v.ref?.trim());
     const depId=str(r.data.deposit?.depositId);ok(w("Saved"));if(depId)void pr.print("print/deposits/"+depId,w("Deposit receipt"));return "";}}};
  const interim:Act={id:"interim",label:w("Interim bill"),icon:<FileText aria-hidden="true"/>,disabled:flow.can("m19:invoice")?undefined:w("Your job does not draft invoices."),
   form:{title:w("Make an interim bill"),ok:w("Make draft invoice"),icon:<FileText aria-hidden="true"/>,info:w("Posted charges not yet invoiced go on a draft. Another person issues it."),
@@ -384,8 +389,11 @@ function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName
  const setting=useSetting();const keepsTriage=Array.isArray(setting("account_visit_kinds"));const tenders=useTenders();
  // Verify funds: the payments of the chosen account that nobody checked yet. An answer for an account chosen earlier is dropped.
  const [toCheck,setToCheck]=useState<{acct:string;rows:R[]}>({acct:"",rows:[]});const asked=useRef("");
+ // Deposits received without cash wait for the same check as payments; each row says which of the two it is.
+ const unverified=(x:R):R[]=>[...listOf(x.unverifiedPayments).map(p=>({...p,checkId:str(p.paymentId)})),
+  ...listOf(x.unverifiedDeposits).map(d=>({...d,checkId:str(d.depositId),deposit:true}))];
  const readUnverified=async(acct:string)=>{asked.current=acct;setToCheck({acct,rows:[]});if(!acct)return;
-  const x=await call<R>("GET","accounts/"+acct+"/clearance");if(x.ok&&asked.current===acct)setToCheck({acct,rows:listOf(x.data.unverifiedPayments)});};
+  const x=await call<R>("GET","accounts/"+acct+"/clearance");if(x.ok&&asked.current===acct)setToCheck({acct,rows:unverified(x.data)});};
  const cur=str(debt[0]?.currency);const one=debt.every(d=>str(d.currency)===cur);const sum=(k:string)=>one?f.money(debt.reduce((s,d)=>s+numv(d[k]),0),cur):"—";
  const out=(d:R)=>numv(d.outstandingDebtMinor??numv(d.unbilledWipMinor)+numv(d.billedDueMinor));
  const shown=debt.filter(d=>chip==="All"||chip==="Inpatients"&&d.isAdmitted===true||chip==="Not cleared"&&d.cleared!==true||chip==="Credit balance"&&out(d)<numv(d.depositsHeldMinor));
@@ -401,17 +409,17 @@ function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName
   form:{title:w("Verify receipt of funds"),ok:w("Confirm funds received"),
    onChange:(key,v)=>{if(key==="p")void readUnverified(v);},
    fields:[{k:"p",label:w("Account"),type:"select",options:acctOpts},
-    ...(toCheck.rows.length>1?[{k:"pay"+toCheck.acct,label:w("Payment"),type:"select" as const,options:toCheck.rows.map(x=>({v:str(x.paymentId),
-     l:[str(x.receiptNumber),tenders.name(x.tenderCode),f.money(x.amountMinor,accounts.find(a=>str(a.accountId)===toCheck.acct)?.currency),str(x.externalRef)].filter(Boolean).join(" · ")}))}]:[]),
+    ...(toCheck.rows.length>1?[{k:"pay"+toCheck.acct,label:w("Payment"),type:"select" as const,options:toCheck.rows.map(x=>({v:str(x.checkId),
+     l:[x.deposit===true?w("Deposit"):"",str(x.receiptNumber),tenders.name(x.tenderCode),f.money(x.amountMinor,accounts.find(a=>str(a.accountId)===toCheck.acct)?.currency),str(x.externalRef)].filter(Boolean).join(" · ")}))}]:[]),
     {k:"ev",label:w("Evidence reference"),type:"text"},
     {k:"tri",label:w("Triage case to link"),type:"text",optional:true,disabled:keepsTriage?undefined:w("Not recorded yet: the check keeps the evidence reference only.")}],
    run:async o=>{const tri=o.tri.trim();if(tri&&!TRIAGE_REF.test(tri))return w("Use letters, numbers and - _ . / : only");
     // Read again: another person may have checked one of them meanwhile.
-    const x=await call<R>("GET","accounts/"+o.p+"/clearance");if(!x.ok)return refusal(w,x.code);const un=listOf(x.data.unverifiedPayments);
+    const x=await call<R>("GET","accounts/"+o.p+"/clearance");if(!x.ok)return refusal(w,x.code);const un=unverified(x.data);
     if(!un.length)return w("No payment on this account is waiting to be checked");
-    const pay=un.length===1&&!o["pay"+o.p]?un[0]:un.find(p=>str(p.paymentId)===o["pay"+o.p]);
+    const pay=un.length===1&&!o["pay"+o.p]?un[0]:un.find(p=>str(p.checkId)===o["pay"+o.p]);
     if(!pay){setToCheck({acct:o.p,rows:un});return w("Choose the payment to check");}
-    const r=await call("POST","payments/"+str(pay.paymentId)+"/verification",{body:{evidenceRef:o.ev.trim(),...(keepsTriage&&tri?{triageRef:tri}:{})}});if(!r.ok)return refusal(w,r.code);
+    const r=await call("POST",pay.deposit===true?"deposits/"+str(pay.checkId)+"/verification":"payments/"+str(pay.checkId)+"/verification",{body:{evidenceRef:o.ev.trim(),...(keepsTriage&&tri?{triageRef:tri}:{})}});if(!r.ok)return refusal(w,r.code);
     setToCheck({acct:"",rows:[]});done(w("Saved"));return "";}}};
  const bedday=async(d:R)=>{setBusy(str(d.accountId));const r=await call("POST","folios/"+str(d.accountId)+"/bed-accrual",{body:{quantity:1}});setBusy("");done(r.ok?w("Saved"):refusal(w,r.code));};
  return <>

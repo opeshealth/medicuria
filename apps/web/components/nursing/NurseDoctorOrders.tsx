@@ -15,6 +15,7 @@
  * One command id per intent (lib/nursing/task-direction commandIds): a retry after a lost answer is a replay, never a second record.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -109,12 +110,13 @@ export function NurseDoctorOrders(){
   })();
   return()=>{live=false;};},[]);
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:keyof Row;dir:1|-1}>({col:"at",dir:1});
- const [why,setWhy]=useState<{row:Row;reason:string;details:string}|null>(null),[bad,setBad]=useState(""),[busy,setBusy]=useState(""),[toast,setToast]=useState("");
+ const [why,setWhy]=useState<{row:Row;reason:string;details:string}|null>(null),[bad,setBad]=useState(""),[busy,setBusy]=useState("");
  useEffect(()=>{let live=true;
   void nursingCall("GET","my-tasks",undefined,"limit=100").then(r=>{if(!live)return;const v=r.ok?r.data.tasks:null;setTasks(Array.isArray(v)?{rows:v.filter((x):x is Json=>!!x&&typeof x==="object"),failed:false}:{rows:null,failed:true});});
   void medicationCall<{items:Json[]}>("GET","worklist").then(r=>{if(!live)return;setMeds(r.ok&&Array.isArray(r.data.items)?{rows:r.data.items,failed:false}:{rows:null,failed:true});});
   return()=>{live=false;};},[tick]);
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
+ const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const doctor=useCallback((ref:unknown)=>{const e=staff.find(str(ref));return !!e&&DOCTOR_POSITION.test(e.role);},[staff]);
  const name=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":t.someone);
  const rows:Row[]=useMemo(()=>{
@@ -141,7 +143,7 @@ export function NurseDoctorOrders(){
    const inputs={task:id,version:x.version};
    const p=await nursingCall("POST","tasks/"+id+"/perform",{commandId:cmds.id("perform",inputs),expectedVersion:Number(x.version)});
    if(!p.ok){setToast(t.refused+refusal(p.error,L,serverMessage));if(p.error==="version_conflict")setTick(n=>n+1);return;}
-   cmds.done("perform",inputs);setFinished(f=>[...f,{...r,state:"done",note:new Date().toISOString()}]);setToast(t.doneOk);setTick(n=>n+1);
+   cmds.done("perform",inputs);setFinished(f=>[...f,{...r,state:"done",note:new Date().toISOString()}]);say(t.doneOk);setTick(n=>n+1);
   }finally{setBusy("");}
  }
  async function tell(){
@@ -155,7 +157,7 @@ export function NurseDoctorOrders(){
    try{
     const sent=await tellTheDoctor(cmds.id("cannot-med",inputs),{kind:"ORDER_NOT_DONE",patientId:r.patientId,orderId:order,reasonCode:why.reason,subject:r.order||undefined,note:note||undefined});
     if(sent==="delivered"||sent==="kept"){cmds.done("cannot-med",inputs);setWhy(null);setBad("");}
-    setToast(DOCTOR_REPORT_TEXT[L][sent]+(sent==="delivered"?" "+t.medCannot:""));
+    if(sent==="delivered")say(DOCTOR_REPORT_TEXT[L][sent]+" "+t.medCannot);else setToast(DOCTOR_REPORT_TEXT[L][sent]);
    }finally{setBusy("");}
    return;
   }
@@ -165,7 +167,7 @@ export function NurseDoctorOrders(){
    const n=await nursingCall("POST","tasks/"+id+"/not-done",{commandId:cmds.id("not-done",inputs),expectedVersion:Number(x.version),reasonCode:why.reason,...(details?{note:details}:{})});
    if(!n.ok){setToast(t.refused+refusal(n.error,L,serverMessage));if(n.error==="version_conflict")setTick(k=>k+1);return;}
    cmds.done("not-done",inputs);const label=WHY_NOT.find(w=>w.code===why.reason)?.[L]??why.reason;
-   setFinished(f=>[...f,{...r,state:"notDone",note:label}]);setWhy(null);setBad("");setToast(t.notDoneOk);setTick(k=>k+1);
+   setFinished(f=>[...f,{...r,state:"notDone",note:label}]);setWhy(null);setBad("");say(t.notDoneOk);setTick(k=>k+1);
   }finally{setBusy("");}
  }
  function giveDose(r:Row){
@@ -226,7 +228,7 @@ export function NurseDoctorOrders(){
    <ChartCard title={t.orders} sub={t.today}><Ring label={t.ordersWord} empty={t.none} rows={[[t.open,openRows.length],[t.done,rows.filter(r=>r.state==="done").length],[t.notDone,rows.filter(r=>r.state==="notDone").length]]}/></ChartCard>
    <ChartCard title={t.byDoctor}><Bars rows={byDoctor} empty={t.none}/></ChartCard>
   </ChartGrid>
-  <p className={s.toast} role="status" aria-live="polite" data-nurse-orders-toast="">{toast}</p>
+  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-orders-toast":""}}/>
  </Dw3Page>;
 }
 export default NurseDoctorOrders;

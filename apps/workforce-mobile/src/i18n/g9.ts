@@ -63,8 +63,8 @@ const en = {
   welcome: 'Welcome', checkInHere: 'Check in here', newVisitBody: 'Tell us why you came. You’ll get a ticket number.',
   apptTitle: 'I have an appointment', apptBody: 'Enter your phone number to find your booking.', newVisitTitle: 'New visit',
   kioskEmergency: 'Chest pain, heavy bleeding or trouble breathing? Don’t wait — go straight to the Emergency entrance.',
-  demoTitle: 'Try the demo', demoBody: 'Sign in with one tap as a sample user. Sample data only, reset every night.',
-  demoAs: (role: string) => `Try the demo as ${role}`, demoFailed: 'The demo is not available right now. Please try again later.',
+  demoTitle: 'Choose a job', demoBody: 'Sign in with one tap.',
+  demoAs: (role: string) => `Sign in as ${role}`, demoFailed: 'This sign-in is not available right now. Please try again later.',
   demoRoles: { doctor: 'Doctor', nurse: 'Nurse', admin: 'Administrator', lab: 'Lab technician', pharmacist: 'Pharmacist', cashier: 'Cashier', security: 'Gate officer', patient: 'Patient' } as Record<string, string>,
 };
 const fr: typeof en = {
@@ -122,8 +122,8 @@ const fr: typeof en = {
   welcome: 'Bienvenue', checkInHere: 'Enregistrez-vous ici', newVisitBody: 'Dites-nous pourquoi vous venez. Vous recevrez un numéro de ticket.',
   apptTitle: 'J’ai un rendez-vous', apptBody: 'Saisissez votre numéro de téléphone pour trouver votre rendez-vous.', newVisitTitle: 'Nouvelle visite',
   kioskEmergency: 'Douleur thoracique, saignement abondant ou difficulté à respirer ? N’attendez pas — allez directement à l’entrée des Urgences.',
-  demoTitle: 'Essayer la démo', demoBody: 'Connectez-vous en un geste avec un compte fictif. Données fictives, réinitialisées chaque nuit.',
-  demoAs: (role) => `Essayer la démo en tant que ${role}`, demoFailed: 'La démo n’est pas disponible pour le moment. Réessayez plus tard.',
+  demoTitle: 'Choisir un poste', demoBody: 'Connectez-vous en un geste.',
+  demoAs: (role) => `Se connecter en tant que ${role}`, demoFailed: 'Cette connexion n’est pas disponible pour le moment. Réessayez plus tard.',
   demoRoles: { doctor: 'Médecin', nurse: 'Infirmier', admin: 'Administrateur', lab: 'Technicien de laboratoire', pharmacist: 'Pharmacien', cashier: 'Caissier', security: 'Agent de sécurité', patient: 'Patient' },
 };
 export const g9 = { en, fr };

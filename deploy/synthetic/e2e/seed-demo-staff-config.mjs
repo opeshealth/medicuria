@@ -7,7 +7,7 @@ import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
-const SOURCE = "SYNTHETIC demo value - not clinically approved";
+const SOURCE = "Not clinically approved";
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }
@@ -70,7 +70,7 @@ async function scheduling() {
     const f = must(await s.get(base + "facility/settings"), "read");
     if (f.configured) return `already ${f.timeZone}`;
     must(await s.post(base + "facility/settings", {timeZone: "Africa/Douala"}), "set");
-    return "set to Africa/Douala (SYNTHETIC: the hospital confirms its own zone)";
+    return "set to Africa/Douala (the hospital confirms its own zone)";
   });
   const day = d => d.toISOString().slice(0, 10);
   const from = new Date(Date.now() + 86400000), until = new Date(Date.now() + 28 * 86400000);
@@ -110,10 +110,14 @@ async function printing() {
     await step(`M19 print template ${docCode} ${locale}`, async () => {
       const list = must(await maker.get(base), "list");
       const same = list.filter(x => (x.docCode ?? x.doc_code) === docCode && x.locale === locale);
-      if (same.some(x => x.status === "ACTIVE")) return "already in force";
-      let id = same.find(x => x.status === "DRAFT")?.templateId ?? same.find(x => x.status === "DRAFT")?.template_id;
-      id ??= must(await maker.post(base, {docCode, locale, issuerName: "SYNTHETIC DEMO - Padre Pio Hospital", issuerTaxId: null, issuerAddress: null, seriesLabel: "SYN",
-        footerText: "SYNTHETIC DEMO document", legalNoticeText: "SYNTHETIC DEMO: not a fiscal document. The hospital must supply its own legal text and tax number."}), "create").templateId;
+      const active = same.find(x => x.status === "ACTIVE"), old = x => /SYNTHETIC|DEMO/.test([x.issuerName, x.footerText, x.legalNoticeText].join(" "));
+      if (active && !old(active)) return "already in force";
+      const draft = same.find(x => x.status === "DRAFT" && !old(x));
+      let id = draft?.templateId ?? draft?.template_id;
+      id ??= must(await maker.post(base, {docCode, locale, issuerName: "Padre Pio Hospital", issuerTaxId: null, issuerAddress: null, seriesLabel: "SYN",
+        footerText: null, legalNoticeText: locale === "fr" ? "Document non fiscal" : "Not a fiscal document"}), "create").templateId;
+      // The words of an approved template never change, so one with the old marker is retired and the new one approved by the other person. Papers already issued keep theirs.
+      if (active) must(await maker.post(`${base}/${active.templateId ?? active.template_id}/retire`, {}), "retire the old wording");
       must(await checker.post(`${base}/${id}/approve`, {}), "approve");
       return "approved";
     });
@@ -123,8 +127,8 @@ async function printing() {
 // ---- M03 triage acuity policy (maker medconfigmaker holds triage:policy_propose, a different checker medconfigchecker holds triage:policy_review).
 // SYNTHETIC labels only: they stand in until the hospital's clinical owners approve their own. Rank 1 is the most urgent (it bypasses the payment wait).
 const acuityLabels = [
-  ["SYN_P1", 1, "SYNTHETIC Immediate", "SYNTHETIC Immédiat"], ["SYN_P2", 2, "SYNTHETIC Urgent", "SYNTHETIC Urgent"],
-  ["SYN_P3", 3, "SYNTHETIC Standard", "SYNTHETIC Standard"], ["SYN_P4", 4, "SYNTHETIC Non-urgent", "SYNTHETIC Non urgent"],
+  ["SYN_P1", 1, "Immediate", "Immédiat"], ["SYN_P2", 2, "Urgent", "Urgent"],
+  ["SYN_P3", 3, "Standard", "Standard"], ["SYN_P4", 4, "Non-urgent", "Non urgent"],
 ].map(([code, rank, labelEn, labelFr]) => ({code, rank, labelEn, labelFr}));
 async function triage() {
   await step("M03 triage acuity policy", async () => {
@@ -132,11 +136,12 @@ async function triage() {
     const now = await maker.get(route);
     if (now.status === 404) return "SKIPPED: the acuity policy route or the maker's triage:policy_propose grant is not deployed yet (rebuild web, regenerate pilot roles)";
     if (!now.ok) throw new Error(`read: HTTP ${now.status}`);
-    if (now.data.active) return `already in force (version ${now.data.active.version})`;
-    const proposed = (now.data.versions ?? []).find(v => v.status === "PROPOSED")?.policyId
+    const oldWords = v => (v?.labels ?? []).some(l => /SYNTHETIC/.test(`${l.labelEn} ${l.labelFr}`)); // a version with the old marker is replaced by a new one
+    if (now.data.active && !oldWords(now.data.active)) return `already in force (version ${now.data.active.version})`;
+    const proposed = (now.data.versions ?? []).find(v => v.status === "PROPOSED" && !oldWords(v))?.policyId
       ?? must(await maker.post(route, {commandId: randomUUID(), sourceRef: SOURCE, labels: acuityLabels}), "propose").policyId;
     must(await checker.post(`${route}/${proposed}/activate`, {note: SOURCE}), "activate");
-    return "activated (4 SYNTHETIC labels)";
+    return "activated (4 labels)";
   });
 }
 

@@ -71,7 +71,7 @@ test("personas.catalog names every persona of secrets.sh; secrets.sh alone holds
   const held=new Set(Object.values(personas.get(f[0]).ents).flat());
   for(const p of (row[4]??"").split(",").filter(Boolean))assert.ok(held.has(p),f[0]+": "+p+" is not granted by secrets.sh");
  }
- for(const f of catalog)if(f[3]==="existing")assert.ok(heredoc.some(h=>h[0]===f[1])||seed.includes("\n"+f[1]+"|SYNTHETIC "),f[1]+" is marked existing but secrets.sh does not define it");
+ for(const f of catalog)if(f[3]==="existing")assert.ok(heredoc.some(h=>h[0]===f[1])||seed.includes("\n"+f[1]+"|"),f[1]+" is marked existing but secrets.sh does not define it");
 });
 
 test("every persona has a sign-in card, or is named as one without",()=>{

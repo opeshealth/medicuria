@@ -162,7 +162,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const [shell]=useShellLanguage();
  const lang:Lang=asked??(shell==="fr"?"fr":"en"),t=TEXT[lang];
  const now=useMemo(()=>new Date(),[]);
- const [again,setAgain]=useState(0),desk=useDesk(),[toast,say]=useToast(),me=useCurrentStaff()?.toLowerCase()??null;
+ const [again,setAgain]=useState(0),desk=useDesk(),[toast,say,sayFailed]=useToast(),me=useCurrentStaff()?.toLowerCase()??null;
  const critical=useJsonRead<Row[]>(LAB_CRITICAL.url(now),parseLabCritical,again);
  const lab=useJsonRead<Row[]>(LAB_RESULTS.url(now),parseLabResults,again);
  const imaging=useJsonRead<Row[]>(IMAGING.url(now),parseImaging,again);
@@ -200,11 +200,11 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const remind=async(w:Wait)=>{
   setSending(w.key);
   const sent=await askDepartment(desk.roles[w.lab?"lab":"img"],t.remindTitle+" · "+w.request,recordNumber(w.patientId)+" · "+w.request+(w.sent?" · "+showTime(w.sent):""),lang);
-  if(!sent.ok)say(t.remindFailed+serverMessage(sent.error,lang));
+  if(!sent.ok)sayFailed(t.remindFailed+serverMessage(sent.error,lang));
   else if(w.lab&&w.lab.revision!==null){
    const intent=w.key+"/"+w.lab.revision,commandId=reminders.id(intent),r=await bff<unknown>("lab","POST","expected-results/"+w.key+"/chase",{body:{commandId,revision:w.lab.revision,outcome:"CONTACTED_LAB"},idempotencyKey:commandId});
    reminders.settle(intent,r.status);
-   say(r.ok?t.reminded:t.chaseFailed);setAgain(n=>n+1);
+   if(r.ok)say(t.reminded);else sayFailed(t.chaseFailed);setAgain(n=>n+1);
   }else say(t.reminded);
   setSending("");
  };

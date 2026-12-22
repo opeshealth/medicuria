@@ -211,10 +211,10 @@ const DONE=/APPROVED|DONE|COMPLETED|VERIFIED|OK|HEALTHY|ACKNOWLEDGED|DELIVERED/;
 const PAGE=10;
 const TEXT={
  en:{open:"Open",openList:"Open list",all:"All",urgent:"Needs attention",pending:"Waiting",completed:"Done",filter:"Filter this list",search:"Search this list",empty:"Nothing waiting.",noMatch:"Nothing matches this filter.",denied:"Your role cannot view this list.",
-  item:"Item",indicator:"Indicator",value:"Value",channel:"Channel",diet:"Fasting and allergy",route:"From → to",status:"Status",updated:"Updated",fasting:"Fasting",allergy:"Food allergy",cleared:"No restriction",stale:"Out of date",fresh:"Up to date",
+  item:"Item",indicator:"Indicator",value:"Value",channel:"Channel",diet:"Fasting and allergy",route:"From → to",status:"Status",updated:"Updated",fasting:"Fasting",allergy:"Food allergy",cleared:"No restriction",allergyNotKnown:"Food allergy not known",stale:"Out of date",fresh:"Up to date",
   showAll:"Show all ({n})",showTop:"Show first {n}",shown:"{a} of {b}",csv:"Export CSV",bays:"Cold-storage bays",occupied:"Occupied",release:"Ready for release",sources:"Data sources",linked:"Related list"},
  fr:{open:"Ouvrir",openList:"Ouvrir la liste",all:"Tous",urgent:"À traiter",pending:"En attente",completed:"Terminés",filter:"Filtrer cette liste",search:"Rechercher dans cette liste",empty:"Rien en attente.",noMatch:"Aucun élément ne correspond à ce filtre.",denied:"Votre rôle ne permet pas de consulter cette liste.",
-  item:"Élément",indicator:"Indicateur",value:"Valeur",channel:"Canal",diet:"Jeûne et allergie",route:"Origine → destination",status:"Statut",updated:"Mis à jour",fasting:"À jeun",allergy:"Allergie alimentaire",cleared:"Aucune restriction",stale:"Données anciennes",fresh:"À jour",
+  item:"Élément",indicator:"Indicateur",value:"Valeur",channel:"Canal",diet:"Jeûne et allergie",route:"Origine → destination",status:"Statut",updated:"Mis à jour",fasting:"À jeun",allergy:"Allergie alimentaire",cleared:"Aucune restriction",allergyNotKnown:"Allergie alimentaire inconnue",stale:"Données anciennes",fresh:"À jour",
   showAll:"Tout afficher ({n})",showTop:"Afficher les {n} premiers",shown:"{a} sur {b}",csv:"Exporter en CSV",bays:"Cases réfrigérées",occupied:"Occupée",release:"Levée prête",sources:"Sources de données",linked:"Liste associée"},
 } as const;
 
@@ -294,7 +294,9 @@ export function FallbackRoleWidgets({workArea,state,lang,refreshKey=0}:{workArea
    const fasting=f.fasting===true||r.fasting===true||f.npo===true||r.npo===true||/\b(NPO|FASTING|A_JEUN)\b/.test(diet);
    const al=f.allergies??r.allergies??f.foodAllergies??r.foodAllergies;
    const allergy=Array.isArray(al)?al.length>0:Boolean(f.hasAllergy??r.hasAllergy??(typeof al==="string"&&al.trim()&&!/^(NONE|NO_KNOWN|NKA|-|—)$/i.test(al.trim())));
-   return fasting?<Badge tone="urgent">{t.fasting}</Badge>:allergy?<Badge tone="warning">{t.allergy}</Badge>:<Badge tone="good">{t.cleared}</Badge>;
+   // A row that says nothing about allergies is not "no restriction": only an explicit answer may be green.
+   const said=Array.isArray(al)||typeof al==="string"&&!!al.trim()||typeof (f.hasAllergy??r.hasAllergy)==="boolean";
+   return fasting?<Badge tone="urgent">{t.fasting}</Badge>:allergy?<Badge tone="warning">{t.allergy}</Badge>:!said?<Badge tone="warning">{t.allergyNotKnown}</Badge>:<Badge tone="good">{t.cleared}</Badge>;
   }}]:[]),
   ...(config.mode==="transport"?[{key:"route",label:t.route,render:(r:Row)=>{const f=fieldsOf(r),from=str(f.origin??r.origin??f.pickupWard),to=str(f.destination??r.destination??f.dropoffWard);return from!=="—"?`${from} → ${to}`:"—";}}]:[]),
   {key:"status",label:t.status,render:r=>{const s=statusOf(r).toUpperCase();return <Badge tone={isUrgentRow(r)?"urgent":DONE.test(s)?"good":"info"}>{codeLabel(statusOf(r),lang)}{r.stale===true?" · "+t.stale:""}</Badge>;}},

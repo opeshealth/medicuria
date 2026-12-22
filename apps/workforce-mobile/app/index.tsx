@@ -43,8 +43,8 @@ export default function Login() {
       const staffRole = await demoStaffSignIn(r);
       router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(staffRole) } } as never);
     } catch {
-      setError(fr ? 'Connexion de démonstration indisponible.' : 'Demo sign-in unavailable.');
-      AccessibilityInfo.announceForAccessibility(fr ? 'Connexion de démonstration indisponible.' : 'Demo sign-in unavailable.');
+      setError(fr ? 'Connexion par poste indisponible.' : 'Job sign-in unavailable.');
+      AccessibilityInfo.announceForAccessibility(fr ? 'Connexion par poste indisponible.' : 'Job sign-in unavailable.');
     } finally {
       setBusy(null);
     }
@@ -71,13 +71,13 @@ export default function Login() {
           <>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={showDemo ? (fr ? 'Masquer les comptes de démonstration' : 'Hide demo accounts') : (fr ? 'Comptes de démonstration' : 'Demo accounts')}
+              accessibilityLabel={showDemo ? (fr ? 'Masquer les postes' : 'Hide the jobs') : (fr ? 'Choisir un poste' : 'Choose a job')}
               accessibilityState={{ expanded: showDemo, disabled: !!busy }}
               disabled={!!busy}
               onPress={() => setShowDemo((v) => !v)}
               style={{ minHeight: minTarget, alignItems: 'center', justifyContent: 'center' }}
             >
-              <AppText inverse center>{showDemo ? (fr ? 'Masquer les comptes de démonstration' : 'Hide demo accounts') : (fr ? 'Comptes de démonstration' : 'Demo accounts')}</AppText>
+              <AppText inverse center>{showDemo ? (fr ? 'Masquer les postes' : 'Hide the jobs') : (fr ? 'Choisir un poste' : 'Choose a job')}</AppText>
             </Pressable>
             {showDemo ? demoRoles.filter((r) => r.role !== 'patient').map((r) => (
               <Button key={r.role} label={r.label} onPress={() => tryDemo(r.role)} loading={busy === r.role} disabled={!!busy} />

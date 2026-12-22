@@ -3,6 +3,7 @@
  * Frame of the drawn HR workspace screens (9-hr.html): language, the drawn role, the permissions the screen's buttons need, and the two
  * dialogs every screen opens (a form, a document preview). Presentation only: the HR service decides every command.
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {Check,Printer,X,type LucideIcon} from "lucide-react";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
@@ -34,7 +35,7 @@ export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;ic
 export type PreviewSpec={name:string;no:string;title:string;body:ReactNode;paper?:"A4"|"A5"|"80mm"};
 
 type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;caps:Capabilities;
- openForm:(f:FormSpec)=>void;openPreview:(p:PreviewSpec)=>void;say:(m:string)=>void};
+ openForm:(f:FormSpec)=>void;openPreview:(p:PreviewSpec)=>void;say:(m:string)=>void;/** A failure: it stays until closed. */fail:(m:string)=>void};
 const Context=createContext<Ctx|null>(null);
 export function usePeople():Ctx{const c=useContext(Context);if(!c)throw new Error("PeopleFrame is missing");return c;}
 
@@ -47,13 +48,11 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
  const [online,setOnline]=useState(true);
  const [form,setForm]=useState<FormSpec|null>(null);
  const [preview,setPreview]=useState<PreviewSpec|null>(null);
- const [toast,setToast]=useState("");
- const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const notice=useSavedNotice(),{say,fail}=notice;
  useEffect(()=>{document.documentElement.lang=l;},[l]);
  useEffect(()=>{setOnline(navigator.onLine);const up=()=>setOnline(true),down=()=>setOnline(false);window.addEventListener("online",up);window.addEventListener("offline",down);return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);};},[]);
  const t=useCallback((en:string,fr:string)=>l==="fr"?fr:en,[l]);
- const say=useCallback((m:string)=>{setToast(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),3500);},[]);
- const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:setPreview,say}),[l,t,role,online,caps,say]);
+ const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:setPreview,say,fail}),[l,t,role,online,caps,say,fail]);
  return <Context.Provider value={value}>
   <section aria-label={t("Human resources","Ressources humaines")} lang={l} data-role={role}>
    <Dw9 className={styles.root}>
@@ -61,7 +60,7 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
     {children}
     {form&&<FormDialog spec={form} onClose={()=>setForm(null)}/>}
     {preview&&<PreviewDialog spec={preview} onClose={()=>setPreview(null)}/>}
-    {toast&&<div className={styles.toast} role="status">{toast}</div>}
+    <SavedNotice notice={notice} className={styles.toast}/>
    </Dw9>
   </section>
  </Context.Provider>;

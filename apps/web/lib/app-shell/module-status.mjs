@@ -63,6 +63,7 @@ const FEATURES=Object.freeze({
 const READS=Object.freeze({
  "read.staffNames":["clinical",["authority:read"]],
  "read.patients":["clinical",["patient:read"]],
+ "read.patientSearch":["clinical",["patient:search"]],
  "read.duplicates":["clinical",["patient:identity-review"]],
  "read.allergies":["clinical",["allergy:read"]],
  "read.maternity":["clinical",["maternity:read","maternity:write"]],
@@ -77,12 +78,30 @@ const READS=Object.freeze({
  "read.adminSteps":["operations",["m31:read"]],
  "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
  "read.inbox":["operations",["m37:inbox"]],
+ "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
+ "read.programmeFinance":["programmes",["programmes:finance:read"]],
  "read.hrStaff":["hr",["m24:staff_read"]],
  "read.hrAttendance":["hr",["m24:attendance_review"]],
  "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
  "read.hrProfileReviews":["hr",["m24:staff_approve"]],
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
 });
+/**
+ * Rights another job holds for one task of its own (the desk's notes and tasks, a consent follow-up, a request for help). They open that task, not
+ * the "My work" of the area: a person with nothing more there is told the page is not part of the role. [service, prefix, these rights, the one that marks the other job].
+ */
+const SIDE_TASKS=Object.freeze({
+ "home.M10":["clinical","nursing_",["nursing_task:desk_perform","nursing_handover_note:reception:read","nursing_handover_note:write"],"nursing_task:desk_perform"],
+ "home.M32":["privacy","m32:",["m32:directive_create","m32:read"],"m32:directive_create"],
+ "home.M40":["reliability","m40:",["m40:support_request"],"m40:support_request"],
+});
+/** "role" when the service listed the rights and only side tasks are among them; otherwise "check": the area's own status decides. */
+function homeStatuses(exchange){
+ return Object.fromEntries(Object.entries(SIDE_TASKS).map(([id,[service,prefix,side,mark]])=>{
+  const held=exchange?.[service]?.ok&&Array.isArray(exchange[service].permissions)?exchange[service].permissions.filter(p=>p.startsWith(prefix)):[];
+  return [id,held.includes(mark)&&held.every(p=>side.includes(p))?STATUS.ROLE:STATUS.CHECK];
+ }));
+}
 /** "available" only when the service's token carries the permission; anything else is "role" (not offered). The reads above may also be "check". */
 export function featureStatuses(exchange){
  const answer=([service,prefixes],unknown)=>{
@@ -90,7 +109,7 @@ export function featureStatuses(exchange){
   if(result?.ok&&Array.isArray(result.permissions))return holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE;
   return result?.status===403?STATUS.ROLE:unknown;
  };
- return Object.fromEntries([...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
+ return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
 }
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */

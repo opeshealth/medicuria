@@ -1,4 +1,5 @@
 "use client";
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,Check,Clock,Download,GitMerge,Pencil,Printer,Users,X} from "lucide-react";
@@ -604,11 +605,10 @@ export type PrintLang=Lang|"both";
 /** documentRef: the printed record's own reference when it is not a patient (a ticket, a list of the day, a check-in point).
  *  title: the fixed name of the document in both languages, the same whatever the screen or print language, so the day's prints count together. */
 export type PrintRecord={documentType:string;subjectRef?:string;documentRef?:string;title?:string};
-/** The drawing's toast(): one message at the foot of the screen, gone after 2.4 seconds. */
+/** The drawing's toast(): one message at the foot of the screen (SavedNotice). */
 export function useToast(){
- const [m,setM]=useState<{text:string}|null>(null);
- useEffect(()=>{if(!m)return;const id=setTimeout(()=>setM(null),2400);return()=>clearTimeout(id);},[m]);
- return {toast:<div role="status">{m&&<div className="toast">{m.text}</div>}</div>,say:(text:string)=>setM({text})};
+ const notice=useSavedNotice();
+ return {toast:<SavedNotice notice={notice} className="toast"/>,say:notice.say};
 }
 /** onPaper and onCopy tell the sheet inside which paper is chosen and which copy the next print will be (null while that is not known). */
 export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language,record,onPaper,onCopy}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:(release:Promise<PrintRelease|null>)=>void;onExport?:()=>void;language?:{value:PrintLang;set:(l:PrintLang)=>void};record?:PrintRecord;

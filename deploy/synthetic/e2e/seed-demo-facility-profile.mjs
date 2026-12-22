@@ -10,6 +10,6 @@ const admin = await signIn("orgeditor"), path = "/api/operations/proxy/M29/facil
 const now = await admin.get(path);
 if (!now.ok) { console.log(`read refused: HTTP ${now.status} ${JSON.stringify(now.data).slice(0, 200)}`); process.exit(1); }
 if (Object.entries(WANT).every(([k, v]) => now.data.values?.[k] === v)) { console.log(`hospital profile already saved (version ${now.data.version})`); process.exit(0); }
-const saved = await admin.put(path, {expectedVersion: now.data.version, commandId: randomUUID(), reason: "Hospital profile for the demonstration stack", values: {...now.data.values, ...WANT}});
+const saved = await admin.put(path, {expectedVersion: now.data.version, commandId: randomUUID(), reason: "Hospital profile", values: {...now.data.values, ...WANT}});
 console.log(saved.ok ? `hospital profile saved, version ${saved.data.version}: ${WANT.hospitalName}, ${WANT.address}, ${WANT.defaultCurrency}` : `save refused: HTTP ${saved.status} ${JSON.stringify(saved.data).slice(0, 240)}`);
 process.exit(saved.ok ? 0 : 1);

@@ -269,7 +269,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   const classicNode=await renderClassic(context);
   // The hospital settings are saved on the old page only: the drawn Settings page sends nothing yet.
   if(screenId==="M29-S01"&&view==="settings")return classicNode;
-  const role=roleForProfile(adminProfile);
+  const role=roleForProfile(adminProfile,page);
   if(page&&role&&canOpen(role,page))return <AdminItWithClassic screenId={screenId} profile={adminProfile} classic={screenId==="G-S04"||screenId==="G-S11"?undefined:classicNode}/>;
   return classicNode;
  }

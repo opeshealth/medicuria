@@ -14,9 +14,9 @@ import java.util.regex.Pattern;
  * refuses it; the page lists the changes.
  *
  * <p>Keys are the drawing's row keys. Three are the sign-in values already kept in medicuria_signin.settings: lock (screen locks after so many
- * idle minutes, idle_lock_minutes), try (wrong PINs before the account waits, lock_after) and len (PIN length). Three more sign-in values rule
+ * idle minutes, idle_lock_minutes), try (wrong recovery codes before a code is closed, lock_after) and len (PIN length). Three more sign-in values rule
  * the adding of staff (V435, V436): otp (hours a one-time password works), pfx (letters before a staff ID given here) and appr (who approves a
- * new account: HUMAN_RESOURCES or SECOND_ADMINISTRATOR). The others are in
+ * new account: HUMAN_RESOURCES or SECOND_ADMINISTRATOR). hrs (V438) is the longest sign-in in hours. The others are in
  * medicuria_signin.admin_settings: ema (emergency access minutes), rev (access review months), bk (nightly backup time), keep (backup days),
  * off (offline hours), lang (default language), tz (time zone).
  *
@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  */
 final class AdminSettingsStore {
   /** The drawing's keys, in the drawing's order. */
-  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr");
-  private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr");
+  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr", "hrs");
+  private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr", "hrs");
   private static final Set<String> APPROVERS = Set.of("HUMAN_RESOURCES", "SECOND_ADMINISTRATOR");
   private static final Pattern PREFIX = Pattern.compile("[A-Z]{2,6}");
   private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
@@ -45,7 +45,7 @@ final class AdminSettingsStore {
 
   /**
    * Checks one proposed value and returns it in its stored form, or throws invalid_value. The ranges are the database's own CHECKs
-   * (V001, V004, V434, V435, V436), so a value the page accepts is never refused later by the table.
+   * (V001, V004, V434, V435, V436, V438), so a value the page accepts is never refused later by the table.
    */
   static String check(String key, String raw) throws Refused {
     String v = raw == null ? "" : raw.strip();
@@ -59,6 +59,7 @@ final class AdminSettingsStore {
         case "keep" -> range(v, 1, 3650);
         case "off" -> range(v, 1, 720);
         case "otp" -> range(v, 1, 336);
+        case "hrs" -> range(v, 1, 24);
         case "pfx" -> { if (!PREFIX.matcher(v).matches()) throw new Refused("invalid_value", 422); }
         case "appr" -> { if (!APPROVERS.contains(v)) throw new Refused("invalid_value", 422); }
         case "bk" -> { if (!TIME.matcher(v).matches()) throw new Refused("invalid_value", 422); }
@@ -77,12 +78,12 @@ final class AdminSettingsStore {
   /** The values in force, by drawing key, as strings. Missing admin_settings row: the install defaults (the V434 column defaults). */
   Map<String, String> values(Connection c, UUID cell, boolean lock) throws SQLException {
     Map<String, String> m = new LinkedHashMap<>();
-    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,admin_lock_after,one_time_password_hours,staff_account_id_prefix,staff_account_approver "
+    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,admin_lock_after,one_time_password_hours,staff_account_id_prefix,staff_account_approver,session_max_hours "
         + "FROM medicuria_signin.settings WHERE cell_id=?" + (lock ? " FOR UPDATE" : ""))) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
         if (r.next()) { m.put("lock", r.getString(1)); m.put("try", r.getString(2)); m.put("len", r.getString(3)); m.put("_adminLockAfter", r.getString(4));
-          m.put("otp", r.getString(5)); m.put("pfx", r.getString(6)); m.put("appr", r.getString(7)); }
+          m.put("otp", r.getString(5)); m.put("pfx", r.getString(6)); m.put("appr", r.getString(7)); m.put("hrs", r.getString(8)); }
       }
     }
     // The admin row is made with its defaults the first time it is read inside a write, so the lock below always has a row to hold.
@@ -187,7 +188,7 @@ final class AdminSettingsStore {
               .append(",\"to\":").append(EmergencyAccessOverviewController.json(v)).append('}');
         }
         if (changed.isEmpty()) throw new Refused("nothing_changed", 422);
-        // The account waits after `try` wrong PINs and is locked for an administrator after admin_lock_after (V001 CHECK admin_lock_after > lock_after).
+        // V001 CHECK admin_lock_after > lock_after; wrong tries pause nobody (V439).
         if (changed.containsKey("try") && Integer.parseInt(changed.get("try")) >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
         boolean single = !Boolean.parseBoolean(now.get("_secondPerson"));
         UUID id = UUID.randomUUID();
@@ -248,19 +249,20 @@ final class AdminSettingsStore {
     boolean signin = to.keySet().stream().anyMatch(SIGNIN_KEYS::contains);
     if (signin) {
       int idle = Integer.parseInt(to.getOrDefault("lock", now.get("lock"))), tries = Integer.parseInt(to.getOrDefault("try", now.get("try"))),
-          len = Integer.parseInt(to.getOrDefault("len", now.get("len"))), hours = Integer.parseInt(to.getOrDefault("otp", now.get("otp")));
+          len = Integer.parseInt(to.getOrDefault("len", now.get("len"))), hours = Integer.parseInt(to.getOrDefault("otp", now.get("otp"))),
+          shift = Integer.parseInt(to.getOrDefault("hrs", now.get("hrs")));
       String prefix = to.getOrDefault("pfx", now.get("pfx")), approver = to.getOrDefault("appr", now.get("appr"));
       if (tries >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
       long version;
       try (var q = c.prepareStatement("UPDATE medicuria_signin.settings SET idle_lock_minutes=?,lock_after=?,pin_length=?,one_time_password_hours=?,"
-          + "staff_account_id_prefix=?,staff_account_approver=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? RETURNING version")) {
+          + "staff_account_id_prefix=?,staff_account_approver=?,session_max_hours=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? RETURNING version")) {
         q.setInt(1, idle); q.setInt(2, tries); q.setInt(3, len); q.setInt(4, hours); q.setString(5, prefix); q.setString(6, approver);
-        q.setObject(7, actor); q.setObject(8, cell);
+        q.setInt(7, shift); q.setObject(8, actor); q.setObject(9, cell);
         try (var r = q.executeQuery()) { if (!r.next()) throw new Refused("signin_settings_missing", 409); version = r.getLong(1); }
       }
       exec(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",
           UUID.randomUUID(), cell, version, String.format("{\"idle_lock_minutes\":%d,\"lock_after\":%d,\"pin_length\":%d,\"one_time_password_hours\":%d,"
-              + "\"staff_account_id_prefix\":\"%s\",\"staff_account_approver\":\"%s\",\"proposal_id\":\"%s\"}", idle, tries, len, hours, prefix, approver, proposal),
+              + "\"staff_account_id_prefix\":\"%s\",\"staff_account_approver\":\"%s\",\"session_max_hours\":%d,\"proposal_id\":\"%s\"}", idle, tries, len, hours, prefix, approver, shift, proposal),
           "approved settings change " + proposal, actor);
     }
     if (to.keySet().stream().anyMatch(k -> !SIGNIN_KEYS.contains(k))) {

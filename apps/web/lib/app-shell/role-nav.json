@@ -5153,7 +5153,7 @@
     }
    ]
   },
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open. JOB-ITADMINISTRATOR (22 December 2026): there is no access administrator job, so this job has the System administrator menu of drawing 15 as drawn, then the IT engineer lines under Systems and devices.",
   "R01": {
    "home": {
     "en": "My work",
@@ -8310,6 +8310,22 @@
        "area": "M28"
       },
       {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
        "en": "Supplies",
        "fr": "Approvisionnement",
        "icon": "Package",
@@ -9258,6 +9274,22 @@
        ]
       },
       {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
        "en": "Onboarding and verification",
        "fr": "Intégration et vérification",
        "icon": "UserCheck",
@@ -9849,6 +9881,372 @@
    ]
   },
   "R45": "@R44",
+  "JOB-ITADMINISTRATOR": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Staff accounts",
+       "fr": "Comptes du personnel",
+       "icon": "Users",
+       "ids": [
+        "M33-S01"
+       ]
+      },
+      {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
+       "en": "Onboarding and verification",
+       "fr": "Intégration et vérification",
+       "icon": "UserCheck",
+       "ids": [
+        "M33-S02"
+       ]
+      },
+      {
+       "en": "Roles and permissions",
+       "fr": "Rôles et permissions",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M33-S03"
+       ]
+      },
+      {
+       "en": "Clinical privileges",
+       "fr": "Privilèges cliniques",
+       "icon": "Award",
+       "ids": [
+        "M33-S04"
+       ]
+      },
+      {
+       "en": "Module competency",
+       "fr": "Habilitations par module",
+       "icon": "Award",
+       "href": "/workforce/access/clinical-privilege-review?view=competency",
+       "area": "M33",
+       "match": "exact"
+      },
+      {
+       "en": "Access reviews",
+       "fr": "Revues d’accès",
+       "icon": "ListChecks",
+       "ids": [
+        "M33-S05"
+       ]
+      },
+      {
+       "en": "Sessions and devices signed in",
+       "fr": "Sessions ouvertes",
+       "icon": "MonitorSmartphone",
+       "ids": [
+        "M33-S06"
+       ]
+      },
+      {
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "icon": "Siren",
+       "ids": [
+        "M33-S07"
+       ]
+      },
+      {
+       "en": "Access requests",
+       "fr": "Demandes d’accès",
+       "icon": "KeyRound",
+       "href": "/workforce/access/account-onboarding-and-verification?view=requests",
+       "area": "M33",
+       "match": "exact"
+      },
+      {
+       "en": "Facility hierarchy",
+       "fr": "Organisation",
+       "icon": "Hospital",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Locations",
+       "fr": "Lieux",
+       "icon": "MapPin",
+       "ids": [
+        "M29-S02"
+       ]
+      },
+      {
+       "en": "Service catalogue",
+       "fr": "Catalogue des services",
+       "icon": "List",
+       "ids": [
+        "M29-S03"
+       ]
+      },
+      {
+       "en": "Configuration changes",
+       "fr": "Publication des paramètres",
+       "icon": "Rocket",
+       "ids": [
+        "M29-S04"
+       ]
+      },
+      {
+       "en": "Forms and document templates",
+       "fr": "Modèles de documents",
+       "icon": "FileText",
+       "ids": [
+        "M31-S01",
+        "M31-S02",
+        "M31-S03"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Systems and devices",
+     "fr": "Systèmes et appareils",
+     "items": [
+      {
+       "en": "Devices and gateways",
+       "fr": "Appareils et passerelles",
+       "icon": "HeartPulse",
+       "ids": [
+        "M36-S01",
+        "M36-S05"
+       ]
+      },
+      {
+       "en": "Device enrolment and mapping",
+       "fr": "Enrôlement des appareils",
+       "icon": "Plug",
+       "ids": [
+        "M36-S02"
+       ]
+      },
+      {
+       "en": "Patient and device links",
+       "fr": "Patient et appareil",
+       "icon": "Link",
+       "ids": [
+        "M36-S03"
+       ]
+      },
+      {
+       "en": "Device data held back",
+       "fr": "Données retenues",
+       "icon": "DatabaseZap",
+       "ids": [
+        "M36-S04"
+       ]
+      },
+      {
+       "en": "Partner integrations",
+       "fr": "Partenaires",
+       "icon": "Network",
+       "ids": [
+        "M35-S01"
+       ]
+      },
+      {
+       "en": "Developer applications",
+       "fr": "Applications externes",
+       "icon": "KeyRound",
+       "ids": [
+        "M35-S03",
+        "M35-S02"
+       ]
+      },
+      {
+       "en": "Message monitor",
+       "fr": "Messages échangés",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M35-S04"
+       ]
+      },
+      {
+       "en": "Mapping and contract checks",
+       "fr": "Correspondances",
+       "icon": "Merge",
+       "ids": [
+        "M35-S05"
+       ]
+      },
+      {
+       "en": "Held messages and replay",
+       "fr": "Rejeu des messages",
+       "icon": "Repeat",
+       "ids": [
+        "M35-S06"
+       ]
+      },
+      {
+       "en": "Offline and pending changes",
+       "fr": "Hors ligne et file d’envoi",
+       "icon": "RefreshCw",
+       "ids": [
+        "M38-S02",
+        "M38-S01"
+       ]
+      },
+      {
+       "en": "Sync conflicts",
+       "fr": "Conflits",
+       "icon": "GitMerge",
+       "ids": [
+        "M38-S03"
+       ]
+      },
+      {
+       "en": "Ownership transfer and history",
+       "fr": "Transfert de site",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M38-S04"
+       ]
+      },
+      {
+       "en": "Service interruptions",
+       "fr": "Interruptions",
+       "icon": "WifiOff",
+       "ids": [
+        "M38-S05"
+       ]
+      },
+      {
+       "en": "Service health",
+       "fr": "Santé des services",
+       "icon": "HeartPulse",
+       "ids": [
+        "M40-S01"
+       ]
+      },
+      {
+       "en": "IT incidents",
+       "fr": "Incidents",
+       "icon": "Siren",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Backups",
+       "fr": "Sauvegardes",
+       "icon": "Database",
+       "ids": [
+        "M40-S03",
+        "M40-S07"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Restauration",
+       "icon": "LifeBuoy",
+       "ids": [
+        "M40-S04",
+        "M40-S05"
+       ]
+      },
+      {
+       "en": "Delivery failures",
+       "fr": "Échecs d’envoi",
+       "icon": "MailWarning",
+       "ids": [
+        "M37-S04"
+       ]
+      },
+      {
+       "en": "Sites and cells",
+       "fr": "Sites et cellules",
+       "icon": "Server",
+       "ids": [
+        "M39-S01"
+       ]
+      },
+      {
+       "en": "New hospital set-up",
+       "fr": "Installation d’un hôpital",
+       "icon": "SquarePlus",
+       "ids": [
+        "M39-S02"
+       ]
+      },
+      {
+       "en": "Version rollout",
+       "fr": "Déploiement des versions",
+       "icon": "CloudUpload",
+       "ids": [
+        "M39-S04"
+       ]
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/facility/facility-hierarchy?view=settings",
+       "area": "M29",
+       "match": "exact"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
   "R47": {
    "set": "b",
    "home": {
@@ -9876,6 +10274,22 @@
        "icon": "UserCheck",
        "ids": [
         "M33-S02"
+       ]
+      },
+      {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
        ]
       }
      ]

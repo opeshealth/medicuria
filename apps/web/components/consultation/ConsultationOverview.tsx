@@ -16,6 +16,7 @@ import {countForVisit,progressSummary,stepState,type CountedStep} from "../../li
 import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
+import {activeAllergies,allergyGapWords,allergyWords,readAllergySummary} from "../../lib/allergies/allergy-reading.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {serviceName} from "../../lib/scheduling/client";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
@@ -411,9 +412,10 @@ export default function ConsultationOverview({
    // 3. Allergies
    const allergyRead=allergyCall<{assessmentState:string;entries:AllergyItem[]}>("GET","summary/"+patientId).then(r=>{
     if(signal.aborted)return;
-    if(r.ok&&r.data&&typeof r.data.assessmentState==="string"){
-     setAllergies(Array.isArray(r.data.entries)?r.data.entries:[]);setAllergyState(r.data.assessmentState);
-    }else setAllergyState(prev=>prev??"");
+    const read=r.ok?readAllergySummary(r.data,patientId):null;
+    // A later read that fails takes back an earlier "no known allergies"; substances already named stay on screen.
+    if(!r.ok||!read||read.status==="unknown"&&read.why==="unread"){setAllergyState("");return;}
+    setAllergies(r.data.entries);setAllergyState(read.status==="present"?"HAS_ALLERGIES":r.data.assessmentState);
    });
 
    // 4. Note index
@@ -644,7 +646,9 @@ export default function ConsultationOverview({
  const activeChartCode=chartCode&&chartDef?.def.codes.some(c=>c===chartCode)?chartCode:chartRows;
  const criticals=tiles.filter(x=>x.found.some(f=>isCritical(f.row??undefined)));
 
- const liveAllergies=allergies.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted"&&e.verificationStatus!=="entered-in-error");
+ const liveAllergies=activeAllergies(allergies);
+ /** What the drawers and their printed papers say when no substance is named; null for an explicit "no known allergies". */
+ const allergyGap=allergyState==="NO_KNOWN_ALLERGIES"?null:allergyState==="HAS_ALLERGIES"?allergyWords({status:"present",summary:""},locale):allergyGapWords(allergyState===null?"reading":allergyState==="NOT_ASSESSED"?"not-assessed":allergyState==="UNKNOWN"?"incomplete":"unread",locale);
 
  const activeDx=useMemo(()=>diagnoses.filter(d=>d.status.toUpperCase()==="ACTIVE"),[diagnoses]);
  const steps=useMemo(()=>STEPS.map(([key,screen,Icon,label])=>{
@@ -689,10 +693,10 @@ export default function ConsultationOverview({
   age:identity?.age??null,
   sex:"—",
   wardBed:placement&&typeof placement==="object"?[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · "):placement==="none"?t.outpatient:"—",
-  allergies:liveAllergies.map(e=>e.substance.display||e.substance.text||"").filter(Boolean),
+  allergies:liveAllergies.map(e=>e.substance.display||e.substance.text||"").filter(Boolean),allergyGap,
   activeDx:activeDx.map(d=>({code:d.code,display:d.display})),
   activeMeds:medOrders.map(m=>({medication:m.medication,doseLine:m.doseLine})),
- }),[record,patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,activeDx,medOrders]);
+ }),[record,patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,allergyGap,activeDx,medOrders]);
 
  const diagCount=(labStatus==="ready"?labOrders.length:0)+(imgStatus==="ready"?imgRequests.length+imgResults.length:0);
  const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list?.some(r=>interpTone(r.interpretation)==="urgent"));

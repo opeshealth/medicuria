@@ -1,40 +1,24 @@
 package org.medicuria.signin;
 
-import java.time.Duration;
-import java.time.Instant;
-
 /**
- * Lockout per staff ID (spec D5). Password and PIN failures count together. Every {@code lockAfter} failures in a row lock the
- * account for {@code lockFor}; {@code adminLockAfter} failures lock it until an administrator unlocks it. A success resets the
- * count. Pure rules: the caller keeps {@link State} in the database so a restart clears nothing.
+ * What wrong tries do, per staff ID (owner order, 22 December 2026): they never pause and never lock an account, whatever the settings say, and
+ * the right password or PIN is always accepted. Password and PIN failures count together and a success resets the count. From the fifth wrong
+ * try in a row each answer, right or wrong, comes a little later. The database keeps the same rule (V439).
+ *
+ * <p>Only the lock of an administrator or of the leaving process refuses. Pure rules: the caller keeps {@link State} in the database.
  */
-public record SignInLimiter(int lockAfter, Duration lockFor, int adminLockAfter) {
-  public enum Status { OPEN, TEMPORARILY_LOCKED, ADMIN_LOCKED }
+final class SignInLimiter {
+  /** The wrong try in a row from which answers wait, the longest wait in seconds, and the highest count kept (V439). */
+  static final int SLOW_FROM_TRY = 5, LONGEST_WAIT_SECONDS = 5, HIGHEST_COUNT = 18;
+  private SignInLimiter() {}
 
-  public record State(int failures, Instant lockedUntil, boolean adminLocked) {
-    public static final State FRESH = new State(0, null, false);
+  record State(int failures, boolean adminLocked) {
+    static final State FRESH = new State(0, false);
+    State afterFailure() { return new State(Math.min(failures, HIGHEST_COUNT - 1) + 1, adminLocked); }
   }
 
-  public SignInLimiter {
-    if (lockAfter < 1) throw new IllegalArgumentException("lockAfter must be at least 1");
-    if (lockFor == null || lockFor.isZero() || lockFor.isNegative()) throw new IllegalArgumentException("lockFor must be positive");
-    if (adminLockAfter <= lockAfter) throw new IllegalArgumentException("adminLockAfter must be above lockAfter");
+  /** 1 second at the fifth wrong try in a row, one more each time, at most 5. */
+  static int waitSeconds(int failures) {
+    return failures < SLOW_FROM_TRY ? 0 : Math.min(failures - SLOW_FROM_TRY + 1, LONGEST_WAIT_SECONDS);
   }
-
-  public Status status(State s, Instant now) {
-    if (s.adminLocked()) return Status.ADMIN_LOCKED;
-    if (s.lockedUntil() != null && now.isBefore(s.lockedUntil())) return Status.TEMPORARILY_LOCKED;
-    return Status.OPEN;
-  }
-
-  public State afterFailure(State s, Instant now) {
-    int failures = s.failures() + 1;
-    if (s.adminLocked() || failures >= adminLockAfter) return new State(failures, s.lockedUntil(), true);
-    Instant until = failures % lockAfter == 0 ? now.plus(lockFor) : s.lockedUntil();
-    return new State(failures, until, false);
-  }
-
-  public State afterSuccess() { return State.FRESH; }
-
-  public State afterAdminUnlock() { return State.FRESH; }
 }

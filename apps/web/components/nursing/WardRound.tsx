@@ -32,9 +32,10 @@ import {DOCTOR_REPORT_TEXT,readNurseScreenExtras,tellTheDoctor,type DoctorReport
 import {useNurseSheet} from "./NursePrintSheet";
 import {NurseTransfusion} from "./NurseTransfusion";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {MAX_ALLERGY_READS,SOURCES,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
+import {MAX_ALLERGY_READS,SOURCES,allergyStateOfRead,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
  ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,initialValues,listedChecks,newsFor,nextBed,observationEntries,ordersOf,overdue,
  readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
@@ -156,12 +157,7 @@ function chartRows(chart:StayChart,t:T,lang:Lang):ChartRow[]{
 }
 
 /** The allergy line, from the board's own allergy read. A read that failed or was not made is "unverified", never "none". */
-export function allergyStateOf(a:Read<Allergy>|undefined):AllergyState{
- if(!a||a.phase!=="ready"||!a.rows?.[0])return {status:"unknown"};
- const x=a.rows[0];
- if(x.state==="HAS_ALLERGIES")return {status:"present",summary:x.substances.slice(0,4).join(", ")||"—"};
- return x.state==="NO_KNOWN_ALLERGIES"?{status:"none"}:{status:"unknown"};
-}
+export function allergyStateOf(a:Read<Allergy>|undefined,lang:string):AllergyState{return allergyStateOfRead(a?.phase,a?.rows?.[0],lang);}
 
 /** The drawing's head card: icon tile, title and the line under it, actions on the right. */
 function Head({as:H,id,title,sub,children,focus}:{as:Heading;id:string;title:string;sub:string;children?:ReactNode;focus?:boolean}){
@@ -499,7 +495,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   </div>}
 
   <div className={styles.card}>
-   <div className={cx(styles.pill,allergy.status==="none"?styles.rou:allergy.status==="present"?styles.urg:styles.warn)}><TriangleAlert aria-hidden="true"/>{t.allergy}: {allergy.status==="present"?allergy.summary:allergy.status==="none"?t.allergyNone:t.allergyUnknown}</div>
+   <div className={cx(styles.pill,allergy.status==="none"?styles.rou:allergy.status==="present"?styles.urg:styles.warn)}><TriangleAlert aria-hidden="true"/>{t.allergy}: {allergy.status==="present"?allergy.summary:allergy.status==="none"?t.allergyNone:allergyGapWords(allergy.why,lang)}</div>
    {worry&&<><div className={cx(styles.pill,styles.urg,styles.worry)} role="alert" data-ward-round-worry><Siren aria-hidden="true"/>{t.worrying}: {worry.lines.join(", ")}</div>{" "}
     <button type="button" className={cx(styles.sm,styles.p)} onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="reported"||told==="kept"} aria-describedby="ward-round-tell"><Phone aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
     <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:""}</small></>}
@@ -609,7 +605,7 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  const handedWard=handed?.ward?wardRows.find(w=>w.ward===handed.ward)?.wardId??"":"";
  useEffect(()=>{if(handedWard)setWard(handedWard);},[handedWard]);
  const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt:string|null;lastNews2?:number|null}[])
-  .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
+  .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined,lang)})),[board,allergies,lang]);
  // The drawing has no ward selector: the ward stands under the title, the other wards are chosen under "More".
  const picker=wardRows.length>1?<PageMore always lang={lang} items={wardRows.map(w=>({key:w.wardId,icon:w.wardId===ward?Check:Bed,label:t.ward+": "+(w.name||w.ward)+(w.wardId===ward?" ✓":""),onClick:()=>{setHanded(null);setWard(w.wardId);}}))}/>:null;
  // Drawn "Use without connection": no offline queue serves the round (the medication round refuses offline too, and bedside

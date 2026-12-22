@@ -34,15 +34,15 @@ function useNamesReady(names:ReturnType<typeof useMedicineNames>){
 
 /** Every drawer of one prescription: the next step, More, the scan, a question, a hold. */
 function OrderPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"act"|"more"|"scan"|"ask"|"hold"}>;onChanged:()=>void}){
- const {say}=useSay();const {toast}=useIo();const q=useQueue();
+ const {say}=useSay();const {toast,fail}=useIo();const q=useQueue();
  const named=useNamesReady(q.med),opened=useRef(0),seen=useRef(false),changing=useRef(false);
  useEffect(()=>{
   if(q.raw===null||!named||opened.current===ask.n)return;
   opened.current=ask.n;
   if(ask.kind==="scan"){q.drawer.open({title:say("Scan barcode","Scanner le code-barres"),body:<ScanForm q={q}/>});return;}
-  if(q.raw==="failed"){toast(say("The queue could not be read. Try again.","La file n’a pas pu être lue. Réessayez."));return;}
+  if(q.raw==="failed"){fail(say("The queue could not be read. Try again.","La file n’a pas pu être lue. Réessayez."));return;}
   const r=q.rows?.find(x=>s(x.orderRef).toLowerCase()===s(ask.order).toLowerCase())??(ask.kind==="ask"||ask.kind==="hold"?ask.row:undefined);
-  if(!r){toast(say("This prescription is no longer in the queue.","Cette ordonnance n’est plus dans la file."));return;}
+  if(!r){fail(say("This prescription is no longer in the queue.","Cette ordonnance n’est plus dans la file."));return;}
   const who=nameOf(r,q.names),done=(m:string)=>{q.drawer.close();toast(m);q.refresh();};
   if(ask.kind==="more")q.drawer.open({title:who,body:<More r={r} q={q}/>});
   else if(ask.kind==="ask")q.drawer.open({title:say("Ask the doctor","Demander au médecin")+" · "+who,body:<AskForm r={r} done={done}/>});

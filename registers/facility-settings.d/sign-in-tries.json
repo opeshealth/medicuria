@@ -1,0 +1,26 @@
+[
+ {
+  "key": "m33.signin.triesPerMinutePerAddress",
+  "module": "M33",
+  "labelEn": "Sign-in tries a minute from one network address",
+  "labelFr": "Tentatives de connexion par minute depuis une même adresse réseau",
+  "type": "integer",
+  "default": 120,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE on the sign-in service; it applies when that service restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE sur le service de connexion ; s'applique au redémarrage de ce service. Pas encore d'écran de paramètres.",
+  "web": {
+   "read": ""
+  }
+ }
+]

@@ -26,9 +26,9 @@
 .place svg{flex:none;fill:none;color:var(--navy)}
 .placeSeal{flex:none;width:48px;height:48px}
 .place>span{display:flex;flex-direction:column;min-width:0;max-width:260px;line-height:1.35}
-/* The drawing sets both lines in a 16px block at line-height 1.35: 21.6px lines. A long name is cut with an ellipsis (the bar stays one 68px row), never wrapped to many lines. */
+/* The drawing sets both lines in a 16px block at line-height 1.35: 21.6px lines. A long hospital name takes a second line where one is too short (three lines of 21.6px stand in the 68px bar) and is never cut or covered. */
 .place>span>*{line-height:21.6px}
-.place strong{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;overflow-wrap:normal}
+.place strong{font-size:15.5px;font-weight:700;white-space:normal;overflow-wrap:break-word}
 .place span span{font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;overflow-wrap:normal}
 /* The key hint stands beside the search words only where both fit: otherwise it wraps onto a second line, which the box does not show, and the words
    are never cut to make room for it. */
@@ -64,6 +64,8 @@
 .signin{min-height:var(--control-height);display:inline-flex;align-items:center;gap:var(--space-2);margin-left:var(--space-4);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);font:inherit;background:var(--action);color:var(--on-action);border:1px solid var(--action);text-decoration:none}
 .signin svg,.menu svg{flex:none;fill:none;color:inherit}
 .signoutError{flex-basis:100%;margin:0;color:var(--danger);font-size:var(--type-body)}
+.sessionNotice{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0;color:var(--danger);font-size:var(--type-body)}
+.sessionNotice a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);color:var(--navy);text-decoration:underline}
 .iconButton{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--control-height);height:var(--control-height);padding:0;background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit;text-decoration:none;cursor:pointer}
 .iconButton:hover{background:var(--surface-hover)}
 .iconButton svg{flex:none;fill:none}
@@ -314,11 +316,12 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 .shell:not([data-drawn-bar]) .barSearchOpen{font-size:14.5px}
 /* Where the bar is short: the hospital name is always whole; the department under it takes no more width than that name, then the search narrows. */
 @media(min-width:1024px){
- .shell:not([data-drawn-bar]) .barSearch{min-width:230px}
+ /* The search box narrows first, down to its smallest width; the hospital name takes its second line only after that. */
+ .shell:not([data-drawn-bar]) .barSearch{min-width:230px;flex-shrink:1000}
  .shell:not([data-drawn-bar]) .top:has(.barSearch) .place{flex:0 1 auto}
 }
 @media(min-width:1024px) and (max-width:1599px){
- .shell:not([data-drawn-bar]) .top:has(.barSearch) .place>span{flex:none}
+ .shell:not([data-drawn-bar]) .top:has(.barSearch) .place>span{flex:0 1 auto}
  .shell:not([data-drawn-bar]) .top:has(.barSearch) .place>span>span{width:0;min-width:100%}
 }
 .barSearchOpen{flex:1;min-width:0;display:flex;align-items:center;gap:16px;align-self:stretch;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:16px;text-align:start;cursor:text}

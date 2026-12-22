@@ -13,13 +13,13 @@ const SIGN = "SYN_NOTE_SIGN", COSIGN = "SYN_NOTE_COSIGN";
 const ADMINISTER = "SYNTHETIC_DEMO_ADMINISTER";
 // persona, displayName, professionCode, privileges
 const people = [
-  ["clinician", "SYNTHETIC Doctor (consultations)", "PHYSICIAN", [SIGN, COSIGN]],
-  ["prescriber", "SYNTHETIC Doctor (second physician)", "PHYSICIAN", [SIGN, COSIGN]],
-  ["wardnurse", "SYNTHETIC Ward nurse", "NURSE", [ADMINISTER]],
-  ["marnurse", "SYNTHETIC Administering nurse", "NURSE", [ADMINISTER]],
-  ["marwitness", "SYNTHETIC Dose witness", "NURSE", [ADMINISTER]],
-  ["triagenurse", "SYNTHETIC Triage nurse", "NURSE", []],
-  ["wardmanager", "SYNTHETIC Ward manager", "NURSE", []],
+  ["clinician", "Doctor (consultations)", "PHYSICIAN", [SIGN, COSIGN]],
+  ["prescriber", "Doctor (second physician)", "PHYSICIAN", [SIGN, COSIGN]],
+  ["wardnurse", "Ward nurse", "NURSE", [ADMINISTER]],
+  ["marnurse", "Administering nurse", "NURSE", [ADMINISTER]],
+  ["marwitness", "Dose witness", "NURSE", [ADMINISTER]],
+  ["triagenurse", "Triage nurse", "NURSE", []],
+  ["wardmanager", "Ward manager", "NURSE", []],
 ];
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 let failed = 0;
@@ -39,7 +39,7 @@ for (const [persona, displayName, professionCode, privileges] of people) {
     let detail = must(await recorder.get(base + "practitioner/" + id), "read");
     let cred = detail.credentials.find(c => c.credentialCode === "SYN_MEDICAL_LICENCE" && ["VERIFIED", "UNVERIFIED"].includes(c.status));
     if (!cred) {
-      must(await recorder.post(base + "credential/" + id, {commandId: randomUUID(), credentialCode: "SYN_MEDICAL_LICENCE", issuingBody: "SYNTHETIC Licensing Body",
+      must(await recorder.post(base + "credential/" + id, {commandId: randomUUID(), credentialCode: "SYN_MEDICAL_LICENCE", issuingBody: "Set-up entry, not a real licence",
         number: "SYN-" + persona.toUpperCase(), evidenceRef: "synthetic:demo:licence:" + persona, validFrom: from, validUntil: until}), "credential");
       detail = must(await recorder.get(base + "practitioner/" + id), "read");
       cred = detail.credentials.find(c => c.credentialCode === "SYN_MEDICAL_LICENCE" && c.status === "UNVERIFIED");

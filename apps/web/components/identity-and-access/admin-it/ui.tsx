@@ -3,6 +3,7 @@
  * The drawing's own building blocks (15-administration-it.html: head, card, kv, pill, empty, timeline, bars, form dialog) as React, emitting
  * the drawing's class names inside <Dw15>. Nothing here decides or fetches anything.
  */
+import {SavedNotice,type Notice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useId,useRef,type KeyboardEvent,type ReactNode} from "react";
 import {CircleAlert,Lock,Loader,WifiOff,Ban,LogIn,TriangleAlert} from "lucide-react";
@@ -104,4 +105,4 @@ export function Field({f,lang,value,onChange,disabled,invalid,errorId}:{f:FieldD
 }
 export const showOption=(f:FieldDef,v:string,lang:Lang)=>f.type==="select"?L2(v,lang):v;
 
-export function Toast({message}:{message:string}){return <div id="toast" role="status" aria-live="polite" style={{display:message?"block":"none",zIndex:80}}>{message}</div>;}
+export function Toast({notice}:{notice:Notice}){return <SavedNotice notice={notice} id="toast"/>;}

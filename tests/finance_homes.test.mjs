@@ -41,8 +41,9 @@ const NOW=new Date("2026-12-04T10:30:00Z"),open={M19:"available",M20:"available"
 const cur={currencies:R([{code:"XAF",status:"ACTIVE",minorDigits:0}]),settings:R({settings:[{key:"currency_display_names",value:[{code:"XAF",en:"FCFA",fr:"FCFA"}]}]})};
 const unpaid=R({total:2,items:[{invoiceId:"i1",patientRef:"p1",patientName:"Patient A",invoiceNumber:"INV-1",currency:"XAF",patientDueMinor:13000},{invoiceId:"i2",patientRef:"p2",patientName:"Patient B",invoiceNumber:"INV-2",currency:"XAF",patientDueMinor:5000}]});
 const payments=R([{paymentId:"y1",invoiceId:"i1",receiptNumber:"RC-1",amountMinor:5000,currency:"XAF",status:"CONFIRMED",tenderCode:"CASH",createdAt:"2026-12-04T08:12:00Z"}]);
+const totals=R({today:"2026-12-04",days:7,timeZone:"Africa/Douala",currencies:[{currency:"XAF",todayMinor:1250000,todayReceipts:250,byDay:[{day:"2026-12-03",amountMinor:700000,receipts:140},{day:"2026-12-04",amountMinor:1250000,receipts:250}],byHour:[],byTender:[],byCategory:[]}]});
 const cashier=(src,lang="en",statuses=open)=>renderToStaticMarkup(React.createElement(CashierHomeView,{lang,statuses,who:{name:"Staff A",job:null,department:null},staffId:"me",now:NOW,src,refresh(){}}));
-const base={...cur,unpaid,payments,shifts:R([]),refunds:R([]),discounts:R([])};
+const base={...cur,unpaid,payments,totals,shifts:R([]),refunds:R([]),discounts:R([])};
 
 test("the job decides the drawn home; an unknown job keeps the billing board",()=>{
  assert.equal(financeJobFor("JOB-CASHIER"),"cashier");assert.equal(financeJobFor("R25"),"cashier");
@@ -64,9 +65,13 @@ test("cashier home: the drawn blocks in order, one primary action, and the only 
  assert.match(html,/list-rows/);
 });
 test("cashier home: a failed or refused read is said, never shown as zero",()=>{
- const html=cashier({...base,payments:{phase:"failed"},unpaid:{phase:"denied"}});
+ const html=cashier({...base,payments:{phase:"failed"},totals:{phase:"failed"},unpaid:{phase:"denied"}});
  assert.match(html,/Could not be read/);assert.match(html,/Try again/);assert.match(html,/Not available to your role/);
  assert.doesNotMatch(html,/>0\sFCFA/);
+});
+test("cashier home: today's money and receipts are the service's sums, not the rows of the payments list",()=>{
+ const html=cashier(base);assert.match(html,/1\s250\s000\sFCFA/);assert.match(html,/250 receipts/);
+ const nothing=cashier({...base,totals:R({currencies:[]})});assert.match(nothing,/0\sFCFA/);
 });
 test("cashier home in French",()=>{
  const html=cashier(base,"fr");
@@ -106,12 +111,13 @@ test("insurance officer home: claims blocks only; says insurance is off when M20
  assert.match(html,/Insurance is not switched on/);
 });
 test("finance manager home: needs attention, approvals waiting, money held from class 5 accounts only",()=>{
- const src={...cur,payments,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
+ const src={...cur,payments,totals,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
   reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),trial:R([{accountCode:"5711",name:"Cash",debitMinor:5000,creditMinor:0,currency:"XAF"},{accountCode:"4111",name:"Patients",debitMinor:9000,creditMinor:0,currency:"XAF"}]),
   disputes:R([{status:"OPEN"}]),tariffs:R({items:[{status:"DRAFT"}],total:1}),serviceTariffs:R({items:[],total:0}),claims:{phase:"off"},auths:{phase:"off"}};
  const html=renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang:"fr",statuses:{M19:"available"},now:NOW,src,refresh(){}}));
  assert.match(html,/À traiter : 1 facture contestée/);assert.match(html,/Remboursement/);assert.match(html,/1 en retard/);
  assert.match(html,/5711 Cash/);assert.doesNotMatch(html,/4111 Patients/);
+ assert.match(html,/1\s250\s000\sFCFA/,"the day is the service's own sum");assert.match(html,/700\s000\sFCFA/,"and so is each of the seven days");
  for(const k of ['data-finance-card="decision"','data-finance-card="closing"','data-finance-chart="received7"','data-finance-chart="held"','data-finance-card="receipts"'])assert.match(html,new RegExp(k));
 });
 test("the billing homes are wired only from the finance branch of the office home, and the drawn home is the whole home",()=>{

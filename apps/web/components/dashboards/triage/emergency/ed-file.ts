@@ -69,9 +69,11 @@ export function useEdAllergies(patientId:string|null):FileRead<AllergySummary>{
 
 /** The words for the allergy line of the file, the wristband and the record. */
 export function allergyText(a:FileRead<AllergySummary>,fr:boolean):string{
- if(a===undefined)return "…";
+ // Printed on the wristband: every gap is said in full, never as a dash or dots.
+ if(a===undefined)return fr?"Pas encore lues":"Not read yet";
  if(a==="denied"||a==="unavailable")return fr?"Non lisibles":"Could not be read";
  if(a.state==="NO_KNOWN_ALLERGIES")return fr?"Aucune allergie connue":"No known allergies";
- if(a.state==="NOT_ASSESSED"||a.state==="UNKNOWN")return fr?"Non évaluées":"Not assessed";
+ if(a.state==="UNKNOWN")return fr?"Évaluation incomplète":"Assessment not complete";
+ if(a.state==="NOT_ASSESSED")return fr?"Non évaluées":"Not assessed";
  return a.items.map(i=>i.substance+(i.criticality==="high"?(fr?" (grave)":" (severe)"):"")).join(", ")||(fr?"Allergies enregistrées":"Allergies recorded");
 }

@@ -41,7 +41,7 @@ export function StaffRegister(){
  const deptName=(code:string)=>org?.departments.find(d=>d.code===code)?.name??code;
  const printAll=async()=>{
   const r=await loadStaffPage({q,departmentId:dept,status,page:0,size:100});
-  if(!r.ok){p.say(t("The HR service did not answer.","Le service RH n’a pas répondu."));return;}
+  if(!r.ok){p.fail(t("The HR service did not answer.","Le service RH n’a pas répondu."));return;}
   p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+new Date().getFullYear(),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
    <table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th><th>{t("Status","Statut")}</th></tr></thead>
     <tbody>{r.data.items.map(x=><tr key={x.id}><td>{x.staffNumber}</td><td>{x.familyName} {x.givenName}</td><td>{x.positionTitle}</td><td>{deptName(x.departmentCode)}</td><td>{fmtDate(x.hireDate,lang)}</td><td>{statusLabel(x.status)}</td></tr>)}</tbody></table>});

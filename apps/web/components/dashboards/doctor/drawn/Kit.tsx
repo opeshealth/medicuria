@@ -8,6 +8,7 @@
  * Nothing here reads data or invents a figure. A drawn element with no service behind it is drawn and disabled, and its reason is read
  * by screen readers (Btn `why`, Unread).
  */
+import {SavedNotice,useSavedNotice} from "../../../ui/SavedNotice";
 import {useEffect,useId,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
 import Link from "next/link";
 import {X} from "lucide-react";
@@ -217,11 +218,10 @@ export function Detail({rows,lang}:{rows:readonly (readonly [string,ReactNode])[
   <tbody>{rows.map(([k,v])=><tr key={k}><td>{k}</td><td>{v}</td></tr>)}</tbody></table>;
 }
 
-/** toast(): one short line at the bottom for 2.4 s, also said to screen readers. */
-export function useToast():[ReactNode,(m:string)=>void]{
- const [m,setM]=useState("");
- useEffect(()=>{if(!m)return;const t=setTimeout(()=>setM(""),2400);return()=>clearTimeout(t);},[m]);
- return [<div key="toast" role="status" aria-live="polite">{m&&<div className={s.toast}>{m}</div>}</div>,setM];
+/** toast(): one short line at the bottom, also said to screen readers: [what to draw, a success, a failure (stays until closed)]. */
+export function useToast():[ReactNode,(m:string)=>void,(m:string)=>void]{
+ const notice=useSavedNotice();
+ return [<SavedNotice key="toast" notice={notice} className={s.toast}/>,notice.say,notice.fail];
 }
 
 /** A read that failed or was refused is said, never shown as an empty list. */

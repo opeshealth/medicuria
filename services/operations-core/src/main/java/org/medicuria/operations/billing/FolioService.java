@@ -240,7 +240,9 @@ public class FolioService {
   "d.amount_minor AS \"amountMinor\",d.applied_minor AS \"appliedMinor\",d.refunded_minor AS \"refundedMinor\","+
   // what can still be applied or refunded: an open refund request already promises its amount (V511)
   "d.amount_minor-d.applied_minor-d.refunded_minor-COALESCE((SELECT sum(r.amount_minor) FROM medicuria_operations.m19_deposit_refunds r WHERE r.cell_id=d.cell_id AND r.facility_id=d.facility_id "+
-  "AND r.deposit_id=d.deposit_id AND r.status IN('REQUESTED','APPROVED')),0) AS \"availableMinor\",d.currency,d.external_ref AS \"externalRef\",d.note,d.issued_at AS \"issuedAt\",(d.received_by=?) AS \"receivedByMe\" "+
+  "AND r.deposit_id=d.deposit_id AND r.status IN('REQUESTED','APPROVED')),0) AS \"availableMinor\",d.currency,d.external_ref AS \"externalRef\",d.note,d.issued_at AS \"issuedAt\",(d.received_by=?) AS \"receivedByMe\","+
+  // the same meaning as on a payment: false = a transfer a second person has not checked yet (V1320)
+  DepositService.VERIFIED+" AS \"verified\" "+
   "FROM medicuria_operations.m19_folio_deposits d ";
  /** POST folios/{id}/deposits: an advance deposit on an open folio. */
  public Map<String,Object> collectDeposit(Cmd c,UUID accountId,Map<String,Object> raw){
@@ -259,6 +261,7 @@ public class FolioService {
    boolean cash="CASH".equals(t.get("kind"));
    if(!cash&&ext==null)throw BillingException.bad("invalid_externalRef");
    if(cash&&ext!=null)throw BillingException.bad("invalid_externalRef");
+   core.transactionNumberFree(a,tender,ext);
    String tenderAccount=(String)t.get("ledger_account_code");
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),tenderAccount)))
     throw BillingException.notConfigured("ledger_account_not_active");

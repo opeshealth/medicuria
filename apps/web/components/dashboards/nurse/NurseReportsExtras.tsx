@@ -21,11 +21,14 @@ import {NurseSheetButton} from "../../nursing/NursePrintSheet";
 import {downloadCsv,type Sheet} from "../office/ReceptionOutputs";
 import {workflowText} from "../office/ReceptionWorkflows";
 import {facilityToday} from "../../../lib/facility-profile";
+import {whyUnread,type Unread} from "../../../lib/dashboards/nurse.mjs";
 import {inDayCount,priorityCounts} from "../../../lib/dashboards/nurse-day.mjs";
 import {MORE_TEXT} from "./NurseMorePages";
 
 type Lang="en"|"fr";
 type Json=Record<string,unknown>;
+/** The words for a part that was not read, by its reason (signed out, not part of the role, switched off, not answered). */
+type Why=(why:Unread)=>string;
 const str=(v:unknown)=>typeof v==="string"?v:"";
 const list=(v:unknown):Json[]=>Array.isArray(v)?v.filter((x):x is Json=>!!x&&typeof x==="object"):[];
 type Label={code:string;labelEn:string;labelFr:string};
@@ -52,27 +55,27 @@ export function PriorityGivenChart({lang}:{lang:Lang}){
 }
 
 /** "Orders" and "Samples" charts of the Orders and samples tab, from the two lists the nurse already reads. */
-export function OrdersSamplesCharts({lang,titleOrders,titleSamples,empty,failed}:{lang:Lang;titleOrders:string;titleSamples:string;empty:string;failed:string}){
+export function OrdersSamplesCharts({lang,titleOrders,titleSamples,empty,failed,again=0}:{lang:Lang;titleOrders:string;titleSamples:string;empty:string;failed:Why;again?:number}){
  const d=DAY_TEXT[lang];
- const [orders,setOrders]=useState<ChartRow[]|null|"failed">(null);
- const [samples,setSamples]=useState<ChartRow[]|null|"failed">(null);
+ const [orders,setOrders]=useState<ChartRow[]|null|Unread>(null);
+ const [samples,setSamples]=useState<ChartRow[]|null|Unread>(null);
  useEffect(()=>{let live=true;
   void medicationCall<{items:Json[]}>("GET","worklist").then(r=>{
    if(!live)return;
-   if(!r.ok||!Array.isArray(r.data.items)){setOrders("failed");return;}
+   if(!r.ok||!Array.isArray(r.data.items)){setOrders(whyUnread(r));return;}
    const counts=new Map<string,number>();
    for(const x of r.data.items){const k=stateLabel(str(x.status),lang);counts.set(k,(counts.get(k)??0)+1);}
    setOrders([...counts.entries()].sort((a,b)=>b[1]-a[1]) as ChartRow[]);});
   void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{
    if(!live)return;
-   if(!r.ok){setSamples("failed");return;}
+   if(!r.ok){setSamples(whyUnread(r));return;}
    const counts=new Map<string,number>();
    for(const x of list(r.data.orders)){const k=stateLabel(str(x.status),lang);counts.set(k,(counts.get(k)??0)+1);}
    setSamples([...counts.entries()].sort((a,b)=>b[1]-a[1]) as ChartRow[]);});
-  return()=>{live=false;};},[lang]);
+  return()=>{live=false;};},[lang,again]);
  return <>
-  <ChartCard title={titleOrders}>{orders===null||orders==="failed"?<p role="status">{orders?failed:d.reading}</p>:<Ring rows={orders} label={titleOrders} empty={empty}/>}</ChartCard>
-  <ChartCard title={titleSamples}>{samples===null||samples==="failed"?<p role="status">{samples?failed:d.reading}</p>:<Bars rows={samples} empty={empty}/>}</ChartCard>
+  <ChartCard title={titleOrders}>{orders===null||typeof orders==="string"?<p role="status">{orders?failed(orders):d.reading}</p>:<Ring rows={orders} label={titleOrders} empty={empty}/>}</ChartCard>
+  <ChartCard title={titleSamples}>{samples===null||typeof samples==="string"?<p role="status">{samples?failed(samples):d.reading}</p>:<Bars rows={samples} empty={empty}/>}</ChartCard>
  </>;
 }
 
@@ -101,17 +104,17 @@ export function ShiftReportActions({lang,rows}:{lang:Lang;rows:ShiftRow[]}){
 }
 
 /** 3-nurse.html Reports > Ward "Care plans": the facility's care plans counted by status (GET care-plan-counts, counts only). A failed read says so. */
-export function CarePlansChart({lang,label,empty,failed}:{lang:Lang;label:string;empty:string;failed:string}){
- const [rows,setRows]=useState<ChartRow[]|null|"failed">(null);
+export function CarePlansChart({lang,label,empty,failed,again=0}:{lang:Lang;label:string;empty:string;failed:Why;again?:number}){
+ const [rows,setRows]=useState<ChartRow[]|null|Unread>(null);
  useEffect(()=>{let live=true;
   void nursingCall("GET","care-plan-counts").then(r=>{
    if(!live)return;
    const v=r.ok?(r.data as {counts?:unknown}).counts:null;
-   if(!Array.isArray(v)){setRows("failed");return;}
+   if(!Array.isArray(v)){setRows(whyUnread(r));return;}
    setRows(v.filter((x):x is Json=>!!x&&typeof x==="object").map(x=>[stateLabel(str(x.status),lang),Number(x.count)||0] as ChartRow).filter(x=>(x[1] as number)>0));});
-  return()=>{live=false;};},[lang]);
+  return()=>{live=false;};},[lang,again]);
  if(rows===null)return <p role="status">{DAY_TEXT[lang].reading}</p>;
- if(rows==="failed")return <p role="status">{failed}</p>;
+ if(typeof rows==="string")return <p role="status">{failed(rows)}</p>;
  return <Ring rows={rows} label={label} empty={empty}/>;
 }
 
@@ -141,8 +144,8 @@ export function NurseDayPicker({lang,day,today,onDay,label}:{lang:Lang;day:strin
  </label>;
 }
 
-export type DayFigure={value?:number;failed?:boolean;loading?:boolean};
-export type DayFigures={arrivals:DayFigure;triaged:DayFigure;given:DayFigure&{of?:number};samples:DayFigure;byRoute:ChartRow[]|null|"failed"};
+export type DayFigure={value?:number;failed?:boolean;why?:Unread;loading?:boolean};
+export type DayFigures={arrivals:DayFigure;triaged:DayFigure;given:DayFigure&{of?:number};samples:DayFigure;byRoute:ChartRow[]|null|Unread};
 
 /**
  * The four day figures of Reports and the "Doses by route" chart for one hospital day. Doses come from the M09 day summary
@@ -153,22 +156,22 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
  const signed=useSignedCases(enabled,true),reload=signed.reload;
  // "Try again" on the page (again counts the presses) reads every figure anew, the signed cases included.
  useEffect(()=>{if(enabled&&again)void reload();},[enabled,again,reload]);
- const [doses,setDoses]=useState<{given:number;byRoute:Record<string,number>}|null|"failed">(null);
- const [samples,setSamples]=useState<number|null|"failed">(null);
+ const [doses,setDoses]=useState<{given:number;byRoute:Record<string,number>}|null|Unread>(null);
+ const [samples,setSamples]=useState<number|null|Unread>(null);
  const b=dayBounds(day,instant);
  const from=b?.from??"",to=b?.to??"";
  useEffect(()=>{if(!enabled)return;let live=true;setDoses(null);
-  if(!from){setDoses("failed");return;}
+  if(!from){setDoses("unavailable");return;}
   void doseCall<{given?:unknown;byRoute?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)).then(r=>{
    if(!live)return;
-   if(!r.ok||typeof r.data.given!=="number"||!r.data.byRoute||typeof r.data.byRoute!=="object"){setDoses("failed");return;}
+   if(!r.ok||typeof r.data.given!=="number"||!r.data.byRoute||typeof r.data.byRoute!=="object"){setDoses(whyUnread(r));return;}
    const routes:Record<string,number>={};for(const [k,v] of Object.entries(r.data.byRoute as Record<string,unknown>))if(typeof v==="number")routes[k]=v;
    setDoses({given:r.data.given,byRoute:routes});});
   return()=>{live=false;};},[from,to,enabled,again]);
  useEffect(()=>{if(!enabled)return;let live=true;setSamples(null);
   if(day!==today)return;
   void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{if(!live)return;
-   setSamples(r.ok?list(r.data.orders).filter(o=>str(o.status)==="COLLECTED").length:"failed");});
+   setSamples(r.ok?list(r.data.orders).filter(o=>str(o.status)==="COLLECTED").length:whyUnread(r));});
   return()=>{live=false;};},[day,today,enabled,again]);
  const sRows=signed.read?.state==="ready"?signed.read.rows:null;
  // No day limits (the hospital time zone is not known): the count is not known either. It used to read 0.
@@ -178,17 +181,17 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
  return {
   arrivals:arrivals!==null?{value:arrivals}:{failed:signedFailed||queue==="failed",loading:!signedFailed&&queue!=="failed"},
   triaged:triaged!==null?{value:triaged}:{failed:signedFailed,loading:!signedFailed},
-  given:doses===null?{loading:true}:doses==="failed"?{failed:true}:{value:doses.given,of:day===today&&dueNow!==null?doses.given+dueNow:undefined},
-  samples:day!==today?{}:samples===null?{loading:true}:samples==="failed"?{failed:true}:{value:samples},
-  byRoute:doses===null?null:doses==="failed"?"failed":Object.entries(doses.byRoute).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==="UNSPECIFIED"?d.unspecified:stateLabel(k,lang),v] as ChartRow),
+  given:doses===null?{loading:true}:typeof doses==="string"?{failed:true,why:doses}:{value:doses.given,of:day===today&&dueNow!==null?doses.given+dueNow:undefined},
+  samples:day!==today?{}:samples===null?{loading:true}:typeof samples==="string"?{failed:true,why:samples}:{value:samples},
+  byRoute:doses===null?null:typeof doses==="string"?doses:Object.entries(doses.byRoute).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==="UNSPECIFIED"?d.unspecified:stateLabel(k,lang),v] as ChartRow),
  };
 }
 
 /** "Doses by route" (Reports > Medicines), from the day figures. */
-export function DosesByRouteChart({lang,rows,failed}:{lang:Lang;rows:ChartRow[]|null|"failed";failed:string}){
+export function DosesByRouteChart({lang,rows,failed}:{lang:Lang;rows:ChartRow[]|null|Unread;failed:Why}){
  const d=DAY_TEXT[lang];
  if(rows===null)return <p role="status">{d.reading}</p>;
- if(rows==="failed")return <p role="status">{failed}</p>;
+ if(typeof rows==="string")return <p role="status">{failed(rows)}</p>;
  return <Bars rows={rows} empty={d.noDoses}/>;
 }
 
@@ -201,13 +204,13 @@ type FluidDay={inMl:number;outMl:number;rows:ChartRow[]};
  * (beds proxy fluid-totals/<fromMs>/<toMs>). Entries marked entered in error are left out by the server. Shown in four 6-hour blocks
  * counted from the start of the hospital day, so no time zone arithmetic happens here.
  */
-export function useFluidDay(day:string,instant:(day:string,hhmm:string)=>string|null,enabled:boolean,again=0):FluidDay|null|"failed"{
+export function useFluidDay(day:string,instant:(day:string,hhmm:string)=>string|null,enabled:boolean,again=0):FluidDay|null|Unread{
  const b=dayBounds(day,instant);const from=b?.from??"",to=b?.to??"";
- const [v,setV]=useState<FluidDay|null|"failed">(null);
+ const [v,setV]=useState<FluidDay|null|Unread>(null);
  useEffect(()=>{if(!enabled)return;let live=true;setV(null);
-  const f=Date.parse(from),t=Date.parse(to);if(!from||!Number.isFinite(f)||!Number.isFinite(t)){setV("failed");return;}
+  const f=Date.parse(from),t=Date.parse(to);if(!from||!Number.isFinite(f)||!Number.isFinite(t)){setV("unavailable");return;}
   void bff<{inMl?:unknown;outMl?:unknown;hours?:unknown}>("beds","GET","fluid-totals/"+f+"/"+t).then(r=>{if(!live)return;
-   if(!r.ok||typeof r.data.inMl!=="number"||typeof r.data.outMl!=="number"||!Array.isArray(r.data.hours)){setV("failed");return;}
+   if(!r.ok||typeof r.data.inMl!=="number"||typeof r.data.outMl!=="number"||!Array.isArray(r.data.hours)){setV(whyUnread(r));return;}
    const blocks=[0,0,0,0];
    for(const h of r.data.hours as {hourStart?:unknown;inMl?:unknown}[]){const at=Date.parse(String(h.hourStart));if(!Number.isFinite(at)||typeof h.inMl!=="number")continue;
     const i=Math.floor((at-f)/(6*3600_000));if(i>=0&&i<4)blocks[i]+=h.inMl;}
@@ -216,9 +219,9 @@ export function useFluidDay(day:string,instant:(day:string,hhmm:string)=>string|
   return()=>{live=false;};},[from,to,enabled,again]);
  return v;
 }
-export function FluidsInChart({lang,v,failed}:{lang:Lang;v:FluidDay|null|"failed";failed:string}){
+export function FluidsInChart({lang,v,failed}:{lang:Lang;v:FluidDay|null|Unread;failed:Why}){
  const d=FLUID_TEXT[lang];
  if(v===null)return <p role="status">{DAY_TEXT[lang].reading}</p>;
- if(v==="failed")return <p role="status">{failed}</p>;
+ if(typeof v==="string")return <p role="status">{failed(v)}</p>;
  return <><Bars rows={v.inMl>0?v.rows:[]} empty={d.none}/><p>{d.total}: {v.inMl} mL · {d.out}: {v.outMl} mL · {d.balance}: {v.inMl-v.outMl} mL</p></>;
 }

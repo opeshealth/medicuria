@@ -17,12 +17,13 @@ import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Btn,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
+import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {CAT_ICON,CATS,isToday,listOf,numv,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {WAITING_FOR_OPERATOR,refusal} from "./CashierDesk";
-import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
+import {askDepositRefundAct,depositRefusal,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
 import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
@@ -81,14 +82,17 @@ export function ReceiptsRefunds(){
    chipOf={p=>[...(p.isDeposit===true?["Deposit"]:catsOf(p).map(c=>c[0])),...(["Refund approved","Waiting"].includes(stateOf(p))?[stateOf(p)]:[])]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
    panel={p=>p.isDeposit===true?<DepositPanel key={str(p.paymentId)} d={p} name={nameOf(p)} refund={openDepositRefund(p,drf)} state={stateOf(p)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:stateOf(p)==="Waiting"?<WaitingPanel key={"W"+str(p.paymentId)} p={p} name={nameOf(p)} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:<ReceiptPanel key={str(p.paymentId)} p={p} name={nameOf(p)} refund={rf.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED")} state={receiptState(p,rf)} open={open} setOpen={setOpen}
     done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
-  <ReceiptCharts rows={rows.filter(p=>stateOf(p)!=="Waiting")}/>
+  <ReceiptCharts rows={rows.filter(p=>stateOf(p)!=="Waiting")} tick={tick}/>
   {toast.node}
  </Page>;
 }
 /** INSIGHT["Receipts & refunds"]: today's receipts by way of paying, and by category when the payment read gives what was paid for. */
-function ReceiptCharts({rows}:{rows:R[]}){
+function ReceiptCharts({rows,tick}:{rows:R[];tick:number}){
  const w=useW();const f=useFmt();const tenders=useTenders();
- const today=rows.filter(p=>isToday(p.createdAt));const cur=str(today[0]?.currency);
+ // The payments of today come added up from the service; the list above stops at 200. Deposits are receipts too and are added from their own list.
+ const totals=mainTotals(totalsOf(useGet<unknown>("payments/totals",{days:1},[tick]).data));
+ const deposits=rows.filter(p=>p.isDeposit===true&&isToday(p.createdAt));const cur=totals?.currency||str(deposits[0]?.currency);
+ const today:R[]=[...(totals?.byTender??[]).map(x=>({currency:cur,tenderCode:x.tenderCode,amountMinor:x.amountMinor})),...deposits];
  const ways=Object.entries(today.filter(p=>str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{const k=tenders.name(p.tenderCode);m[k]=(m[k]??0)+numv(p.amountMinor);return m;},{}));
  const cats=Object.entries(rows.filter(p=>!cur||str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{for(const [c,v] of catsOf(p))m[w(c)]=(m[w(c)]??0)+v;return m;},{})).sort((a,b)=>b[1]-a[1]);
  const catCur=cur||str(rows[0]?.currency);
@@ -127,6 +131,8 @@ function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;r
   {refund&&<Line a={w(state)} b={f.money(refund.amountMinor,cur)}/>}
   <Line a={w("Left of the deposit")} b={f.money(left,cur)} t/>
   <Actions items={[state==="Refund approved"&&!!refund&&payDepositRefundAct({...common,refund}),left>0&&depositToBillAct({...common,deposits:[d],bills:dueBills(folio)}),!refund&&left>0&&askDepositRefundAct({...common,deposit:d})]} open={open} setOpen={setOpen} onDone={done}/>
+  {d.verified===false&&<Note tone="warn">{w("Not yet checked")}</Note>}
+  {d.verified===false&&d.receivedByMe!==true&&flow.can("m19:payment_verify")&&<Btn label={w("Supervisor: payment checked")} icon={<Checks aria-hidden="true"/>} onClick={()=>void call("POST","deposits/"+id+"/verification",{body:{evidenceRef:str(d.externalRef)}}).then(x=>x.ok?done(w("Saved")):setErr(depositRefusal(w,x.code)))}/>}
   <Row><Btn label={w("Print deposit receipt")} icon={<Printer aria-hidden="true"/>} onClick={()=>{setErr("");void pr.print("print/deposits/"+id,w("Deposit receipt")).then(e=>{if(e)setErr(refusal(w,e));});}}/></Row>
   {err&&<div role="alert" className="cx-note urg">{err}</div>}
   {pr.node}

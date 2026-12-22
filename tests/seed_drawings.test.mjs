@@ -24,7 +24,7 @@ test("every person and record is marked as sample, and the marker is the synthet
   assert.equal(d.marker.text, "SYNTHETIC-DEMO");
   assert.ok(d.marker.nameSuffix.includes("SYNTHETIC-DEMO"));
   for (const r of records(d)) assert.equal(r.sample, true, `${r.id} is not marked sample`);
-  for (const l of d.billing.ledgerAccounts) assert.ok(l.code.startsWith("SYN-") && l.name.includes("SYNTHETIC-DEMO"), l.code);
+  for (const l of d.billing.ledgerAccounts) assert.ok(l.code.startsWith("SYN-DRAW-") && !/SYNTHETIC|DEMO/.test(l.name), l.code);
   for (const p of d.billing.prices) assert.ok(p.code.startsWith("SYN-DRAW-"), p.code);
 });
 
@@ -135,7 +135,7 @@ test("a real run against a fake server calls only the web origin, sends idempote
 });
 
 test("a drawn ward maps to the hospital's ward of the same kind and letter when its code does not exist", () => {
-  const wards = [{ward: "SYN-W1", name: "SYNTHETIC ward", free: 1}, {ward: "W-01", name: "Medical Ward 01", free: 4}, {ward: "W-02", name: "Medical Ward 02", free: 4}, {ward: "W-05", name: "Surgical Ward 01", free: 4}];
+  const wards = [{ward: "SYN-W1", name: "General ward", free: 1}, {ward: "W-01", name: "Medical Ward 01", free: 4}, {ward: "W-02", name: "Medical Ward 02", free: 4}, {ward: "W-05", name: "Surgical Ward 01", free: 4}];
   assert.equal(pickWard(wards, {wardCode: "MED-A", wardName: "Medical A"}).ward, "W-01");
   assert.equal(pickWard(wards, {wardCode: "MED-B", wardName: "Medical B"}).ward, "W-02");
   assert.equal(pickWard(wards, {wardCode: "SURG-A", wardName: "Surgical A"}).ward, "W-05");

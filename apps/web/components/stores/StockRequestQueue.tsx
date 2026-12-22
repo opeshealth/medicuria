@@ -41,12 +41,12 @@ const WORDS={
   mine:["My requests",""],deliveries:["Deliveries to confirm","count what arrived, then confirm"],
   cols:["Request","Department","Needed by","Lines","Status",""],pickCols:["Request","Department","Needed by","Waiting","Status",""],
   category:"Category",department:"Department",from:"From",to:"To",all:"All",pickChips:{ALL:"All",TO_PICK:"To pick",TO_ISSUE:"To issue",URGENT:"Urgent"},
-  urgentIssue:"Urgent or after-hours issue",noRequests:"No requests",partReceived:"Part received",createBack:"Create back-order",newRequest:"New request",pick:"Pick",issue:"Issue",approve:"Approve",confirm:"Confirm receipt",notBuilt:"Not built yet: no service records this step."},
+  urgentIssue:"Urgent or after-hours issue",noRequests:"No requests",partReceived:"Part received",createBack:"Create back-order",newRequest:"New request",pick:"Pick",issue:"Issue",approve:"Approve",confirm:"Confirm receipt",notBuilt:"Not available yet: no service records this step."},
  fr:{request:["File des demandes","Les demandes approuvées sont prélevées au premier périmé, puis sorties"],picking:["File de prélèvement","Demandes approuvées à préparer, puis demandes préparées à servir"],
   mine:["Mes demandes",""],deliveries:["Livraisons à confirmer","comptez ce qui est arrivé, puis confirmez"],
   cols:["Demande","Département","Requis pour le","Lignes","État",""],pickCols:["Demande","Département","Requis pour le","Attente","État",""],
   category:"Catégorie",department:"Département",from:"De",to:"Au",all:"Tout",pickChips:{ALL:"Tout",TO_PICK:"À prélever",TO_ISSUE:"À sortir",URGENT:"Urgent"},
-  urgentIssue:"Sortie urgente ou hors heures",noRequests:"Aucune demande",partReceived:"Reçue en partie",createBack:"Créer le reliquat",newRequest:"Nouvelle demande",pick:"Prélever",issue:"Sortie",approve:"Approuver",confirm:"Confirmer la réception",notBuilt:"Pas encore construit : aucun service n’enregistre cette étape."},
+  urgentIssue:"Sortie urgente ou hors heures",noRequests:"Aucune demande",partReceived:"Reçue en partie",createBack:"Créer le reliquat",newRequest:"Nouvelle demande",pick:"Prélever",issue:"Sortie",approve:"Approuver",confirm:"Confirmer la réception",notBuilt:"Pas encore disponible : aucun service n’enregistre cette étape."},
 };
 
 export function StockRequestQueue({view}:{view:QueueView}){

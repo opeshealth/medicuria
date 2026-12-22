@@ -2,6 +2,7 @@ import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/content/proxy-policy";
+import {CONTENT_FIELDS,plainFields} from "../../../../../lib/plain-label.mjs";
 
 /**
  * Same-origin proxy for the M30 browser screens. It adds the bearer token from the HttpOnly session
@@ -53,7 +54,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   if(raw.length>2097152)return send("content_unavailable",503);
   let data;
   try{data=JSON.parse(raw);}catch{return send("content_unavailable",503);}
-  return NextResponse.json(data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  return NextResponse.json(method==="GET"?plainFields(data,CONTENT_FIELDS):data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return send("content_unavailable",503);}
 }
 export async function GET(request:NextRequest,context:RouteContext){return proxy(request,context,"GET");}

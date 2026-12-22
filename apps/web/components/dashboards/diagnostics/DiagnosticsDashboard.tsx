@@ -29,6 +29,7 @@ import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {pages as panelClass} from "../../lab/lab-classes";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {facilityToday,facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 // The home names medicines from the same whole list as the pharmacy pages: its own read stopped at the first 100 approved entries.
@@ -553,7 +554,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
       <p className={ph.phCover} title={cover?undefined:notYet}><i className={"dot"} data-on={covered?"":undefined} aria-hidden="true"/>{w("Coverage","Couverture")} {cover?covered?w("Active","active"):w("None","aucune"):"—"}</p></div>
      <div className={ph.phTabs} role="group" aria-label={w("Details","Détails")}>
       {([["rx",w("Prescription","Ordonnance")],["history",w("Patient History","Historique")],["allergies",w("Allergies","Allergies")],["notes",w("Notes","Notes")]] as const).map(([id,label])=>
-       <button key={id} type="button" className={ph.tbtn} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}{id==="allergies"&&<b title={allergyCount===null?w("Allergies not recorded","Allergies non renseignées"):undefined}>{allergyCount??"—"}</b>}</button>)}
+       <button key={id} type="button" className={ph.tbtn} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}{id==="allergies"&&<b title={allergy.status==="unknown"?allergyGapWords(allergy.why,lang):undefined}>{allergyCount??"—"}</b>}</button>)}
      </div>
      <div className={ph.phTabBody}>
       {tab==="rx"?<><table className={ph.phMeds} aria-label={w("Medicines on the prescription","Médicaments de l’ordonnance")}>
@@ -563,7 +564,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
        {/* Dose and instructions come from the prescription itself; a dash when this role may not read it. */}</>
       :tab==="allergies"?(allergy.status==="present"?<div className={"w"+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span><b>{allergy.summary}</b></span></div>
        :allergy.status==="none"?<div className={"w"+" "+ph.wk}><CheckCircle2 aria-hidden="true"/><span>{w("No allergy recorded.","Aucune allergie enregistrée.")}</span></div>
-       :<div className={"w"+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span>{w("Allergies not recorded for this patient.","Allergies non renseignées pour ce patient.")}</span></div>)
+       :<div className={"w"+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span>{allergyGapWords(allergy.status==="unknown"?allergy.why:undefined,lang)}</span></div>)
       :tab==="history"?(!known(dPhase)?<p className={ph.phNote}>{dShort(dPhase)}</p>:history.length===0?<p className={ph.phNote}>{w("No dispensing recorded for this patient.","Aucune dispensation enregistrée pour ce patient.")}</p>
        :<ul className={ph.phHistory}>{history.map(d=><li key={show(d.dispenseId)} className={"m"}><b>{when(lang,d.reservedAt,true)}</b><br/>{medicine(d.productCode)} × {show(d.quantity)} {show(d.unit)} · {dispenseWord(d.status)}</li>)}</ul>)
       :<>{notesFailed?<p className={ph.phNote}>{w("Notes could not be read.","Les notes n’ont pas pu être lues.")}</p>
@@ -805,7 +806,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   <section className={lab.lhQuick}><header><h2 className={("h "+lab.lhH)}>{w("Quick Actions","Actions rapides")}</h2></header><div>
    {quick.map(([I,label,screen])=>screen?.startsWith("panel:")?<button key={label} type="button" className={lab.lhTile} aria-haspopup="dialog" onClick={()=>setPanel(screen.slice(6) as "scan")}><I aria-hidden="true"/>{label}</button>
     :screen&&target(screen)?<Link key={label} href={target(screen)!} className={lab.lhTile} onClick={e=>workspaceNavigationIntent(e,target(screen)!)}><I aria-hidden="true"/>{label}</Link>
-    :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not built yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
+    :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not available yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
   </div></section>
 
   <section id="diag-lab-bench" className={lab.lhQueue}><header><h2 className={("h "+lab.lhH)}>{w("Today’s sample queue","File des échantillons du jour")} <span>({queueCapped?fill(t.atLeast,{n:queue.length}):queue.length})</span></h2>{viewAll(g.orders)}</header>

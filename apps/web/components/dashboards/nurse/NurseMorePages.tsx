@@ -38,7 +38,7 @@ export const MORE_TEXT={
   samplesSent:"Samples sent",tabTriage:"Triage",tabMeds:"Medicines",tabWard:"Ward",tabOrders:"Orders and samples",arrivalsByState:"Arrivals by state",arrivalsLabel:"arrivals",priorityGiven:"Priority given",
   waitMinutes:"Waiting time",arrivalsByHour:"Arrivals by hour",dosesToday:"Doses today",dosesLabel:"doses",warningScore:"Warning score",checksTitle:"Checks still to do",
   docsTitle:"Documents to preview and print",docsLead:"Template: the platform has a blank template of this kind. To be built: it does not have it.",document:"Document",paper:"Paper",inPlatform:"In platform",
-  template:"Template",preview:"Preview",previous:"Previous",next:"Next",page:"Page {p} / {n}",action:"Action",notConnected:"No list connected yet",notBuilt:"Not built yet",
+  template:"Template",preview:"Preview",previous:"Previous",next:"Next",page:"Page {p} / {n}",action:"Action",notConnected:"No list connected yet",notBuilt:"Not available yet",
   figureNotYet:"This figure has no list behind it yet.",dosesByPatient:"Doses by patient",carePlans:"Care plans",tasksChart:"Tasks",handoverNotes:"Handover notes",notesLabel:"notes",label:"Label",receipt:"80mm"},
  fr:{back:"Retour",
   workday:"Ma journée",workdaySub:"Votre journée en un coup d'œil",onDuty:"En service",stillOpen:"Encore à faire",today:"Aujourd'hui",askLeave:"Demander un congé ou un échange",workOpen:"Travail restant",
@@ -55,7 +55,7 @@ export const MORE_TEXT={
   samplesSent:"Prélèvements envoyés",tabTriage:"Triage",tabMeds:"Médicaments",tabWard:"Service",tabOrders:"Prescriptions et prélèvements",arrivalsByState:"Arrivées par état",arrivalsLabel:"arrivées",priorityGiven:"Priorité donnée",
   waitMinutes:"Attente",arrivalsByHour:"Arrivées par heure",dosesToday:"Doses du jour",dosesLabel:"doses",warningScore:"Score d'alerte",checksTitle:"Contrôles restants",
   docsTitle:"Documents à voir et imprimer",docsLead:"Modèle : la plateforme a un modèle vierge de ce type. À développer : elle ne l'a pas.",document:"Document",paper:"Papier",inPlatform:"Dans la plateforme",
-  template:"Modèle",preview:"Aperçu",previous:"Précédent",next:"Suivant",page:"Page {p} / {n}",action:"Action",notConnected:"Aucune liste connectée",notBuilt:"Pas encore construit",
+  template:"Modèle",preview:"Aperçu",previous:"Précédent",next:"Suivant",page:"Page {p} / {n}",action:"Action",notConnected:"Aucune liste connectée",notBuilt:"Pas encore disponible",
   figureNotYet:"Ce chiffre n’a pas encore de liste derrière lui.",dosesByPatient:"Doses par patient",carePlans:"Plans de soins",tasksChart:"Tâches",handoverNotes:"Notes de transmission",notesLabel:"notes",label:"Étiquette",receipt:"80mm"},
 } as const;
 export type MoreWords={[K in keyof typeof MORE_TEXT.en]:string};

@@ -57,7 +57,7 @@ const fr: Strings = {
   list: 'Liste', value: 'Valeur', termFail: 'Les listes de terminologie n’ont pas pu être lues.', termEmpty: 'Aucune liste de valeurs publiée.',
   sendRx: 'Prescrire et envoyer à la pharmacie', rxSent: 'Prescription envoyée à la pharmacie.',
   rxNote: 'À l’envoi, le service des médicaments vérifie allergies, règles de dose et interactions. Si l’hôpital n’a pas de liste d’interactions, l’envoi confirme que vous les avez vérifiées vous-même.',
-  noEncounter: 'Cette visite n’a pas encore de rencontre. Démarrez d’abord la consultation.',
+  noEncounter: 'Cette visite n’a pas encore de consultation. Démarrez d’abord la consultation.',
   myResults: 'Mes résultats', critical: 'Résultats critiques', criticalNone: 'Aucun résultat critique ouvert.', ack: 'Accuser réception',
   readBack: 'J’ai relu la valeur à l’émetteur et je la confirme', note: 'Note (facultatif)', acked: 'Réception enregistrée.',
   expected: 'Résultats attendus', expectedNone: 'Aucun résultat ne vous est attribué.', due: 'Échéance', overdue: 'En retard',

@@ -145,6 +145,8 @@ public final class BillingApi {
  @PostMapping("/payments") public Map<String,Object> pay(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.pay(cmd(jwt,k),body);}
  @PostMapping("/payments/batch") public Map<String,Object> payBatch(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.payBatch(cmd(jwt,k),body);}
  @GetMapping("/payments") public List<Map<String,Object>> payments(@RequestParam(required=false) String invoiceId,@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.payments(actor(jwt),invoiceId==null?null:id(invoiceId),status);}
+ /** Money received on each of the last {@code days} days and today's by hour, way to pay and category: the server's own sums, never cut at a page. */
+ @GetMapping("/payments/totals") public Map<String,Object> paymentTotals(@RequestParam(defaultValue="1") int days,@AuthenticationPrincipal Jwt jwt){return cashier.totals(actor(jwt),days);}
  @GetMapping("/payments/{id}") public Map<String,Object> payment(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return cashier.payment(actor(jwt),id(id));}
  @PostMapping("/payments/{id}/lookup") public Map<String,Object> lookup(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.lookup(cmd(jwt,k),id(id));}
  @GetMapping("/payments/{id}/receipt") public Map<String,Object> receipt(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return cashier.receipt(actor(jwt),id(id));}

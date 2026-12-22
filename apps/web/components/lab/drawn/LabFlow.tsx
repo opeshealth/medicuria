@@ -23,6 +23,7 @@ import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {DETAIL_TEXT} from "../../record-detail/record-detail-text";
 import {EncounterPicker,usePatientIdentities,type PatientIdentity} from "../../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {recordNumber,sexLabel,sexShort} from "../../../lib/registry/patient-search";
 import {showTime} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -716,7 +717,7 @@ export function PatientPanel({id}:{id:string}){
  const orders=useLabList("orders","orders");const allergy=usePatientAllergyStatus(uuid.test(id)?id:null,lang);
  const mine=(orders.rows??[]).filter(r=>s(r.patientId).toLowerCase()===id).sort((a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)));
  return <><h3 id="lab-step-title">{say("Patient","Patient")}</h3><Ident patientId={id} detail={say("Laboratory","Laboratoire")}/>
-  {allergy.status==="present"?<W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("Allergy","Allergie")}: {allergy.summary}</W>:allergy.status==="none"?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("No known allergy","Aucune allergie connue")}</W>:<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{say("Allergies not recorded","Allergies non renseignées")}</W>}
+  {allergy.status==="present"?<W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("Allergy","Allergie")}: {allergy.summary}</W>:allergy.status==="none"?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("No known allergy","Aucune allergie connue")}</W>:<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{allergyGapWords(allergy.why,lang)}</W>}
   {office&&<PatientCritical patient={id}/>}
   <b>{say("Today","Aujourd’hui")}</b>
   {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>:mine.length?mine.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={stageOf(r)}/><OrderRecord id={r.orderId}/>

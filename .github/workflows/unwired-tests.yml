@@ -40,7 +40,7 @@ jobs:
       - name: Node contract tests
         run: |
           node --test             tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/adt_commands_bff.test.mjs \
-            tests/app_shell_web.test.mjs \
+            tests/app_shell_web.test.mjs tests/steady_reads.test.mjs \
             tests/clinical_bff_csrf.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
@@ -132,6 +132,7 @@ jobs:
             tests/hospital_areas.test.mjs \
             tests/in_front_dialog_contract.test.mjs \
             tests/job_accounts.test.mjs \
+            tests/plain_visible_names.test.mjs \
             tests/job_menus.test.mjs \
             tests/kit_accessibility.test.mjs \
             tests/m01_patient_search_web.test.mjs \
@@ -206,6 +207,9 @@ jobs:
             tests/drawn_support_clinics_records.test.mjs \
             tests/drawn_support_registers.test.mjs \
             tests/emergency_resuscitation.test.mjs \
+            tests/hr_waiting_batches.test.mjs \
+            apps/web/lib/registry/own-patients.test.mts \
+            apps/web/lib/programmes/drawn/rights.test.mts \
             tests/m03_emergency_intake_language.test.mjs \
             tests/m09_day_summary_window.test.mjs \
             tests/m12_imaging_workflow_rules.test.mjs \

@@ -19,6 +19,7 @@ import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {usePatientAllergyStatus} from "../../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {STEP_WORDS,askDepartment,fill,progressOf,type Desk,type Kind} from "../desk";
@@ -29,12 +30,12 @@ import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang} from "./Kit";
 export type Order={key:string;kind:Kind;id:string;patientId:string;what:string|null;status:string;at:string|null;version?:number|null;by?:string|null;note?:string|null;dispense?:string|null};
 
 const TEXT={
- en:{kinds:{rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood"},title:"{k} · {n}",byYou:"Ordered by you at {t}",byOther:"Ordered at {t}",allergy:"Allergy: ",noAllergy:"No known allergy",allergyUnknown:"Allergies not recorded",
+ en:{kinds:{rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood"},title:"{k} · {n}",byYou:"Ordered by you at {t}",byOther:"Ordered at {t}",allergy:"Allergy: ",noAllergy:"No known allergy",
   cancelled:"Cancelled",done:"done",reason:"Reason, needed to cancel",stopReason:"Reason, needed to stop",choose:"Choose…",cancel:"Cancel this order",stop:"Stop this medicine",hold:"Hold this medicine",ask:"Ask the department",
   message:"Message",send:"Send",sent:"Message sent to the department.",notSent:"The message was not sent: ",askTitle:"Question about an order",again:"Order again",record:"Full record",result:"View result",full:"Open in its own screen",
   needReason:"Choose the reason first.",needMessage:"Write the message first.",refused:"Not recorded: ",cancelDone:"Order cancelled.",holdDone:"Medicine on hold.",tooLate:"The department has already started, so it can no longer be cancelled here. Ask the department.",
   noReason:"The blood bank keeps no reason with a cancellation.",notYours:"Only the doctor who asked for the blood can cancel it.",why:"Reason: ",elsewhere:"To cancel this order, open it in its own screen."},
- fr:{kinds:{rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang"},title:"{k} · {n}",byYou:"Demandé par vous à {t}",byOther:"Demandé à {t}",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",allergyUnknown:"Allergies non renseignées",
+ fr:{kinds:{rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang"},title:"{k} · {n}",byYou:"Demandé par vous à {t}",byOther:"Demandé à {t}",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",
   cancelled:"Annulée",done:"fait",reason:"Motif, obligatoire pour annuler",stopReason:"Motif, obligatoire pour arrêter",choose:"Choisir…",cancel:"Annuler cette demande",stop:"Arrêter ce médicament",hold:"Suspendre ce médicament",ask:"Interroger le service",
   message:"Message",send:"Envoyer",sent:"Message envoyé au service.",notSent:"Le message n’a pas été envoyé : ",askTitle:"Question sur une demande",again:"Demander à nouveau",record:"Dossier complet",result:"Voir le résultat",full:"Ouvrir dans son écran",
   needReason:"Choisissez d’abord le motif.",needMessage:"Écrivez d’abord le message.",refused:"Non enregistré : ",cancelDone:"Demande annulée.",holdDone:"Médicament suspendu.",tooLate:"Le service a déjà commencé : la demande ne peut plus être annulée ici. Interrogez le service.",
@@ -79,7 +80,7 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
  };
  return <Drawer title={fill(t.title,{k:t.kinds[kind],n:who?.name??"—"})} onClose={onClose} width={860} lang={lang}>
   <PatientWho who={who} lang={lang}/>
-  <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:t.allergyUnknown}</Pill></p>
+  <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:allergyGapWords(allergy.why,lang)}</Pill></p>
   <p><b>{what}</b>{order.at&&<><br/><small>{fill(mine?t.byYou:t.byOther,{t:showTime(order.at)})}</small></>}</p>
   <div className={cx.acts}>{words.map((w,i)=><Pill key={w} tone={!step.stopped&&i<=step.reached?"ok":"grey"} icon={!step.stopped&&i<=step.reached?CircleCheck:Circle}>{w}{!step.stopped&&i<=step.reached&&<span className={cx.why}>{" "+t.done}</span>}</Pill>)}</div>
   {step.stopped?<p><Pill tone="urg" icon={X}>{step.word?.[lang==="fr"?1:0]??t.cancelled}</Pill></p>:step.word&&<p><Pill tone="warn">{step.word[lang==="fr"?1:0]}</Pill></p>}

@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useId,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
-import {Activity,AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck,User} from "lucide-react";
+import {AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck,User} from "lucide-react";
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
 import {bloodGroupOf,sinceText,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
@@ -11,6 +11,7 @@ import {api as bloodBankApi} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {allergyGapWords,allergyWords} from "../../lib/allergies/allergy-reading.mjs";
 import styles from "./patient-summary-card.module.css";
 
 /**
@@ -30,14 +31,14 @@ const T={
   notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
   allergy:"Allergy",highRisk:"high risk",noKnownAllergy:"No known allergies",allergyUnread:"Allergies not read: check before prescribing",allergyNotAssessed:"Allergies not yet assessed",
   fullRecord:"Full record",moreAllergies:"+{n} more",
-  problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read",synthetic:"Synthetic"},
+  problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read"},
  fr:{card:"Résumé du patient",photo:"Photo",addPhoto:"Ajouter une photo",addPhotoShort:"Ajouter",photoLater:"Les photos des patients ne peuvent pas encore être enregistrées. Elles viendront avec le stockage des photos du dossier.",
   years:"ans",est:"estimé",born:"né(e) le",record:"Dossier",bloodGroup:"Groupe sanguin",notTyped:"Non déterminé",groupConflict:"Résultats discordants : voir le laboratoire",
   healthId:"Identifiant santé",phone:"Téléphone",payer:"Payeur",thisVisit:"Cette consultation",arrived:"Arrivée",priority:"Priorité de triage",doctor:"Médecin",
   notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
   allergy:"Allergie",highRisk:"risque élevé",noKnownAllergy:"Aucune allergie connue",allergyUnread:"Allergies non lues : vérifier avant de prescrire",allergyNotAssessed:"Allergies non encore évaluées",
   fullRecord:"Dossier complet",moreAllergies:"+{n} autres",
-  problem:"Problème",scan:"Scanner pour ouvrir",qrAlt:"Code QR qui ouvre le dossier de ce patient",nameUnread:"Nom non lu",synthetic:"Synthétique"},
+  problem:"Problème",scan:"Scanner pour ouvrir",qrAlt:"Code QR qui ouvre le dossier de ce patient",nameUnread:"Nom non lu"},
 } as const;
 
 async function getJson(url:string):Promise<{status:number;body:unknown}>{
@@ -142,16 +143,17 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  // FINAL-doctor.html (13 Dec): the patient band (avatar, name, the facts line, the allergy pill, Full record). Everything the card held before
  // opens under the band with Full record; the allergy state is always in the band.
  const list=allergies??[];
- const allergyPill=allergyState===""?<span className={styles.pill} data-tone="urgent"><ShieldAlert aria-hidden="true"/>{t.allergyUnread}</span>
-  :list.length>0?<span className={styles.pill} data-tone="urgent"><AlertTriangle aria-hidden="true"/>{t.allergy}: {list[0].label}{list[0].high?` (${t.highRisk})`:""}{list.length>1?" "+t.moreAllergies.replace("{n}",String(list.length-1)):""}</span>
+ // Why no substance is named, in words; "no known allergies" only for that exact answer. A state nobody defined counts as not read.
+ const allergyGap=allergyState==="NOT_ASSESSED"?t.allergyNotAssessed:allergyState==="UNKNOWN"?allergyGapWords("incomplete",lang):allergyState==="HAS_ALLERGIES"?allergyWords({status:"present",summary:""},lang):t.allergyUnread;
+ const allergyPill=list.length>0?<span className={styles.pill} data-tone="urgent"><AlertTriangle aria-hidden="true"/>{t.allergy}: {list[0].label}{list[0].high?` (${t.highRisk})`:""}{list.length>1?" "+t.moreAllergies.replace("{n}",String(list.length-1)):""}</span>
   :allergies&&allergyState==="NO_KNOWN_ALLERGIES"?<span className={styles.pill} data-tone="good"><ShieldCheck aria-hidden="true"/>{t.noKnownAllergy}</span>
-  :allergies&&allergyState==="NOT_ASSESSED"?<span className={styles.pill} data-tone="warning"><Activity aria-hidden="true"/>{t.allergyNotAssessed}</span>
-  :<span className={styles.pill}>{t.allergy}: {t.loading}</span>;
+  :allergyState===null?<span className={styles.pill}>{t.allergy}: {t.loading}</span>
+  :<span className={styles.pill} data-tone={allergyState==="NOT_ASSESSED"||allergyState==="UNKNOWN"?"warning":"urgent"}><ShieldAlert aria-hidden="true"/>{allergyGap}</span>;
  return <section className={styles.card} aria-label={t.card} data-patient-summary-card data-full={full||undefined}>
   <div className={styles.band}>
    <span className={styles.avatar} aria-hidden="true"><User/></span>
    <div className={styles.bandText}>
-    <h2 className={styles.bandName}>{name}{/^synthetic/i.test(name)&&<span className={styles.chip}>{t.synthetic}</span>}</h2>
+    <h2 className={styles.bandName}>{name}</h2>
     <span className={styles.bandFacts}>{[facts,stage?stateLabel(stage,lang):""].filter(Boolean).join(" · ")}</span>
    </div>
    {allergyPill}
@@ -177,11 +179,10 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
     <div><dt>{t.doctor}</dt><dd>{doctor}</dd></div>
    </dl>
    <ul className={styles.tags} aria-label={t.allergy+", "+t.problem}>
-    {allergies===null&&allergyState===null&&<li className={styles.tag}>{t.allergy}: {t.loading}</li>}
-    {allergyState===""&&<li className={styles.tag+" "+styles.tagDanger}><ShieldAlert aria-hidden="true"/>{t.allergyUnread}</li>}
+    {allergyState===null&&<li className={styles.tag}>{t.allergy}: {t.loading}</li>}
     {(allergies??[]).map(a=><li key={a.label} className={styles.tag+" "+styles.tagDanger}><AlertTriangle aria-hidden="true"/>{t.allergy}: {a.label}{a.high?` (${t.highRisk})`:""}</li>)}
     {allergies&&allergies.length===0&&allergyState==="NO_KNOWN_ALLERGIES"&&<li className={styles.tag}><ShieldCheck aria-hidden="true"/>{t.noKnownAllergy}</li>}
-    {allergies&&allergies.length===0&&allergyState==="NOT_ASSESSED"&&<li className={styles.tag+" "+styles.tagWarn}><Activity aria-hidden="true"/>{t.allergyNotAssessed}</li>}
+    {allergyState!==null&&list.length===0&&allergyState!=="NO_KNOWN_ALLERGIES"&&<li className={styles.tag+" "+(allergyState==="NOT_ASSESSED"||allergyState==="UNKNOWN"?styles.tagWarn:styles.tagDanger)}><ShieldAlert aria-hidden="true"/>{allergyGap}</li>}
     {problems.map(p=><li key={p} className={styles.tag}><ClipboardList aria-hidden="true"/>{p}</li>)}
    </ul>
   </div>

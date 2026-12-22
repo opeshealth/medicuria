@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState,type ComponentProps} from "react";
 import {ScreenLock} from "../../components/app-shell/ScreenLock";
+import {SessionKeeper} from "../../components/app-shell/SessionKeeper";
 import {LAST_USED_STORE,LOCKED_MARKER,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,lockMarkerPresent} from "../../components/app-shell/screen-lock.mjs";
 
 /** The lock screen on its own, after a refresh or in another tab. The right PIN gives the session back and the same address is read again. */
@@ -31,7 +32,7 @@ export function LockedPage({lang,hospital}:{lang:"en"|"fr";hospital:ComponentPro
   try{const last=localStorage.getItem(LAST_USED_STORE);tag=last?last.slice(0,last.lastIndexOf(":")):null;}catch{/* storage unavailable */}
   if(typeof BroadcastChannel==="function"){const channel=new BroadcastChannel(LOCK_CHANNEL);channel.postMessage({type,tag});channel.close();}
  };
- return <main><ScreenLock lang={lang} personName={name} idleMinutes={idleMinutes} hospital={hospital}
+ return <main><SessionKeeper lang={lang} person={null} tag={null} idleMs={null} locked/><ScreenLock lang={lang} personName={name} idleMinutes={idleMinutes} hospital={hospital}
   onUnlocked={()=>{tell("unlocked");window.location.reload();}}
   onSignedOut={()=>{tell("signedOut");window.location.replace("/login");}}/></main>;
 }

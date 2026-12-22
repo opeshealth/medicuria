@@ -5,6 +5,7 @@
  * the one form engine every workflow uses (fields, required check, Cancel / Save), note, kv, line, badge, who, tabs and the charts.
  * Data and every command come from the pages; nothing here invents a figure.
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {CSSProperties,ReactNode} from "react";
@@ -151,12 +152,10 @@ export function Actions({items,open,setOpen,onDone}:{items:(Act|false|null|undef
   {cur?.form&&<Form key={cur.id} d={cur.form} onCancel={()=>setOpen(null)} onDone={m=>{setOpen(null);onDone(m);}}/>}</>;
 }
 
-/** The toast the drawing shows after each step ("Saved", or the refusal). */
+/** The toast the drawing shows after each step: show() for "Saved", fail() for a refusal, which stays until it is closed. */
 export function useToast(){
- const [m,setM]=useState("");const t=useRef<ReturnType<typeof setTimeout>|null>(null);
- const show=(x:string)=>{setM(x);if(t.current)clearTimeout(t.current);t.current=setTimeout(()=>setM(""),2400);};
- const node=<div role="status" aria-live="polite" className={m?"toast":"sr"}>{m}</div>;
- return {show,node};
+ const notice=useSavedNotice();
+ return {show:notice.say,fail:notice.fail,node:<SavedNotice notice={notice} className="toast"/>};
 }
 
 /* ---------------- the drawn list ---------------- */

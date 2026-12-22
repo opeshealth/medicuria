@@ -384,3 +384,15 @@ transfusionphysician|operations||documents:read,documents:attach
 # Rights the drawn pages of these jobs need (22 December 2026; the owner's rule: follow the drawing, carry on). Reading, own notifications and asking
 # only: nothing here approves, signs or gives a dose.
 dietitian|operations||m37:inbox
+insuranceclerk|operations||m37:inbox
+dispatcher|operations||m37:inbox
+anaesthetist|operations||m37:inbox
+midwife|operations||m37:inbox
+auditor|operations||m33:read,m37:inbox
+auditor|analytics||m28:report_read
+programmesowner|programmes||programmes:coverage:read,programmes:finance:read
+imagingtech|operations||m22:request
+theatrenurse|operations||m22:request
+wardmanager|operations||m14:book
+# The hospital director sees every bed and ward (owner, 22 December 2026: "director and admin and etc should be able to see all staff and beds"). Reading only.
+hospitaldirector|clinical|aggregate|bed:read

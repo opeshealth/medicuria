@@ -17,14 +17,14 @@ const maker = await signIn("billingconfigmaker"), checker = await signIn("billin
 
 const config = [
   ["currencies", {code: CUR, minorDigits: 0}, CUR],
-  ["ledger-accounts", {code: "SYN-AR-PATIENT", name: "SYNTHETIC-DEMO patient receivable", accountType: "ASSET", normalSide: "DEBIT"}, "SYN-AR-PATIENT"],
-  ["ledger-accounts", {code: "SYN-REV-REG", name: "SYNTHETIC-DEMO registration revenue", accountType: "REVENUE", normalSide: "CREDIT"}, "SYN-REV-REG"],
-  ["ledger-accounts", {code: "SYN-CASH", name: "SYNTHETIC-DEMO cash drawer", accountType: "ASSET", normalSide: "DEBIT"}, "SYN-CASH"],
+  ["ledger-accounts", {code: "SYN-AR-PATIENT", name: "Patient receivable", accountType: "ASSET", normalSide: "DEBIT"}, "SYN-AR-PATIENT"],
+  ["ledger-accounts", {code: "SYN-REV-REG", name: "Registration revenue", accountType: "REVENUE", normalSide: "CREDIT"}, "SYN-REV-REG"],
+  ["ledger-accounts", {code: "SYN-CASH", name: "Cash drawer", accountType: "ASSET", normalSide: "DEBIT"}, "SYN-CASH"],
   ["system-accounts", {role: "PATIENT_RECEIVABLE", accountCode: "SYN-AR-PATIENT"}, "PATIENT_RECEIVABLE"],
-  ["charge-codes", {code: REG_CODE, description: "Registration (SYNTHETIC-DEMO tariff)", currency: CUR, revenueAccountCode: "SYN-REV-REG"}, REG_CODE],
-  ["tariff-prices", {chargeCode: REG_CODE, currency: CUR, unitPriceMinor: REG_PRICE, effectiveFrom: new Date(Date.now() - 3600_000).toISOString(), basisRef: "SYNTHETIC-DEMO invented tariff - not a hospital price"}, null],
+  ["charge-codes", {code: REG_CODE, description: "Registration", currency: CUR, revenueAccountCode: "SYN-REV-REG"}, REG_CODE],
+  ["tariff-prices", {chargeCode: REG_CODE, currency: CUR, unitPriceMinor: REG_PRICE, effectiveFrom: new Date(Date.now() - 3600_000).toISOString(), basisRef: "Invented price - not a hospital price"}, null],
   ["tender-types", {code: "CASH", kind: "CASH", requiresGateway: false, ledgerAccountCode: "SYN-CASH"}, "CASH"],
-  ["ledger-accounts", {code: "SYN-MOMO", name: "SYNTHETIC-DEMO mobile money clearing", accountType: "ASSET", normalSide: "DEBIT"}, "SYN-MOMO"],
+  ["ledger-accounts", {code: "SYN-MOMO", name: "Mobile money clearing", accountType: "ASSET", normalSide: "DEBIT"}, "SYN-MOMO"],
   ["tender-types", {code: "MOBILE_MONEY", kind: "MOBILE_MONEY", requiresGateway: false, ledgerAccountCode: "SYN-MOMO"}, "MOBILE_MONEY"],
   // The consultation fee before triage (V486): every arrival is a TRIAGE_ARRIVAL/ARRIVAL service, priced only through this mapping. Without it the
   // fee is NOT_CONFIGURED and triage answers consultation_fee_not_configured instead of holding the unpaid patient (payment_not_cleared).

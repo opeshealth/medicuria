@@ -247,5 +247,5 @@ function useSettingsStore(){
  return {...state,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
-const SETTING_KEYS=["lock","try","len","ema","rev","bk","keep","off","lang","tz","otp","pfx","appr"];
+const SETTING_KEYS=["lock","try","len","ema","rev","bk","keep","off","lang","tz","otp","pfx","appr","hrs"];
 type SettingUnit=string|readonly [string,string]|undefined;

@@ -39,6 +39,8 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
   const draftRules=(rules.data??[]).filter(x=>x.status==="DRAFT").length;
   const waiting=submitted+pendAdj+pendAcc+draftRules;
   const ready=runs.phase==="ready"&&adj.phase==="ready";
+  // A figure that cannot be shown says why in words, never a bare dash: still loading, no payroll run yet, or not read.
+  const missing=runs.phase==="loading"?"…":runs.phase==="ready"?l("No run yet","Aucune paie"):l("Not read","Non lu");
   const steps:[string,"done"|"todo"|"off"][]=[
    [t("home.s1"),ready&&pendAdj===0?"done":"todo"],[t("home.s2"),last?"done":"todo"],[t("home.s3"),last&&(last.checkedBy||["APPROVED","RECONCILED"].includes(last.status))?"done":last?.approvalSteps===2?"done":"todo"],
    [t("home.s4"),last&&["APPROVED","RECONCILED"].includes(last.status)?"done":"todo"],
@@ -52,10 +54,10 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
     <PayBtn label={t("payslips.title")} icon={Receipt} href={payHref("payslips")}/></div>
    {runs.phase==="failed"&&runs.failure&&<Failed failure={runs.failure} onRetry={runs.reload}/>}
    <Kpis items={[
-    {label:t("run.staffPaid"),value:last?last.staffCount:"—",icon:Users,href:payHref("staff")},
-    {label:t("home.netLatest"),value:last?`${showMoney(last.totalNet,lang)} ${String(last.currency).trim()}`:"—",icon:Wallet,href:payHref("runs")},
-    {label:t("run.employerCharges"),value:last&&last.totalEmployerCharges!==undefined?`${showMoney(last.totalEmployerCharges,lang)} ${String(last.currency).trim()}`:"—",icon:Building2,href:payHref("declarations")},
-    {label:t("home.waiting"),value:ready?waiting:"—",icon:Clock,tone:waiting>0?"warn":undefined,href:payHref("approvals")}]}/>
+    {label:t("run.staffPaid"),value:last?last.staffCount:missing,icon:Users,href:payHref("staff")},
+    {label:t("home.netLatest"),value:last?`${showMoney(last.totalNet,lang)} ${String(last.currency).trim()}`:missing,icon:Wallet,href:payHref("runs")},
+    {label:t("run.employerCharges"),value:last&&last.totalEmployerCharges!==undefined?`${showMoney(last.totalEmployerCharges,lang)} ${String(last.currency).trim()}`:last?l("Not given","Non fourni"):missing,icon:Building2,href:payHref("declarations")},
+    {label:t("home.waiting"),value:ready?waiting:runs.phase==="loading"||adj.phase==="loading"?"…":l("Not read","Non lu"),icon:Clock,tone:waiting>0?"warn":undefined,href:payHref("approvals")}]}/>
    <div className="home2"><div>
     <DwCard title={t("home.thisMonth")}>
      {/* Drawn as a plain table: the steps show at once; a state not yet read says so in its pill. */}<div className="cx-tb"><table className="list-rows" aria-label={t("home.thisMonth")}>

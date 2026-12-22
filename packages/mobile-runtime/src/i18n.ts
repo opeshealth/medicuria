@@ -3,7 +3,7 @@ export type Locale = "en" | "fr";
 
 export const dict = {
  en: {
-  syntheticOnly: "Test build connected to a synthetic stack. Not for real patient data.",
+  syntheticOnly: "This app is not set up for real patient data. Do not enter any.",
   signIn: "Sign in", signOut: "Sign out", signedInPortal: "Signed in.", signingIn: "Opening secure sign-in", checkActivation: "Check activation", retry: "Try again", refresh: "Refresh", loading: "Loading",
   status: {
    NOT_CONFIGURED: "This build has no sign-in configuration, so it stays locked.",
@@ -56,7 +56,7 @@ export const dict = {
   paymentNote: "Started payments are confirmed by the billing authority. A payment is not complete until it appears here as confirmed.", appointmentId: "Appointment"
  },
  fr: {
-  syntheticOnly: "Version de test connectée à un environnement synthétique. Ne pas utiliser avec de vraies données patient.",
+  syntheticOnly: "Cette application n’est pas configurée pour de vraies données patient. N’en saisissez aucune.",
   signIn: "Se connecter", signOut: "Se déconnecter", signedInPortal: "Connecté.", signingIn: "Ouverture de la connexion sécurisée", checkActivation: "Vérifier l’activation", retry: "Réessayer", refresh: "Actualiser", loading: "Chargement",
   status: {
    NOT_CONFIGURED: "Cette version n’a pas de configuration de connexion ; elle reste verrouillée.",

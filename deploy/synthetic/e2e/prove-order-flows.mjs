@@ -90,7 +90,7 @@ if (flows.has("img")) {
   // The doctor answers every question of the hospital's screening protocol, as the order form requires ("No" is a SYNTHETIC answer).
   const protocol = rowsOf((await doctor.get(img + "config/screening-protocols")).data).find(x => x.configKey === "DX" && x.status === "ACTIVE");
   const codes = Array.isArray(protocol?.content?.questions) ? protocol.content.questions.map((q, i) => typeof q === "string" ? q : q?.code ?? "Q" + (i + 1)) : Object.keys(protocol?.content ?? {});
-  const made = await doctor.post(img + "requests", {commandId: randomUUID(), patientId, encounterId, procedureSystem: "LOCAL", procedureCode: "SYN-CXR", procedureDisplay: "SYNTHETIC Chest X-ray",
+  const made = await doctor.post(img + "requests", {commandId: randomUUID(), patientId, encounterId, procedureSystem: "LOCAL", procedureCode: "SYN-CXR", procedureDisplay: "Chest X-ray",
     modalityCode: "DX", priority: "ROUTINE", indication: "SYNTHETIC order-flow proof", contrastRequired: false, screeningOutcome: "CLEARED", screeningAnswers: Object.fromEntries(codes.map(c => [c, "No"]))});
   const id = made.data?.requestId ?? made.data?.id;
   if (!made.ok || !id) report("imaging request -> radiographer", false, "request refused: " + refusal(made));

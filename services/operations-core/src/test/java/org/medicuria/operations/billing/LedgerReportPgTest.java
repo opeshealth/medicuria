@@ -93,6 +93,45 @@ final class LedgerReportPgTest {
   assertTrue(f.billing.journals(b.reader,null,null,null,"A_REV").isEmpty());
  }
 
+ /** The reason the journals list gives this reader for one entry (null: a reversing entry is accepted). */
+ private static Object block(Books b,OperationWorkflow.Actor who,Object journalId){
+  return b.f.billing.journals(who,null,null).stream().filter(x->x.get("journalId").toString().equals(journalId.toString())).findFirst().orElseThrow().get("reversalBlock");
+ }
+
+ @Test void aManualEntryIsReversedOnceByADifferentPerson(){
+  ready();var b=new Books();var f=b.f;var second=f.actor("m19:post","m19:read");
+  UUID entry=UUID.fromString((String)b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500))).get("journalId"));
+  assertEquals("SAME_PERSON",block(b,b.accountant,entry));assertNull(block(b,second,entry));
+  code("journal_reversal_same_person",()->b.ledger.reverseJournal(f.c(b.accountant),entry,Map.of("reason","Test")));
+  code("capability_denied",()->b.ledger.reverseJournal(f.c(b.reader),entry,Map.of("reason","Test")));
+  var cmd=f.c(second);
+  var r=b.ledger.reverseJournal(cmd,entry,Map.of("reason","Test: wrong account"));
+  assertEquals(r,b.ledger.reverseJournal(cmd,entry,Map.of("reason","Test: wrong account")),"a retry after a lost reply reverses once");
+  assertEquals("REVERSED",block(b,second,entry));assertEquals("IS_REVERSAL",block(b,b.accountant,r.get("journalId")));
+  code("journal_already_reversed",()->b.ledger.reverseJournal(f.c(second),entry,Map.of("reason","Test")));
+  code("reversal_cannot_be_reversed",()->b.ledger.reverseJournal(f.c(b.accountant),UUID.fromString((String)r.get("journalId")),Map.of("reason","Test")));
+  f.balancedLedger();
+ }
+
+ @Test void anEntryOfAPaymentIsCorrectedThroughThePaymentAndTheDatabaseSaysTheSame(){
+  ready();var b=new Books();var f=b.f;
+  UUID inv=f.issuedInvoice();f.openShift(f.cashierA,0);
+  f.pay(f.cashierA,inv,"CASH",2200,"rev-"+UUID.randomUUID(),"receivedMinor",2200);
+  var payment=f.billing.journals(b.reader,"PAYMENT",null).getFirst();UUID journal=(UUID)payment.get("journalId");
+  assertEquals("OTHER_DOCUMENT",payment.get("reversalBlock"));
+  code("journal_belongs_to_document",()->b.ledger.reverseJournal(f.c(b.accountant),journal,Map.of("reason","Test")));
+  // the database refuses the same two cases when the service is not asked
+  var lines=List.of(new BillingCore.Line("A_CASH",0,2200),new BillingCore.Line("A_AR",2200,0));
+  var other=assertThrows(RuntimeException.class,()->f.core.scoped(b.accountant,()->f.core.post(b.accountant,"JOURNAL_REVERSAL","MANUAL_JOURNAL",journal,"XTS",journal,lines)));
+  assertTrue(String.valueOf(other.getMessage()).contains("m19_journal_reversal_other_document"),other.getMessage());
+  UUID entry=UUID.fromString((String)b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500))).get("journalId"));
+  var mirror=List.of(new BillingCore.Line("A_CASH",0,500),new BillingCore.Line("A_BANK",500,0));
+  var self=assertThrows(RuntimeException.class,()->f.core.scoped(b.accountant,()->f.core.post(b.accountant,"JOURNAL_REVERSAL","MANUAL_JOURNAL",entry,"XTS",entry,mirror)));
+  assertTrue(String.valueOf(self.getMessage()).contains("m19_journal_reversal_same_person"),self.getMessage());
+  assertEquals("SETTLED",f.invoice(inv).get("status"),"the bill and its receipt are unchanged");
+  f.balancedLedger();
+ }
+
  @Test void reconciliationComputesTheDifferenceNeedsANoteToCloseAndIsThenImmutable(){
   ready();var b=new Books();var f=b.f;
   b.ledger.postManualJournal(f.c(b.accountant),b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500)));

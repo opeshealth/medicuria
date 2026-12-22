@@ -27,6 +27,7 @@ export function officeBodies(now=new Date()){
   "/api/billing-and-cashier/proxy/invoices":[
    {invoiceId:id(31),invoiceNumber:"SYN-INV-0031",status:"ISSUED",currency:"XAF",totalMinor:45000,patientDueMinor:15000,disputeOpen:false,issuedAt:at(now,-2000)},
    {invoiceId:id(32),invoiceNumber:"SYN-INV-0032",status:"ISSUED",currency:"XAF",totalMinor:120000,patientDueMinor:120000,disputeOpen:true,issuedAt:at(now,-5000)}],
+  "/api/billing-and-cashier/proxy/payments/totals":{today:day(now,0),days:1,timeZone:"Africa/Douala",currencies:[{currency:"XAF",todayMinor:42500,todayReceipts:2,byDay:[{day:day(now,0),amountMinor:42500,receipts:2}],byHour:[],byTender:[],byCategory:[]}]},
   "/api/billing-and-cashier/proxy/payments":[
    {paymentId:id(41),invoiceId:id(31),status:"CONFIRMED",amountMinor:30000,currency:"XAF",createdAt:at(now,-5)},
    {paymentId:id(42),invoiceId:id(33),status:"CONFIRMED",amountMinor:12500,currency:"XAF",createdAt:at(now,-1)},

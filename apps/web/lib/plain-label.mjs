@@ -1,0 +1,20 @@
+/**
+ * Approved content and charge codes can never be edited, so an installation made before 22 December 2026 still stores names with the set-up marker.
+ * Staff read them without it (owner, 22 December 2026). Only the exact wordings the set-up scripts wrote are changed, only in the named fields of an
+ * answer that is read, never in what is saved, and never in a patient's name.
+ */
+const KNOWN = [[/^SYNTHETIC-DEMO invented tariff - not/, "Invented price - not"], [/ \(SYNTHETIC-DEMO tariff\)$/, ""], [/^SYNTHETIC(?:-DEMO)? demo (?:value|use only) - not/, "Not"], [/^Demo use only - not/, "Not"],
+  [/^SYNTHETIC(?:-DEMO)?[ :]+(?=\S)/, ""]];
+export function plainLabel(text) {
+  for (const [old, words] of KNOWN) if (old.test(text)) { const out = text.replace(old, words); return out && out[0].toUpperCase() + out.slice(1); }
+  return text;
+}
+/** The same answer with the named text fields in plain words; everything else is returned as it came. */
+export function plainFields(value, fields) {
+  if (Array.isArray(value)) return value.map(v => plainFields(v, fields));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === "string" && fields.includes(k) ? plainLabel(v) : plainFields(v, fields)]));
+}
+/** Names of medicines, units and code lists (M30), and of charges (M19; the proxy adds "name" for its own configuration lists, where no patient is named). */
+export const CONTENT_FIELDS = ["displayEn", "displayFr", "formulation", "permittedUse"];
+export const BILLING_FIELDS = ["description", "chargeDescription", "basisRef"];

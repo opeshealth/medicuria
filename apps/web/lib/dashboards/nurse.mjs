@@ -1,4 +1,5 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {allergyName,allergyWords,readAllergySummary} from "../allergies/allergy-reading.mjs";
 // Nursing role home (G-S04) for the ward nurse, the ward manager / charge nurse and the administering nurse.
 // Every row comes from an existing authorised BFF list route; each read is re-authorised by its service. Nothing is invented:
 // a failed read is never shown as "nothing waiting", and data the platform does not hold yet is reported as not connected.
@@ -45,6 +46,13 @@ export const allergiesUrl=patientIds=>{const ids=[...new Set(patientIds.filter(v
 export function allergiesOf(status,body){
  if(status!==200||!isObj(body)||!Array.isArray(body.items))return null;
  return new Map(body.items.filter(x=>isObj(x)&&validId(x.patientId)).map(x=>[x.patientId.toLowerCase(),x.summary?readPhase(200,x.summary,PARSERS.allergy):{phase:["not_found","permission_denied"].includes(x.code)?"denied":"unavailable"}]));
+}
+/** One patient's allergy read as the kit's allergy state: every substance is named (never cut short), and a gap says why. */
+export function allergyStateOfRead(phase,x,lang){
+ if(phase!=="ready"||!x)return phase==="denied"?{status:"unknown",why:"denied"}:phase==="loading"?{status:"unknown",why:"reading"}:!phase||phase==="unread"?{status:"unknown"}:{status:"unknown",why:"unread"};
+ if(x.state==="HAS_ALLERGIES")return {status:"present",summary:(x.substances??[]).join(", ")||allergyWords({status:"present",summary:""},lang)};
+ if(x.state==="NO_KNOWN_ALLERGIES")return {status:"none"};
+ return {status:"unknown",why:x.state==="NOT_ASSESSED"?"not-assessed":x.state==="UNKNOWN"?"incomplete":"unread"};
 }
 export const rosterUrl=id=>validId(id)?"/api/hr/proxy/rosters/"+id.toLowerCase():null;
 /** At most this many allergy summaries are read for one ward board (one bounded read per occupied bed). */
@@ -105,9 +113,9 @@ export const PARSERS=Object.freeze({
   return list.filter(isObj).map(x=>({id:str(pick(x,"item_id","itemId"))??"",title:str(x.title)??"",severity:str(x.severity),state:str(x.state)??"",escalated:!!pick(x,"local_escalated_at","localEscalatedAt")||x.state==="ESCALATED",ackDeadline:time(pick(x,"ack_deadline_at","ackDeadlineAt")),createdAt:time(pick(x,"created_at","createdAt"))})).filter(x=>x.id);},
  rosters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.id)).map(x=>({id:x.id.toLowerCase(),department:str(x.departmentCode)??"",periodStart:str(x.periodStart),periodEnd:str(x.periodEnd),status:str(x.status)??""})):null,
  roster:b=>isObj(b)&&Array.isArray(b.shifts)?b.shifts.filter(isObj).map(x=>({id:str(x.id)??"",template:str(x.templateCode)??"",staffNumber:str(x.staffNumber),familyName:str(x.familyName),startsAt:time(x.startsAt),endsAt:time(x.endsAt),overtime:x.overtime===true})):null,
- allergy:b=>{if(!isObj(b)||!["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED"].includes(b.assessmentState))return null;
-  const entries=Array.isArray(b.entries)?b.entries.filter(isObj):[];
-  return [{state:b.assessmentState,substances:entries.map(e=>str(e.substance?.display)??str(e.substance?.text)).filter(Boolean),high:entries.some(e=>e.criticality==="high")}];},
+ // An unreadable list or an unknown state is "unavailable"; an active allergy always wins over "no known allergies".
+ allergy:b=>{const read=readAllergySummary(b);if(read.status==="unknown"&&read.why==="unread")return null;
+  return [{state:read.status==="present"?"HAS_ALLERGIES":b.assessmentState,substances:read.active.map(allergyName).filter(Boolean),high:read.active.some(e=>e.criticality==="high")}];},
 });
 const PARSER_OF={myTasks:"tasks",verify:"tasks",wardTasks:"tasks"};
 export const parserFor=key=>PARSERS[PARSER_OF[key]??key];
@@ -129,6 +137,8 @@ export function readPhase(status,body,parse){
  const overdue=isObj(body)&&int(body.overdue)!==null?body.overdue:undefined;
  return rows.length===0?{phase:"empty",rows:[],total:0}:{phase:"ready",rows,more,total,...(overdue===undefined?{}:{overdue})};
 }
+/** Why a client call gave nothing: signed out, not part of the role, switched off, or not answered. A sign-out or a refusal is never called a list that could not be read. */
+export const whyUnread=r=>readPhase(r.ok?0:r.status,{code:r.error},null).phase;
 export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
 
 // ---------------------------------------------------------------- display helpers

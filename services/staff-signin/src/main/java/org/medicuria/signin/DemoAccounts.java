@@ -23,9 +23,9 @@ public final class DemoAccounts {
 
   /** personaLines: the issuer's personas.txt lines (key|label|sub|tenant|facility|cell|grants). */
   public static List<Made> seed(CredentialStore store, UUID cell, List<String> personaLines, String prefix, List<String> passwordOnlyKeys) throws Exception {
-    if (!store.hasSettings(cell)) store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), UUID.nameUUIDFromBytes("demo-seed".getBytes()), "demo stack defaults");
+    if (!store.hasSettings(cell)) store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), UUID.nameUUIDFromBytes("demo-seed".getBytes()), "Installation defaults");
     UUID actor = UUID.nameUUIDFromBytes("demo-seed".getBytes());
-    int next = store.highestSequence(cell, prefix);
+    int next = store.highestSequence(cell, "%"); // over every prefix: the accounts get their department letters afterwards (staff-id-prefixes.catalog)
     List<Made> made = new ArrayList<>();
     for (String line : personaLines) {
       if (line.isBlank() || line.startsWith("#")) continue;
@@ -38,7 +38,7 @@ public final class DemoAccounts {
       RANDOM.nextBytes(raw);
       String otp = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
       store.createAccount(cell, staffId, sub, otp.toCharArray(), actor);
-      if (passwordOnlyKeys.contains(f[0])) store.adminSetPasswordOnly(cell, staffId, true, actor, "demo persona with administrator powers");
+      if (passwordOnlyKeys.contains(f[0])) store.adminSetPasswordOnly(cell, staffId, true, actor, "Installed account with administrator powers");
       made.add(new Made(staffId, f[0], f[1], otp));
     }
     return made;

@@ -4,6 +4,7 @@
  * password, link with the HR file, clinical steps still needed) and, below, the accounts opened earlier, which keep their own record page.
  * Suspending, reopening, closing and the recovery code stay the drawn register's steps, shown under the account.
  */
+import {useSavedNotice} from "../../ui/SavedNotice";
 import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
@@ -13,7 +14,7 @@ import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
 import {preparesAccounts,csvText,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
-import {CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,requestsWaiting,
+import {CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,requestsWaiting,unlockAccount,
  type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
@@ -111,9 +112,9 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
  const router=useRouter();
  const [a,setA]=useState(first),[org,setOrg]=useState<Org|null>(null),[link,setLink]=useState<{state:LinkState;file:string|null}>({state:"unknown",file:null});
- const [dlg,setDlg]=useState<{kind:"add"}|{kind:"end";job:AccountJob}|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
- const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[failed,setFailed]=useState<Failed|null>(null);
- const say=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(""),4000);};
+ const [dlg,setDlg]=useState<{kind:"add"}|{kind:"end";job:AccountJob}|{kind:"unlock"}|{kind:"password"}|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
+ const [busy,setBusy]=useState(false),[failed,setFailed]=useState<Failed|null>(null);
+ const notice=useSavedNotice(),say=notice.say;
  const load=useCallback(async()=>{const r=await readAccount(first.account_id);if(r.ok){setA(r.data.account);setFailed(null);}else setFailed(phaseOf(r));},[first.account_id]);
  useEffect(()=>{void load();},[load,first]);
  const readLink=useCallback(async()=>{
@@ -127,7 +128,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const changed=()=>{void load();void onChange();};
  const give=async()=>{setBusy(true);try{setGiven(await givePasswords([a]));}finally{setBusy(false);}changed();};
  const ask=async()=>{if(!link.file)return;setBusy(true);const r=await askHrLink(link.file,a.user_ref);setBusy(false);
-  say(r.ok?t("Human Resources were asked to link the staff file.","Le lien avec le dossier a été demandé aux ressources humaines."):t("The link could not be asked for. Try again.","Le lien n’a pas pu être demandé. Réessayez."));void readLink();};
+  (r.ok?say:notice.fail)(r.ok?t("Human Resources were asked to link the staff file.","Le lien avec le dossier a été demandé aux ressources humaines."):t("The link could not be asked for. Try again.","Le lien n’a pas pu être demandé. Réessayez."));void readLink();};
  const requests=requestsWaiting([a]),mine=requests.filter(canDecide),block=requests.map(blockOf).find(Boolean);
  const dept=(id:string|null|undefined)=>org?org.departments.find(d=>d.id===id)?.name??"—":id?t("Not shown","Non affiché"):"—";
  const open=a.account_status==="ACTIVE",state=accountState(lang,a.state),cols=[t("Job","Poste"),t("Department","Service"),t("From","Du"),t("Until","Au"),t("State","État")];
@@ -137,9 +138,12 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
   <p className="crumb"><button type="button" className="lnk" onClick={()=>router.push(pageHref("accounts"))}>{t("Staff accounts","Comptes du personnel")}</button> / {personOf(a)}</p>
   <Head icon="user-check" title={personOf(a)} sub={a.staff_id} id="admin-it-h" acts={<><StatePill s={state}/>
    {open&&a.one_time_password!=="used"&&["ready_for_first_sign_in","not_started"].includes(a.state)&&<Btn primary label={a.one_time_password==="none"?t("Give the one-time password","Donner le mot de passe à usage unique"):t("Make a new one-time password","Créer un nouveau mot de passe")} icon="key" haspopup disabled={busy} onClick={()=>void give()}/>}
+   {open&&a.sign_in_locked&&<Btn primary label={t("Unlock","Débloquer")} icon="lock-open" haspopup onClick={()=>setDlg({kind:"unlock"})}/>}
+   {open&&a.one_time_password==="used"&&a.state!=="no_current_job"&&<Btn label={t("New one-time password","Nouveau mot de passe à usage unique")} icon="key" haspopup onClick={()=>setDlg({kind:"password"})}/>}
    {open&&<Btn label={t("Add a job","Ajouter un poste")} icon="plus" haspopup onClick={()=>setDlg({kind:"add"})}/>}
    {a.state==="refused"&&preparesAccounts(role)&&<Btn primary label={t("Correct and prepare again","Corriger et préparer de nouveau")} icon="pencil" onClick={()=>router.push(pageHref("onboarding",a.staff_id))}/>}</>}/>
   {failed&&<PhaseMessage phase={failed} lang={lang} onRetry={()=>void load()}/>}
+  {open&&a.sign_in_locked&&<Warn title={t("Locked: this person cannot sign in","Bloqué : cette personne ne peut pas se connecter")}>{t("Check who is asking, then press Unlock.","Vérifiez l’identité de la personne, puis appuyez sur Débloquer.")}</Warn>}
   {a.state==="refused"&&<Warn title={t("Refused","Refusé")+(a.decided_by_name?" · "+a.decided_by_name:"")}>{a.decision_note}</Warn>}
   {requests.length>0&&<Card title={t("Waiting for approval","En attente d’approbation")}>
    {mine.length>0?<StaffRequestDecision requests={mine} lang={lang} onDone={changed}/>
@@ -159,10 +163,24 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
     :<Empty text={t("None for these jobs.","Aucune pour ces postes.")}/>}</Card>
   {dlg?.kind==="add"&&<AddJobDialog a={a} jobs={jobs} org={org} lang={lang} onClose={()=>setDlg(null)} onDone={()=>{setDlg(null);say(t("Asked. It waits for approval.","Demandé. En attente d’approbation."));changed();}}/>}
   {dlg?.kind==="end"&&<EndJobDialog job={dlg.job} lang={lang} onClose={()=>setDlg(null)} onDone={()=>{setDlg(null);say(t("The job is ended. The person is signed out.","Le poste est terminé. La personne est déconnectée."));changed();}}/>}
-  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}<Toast message={toast}/>
+  {dlg?.kind==="unlock"&&<HelpDialog title={t("Unlock","Débloquer")} note={t("The person can sign in again at once with their own password or PIN.","La personne peut se reconnecter tout de suite avec son mot de passe ou son code.")} a={a} lang={lang} onClose={()=>setDlg(null)}
+    send={async why=>{const r=await unlockAccount(a.account_id,why);if(!r.ok)return r.code;setDlg(null);say(t("Unlocked. The person can sign in.","Débloqué. La personne peut se connecter."));changed();return "";}}/>}
+  {dlg?.kind==="password"&&<HelpDialog title={t("New one-time password","Nouveau mot de passe à usage unique")} note={t("The person’s own password and PIN stop working, and they are signed out everywhere. They choose new ones at the next sign-in.","Le mot de passe et le code de la personne ne marchent plus, et elle est déconnectée partout. Elle en choisit de nouveaux à la prochaine connexion.")} a={a} lang={lang} onClose={()=>setDlg(null)}
+    send={async why=>{const r=await replacePassword(a.account_id,why);if(!r.ok)return r.code;setDlg(null);setGiven({slips:[{account:a,password:r.data}],refused:[]});changed();return "";}}/>}
+  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}<Toast notice={notice}/>
  </>;
 }
 
+/** One step that helps a person sign in again, with the reason that the audit keeps. send answers the refusal code, or nothing when done. */
+function HelpDialog({title,note,a,lang,onClose,send}:{title:string;note:string;a:StaffAccount;lang:Lang;onClose:()=>void;send:(why:string)=>Promise<string>}){
+ const t=(en:string,fr:string)=>lang==="fr"?fr:en;
+ const [why,setWhy]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const go=async()=>{if(why.trim().length<5){setError(refusalText(lang,"reason_required"));return;}setBusy(true);const code=await send(why.trim());setBusy(false);if(code)setError(refusalText(lang,code));};
+ return <Dialog title={title} onClose={onClose} closeLabel={t("Close","Fermer")}><form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void go();}}>
+  <p><b>{personOf(a)}</b> · {a.staff_id}</p><p className="fnote">{note}</p>
+  <label><span>{t("Reason","Motif")} *</span><textarea rows={3} maxLength={300} value={why} aria-required="true" onChange={e=>setWhy(e.target.value)}/></label>
+  <p role="alert">{error}</p><Btn type="submit" primary label={busy?t("Sending…","Envoi…"):title} icon="check" disabled={busy}/></form></Dialog>;
+}
 function AddJobDialog({a,jobs,org,lang,onClose,onDone}:{a:StaffAccount;jobs:StaffJob[];org:Org|null;lang:Lang;onClose:()=>void;onDone:()=>void}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
  const [code,setCode]=useState(""),[head,setHead]=useState(false),[dept,setDept]=useState(a.jobs[0]?.department_id??""),[from,setFrom]=useState(""),[to,setTo]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);

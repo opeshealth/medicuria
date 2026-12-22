@@ -13,7 +13,7 @@ import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
 const DAY_START = "06:00", DAY_MINUTES = 780, EARLY_START = "03:00", EARLY_MINUTES = 960, DAYS_AHEAD = 14, MIN_REST_H = 11;
-const DEPT = {code: "SYNDEMO", name: "SYNTHETIC Demo Clinical Department"}, POSITION = {code: "SYNDEMOSTAFF", title: "SYNTHETIC Demo Clinical Staff"};
+const DEPT = {code: "SYNDEMO", name: "Clinical services"}, POSITION = {code: "SYNDEMOSTAFF", title: "Clinical staff"};
 // persona sign-in name, staff number, given name, family name. SYNJ-001 and SYNJ-002 keep the numbers earlier workflow testing used; they are created like the others when missing.
 const PEOPLE = [
   ["clinician", "SYNJ-001", "Doctor"], ["wardnurse", "SYNJ-002", "Ward Nurse"],
@@ -40,7 +40,7 @@ const PEOPLE = [
   ["jobnurse2", "SYNK-040", "Nurse Colleague"], ["jobpharmacist2", "SYNK-041", "Pharmacist Colleague"], ["jobradiologist2", "SYNK-042", "Radiologist Colleague"],
   ["jobinsuranceofficer", "SYNK-043", "Insurance officer"], ["jobinsuranceofficer2", "SYNK-044", "Insurance officer Head"],
   ["midwife", "SYNK-045", "Midwife"], ["recoverynurse", "SYNK-046", "Recovery nurse"], ["sterilisationtech", "SYNK-047", "Sterilisation technician"],
-].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "SYNTHETIC", family}));
+].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "Staff", family}));
 
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 240)}`); return r.data; };
@@ -104,8 +104,8 @@ for (const p of PEOPLE) {
     if (s.status === "ACTIVE") return "already ACTIVE";
     const changes = must(await officer.get(hr + "changes?status=REQUESTED&size=100"), "changes").items ?? [];
     let change = changes.find(c => c.staffId === s.id && c.kind === "ACTIVATE");
-    if (!change) change = must(await officer.post(hr + `staff/${s.id}/changes`, {expectedVersion: s.version, kind: "ACTIVATE", effectiveDate: today, reason: "SYNTHETIC demo: activate for roster"}), "request");
-    must(await approver.post(hr + `changes/${change.id}/decision`, {expectedVersion: change.version, approve: true, note: "SYNTHETIC demo approval"}), "approve");
+    if (!change) change = must(await officer.post(hr + `staff/${s.id}/changes`, {expectedVersion: s.version, kind: "ACTIVATE", effectiveDate: today, reason: "Set-up: activate for the roster"}), "request");
+    must(await approver.post(hr + `changes/${change.id}/decision`, {expectedVersion: change.version, approve: true, note: "Set-up approval"}), "approve");
     return "approved";
   });
 }
@@ -121,7 +121,7 @@ for (const p of PEOPLE) {
     else if (prof.linkRequest.staffNumber !== p.staffNumber) throw new Error(`pending request is for ${prof.linkRequest.staffNumber}`);
     const pending = must(await approver.get(hr + "profile-reviews"), "reviews").links.find(l => l.staffNumber === p.staffNumber);
     if (!pending) throw new Error("request not visible to the approver");
-    must(await approver.post(hr + `account-links/${pending.id}/decision`, {expectedVersion: pending.version, approve: true, note: "SYNTHETIC demo link"}), "approve link");
+    must(await approver.post(hr + `account-links/${pending.id}/decision`, {expectedVersion: pending.version, approve: true, note: "Set-up link"}), "approve link");
     return "linked";
   });
 }
@@ -159,7 +159,7 @@ await step("roster", async () => {
       }
       let r = must(await officer.get(hr + `rosters/${draft.id}`), "roster");
       r = must(await officer.post(hr + `rosters/${draft.id}/submit`, {expectedVersion: r.version ?? draft.version}), "submit");
-      must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "SYNTHETIC demo roster"}), "review");
+      must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "Set-up roster"}), "review");
       done.push(`${latest.periodStart}..${latest.periodEnd}: ${added} day shifts for ${missing.length} people`);
     }
     return done.length ? "revised " + done.join("; ") : `already published to ${covered}`;
@@ -191,7 +191,7 @@ await step("roster", async () => {
   }
   let r = must(await officer.get(hr + `rosters/${roster.id}`), "roster");
   r = must(await officer.post(hr + `rosters/${roster.id}/submit`, {expectedVersion: r.version ?? roster.version}), "submit");
-  must(await approver.post(hr + `rosters/${roster.id}/review`, {expectedVersion: r.version, approve: true, note: "SYNTHETIC demo roster"}), "review");
+  must(await approver.post(hr + `rosters/${roster.id}/review`, {expectedVersion: r.version, approve: true, note: "Set-up roster"}), "review");
   return `published ${start}..${end} (${added} shifts, ${skipped} skipped for rest or overlap), drafted by hrofficer, reviewed by hrapprover`;
 });
 

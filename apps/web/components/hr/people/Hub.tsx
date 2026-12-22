@@ -21,9 +21,9 @@ function ListTile({c,waiting}:{c:Collection;waiting:number}){
 }
 
 export function AreaPage({areaId}:{areaId:string}){
- const {t,lang,role}=usePeople();
+ const {t,lang,role,caps}=usePeople();
  const a=areaById(areaId);
- const w=useWaiting(role);
+ const w=useWaiting(role,caps.phase!=="loading");
  if(!a)return <DwHead title={t("Area not found","Rubrique introuvable")} icon={icon("Folder")}/>;
  const extras=(EXTRAS[a.id]??[]).filter(x=>x.roles.includes(role));
  return <>

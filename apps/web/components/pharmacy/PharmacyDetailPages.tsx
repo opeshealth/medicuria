@@ -18,6 +18,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {isBatchOf} from "../../lib/pharmacy/medicine-codes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {keepReading} from "../../lib/pharmacy/keep-reading.mjs";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
@@ -64,11 +65,11 @@ export const PHARMACY_DETAIL_TEXT={
   act:{dispense:"Dispense",check:"Check",handover:"Hand over",label:"Print label",stop:"Stop request",exception:"Review exception",part:"Give part only",subst:"Substitute",hold:"Put on hold",release:"Release reserved stock",
    ask:"Ask the doctor",labelPreview:"Label preview",slip:"Patient instructions",sheet:"Print prescription"},
   stopNote:"The doctor asked to stop this prescription. It cannot be handed over.",
-  patient:"Patient",name:"Name",number:"Patient number",ageSex:"Age and sex",weight:"Weight",allergies:"Allergies",noAllergy:"None recorded",allergyUnknown:"Not recorded",
+  patient:"Patient",name:"Name",number:"Patient number",ageSex:"Age and sex",weight:"Weight",allergies:"Allergies",noAllergy:"None recorded",
   rx:"Prescription",rxNumber:"Number",version:"version",prescriber:"Prescriber",typePriority:"Type and priority",prescribed:"Prescribed",authorized:"Authorized",validUntil:"Valid until",indication:"Indication",
   medicines:"Medicines",cols:["Medicine","Dose","Route","Frequency","Duration","Ordered","Given","Remaining","In stock","Batch"],exp:"exp",
   sigGap:"Dose, route, frequency and duration do not reach the pharmacy queue today.",
-  safety:"Safety checks",allergyFound:"Allergy:",allergyNone:"Allergy: nothing found.",allergyNotRecorded:"Allergy: not recorded for this patient.",
+  safety:"Safety checks",allergyFound:"Allergy:",allergyNone:"Allergy: nothing found.",
   interaction:"Interaction: checked when you dispense, against the pairs your hospital has approved. Where none is set up, the dispensing step says so.",
   ixReading:"Interaction: checking…",ixFailed:"Interaction: the check could not be read. Nothing can be released until it is read.",ixOff:"Interaction: not configured in this hospital. Nothing was checked.",ixClear:"Interaction: no pair found.",ixList:"Approved interaction list, version",ixNone:"none",
   medicineCard:"Medicine",batchCount:"Batches",suppliers:"Suppliers",removeHold:"Remove hold",
@@ -101,11 +102,11 @@ export const PHARMACY_DETAIL_TEXT={
   act:{dispense:"Dispenser",check:"Vérifier",handover:"Transmettre",label:"Imprimer l’étiquette",stop:"Demande d’arrêt",exception:"Revoir l’exception",part:"Donner une partie",subst:"Substituer",hold:"Suspendre",release:"Libérer le stock réservé",
    ask:"Demander au médecin",labelPreview:"Aperçu de l’étiquette",slip:"Consignes au patient",sheet:"Imprimer l’ordonnance"},
   stopNote:"Le médecin a demandé l’arrêt de cette ordonnance. Elle ne peut pas être remise.",
-  patient:"Patient",name:"Nom",number:"Numéro du patient",ageSex:"Âge et sexe",weight:"Poids",allergies:"Allergies",noAllergy:"Aucune enregistrée",allergyUnknown:"Non renseignées",
+  patient:"Patient",name:"Nom",number:"Numéro du patient",ageSex:"Âge et sexe",weight:"Poids",allergies:"Allergies",noAllergy:"Aucune enregistrée",
   rx:"Ordonnance",rxNumber:"Numéro",version:"version",prescriber:"Prescripteur",typePriority:"Type et priorité",prescribed:"Prescrite",authorized:"Autorisée",validUntil:"Valable jusqu’au",indication:"Indication",
   medicines:"Médicaments",cols:["Médicament","Dose","Voie","Fréquence","Durée","Prescrit","Donné","Restant","En stock","Lot"],exp:"pér.",
   sigGap:"La dose, la voie, la fréquence et la durée n’arrivent pas encore dans la file de la pharmacie.",
-  safety:"Contrôles de sécurité",allergyFound:"Allergie :",allergyNone:"Allergie : rien trouvé.",allergyNotRecorded:"Allergie : non renseignée pour ce patient.",
+  safety:"Contrôles de sécurité",allergyFound:"Allergie :",allergyNone:"Allergie : rien trouvé.",
   interaction:"Interaction : contrôlée à la dispensation, d’après les paires approuvées par votre hôpital. Si aucune n’est configurée, l’étape de dispensation l’indique.",
   ixReading:"Interaction : contrôle en cours…",ixFailed:"Interaction : le contrôle n’a pas pu être lu. Rien ne peut être libéré avant sa lecture.",ixOff:"Interaction : non configurée dans cet hôpital. Rien n’a été contrôlé.",ixClear:"Interaction : aucune paire trouvée.",ixList:"Liste d’interactions approuvée, version",ixNone:"aucune",
   medicineCard:"Médicament",batchCount:"Lots",suppliers:"Fournisseurs",removeHold:"Lever l’attente",
@@ -323,7 +324,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
   </div>}
   {careErr&&<p className={css.g} role="alert">{careErr}</p>}
   <Two a={<Card title={x.patient}><Kv items={[[x.name,patientName],[x.number,patientRef?patientRef.slice(0,8).toUpperCase():notYet("n")],[x.ageSex,ageSexText||notYet("a")],[x.weight,weightText||notYet("w")],
-    [x.allergies,allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:x.allergyUnknown]]}/></Card>}
+    [x.allergies,allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,lang)]]}/></Card>}
    b={<Card title={x.rx}><Kv items={[[x.rxNumber,order?.orderVersion!=null?x.version+" "+s(order.orderVersion):"—"],[x.prescriber,prescriberText||notYet("p")],[x.typePriority,priorityWord||"—"],
     [x.prescribed,prescribedText?at(prescribedText):notYet("d")],[x.authorized,authorizedText?at(authorizedText):notYet("u")],[x.validUntil,notYet("v")],[x.indication,indicationText||notYet("i")]]}/></Card>}/>
   <Card title={x.medicines}>
@@ -335,7 +336,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
   </Card>
   <Two a={<Card title={x.safety}>
     {allergy.status==="present"?<Note tone="r" icon={AlertTriangle}><b>{x.allergyFound}</b> {allergy.summary}</Note>
-     :allergy.status==="none"?<Note tone="k" icon={CircleCheck}><b>{x.allergyNone}</b></Note>:<Note tone="r" icon={AlertTriangle}><b>{x.allergyNotRecorded}</b></Note>}
+     :allergy.status==="none"?<Note tone="k" icon={CircleCheck}><b>{x.allergyNone}</b></Note>:<Note tone="r" icon={AlertTriangle}><b>{allergyGapWords(allergy.why,lang)}</b></Note>}
     {ix===null?<Note tone="n" icon={Info}>{x.ixReading}</Note>:ix==="failed"?<Note tone="r" icon={AlertTriangle}>{x.ixFailed}</Note>:ix.status==="NOT_CONFIGURED"?<Note tone="n" icon={Info}>{x.ixOff}</Note>
      :ix.findings.length?ix.findings.map((f,i)=><Note key={i} tone="r" icon={AlertTriangle}><b>{medName} + {f.with.map(w=>w.medication).join(", ")}</b>: {x.severity[s(f.severity)]??stateLabel(f.severity,lang)}.</Note>):<Note tone="k" icon={CircleCheck}><b>{x.ixClear}</b></Note>}
     {ix&&ix!=="failed"&&ix.contentVersion!=null&&<p className={css.g}>{x.ixList} {ix.contentVersion}.</p>}
@@ -349,7 +350,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
    :<p className={css.g}>{x.noEvents}</p>}
    <NoteSaveForm orderRef={orderRef} lang={lang} x={x} onSaved={()=>{setCareNotice(x.noteWord+" · "+x.send);retry();}}/></Card>
   <p className={css.g+" "+css.foot}>{x.doctorOnly}</p>
-  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{dispense:labelDispense&&typeof labelDispense==="object"?labelDispense:(labelDispense===null?null:(latest??null)),dispenses:mine,stock:Array.isArray(stock)?stock:[],med:medicine,person:v=>names(v),today:day,rx:{patientLine:[patientName,ageSexText,patientRef?patientRef.slice(0,8).toUpperCase():""].filter(Boolean).join(" · "),prescriber:prescriberText,allergy:allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:x.allergyUnknown,items:rxItems}}}/>}
+  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{dispense:labelDispense&&typeof labelDispense==="object"?labelDispense:(labelDispense===null?null:(latest??null)),dispenses:mine,stock:Array.isArray(stock)?stock:[],med:medicine,person:v=>names(v),today:day,rx:{patientLine:[patientName,ageSexText,patientRef?patientRef.slice(0,8).toUpperCase():""].filter(Boolean).join(" · "),prescriber:prescriberText,allergy:allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,lang),items:rxItems}}}/>}
   {ask&&<Suspense fallback={null}><PharmacyDrawers ask={ask} onChanged={retry}/></Suspense>}
  </div>;
 }

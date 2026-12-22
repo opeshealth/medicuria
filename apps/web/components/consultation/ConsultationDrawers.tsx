@@ -45,6 +45,8 @@ export type DrawerPatient={
  sex:string;
  wardBed:string;
  allergies:string[];
+ /** When no allergy is named: why it is not known, in words; null when the service says "no known allergies". */
+ allergyGap:string|null;
  activeDx:{code:string;display:string}[];
  activeMeds:{medication:string;doseLine:string}[];
 };
@@ -378,7 +380,7 @@ export function ConsultationDrawers({
    <header className="cvw-drawer-head">
     <div>
      <h2><HeaderIcon size={20} aria-hidden="true"/>{fr?titles[kind].fr:titles[kind].en}</h2>
-     <p className="cvw-drawer-sub">{patient.name} · {patient.wardBed} {patient.allergies.length>0?`· ${fr?"Allergies":"Allergies"}: ${patient.allergies.join(", ")}`:""}</p>
+     <p className="cvw-drawer-sub">{patient.name} · {patient.wardBed} {`· ${fr?"Allergies :":"Allergies:"} ${patient.allergies.join(", ")||patient.allergyGap||(fr?"aucune connue":"none known")}`}</p>
     </div>
     <button type="button" className="cvw-drawer-close" onClick={()=>requestClose("close")} aria-label={fr?"Fermer":"Close"}><X size={20}/></button>
    </header>
@@ -436,6 +438,7 @@ export function ConsultationDrawers({
     {kind==="rx"&&<form className="cvw-form" noValidate onSubmit={submitRx}>
      {/* Owner's drug-allergy guard box. It says what is true today: a coded allergy is not compared with the medicine, so the prescriber checks it. */}
      {patient.allergies.length>0&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{fr?"Allergies documentées":"Documented allergies"}: {patient.allergies.join(", ")}. {fr?"Comparez-les vous-même au médicament : le système ne le fait pas.":"Compare them with the medicine yourself: the system does not."}</p></div></div>}
+     {patient.allergies.length===0&&patient.allergyGap&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{patient.allergyGap}</p></div></div>}
      <AllergyReading id="cvw-rx-al" patientId={patient.patientId} lang={locale} reloadKey={allergyTurn} onChoice={setAllergyRead}/>
      <FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} onChange={(entry,version,formulation="")=>setRx(x=>({...x,entry,version,formulation,routeSystem:"",routeCode:""}))}/>
      <div className="cvw-form-row">
@@ -562,7 +565,9 @@ export function ConsultationDrawers({
        [fr?"Âge / Sexe":"Age / Sex",(patient.age!=null?`${patient.age} ${fr?"ans":"yrs"}`:"—")+(patient.sex&&patient.sex!=="—"?` · ${patient.sex}`:"")],
        [fr?"Localisation":"Location",patient.wardBed],
       ]}/>
-      {patient.allergies.length>0&&<p className="cvw-doc-allergy"><strong>{fr?"Allergies documentées":"Documented Allergies"}:</strong> {patient.allergies.join(", ")}</p>}
+      {/* The paper always says what is known about allergies: a missing line would read as "none". */}
+      {patient.allergies.length>0?<p className="cvw-doc-allergy"><strong>{fr?"Allergies documentées":"Documented Allergies"}:</strong> {patient.allergies.join(", ")}</p>
+       :<p className={patient.allergyGap?"cvw-doc-allergy":undefined}><strong>{fr?"Allergies :":"Allergies:"}</strong> {patient.allergyGap??(fr?"Aucune allergie connue":"No known allergies")}</p>}
       <div className="cvw-doc-body">
        {docKind==="summary"&&<><strong>{fr?"Diagnostics actifs":"Active diagnoses"}</strong>
        {patient.activeDx.length?<ul>{patient.activeDx.map((d,i)=><li key={i}><code>{d.code}</code> — {d.display}</li>)}</ul>:<p>{fr?"Aucun diagnostic actif enregistré.":"No active diagnosis recorded."}</p>}</>}

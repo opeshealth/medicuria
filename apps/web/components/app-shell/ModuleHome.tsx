@@ -8,7 +8,7 @@ import {ClipboardList,LogIn,Settings2,ShieldCheck} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
-import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
+import roleNav from "../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
@@ -24,8 +24,7 @@ import {supportHomeFor} from "../drawn-support/area-homes";
 import {theatreRoleFor} from "../surgery-and-theatre/theatre-data";
 import {wardRoleFor} from "../wards-maternity/ward-routes";
 import {ownHomeArea,profileHome} from "../../lib/app-shell/role-profile.mjs";
-import {screenPath as adminItScreenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {roleForProfile as adminItRoleFor} from "../../lib/identity-and-access/admin-it/model";
+import {adminItHomeRole,clinicHomeRole,drawnProfile,ownHomePage} from "../../lib/app-shell/own-home";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
 import styles from "./workspace-home.module.css";
@@ -46,17 +45,13 @@ const StockOfficeHome=dynamic(()=>import("../stock-office/StockOfficePages").the
 const DirectorWorkspace=dynamic(()=>import("../analytics/director/DirectorWorkspace").then(m=>m.DirectorWorkspace));
 const TheatreRoleHome=dynamic(()=>import("../surgery-and-theatre/TheatreHome").then(m=>m.TheatreRoleHome));
 const WardRoleHome=dynamic(()=>import("../wards-maternity/WardsHome").then(m=>m.WardRoleHome));
+const AdminItHome=dynamic(()=>import("../identity-and-access/admin-it/Pages").then(m=>m.HomePage));
+const ClinicHome=dynamic(()=>import("../support-clinics/SupportClinicsScreen").then(m=>m.SupportClinicsScreen));
 
 type Lang="en"|"fr";
 /** Role menu profiles (role-nav.json) whose home is the ward doctor's or the nurse's dashboard. */
 const PHYSICIAN_PROFILES=new Set(["R01","R03","R04"]);
 const NURSING_PROFILES=new Set(["R06","R07","R57"]);
-/** Profiles whose "My work" is a drawn page of its own (9-hr, 11-payroll): the staff HR workspace and the payroll home. */
-const OWN_HOME_PAGES:Record<string,string>={R04:"/workforce/emergency",R05:"/workforce/emergency",R31:"/workforce/hr/work",R31R:"/workforce/hr/work",R58:"/workforce/hr/work",R32:"/workforce/hr/payroll",R37:"/workforce/records?role=records",
- // Profiles added 18 December 2026 from drawings 9, 11 and 19 (occupational health, payroll roles, programme roles): their drawn homes are role-aware pages.
- R31OH:"/workforce/hr/work",R32A:"/workforce/hr/payroll",R32D:"/workforce/hr/payroll",R32H:"/workforce/hr/payroll",R32S:"/workforce/hr/payroll",R51:"/workforce/programmes",R52:"/workforce/programmes",R55:"/workforce/programmes",R55L:"/workforce/programmes",R51C:"/workforce/programmes",
- // The gate attendant works with visitors, not with the human resources desk (its area).
- R50:"/workforce/gate"};
 /** Theatre (13-theatre) and ward (14-wards-maternity) profiles: R20B and R20E are the ward manager of the theatre drawing. */
 const THEATRE_PROFILES=new Set(["R20","R20B","R20C","R20E","R21","R22","R22R","R22S"]);
 const WARD_PROFILES=new Set(["R03","R07","R10","R57"]);
@@ -64,8 +59,8 @@ const WARD_PROFILES=new Set(["R03","R07","R10","R57"]);
 const SUPPORT_HOMES:Record<string,string>={R23:"M15",R36:"M27",R27:"M20",R24:"M16",R33:"M25",R49:"M25-crew",R35:"M26-kitchen",R53:"programmes-uhc",R54:"programmes-financing"};
 type StartingTask={id:string;en:string;fr:string;icon:LucideIcon;detailEn:string;detailFr:string};
 const T={
- en:{title:"Platform operations",programmes:"Health programmes",start:"Start a task",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",refused:"That page is not part of your role, so you are back on your own work. Ask your administrator if you need it.",empty:"No starting tasks",emptyBody:"Use the menu to find your tools.",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation.",opening:"Opening your work…"},
- fr:{title:"Administration de la plateforme",programmes:"Programmes de santé",start:"Commencer une tâche",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",refused:"Cette page ne fait pas partie de votre rôle : vous êtes revenu à votre propre travail. Demandez à votre administrateur si vous en avez besoin.",empty:"Aucune tâche de départ",emptyBody:"Utilisez le menu pour retrouver vos outils.",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé.",opening:"Ouverture de votre travail…"}
+ en:{title:"Platform operations",programmes:"Health programmes",start:"Start a task",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",refused:"That page is not part of your role, so you are back on your own work. Ask your administrator if you need it.",empty:"No starting tasks",emptyBody:"Use the menu to find your tools.",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation.",opening:"Opening your work…",openOwn:"Open my work"},
+ fr:{title:"Administration de la plateforme",programmes:"Programmes de santé",start:"Commencer une tâche",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",refused:"Cette page ne fait pas partie de votre rôle : vous êtes revenu à votre propre travail. Demandez à votre administrateur si vous en avez besoin.",empty:"Aucune tâche de départ",emptyBody:"Utilisez le menu pour retrouver vos outils.",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé.",opening:"Ouverture de votre travail…",openOwn:"Ouvrir mon travail"}
 } as const;
 /** Starting points of the platform home (its only content). A workforce role home never lists menu destinations (rule 2.3). */
 const TASKS:readonly StartingTask[]=[
@@ -79,10 +74,10 @@ const screens=catalog.groups.flatMap(group=>group.modules.flatMap(module=>module
 const screenById=new Map(screens.map(screen=>[screen.id,screen]));
 const workAreas=new Map(catalog.groups.flatMap(group=>group.modules).map(module=>[module.id,module]));
 
-/** The drawn My work of the HR and payroll roles is a route of its own: the home opens it. */
-function OpenOwnPage({href,text}:{href:string;text:string}){
+/** The drawn My work of the HR and payroll roles is a route of its own: the home opens it. After a refusal (stay) the person reads the notice first and opens it with the link. */
+function OpenOwnPage({href,text,stay}:{href:string;text:string;stay:boolean}){
  const router=useRouter();
- useEffect(()=>{router.replace(href);},[href,router]);
+ useEffect(()=>{if(!stay)router.replace(href);},[href,router,stay]);
  return <section className={styles.refusal} role="status" data-own-home={href}><div><p><a href={href}>{text}</a></p></div></section>;
 }
 
@@ -109,8 +104,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  // Which home: the signed-in person's role as the server confirmed it (state.roleProfile, from verified claims or granted permissions)
  // decides first. Only when it is unknown do the granted work areas and the job title decide.
  // A job whose drawn sidebar is another profile's ("@R37": the medical records officer) opens that profile's drawn home, not the home of the menu it behaves as.
- const drawnAlias=((roleNav as {drawn?:Record<string,unknown>}).drawn??{})[state.roleProfile??""];
- const profile=typeof drawnAlias==="string"&&drawnAlias.startsWith("@")?drawnAlias.slice(1):dashboardProfile(state.roleProfile);
+ const profile=drawnProfile(state.roleProfile);
  const userRole=(state.account??state.user??"").toLowerCase();
  const hasPhysicianCaps=state.statuses.M05==="available"&&state.statuses.M08==="available";
  const isPhysicianUser=profile?PHYSICIAN_PROFILES.has(profile):hasPhysicianCaps||/\b(dr\.?|doctor|physician|surgeon|specialist|médecin|chirurgien|clinician)\b/.test(userRole);
@@ -118,10 +112,10 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const home=scope==="workforce"&&allowed;
  // The HR and payroll roles open their drawn "My work" page (a route of its own) when they are on their own area's home.
  const ownArea=state.roleProfile?profileHome(state.roleProfile):null;
- // The administration and IT jobs of drawing 15 (not the director) open the drawn My work on the role home address (G-S04) when no other area was asked for.
- const adminItRole=[profile,dashboardProfile(profile)].map(p=>adminItRoleFor(p)).find(Boolean);
- const adminItHome=home&&!askedArea&&!!adminItRole&&adminItRole!=="director"?adminItScreenPath("G-S04"):null;
- const ownPage=(home&&profile&&Object.hasOwn(OWN_HOME_PAGES,profile)&&(workArea===ownArea||(profile==="R58"&&!workArea))?OWN_HOME_PAGES[profile]:null)??adminItHome;
+ const ownPage=home?ownHomePage(state.roleProfile,state.statuses,askedArea):null;
+ // Drawings 15 (administration and IT) and 18 (equipment, specialist, statistics): the drawn home stands on the job's own area, in place of the general one.
+ const adminItRole=home&&!ownPage&&workArea===ownArea?adminItHomeRole(state.roleProfile):null;
+ const clinicRole=home&&!ownPage&&workArea===ownArea?clinicHomeRole(profile):null;
  // Role-aware precedence: Emergency/M06 physicians reach DoctorDashboard; triage nurses reach TriageDashboard;
  // ward clerks & admission approvers reach OfficeDashboard (reception/admission) rather than Charge Nurse.
  const triage=home&&(profile?profile==="R05":isTriageArea(workArea)&&!isPhysicianUser);
@@ -146,7 +140,9 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const director=home&&(profile==="R38"||profile==="R38A"||profile==="R38D");
  const supportKey=profile&&Object.hasOwn(SUPPORT_HOMES,profile)&&workArea===ownArea?SUPPORT_HOMES[profile]:workArea;
  const supportHome=home&&!triage&&!specialHome&&!nurse&&!doctor&&!office&&!diagnostics&&!director&&!!supportHomeFor(supportKey);
- const roleHome=ownPage?<OpenOwnPage href={ownPage} text={t.opening}/>
+ const roleHome=ownPage?<OpenOwnPage href={ownPage} text={refused?t.openOwn:t.opening} stay={refused}/>
+  :adminItRole?<div data-role-home data-admin-it-home={adminItRole}><AdminItHome role={adminItRole} user={state.user}/></div>
+  :clinicRole?<div data-role-home data-clinic-home={clinicRole}><ClinicHome screen="home" role={clinicRole} user={state.user}/></div>
   :triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:theatre?<TheatreRoleHome role={theatreRoleFor(profile==="R20B"||profile==="R20E"?"R07":profile)} user={state.user}/>
   :wardRole?<WardRoleHome role={wardRoleFor(profile)} user={state.user}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>
   :director?<DirectorWorkspace state={state}/>:stockHome?<StockOfficeHome user={state.user} area={stockHome} profile={state.roleProfile??null}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>

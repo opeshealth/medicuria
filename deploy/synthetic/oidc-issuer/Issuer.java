@@ -181,12 +181,16 @@ public final class Issuer {
 
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint.
    * medicuria_persona (and medicuria_role, the chosen demo card) let the web pick the role menu; they grant nothing. Only this token carries them:
-   * service tokens keep each service's exact claim contract. */
-  private static String session(Persona p, String client, String role) throws Exception {
+   * service tokens keep each service's exact claim contract. A renewed token keeps the sign-in's own sid and auth_time and never runs past end. */
+  private static String session(Persona p, String client, String role, String sid, long signedIn, long end) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label)
-        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + ",\"jti\":" + q(jti())
-        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
+        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid)
+        + (end == Long.MAX_VALUE ? "" : ",\"session_end\":" + end) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, Math.min(p.until, end)) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
+  }
+  /** The first token of a new sign-in. */
+  private static String session(Persona p, String client, String role) throws Exception {
+    return session(p, client, role, jti(), Instant.now().getEpochSecond(), Long.MAX_VALUE);
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
   private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null, 1, Long.MAX_VALUE); }
@@ -227,10 +231,10 @@ public final class Issuer {
     };
     StringBuilder html = new StringBuilder("""
       <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <title>Medicuria · Demo sign-in / Connexion de démonstration</title>
+      <title>Medicuria · Choose a job / Choisir un poste</title>
       <style>*{box-sizing:border-box}body{margin:0;background:#f7f5f0;color:#172b4d;font:20px/1.5 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:48px 24px}h1{font-size:34px;line-height:1.2;margin:12px 0 16px;font-weight:650}h2{font-size:24px;margin:0 0 20px}p{margin:8px 0}.brand{font-weight:700;letter-spacing:.06em;color:#073656}.notice{padding:20px 24px;border:1px solid #a8b3bb;border-radius:8px;background:#fff;margin:28px 0}.accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}form{margin:0;min-width:0}.account{font:inherit;color:#172b4d;background:#fff;border:1px solid #9daab3;border-radius:8px;padding:24px;text-align:left;width:100%;min-height:160px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere}.account strong{font-size:20px;color:#073656;font-weight:650}.account .fr{color:#475569}.account .scope{font-size:20px;margin-top:8px}.account:hover{border-color:#073656}.account:focus-visible,summary:focus-visible{outline:3px solid #1664d4;outline-offset:4px}details{margin-top:32px;border-top:1px solid #cbd2d5;padding-top:24px}summary{font-size:20px;cursor:pointer;min-height:48px;padding:8px 0}details .accounts{margin-top:20px}.other{min-height:96px}footer{margin-top:32px;color:#475569}footer p{font-size:20px}@media(max-width:600px){main{padding:28px 16px}h1{font-size:30px}.account{padding:20px;min-height:140px}.notice{padding:20px}}</style></head><body><main>
-      <p class="brand">Medicuria</p><h1>Choose your demo workspace<br><span lang="fr">Choisissez votre espace de démonstration</span></h1>
-      <div class="notice" role="note"><strong>SYNTHETIC TEST SIGN-IN · DEMONSTRATION ONLY</strong><p>No real identities or patient data. Choose an existing synthetic account; its permissions remain unchanged.</p><p lang="fr">Aucune identité ni donnée patient réelle. Choisissez un compte fictif existant ; ses autorisations restent inchangées.</p></div>
+      <p class="brand">Medicuria</p><h1>Choose a job<br><span lang="fr">Choisir un poste</span></h1>
+      <div class="notice" role="note"><strong>Shared job accounts · Comptes de poste partagés</strong><p>These accounts are not personal. Choosing one does not change its permissions.</p><p lang="fr">Ces comptes ne sont pas personnels. Votre choix ne change pas leurs autorisations.</p></div>
       <section aria-labelledby="featured-heading"><h2 id="featured-heading">Work accounts / <span lang="fr">Comptes de travail</span></h2><div class="accounts">
       """);
     List<String> displayed = new ArrayList<>();
@@ -358,6 +362,11 @@ public final class Issuer {
   }
   /** Verifies a session token this issuer minted and returns its persona, or null. */
   private static Persona sessionPersona(String token, String client) throws Exception {
+    String body = sessionClaims(token, client);
+    return body == null ? null : person(claim(body, "sub"));
+  }
+  /** The claims of a running session token this issuer minted for this client, or null. */
+  private static String sessionClaims(String token, String client) throws Exception {
     String[] part = token == null ? new String[0] : token.split("\\.");
     if (part.length != 3) return null;
     Signature v = Signature.getInstance("SHA256withRSA");
@@ -366,8 +375,66 @@ public final class Issuer {
     if (!v.verify(Base64.getUrlDecoder().decode(part[2]))) return null;
     String body = new String(Base64.getUrlDecoder().decode(part[1]), StandardCharsets.UTF_8);
     if (!issuer.equals(claim(body, "iss")) || !client.equals(claim(body, "aud")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
-    return person(claim(body, "sub"));
+    return body;
   }
+
+  // ---- renewal of a running session ------------------------------------------------------------------------------------------
+  /** The grant type of a renewal: the web server hands in the running session token and gets the next short one. */
+  private static final String RENEWAL = "urn:medicuria:params:oauth:grant-type:session-renewal";
+  /** Longest sign-in in hours on a stack without the staff sign-in service, which otherwise answers with the hospital's setting. */
+  private static final int DEFAULT_SESSION_HOURS = 12;
+  /** Asks the sign-in service whether a session may go on: takes the form, returns its JSON answer, or null when it does not answer 200. Replaced in tests. */
+  private static java.util.function.UnaryOperator<String> sessionCheck = Issuer::sessionCheckOverBackChannel;
+  private static String sessionCheckOverBackChannel(String form) {
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/session-check"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build();
+      var res = BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      return res.statusCode() == 200 ? res.body() : null;
+    } catch (Exception e) {
+      System.err.println("session check failed: " + e.getClass().getSimpleName());
+      return null;
+    }
+  }
+  /**
+   * The next token of a running session, or a refusal word. Nothing is kept here and the old token is not spent, so tabs that renew at the same
+   * moment each get a good token of the same sign-in. Every renewal asks the sign-in service about the account again:
+   *   access_denied            the account or this session may not go on; the web ends the session now
+   *   temporarily_unavailable  no answer; nothing is renewed and the running token ends at its own time
+   *   invalid_grant            no running session, or no rights now; nothing is renewed
+   */
+  private static String renew(String token, String client) throws Exception {
+    String body = sessionClaims(token, client);
+    if (body == null) return "invalid_grant";
+    // A token from before this change has no sid: its own id names the session.
+    String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid"), role = claim(body, "medicuria_role");
+    long signedIn = number(body, "auth_time"), hours = DEFAULT_SESSION_HOURS;
+    if (sub == null || sid == null || signedIn == 0) return "invalid_grant";
+    if (staffSigninUrl != null) {
+      String answer = sessionCheck.apply("user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8) + "&signed_in_at=" + signedIn);
+      if (answer == null) return "temporarily_unavailable";
+      if (answer.contains("\"allowed\":false")) return "access_denied";
+      hours = number(answer, "maxHours");
+      if (!answer.contains("\"allowed\":true") || hours < 1) return "temporarily_unavailable";
+      // Somebody without a sign-in account can only have come in by the job buttons, and only while these are on.
+      if (!answer.contains("\"known\":true") && !(demoPersonas && personas.values().stream().anyMatch(p -> p.sub.equals(sub)))) return "access_denied";
+    }
+    long end = signedIn + hours * 3600;
+    if (end <= Instant.now().getEpochSecond()) return "access_denied";
+    // Two job accounts may stand for one person: the one that signed in stays.
+    Persona named = personas.get(claim(body, "medicuria_persona")), p = named != null && named.sub.equals(sub) ? named : person(sub);
+    return p == null ? "invalid_grant" : session(p, client, role, sid, signedIn, end);
+  }
+  /** Only the web server, with its secret, may renew; a phone app or a service may not. */
+  private static void renewal(HttpExchange x, Map<String, String> f) throws Exception {
+    if (!same(f.get("client_id"), clientId) || !same(f.get("client_secret"), clientSecret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+    String next = renew(f.get("subject_token"), clientId);
+    if (next.indexOf('.') < 0) { json(x, next.equals("access_denied") ? 403 : next.equals("invalid_grant") ? 400 : 503, "{\"error\":" + q(next) + "}"); return; }
+    long left = number(new String(Base64.getUrlDecoder().decode(next.split("\\.")[1]), StandardCharsets.UTF_8), "exp") - Instant.now().getEpochSecond();
+    json(x, 200, "{\"access_token\":" + q(next) + ",\"token_type\":\"Bearer\",\"expires_in\":" + Math.max(0, left) + "}");
+  }
+
   /** The persona behind a service token this issuer minted for exactly the given audience (the subject token of a service-to-service exchange), or null. */
   private static Persona servicePersona(String token, String audience) throws Exception {
     String[] part = token == null ? new String[0] : token.split("\\.");
@@ -424,6 +491,7 @@ public final class Issuer {
       var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
       String grant = f.get("grant_type");
       if ("urn:ietf:params:oauth:grant-type:token-exchange".equals(grant)) { exchange(x, f); return; }
+      if (RENEWAL.equals(grant)) { renewal(x, f); return; }
       if ("client_credentials".equals(grant)) { clientCredentials(x, f); return; }
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
       if (g == null || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
@@ -487,7 +555,7 @@ public final class Issuer {
 
     String discovery = "{\"issuer\":" + q(issuer) + ",\"jwks_uri\":" + q(issuer + "/jwks") + ",\"subject_types_supported\":[\"public\"],"
         + "\"id_token_signing_alg_values_supported\":[\"RS256\"],\"response_types_supported\":[\"code\"],\"code_challenge_methods_supported\":[\"S256\"],"
-        + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
+        + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"," + q(RENEWAL) + "],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
     String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"sig\",\"alg\":\"RS256\",\"kid\":" + q(kid) + ",\"e\":\"AQAB\",\"n\":" + q(read(dir + "jwk_n")) + "}]}";
 
     HttpsServer server = listen(443, tls);

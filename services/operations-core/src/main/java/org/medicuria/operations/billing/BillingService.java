@@ -23,6 +23,8 @@ public class BillingService implements BillingLedgerPort {
  public void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
   zones=org.medicuria.operations.FacilityZones.operations(facilityZone)::read;
  }
+ /** The facility's time zone, UTC while none is known. Read outside any transaction: the source may ask M02. */
+ java.time.ZoneId zone(OperationWorkflow.Actor a){return zones.apply(a.cell(),a.facility()).orElse(java.time.ZoneOffset.UTC);}
  /** Reads the zone outside any transaction: the source may ask M02. */
  LedgerSpan span(OperationWorkflow.Actor a,String from,String to){
   if((from==null||from.isBlank())&&(to==null||to.isBlank()))return LedgerSpan.ALL;
@@ -521,12 +523,16 @@ public class BillingService implements BillingLedgerPort {
   if(kind!=null&&!kind.matches("[A-Z_]{1,40}"))throw BillingException.bad("invalid_kind");
   if(accountCode!=null&&!accountCode.matches("[A-Za-z0-9_.:-]{1,40}"))throw BillingException.bad("invalid_accountCode");
   return core.scoped(a,()->{
-   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT j.journal_id AS \"journalId\",j.journal_id AS \"entryId\",j.kind,j.source_type AS \"sourceType\",j.source_id AS \"sourceId\",j.currency,j.reverses_journal_id AS \"reversesJournalId\",j.posted_at AS \"postedAt\" "+
+   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT j.journal_id AS \"journalId\",j.journal_id AS \"entryId\",j.kind,j.source_type AS \"sourceType\",j.source_id AS \"sourceId\",j.currency,j.reverses_journal_id AS \"reversesJournalId\",j.posted_by AS \"postedBy\",j.posted_at AS \"postedAt\","+
+    // Why this entry takes no reversing entry from this reader; null when it does (the same rules as LedgerReportService.reverseJournal).
+    "CASE WHEN j.reverses_journal_id IS NOT NULL THEN 'IS_REVERSAL' WHEN j.kind<>'MANUAL_JOURNAL' THEN 'OTHER_DOCUMENT' "+
+    "WHEN EXISTS(SELECT 1 FROM medicuria_operations.m19_journals r WHERE r.cell_id=j.cell_id AND r.facility_id=j.facility_id AND r.reverses_journal_id=j.journal_id) THEN 'REVERSED' "+
+    "WHEN j.posted_by=? THEN 'SAME_PERSON' END AS \"reversalBlock\" "+
     "FROM medicuria_operations.m19_journals j WHERE j.cell_id=? AND j.facility_id=? AND (?::text IS NULL OR j.source_type=?) AND (?::uuid IS NULL OR j.source_id=?) "+
     "AND (?::text IS NULL OR j.kind=?) AND (?::text IS NULL OR EXISTS(SELECT 1 FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id AND l.account_code=?)) "+
     "AND (?::timestamptz IS NULL OR j.posted_at>=?::timestamptz) AND (?::timestamptz IS NULL OR j.posted_at<?::timestamptz) "+
     "ORDER BY j.posted_at DESC,j.journal_id LIMIT ? OFFSET ?",
-    a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode,span.from(),span.from(),span.until(),span.until(),limit,offset);
+    a.actor(),a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode,span.from(),span.from(),span.until(),span.until(),limit,offset);
    return withLines(a,rows);
   });
  }

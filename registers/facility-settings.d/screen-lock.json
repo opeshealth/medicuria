@@ -15,7 +15,7 @@
   "screenId": "M33-S06",
   "permission": "m33:read",
   "effect": "immediate",
-  "basis": "Doctor and nurse drawings, 13 December 2026: the lock button covers the screen and keeps the sign-in; the person's own PIN unlocks it. Industry default 3 tries, then sign-out. Wrong PINs also count in the sign-in lockout (lock_after), which is never weakened.",
+  "basis": "Doctor and nurse drawings, 13 December 2026: the lock button covers the screen and keeps the sign-in; the person's own PIN unlocks it. Industry default 3 tries, then sign-out. Wrong PINs also count with the wrong sign-ins and slow the answers; they never pause or lock the account.",
   "table": "medicuria_signin.settings.screen_unlock_tries",
   "state": "gap",
   "clinical": false,

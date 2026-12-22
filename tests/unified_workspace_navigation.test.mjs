@@ -323,7 +323,7 @@ const DRAWN_9_21=[["R31","9-hr","HR officer"],["R31R","9-hr","HR officer"],["JOB
  ["R39","15-administration-it","System administrator"],["R43","15-administration-it","System administrator"],["R43C","15-administration-it","System administrator"],
  ["R41","15-administration-it","Security and privacy officer"],["R42","15-administration-it","Security and privacy officer"],["JOB-PRIVACYANDAUDITOFFICER","15-administration-it","Security and privacy officer"],
  ["R40","15-administration-it","Clinical content lead"],["JOB-MEDICALDIRECTOR","15-administration-it","Clinical content lead"],
- ["R44","15-administration-it","IT engineer"],["R45","15-administration-it","IT engineer"],["R47","15-administration-it","IT engineer"],["JOB-ITADMINISTRATOR","15-administration-it","IT engineer"],["R48","15-administration-it","IT engineer"],["R60","15-administration-it","IT engineer"],
+ ["R44","15-administration-it","IT engineer"],["R45","15-administration-it","IT engineer"],["R47","15-administration-it","IT engineer"],["R48","15-administration-it","IT engineer"],["R60","15-administration-it","IT engineer"],
  ["R23","16-blood-bank-mortuary","Blood bank technician"],["JOB-BLOODBANKSCIENTIST","16-blood-bank-mortuary","Blood bank technician"],["R36","16-blood-bank-mortuary","Mortuary attendant"],["JOB-MORTUARYATTENDANT","16-blood-bank-mortuary","Mortuary attendant"],
  ["R27","17-insurance-referrals-transport","Insurance officer"],["JOB-INSURANCEOFFICER","17-insurance-referrals-transport","Insurance officer"],["R24","17-insurance-referrals-transport","Referral coordinator"],
  ["R33","17-insurance-referrals-transport","Transport dispatcher"],["JOB-TRANSPORTOFFICER","17-insurance-referrals-transport","Transport dispatcher"],["R49","17-insurance-referrals-transport","Ambulance crew"],["JOB-DRIVERAMBULANCECREW","17-insurance-referrals-transport","Ambulance crew"],
@@ -342,7 +342,16 @@ const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a
  "18-support-services-clinics|Dietitian":["Meal substitutions","Kitchen incidents"],"18-support-services-clinics|Kitchen lead":["Meal substitutions","Kitchen incidents"],
  "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
 // Not in the drawing: the owner decided on 22 December 2026 that the administrator adds staff and Human Resources approve.
-const OWNER_EXTRA={R47:["Staff accounts","Add staff"],"JOB-ITADMINISTRATOR":["Staff accounts","Add staff"]};
+// The director and the administrators see all staff and beds (owner, 22 December 2026).
+const SEE_ALL=["Staff list","Beds and wards"],OWNER_EXTRA={R38:SEE_ALL,R38A:SEE_ALL,R38D:SEE_ALL,"JOB-HOSPITALDIRECTOR":SEE_ALL,R39:SEE_ALL,R47:["Staff accounts","Add staff",...SEE_ALL]};
+test("the IT administrator has the drawn System administrator menu, then the IT engineer lines: no access administrator job (owner, 22 December 2026)",()=>{
+ const labels=plan=>plan.sections.flatMap(s=>s.items.map(i=>i.en)),foot=["Reports","Settings","Notifications","Help"];
+ const admin=labels(nav.drawn.R39),engineer=labels(nav.drawn.R47).filter(l=>!foot.includes(l)&&!["Staff accounts","Add staff","Staff list","Beds and wards"].includes(l));
+ const job=labels(nav.drawn["JOB-ITADMINISTRATOR"]);
+ assert.deepEqual(job,[...admin.filter(l=>!foot.includes(l)),...engineer,...foot]);
+ assert.equal(new Set(job).size,job.length,"no line twice");
+ for(const language of ["en","fr"])assert.deepEqual(drawnItems(sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:"JOB-ITADMINISTRATOR"}}))),nav.drawn["JOB-ITADMINISTRATOR"].sections.flatMap(s=>s.items.map(i=>i[language])),language);
+});
 test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",()=>{
  const screenIds=new Set([...catalog.shared.screens.map(s=>s.id),...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>s.id)))]);
  const shown=item=>!!item.href||(item.ids??[]).some(id=>screenIds.has(id));
@@ -527,7 +536,7 @@ test("pharmacy sidebar: the queue count is read only when its item is on the men
  assert.deepEqual(current("/workforce/pharmacy/medication-stock-and-expiry?view=stock"),["Inventory"]);
  assert.deepEqual(current("/workforce/pharmacy/medication-stock-and-expiry"),["Stock & Expiry"]);
  // Only items marked "match":"exact" take precedence by their query: the laboratory Settings item keeps its current behaviour.
- assert.ok(Object.entries(nav.drawn).every(([role,menu])=>role==="R11"||role==="R39"||role==="R41"||!JSON.stringify(menu).includes('"match"')));
+ assert.ok(Object.entries(nav.drawn).every(([role,menu])=>role==="R11"||role==="R39"||role==="JOB-ITADMINISTRATOR"||role==="R41"||!JSON.stringify(menu).includes('"match"')));
  // The administration drawing (15) shares four screens between two pages each; those items choose their page with ?view= and are the only ones that match exactly.
  for(const role of ["R39","R41"])for(const item of nav.drawn[role].sections.flatMap(s=>s.items))if(item.match==="exact")assert.match(item.href,/\?view=(competency|requests|erasure|settings)$/,role+": "+item.en);
 });

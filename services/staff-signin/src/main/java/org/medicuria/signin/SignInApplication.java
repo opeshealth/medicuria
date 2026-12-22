@@ -30,11 +30,12 @@ import org.springframework.core.env.MapPropertySource;
 @EnableAutoConfiguration(exclude = {MultipartAutoConfiguration.class, HttpEncodingAutoConfiguration.class, ErrorMvcAutoConfiguration.class,
     JmxAutoConfiguration.class, SpringApplicationAdminJmxAutoConfiguration.class, TaskExecutionAutoConfiguration.class, TaskSchedulingAutoConfiguration.class})
 @Import({SignInController.class, EmergencyAccessOverviewController.class, StaffAdminController.class, StaffAccountController.class,
-    AdminSettingsController.class, LeavingAccessController.class})
+    AdminSettingsController.class, LeavingAccessController.class, SessionController.class})
 public class SignInApplication {
   /**
    * Starts the web server for these pages on host:port (0 for any free port). The values here win over any SERVER_* or spring.* setting in the
-   * environment: the service's own settings (MEDICURIA_SIGNIN_*) are the only ones that apply. Eight request threads, as before the move.
+   * environment: the service's own settings (MEDICURIA_SIGNIN_*) are the only ones that apply. 64 request threads,
+   * because an answer slowed after wrong tries holds one for up to five seconds; SecretHasher keeps the hashing at eight at once.
    */
   static ConfigurableApplicationContext start(SignInServer server, String host, int port) {
     var app = new SpringApplication(SignInApplication.class);
@@ -45,7 +46,7 @@ public class SignInApplication {
       context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("staff-signin", Map.of(
           "server.address", host,
           "server.port", String.valueOf(port),
-          "server.tomcat.threads.max", "8",
+          "server.tomcat.threads.max", "64",
           "server.tomcat.threads.min-spare", "2",
           "server.tomcat.accept-count", "64",
           "server.forward-headers-strategy", "none",

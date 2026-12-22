@@ -20,7 +20,7 @@ const states=[
  {key:"S01",label:"Loading",message:"No source fetch is active. Clinical commands remain locked."},
  {key:"S02",label:"Empty",message:"No authorized records are connected to this interface."},
  {key:"S03",label:"Ready",message:"A real ready state requires the authoritative source version."},
- {key:"S04",label:"Dirty",message:"Any demonstration input exists only in volatile memory."},
+ {key:"S04",label:"Dirty",message:"Any example input exists only in volatile memory."},
  {key:"S05",label:"Validating",message:"No actual clinical validation or submission was made."},
  {key:"S06",label:"Confirmed",message:"Confirmation requires a durable server receipt and source revision."},
  {key:"S07",label:"Validation error",message:"Approved field dictionary and clinical validation rules are not connected."},
@@ -60,22 +60,22 @@ function PreviewField({field,value,onChange}:{field:SpecificField;value:string;o
  const props={id,disabled:locked,value,autoComplete:"off" as const,"aria-describedby":id+"-help",onChange:(e:{target:{value:string}})=>onChange(e.target.value)};
  const label=field.label;
  return <label htmlFor={id} className="syn-specific-field" data-canonical-field={field.id}><span>{label}</span>
-  {field.widget==="textarea"?<textarea {...props} maxLength={300} rows={4} placeholder="Demonstration text only"/>:
-   <input {...props} type={locked?"text":field.widget} maxLength={160} spellCheck={false} placeholder={locked?"Server/clinical contract required":"Synthetic values only"}/>}
-  <small id={id+"-help"}>{locked?"Locked until approved field dictionary and clinical/permission validation.":"Demonstration only. Requiredness, valid ranges and source are not yet approved."}</small>
+  {field.widget==="textarea"?<textarea {...props} maxLength={300} rows={4} placeholder="Example text only"/>:
+   <input {...props} type={locked?"text":field.widget} maxLength={160} spellCheck={false} placeholder={locked?"Server/clinical contract required":"Invented values only"}/>}
+  <small id={id+"-help"}>{locked?"Locked until approved field dictionary and clinical/permission validation.":"Example only. Requiredness, valid ranges and source are not yet approved."}</small>
  </label>;
 }
 function FormSpecimen({spec,tab,values,setField,onReview,onClear,onCancelReview}:{spec:SpecificScreenSpec;tab:number;values:Record<string,string>;setField:(id:string,v:string)=>void;onReview:()=>void;onClear:()=>void;onCancelReview:()=>void}){
  if(tab===spec.tabs.length-1)return <div>
-  <h3>Review demonstration entry</h3>
+  <h3>Review example entry</h3>
   <p>No review of real clinical data is possible. The sections below show only whether an illustrative input was entered.</p>
-  <dl className="syn-specific-attrs">{spec.fields.map(f=><div key={f.id}><dt>{f.label}</dt><dd>{f.widget==="restricted"?"Restricted":values[f.id]?.trim()?"Synthetic entry supplied":"Not entered"}</dd></div>)}</dl>
+  <dl className="syn-specific-attrs">{spec.fields.map(f=><div key={f.id}><dt>{f.label}</dt><dd>{f.widget==="restricted"?"Restricted":values[f.id]?.trim()?"Example entry supplied":"Not entered"}</dd></div>)}</dl>
   <section className="syn-specific-notice"><strong>Required independent safety checks</strong><p>{spec.authorityWorkflow}</p><p>All real inputs must pass approved validation, current source revision, RBAC, tenant/patient scope, idempotency, durable audit and service verification before action.</p></section><button type="button" className="syn-specific-secondary" onClick={onCancelReview}><Undo2 aria-hidden="true"/>Return to fields (cancel review)</button><LockedAction label={spec.primaryAction}/></div>;
  const fields=spec.fields.filter(f=>f.tabIndex===tab);
  return <div><h3>{spec.tabs[tab]}</h3><p>Fields taken from the canonical screen register. Unknown clinical constraints remain locked or unapproved.</p>
   <form className="syn-specific-form" noValidate onSubmit={e=>{e.preventDefault();onReview();}}>
   {fields.map(f=><PreviewField key={f.id} field={f} value={values[f.id]??""} onChange={v=>setField(f.id,v)}/>)}
-  <div className="syn-specific-form-actions"><button className="syn-specific-primary" type="submit"><Eye aria-hidden="true"/>Review synthetic draft</button><button type="button" className="syn-specific-secondary" onClick={onClear}><Eraser aria-hidden="true"/>Clear demo draft</button></div></form></div>;
+  <div className="syn-specific-form-actions"><button className="syn-specific-primary" type="submit"><Eye aria-hidden="true"/>Review example draft</button><button type="button" className="syn-specific-secondary" onClick={onClear}><Eraser aria-hidden="true"/>Clear example draft</button></div></form></div>;
 }
 function Filters({spec}:{spec:SpecificScreenSpec}){
  const [q,setQ]=useState(""),[open,setOpen]=useState(false),[scope,setScope]=useState(""),[status,setStatus]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState(""),[sort,setSort]=useState("recent"),[size,setSize]=useState("25"),[applied,setApplied]=useState(false),[columns,setColumns]=useState(true);
@@ -110,7 +110,7 @@ function Details({spec,tab}:{spec:SpecificScreenSpec;tab:number}){
 function Compare({spec,tab,reason,onReason}:{spec:SpecificScreenSpec;tab:number;reason:string;onReason:(v:string)=>void}){
  const final=tab===spec.tabs.length-1;
  return <div><h3>{spec.tabs[tab]}</h3>
-  {final?<div className="syn-specific-review"><label>Review rationale (synthetic text only)<textarea rows={4} maxLength={300} value={reason} onChange={e=>onReason(e.target.value)} placeholder="Reason must be verified against source policy"/></label><p>Independent reviewer, version conflict, consent and source integrity must be server-confirmed.</p><LockedAction label={spec.primaryAction}/><label className="syn-specific-independent-check"><input type="checkbox" checked={false} disabled/>Independent reviewer and current revision verification required</label><LockedAction label="Request independent approval"/></div>:
+  {final?<div className="syn-specific-review"><label>Review rationale (invented text only)<textarea rows={4} maxLength={300} value={reason} onChange={e=>onReason(e.target.value)} placeholder="Reason must be verified against source policy"/></label><p>Independent reviewer, version conflict, consent and source integrity must be server-confirmed.</p><LockedAction label={spec.primaryAction}/><label className="syn-specific-independent-check"><input type="checkbox" checked={false} disabled/>Independent reviewer and current revision verification required</label><LockedAction label="Request independent approval"/></div>:
   <div className="syn-specific-compare">{spec.fields.filter((_,i)=>tab===0?i<Math.ceil(spec.fields.length/2):i>=Math.ceil(spec.fields.length/2)).map(f=><section key={f.id}><h4>{f.label}</h4><dl><div><dt>Current authoritative value</dt><dd>Not connected</dd></div><div><dt>Proposed or referenced value</dt><dd>Not connected</dd></div></dl></section>)}</div>}
  </div>;
 }

@@ -13,6 +13,7 @@
  * and emergencies are put on top, even though the drawn sub-line says "longest wait first".
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,HeartPulse,History,Info,MessageSquare,MousePointerClick,NotebookText,RefreshCw,Scale,Send,Smile,Stethoscope,Thermometer,TriangleAlert,Users,Wind,Activity} from "lucide-react";
@@ -25,6 +26,7 @@ import {waitText} from "../../lib/wait-text";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {commandLedger,readHandoff,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {readConsultationPoints,readRecordedAssessment} from "../triage/signed-cases";
 import {useSignedCases} from "../triage/SignedPatients";
@@ -131,7 +133,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const [asked,setAsked]=useState<Record<string,string|null>>({});
  const [now,setNow]=useState(()=>Date.now());
  const [query,setQuery]=useState(""),[sort,setSort]=useState<{col:number;dir:"asc"|"desc"}|null>(null);
- const [sel,setSel]=useState<string>(""),[starting,setStarting]=useState(""),[form,setForm]=useState<Form>(blank()),[busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState<string>("");
+ const [sel,setSel]=useState<string>(""),[starting,setStarting]=useState(""),[form,setForm]=useState<Form>(blank()),[busy,setBusy]=useState(false),[bad,setBad]=useState<string>("");
  const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),measured=useRef(new Map<string,Record<string,string>>()),revs=useRef(new Map<string,number>());
  const stepKey=(caseId:string,st:TriageStep)=>caseId+"|"+st.action+"|"+JSON.stringify(st.extra??null);
  const signed=useSignedCases(true);
@@ -178,7 +180,8 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   const worker=async()=>{for(let k=queue.shift();k&&live;k=queue.shift()){const [p,c]=k.split("|");const r=await readRecordedAssessment(p,c);if(!live)return;
    setAsked(m=>({...m,[c]:r.state==="ready"?(r.record.arrivalReason??r.record.narrative?.split("\n")[0]??null):null}));}};
   await Promise.all([worker(),worker(),worker(),worker()]);})();return()=>{live=false;};},[wanted]);// eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
+ const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
 
  const name=(id:string)=>who[id]?.name??(who[id]?.loading?"…":t.notRead);
  const stationName=(id:string|null)=>{const x=stations.find(y=>y.id===id);return x?(L==="fr"?x.nameFr:x.nameEn):"";};
@@ -295,15 +298,15 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
     const p=await sendTriageSteps({ledger:ledger.current,caseId:row.caseId,revision:result.revision,screen:"M03-S03",steps:[{action:"CLINICIAN_PRIORITY_SET",extra:{text:form.ac}}],post:post(row.patientId,row.caseId)});
     if(p.kind!=="done")extra=t.priorityOther;
    }else extra=t.priorityOther;
-   setToast((h.kind==="queued"?t.okQueued:h.kind==="heldPayment"?t.okHeldPayment:h.kind==="heldVitals"||h.kind==="heldTriage"?t.okHeld:h.kind==="none"?t.okNone:t.okUnknown)+extra);
+   say((h.kind==="queued"?t.okQueued:h.kind==="heldPayment"?t.okHeldPayment:h.kind==="heldVitals"||h.kind==="heldTriage"?t.okHeld:h.kind==="none"?t.okNone:t.okUnknown)+extra);
    measured.current.clear();back();void load();void signed.reload();
   }finally{setBusy(false);}
  }
 
- const toastEl=<p className={s.toast} role="status" aria-live="polite" data-nurse-triage-toast="">{toast}</p>;
+ const toastEl=<SavedNotice notice={notice} className={s.toast} data={{"data-nurse-triage-toast":""}}/>;
  // <total-nurse-3> begin: the repeat triage card
  if(again)return <NurseTriageAgain patientId={again.patientId} caseId={again.caseId} labels={labels} waited={null}
-  onClose={m=>{setAgain(null);if(m)setToast(m);const u=new URL(window.location.href);u.searchParams.delete("case");window.history.replaceState(null,"",u.toString());void signed.reload();void load();window.scrollTo(0,0);}}/>;
+  onClose={m=>{setAgain(null);if(m)say(m);const u=new URL(window.location.href);u.searchParams.delete("case");window.history.replaceState(null,"",u.toString());void signed.reload();void load();window.scrollTo(0,0);}}/>;
  // <total-nurse-3> end
  // ---- the triage card ----
  if(sel&&row){
@@ -320,7 +323,8 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    <section className={s.card} aria-label={name(row.patientId)} data-nurse-triage-banner="">
     <b className={s.who}>{name(row.patientId)}</b>
     {demo?<div className={s.g}>{demo}</div>:null}
-    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>:null}
+    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
+    :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
    </section>
    <form className={s.card} onSubmit={e=>{e.preventDefault();void sign();}} noValidate data-nurse-triage-card="">
     {opt("arr",t.arrived,Footprints,t.arrivedOpts.map((l,i)=>[String(i),l]))}

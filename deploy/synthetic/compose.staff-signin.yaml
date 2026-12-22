@@ -32,6 +32,9 @@ services:
     networks: [backend]
     hostname: staff-signin
     environment:
+      # Sign-in tries a minute from one network address. The whole hospital often shares one address, so this covers a full class or a shift change;
+      # wrong tries never freeze an account, they only slow the answer. registers/facility-settings.d/sign-in-tries.json
+      MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE: ${MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE:-120}
       # Notices about staff accounts to M37 as its own service principal (m37:create). The secret comes from init/round3-links.sh, the certificate
       # authority from init/staff-signin-init.sh. Without the secret the service starts and says that notices are off.
       MEDICURIA_SIGNIN_NOTICES_BASE_URL: https://ops-api-synthetic.test:8443

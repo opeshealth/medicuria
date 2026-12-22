@@ -85,8 +85,8 @@ export function PriceListPage(){
   if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";};
  const step=async(r:PriceItem,op:"approve"|"retire")=>{
   // The price of a new item can only be used with its charge code: the second person approves the item first, then its price.
-  if(op==="approve"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/approve");if(!c.ok){toast.show(refusal(w,c.code));return;}}
-  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op);if(!x.ok)toast.show(refusal(w,x.code));else done(w("Saved"));};
+  if(op==="approve"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/approve");if(!c.ok){toast.fail(refusal(w,c.code));return;}}
+  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op);if(!x.ok)toast.fail(refusal(w,x.code));else done(w("Saved"));};
  /** The whole list for the print and for Excel; null when it could not be read to its end. */
  const printLines=async()=>{const all=await everyPage<PriceItem>("price-list");return all.ok?all.items.map(r=>({key:r.priceId,cells:[r.chargeCode||"—",nm(r),unit(r),price(r),coverWord,w(st(r))]})):null;};
  // The new price waiting for an active item stands on another line, perhaps on another page: it is read for the item that is open.

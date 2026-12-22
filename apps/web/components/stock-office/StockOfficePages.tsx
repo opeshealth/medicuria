@@ -44,7 +44,7 @@ export const isStockSpecPage=(v:string):v is StockSpecPage=>Object.hasOwn(STOCK_
 export const stockHref=(page:StockSpecPage|"scan"|"help"|"request-queue"|"picking-queue"|"approval-queue")=>(PROCUREMENT_PAGES as readonly string[]).includes(page)?"/workforce/procurement/"+page:"/workforce/stores/"+page;
 
 function useLang():Lang{const [raw]=useShellLanguage();return raw==="fr"?"fr":"en";}
-const NOT_BUILT={en:"Not built yet: no service records this step.",fr:"Pas encore construit : aucun service n’enregistre cette étape."};
+const NOT_BUILT={en:"Not available yet: no service records this step.",fr:"Pas encore disponible : aucun service n’enregistre cette étape."};
 
 /** One drawn stock office page with no service yet. */
 export function StockSpecRoute({page}:{page:StockSpecPage}){
@@ -132,7 +132,7 @@ const HOME={
   kpis:{manager:[],auditor:[],requester:[],storekeeper:[["To pick","approved requests"],["To issue","picked"],["Deliveries due","purchase orders"],["Low stock","items"],["Expiring or expired","batches"]],
    procurement:[["To buy","low and not ordered"],["Orders open",""],["Invoices to match",""],["Budget left","all categories"]]},
   tabs:{manager:["Approval queue","Request queue","Inspection queue"],auditor:["Approval queue","Sign-off queue"],requester:["Request queue","Delivery queue","Top-up queue"],storekeeper:["Request queue","Picking queue","Receiving queue","Return queue","Transfer queue","Count and disposal queue"],procurement:["Buying queue","Quotation queue","Order queue","Delivery queue","Invoice queue"]},
-  cards:{manager:[],auditor:[],requester:[],storekeeper:["Stock value by category","Issued to departments"],procurement:["Budget used, %","Supplier on-time delivery"]},
+  cards:{manager:[],auditor:[],requester:[],storekeeper:["Stock value by category","Issued to departments, units"],procurement:["Budget used, %","Supplier on-time delivery"]},
   missing:"Not available yet: ",noList:"no list of this exists yet.",noFigure:"this figure is not given by any service yet.",noActivity:"no activity list exists yet.",noAlerts:"no stock alerts exist yet.",
   unread:"This could not be read. This does not mean it is empty.",noAlertsNow:"No alerts",someone:"Staff member",
   nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open",waitingTime:"Waiting",adjQ:(n:number)=>`${n} adjustment(s) waiting for approval.`,quarQ:(n:number)=>`${n} quarantined batch(es) held.`,coldQ:(n:number)=>`${n} cold-chain alarm(s) in the log.`,vitalOut:(t:string)=>`Vital stock out: ${t}`,
@@ -144,7 +144,7 @@ const HOME={
   kpis:{manager:[],auditor:[],requester:[],storekeeper:[["À prélever","demandes approuvées"],["À sortir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmé ou bientôt périmé","lots"]],
    procurement:[["À acheter","bas et non commandés"],["Commandes ouvertes",""],["Factures à rapprocher",""],["Budget restant","toutes catégories"]]},
   tabs:{manager:["File d’approbation","File des demandes","File d’inspection"],auditor:["File d’approbation","File des visas"],requester:["File des demandes","File des livraisons","File de réapprovisionnement"],storekeeper:["File des demandes","File de prélèvement","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
-  cards:{manager:[],auditor:[],requester:[],storekeeper:["Valeur du stock par catégorie","Servi aux services"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
+  cards:{manager:[],auditor:[],requester:[],storekeeper:["Valeur du stock par catégorie","Servi aux services, unités"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
   missing:"Pas encore disponible : ",noList:"aucune liste n’existe encore.",noFigure:"aucun service ne donne encore ce chiffre.",noActivity:"aucune liste d’activité n’existe encore.",noAlerts:"aucune alerte du magasin n’existe encore.",
   unread:"Ceci n’a pas pu être lu. Cela ne signifie pas que c’est vide.",noAlertsNow:"Aucune alerte",someone:"Membre du personnel",
   nothing:"Rien en attente.",pick:"Prélever",issue:"Sortie",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Rupture vitale : ${t}`,
@@ -180,9 +180,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  // why: null while a figure is on its way, then the reason it is missing; a card never says "could not be read" while it still loads.
  type Extra={low:number|null;expiring:number|null;orders:number|null;ordersValue:string|null;waiting:number|null;adjPending:number|null;quarantine:number|null;coldAlarms:number|null;outOfStock:number|null;
   vitalOut:{itemId:string;title:string}[]|null;stockValue:string|null;stockValueCurrency:string;byClass:[string,number][]|null;
-  activity:{at:string;who:string;ref?:string;what:string}[]|null;toBuy:number|null;budgetLeft:string|null;budgetUsed:[string,number][]|null;onTime:[string,number][]|null;onTimeAll:number|null;issued:[string,number][]|null;approvals:number|null;
-  why:Partial<Record<"stock"|"issued"|"budgets"|"delivery"|"activity"|"low"|"expiring"|"waiting",Unread>>};
- const [extra,setExtra]=useState<Extra>(()=>({low:null,expiring:null,orders:null,ordersValue:null,waiting:null,adjPending:null,quarantine:null,coldAlarms:null,outOfStock:null,vitalOut:null,stockValue:null,stockValueCurrency:"",byClass:null,activity:null,toBuy:null,budgetLeft:null,budgetUsed:null,onTime:null,onTimeAll:null,issued:null,approvals:null,why:{}}));
+  activity:{at:string;who:string;ref?:string;what:string}[]|null;toBuy:number|null;budgetLeft:string|null;budgetsKept:number|null;budgetUsed:[string,number][]|null;onTime:[string,number][]|null;onTimeAll:number|null;issued:[string,number][]|null;approvals:number|null;
+  why:Partial<Record<"stock"|"issued"|"budgets"|"delivery"|"activity"|"low"|"expiring"|"waiting"|"orders"|"toBuy",Unread>>};
+ const [extra,setExtra]=useState<Extra>(()=>({low:null,expiring:null,orders:null,ordersValue:null,waiting:null,adjPending:null,quarantine:null,coldAlarms:null,outOfStock:null,vitalOut:null,stockValue:null,stockValueCurrency:"",byClass:null,activity:null,toBuy:null,budgetLeft:null,budgetsKept:null,budgetUsed:null,onTime:null,onTimeAll:null,issued:null,approvals:null,why:{}}));
  useEffect(()=>{if(role==="requester")return;let live=true;
   type R=Record<string,unknown>;
   const buying=role==="procurement",deciding=role==="manager"||role==="auditor",store=!buying;
@@ -199,7 +199,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    vitalOut:Array.isArray(k.vitalOut)?(k.vitalOut as R[]).map(x=>({itemId:String(x.itemId??""),title:String(x.title??"")})):null,
    stockValue:k.stockValueMinor==null?null:String(k.stockValueMinor),stockValueCurrency:String(k.stockValueCurrency??""),
    byClass:Array.isArray(k.stockValueByCategory)?(k.stockValueByCategory as R[]).map(x=>[stockClassName(String(x.category??""),lang),Number(x.valueMinor??0)] as [string,number]):[]}),"stock");
-  put(listRows("M21/procurement/office/orders?limit=100"),o=>{const ordered=o.filter(x=>x.state==="ORDERED");return {orders:ordered.length,ordersValue:ordered.length?sumMoney(ordered,"amountMinor"):null};});
+  put(listRows("M21/procurement/office/orders?limit=100"),o=>{const ordered=o.filter(x=>x.state==="ORDERED");return {orders:ordered.length,ordersValue:ordered.length?sumMoney(ordered,"amountMinor"):null};},"orders");
   if(store){
    put(listRows("M22/stores/reports/expiry?limit=100"),e=>({expiring:e.length}),"expiring");
    put(listRows("M22/stores/adjustments?state=PENDING&limit=100"),x=>({adjPending:x.length}));
@@ -211,8 +211,8 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
   if(buying){
    // S345/S346: reorder suggestions not yet bought, orders waiting for an invoice, budgets, supplier delivery performance.
    put(listRows("M21/procurement/office/three-way?limit=100"),x=>({waiting:x.filter(y=>y.state==="WAITING").length}),"waiting");
-   put(askOnce<R>("M22/stores/office/reorder-suggestions?limit=1"),x=>({toBuy:x.counts&&typeof x.counts==="object"?Number((x.counts as R).NOT_YET_BOUGHT??0):null}));
-   put(listRows("M21/procurement/office/budgets?limit=100"),b=>({budgetLeft:b.length?sumMoney(b,"remainingMinor"):null,
+   put(askOnce<R>("M22/stores/office/reorder-suggestions?limit=1"),x=>({toBuy:x.counts&&typeof x.counts==="object"?Number((x.counts as R).NOT_YET_BOUGHT??0):null}),"toBuy");
+   put(listRows("M21/procurement/office/budgets?limit=100"),b=>({budgetsKept:b.length,budgetLeft:b.length?sumMoney(b,"remainingMinor"):null,
     budgetUsed:b.filter(x=>Number(x.limitMinor??0)>0).slice(0,7).map(x=>[String(x.costCentre??""),Math.round((Number(x.limitMinor)-Number(x.remainingMinor??x.limitMinor))/Number(x.limitMinor)*100)] as [string,number])}),"budgets");
    put(askOnce<R>("M21/procurement/office/delivery-performance"),d=>({onTimeAll:d.onTimePercent!=null?Number(d.onTimePercent):null,
     onTime:Array.isArray(d.bySupplier)?(d.bySupplier as R[]).filter(x=>x.onTimePercent!=null).map(x=>[String(x.supplierTitle||x.supplierRef||""),Math.round(Number(x.onTimePercent))] as [string,number]).slice(0,10):[]}),"delivery");
@@ -234,14 +234,17 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
   return lang==="fr"?`${mins} min`:`${mins}m`;};
  const stockValueText=extra.stockValue!==null?stockMoney(Number(extra.stockValue),/^[A-Z]{3}$/.test(extra.stockValueCurrency)?extra.stockValueCurrency:null,lang):null;
  const next=(toPick??[])[0]??(toIssue??[])[0];
- const value=(n:StockRequestSummary[]|null|undefined)=>n?n.length:"—";
+ const value=(n:StockRequestSummary[]|null|undefined)=>n?n.length:rows===undefined?"…":lang==="fr"?"Non lu":"Not read";
+ // A figure that cannot be shown says why in words, never a bare dash: still loading, not given to this job, or not read.
+ const missing=(why:Unread|undefined)=>why==="denied"?(lang==="fr"?"Non ouvert":"Not open"):why?(lang==="fr"?"Non lu":"Not read"):"…";
+ const budgetText=extra.budgetLeft??(extra.budgetsKept===null?missing(extra.why.budgets):extra.budgetsKept===0?(lang==="fr"?"Aucun budget":"No budget"):lang==="fr"?"Plusieurs devises":"Several currencies");
  const kpis=w.kpis[role].map(([label,sub],i)=>({key:label,icon:KPI_ICONS[role][i],label,
   value:role==="storekeeper"&&i===0?value(toPick):role==="storekeeper"&&i===1?value(toIssue)
-   :role==="storekeeper"&&i===2?(extra.orders!==null?extra.orders:"—")
-   :role==="storekeeper"&&i===3?(extra.low!==null?extra.low:"—"):role==="storekeeper"&&i===4?(extra.expiring!==null?extra.expiring:"—")
-   :role==="procurement"&&i===0?(extra.toBuy!==null?extra.toBuy:"—")
-   :role==="procurement"&&i===1?(extra.orders!==null?extra.orders:"—"):role==="procurement"&&i===2?(extra.waiting!==null?extra.waiting:"—")
-   :role==="procurement"&&i===3?(extra.budgetLeft??"—"):"—",
+   :role==="storekeeper"&&i===2?(extra.orders??missing(extra.why.orders))
+   :role==="storekeeper"&&i===3?(extra.low??missing(extra.why.low)):role==="storekeeper"&&i===4?(extra.expiring??missing(extra.why.expiring))
+   :role==="procurement"&&i===0?(extra.toBuy??missing(extra.why.toBuy))
+   :role==="procurement"&&i===1?(extra.orders??missing(extra.why.orders)):role==="procurement"&&i===2?(extra.waiting??missing(extra.why.waiting))
+   :role==="procurement"&&i===3?budgetText:"—",
   // S345: the drawn value of the open orders under "Orders open".
   sub:(role==="procurement"&&i===1?extra.ordersValue??"":sub)||undefined,
   href:role==="storekeeper"&&i<2?stockHref("picking-queue"):role==="storekeeper"&&i===2?stockHref("receiving-queue"):role==="storekeeper"&&i===3?stockHref("reorder"):role==="storekeeper"&&i===4?stockHref("batches-and-expiry")
@@ -295,7 +298,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
     {list===undefined?(HOME_QUEUES[role][tab]?<HomeQueue key={role+tab} q={HOME_QUEUES[role][tab]} lang={lang} caption={w.tabs[role][tab]}/>:<Empty>{w.missing+w.noList}</Empty>)
      :rows===null?<StateMessage kind="unavailable" lang={lang} message={lang==="fr"?"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This list could not be read. This does not mean it is empty."} onRetry={load}/>
      :list===null?<StateMessage kind="loading" lang={lang} message={lang==="fr"?"Chargement…":"Loading…"}/>
-     :list.length===0?<Empty>{w.nothing}</Empty>
+     :list.length===0?<><QueueHead caption={w.tabs[role][tab]} n={0} lang={lang}/><Empty>{w.nothing}</Empty></>
      // S352: drawn head "N waiting, urgent first", the first 10 rows, and the waiting time under the request number (no separate column).
      :<><QueueHead caption={w.tabs[role][tab]} n={list.length} lang={lang}/><Table caption={w.tabs[role][tab]} cols={[w.record,w.state,""]} rows={list.slice(0,10).map(r=>({key:r.requestNo,cells:[
       <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode} · {waitingText(r.createdAt)}</small></span>,

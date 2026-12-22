@@ -6,13 +6,13 @@
  * Nothing here invents a patient, a reading or a dose.
  */
 import {useEffect,useState} from "react";
-import {ArrowLeft,ArrowLeftRight,BedDouble,Check,Lock,Settings,Users,X} from "lucide-react";
+import {ArrowLeft,ArrowLeftRight,BedDouble,Check,Lock,Settings,ShieldAlert,Users,X} from "lucide-react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
+import {Card,Empty,Head,Pill,Table} from "../drawn-work/DrawnWork";
 import {Crumb,FormDialog,Kv,NotConnected,PTabs,Profile,Stack,type L} from "../drawn-work/DrawnKit";
 import {StoredDocuments} from "../document-store/StoredDocuments";
 import {PRINT_ICON as Printer,RECORD_TABS,WARD_SETTINGS,recordForm,tr} from "./ward-record-spec";
@@ -26,6 +26,7 @@ import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityInputToIso} from "../dashboards/kit";
 import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords,allergyWords} from "../../lib/allergies/allergy-reading.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {WHY_NOT} from "../../lib/nursing/carry-out.mjs";
@@ -293,6 +294,9 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
   return undefined;
  };
  const why=read.why?tr(l,read.why):tr(l,T.why);
+ /** Allergies named in the hospital's list or told on the ward; "" when neither names one. */
+ const allergyTold=(sd&&sd!=="unavailable"?sd.details?.allergies??"":"").trim();
+ const allergyNamed=[...new Set([allergy.status==="present"?allergy.summary:"",savedAllergy,NONE_WORDS.test(allergyTold)?"":allergyTold].filter(Boolean))].join(" · ");
  /** Printed documents of the Documents tab, on the hospital letterhead (DualPreview), built only from the record's own reads. A part that
   *  cannot be read says so on the paper; nothing is invented. */
  const [preview,setPreview]=useState<PreviewContent|null>(null);
@@ -305,7 +309,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
   const sec=(heading:string,rows:[string,string][])=>({heading,rows});
   const failed=(r:TabRead)=>r.connected?null:tr(l,["Part of this document could not be read: ","Une partie de ce document n’a pas pu être lue : "])+tr(l,r.why??["not available.","non disponible."]);
   const summary=Array.from({length:8},(_,j)=>summaryLine(j,stay,bed,l,sd,staff));
-  if(key==="band"){setPreview({title,sections:[sec(title,[...who,[tr(l,["Allergies","Allergies"]),d?.allergies||"—"],[tr(l,["Resuscitation status","Statut de réanimation"]),summary[7]]])]});return;}
+  if(key==="band"){setPreview({title,sections:[sec(title,[...who,[tr(l,["Allergies","Allergies"]),allergyNamed||(sd==="unavailable"&&allergy.status==="none"?allergyGapWords("unread",l):allergyWords(allergy,l))],[tr(l,["Resuscitation status","Statut de réanimation"]),summary[7]]])]});return;}
   if(key==="admit"){setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who),sec(tr(l,["Admission","Admission"]),kvOf("summary",1,summary))]});return;}
   const tabFor:Record<string,string>={chart:"vitals",mar:"meds",careplan:"plan",transfer:"move",dc:"dc",ama:"dc",death:"dc"};
   const r=await fetchTab(tabFor[key]??"",p,e,l);
@@ -330,9 +334,8 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
   <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={screenPath("M04-S04")}/>
   <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={(bed?tr(l,["Bed","Lit"])+" "+bed:"—")}/>
   {/* Drawn: an allergy stays in red at the top of the record. The hospital's list first, then what was told on the ward. */}
-  {ids&&(()=>{const list=allergy.status==="present"?allergy.summary:"";const told=(sd&&sd!=="unavailable"?sd.details?.allergies??"":"").trim();
-   const words=[...new Set([list,savedAllergy,NONE_WORDS.test(told)?"":told].filter(Boolean))].join(" · ");
-   return allergy.status==="present"||words?<CriticalAlerts label={tr(l,["Allergies","Allergies"])}><CriticalAlert id="ward-allergy" title={tr(l,["Allergies","Allergies"])} detail={words||tr(l,["Documented allergies","Allergies documentées"])}/></CriticalAlerts>:null;})()}
+  {ids&&(allergy.status==="present"||allergyNamed?<CriticalAlerts label={tr(l,["Allergies","Allergies"])}><CriticalAlert id="ward-allergy" title={tr(l,["Allergies","Allergies"])} detail={allergyNamed||tr(l,["Documented allergies","Allergies documentées"])}/></CriticalAlerts>:null)}
+  {ids&&allergy.status==="unknown"&&<div><Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(allergy.why,l)}</Pill></div>}
   <PTabs tabs={RECORD_TABS.map(x=>({key:x.key,label:tr(l,x.label),icon:x.icon}))} active={tab} onChange={setTab} label={tr(l,["Inpatient record","Dossier d’hospitalisation"])}/>
   <Stack>
    {!read.connected&&!(T.key==="notes"&&Array.isArray(notes))&&!(T.key==="history"&&sd&&sd!=="unavailable")&&!(T.key==="summary"&&stay&&stay!=="none")&&<NotConnected lang={l} why={why}/>}

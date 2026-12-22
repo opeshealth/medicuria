@@ -55,7 +55,7 @@ test("staff accounts: only the contract's calls; name, department and jobs pass,
   assert.equal(target("GET", ["staff-accounts", "x"]), null);
   assert.equal(target("POST", ["staff-accounts"]), "/internal/workforce/staff-accounts");
   assert.equal(target("POST", ["staff-accounts", id]), null);
-  for (const step of ["decision", "one-time-password", "jobs"]) assert.equal(target("POST", ["staff-accounts", id, step]), `/internal/workforce/staff-accounts/${id}/${step}`);
+  for (const step of ["decision", "one-time-password", "jobs", "unlock", "pin-reset"]) assert.equal(target("POST", ["staff-accounts", id, step]), `/internal/workforce/staff-accounts/${id}/${step}`);
   assert.equal(target("POST", ["staff-job-assignments", id, "end"]), `/internal/workforce/staff-job-assignments/${id}/end`);
   assert.equal(target("POST", ["entitlements"]), null, "the issuer's call is not reachable from a browser");
 
@@ -72,6 +72,13 @@ test("staff accounts: only the contract's calls; name, department and jobs pass,
   assert.deepEqual(formBody(create, {...person, actor_ref: id}, me), {error: "forbidden_field"});
   assert.deepEqual(formBody(`${create}/${id}/jobs`, {commandId: id, job: {code: "JOB_NURSE"}, departmentId: id}, me).form.getAll("job"), ["JOB_NURSE"]);
   assert.deepEqual([...formBody(`${create}/${id}/one-time-password`, {commandId: id, one_time_password: "x"}, me).form.keys()], ["actor_ref", "facility_id", "command_id"]);
+  for (const step of ["unlock", "pin-reset"]) {
+    assert.deepEqual(formBody(`${create}/${id}/${step}`, {commandId: id}, me), {error: "reason_required"});
+    assert.equal(formBody(`${create}/${id}/${step}`, {commandId: id, reason: "Checked at the desk"}, me).form.get("reason"), "Checked at the desk");
+  }
+  assert.deepEqual(formBody(`${create}/${id}/one-time-password`, {commandId: id, reset: true}, me), {error: "reason_required"}, "replacing the own password needs a reason");
+  assert.equal(formBody(`${create}/${id}/one-time-password`, {commandId: id, reset: true, reason: "Forgot the password"}, me).form.get("reset"), "true");
+  assert.equal(formBody("/internal/workforce/settings/proposals", {commandId: id, reason: "Owner decision", values: {hrs: "12"}}, me).form.get("hrs"), "12");
   assert.equal(formBody(`${create}/${id}/decision`, {commandId: id, approve: true}, me).form.get("approve"), "true");
   assert.deepEqual(formBody(`/internal/workforce/staff-job-assignments/${id}/end`, {commandId: id, reason: "x"}, me), {error: "reason_required"});
 });

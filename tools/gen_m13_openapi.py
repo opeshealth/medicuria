@@ -42,7 +42,8 @@ NOTES = {
     "reportSummary": ("Figures of 1, 7 or 30 days ending today, and the same handed-over figures of the period before (previous). byClass groups by the medicine class of the "
                       "approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode."),
     "handover": ("409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER "
-                 "before the stock was reserved."),
+                 "before the stock was reserved. 409 batch_recalled, batch_quarantined or batch_expired: the batch is read again at the handover, "
+                 "and one that may no longer be used is not given."),
     "reserve": ("Reserves on the earliest-expiring eligible batch of the medicine, also one saved with its product code. 409 medicine_code_ambiguous: the usable stock "
                 "carries a product code of more than one medicine. 409 medicines_list_unavailable: the list needed to check a product code could not be read. A patient who needs counselling (setting DISPENSING/COUNSELLING_REQUIRED_FOR) is put on the "
                 "counselling list in the same transaction, once for an order, with topic NEW_MEDICINE or CONTROLLED_MEDICINE."),

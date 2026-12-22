@@ -91,7 +91,9 @@ for(const [role,props] of [["storekeeper",{area:"M22",profile:"R29"}],["procurem
 test("a card whose service did not answer says so",async()=>{
  const real=globalThis.fetch;
  const {text}=await asked("components/stock-office/StockOfficePages.tsx","StockOfficeHome",{user:"Test",area:"M21"},u=>u.includes("budgets")?undefined:stores(u));
- assert.match(text,/could not be read/);globalThis.fetch=real;
+ assert.match(text,/could not be read/);
+ // 22 December 2026: a figure that cannot be shown is said in words, never a bare dash, and the drawn queue panel keeps its heading when it is empty.
+ assert.match(text,/Budget left\s*Not read/);assert.match(text,/Buying queue/);globalThis.fetch=real;
 });
 test("a long item list is read to its last page, a growing one by its latest page",async()=>{
  const seen=[];globalThis.fetch=dom.window.fetch=async u=>{const url=new URL(String(u),"https://hospital.test");seen.push(url.pathname+url.search);

@@ -433,18 +433,24 @@ public class LedgerReportService {
 
  // ------------------------------------------------------------------ journal reversal (corrections are reversing entries only)
  /**
-  * Reverses one journal with a mirror journal dated today ({reason} required). A reversal cannot itself be reversed and a
-  * journal cannot be reversed twice; a locked current month refuses. The original entry never changes.
+  * Reverses one manual entry with a mirror journal dated today ({reason} required). An entry that belongs to another document (payment, refund,
+  * deposit, bill, expense, transfer) is corrected through that document, so it is refused here. The person who posted the entry never reverses it.
+  * A reversal cannot itself be reversed and an entry cannot be reversed twice; a locked current month refuses. The original entry never changes.
+  * The database refuses the same cases (V1319).
   */
  public Map<String,Object> reverseJournal(Cmd c,UUID journalId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:post");
   Body b=Body.of(raw==null?Map.of():raw,"reason");
   String reason=b.text("reason",240);
   return core.command(c,BillingCore.fingerprint("journal.reverse","id",journalId,"reason",reason),()->{
+   // Journals are only ever added, so the runtime role may not lock the row: two people reversing one entry take turns on this lock instead.
+   core.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended('m19.journal.reverse|'||?::text,0))::text",journalId.toString());
    Map<String,Object> j;
-   try{j=core.jdbc.queryForMap("SELECT journal_id,kind,currency,reverses_journal_id FROM "+S+"m19_journals WHERE cell_id=? AND facility_id=? AND journal_id=? FOR UPDATE",a.cell(),a.facility(),journalId);}
+   try{j=core.jdbc.queryForMap("SELECT kind,currency,reverses_journal_id,posted_by FROM "+S+"m19_journals WHERE cell_id=? AND facility_id=? AND journal_id=?",a.cell(),a.facility(),journalId);}
    catch(org.springframework.dao.EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
    if(j.get("reverses_journal_id")!=null)throw BillingException.conflict("reversal_cannot_be_reversed");
+   if(!"MANUAL_JOURNAL".equals(j.get("kind")))throw BillingException.conflict("journal_belongs_to_document");
+   if(a.actor().equals(j.get("posted_by")))throw BillingException.denied("journal_reversal_same_person");
    Long done=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_journals WHERE cell_id=? AND facility_id=? AND reverses_journal_id=?",Long.class,a.cell(),a.facility(),journalId);
    if(done!=null&&done>0)throw BillingException.conflict("journal_already_reversed");
    assertPeriodOpen(a,LocalDate.now(ZoneOffset.UTC));

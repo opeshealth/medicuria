@@ -95,7 +95,7 @@ BEGIN
   EXECUTE $q$ SELECT count(*) FROM medicuria_hr.staff $q$ INTO v_n;
   IF v_n=0 THEN RAISE EXCEPTION 'refused: no staff record of a job account is left'; END IF;
   EXECUTE $q$ UPDATE medicuria_hr.staff s SET given_name=p.given,family_name=p.family,version=s.version+1,updated_at=now()
-   FROM reset_person p WHERE p.subject=s.user_ref AND s.given_name='SYNTHETIC' $q$;
+   FROM reset_person p WHERE p.subject=s.user_ref AND s.given_name IN ('SYNTHETIC','Staff') $q$;
   EXECUTE $q$ UPDATE medicuria_hr.departments SET name='Clinical services' WHERE name='SYNTHETIC Demo Clinical Department' $q$;
   EXECUTE $q$ UPDATE medicuria_hr.positions SET title='Clinical staff' WHERE title='SYNTHETIC Demo Clinical Staff' $q$;
  END IF;

@@ -51,3 +51,12 @@ test("no dialog button stands inside a paragraph on the ward pages",()=>{
  for(const f of ["WardScreens","InpatientRecord"])
   assert.doesNotMatch(web("components/wards-maternity/"+f+".tsx"),/<p\b(?:(?!<\/p>)[\s\S])*?<(?:WardFormButton|PrintListButton|RetireRuleButton|FormDialog|DrawnDialog)\b/,f);
 });
+test("a right for one side task does not open another job's My work",()=>{
+ const desk=featureStatuses({clinical:answer(["patient:read","nursing_task:desk_perform","nursing_handover_note:write"]),privacy:answer(["m32:directive_create","m32:read"]),reliability:answer(["m40:support_request"])});
+ assert.deepEqual([desk["home.M10"],desk["home.M32"],desk["home.M40"]],["role","role","role"]);
+ // The jobs of those areas, the reader of the privacy register, and an unknown answer keep their page.
+ const own=featureStatuses({clinical:answer(["nursing_task:desk_perform","nursing_task:perform"]),privacy:answer(["m32:read"]),reliability:answer(["m40:support_request","m40:health_read"])});
+ assert.deepEqual([own["home.M10"],own["home.M32"],own["home.M40"]],["check","check","check"]);
+ assert.equal(featureStatuses({})["home.M10"],"check");
+ assert.match(web("app/workforce/page.tsx"),/state\.statuses\["home\."\+workArea\]==="role"/);
+});

@@ -55,7 +55,7 @@ test("a job account holds what its members hold together, is a new person, and a
   for (const d of ["issuer", "clinical-core", "seed"]) mkdirSync(join(dir, d));
   const T = "11111111-1111-4111-8111-111111111111", F = "22222222-2222-4222-8222-222222222222", C = "33333333-3333-4333-8333-333333333333";
   const P = "aaaaaaaa-0000-4000-8000-00000000000";
-  const persona = (k, n, ents) => `${k}|SYNTHETIC ${k}|${P}${n}|${T}|${F}|${C}|${ents}`;
+  const persona = (k, n, ents) => `${k}|${k}|${P}${n}|${T}|${F}|${C}|${ents}`;
   writeFileSync(join(dir, "issuer/personas.txt"), [
     persona("clinician", 1, "medicuria-synthetic-clinical=;medicuria-synthetic-hr=staff:self_profile"),
     persona("maker", 2, "medicuria-synthetic-operations=m22:create,m22:count;medicuria-synthetic-hr=staff:self_profile"),
@@ -78,10 +78,10 @@ test("a job account holds what its members hold together, is a new person, and a
   assert.equal(Object.keys(p).length, 13);
   for (const reviewer of ["hospitalreviewer", "hospitalreviewer2"]) assert.equal(p[reviewer][6], "medicuria-synthetic-scheduling=m02:read", reviewer);
   assert.equal(p.jobstore[6], "medicuria-synthetic-operations=m22:create,m22:count;medicuria-synthetic-hr=staff:self_profile");
-  assert.equal(p.jobstore2[1], "SYNTHETIC Storekeeper, department head");
+  assert.equal(p.jobstore2[1], "Storekeeper, department head");
   // The head holds both halves and the checker's clinical capability; the other account's refund approval never leaks in.
   assert.equal(p.jobstore2[6], "medicuria-synthetic-operations=m22:create,m22:count,m22:approve;medicuria-synthetic-hr=staff:self_profile;medicuria-synthetic-clinical=");
-  assert.equal(p.jobdoc2[1], "SYNTHETIC Doctor, colleague");
+  assert.equal(p.jobdoc2[1], "Doctor, colleague");
   const subs = Object.values(p).map((f) => f[2]);
   assert.equal(new Set(subs).size, subs.length, "every account is a different person");
   for (const f of Object.values(p)) { assert.equal(f.length, 7); assert.match(f[2], /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/); }

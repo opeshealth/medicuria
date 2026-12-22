@@ -85,7 +85,7 @@ try{
     assert.match(await page.locator(".syn-identity-feedback").innerText(),/future/);
     assert.match(await page.locator(".syn-identity-warning").innerText(),/Independent duplicate review/);
     assert.equal(await page.locator(".syn-identity-actions .syn-locked").isDisabled(),true);
-    await page.getByRole("button",{name:"Clear demonstration entries"}).click();
+    await page.getByRole("button",{name:"Clear the examples"}).click();
     await page.getByRole("tab").first().click();
     assert.equal(await page.locator('select[name="birthInformation"]').inputValue(),"unknown");
     await page.getByRole("button",{name:"Français"}).click();

@@ -11,6 +11,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
  * <ul>
  *  <li>Apply: part or all of what is held settles an ISSUED invoice of the same folio, like a payment. Dr PATIENT_DEPOSITS (4191), Cr PATIENT_RECEIVABLE
  *      (4111); the invoice's paid amount grows and payment clearance counts it (m19:cashier).</li>
+ *  <li>Check: a deposit received without cash is confirmed by a different person against a statement or the provider (m19:payment_verify, V1320).
+ *      Until then clearance counts what was applied from it as not verified, exactly as it does for a payment.</li>
  *  <li>Refund what is left: requested (m19:refund_request), decided by a different person (m19:refund_approve, also a database CHECK), paid out by the
  *      cashier (m19:cashier): Dr PATIENT_DEPOSITS, Cr the deposit's tender account; cash leaves the cashier's own open drawer.</li>
  * </ul>
@@ -19,6 +21,9 @@ import org.medicuria.operations.domain.OperationWorkflow;
 @Service
 public class DepositService {
  private static final String S="medicuria_operations.";
+ /** Deposit row {@code d}: cash, a provider-confirmed tender, or a transfer a second person checked (V1320). Anything else is not confirmed money yet. */
+ static final String VERIFIED="(EXISTS(SELECT 1 FROM "+S+"m19_tender_types vt WHERE vt.cell_id=d.cell_id AND vt.facility_id=d.facility_id AND vt.code=d.tender_code AND (vt.kind='CASH' OR vt.requires_gateway)) "+
+  "OR EXISTS(SELECT 1 FROM "+S+"m19_deposit_verifications dv WHERE dv.cell_id=d.cell_id AND dv.facility_id=d.facility_id AND dv.deposit_id=d.deposit_id))";
  private final BillingCore core;
  private final BillingService billing;
  public DepositService(BillingCore core,BillingService billing){this.core=core;this.billing=billing;}
@@ -48,6 +53,25 @@ public class DepositService {
  private static void expected(Body b,Map<String,Object> r){
   Long v=b.optMinor("expectedVersion");
   if(v!=null&&v!=n(r.get("version")))throw BillingException.conflict("stale_version");
+ }
+
+ // ------------------------------------------------------------------ check a transferred deposit
+ /** POST deposits/{id}/verification {evidenceRef}: a second person confirms, against a statement or the provider, that a non-cash deposit really arrived. */
+ public Map<String,Object> verify(Cmd c,UUID depositId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:payment_verify");
+  Body b=Body.of(raw,"evidenceRef");
+  String evidence=b.text("evidenceRef",160);
+  return core.command(c,BillingCore.fingerprint("deposit.verify","id",depositId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> d=lockDeposit(a,depositId);
+   if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+S+"m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND (kind='CASH' OR requires_gateway))",Boolean.class,a.cell(),a.facility(),d.get("tender_code"))))
+    throw BillingException.conflict("verification_not_applicable");
+   if(a.actor().equals(d.get("received_by")))throw BillingException.denied("maker_checker_violation");
+   try{core.jdbc.update("INSERT INTO "+S+"m19_deposit_verifications(cell_id,facility_id,deposit_id,evidence_ref,verified_by) VALUES(?,?,?,?,?)",a.cell(),a.facility(),depositId,evidence,a.actor());}
+   catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("deposit_already_verified");}
+   core.event(c,"DEPOSIT",depositId,"VERIFIED","HELD","HELD","m19.deposit.verified",Map.of("accountId",d.get("account_id").toString()));
+   billing.clearance.recalculate(c,(UUID)d.get("account_id"));
+   return Map.of("depositId",depositId.toString(),"verified",true);
+  });
  }
 
  // ------------------------------------------------------------------ apply to an invoice

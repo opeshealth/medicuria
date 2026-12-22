@@ -8,6 +8,7 @@
  * the laboratory service decides who may do what (second person for receipt and validation, critical acknowledgement).
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import "../../drawn/Dw6";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import {Clock4,QrCode,RotateCw,X} from "lucide-react";
@@ -49,12 +50,12 @@ const isFlow=(p:string):p is LabFlowPage=>p==="samples"||p==="worklist"||p==="re
 export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"register"}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const t=LAB_TEXT[lang];
- const [busy,setBusy]=useState(false),[blocked,setBlocked]=useState<Blocked>(""),[problem,setProblem]=useState(""),[toastText,setToastText]=useState("");
+ const [busy,setBusy]=useState(false),[blocked,setBlocked]=useState<Blocked>(""),[problem,setProblem]=useState("");
+ const notice=useSavedNotice(),toast=notice.say;
  const [step,setStep]=useState<Step>(null),[changed,setChanged]=useState(0);
  const [wide,setWide]=useState(false),[followUp,setFollowUp]=useState(false);
  const savedId=useRef("");
- const pending=useRef(false),commands=useRef<Record<string,string>>({}),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const toast=useCallback((m:string)=>{setToastText(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToastText(""),2600);},[]);
+ const pending=useRef(false),commands=useRef<Record<string,string>>({});
  const refuse=useCallback((status:number,error:string)=>{
   if(error==="module_not_authorized"){setBlocked("off");return true;}
   if(error==="cell_not_integrated"){setBlocked("setup");return true;}
@@ -148,7 +149,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
     <div className={f.acts}><button type="button" className={pages.chip+" "+pages.chipPrimary} autoFocus onClick={()=>{ask.resolve(true);setAsk(null);}}>{ask.ok}</button>
      <button type="button" className={pages.chip} onClick={()=>{ask.resolve(false);setAsk(null);}}>{lang==="fr"?"Annuler":"Cancel"}</button></div></div></div>}
    {!step&&problem&&<p className={pages.w+" "+f.wr} role="alert">{problem}</p>}
-   <div aria-live="polite">{toastText&&<div className={f.toast} role="status">{toastText}</div>}</div>
+   <SavedNotice notice={notice} className={f.toast}/>
   </section></Dw6>
   {awaiting&&!blocked&&<section aria-label={LAB_PAGE_TEXT[lang].awaited}><ExpectedResultWorklist lang={lang}/></section>}
  </StepContext.Provider></LabContext.Provider>;
