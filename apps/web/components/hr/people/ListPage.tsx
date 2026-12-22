@@ -13,6 +13,7 @@ import {createSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,exportCsv,statusLabel,useOrg,useRows} from "./lists";
+import {WorkByJobSetting} from "../../signing/WorkByJobSetting";
 import styles from "./people.module.css";
 
 export function ListPage({listKey}:{listKey:string}){
@@ -65,6 +66,8 @@ function Inner({listKey}:{listKey:string}){
    :<Btn kind="p" label={pick(c.createLabel??["New","Nouveau"],lang)} icon={Plus} onClick={open}/>):undefined}/>
   {!connected&&<NotConnected c={c} what={t("No rows can be shown and nothing can be saved from this list.","Aucune ligne ne peut être montrée et rien ne peut être enregistré depuis cette liste.")}/>}
   {data.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{data.failure?.kind==="forbidden"?t("Your job cannot read this list.","Votre poste ne peut pas lire cette liste."):data.failure?.kind==="unauthorized"?t("Sign in again to read this list.","Reconnectez-vous pour lire cette liste."):t("The HR service did not answer.","Le service RH n’a pas répondu.")}</b> <button type="button" className="lnk" onClick={data.reload}>{t("Try again","Réessayer")}</button></div>}
+  {/* Decided by the director or by HR, not proposed in this list: the rule for working before a registration is recorded. */}
+  {listKey==="hr-rules"&&<WorkByJobSetting lang={lang==="fr"?"fr":"en"}/>}
   <div className="listtools">
    <label className="fsel">{t("Sort","Trier")}<select value={sort} onChange={e=>{setSort(e.target.value);setPage(0);}}><option value="urgent">{t("Most urgent first","Urgents d’abord")}</option><option value="new">{t("Newest first","Récents d’abord")}</option><option value="old">{t("Oldest first","Anciens d’abord")}</option><option value="name">{t("By name","Par nom")}</option></select></label>
    <Btn label={t("Export","Exporter")} icon={Download} onClick={exportRows} disabled={!view.length} title={t("Nothing to export","Rien à exporter")}/>

@@ -57,7 +57,8 @@ final class ConsultationFeePgTest {
   assertEquals("FEE_NOT_CONFIGURED",d.visit(visit,patient).get("state"));
  }
 
- @Test void anArrivalWithoutAConfiguredFeeIsNeverClearedAndTellsTheAdministrator(){
+ /** Shipped: a price nobody set never stops care. The patient goes on, the reason is kept, and the hospital may choose to hold instead. */
+ @Test void anArrivalWithoutAConfiguredFeeGoesOnUnlessTheHospitalHoldsIt(){
   ready();var d=new Desk();UUID visit=UUID.randomUUID(),patient=UUID.randomUUID();
   d.arrive(visit,patient);
   var row=d.row(visit,true);
@@ -65,7 +66,12 @@ final class ConsultationFeePgTest {
   assertEquals("NOT_CONFIGURED",row.get("state"));assertEquals("service_not_mapped",row.get("reason"));assertNull(row.get("amountDueMinor"));
   assertEquals(1L,((Number)d.fees.worklist(d.desk,true,0,50).get("notConfigured")).longValue());
   var c=d.visit(visit,patient);
+  assertEquals("FEE_NOT_CONFIGURED",c.get("state"));assertEquals(true,c.get("cleared"));assertEquals("no-fee-set:"+visit,c.get("decisionRef"));
+  assertEquals(false,d.fees.worklist(d.desk,true,0,50).get("holdsPatient"));
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','missing_consultation_fee_holds_patient','1'::jsonb,?)",d.f.cell,d.f.fac,UUID.randomUUID());
+  c=d.visit(visit,patient);
   assertEquals("FEE_NOT_CONFIGURED",c.get("state"));assertEquals(false,c.get("cleared"));
+  assertEquals(true,d.fees.worklist(d.desk,true,0,50).get("holdsPatient"));
   // another patient's visit reference never borrows this answer
   assertEquals("NO_ACCOUNT",d.visit(visit,UUID.randomUUID()).get("state"));
   code("consultation_fee_not_configured",()->d.collect(visit,500,"k1"));

@@ -130,6 +130,8 @@ public class PaymentClearance {
     "ORDER BY (arrival_ref=?) DESC,identified_at DESC,arrival_ref LIMIT 1",a.cell(),a.facility(),patientRef,(int)hours,visitRef)
    .stream().filter(r->Boolean.TRUE.equals(r.get("insurance_checked"))).map(r->(UUID)r.get("arrival_ref")).findFirst();
  }
+ /** Governed M19 setting: 0 (shipped) = a visit whose consultation fee the hospital never set goes on without paying; 1 = it is held. */
+ static final String MISSING_FEE_SETTING="missing_consultation_fee_holds_patient";
  /** The answer of the money alone. Call inside the scoped transaction. */
  private Map<String,Object> visitAnswer(OperationWorkflow.Actor a,UUID visitRef,UUID patientRef){
    Policy policy=policy(a);
@@ -140,11 +142,14 @@ public class PaymentClearance {
    List<Map<String,Object>> r=core.jdbc.queryForList("SELECT account_id,patient_ref FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND visit_ref=?",a.cell(),a.facility(),visitRef);
    // an account of another patient is never an answer for this one
    if(r.isEmpty()||!patientRef.equals(r.getFirst().get("patient_ref"))){
-    // The arrival was captured but the hospital has not set up its consultation fee (V486): said plainly, so the administrator can act. Never cleared.
+    // The arrival was captured but the hospital has not set up its consultation fee (V486): said plainly, so it can be set. The patient
+    // goes on unless the hospital chose to hold (MISSING_FEE_SETTING): there is nothing to pay, and care does not stop on a missing price.
     // Only after the pricing worker has tried it: before its first try the fee is being prepared, which is NO_ACCOUNT (not cleared) like any visit
     // whose account is not open yet.
     boolean feeMissing=r.isEmpty()&&!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? AND patient_ref=? AND status='UNPRICED' AND tried_at IS NOT NULL",
      Integer.class,a.cell(),a.facility(),ConsultationFeeService.KIND,visitRef,patientRef).isEmpty();
+    if(feeMissing&&org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",MISSING_FEE_SETTING)!=1)
+     return Map.of("visitRef",visitRef.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","no-fee-set:"+visitRef);
     return Map.of("visitRef",visitRef.toString(),"state",feeMissing?"FEE_NOT_CONFIGURED":"NO_ACCOUNT","cleared",false);
    }
    UUID account=(UUID)r.getFirst().get("account_id");Decision d=derive(a,account);

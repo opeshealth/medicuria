@@ -48,3 +48,19 @@ test("rows with the kept source stay as they are; the same feed still reaches ev
  assert.deepEqual(seen.filter(q=>/apply_workforce/.test(q.text)).map(q=>q.values[2]),[revoked,expired],"a revocation always passes");
  await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed(),writerClient:ops,cells:[cell]}),/feed_behind_operations/,"without the setting nothing changes");
 });
+
+// V1323: who holds which job, for the urgent alerts to hospital management.
+test("the pass copies the job holders per facility; an installation without the table is reported and keeps its grants",async()=>{
+ const holder={actor_id:live,profile_code:"JOB_HOSPITAL_DIRECTOR",ends_at:"2027-01-01 00:00:00+00"};
+ const feedWithJobs=client(t=>/staff_assignments/.test(t)?{rows:[holder]}:/workforce_grants_feed/.test(t)?{rows:[row(live,true,"2027-01-01T00:00:00Z")]}:{rows:[]});
+ const ops=answer=>client(t=>/apply_staff_job_holders/.test(t)?answer():/apply_workforce_grant_feed_row/.test(t)?{rows:[{applied:true}]}:/count\(\*\)/.test(t)?{rows:[{n:0}]}:{rows:[]});
+ const said=[],run=o=>syncWorkforceGrantFeed({feedClient:feedWithJobs,writerClient:o,cells:[cell],onJobHolders:(f,r)=>said.push([f,r])});
+ const good=ops(()=>({rows:[{changed:1}]}));
+ assert.deepEqual(await run(good),{read:1,applied:1,skipped:0});
+ assert.deepEqual(good.seen.find(q=>/apply_staff_job_holders/.test(q.text)).values,[cell,fac,JSON.stringify([holder])]);
+ assert.match(feedWithJobs.seen.find(q=>/staff_assignments/.test(q.text)).text,/status='ACTIVE' AND starts_at<=clock_timestamp\(\) AND ends_at>clock_timestamp\(\)/);
+ const fails=code=>ops(()=>{throw Object.assign(new Error("x"),{code});});
+ assert.deepEqual(await run(fails("42883")),{read:1,applied:1,skipped:0},"older operations database: the grants still pass");
+ assert.deepEqual(said,[[fac,{changed:1}],[fac,{skipped:"42883"}]]);
+ await assert.rejects(()=>run(fails("57014")),/job_holders_failed:57014/);
+});

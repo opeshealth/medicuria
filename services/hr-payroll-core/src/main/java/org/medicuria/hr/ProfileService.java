@@ -293,11 +293,61 @@ public class ProfileService {
    return new Reply(200,m("id",id,"status",to));
   });
  }
+ /** An account a second person approved, as the sign-in service answers it (AccountLinkWorker). */
+ record ApprovedAccount(UUID cell,UUID facility,UUID userRef,String staffId,UUID approvedBy){
+  /** On behalf of the person who approved the account with this staff ID, as in LeavingService.Work; a confidential file is linked like any other. */
+  Actor actor(){return new Actor(approvedBy,cell,facility,Set.of(Perm.STAFF_APPROVE,Perm.CONFIDENTIAL_READ));}
+ }
+ /**
+  * Links every staff file that has no account to the approved account with exactly its staff ID; never by name. Left alone: a file that has an
+  * account, a person who left, a staff ID two accounts claim, an account another file holds, and a link HR refused. Returns the files linked.
+  */
+ int linkApproved(List<ApprovedAccount> approved){
+  record Place(UUID cell,UUID facility){}
+  Map<Place,Map<String,List<ApprovedAccount>>> places=new LinkedHashMap<>();
+  for(ApprovedAccount x:approved)if(!x.approvedBy().equals(x.userRef()))
+   places.computeIfAbsent(new Place(x.cell(),x.facility()),p->new LinkedHashMap<>()).computeIfAbsent(x.staffId(),s->new ArrayList<>()).add(x);
+  int linked=0;
+  for(var place:places.values()){
+   Actor reader=place.values().iterator().next().getFirst().actor();
+   // One reading a minute when there is nothing to do.
+   List<Map<String,Object>> waiting=db.scoped(reader,()->db.rows("SELECT staff_id FROM medicuria_hr.staff WHERE user_ref IS NULL AND status<>'TERMINATED' AND staff_id IS NOT NULL ORDER BY staff_id"));
+   for(Map<String,Object> w:waiting){
+    List<ApprovedAccount> claims=place.getOrDefault((String)w.get("staffId"),List.of());
+    if(claims.stream().map(ApprovedAccount::userRef).distinct().count()!=1)continue;
+    try{if(linkOne(claims.getFirst()))linked++;}
+    // One person's fault never holds up the next; the next pass tries again.
+    catch(Violation|org.springframework.dao.DataAccessException e){System.getLogger(ProfileService.class.getName()).log(System.Logger.Level.WARNING,"account link not made: "+(e instanceof Violation v?v.code():e.getClass().getSimpleName()));}
+   }
+  }
+  return linked;
+ }
+ private boolean linkOne(ApprovedAccount x){
+  Actor a=x.actor();
+  UUID cmd=UUID.nameUUIDFromBytes(("m24-account-link|"+x.staffId()+"|"+x.userRef()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  return db.scoped(a,()->{
+   // The request first, then the file: the same order as decideLink, so the two never wait for each other.
+   List<Map<String,Object>> asked=db.rows("SELECT id,staff_number,status,requested_by,version FROM medicuria_hr.account_link_requests WHERE user_ref=? ORDER BY requested_at,id FOR UPDATE",x.userRef());
+   List<Map<String,Object>> s=db.rows("SELECT id,staff_number,status,version FROM medicuria_hr.staff WHERE staff_id=? AND user_ref IS NULL AND status<>'TERMINATED' FOR UPDATE",x.staffId());
+   if(s.size()!=1||!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE user_ref=? AND status<>'TERMINATED'",x.userRef()).isEmpty())return false;
+   Map<String,Object> file=s.getFirst();Object number=file.get("staffNumber");
+   if(asked.stream().anyMatch(r->"REJECTED".equals(r.get("status"))&&number.equals(r.get("staffNumber"))))return false;
+   UUID staffId=(UUID)file.get("id");String status=(String)file.get("status");
+   db.jdbc.update("UPDATE medicuria_hr.staff SET user_ref=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",x.userRef(),staffId);
+   db.audit(a,cmd,"STAFF",staffId,"LINK_ACCOUNT",status,status,((Number)file.get("version")).longValue()+1,m("source","ACCOUNT_APPROVED"));
+   // The request that waited for this link is answered by it, unless its author is the one who approved: nobody decides their own request.
+   for(Map<String,Object> r:asked)if("REQUESTED".equals(r.get("status"))&&number.equals(r.get("staffNumber"))&&!a.id().equals(r.get("requestedBy"))){
+    db.jdbc.update("UPDATE medicuria_hr.account_link_requests SET status='APPROVED',decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),r.get("id"));
+    db.audit(a,cmd,"ACCOUNTLINK",(UUID)r.get("id"),"APPROVE","REQUESTED","APPROVED",((Number)r.get("version")).longValue()+1,m("source","ACCOUNT_APPROVED"));
+   }
+   return true;
+  });
+ }
  /** HR and hospital director (m24:staff_private_read) view of one person, each reading audited: employment, contacts and credentials. Never salary (that stays behind m24:comp_read on the employment record). */
  public Map<String,Object> staffProfile(Actor a,UUID staffId){
   if(!a.readsPrivate())throw new Violation("permission_denied");
   return db.scoped(a,()->{
-   Map<String,Object> s=db.one("SELECT id,staff_number,given_name,family_name,status,department_id,position_id,hire_date,termination_date FROM medicuria_hr.staff WHERE id=?",staffId);
+   Map<String,Object> s=db.one("SELECT id,staff_id,staff_number,given_name,family_name,status,department_id,position_id,hire_date,termination_date FROM medicuria_hr.staff WHERE id=?",staffId);
    if(!db.ownRecord(staffId))db.auditPrivateRead(a,staffId,"contacts");
    return m("employment",employment(s),"profile",contacts(staffId),"credentials",credentials(staffId));
   });

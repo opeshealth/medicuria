@@ -117,5 +117,32 @@
    "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
    "valuePath": "rule"
   }
+ },
+ {
+  "key": "m37.urgentAlertJobs",
+  "module": "M37",
+  "labelEn": "Jobs whose holders receive every urgent clinical alert",
+  "labelFr": "Postes dont les titulaires reçoivent chaque alerte clinique urgente",
+  "type": "list",
+  "default": [
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/urgent-alert-receivers",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/urgent-alert-receivers",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: \"director and hospital administrator receives alerts\". The hospital administrator holds the job IT administrator. Everybody with an approved assignment to one of the jobs receives a separate copy, on duty or not; the alert to the care team is unchanged. Stored in notification_settings.urgent_alert_jobs (V1323), audited by the V194 trigger.",
+  "helpEn": "Choose the jobs, not the people: whoever holds one of them receives a copy of every critical vital sign, laboratory, imaging and birth alert, without the patient's name. Acknowledging the copy does not close the clinical follow-up.",
+  "helpFr": "Choisissez des postes, pas des personnes : chaque titulaire reçoit une copie de toute alerte critique (constantes, laboratoire, imagerie, naissance), sans le nom du patient. Accuser réception de la copie ne clôt pas le suivi clinique.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+   "valuePath": "jobs"
+  }
  }
 ]

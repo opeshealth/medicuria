@@ -5,7 +5,7 @@
 import roleNav,{dashboardProfile} from "./role-nav.mjs";
 import {ownHomeArea,profileHome} from "./role-profile.mjs";
 import {screenPath} from "./workforce-routes.mjs";
-import {roleForProfile,type RoleKey} from "../identity-and-access/admin-it/model";
+import {roleForProfile,type RoleKey} from "../identity-and-access/admin-it/model.ts";
 
 type Statuses=Record<string,string|undefined>;
 

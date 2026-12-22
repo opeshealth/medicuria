@@ -45,7 +45,8 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
  const when=(c:CaseRow)=>c.scheduledStart?showTime(c.scheduledStart):"—";
  const openHref=(c:CaseRow)=>screenPath(screenForState(c.state))+"?case="+c.caseId;
  const openBtn=(c:CaseRow)=><Link className="button-secondary b" href={openHref(c)}><ListChecks aria-hidden="true"/><span>{w("Open")}</span></Link>;
- const frame=(children:React.ReactNode)=><div lang={l} data-theatre-home={role}><TheatreShell glass={glassClass}>{children}</TheatreShell></div>;
+ // The drawing has no visible page title: the one h1 names the page "My work" in every state, as on the other drawn homes.
+ const frame=(children:React.ReactNode)=><div lang={l} data-theatre-home={role}><h1 id="my-work" className="visually-hidden">{pick(l,"My work","Mon travail")}</h1><TheatreShell glass={glassClass}>{children}</TheatreShell></div>;
  const welcome=<>{w("Welcome back,")}</>;
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=new Intl.DateTimeFormat(l==="fr"?"fr-FR":"en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:profile.timeZone??undefined}).format(new Date());

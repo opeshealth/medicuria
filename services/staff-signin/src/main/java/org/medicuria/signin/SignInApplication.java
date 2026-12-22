@@ -30,7 +30,7 @@ import org.springframework.core.env.MapPropertySource;
 @EnableAutoConfiguration(exclude = {MultipartAutoConfiguration.class, HttpEncodingAutoConfiguration.class, ErrorMvcAutoConfiguration.class,
     JmxAutoConfiguration.class, SpringApplicationAdminJmxAutoConfiguration.class, TaskExecutionAutoConfiguration.class, TaskSchedulingAutoConfiguration.class})
 @Import({SignInController.class, EmergencyAccessOverviewController.class, StaffAdminController.class, StaffAccountController.class,
-    AdminSettingsController.class, LeavingAccessController.class, SessionController.class})
+    AdminSettingsController.class, LeavingAccessController.class, ApprovedAccountController.class, SessionController.class})
 public class SignInApplication {
   /**
    * Starts the web server for these pages on host:port (0 for any free port). The values here win over any SERVER_* or spring.* setting in the

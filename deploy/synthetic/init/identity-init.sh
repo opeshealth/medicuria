@@ -47,7 +47,7 @@ $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_id
 # It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
 $D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
 for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
-         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1; do
+         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1 staff_job_holders_feed_v1; do
   $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
 done
 $D <<SQL
@@ -83,6 +83,9 @@ if $P -d "$OPS" -tAc "SELECT to_regclass('medicuria_operations.workforce_grants'
   $P -c "GRANT CONNECT ON DATABASE $OPS TO medicuria_operations_grant_writer"
   OPSOWNER=$($P -d "$OPS" -tAc "SELECT tableowner FROM pg_tables WHERE schemaname='medicuria_operations' AND tablename='workforce_grants'")
   $P -d "$OPS" -c "SET ROLE \"$OPSOWNER\"" -f /services/identity/db/operations_workforce_grants_sync_authority_v1.sql
+  # Who holds which job, for the urgent alerts to hospital management (operations V1323). An older operations database does without.
+  [ -z "$($P -d "$OPS" -Atc "SELECT to_regclass('medicuria_operations.staff_job_holders')")" ] ||
+    $P -d "$OPS" -c "SET ROLE \"$OPSOWNER\"" -f /services/identity/db/operations_staff_job_holders_sync_v1.sql
 else echo "WARNING: no operations grants table yet; run identity-init again after db-init, or new staff cannot use the operations screens" >&2; fi
 # The worker's own folder (node, uid 1000): the authority that signed the database certificate and its two passwords, nothing else.
 mkdir -p "$S/grant-sync"

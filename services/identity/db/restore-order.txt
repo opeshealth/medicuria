@@ -22,3 +22,4 @@ staff_account_approval_v1.sql
 staff_leaving_v1.sql
 staff_administrator_authority_v1.sql
 access_review_viewer_v1.sql
+staff_job_holders_feed_v1.sql

@@ -27,7 +27,7 @@ try{
   'return <AppShell shell="workforce" state={{signedIn:true,identityReady:true,user:"Synthetic staff",facility:"Synthetic facility",statuses:{M01:"check",M04:"check",M05:"check",M06:"check",M09:"check",M10:"check",M11:"check",M12:"check",M13:"available",M19:"check",M20:"check",M28:"check"}}}><h1>Existing task</h1><button id="primary-action" style={{minHeight:44,padding:8}}>Existing primary action</button></AppShell>;',
   '}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);'
  ].join("\n"));
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js",publicPath:"/"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
 
  // Chromium page zoom in disposable profiles; no CSS text-size or pinch emulation.
  // Empty partition key: https://chromium.googlesource.com/chromium/src/+/ee29dd0c3875d017f69f0be001756602b8b8f1e9/chrome/browser/ui/zoom/chrome_zoom_level_prefs.cc
@@ -38,7 +38,7 @@ try{
   const page=context.pages()[0],errors=[];page.on("pageerror",error=>errors.push(error.name));
   await page.route("https://tablet-shell.fixture/**",route=>{
    assert.equal(route.request().method(),"GET","no domain writes in this fixture");
-   return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--canvas:#f7f5f0;--surface:#fff;--text:#172b4d;--navy:#073656;--muted:#475569;--border:#cbd2d5;--focus:#1664d4;--subtle:#f1f4f6;--action:#1664d4}</style><div id="root"></div></html>'});
+   return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--canvas:#f7f5f0;--surface:#fff;--text:#172b4d;--navy:#073656;--muted:#475569;--border:#cbd2d5;--focus:#1664d4;--subtle:#f1f4f6;--action:#1664d4}</style><script>window.process={env:{}}</script><div id="root"></div></html>'});
   });
   await page.goto("https://tablet-shell.fixture/workforce/clinical-notes/clinical-workspace");
   await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
@@ -103,7 +103,7 @@ try{
  assert.ok(containingRule&&scrollRule,"the shared skip-link and scroll-clearance rules exist");
  context=await chromium.launchPersistentContext(path.join(temporary,"profile-focus"),{headless:true,executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",viewport:{width:320,height:900},locale:"en-US"});
  const focusPage=context.pages()[0],focusResults=[];
- await focusPage.route("https://tablet-shell.fixture/**",route=>route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--surface:#fff;--focus:#1664d4}.workstation-skip{position:absolute;left:-9999px;top:0;padding:12px;z-index:30}.workstation-skip:focus{left:12px;top:12px}</style><div id="root"></div></html>'}));
+ await focusPage.route("https://tablet-shell.fixture/**",route=>route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--surface:#fff;--focus:#1664d4}.workstation-skip{position:absolute;left:-9999px;top:0;padding:12px;z-index:30}.workstation-skip:focus{left:12px;top:12px}</style><script>window.process={env:{}}</script><div id="root"></div></html>'}));
  for(const width of [320,768,1280]){
   await focusPage.setViewportSize({width,height:900});
   await focusPage.goto("https://tablet-shell.fixture/workforce/clinical-notes/clinical-workspace");

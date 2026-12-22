@@ -11,7 +11,7 @@ import {Info,PlusCircle,ShieldCheck} from "lucide-react";
 import {Line,Note,PharmacyFrame,s,useDrawer,useIo,useSay,type Row} from "./kit";
 import {nameOf,useMedicineNames} from "./data";
 import {batchCodes} from "../../../lib/pharmacy/medicine-codes.mjs";
-import {AskForm,HoldForm,LabelPreview,More,MoveForm,RegisterForm,ScanForm,useQueue,useStock} from "./PharmacyDrawnPages";
+import {AskForm,HoldForm,LabelPreview,More,MoveForm,ReceiveForm,RegisterForm,ScanForm,useQueue,useStock} from "./PharmacyDrawnPages";
 
 /** What to open. `n` grows by one for each press, so the same drawer opens again after it was closed. */
 export type DrawerAsk={n:number;kind:"act"|"more"|"scan"|"ask"|"hold";order?:string;/** Used only for a question or a hold on a prescription that has already left the queue. */row?:Row}
@@ -77,9 +77,13 @@ function StockPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"receive"|"adju
    drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={med} stock={x.stock??null} done={done(say("Batch registered","Lot enregistré"))}/>});
    return;
   }
-  drawer.open({title:ask.kind==="receive"?say("Receive delivery","Réceptionner la livraison"):say("Adjust stock","Ajuster le stock"),body:<>
+  if(ask.kind==="receive"){
+   drawer.open({title:say("Receive delivery","Réceptionner la livraison"),body:<ReceiveForm codes={ask.codes} batch={ask.batch} done={done(say("Delivery recorded. Another person approves.","Livraison enregistrée. Une autre personne approuve."))}/>});
+   return;
+  }
+  drawer.open({title:say("Adjust stock","Ajuster le stock"),body:<>
    {!rows.length&&<Note icon={PlusCircle}>{say("This medicine has no batch yet. Register the batch first.","Ce médicament n’a pas encore de lot. Enregistrez d’abord le lot.")}</Note>}
-   <MoveForm kind={ask.kind==="receive"?"RECEIPT":undefined} stock={rows} med={x.med} done={done(say("Proposed. Another person approves.","Proposé. Une autre personne approuve."))}/></>});
+   <MoveForm stock={rows} med={x.med} done={done(say("Proposed. Another person approves.","Proposé. Une autre personne approuve."))}/></>});
  });
  return <>{drawer.node}</>;
 }

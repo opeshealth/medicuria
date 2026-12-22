@@ -38,7 +38,9 @@ export async function decideHrLink(account:StaffAccount,links:readonly HrLink[],
  if(!link)return "none";
  if(link.own)return "later";
  const r=await hr<unknown>("POST","account-links/"+link.id+"/decision",{key:newKey(),body:{expectedVersion:link.version,approve,note:note||undefined}});
- return r.ok?"done":r.status===403?"later":"failed";
+ // The HR service links an approved account by itself (AccountLinkWorker). When it was quicker, or this person may not decide the link, nothing
+ // is left for anybody to do: 409 is its "already decided".
+ return r.ok||(approve&&r.status===409)?"done":r.status===403?"later":"failed";
 }
 export type Outcome={key:string;name:string;ok:boolean;code:string;link:LinkOutcome|null};
 export const personOf=(a:{given_name:string;family_name:string})=>a.given_name+" "+a.family_name;

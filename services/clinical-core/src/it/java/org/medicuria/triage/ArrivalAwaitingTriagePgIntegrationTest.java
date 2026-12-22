@@ -1,0 +1,94 @@
+package org.medicuria.triage;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.*;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.*;
+import org.medicuria.safety.SafetyPgFixture;
+import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.security.TrustedClinicalAccessEvidence;
+import org.postgresql.ds.PGSimpleDataSource;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Found on the emptied demo on 22 December 2026: reception added a walk-in, the arrival waited for triage, and no triage list showed the patient
+ * because the lists hold triage cases only. The arrivals read must name the arrivals nobody has opened a triage case for. Real PostgreSQL as the
+ * restricted runtime role; synthetic identities only.
+ */
+final class ArrivalAwaitingTriagePgIntegrationTest {
+ private static final LocalDate DAY=LocalDate.of(2026,12,22);
+ private static final SecretKey KEY=new SecretKeySpec(new byte[32],"AES");
+ private static final TriageJdbcPersistence.KeyResolver KEYS=new TriageJdbcPersistence.KeyResolver(){
+  public SecretKey activeKey(){return KEY;} public SecretKey resolve(String id){return KEY;} public String activeId(){return "kms-dev-test-01";}};
+ private final SafetyPgFixture f=new SafetyPgFixture();
+ private UUID point,otherPoint,patient;
+ private TrustedAccessContext nurse,manager;
+ private ConsultationArrivals arrivals;
+
+ @BeforeEach void setup() throws Exception {
+  Assumptions.assumeTrue(SafetyPgFixture.enabled());
+  f.base();
+  patient=f.patient();
+  manager=f.who(Set.of("consultation:manage"));
+  var points=new ConsultationJdbc(f.scoped(manager));
+  point=points.create(manager,UUID.randomUUID(),"OPDA","Consultation A","Consultation A","",Instant.now()).pointId();
+  otherPoint=points.create(manager,UUID.randomUUID(),"OPDB","Consultation B","Consultation B","",Instant.now()).pointId();
+  nurse=SafetyPgFixture.seeing(f.who(Set.of("triage:intake","triage:queue","triage:read","triage:assess","triage:sign")),patient);
+  arrivals=new ConsultationArrivals(f.scoped(nurse));
+ }
+ private UUID walkIn(Instant at,UUID where){
+  return arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),where,"TRIAGE",patient,null,null,"en",List.of()),DAY,at).arrivalId();
+ }
+ /** Opens a triage case the way POST .../cases/{caseId}/intake does. */
+ private void openCase(UUID caseId) throws Exception {
+  var source=new PGSimpleDataSource();
+  source.setUrl(SafetyPgFixture.env("MEDICURIA_CC_TEST_JDBC_URL"));source.setUser(SafetyPgFixture.env("MEDICURIA_CC_TEST_DB_USER"));source.setPassword(SafetyPgFixture.env("MEDICURIA_CC_TEST_DB_PASSWORD"));
+  Instant n=Instant.now();
+  var proof=new TrustedClinicalAccessEvidence(nurse.tenantId(),nurse.facilityId(),nurse.actorId(),patient,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,nurse.capabilities());
+  new TriageCommandCoordinator(new TriageJdbcPersistence(source,KEYS),TestPatientGates.ALLOW_ALL)
+   .arrive(nurse,proof,new TriagePersistencePort.Scope(f.tenant,f.fac,patient,caseId),new TriageCommand(UUID.randomUUID(),nurse.actorId(),Instant.now(),0,"Synthetic rationale"),null);
+ }
+
+ @Test void aWalkInWaitsForTriageUntilACaseIsOpenedForIt() throws Exception {
+  UUID arrival=walkIn(Instant.now().minusSeconds(120),point);
+  assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,null),"before the gate has answered");
+  arrivals.admitted(nurse,arrival,"AWAITING_TRIAGE",null,Instant.now());
+  assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,null));
+  assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,point));
+  assertEquals(Set.of(),arrivals.awaitingTriage(DAY,otherPoint));
+  assertEquals(Set.of(),arrivals.awaitingTriage(DAY.plusDays(1),null));
+  openCase(arrival);
+  assertEquals(Set.of(),arrivals.awaitingTriage(DAY,null),"the triage queue lists the case from now on");
+ }
+
+ /** A returning patient whose earlier case was never closed must not disappear. */
+ @Test void aCaseLeftOpenFromAnEarlierVisitDoesNotHideTheNewArrival() throws Exception {
+  openCase(UUID.randomUUID());
+  UUID arrival=walkIn(Instant.now().plusSeconds(120),point);
+  assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,null));
+ }
+
+ /** The stored admission stays AWAITING_TRIAGE when the nurse sends the patient to another point: the ticket there ends the wait. */
+ @Test void aTicketAtAnotherPointEndsTheWait() throws Exception {
+  UUID arrival=walkIn(Instant.now().minusSeconds(120),point);
+  arrivals.admitted(nurse,arrival,"AWAITING_TRIAGE",null,Instant.now());
+  Instant at=Instant.now();
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"INSERT INTO consultation_queue_entries(tenant_id,facility_id,entry_id,patient_id,point_id,source,state,emergency,queued_at,created_by,updated_by,updated_at) VALUES(?,?,?,?,?,'TRIAGE','WAITING',false,?,?,?,?)",
+    f.tenant,f.fac,UUID.randomUUID(),patient,otherPoint,java.sql.Timestamp.from(at),nurse.actorId(),nurse.actorId(),java.sql.Timestamp.from(at));
+  }
+  assertEquals(Set.of(),arrivals.awaitingTriage(DAY,null));
+ }
+
+ @Test void aCancelledOrUnidentifiedArrivalAndAnotherHospitalAreNotListed() throws Exception {
+  UUID arrival=walkIn(Instant.now().minusSeconds(120),point);
+  arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),point,"GATE",null,"Synthetic Gate Name",null,"en",List.of()),DAY,Instant.now());
+  assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,null),"a person not identified yet has no patient file to triage");
+  var elsewhere=f.who(f.tenant,f.fac2,Set.of("triage:intake"));
+  assertEquals(Set.of(),new ConsultationArrivals(f.scoped(elsewhere)).awaitingTriage(DAY,null));
+  arrivals.cancel(nurse,arrival,1,"synthetic left",Instant.now());
+  assertEquals(Set.of(),arrivals.awaitingTriage(DAY,null));
+ }
+}

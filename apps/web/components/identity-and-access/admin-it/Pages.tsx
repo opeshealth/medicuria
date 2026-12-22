@@ -13,6 +13,7 @@ import {pageHref} from "./nav";
 import {useAdminData} from "./useAdminData";
 import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
+import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
 import {decideSettings,proposeSettings,readSettings,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
 import css from "./admin-it.module.css";
 
@@ -44,6 +45,7 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
  return <Dw15 className={css.root}>
   <div className={css.seal} style={seal?({"--hospital-seal":seal} as CSSProperties):undefined}>
    <h1 className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
+   <HomeUrgentAlerts lang={lang} href={pageHref("notices")}/>
    <div className="hero"><div className="greet"><span>{t.welcome}</span><b>{user||roleWords(role,lang)}</b><span>{roleWords(role,lang)} · {showDate(new Date().toISOString(),lang)}</span></div>
     {first?<Btn primary label={t.nextItem} icon="player-play" onClick={()=>go(first[0],first[1])}/>:mine[0]&&<Btn primary label={bi(SPEC.screens[mine[0]].n,lang)} icon="player-play" onClick={()=>go(mine[0])}/>}
     {mine.map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}

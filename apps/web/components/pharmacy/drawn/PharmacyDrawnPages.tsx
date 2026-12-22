@@ -36,6 +36,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import type {InteractionScreen} from "../../medication/InteractionPanel";
 import {batchCodes,isBatchOf} from "../../../lib/pharmacy/medicine-codes.mjs";
+import {lastDayOf,missingOf,placeCode,receiveInOne,type Delivery,type ReceiveField} from "../../../lib/pharmacy/receive-delivery.mjs";
 import {pharmacySettingBody,type PharmacySettingKind} from "../../../lib/pharmacy/settings";
 import {PHARMACY_STOCK_TEXT,StockCountPage,outOfStock} from "../PharmacyStockPages";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
@@ -49,12 +50,14 @@ export const PHARMACY_PAGE_TITLE:Record<Exclude<PharmacyPage,"count">,[string,st
 /** The record the address points at (a prescription, a medicine, a batch, a stock view); the page that holds it opens it once. */
 const FocusContext=createContext<PharmacyFocus>({});
 const useFocus=()=>useContext(FocusContext);
+/** What this job may do with stock (server-side rights; the service checks each again): record movements, and approve what another person recorded. */
+const StockRights=createContext({record:true,approve:true});
 /** Runs `act` once, the first time `ready` is true. */
 function useOnce(ready:boolean,act:()=>void){const done=useRef(false);useEffect(()=>{if(ready&&!done.current){done.current=true;act();}});}
-export function PharmacyDrawnPage({page,focus={},accounts=false,technician=false}:{page:PharmacyPage;focus?:PharmacyFocus;accounts?:boolean;technician?:boolean}){
+export function PharmacyDrawnPage({page,focus={},accounts=false,technician=false,records=true}:{page:PharmacyPage;focus?:PharmacyFocus;/** May approve stock movements and see supplier accounts. */accounts?:boolean;technician?:boolean;/** May register batches and record movements. */records?:boolean}){
  const P={queue:QueuePage,dispensing:DispensingPage,patients:PatientsPage,druginfo:DrugInfoPage,inventory:InventoryPage,procurement:PharmacyMedicineRequests,reports:ReportsPage,review:ReviewPage,counselling:CounsellingPage,interactions:InteractionsPage,stock:StockPage,returns:ReturnsPage,users:UsersPage,settings:SettingsPage,count:CountPage}[page];
  const titlePair:[string,string]=page==="count"?["Stock count","Inventaire"]:PHARMACY_PAGE_TITLE[page];
- return <PharmacyFrame title={titlePair} page={page}><PharmacyTechnician.Provider value={technician}><FocusContext.Provider value={focus}>{focus.supplier?<SupplierPage supplier={focus.supplier} accounts={accounts}/>:<P/>}</FocusContext.Provider></PharmacyTechnician.Provider></PharmacyFrame>;
+ return <PharmacyFrame title={titlePair} page={page}><StockRights.Provider value={{record:records,approve:accounts}}><PharmacyTechnician.Provider value={technician}><FocusContext.Provider value={focus}>{focus.supplier?<SupplierPage supplier={focus.supplier} accounts={accounts}/>:<P/>}</FocusContext.Provider></PharmacyTechnician.Provider></StockRights.Provider></PharmacyFrame>;
 }
 /** The drawn supplier profile (5-pharmacy.html, Supplier profile), opened on the inventory page with ?supplier=. */
 function SupplierPage({supplier,accounts}:{supplier:string;accounts:boolean}){
@@ -456,39 +459,108 @@ const SOURCES:[string,string][]=[["Central stores","Magasin central"],["Supplier
 const sourceWord=(v:unknown,say:(en:string,fr:string)=>string)=>{const w=SOURCES.find(x=>x[0]===s(v));return w?say(...w):s(v);};
 /** The drawn units of a batch. The hospital's own spelling (rule of the medicine, or stock already held) always wins over these. */
 const UNITS:[string,string][]=[["Tablet","Comprimé"],["Capsule","Gélule"],["Vial","Flacon"],["Ampoule","Ampoule"],["Inhaler","Inhalateur"],["Sachet","Sachet"]];
+/** A storage place or a source in words: the drawn words, or the hospital's own code read as words. */
+const placeWord=(v:unknown,lang:"en"|"fr")=>stateLabel(v,lang);
+/** The storage places offered: those the stock already uses, then the two the drawing names. */
+const STANDARD_PLACES=["MAIN_SHELVES","FRIDGE"];
+const placesOf=(stock:Row[]|null)=>[...new Set([...(stock??[]).map(x=>s(x.locationCode)).filter(Boolean),...STANDARD_PLACES])];
+/** A refused stock command in words; a missing right says which jobs have it. */
+const stockRefusal=(e:string,lang:"en"|"fr")=>e==="permission_denied"?(lang==="fr"?"Votre poste ne permet pas d’enregistrer du stock. Le pharmacien et le préparateur en pharmacie le peuvent.":"Your job cannot record stock. The pharmacist and the pharmacy technician can.")
+ :e==="duplicate_record"?(lang==="fr"?"Ce lot de ce médicament est déjà enregistré. Choisissez-le dans la liste des lots.":"This batch of this medicine is already registered. Choose it in the batch list."):refusalWords(e,lang);
+/** The storage place: one of the list, or a new one the person writes. */
+function PlacePick({value,onChange,stock}:{value:string;onChange:(v:string)=>void;stock:Row[]|null}){
+ const {lang,say}=useSay();const [other,setOther]=useState(false);
+ return <><Field label={say("Put away in","Rangé dans")}><select value={other?"*":value} onChange={e=>{const v=e.target.value;setOther(v==="*");onChange(v==="*"?"":v);}}><option value="">{say("Choose…","Choisir…")}</option>{placesOf(stock).map(l=><option key={l} value={l}>{placeWord(l,lang)}</option>)}<option value="*">{say("Other place","Autre endroit")}</option></select></Field>
+  {other&&<Field label={say("Name of the place","Nom de l’endroit")}><input value={value} maxLength={40} onChange={e=>onChange(e.target.value)}/></Field>}</>;
+}
 const ownMove=(m:Row,me:string|null)=>!!me&&s(m.proposedBy).toLowerCase()===me.toLowerCase();
 const moveState=(m:Row)=>({PROPOSED:"Proposed",PENDING:"Proposed",APPROVED:"Approved",REJECTED:"Rejected"} as Record<string,string>)[s(m.status)]??s(m.status);
 export function MoveForm({kind,stock,med,done}:{kind?:string;stock:Row[]|null;med:ReturnType<typeof useMedicineNames>;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();
- const [k,setK]=useState(kind??""),[batch,setBatch]=useState(""),[qty,setQty]=useState(""),[src,setSrc]=useState(""),[other,setOther]=useState(false),[code,setCode]=useState(""),[err,setErr]=useState("");
+ const [place,setPlace]=useState("");const [k,setK]=useState(kind??""),[batch,setBatch]=useState(""),[qty,setQty]=useState(""),[src,setSrc]=useState(""),[other,setOther]=useState(false),[code,setCode]=useState(""),[err,setErr]=useState("");
  const reasons=codesOf(useRead<Row[]>("config/MOVEMENT_REASONS"),k||"RECEIPT");
  const b=stock?.find(x=>s(x.batchId).toLowerCase()===batch);
  return <>{kind?<p><b>{say(...TYPE[kind])}</b></p>:<Field label={say("Movement","Mouvement")}><select value={k} onChange={e=>setK(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{["RETURN","ADJUST_IN","ADJUST_OUT"].map(t=><option key={t} value={t}>{say(...TYPE[t])}</option>)}</select></Field>}
   <Field label={say("Batch","Lot")}><select value={batch} onChange={e=>setBatch(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(stock??[]).map(x=><option key={s(x.batchId)} value={s(x.batchId).toLowerCase()}>{s(x.batchNo)} · {med(x.productCode)}</option>)}</select></Field>
   <Field label={say("Quantity","Quantité")}><input type="number" value={qty} onChange={e=>setQty(e.target.value)}/></Field><Packs text={b?med.packs(b.productCode,qty):""}/>
-  <Field label={say("Source or location","Source ou emplacement")}><select value={other?"*":src} onChange={e=>{const v=e.target.value;setOther(v==="*");setSrc(v==="*"?"":v);}}><option value="">{say("Choose…","Choisir…")}</option>{SOURCES.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}{[...new Set((stock??[]).map(x=>s(x.locationCode)).filter(Boolean))].map(l=><option key={l} value={l}>{l}</option>)}<option value="*">{say("Other","Autre")}</option></select></Field>
+  <Field label={say("Source or location","Source ou emplacement")}><select value={other?"*":src} onChange={e=>{const v=e.target.value;setOther(v==="*");setSrc(v==="*"?"":v);}}><option value="">{say("Choose…","Choisir…")}</option>{SOURCES.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}{[...new Set((stock??[]).map(x=>s(x.locationCode)).filter(Boolean))].map(l=><option key={l} value={l}>{placeWord(l,lang)}</option>)}<option value="*">{say("Other","Autre")}</option></select></Field>
   {other&&<Field label={say("Write the source or location","Écrivez la source ou l’emplacement")}><input value={src} maxLength={120} onChange={e=>setSrc(e.target.value)}/></Field>}
   <Field label={say("Reason code","Code motif")}><select value={code} onChange={e=>setCode(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(reasons??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
+  {/* A batch that was never received has no place yet: without one the service refuses the movement. */}
+  {b&&!s(b.locationCode)&&<PlacePick value={place} onChange={setPlace} stock={stock}/>}
   <Note icon={Info}>{say("Stock changes only after a different person approves.","Le stock ne change qu’après l’approbation d’une autre personne.")}</Note>
-  <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!k||!b||!/^[0-9]+$/.test(qty)||+qty<=0||!src.trim()||!code)return setErr(say("Fill every field. Quantity is a whole number above 0.","Remplissez chaque champ. La quantité est un nombre entier supérieur à 0."));
+  <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{const location=s(b?.locationCode)||placeCode(place);if(!k||!b||!location||!/^[0-9]+$/.test(qty)||+qty<=0||!src.trim()||!code)return setErr(say("Fill every field. Quantity is a whole number above 0.","Remplissez chaque champ. La quantité est un nombre entier supérieur à 0."));
    if(k==="ADJUST_OUT"&&+qty>Number(s(b.available)||"0"))return setErr(say(`Only ${s(b.available)} in this batch.`,`Seulement ${s(b.available)} dans ce lot.`));
-   void post("movements",{movementType:k,batchId:batch,locationCode:s(b.locationCode),quantity:qty,sourceRef:src.trim(),reasonCode:code}).then(r=>r.ok?done():setErr(serverMessage(r.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
+   void post("movements",{movementType:k,batchId:batch,locationCode:location,quantity:qty,sourceRef:src.trim(),reasonCode:code}).then(r=>r.ok?done():setErr(stockRefusal(r.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
 }
-export function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicineNames>;stock:Row[]|null;done:()=>void}){
- const {lang,say}=useSay();const {post,busy}=useIo();const [m,setM]=useState(""),[n,setN]=useState(""),[x,setX]=useState(""),[u,setU]=useState(""),[err,setErr]=useState("");
- // The unit must be the one of the medicine's rule and of the prescription, or the batch could never be given: the rule's unit is chosen first.
+/** The unit of a new batch: it must be the one of the medicine's rule and of the prescription, or the batch could never be given. */
+function useUnits(m:string,med:ReturnType<typeof useMedicineNames>,stock:Row[]|null){
  const rules=rowsOf(useRead<Row[]>("config/PRODUCT_CONTROL"));
  // The rule may be saved under the entry or under its product code.
  const ruleUnit=(id:string)=>{const product=med.entries.find(e=>e.id===id)?.code,active=rules?.filter(q=>s(q.status)==="ACTIVE"),b=(active?.find(q=>s(q.configKey)===id)??active?.find(q=>s(q.configKey)===product))?.body;try{return s((typeof b==="string"?JSON.parse(b) as Row:b as Row|undefined)?.unit);}catch{return "";}};
  const governed=m?ruleUnit(m):"",held=[...new Set([governed,...(stock??[]).map(b=>s(b.unit))].filter(Boolean))];
- const units=[...held.map(v=>[v,v,v] as const),...UNITS.filter(([en])=>!held.some(h=>h.toLowerCase()===en.toLowerCase())).map(([en,fr])=>[en,en,fr] as const)];
- return <><Field label={say("Medicine","Médicament")}><select value={m} onChange={e=>{const v=e.target.value;setM(v);const own=ruleUnit(v)||s(stock?.find(b=>isBatchOf(b,v))?.unit);if(own)setU(own);}}><option value="">{say("Choose…","Choisir…")}</option>{med.entries.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+ const units=[...held.map(v=>[v,stateLabel(v,"en"),stateLabel(v,"fr")] as const),...UNITS.filter(([en])=>!held.some(h=>h.toLowerCase()===en.toLowerCase())).map(([en,fr])=>[en,en,fr] as const)];
+ return {governed,units,own:(id:string)=>ruleUnit(id)||s(stock?.find(b=>isBatchOf(b,id))?.unit)};
+}
+/**
+ * Receive delivery in one go (22 December 2026): the medicine, its batch (one already registered, or a new one with its number, expiry and unit),
+ * the quantity, where it is put away, where it comes from and the reason. The batch is registered and the receipt proposed by one press; a different
+ * person still approves before the stock changes. It reads the stock and the medicines itself, because the drawer may open before the page has them.
+ */
+export function ReceiveForm({codes,batch="",onBatch,done}:{/** Only this medicine (the medicine page); every medicine when absent. */codes?:string[];batch?:string;/** The new batch was saved although the receipt was not. */onBatch?:()=>void;done:()=>void}){
+ const {lang,say}=useSay();const {post,busy}=useIo();const med=useMedicineNames(lang);const stockRead=useRead<Row[]>("stock"),stock=rowsOf(stockRead);
+ const wanted=new Set((codes??[]).map(c=>c.toUpperCase())),own=med.entries.filter(e=>wanted.has(e.id)||wanted.has(e.code)),entries=own.length?own:med.entries;
+ const [f,setF]=useState<Delivery>({productCode:"",batchId:batch.toLowerCase(),batchNo:"",expiry:"",unit:"",quantity:"",place:"",source:"Supplier",reasonCode:""});
+ const [find,setFind]=useState(""),[other,setOther]=useState(false),[err,setErr]=useState(""),[saved,setSaved]=useState("");
+ const set=(k:keyof Delivery,v:string)=>{setErr("");setF(x=>({...x,[k]:v}));};
+ const fixed=stock?.find(b=>s(b.batchId).toLowerCase()===f.batchId);
+ // The medicine the page was opened for, or the one of the batch it was opened for.
+ const medicine=f.productCode||(fixed?s(fixed.productCode):entries.length===1?entries[0].id:"");
+ const units=useUnits(medicine,med,stock),unit=f.unit||(medicine?units.own(medicine):"");
+ const batches=medicine?[...new Map((stock??[]).filter(b=>isBatchOf(b,medicine)&&s(b.status)==="ACTIVE").map(b=>[s(b.batchId).toLowerCase(),b])).values()]:[];
+ const place=f.place||s(stock?.find(b=>s(b.batchId).toLowerCase()===f.batchId&&s(b.locationCode))?.locationCode);
+ const reasons=codesOf(useRead<Row[]>("config/MOVEMENT_REASONS"),"RECEIPT"),reasonCode=f.reasonCode||(reasons?.length===1?reasons[0]:reasons?.includes("SUPPLIER_DELIVERY")?"SUPPLIER_DELIVERY":"");
+ const words:Record<ReceiveField,string>={medicine:say("medicine","médicament"),batchNo:say("batch number","numéro de lot"),expiry:say("expiry as MM/YYYY","péremption au format MM/AAAA"),unit:say("unit","unité"),quantity:say("quantity (a whole number above 0)","quantité (un nombre entier supérieur à 0)"),place:say("where it is put away","endroit de rangement"),source:say("where it comes from","provenance"),reason:say("reason","motif")};
+ const shown=find.trim()?entries.filter(e=>(e.name+" "+e.code).toLowerCase().includes(find.trim().toLowerCase())):entries;
+ const send=async()=>{
+  const delivery:Delivery={...f,productCode:medicine,unit,place,reasonCode},missing=missingOf(delivery);
+  if(missing.length)return setErr(say("Still to fill: ","Reste à remplir : ")+missing.map(k=>words[k]).join(", ")+".");
+  // A second press while the first is still on its way is refused by the page itself and says nothing.
+  const r=await receiveInOne(post,delivery);
+  if(r.done)return done();
+  if(r.batchId&&!f.batchId){set("batchId",r.batchId);setSaved(f.batchNo.trim());onBatch?.();}
+  if(r.error!=="busy")setErr((r.stoppedAt==="receipt"?say("The batch is registered, the receipt is not. ","Le lot est enregistré, la réception ne l’est pas. "):"")+stockRefusal(r.error,lang));
+ };
+ return <>
+  {fixed&&batch?<p><b>{med(fixed.productCode)}</b></p>:<>
+   {entries.length>12&&<Field label={say("Find the medicine","Chercher le médicament")}><input type="search" value={find} onChange={e=>setFind(e.target.value)}/></Field>}
+   <Field label={say("Medicine *","Médicament *")}><select value={medicine} disabled={Boolean(saved)} onChange={e=>{setErr("");setF(x=>({...x,productCode:e.target.value,batchId:"",unit:""}));}}><option value="">{say("Choose…","Choisir…")}</option>{(medicine&&!shown.some(e=>e.id===medicine)?[...entries.filter(e=>e.id===medicine),...shown]:shown).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+   {!med.entries.length&&<p className={css.g} role="status">{say("The medicines list is being read. If it stays empty, no medicine is approved in this hospital's list yet.","La liste des médicaments est en cours de lecture. Si elle reste vide, aucun médicament n’est encore approuvé dans la liste de l’hôpital.")}</p>}</>}
+  <Field label={say("Batch *","Lot *")}><select value={f.batchId} disabled={Boolean(saved||batch)} onChange={e=>set("batchId",e.target.value)}><option value="">{say("New batch","Nouveau lot")}</option>{saved&&<option value={f.batchId}>{saved}</option>}{(fixed&&!batches.includes(fixed)?[fixed,...batches]:batches).filter(b=>!saved||s(b.batchId).toLowerCase()!==f.batchId).map(b=><option key={s(b.batchId)} value={s(b.batchId).toLowerCase()}>{s(b.batchNo)} · {monthYear(b.expiryDate)}</option>)}</select></Field>
+  {!f.batchId&&<><Field label={say("Batch number *","Numéro de lot *")}><input value={f.batchNo} maxLength={60} onChange={e=>set("batchNo",e.target.value)}/></Field>
+   <Field label={say("Expiry (MM/YYYY) *","Péremption (MM/AAAA) *")}><input value={f.expiry} inputMode="numeric" maxLength={7} placeholder={say("MM/YYYY","MM/AAAA")} onChange={e=>set("expiry",e.target.value)}/></Field>
+   {lastDayOf(f.expiry)&&lastDayOf(f.expiry)<facilityToday()&&<Note tone="warn" icon={AlertTriangle}>{say("This expiry is in the past. Check the box.","Cette péremption est passée. Vérifiez la boîte.")}</Note>}
+   <Field label={say("Unit *","Unité *")}><select value={unit} onChange={e=>set("unit",e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{units.units.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
+   {units.governed&&unit&&unit!==units.governed&&<Note tone="warn" icon={AlertTriangle}>{say(`The rule of this medicine uses ${stateLabel(units.governed,lang)}. A batch in another unit cannot be given.`,`La règle de ce médicament utilise ${stateLabel(units.governed,lang)}. Un lot dans une autre unité ne pourra pas être remis.`)}</Note>}</>}
+  <Field label={say("Quantity received *","Quantité reçue *")}><input type="number" min={1} step={1} value={f.quantity} onChange={e=>set("quantity",e.target.value)}/></Field><Packs text={medicine?med.packs(medicine,f.quantity):""}/>
+  <PlacePick value={place} onChange={v=>set("place",v)} stock={stock}/>
+  <Field label={say("Where it comes from *","Provenance *")}><select value={other?"*":f.source} onChange={e=>{const v=e.target.value;setOther(v==="*");set("source",v==="*"?"":v);}}><option value="">{say("Choose…","Choisir…")}</option>{SOURCES.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}<option value="*">{say("Other, or the supplier's name","Autre, ou le nom du fournisseur")}</option></select></Field>
+  {other&&<Field label={say("Write where it comes from","Écrivez la provenance")}><input value={f.source} maxLength={120} onChange={e=>set("source",e.target.value)}/></Field>}
+  <Field label={say("Reason *","Motif *")}><select value={reasonCode} onChange={e=>set("reasonCode",e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(reasons??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
+  {reasons&&!reasons.length&&<Note tone="warn" icon={AlertTriangle}>{say("No reason for a delivery is set up. The pharmacy technician proposes one under Settings, Stock movement reasons; the pharmacist approves it.","Aucun motif de livraison n’est défini. Le préparateur en pharmacie en propose un dans Réglages, Motifs de mouvement de stock ; le pharmacien l’approuve.")}</Note>}
+  <Note icon={Info}>{say("The stock goes up after another pharmacist approves the receipt under Inventory, Movements.","Le stock augmente après qu’un autre pharmacien a approuvé la réception dans Inventaire, Mouvements.")}</Note>
+  <Ok err={err} icon={Truck} off={busy&&say("Working…","En cours…")} onClick={()=>void send()}>{say("Receive delivery","Réceptionner la livraison")}</Ok></>;
+}
+export function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicineNames>;stock:Row[]|null;done:()=>void}){
+ const {lang,say}=useSay();const {post,busy}=useIo();const [m,setM]=useState(""),[n,setN]=useState(""),[x,setX]=useState(""),[u,setU]=useState(""),[err,setErr]=useState("");
+ const {governed,units,own}=useUnits(m,med,stock);
+ return <><Field label={say("Medicine","Médicament")}><select value={m} onChange={e=>{const v=e.target.value;setM(v);const unit=own(v);if(unit)setU(unit);}}><option value="">{say("Choose…","Choisir…")}</option>{med.entries.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
   <Field label={say("Batch number","Numéro de lot")}><input value={n} onChange={e=>setN(e.target.value)}/></Field><Field label={say("Expiry (MM/YYYY)","Péremption (MM/AAAA)")}><input value={x} onChange={e=>setX(e.target.value)}/></Field>
   <Field label={say("Unit","Unité")}><select value={u} onChange={e=>setU(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{units.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
   {governed&&u&&u!==governed&&<Note tone="warn" icon={AlertTriangle}>{say(`The rule of this medicine uses ${governed}. A batch in another unit cannot be given.`,`La règle de ce médicament utilise ${governed}. Un lot dans une autre unité ne pourra pas être remis.`)}</Note>}
   <Ok err={err} icon={Plus} off={busy&&say("Working…","En cours…")} onClick={()=>{const mm=/^(0[1-9]|1[0-2])\/(20\d\d)$/.exec(x);if(!m||!n.trim()||!mm||!u.trim())return setErr(say("Fill every field; expiry as MM/YYYY; the batch number must be new.","Remplissez chaque champ ; péremption au format MM/AAAA ; le numéro de lot doit être nouveau."));
    const last=new Date(Date.UTC(+mm[2],+mm[1],0)).toISOString().slice(0,10);
-   void post("batches",{productCode:m,batchNo:n.trim(),expiryDate:last,unit:u.trim()}).then(r=>r.ok?done():setErr(refusalWords(r.error,lang)));}}>{say("Register","Enregistrer")}</Ok></>;
+   void post("batches",{productCode:m,batchNo:n.trim(),expiryDate:last,unit:u.trim()}).then(r=>r.ok?done():setErr(stockRefusal(r.error,lang)));}}>{say("Register","Enregistrer")}</Ok></>;
 }
 function Decide({m,med,by,done}:{m:Row;med:(c:unknown)=>string;by:string;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [dec,setDec]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
@@ -497,11 +569,11 @@ function Decide({m,med,by,done}:{m:Row;med:(c:unknown)=>string;by:string;done:()
   <Field label={say("Note","Note")}><textarea rows={3} value={note} onChange={e=>setNote(e.target.value)}/></Field>
   <Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!dec)return setErr(say("Choose approve or reject.","Choisissez approuver ou rejeter."));void post("movements/"+s(m.movementId).toLowerCase()+"/decision",{approve:dec==="1",note:note.trim()||null}).then(r=>r.ok?done():setErr(serverMessage(r.error,lang)));}}>{say("Record decision","Enregistrer la décision")}</Ok></>;
 }
-function moveList(rows:Rows<Row>,med:(c:unknown)=>string,say:(en:string,fr:string)=>string,lang:"en"|"fr",open:(m:Row)=>void,who:(id:unknown)=>string,me:string|null){
+function moveList(rows:Rows<Row>,med:(c:unknown)=>string,say:(en:string,fr:string)=>string,lang:"en"|"fr",open:(m:Row)=>void,who:(id:unknown)=>string,me:string|null,approve:boolean){
  return <List rows={rows} per={8} keyOf={m=>s(m.movementId)} label={say("Movements","Mouvements")} search={m=>s(m.batchNo)+med(m.productCode)+s(m.movementType)+s(m.sourceRef)} chips={[{key:"Proposed",text:say("Proposed","Proposé")},{key:"Approved",text:say("Approved","Approuvé")},{key:"Rejected",text:say("Rejected","Rejeté")}]} chipOf={moveState}
   empty={say("Nothing matches.","Rien ne correspond.")} open={open} cols={[{head:say("Number","Numéro"),cell:m=>s(m.movementId).slice(0,8).toUpperCase(),sort:m=>s(m.movementId)},{head:say("Type","Type"),cell:m=>say(...(TYPE[s(m.movementType)]??[s(m.movementType),s(m.movementType)])),sort:m=>s(m.movementType)},
    {head:say("Medicine","Médicament"),cell:m=>`${med(m.productCode)} × ${qty(m.quantity)} · ${s(m.batchNo)}`},{head:say("By","Par"),cell:m=>who(m.proposedBy),sort:m=>who(m.proposedBy)},{head:say("State","État"),cell:m=><Tag tone={moveState(m)} text={word(lang,moveState(m))}/>,sort:moveState},
-   {head:"",cell:m=>moveState(m)!=="Proposed"?"—":ownMove(m,me)?say("Another person approves","Une autre personne approuve"):<B icon={CheckCheck} primary onClick={()=>open(m)}>{say("Approve or reject","Approuver ou rejeter")}</B>}]}/>;
+   {head:"",cell:m=>moveState(m)!=="Proposed"?"—":ownMove(m,me)?say("Another person approves","Une autre personne approuve"):!approve?say("The pharmacist approves","Le pharmacien approuve"):<B icon={CheckCheck} primary onClick={()=>open(m)}>{say("Approve or reject","Approuver ou rejeter")}</B>}]}/>;
 }
 function stockList(rows:Rows<Row>,med:(c:unknown)=>string,say:(en:string,fr:string)=>string,lang:"en"|"fr",problem:boolean,act?:(b:Row)=>ReactNode){
  const chips=[["Low","Bas"],["Expiring","Expire bientôt"],["Expired","Périmé"],["Quarantined","En quarantaine"],["Recalled","Rappelé"]].map(([en,fr])=>({key:en,text:say(en,fr)}));
@@ -582,18 +654,20 @@ function InventoryPage(){
  const ok=(m:string)=>()=>{drawer.close();toast(m);x.refresh();};
  const {batch}=useFocus();
  useOnce(isId(batch),()=>drawer.open({title:say("Batch","Lot"),body:<BatchDetail id={batch!.toLowerCase()} med={x.med} done={m=>ok(m)()}/>}));
+ const rights=useContext(StockRights);
  // The same list as the Out of stock page: nothing usable left, or never received while a prescription waits for it.
  const queue=useRead<Row[]>("queue",ttick),out=x.stock&&queue?outOfStock(x.stock,rowsOf(queue)??[],facilityToday()):null;
  return <>
-  <Bar><B icon={Truck} primary onClick={()=>drawer.open({title:say("Receive delivery","Réceptionner la livraison"),body:<MoveForm kind="RECEIPT" stock={x.stock} med={x.med} done={ok(say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"))}/>})}>{say("Receive delivery","Réceptionner la livraison")}</B>
+  <Bar>{rights.record&&<><B icon={Truck} primary onClick={()=>drawer.open({title:say("Receive delivery","Réceptionner la livraison"),body:<ReceiveForm onBatch={x.refresh} done={ok(say("Delivery recorded, waiting for a second person","Livraison enregistrée, en attente d’une seconde personne"))}/>})}>{say("Receive delivery","Réceptionner la livraison")}</B>
    <B icon={SlidersHorizontal} onClick={()=>drawer.open({title:say("Stock movement","Mouvement de stock"),body:<MoveForm stock={x.stock} med={x.med} done={ok(say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"))}/>})}>{say("Adjust stock","Ajuster le stock")}</B>
    <B icon={ArrowLeftRight} onClick={()=>drawer.open({title:say("Move between stores","Déplacer entre magasins"),body:<TransferForm stock={x.stock} med={x.med} done={ok(say("Transfer proposed, waiting for a second person","Transfert proposé, en attente d’une seconde personne"))}/>})}>{say("Move between stores","Déplacer entre magasins")}</B>
-   <B icon={Plus} onClick={()=>drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={x.med} stock={x.stock} done={ok(say("Batch registered. Receive a delivery to add stock","Lot enregistré. Recevez une livraison pour ajouter du stock"))}/>})}>{say("Register batch","Enregistrer un lot")}</B>
+   <B icon={Plus} onClick={()=>drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={x.med} stock={x.stock} done={ok(say("Batch registered. Receive a delivery to add stock","Lot enregistré. Recevez une livraison pour ajouter du stock"))}/>})}>{say("Register batch","Enregistrer un lot")}</B></>}
    <B icon={Printer} onClick={()=>openDoc("restock",x.stock)}>{say("Restock list","Liste de réappro")}</B></Bar>
   <Bar><B icon={ClipboardCheck} href={stockViewHref("count")}>{say("Stock count","Inventaire")}</B><B icon={CalendarClock} href={stockViewHref("expiry")}>{say("Expiry list","Liste des péremptions")}</B></Bar>
+  {!rights.record&&<Note icon={Info}>{say("Your job reads the stock. The pharmacist and the pharmacy technician receive deliveries and record movements.","Votre poste consulte le stock. Le pharmacien et le préparateur en pharmacie réceptionnent les livraisons et enregistrent les mouvements.")}</Note>}
   <Tabs label={say("Inventory","Inventaire")} active={tab} onChange={setTab} tabs={[{key:"Stock",text:say("Stock","Stock"),count:x.stock?.length??"—"},{key:"Movements",text:say("Movements","Mouvements"),count:x.moves?.length??"—"},{key:"Out of stock",text:say("Out of stock","En rupture"),count:out?.length??"—"}]}/>
-  {tab==="Stock"?stockList(x.stockRead,x.med,say,lang,false):tab==="Movements"?<>{moveList(x.movesRead,x.med,say,lang,m=>{if(moveState(m)!=="Proposed")return;if(ownMove(m,me))return toast(say("Another person approves your movement","Une autre personne approuve votre mouvement"));drawer.open({title:s(m.movementId).slice(0,8).toUpperCase()+" · "+say(...(TYPE[s(m.movementType)]??["",""])),body:<Decide m={m} med={x.med} by={who(m.proposedBy)} done={ok(say("Decision recorded","Décision enregistrée"))}/>});},who,me)}
-   <Card title={say("Transfers between stores","Transferts entre magasins")}>{transfers===null?<p className={css.g} role="status">{unread(transfersRead)}</p>:transfers.length?transfers.map(t=><Line key={s(t.transferId)}><span>{s(t.batchNo)} · {x.med(t.productCode)} × {qty(t.quantity)}<br/><small>{s(t.sourceLocationCode)} → {s(t.destinationLocationCode)} · {s(t.reason)}</small></span><span>{s(t.status)==="PROPOSED"?<B icon={CheckCheck} primary onClick={()=>drawer.open({title:say("Transfer","Transfert"),body:<TransferDecideForm t={t} done={()=>{drawer.close();toast(say("Decision recorded","Décision enregistrée"));x.refresh();setTTick(n=>n+1);}}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>:<Tag tone={s(t.status)} text={word(lang,s(t.status)==="APPROVED"?"Approved":s(t.status)==="REJECTED"?"Rejected":"Proposed")}/>}</span></Line>):<p className={css.g}>{say("None.","Aucun.")}</p>}</Card></>
+  {tab==="Stock"?stockList(x.stockRead,x.med,say,lang,false):tab==="Movements"?<>{moveList(x.movesRead,x.med,say,lang,m=>{if(moveState(m)!=="Proposed")return;if(ownMove(m,me))return toast(say("Another person approves your movement","Une autre personne approuve votre mouvement"));drawer.open({title:s(m.movementId).slice(0,8).toUpperCase()+" · "+say(...(TYPE[s(m.movementType)]??["",""])),body:<Decide m={m} med={x.med} by={who(m.proposedBy)} done={ok(say("Decision recorded","Décision enregistrée"))}/>});},who,me,rights.approve)}
+   <Card title={say("Transfers between stores","Transferts entre magasins")}>{transfers===null?<p className={css.g} role="status">{unread(transfersRead)}</p>:transfers.length?transfers.map(t=><Line key={s(t.transferId)}><span>{s(t.batchNo)} · {x.med(t.productCode)} × {qty(t.quantity)}<br/><small>{s(t.sourceLocationCode)} → {s(t.destinationLocationCode)} · {s(t.reason)}</small></span><span>{s(t.status)==="PROPOSED"&&!rights.approve?say("The pharmacist approves","Le pharmacien approuve"):s(t.status)==="PROPOSED"?<B icon={CheckCheck} primary onClick={()=>drawer.open({title:say("Transfer","Transfert"),body:<TransferDecideForm t={t} done={()=>{drawer.close();toast(say("Decision recorded","Décision enregistrée"));x.refresh();setTTick(n=>n+1);}}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>:<Tag tone={s(t.status)} text={word(lang,s(t.status)==="APPROVED"?"Approved":s(t.status)==="REJECTED"?"Rejected":"Proposed")}/>}</span></Line>):<p className={css.g}>{say("None.","Aucun.")}</p>}</Card></>
    :<OutTable rows={out} stockRead={x.stockRead} med={x.med} queueFailed={queue==="failed"} drawer={drawer} done={m=>{ok(m)();setTTick(n=>n+1);}}/>}
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:x.stock??[],moves:x.moves??[],med:x.med,person:()=> "—",today:todayStr()}}/>}
   {drawer.node}</>;
@@ -620,14 +694,14 @@ function StockPage(){
 function ReturnsPage(){
  const {lang,say}=useSay();const {toast}=useIo();const x=useStock();const drawer=useDrawer();const {date}=useClock();const me=useCurrentStaff(),staff=useStaffNames();const who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
  const ok=(m:string)=>()=>{drawer.close();toast(m);x.refresh();};
- const waste=x.moves?.filter(m=>["RETURN","ADJUST_OUT"].includes(s(m.movementType)))??null;const [doc,setDoc]=useState<DocId|null>(null);const openDoc=useDocOpener(setDoc),unread=useUnread();
+ const rights=useContext(StockRights);const waste=x.moves?.filter(m=>["RETURN","ADJUST_OUT"].includes(s(m.movementType)))??null;const [doc,setDoc]=useState<DocId|null>(null);const openDoc=useDocOpener(setDoc),unread=useUnread();
  return <>
-  <Bar><B icon={Undo2} primary onClick={()=>drawer.open({title:say("Stock movement","Mouvement de stock"),body:<MoveForm kind="RETURN" stock={x.stock} med={x.med} done={ok(say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"))}/>})}>{say("Record a return","Noter un retour")}</B>
-   <B icon={Trash2} onClick={()=>drawer.open({title:say("Stock movement","Mouvement de stock"),body:<MoveForm kind="ADJUST_OUT" stock={x.stock} med={x.med} done={ok(say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"))}/>})}>{say("Record waste","Noter une perte")}</B>
+  <Bar>{rights.record&&<><B icon={Undo2} primary onClick={()=>drawer.open({title:say("Stock movement","Mouvement de stock"),body:<MoveForm kind="RETURN" stock={x.stock} med={x.med} done={ok(say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"))}/>})}>{say("Record a return","Noter un retour")}</B>
+   <B icon={Trash2} onClick={()=>drawer.open({title:say("Stock movement","Mouvement de stock"),body:<MoveForm kind="ADJUST_OUT" stock={x.stock} med={x.med} done={ok(say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"))}/>})}>{say("Record waste","Noter une perte")}</B></>}
    <B icon={FileText} onClick={()=>openDoc("moves",x.moves)}>{say("Stock movement report","Rapport des mouvements de stock")}</B></Bar>
   <List rows={fromRead(x.movesRead,()=>[...(waste??[])].sort((a,b)=>s(b.proposedAt).localeCompare(s(a.proposedAt))))} keyOf={m=>s(m.movementId)} label={say("Returns & Waste","Retours et pertes")} search={m=>x.med(m.productCode)+s(m.movementType)} empty={say("Nothing matches.","Rien ne correspond.")}
    cols={[{head:say("Date","Date"),cell:m=>date(m.proposedAt)},{head:say("Medicine","Médicament"),cell:m=><Link className={css.blue} style={{fontWeight:700,textDecoration:"underline"}} href={medicineHref(m.productCode)??"#"}>{x.med(m.productCode)}</Link>,sort:m=>x.med(m.productCode)},{head:say("Type","Type"),cell:m=>say(...(TYPE[s(m.movementType)]??["—","—"])),sort:m=>s(m.movementType)},{head:say("Quantity","Quantité"),cell:m=>qty(m.quantity),sort:m=>Number(qty(m.quantity)||0)}]}/>
-  <Card title={say("Returns and write-offs waiting","Retours et pertes en attente")}>{waste===null&&<p className={css.g} role="status">{unread(x.movesRead)}</p>}{(waste??[]).filter(m=>moveState(m)==="Proposed").map(m=><Line key={s(m.movementId)}><span>{s(m.movementId).slice(0,8).toUpperCase()} · {x.med(m.productCode)} × {qty(m.quantity)} · {say(...(TYPE[s(m.movementType)]??["",""]))}</span><span><Tag tone="Proposed" text={word(lang,"Proposed")}/> {ownMove(m,me)?say("Another person approves","Une autre personne approuve"):<B icon={CheckCheck} onClick={()=>drawer.open({title:s(m.movementId).slice(0,8).toUpperCase()+" · "+say(...(TYPE[s(m.movementType)]??["",""])),body:<Decide m={m} med={x.med} by={who(m.proposedBy)} done={ok(say("Decision recorded","Décision enregistrée"))}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>}</span></Line>)}</Card>
+  <Card title={say("Returns and write-offs waiting","Retours et pertes en attente")}>{waste===null&&<p className={css.g} role="status">{unread(x.movesRead)}</p>}{(waste??[]).filter(m=>moveState(m)==="Proposed").map(m=><Line key={s(m.movementId)}><span>{s(m.movementId).slice(0,8).toUpperCase()} · {x.med(m.productCode)} × {qty(m.quantity)} · {say(...(TYPE[s(m.movementType)]??["",""]))}</span><span><Tag tone="Proposed" text={word(lang,"Proposed")}/> {ownMove(m,me)?say("Another person approves","Une autre personne approuve"):!rights.approve?say("The pharmacist approves","Le pharmacien approuve"):<B icon={CheckCheck} onClick={()=>drawer.open({title:s(m.movementId).slice(0,8).toUpperCase()+" · "+say(...(TYPE[s(m.movementType)]??["",""])),body:<Decide m={m} med={x.med} by={who(m.proposedBy)} done={ok(say("Decision recorded","Décision enregistrée"))}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>}</span></Line>)}</Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:x.stock??[],moves:x.moves??[],med:x.med,person:()=> "—",today:todayStr()}}/>}
   {drawer.node}</>;
 }

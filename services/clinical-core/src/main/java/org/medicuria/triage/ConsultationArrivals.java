@@ -397,6 +397,22 @@ public final class ConsultationArrivals {
   return tx(c->SafetySql.query(c,ARRIVAL+"WHERE a.service_day=? AND (?::uuid IS NULL OR a.point_id=?::uuid) ORDER BY a.queue_number LIMIT ?",ConsultationArrivals::arrival,
    serviceDay,point==null?null:point.toString(),point==null?null:point.toString(),limit));
  }
+ /**
+  * The day's arrivals that still need a triage case: identified, held by the gate for triage (or never answered by it), and nobody has worked on a
+  * triage of the patient since the arrival. The triage queue lists cases only, so without this answer such a patient is in no nurse's list.
+  * The stored admission alone is not enough: it stays AWAITING_TRIAGE when the nurse signs and sends the patient to another point than the
+  * arrival's, so a ticket at any point, or a hold that names a triage case, since the arrival also ends the wait. A case left open from an
+  * earlier visit does not hide the new arrival: only work since the arrival counts (V451 index, facility scope, no clinical content).
+  */
+ public Set<UUID> awaitingTriage(LocalDate serviceDay,UUID point){
+  return new HashSet<>(tx(c->SafetySql.query(c,"SELECT a.arrival_id "+ARRIVAL.substring(ARRIVAL.indexOf("FROM consultation_arrivals a"))
+    +"WHERE a.service_day=? AND (?::uuid IS NULL OR a.point_id=?::uuid) AND a.state='REGISTERED' AND a.patient_id IS NOT NULL AND q.state IS NULL "
+    +"AND COALESCE(h.waiting_reason,a.admission,'AWAITING_TRIAGE')='AWAITING_TRIAGE' "
+    +"AND NOT EXISTS (SELECT 1 FROM medicuria_triage_open_patients o WHERE o.tenant_id=a.tenant_id AND o.facility_id=a.facility_id AND o.patient_id=a.patient_id AND o.updated_at>=a.recorded_at) "
+    +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id AND e.patient_id=a.patient_id AND e.queued_at>=a.recorded_at) "
+    +"AND NOT EXISTS (SELECT 1 FROM consultation_held_requests t WHERE t.tenant_id=a.tenant_id AND t.facility_id=a.facility_id AND t.patient_id=a.patient_id AND t.triage_case_id IS NOT NULL AND t.held_at>=a.recorded_at)",
+   r->r.getObject(1,UUID.class),serviceDay,point==null?null:point.toString(),point==null?null:point.toString())));
+ }
  /** Staff confirm who a self-registered or gate-registered person is: the arrival now names the M01 patient. The desk also records
   *  this visit's type and payment intent (V521; the handler has already closed the codes and the pay-later pairing). */
  public int identify(TrustedAccessContext a,UUID arrivalId,int expected,UUID patient,String visitType,String paymentIntent,String payLaterReason,Instant now){

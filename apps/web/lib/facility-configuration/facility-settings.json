@@ -8636,6 +8636,33 @@
   "allowed": "Whole number of hours, 1 to 168"
  },
  {
+  "key": "missing_consultation_fee_holds_patient",
+  "module": "M19",
+  "labelEn": "A routine patient waits when the hospital has set no consultation fee (1 = yes, 0 = no: the patient goes on without paying)",
+  "labelFr": "Un patient non urgent attend lorsque l'hôpital n'a défini aucun tarif de consultation (1 = oui, 0 = non : le patient continue sans payer)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "AGENTS.md section 4 (shortest real path; every blocker is a setting): a price nobody has set gives the cashier nothing to take, so it must not stop care. Emergencies never wait in either case.",
+  "helpEn": "0: a patient whose consultation fee is not set goes on to triage and the doctor; the payment shows as no consultation fee set. 1: the patient waits until the finance manager has approved a fee.",
+  "helpFr": "0 : un patient dont le tarif de consultation n'est pas défini continue vers le triage et le médecin ; le paiement indique qu'aucun tarif n'est défini. 1 : le patient attend que le responsable financier ait approuvé un tarif.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=missing_consultation_fee_holds_patient.value"
+  }
+ },
+ {
   "key": "account_close_requires_deposits_settled",
   "module": "M19",
   "labelEn": "Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no)",
@@ -15077,7 +15104,7 @@
   "screenId": "M33-S04",
   "permission": "authority:grant",
   "effect": "immediate",
-  "basis": "This check protects patients, so it stays on (0) until the hospital decides (AGENTS.md section 4). 0: signing a note, validating a laboratory result, and checking, giving, witnessing or correcting a dose need the person's own register entry with a credential a second person verified (V046, V092, V177). 1: for a person about whom the register says nothing, the rights of the job approved by Human Resources are enough; each act is listed as JOB_REGISTRATION_NOT_VERIFIED and the setting version is stamped on the row. A withdrawn, expired or rejected entry still refuses, a witness who types a PIN at the bedside still needs the entry, a person whose own job would gain cannot switch it on, and the second person, the witness of a controlled medicine and the allergy, interaction and dose checks do not change. Enforced by the database (V1214).",
+  "basis": "This check protects patients, so it stays on (0) until the hospital decides (AGENTS.md section 4). 0: signing a note, validating a laboratory result, and checking, giving, witnessing or correcting a dose need the person's own register entry with a credential a second person verified (V046, V092, V177). 1: for a person about whom the register says nothing, the rights of the job approved by Human Resources are enough; each act is listed as JOB_REGISTRATION_NOT_VERIFIED and the setting version is stamped on the row. A withdrawn, expired or rejected entry still refuses, a witness who types a PIN at the bedside still needs the entry, a person whose own job would gain cannot switch it on, and the second person, the witness of a controlled medicine and the allergy, interaction and dose checks do not change. Changed with authority:grant, or with authority:work_by_job, which changes only this setting (hospital director). Enforced by the database (V1214).",
   "table": "professional_authority_settings",
   "state": "working",
   "clinical": true,
@@ -15106,10 +15133,27 @@
        "HOSPITAL_POLICY",
        "SAFETY_REVIEW",
        "CORRECTION"
-      ]
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Decision of the hospital",
+        "Décision de l’hôpital"
+       ],
+       "SAFETY_REVIEW": [
+        "After a safety review",
+        "À la suite d’une revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of a mistake",
+        "Correction d’une erreur"
+       ]
+      }
      }
     ],
-    "versionFrom": "version"
+    "versionFrom": "version",
+    "mayPath": "mayChange",
+    "whoEn": "Changed by the hospital director, or by the person in Human Resources who grants clinical privileges.",
+    "whoFr": "Modifié par la direction de l’hôpital, ou par la personne des ressources humaines qui accorde les privilèges cliniques."
    }
   }
  },
@@ -15554,6 +15598,34 @@
   "web": {
    "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
    "valuePath": "rule"
+  },
+  "state": "working"
+ },
+ {
+  "key": "m37.urgentAlertJobs",
+  "module": "M37",
+  "labelEn": "Jobs whose holders receive every urgent clinical alert",
+  "labelFr": "Postes dont les titulaires reçoivent chaque alerte clinique urgente",
+  "type": "list",
+  "default": [
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/urgent-alert-receivers",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/urgent-alert-receivers",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: \"director and hospital administrator receives alerts\". The hospital administrator holds the job IT administrator. Everybody with an approved assignment to one of the jobs receives a separate copy, on duty or not; the alert to the care team is unchanged. Stored in notification_settings.urgent_alert_jobs (V1323), audited by the V194 trigger.",
+  "helpEn": "Choose the jobs, not the people: whoever holds one of them receives a copy of every critical vital sign, laboratory, imaging and birth alert, without the patient's name. Acknowledging the copy does not close the clinical follow-up.",
+  "helpFr": "Choisissez des postes, pas des personnes : chaque titulaire reçoit une copie de toute alerte critique (constantes, laboratoire, imagerie, naissance), sans le nom du patient. Accuser réception de la copie ne clôt pas le suivi clinique.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+   "valuePath": "jobs"
   },
   "state": "working"
  },

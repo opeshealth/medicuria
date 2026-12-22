@@ -50,6 +50,8 @@ class DrawnSheetTest {
   }
 
   @Test void aSecondTryKeepsTheChosenMethod() {
+    String in = Pages.signIn("en", "s", "c", null, null, true);
+    assertTrue(in.contains("value=\"PIN\" checked") && in.indexOf("value=\"PIN\"") < in.indexOf("value=\"PASSWORD\""), "staff ID and PIN first, password still possible");
     assertTrue(Pages.signIn("en", "s", "c", "AB", "No", true).contains("value=\"PIN\" checked"));
     assertTrue(Pages.signIn("en", "s", "c", "AB", "No", false).contains("value=\"PASSWORD\" checked"));
   }

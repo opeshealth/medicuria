@@ -16,6 +16,7 @@ import {listOf,str,useCursorList,useGet} from "./data";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {ConsultationFeeCard} from "./ConsultationFee";
 import {useW} from "./words";
 
 export const SETUP_TABS=[["currencies","Currencies"],["ledger-accounts","Ledger accounts"],["system-accounts","System accounts"],["tax-rates","Tax rates"],
@@ -94,6 +95,7 @@ export function BillingSetup(){
       disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
      <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}
     {stateOf(r)==="Active"&&<Row><Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config")} reason={w("Your job does not change billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}</>}/>
+  <ConsultationFeeCard tick={tick} changed={done} fail={toast.fail}/>
   <Card title={w("Services charged automatically")}>
    <Actions items={[addAuto]} open={open} setOpen={setOpen} onDone={done}/>
    {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>

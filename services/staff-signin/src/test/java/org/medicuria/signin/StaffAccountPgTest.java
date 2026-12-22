@@ -131,6 +131,20 @@ class StaffAccountPgTest {
   }
   long count(String table, String where) throws Exception { return Long.parseLong(owner("SELECT count(*) FROM medicuria_identity." + table + " WHERE cell_id='" + cell + "' AND " + where)); }
 
+  /** What the HR service reads to link the staff file: only accounts a second person approved, by the staff ID they were approved with. */
+  @Test void theHrServiceReadsTheApprovedAccountsAndNothingElse() throws Exception {
+    String secret = "synthetic-leaving-secret-for-tests-only";
+    var hr = new ApprovedAccountController(() -> cell, secret, url, screensUser, screensPw);
+    assertEquals("{\"cell_id\":\"" + cell + "\",\"items\":[]}", ok(hr.approved("Bearer " + secret)).getBody());
+    ok(create(maker, UUID.randomUUID()));
+    assertFalse(ok(hr.approved("Bearer " + secret)).getBody().contains("staff_id"), "a request that waits is not an account");
+    String[] n = nurse();
+    assertEquals("{\"cell_id\":\"" + cell + "\",\"items\":[{\"facility_id\":\"" + fac + "\",\"user_ref\":\"" + n[1] + "\",\"staff_id\":\"" + n[2]
+        + "\",\"approved_by\":\"" + checker + "\"}]}", ok(hr.approved("Bearer " + secret)).getBody(), "references and the staff ID, never a name");
+    refusal(401, "unauthorized", hr.approved("Bearer web"));
+    refusal(401, "unauthorized", new ApprovedAccountController(() -> cell, "", url, screensUser, screensPw).approved("Bearer "));
+    refusal(503, "not_configured", new ApprovedAccountController(() -> cell, secret, "", "", "").approved("Bearer " + secret));
+  }
   @Test void aNewNurseIsCreatedApprovedAndSignsInWithExactlyTheRightsOfTheJob() throws Exception {
     var made = ok(create(maker, UUID.randomUUID()));
     String account = field(made, "account_id"), person = field(made, "user_ref"), staffId = field(made, "staff_id");

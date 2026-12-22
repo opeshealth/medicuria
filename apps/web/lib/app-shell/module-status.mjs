@@ -73,6 +73,11 @@ const READS=Object.freeze({
  "read.theatre":["operations",["m14:read"]],
  "read.theatreIncoming":["operations",["m14:receive"]],
  "read.theatreReceivers":["operations",["m14:handover"]],
+ // The four below are rights to record, not to read: a job without them has the same page to look at, and its forms are not offered.
+ "read.theatreAnaesthesiaEntry":["operations",["m14:anaesthesia"]],
+ "read.theatreMedicineEntry":["operations",["m14:anaesthesia","m14:recovery"]],
+ "read.theatreSettingsPropose":["operations",["m14:configure"]],
+ "read.theatreSettingsApprove":["operations",["m14:configure_approve"]],
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
  "read.billing":["operations",["m19:read"]],
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],

@@ -190,6 +190,8 @@ export type Org={departments:{id:string;code:string;name:string}[];positions:{id
 const NOT_ALLOWED:Failure={ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
 export const loadOrg=async(signal?:AbortSignal):Promise<Result<Org>>=>mayRead("hrStaff")?call<Org>("GET","organisation",{signal}):NOT_ALLOWED;
 export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
+/** What people call the staff ID: the one they sign in with. An older staff number stands in only for a file that has none. */
+export const idOf=(x:{staffId?:string|null;staffNumber:string})=>x.staffId??x.staffNumber;
 export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number},signal?:AbortSignal):Promise<Result<Page<StaffRow>>>=>
  mayRead("hrStaff")?call<Page<StaffRow>>("GET","staff",{signal,query:{q:q.q?.trim()||undefined,departmentId:q.departmentId||undefined,status:q.status||undefined,page:q.page,size:q.size}}):Promise.resolve(NOT_ALLOWED);
 /** Every person who fits, for a select, a print or an export. */

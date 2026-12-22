@@ -185,7 +185,15 @@ public final class SignInServer {
     flows.put(f.id, f);
     x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
     if (deviceId(x) == null) x.response().addHeader("Set-Cookie", DEVICE_COOKIE + "=" + token() + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=157680000");
-    html(x, 200, Pages.signIn(f.lang, f.state, f.csrf, "", null));
+    html(x, 200, Pages.signIn(f.lang, f.state, f.csrf, "", null, true));
+  }
+
+  /**
+   * PIN is the choice lit first. A PIN is digits only, so anything else typed under it is a password: the one-time password of a first
+   * sign-in, for example. It is checked as a password in the ordinary way; nothing is tried twice.
+   */
+  static CredentialStore.Method method(String chosen, String secret) {
+    return "PIN".equals(chosen) && secret.matches("[0-9]*") ? CredentialStore.Method.PIN : CredentialStore.Method.PASSWORD;
   }
 
   void signIn(Exchange x) throws Exception {
@@ -193,8 +201,8 @@ public final class SignInServer {
     Flow f = checked(x, p, Stage.START);
     if (f == null) return;
     String typed = p.getOrDefault("staff_id", "");
-    var method = "PIN".equals(p.get("method")) ? CredentialStore.Method.PIN : CredentialStore.Method.PASSWORD;
     String secret = p.getOrDefault("secret", "");
+    var method = method(p.get("method"), secret);
     // V431: a blocked device is refused before any secret is checked, with the same words as any refusal; audited.
     if (store.deviceBlocked(config.cell(), deviceHash(x))) {
       store.auditBlockedDevice(config.cell(), typed, clock.instant());
@@ -511,7 +519,7 @@ public final class SignInServer {
   }
 
   /**
-   * GET /internal/sign-ins?user_ref=... (contracts/openapi/medicuria-staff-signin-v1.yaml, V430). The person's own last 30 sign-in attempts.
+   * GET /internal/sign-ins?user_ref=... (contracts/openapi/medicuria-staff-signin-v1.yaml, V430). The person's own staff ID and last 30 sign-in attempts.
    * Only the web server calls it, with its back-channel secret, for the user_ref of the session it has verified: self only.
    */
   void signIns(Exchange x) throws Exception {
@@ -519,7 +527,9 @@ public final class SignInServer {
     if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
     String ref = form(x.rawQuery()).getOrDefault("user_ref", "");
     if (!USER_REF.matcher(ref).matches()) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
-    StringBuilder b = new StringBuilder("{\"items\":[");
+    // The staff ID the person signs in with, for a profile whose staff file is not linked yet. Letters, digits and dashes only.
+    String own = store.staffIdOf(config.cell(), UUID.fromString(ref)).filter(StaffId::isValid).orElse(null);
+    StringBuilder b = new StringBuilder("{\"staffId\":").append(own == null ? "null" : "\"" + own + "\"").append(",\"items\":[");
     boolean first = true;
     for (var e : store.signInEvents(config.cell(), UUID.fromString(ref))) {
       if (!first) b.append(',');

@@ -1,6 +1,8 @@
 // SYNTHETIC DEMO ONLY. Loads a small laboratory, imaging, formulary and pharmacy-stock configuration through the app's own BFF routes,
 // each proposed by a maker persona and approved by a different checker persona. No database writes. Re-runnable: what is already in force is skipped.
 // None of these values is clinically approved; the source of each says that the hospital must confirm it. Run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
+// With names after it, only those parts run and no stock is written: "stock-reasons" adds the ordinary stock movement reasons to the hospital's own,
+// "lab-names" gives the laboratory tests that still carry the set-up marker their plain name. Both may be run again; they never delete anything.
 import {randomUUID, createHash} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
@@ -41,6 +43,23 @@ async function laboratory() {
       if (!id) id = must(await maker.post("/api/lab/proxy/config/" + kind, {commandId: randomUUID(), ...body, sourceRef: SOURCE}), "propose").id;
       must(await checker.post(`/api/lab/proxy/config/versions/${id}/review`, {commandId: randomUUID(), decision: "ACTIVATE"}), "activate");
       return "activated";
+    });
+  }
+}
+
+/** Every test in force whose name still carries the set-up marker gets a new version with the plain name and nothing else changed. */
+const plainTestName = text => text.replace(/\s*\((?:SYNTHETIC|SYNTH[EÉ]TIQUE|DEMO)\)\s*$/i, "").replace(/^SYNTHETIC(?:-DEMO)?[ :]+(?=\S)/, "").trim();
+async function labNames() {
+  const maker = await signIn("labconfigmaker"), checker = await signIn("labconfigchecker");
+  // The web shows the name without the marker; it gives the stored one beside it (storedDisplay) only where the two differ.
+  const list = must(await maker.get("/api/lab/proxy/config/TEST"), "list").versions;
+  for (const x of list.filter(v => v.status === "ACTIVE" && plainTestName(v.storedDisplay ?? v.display) !== (v.storedDisplay ?? v.display))) {
+    await step(`lab name ${x.testCode}`, async () => {
+      const display = plainTestName(x.storedDisplay ?? x.display), body = {commandId: randomUUID(), testCode: x.testCode, display, sourceRef: x.sourceRef};
+      for (const k of ["terminologySystem", "terminologyCode", "specimenTypeCode", "requiredAnalytes", "sectionCode", "readyInMinutes", "containerText", "volumeMl", "collectionNote"]) if (x[k] != null) body[k] = x[k];
+      const id = must(await maker.post("/api/lab/proxy/config/TEST", body), "propose").id;
+      must(await checker.post(`/api/lab/proxy/config/versions/${id}/review`, {commandId: randomUUID(), decision: "ACTIVATE"}), "activate");
+      return "now " + display;
     });
   }
 }
@@ -201,20 +220,38 @@ async function medicationReference() {
 
 // ---- M13 pharmacy configuration and opening stock
 const pharmacyItems = [
-  ["MOVEMENT_REASONS", "RECEIPT", {codes: ["OPENING_STOCK"]}],
-  ["MOVEMENT_REASONS", "RETURN", {codes: ["RETURN"]}],
-  ["MOVEMENT_REASONS", "ADJUST_IN", {codes: ["COUNT_GAIN"]}],
-  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["COUNT_LOSS"]}],
+  ["MOVEMENT_REASONS", "RECEIPT", {codes: ["SUPPLIER_DELIVERY", "OPENING_STOCK", "TRANSFER_IN"]}],
+  ["MOVEMENT_REASONS", "RETURN", {codes: ["WARD_RETURN", "RETURN"]}],
+  ["MOVEMENT_REASONS", "ADJUST_IN", {codes: ["COUNT_GAIN", "STOCK_CORRECTION"]}],
+  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["COUNT_LOSS", "EXPIRED", "DAMAGED", "RETURN_TO_SUPPLIER", "TRANSFER_OUT", "STOCK_CORRECTION"]}],
   ["RECIPIENT_CHECKS", "DEFAULT", {codes: ["NAME_CHECKED", "BIRTH_DATE_CHECKED"]}],
   ["PREPARATION_CHECKS", "DEFAULT", {codes: ["PRODUCT_CHECKED", "LABEL_CHECKED"]}],
   ["RELEASE_TIMING", "DEFAULT", {unconfirmedExceptionSeconds: 3600, escalationSeconds: 7200}],
 ];
 const productControl = body => ({controlled: false, witnessRequired: false, maxDispenseQuantity: "100", unit: "UNIT", ...body});
+/** The reasons of each kind of stock movement: the hospital's own stay first, the ordinary ones that are missing are added in a new version two people decide. */
+async function stockReasons() {
+  const maker = await signIn("pharmtech"), checker = await signIn("pharmacychecker"), base = "/api/pharmacy/proxy/";
+  for (const [kind, key, body] of pharmacyItems.filter(x => x[0] === "MOVEMENT_REASONS")) {
+    await step(`pharmacy ${kind} ${key}`, async () => {
+      const same = must(await maker.get(base + "config/" + kind), "list").filter(x => x.configKey === key);
+      const inForce = same.find(x => x.status === "ACTIVE") ?? {}, waiting = same.find(x => x.status === "PROPOSED");
+      // A code of an earlier set-up stays; it reads as the ordinary one, so that one is not added a second time.
+      const own = inForce.body?.codes ?? [], codes = [...new Set([...own, ...body.codes.filter(c => !own.includes("SYNTHETIC_" + c))])];
+      if (inForce.configId && codes.length === inForce.body.codes.length) return "already in force";
+      const complete = waiting && codes.every(c => waiting.body?.codes?.includes(c));
+      const id = complete ? waiting.configId : must(await maker.post(base + "config/" + kind, {key, body: {codes}, sourceCitation: SOURCE}), "propose").configId;
+      must(await checker.post(`${base}config/versions/${id}/review`, {approve: true, note: null}), "approve");
+      return "approved: " + codes.join(", ");
+    });
+  }
+}
 async function pharmacy() {
+  await stockReasons();
   const maker = await signIn("pharmtech"), checker = await signIn("pharmacychecker"), base = "/api/pharmacy/proxy/";
   // A product with no formulary entry yet cannot be ordered, so it needs no stock; the step says so instead of registering a code no order carries.
   const stocked = products.filter(p => orderProductCode.has(p.code)).map(p => ({...p, code: orderProductCode.get(p.code), label: p.en}));
-  const items = [...pharmacyItems, ...stocked.map(p => ["PRODUCT_CONTROL", p.code, productControl()])];
+  const items = [...pharmacyItems.filter(x => x[0] !== "MOVEMENT_REASONS"), ...stocked.map(p => ["PRODUCT_CONTROL", p.code, productControl()])];
   for (const [kind, key, body] of items) {
     await step(`pharmacy ${kind} ${key}`, async () => {
       const same = must(await maker.get(base + "config/" + kind), "list").filter(x => x.configKey === key);
@@ -240,8 +277,8 @@ async function pharmacy() {
   }
 }
 
-for (const [name, run] of [["laboratory", laboratory], ["imaging", imaging], ["formulary", formulary], ["medication reference", medicationReference], ["pharmacy", pharmacy]]) {
-  try { await run(); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); }
-}
-console.log(failed ? `${failed} step(s) failed` : "demo configuration in force");
-process.exitCode = failed ? 1 : 0;
+const only = process.argv.slice(2), parts = {"stock-reasons": stockReasons, "lab-names": labNames};
+const unknown = only.filter(x => !parts[x]);
+if (unknown.length) { console.log(`unknown part: ${unknown.join(", ")}; known: ${Object.keys(parts).join(", ")}`); process.exit(1); }
+for (const [name, run] of only.length ? only.map(x => [x, parts[x]]) : [["laboratory", laboratory], ["laboratory names", labNames], ["imaging", imaging], ["formulary", formulary], ["medication reference", medicationReference], ["pharmacy", pharmacy]]) {
+  try { await run(); } catch (e) { failed++

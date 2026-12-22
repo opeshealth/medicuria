@@ -26,12 +26,14 @@ import {MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscal
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
 import {BEING_STAGES,DOCTOR_STAGES,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
 import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
+import {sessionMemory} from "../../../../lib/ui/session-memory";
 import {MENUS,PAGE} from "./ed-config";
 import type {EmText} from "./emergency-text";
 
-const RESUME_KEY="medicuria.emergency.resume";
-export const rememberCase=(caseId:string,patientId:string)=>{try{sessionStorage.setItem(RESUME_KEY,caseId+"|"+patientId);}catch{/* private mode: nothing to resume */}};
-const readResume=()=>{try{const v=sessionStorage.getItem(RESUME_KEY);return v?v.split("|") as [string,string]:null;}catch{return null;}};
+/** The case last opened, for "Resume" on My work. In memory only: it names a patient. */
+const lastCase=sessionMemory<[string,string]>("medicuria.emergency.resume");
+export const rememberCase=(caseId:string,patientId:string)=>lastCase.keep([caseId,patientId]);
+const readResume=()=>lastCase.read();
 
 /** Opens one of the drawn forms with the hospital's own priority names. */
 export function useEdForms(){

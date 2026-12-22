@@ -187,7 +187,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   if(route.page==="stockreq"){if(shellState.statuses.M22==="role"||shellState.statuses.M22==="off")redirect("/workforce?refused=1");return <DepartmentStockRequests/>;}
   // Head-of-pharmacy money tabs of the supplier profile: only for the server-side pharmacy.stock.approve grant. The shell state carries it as the
   // boolean pharmacyAccounts (no grant list reaches the browser).
-  return <PharmacyDrawnPage page={route.page} focus={route.focus} accounts={shellState.pharmacyAccounts===true} technician={pharmacyTechnician}/>;
+  return <PharmacyDrawnPage page={route.page} focus={route.focus} accounts={shellState.pharmacyAccounts===true} records={shellState.pharmacyRecords===true} technician={pharmacyTechnician}/>;
  }
  if(drawnRole==="R15"){
   const m11=shellState.statuses.M11;

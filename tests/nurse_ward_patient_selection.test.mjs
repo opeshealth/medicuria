@@ -132,7 +132,7 @@ test("nurse assignment routes: BFF allow-list, server handler, migration with FO
  const v=read("services/clinical-core/db/migration/V494__m04_nurse_shift_assignments.sql");
  for(const t of ["nurse_shift_assignments","nurse_shift_assignment_ends"]){
   assert.ok(v.includes(`ALTER TABLE public.${t} FORCE ROW LEVEL SECURITY;`),t);
-  assert.match(v,new RegExp(`CREATE TRIGGER ${t}_append_only BEFORE UPDATE OR DELETE ON public\.${t}`));
+  assert.match(v,new RegExp(`CREATE TRIGGER ${t}_append_only BEFORE UPDATE OR DELETE ON public\\.${t}`));
  }
  assert.ok(!/\bGRANT\b|CREATE POLICY/.test(v),"the migration is authority-free");
  const r=read("services/clinical-core/db/runtime-authority/R494__m04_nurse_shift_assignments_runtime_scope.sql");

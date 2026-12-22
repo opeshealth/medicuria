@@ -183,3 +183,14 @@ test("M37-S03 role route form validation mirrors the server rules", async () => 
  assert.equal(check("x",id,"role:OTHER_ROLE","valid reason"),null);
  assert.ok(check("M06_X",id,"role:OTHER_ROLE","valid reason"));
 });
+
+test("urgent alerts to management: the setting is reachable, in both languages, and both homes show the unread critical ones", () => {
+ const p=patterns();
+ assert.ok(p.m37Settings.test("connectors/M37/settings/urgent-alert-receivers")&&!p.m37Settings.test("connectors/M37/settings/urgent-alert-receivers/x"));
+ const form=read(root+"components/notifications/UrgentAlertReceivers.tsx"),wb=read(root+"components/notifications/NotificationWorkbench.tsx");
+ assert.ok(wb.includes("<UrgentAlertReceivers ")&&form.includes("{jobs,expectedRevision:revision}")&&form.includes("holders.every(h=>h.count===0)"));
+ for(const k of ["heading","note","legend","none","noneDetail","one","many","save","ok","refused"])assert.equal(form.split(new RegExp("\\b"+k+":\"")).length-1,2,k+" in EN and FR");
+ const strip=read(root+"components/notifications/HomeUrgentAlerts.tsx");
+ assert.ok(strip.includes("x.critical&&!x.read")&&strip.includes("<CriticalAlert ")&&strip.includes('inbox.phase==="failed"'));
+ for(const f of ["components/analytics/director/DirectorWorkspace.tsx","components/identity-and-access/admin-it/Pages.tsx"])assert.ok(read(root+f).includes("<HomeUrgentAlerts "),f);
+});

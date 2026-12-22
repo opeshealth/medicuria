@@ -62,8 +62,13 @@ public final class PractitionerRegistryJdbc {
    a.tenantId(),a.facilityId(),UUID.randomUUID(),id,type,correlation);
  }
 
+ private static final String REGISTER_ENTRY_AUTHORITY="medicuria:m05/practitioner-register-entry";
+ /**
+  * The register entry: a name and a profession, nothing more. It is no licence and gives no right, so whoever staffs the consultation points
+  * (consultation:manage) may also make it when assigning a person. Credentials keep authority:record alone; nobody enters themselves.
+  */
  public Result practitioner(TrustedAccessContext a,UUID command,Practitioner p){
-  need(a,"authority:record");
+  if(!a.capabilities().contains("consultation:manage"))need(a,"authority:record");
   if(command==null||p==null||p.practitionerId()==null||no(NAME,p.displayName())||!p.displayName().equals(p.displayName().strip())||no(CODE,p.professionCode()))throw new Refused("invalid_practitioner");
   if(a.actorId().equals(p.practitionerId()))throw new Refused("self_record_refused");
   return tx(c->{
@@ -75,6 +80,7 @@ public final class PractitionerRegistryJdbc {
    exec(c,"INSERT INTO practitioner_registry(tenant_id,facility_id,practitioner_id,command_id,display_name,profession_code,recorded_by) VALUES(?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),p.practitionerId(),command,p.displayName(),p.professionCode(),a.actorId());
    outbox(c,a,p.practitionerId(),"authority.practitioner_recorded",command);
+   SafetyAudit.record(c,a,null,"M05","authority.practitioner.record",command,REGISTER_ENTRY_AUTHORITY,"OK","register_entry");
    return new Result(p.practitionerId(),false);
   });
  }
@@ -168,19 +174,24 @@ public final class PractitionerRegistryJdbc {
  /** The rights the setting opens. Nobody grants something to themselves: a person whose job holds one of them may not switch it on. */
  private static final Set<String> OPENED_BY_JOB=Set.of("note.sign","note.cosign","lab:verify","medication:check","medication:administer","medication:dose:outcome","medication:witness","medication:correct");
  private static final String JOB_SETTING_AUTHORITY="medicuria:m05/work-by-job-setting";
+ /** Changes this one setting and nothing else: unlike authority:grant it never grants a privilege to a person. Held by the hospital director. */
+ private static final String JOB_SETTING_RIGHT="authority:work_by_job";
+ private static boolean mayChangeJobSetting(TrustedAccessContext a){return a.capabilities().contains("authority:grant")||a.capabilities().contains(JOB_SETTING_RIGHT);}
  private static Map<String,Object> jobSetting(Connection c,TrustedAccessContext a) throws SQLException {
-  try(PreparedStatement s=bind(c,"SELECT version,work_by_job,changed_by,changed_at FROM professional_authority_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",a.tenantId(),a.facilityId());ResultSet r=s.executeQuery()){
+  try(PreparedStatement s=bind(c,"SELECT version,work_by_job,changed_by,changed_at,reason_code FROM professional_authority_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",a.tenantId(),a.facilityId());ResultSet r=s.executeQuery()){
    var out=new LinkedHashMap<String,Object>();boolean set=r.next();   // version 0: nobody has decided, which means off
    out.put("version",set?r.getLong(1):0L);out.put("workByJobAllowed",set&&r.getBoolean(2));
    out.put("changedBy",set?r.getString(3):null);out.put("changedAt",set?r.getTimestamp(4).toInstant().toString():null);
+   out.put("reasonCode",set?r.getString(5):null);
    return out;
   }
  }
  /** The setting, and the people who worked by job, latest first: their registration is still to be recorded and checked. */
  public Map<String,Object> workByJob(TrustedAccessContext a){
-  need(a,"authority:read");
+  if(!a.capabilities().contains(JOB_SETTING_RIGHT))need(a,"authority:read");
   return tx(c->{
    var out=jobSetting(c,a);
+   out.put("mayChange",mayChangeJobSetting(a));out.put("mayTurnOn",mayChangeJobSetting(a)&&Collections.disjoint(a.capabilities(),OPENED_BY_JOB));   // for the screen; the change checks again
    out.put("registrationNotVerified",rows(c,"SELECT practitioner_id AS \"practitionerId\",operation,count(*) AS acts,max(used_at) AS \"lastAt\" FROM professional_authority_job_uses "
     +"GROUP BY 1,2 ORDER BY 4 DESC,1,2 LIMIT 500"));
    return out;
@@ -188,7 +199,7 @@ public final class PractitionerRegistryJdbc {
  }
  /** Audited, versioned, idempotent by command id. The new choice applies to the next act; what was done keeps its stamp. */
  public Map<String,Object> changeWorkByJob(TrustedAccessContext a,UUID command,long expected,boolean allowed,String reason){
-  need(a,"authority:grant");
+  if(!mayChangeJobSetting(a))need(a,"authority:grant");
   if(no(CODE,reason))throw new Refused("invalid_reason");
   if(allowed&&!Collections.disjoint(a.capabilities(),OPENED_BY_JOB))throw new Refused("self_grant_refused");
   return tx(c->{

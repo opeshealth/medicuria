@@ -17,7 +17,7 @@ import {useSteps} from "./drawn/LabDrawnFrame";
 import {Flow,valueWords,resultLine,Who} from "./drawn/LabFlow";
 import {labStatus,plainCode} from "./lab-text";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
-import {labSettingBody} from "../../lib/lab/settings";
+import {LAB_REQUIRED,LAB_SECTIONS,LOCAL_CODE_SYSTEM,labSettingBody,labSettingProblems} from "../../lib/lab/settings";
 import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
 import {useLabViewer} from "./drawn/LabViewer";
 import {QualityControl,Equipment} from "./drawn/LabQualityEquipment";
@@ -90,11 +90,21 @@ function useSettingRights():{propose:boolean;review:boolean}{
 const LIST={
  en:{unitRange:"Result lines, unit and normal range",more:"more",of:"of",previous:"Previous",next:"Next",pages:"Pages of the list",change:"Change",
   noPropose:"Your role can read these settings but not change them.",noReview:"Your role cannot approve a change.",waiting:"A change to this test is waiting for approval.",
+  approver:"The laboratory manager approves it under Test Catalog, Waiting for approval. Nobody approves their own proposal: what one manager proposes, another laboratory manager approves.",
+  toFill:"Still to fill: ",toCorrect:"To correct: ",codeShape:"A code has letters, digits, dots and dashes, without spaces.",codeHelp:"The hospital's own short code, for example the one already written on your request forms. No spaces.",
+  stdSystem:"Standard code list (optional)",stdCode:"Code in that list",ownCode:"None, the hospital's own code",nationalList:"Cameroon national laboratory list",otherList:"Another list",listAddress:"Name or address of the list, without spaces",stdHelp:"Leave it on the hospital's own code unless you have the official code in front of you.",
+  linesHelp:"One code for each result line of the test, separated by commas. The normal range of each line is proposed after the test is approved.",sectionHelp:"Choose a section of the list, or write the hospital's own.",
+  priceBy:"The billing officer proposes the price in the price list and links it to the test's code in Billing setup, Services charged automatically. The finance manager approves both.",priceLink:"Open the price list",noPrice:"no price yet",
   isNew:"New",now:"now",unitChange:"The range in the old unit is proposed for removal at the same time. Both need approval.",oldKept:"The new range was sent. The range in the old unit is still in use: its removal was not sent.",
   critical:(u:string)=>`The critical limit of this line is in ${u}. Results in the new unit raise no critical alert until a critical limit in that unit is also approved.`,
   fields:{name:"Name",terminology:"Terminology",sample:"Sample",section:"Section",analytes:"Result lines",readyIn:"Ready in (min)",container:"Container",volume:"Volume (mL)",collect:"How to collect",unit:"Unit",range:"Range"} as Record<ChangeField,string>},
  fr:{unitRange:"Lignes de résultat, unité et valeurs normales",more:"de plus",of:"sur",previous:"Précédent",next:"Suivant",pages:"Pages de la liste",change:"Modifier",
   noPropose:"Votre rôle peut lire ces réglages mais pas les modifier.",noReview:"Votre rôle ne peut pas approuver un changement.",waiting:"Un changement de cette analyse attend une approbation.",
+  approver:"Le responsable du laboratoire approuve dans Catalogue des analyses, En attente d’approbation. Personne n’approuve sa propre proposition : ce qu’un responsable propose, un autre responsable du laboratoire l’approuve.",
+  toFill:"Reste à remplir : ",toCorrect:"À corriger : ",codeShape:"Un code contient des lettres, des chiffres, des points et des tirets, sans espace.",codeHelp:"Le code court de l’hôpital, par exemple celui déjà écrit sur vos bons d’examen. Sans espace.",
+  stdSystem:"Liste de codes standard (facultatif)",stdCode:"Code dans cette liste",ownCode:"Aucune, le code de l’hôpital",nationalList:"Liste nationale des analyses du Cameroun",otherList:"Une autre liste",listAddress:"Nom ou adresse de la liste, sans espace",stdHelp:"Laissez le code de l’hôpital, sauf si vous avez le code officiel sous les yeux.",
+  linesHelp:"Un code pour chaque ligne de résultat de l’analyse, séparés par des virgules. Les valeurs normales de chaque ligne se proposent après l’approbation de l’analyse.",sectionHelp:"Choisissez une section de la liste ou écrivez celle de l’hôpital.",
+  priceBy:"L’agent de facturation propose le prix dans la liste des prix et le relie au code de l’analyse dans la configuration de la facturation, Services facturés automatiquement. Le responsable financier approuve les deux.",priceLink:"Ouvrir la liste des prix",noPrice:"pas encore de prix",
   isNew:"Nouveau",now:"actuellement",unitChange:"Le retrait de l’intervalle dans l’ancienne unité est proposé en même temps. Les deux doivent être approuvés.",oldKept:"Le nouvel intervalle est envoyé. L’intervalle dans l’ancienne unité reste en service : son retrait n’a pas été envoyé.",
   critical:(u:string)=>`La limite critique de cette ligne est en ${u}. Les résultats dans la nouvelle unité ne déclenchent aucune alerte critique tant qu’une limite critique dans cette unité n’est pas aussi approuvée.`,
   fields:{name:"Nom",terminology:"Terminologie",sample:"Échantillon",section:"Section",analytes:"Lignes de résultat",readyIn:"Délai (min)",container:"Récipient",volume:"Volume (mL)",collect:"Comment prélever",unit:"Unité",range:"Intervalle"} as Record<ChangeField,string>},
@@ -143,6 +153,12 @@ function useLabTestPrices():Map<string,Price>|null|"refused"{
  return v;
 }
 
+/** Whether billing opens its price list to this person (its own read decides); only then the way there is shown. */
+function useMaySetPrice():boolean{
+ const [may,setMay]=useState(false);
+ useEffect(()=>{let live=true;void billingCall<unknown>("GET","config/tariff-prices").then(r=>{if(live)setMay(r.ok);});return()=>{live=false;};},[]);
+ return may;
+}
 /** The drawn words of the proposal panel (FORMS.test, range, reason, timer). A range and a limit share one form, told apart by its Kind field. */
 const PROPOSE:Record<"en"|"fr",{titles:Record<Kind,string>;kind:string;send:string;sent:string}>={
  en:{titles:{TEST:"Propose a test",REFERENCE_INTERVAL:"Propose a range or critical limit",CRITICAL_LIMIT:"Propose a range or critical limit",REJECTION_REASON:"Propose a rejection reason",ESCALATION_TIMER:"Propose escalation timer"},
@@ -160,7 +176,7 @@ function TestCatalog({t}:{t:LabPageText}){
  const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
  useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
- const prices=useLabTestPrices();
+ const prices=useLabTestPrices(),maySetPrice=useMaySetPrice();
  const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))?.text??"—":"—";
  // Proposals to retire (GET config/retirements): they wait on the same tab as the other proposals, for another person's decision.
  const [retiring,setRetiring]=useState<Row[]|null>(null),[retiringFailed,setRetiringFailed]=useState(false);
@@ -191,14 +207,18 @@ function TestCatalog({t}:{t:LabPageText}){
  const value=(k:Kind,r:Row)=>k==="TEST"?s(r.testCode)+" · "+name(r):k==="REJECTION_REASON"?s(r.reasonCode)+" · "+s(r.display):k==="ESCALATION_TIMER"?Math.round(Number(r.timerSeconds)/60)+" "+t.minutes+" · "+plainCode(s(r.escalateToRoleCode),lang)
   :s(r.testCode)+" · "+s(r.analyteCode)+" · "+bounds(r)+" "+s(r.unit);
  const [proposeKind,setProposeKind]=useState<Kind|null>(null),[proposeErr,setProposeErr]=useState("");
- const [pf,setPf]=useState<Record<string,string>>({});
+ const [pf,setPf]=useState<Record<string,string>>({}),[pfBad,setPfBad]=useState<string[]>([]),[otherList,setOtherList]=useState(false);
  const {toast}=useSteps();
  // Drawn: a proposal opens in the side panel; the opened test closes first, so one panel is in front.
  const [was,setWas]=useState<Row|null>(null);
- const openPropose=(kind:Kind,prefill:Record<string,string>={},from:Row|null=null)=>{setOpen("");setWas(from);setProposeKind(kind);setPf(prefill);setProposeErr("");};
- const pfSet=(k:string)=>(e:{target:{value:string}})=>setPf(x=>({...x,[k]:e.target.value}));
- const pfField=(k:string,label:string,extra:Record<string,unknown>={})=>
-  <div key={k}><label htmlFor={"pf-"+k}>{label}</label><input id={"pf-"+k} className={css.input} value={pf[k]??""} autoComplete="off" spellCheck={false} maxLength={k==="sourceRef"?300:200} onChange={pfSet(k)} {...extra}/></div>;
+ const openPropose=(kind:Kind,prefill:Record<string,string>={},from:Row|null=null)=>{setOpen("");setWas(from);setProposeKind(kind);setPf(prefill);setPfBad([]);setOtherList(false);setProposeErr("");};
+ const pfSet=(k:string)=>(e:{target:{value:string}})=>{setPfBad(x=>x.filter(y=>y!==k));setPf(x=>({...x,[k]:e.target.value}));};
+ /** The label of a field, for the line that says what is still to fill. */
+ const pfName=(k:string)=>({testCode:t.pfTest,display:t.pfDisplay,terminologySystem:w.stdSystem,terminologyCode:w.stdCode,specimenTypeCode:t.pfSpecimen,requiredAnalytes:t.pfAnalytes,sectionCode:t.pfSection,readyInMinutes:t.pfReadyIn,containerText:t.pfContainer,volumeMl:t.pfVolume,
+  collectionNote:t.pfCollect,analyteCode:t.pfAnalyte,unit:t.cols.unit,lowerBound:t.pfLower+" / "+t.pfUpper,upperBound:t.pfUpper,reasonCode:t.pfReason,timerMin:t.pfTimerMin,escalateToRoleCode:t.pfEscalateTo,sourceRef:t.pfSource} as Record<string,string>)[k]??k;
+ const need=proposeKind?LAB_REQUIRED[proposeKind]:[];
+ const pfField=(k:string,label:string,extra:Record<string,unknown>={},help="")=>
+  <div key={k}><label htmlFor={"pf-"+k}>{label}{need.includes(k)?" *":""}</label><input id={"pf-"+k} className={css.input} required={need.includes(k)} aria-invalid={pfBad.includes(k)||undefined} aria-describedby={help?"pf-"+k+"-help":undefined} value={pf[k]??""} autoComplete="off" spellCheck={false} maxLength={k==="sourceRef"?300:200} onChange={pfSet(k)} {...extra}/>{help&&<p id={"pf-"+k+"-help"} className={css.hint}>{help}</p>}</div>;
  /** The person changes the unit of a range in use. */
  const newUnit=proposeKind==="REFERENCE_INTERVAL"&&!!was&&was.kind==="REFERENCE_INTERVAL"&&!!(pf.unit??"").trim()&&s(was.unit)!==(pf.unit??"").trim()&&s(was.testCode)===(pf.testCode??"").trim()&&s(was.analyteCode)===(pf.analyteCode??"").trim();
  const leftBehind=proposeKind==="REFERENCE_INTERVAL"&&(pf.unit??"").trim()?criticalLeftBehind({testCode:(pf.testCode??"").trim(),analyteCode:(pf.analyteCode??"").trim(),unit:(pf.unit??"").trim()},active("CRITICAL_LIMIT")):null;
@@ -213,12 +233,16 @@ function TestCatalog({t}:{t:LabPageText}){
   if(!proposeKind)return;
   const form={...pf,...(proposeKind==="ESCALATION_TIMER"?{timerSeconds:String(Math.round(Number(pf.timerMin)*60))}:{})};
   const body=labSettingBody(proposeKind,form);
-  if(!body){setProposeErr(t.pfInvalid);return;}
+  const {missing,wrong}=labSettingProblems(proposeKind,pf);
+  if(!body||missing.length||wrong.length){
+   setPfBad([...missing,...wrong]);
+   setProposeErr([missing.length?w.toFill+missing.map(pfName).join(", ")+".":"",wrong.length?w.toCorrect+wrong.map(pfName).join(", ")+". "+w.codeShape:""].filter(Boolean).join(" ")||t.pfInvalid);
+   document.getElementById("pf-"+([...missing,...wrong][0]??""))?.focus();return;}
   setProposeErr("");
   if(await post("config/"+proposeKind,body)){
    // The unit is part of a range's identity in the service: a new unit is a new range, so the one in the old unit is proposed for removal with it.
    const removed=!newUnit||await post("config/versions/"+s(was?.configId)+"/retirement",{sourceRef:body.sourceRef});
-   setProposeKind(null);setPf({});setWas(null);toast(removed?PROPOSE[own].sent:w.oldKept);void load();if(newUnit)void loadRetiring();}
+   setProposeKind(null);setPf({});setWas(null);toast(removed?PROPOSE[own].sent+". "+w.approver:w.oldKept);void load();if(newUnit)void loadRetiring();}
   else setProposeErr(lt.notSaved);
  };
  const proposeBtn=(label:string,kind:Kind,prefill:Record<string,string>,from:Row|null=null)=>(
@@ -283,7 +307,7 @@ function TestCatalog({t}:{t:LabPageText}){
    case "timer":{const list=active("ESCALATION_TIMER");
     return <Table label={t.catalogTabs.timer} head={[t.cols.after,t.cols.escalateTo,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&unset}>
      {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{plainCode(s(r.escalateToRoleCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>;}
-   case "waiting":return <Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!waiting.length&&!retiring?.length&&<Empty inside>{t.noRows}</Empty>}>
+   case "waiting":return <><p className={css.hint}>{w.approver}</p><Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!waiting.length&&!retiring?.length&&<Empty inside>{t.noRows}</Empty>}>
      {waiting.map(({kind,r})=>{const id=s(r.configId);return <tr key={id}><td>{t.kinds[kind]}</td><td>{value(kind,r)}{changeLines(kind,r).map(x=><div key={x} className={css.muted} style={{whiteSpace:"normal"}}>{x}</div>)}</td><td>{who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
       <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:!may.review?<span className={css.muted}>{w.noReview}</span>:<span className={css.decide}>
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decide(kind,r,"ACTIVATE")}><Check aria-hidden="true"/>{t.approve}</button>
@@ -295,7 +319,7 @@ function TestCatalog({t}:{t:LabPageText}){
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decideRetirement(r,"APPROVE")}><Check aria-hidden="true"/>{t.approve}</button>
        <input className={css.input} aria-label={t.rejectNote} placeholder={t.rejectNote} maxLength={300} value={notes[id]??""} aria-invalid={noteError===id||undefined} onChange={e=>{const v=e.target.value;setNotes(x=>({...x,[id]:v}));}}/>
        <button type="button" className={css.chip} disabled={busy} onClick={()=>void decideRetirement(r,"REJECT")}><X aria-hidden="true"/>{t.reject}</button>
-       {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}</Table>;
+       {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}</Table></>;
   }
  };
  // The analytes of the opened test with their ranges and limits, all from the hospital's settings.
@@ -312,6 +336,7 @@ function TestCatalog({t}:{t:LabPageText}){
    <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.proposeTest}</button></div>
   {tab==="tests"&&lists&&!lists.REFERENCE_INTERVAL&&<StaleLine reload={()=>void load()}/>}
   {body()}
+  {tab==="tests"&&<p className={css.hint}>{w.priceBy}{maySetPrice&&<> <a href="/workforce/billing/billing-account?tab=prices">{w.priceLink}</a></>}</p>}
   {tab==="tests"&&prices==="refused"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
   {/* Drawn: the side panel with the title of what is proposed; Send for approval. */}
   <SidePanel open={!!proposeKind} onClose={()=>setProposeKind(null)} title={proposeKind?PROPOSE[lang==="fr"?"fr":"en"].titles[proposeKind]:""} closeLabel={t.close}>{proposeKind&&<>
@@ -320,7 +345,11 @@ function TestCatalog({t}:{t:LabPageText}){
    {/* A test the hospital offers fills in the code, the name and its reference; sample type and analytes stay for the laboratory to enter. */}
    {proposeKind==="TEST"&&<OfferedLabPicker lang={lang==="fr"?"fr":"en"} value={pf.terminologySystem===LAB_REFERENCE_SYSTEM?pf.terminologyCode??"":""} onPick={(x,display)=>setPf(v=>({...v,testCode:x.refCode,display,terminologySystem:LAB_REFERENCE_SYSTEM,terminologyCode:x.refCode,sourceRef:"Cameroon national laboratory reference CM-2026-12-06 ("+x.refCode+")"}))}/>}
    <div>
-    {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest)}{pfField("display",t.pfDisplay)}{pfField("terminologySystem",t.pfTermSystem)}{pfField("terminologyCode",t.pfTermCode)}{pfField("specimenTypeCode",t.pfSpecimen,{list:"pf-samples"})}<datalist id="pf-samples">{[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))].map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</datalist>{pfField("requiredAnalytes",t.pfAnalytes)}{pfField("sectionCode",t.pfSection)}{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
+    {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest,{},w.codeHelp)}{pfField("display",t.pfDisplay)}
+     <div><label htmlFor="pf-terminologySystem">{w.stdSystem}</label><select id="pf-terminologySystem" className={css.input} aria-invalid={pfBad.includes("terminologySystem")||undefined} aria-describedby="pf-std-help" value={otherList?"*":pf.terminologySystem??""} onChange={e=>{const other=e.target.value==="*",v=other?"":e.target.value;setOtherList(other);setPfBad(x=>x.filter(k=>!k.startsWith("terminology")));setPf(x=>({...x,terminologySystem:v,...(v?{}:{terminologyCode:""})}));}}>
+      <option value="">{w.ownCode}</option><option value={LAB_REFERENCE_SYSTEM}>{w.nationalList}</option>{pf.terminologySystem&&!otherList&&pf.terminologySystem!==LAB_REFERENCE_SYSTEM&&<option value={pf.terminologySystem}>{pf.terminologySystem===LOCAL_CODE_SYSTEM?w.ownCode:pf.terminologySystem}</option>}<option value="*">{w.otherList}</option></select><p id="pf-std-help" className={css.hint}>{w.stdHelp}</p></div>
+     {otherList&&<div><label htmlFor="pf-otherList">{w.listAddress}</label><input id="pf-otherList" className={css.input} maxLength={128} value={pf.terminologySystem??""} onChange={pfSet("terminologySystem")}/></div>}
+     {(otherList||!!pf.terminologySystem&&pf.terminologySystem!==LOCAL_CODE_SYSTEM)&&pfField("terminologyCode",w.stdCode)}{pfField("specimenTypeCode",t.pfSpecimen,{list:"pf-samples"})}<datalist id="pf-samples">{[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))].map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</datalist>{pfField("requiredAnalytes",t.pfAnalytes,{},w.linesHelp)}{pfField("sectionCode",t.pfSection,{list:"pf-sections"},w.sectionHelp)}<datalist id="pf-sections">{[...new Set([...sections,...LAB_SECTIONS])].map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</datalist>{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
     {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<>{pfField("testCode",t.pfTest)}{pfField("analyteCode",t.pfAnalyte)}{pfField("unit",t.cols.unit)}{pfField("lowerBound",t.pfLower,{inputMode:"decimal"})}{pfField("upperBound",t.pfUpper,{inputMode:"decimal"})}</>}
     {proposeKind==="REJECTION_REASON"&&<>{pfField("reasonCode",t.pfReason)}{pfField("display",t.pfDisplay)}</>}
     {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"})}{pfField("escalateToRoleCode",t.pfEscalateTo)}</>}
@@ -328,7 +357,7 @@ function TestCatalog({t}:{t:LabPageText}){
    </div>
    {newUnit&&<p className={css.hint} role="status">{w.unitChange}</p>}
    {leftBehind&&<p className={css.err} role="alert">{w.critical(s(leftBehind.unit))}</p>}
-   <p className={css.hint}>{t.pfNote}</p>
+   <p className={css.hint}>{w.approver}</p>
    {proposeErr&&<p className={css.err} role="alert">{proposeErr}</p>}
    <div className={flow.acts}>
     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void submitPropose()}><Send aria-hidden="true"/>{PROPOSE[lang==="fr"?"fr":"en"].send}</button>
@@ -337,7 +366,7 @@ function TestCatalog({t}:{t:LabPageText}){
   </SidePanel>
   <SidePanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
-    <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: {priceOf(chosen)}{prices instanceof Map?"":" ("+t.priceFromBilling+")"}</small></div>
+    <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)&&s(chosen.terminologySystem)!==LOCAL_CODE_SYSTEM?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: {priceOf(chosen)}{prices instanceof Map?prices.has(s(chosen.testCode))?"":" · "+w.noPrice:" ("+t.priceFromBilling+")"}</small><small>{w.priceBy}{maySetPrice&&<> <a href="/workforce/billing/billing-account?tab=prices">{w.priceLink}</a></>}</small></div>
     <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>{lines.map(l=><tr key={l.analyte+l.unit}><td>{plainCode(l.analyte,lang)}</td><td>{l.unit||"—"}</td><td>{bounds(l.ref??{})}</td><td>{l.crit?critical(l.crit):"—"}</td>
       <td><button type="button" className={css.chip} disabled={busy||!may.propose||!lists?.REFERENCE_INTERVAL} title={may.propose?undefined:w.noPropose} aria-label={w.change+": "+plainCode(l.analyte,lang)} onClick={()=>openPropose("REFERENCE_INTERVAL",l.ref?rangeForm(l.ref):{testCode:s(chosen.testCode),analyteCode:l.analyte,unit:l.unit},l.ref??null)}><Pencil aria-hidden="true"/>{w.change}</button></td></tr>)}</Table>
     {pendingHere&&<p className={css.hint} role="status">{w.waiting}</p>}

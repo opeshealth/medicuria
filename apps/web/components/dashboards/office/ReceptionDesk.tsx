@@ -30,6 +30,8 @@ import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,getJson,
 import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_VIEWS} from "./reception-views";
+import {unnamedPatients,withPatientNames} from "../../../lib/consultation/arrival-names";
+import {readNamesTogether} from "../../../lib/registry/names-together";
 import {ReceptionPage,useNames,type ReceptionPageId} from "./ReceptionPages";
 import {serviceName} from "../../../lib/scheduling/client";
 import {serviceWords} from "../../../lib/service-words";
@@ -114,6 +116,24 @@ function useArrivals(on:boolean){
  useAutoRefresh(()=>void read(),on,15000);
  return {state,read};
 }
+/** The day with the registry's names on the registered patients. mayRead: the job may read the patient registry; otherwise nothing is asked. */
+function useNamedDay(state:DayState,mayRead:boolean):DayState{
+ const [names,setNames]=useState<Record<string,string>>({});
+ const settled=useRef(new Set<string>());   // answered already (a name, or a refusal): not asked again at each refresh
+ const key=mayRead&&state.kind==="ready"?unnamedPatients(state.day.arrivals).join(","):"";
+ useEffect(()=>{
+  const want=key?key.split(",").filter(id=>!settled.current.has(id)):[];
+  if(!want.length)return;
+  const controller=new AbortController();
+  void readNamesTogether(want,answers=>{
+   const found:Record<string,string>={};
+   for(const [id,v] of Object.entries(answers)){if(v!==undefined)settled.current.add(id);if(typeof v?.legalName==="string"&&v.legalName.trim())found[id]=v.legalName.trim();}
+   if(Object.keys(found).length)setNames(n=>({...n,...found}));
+  },{signal:controller.signal,ttlMs:30_000});
+  return()=>controller.abort();
+ },[key,state]);
+ return useMemo(()=>state.kind==="ready"?{kind:"ready",day:{...state.day,arrivals:withPatientNames(state.day.arrivals,names)}}:state,[state,names]);
+}
 /** Stages counted as "In the queue": in the queue, or waiting for triage or vital signs. */
 const WAITING_STAGES=new Set(["WAITING","AWAITING_TRIAGE","AWAITING_VITALS"]);
 /* The check-in points (M03 consultation points). */
@@ -196,7 +216,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
  const seal=useHomeSeal();
  const timeZone=profile?.timeZone;
  const t=TEXT[lang];
- const {state:day,read}=useArrivals(arrivals);
+ const {state:unnamedDay,read}=useArrivals(arrivals);
  const {state:points,load:loadPoints}=usePoints(arrivals);
  /* The queue tickets' payment states (the billing answer the gate holds): the drawn Cashier confirmed is this read, never a reception write. */
  const queueRead=useRead<{entries:QEntry[]}>(arrivals?RECEPTION_QUEUE_API:null,15000,(v):v is {entries:QEntry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries));
@@ -204,6 +224,8 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
     the session's grants; no grant reaches the browser) and gates every read below; a missing permission hides the tile, never shows "denied". */
  const can=useCallback((module:string)=>navigable(statuses?.[module]),[statuses]);
  const canHandover=can("M10");
+ // A registered patient added at the desk arrives with a record, not a declared name: the registry names them, once for every list, sheet and search.
+ const day=useNamedDay(unnamedDay,can("M01"));
  /* The drawn yellow handover note: the count of open handover notes for this desk (M10 inbox read). Nothing while it is read (null); "failed" says so. */
  const [hoCount,setHoCount]=useState<number|"failed"|null>(null);
  useEffect(()=>{if(!arrivals||!canHandover)return;let live=true;

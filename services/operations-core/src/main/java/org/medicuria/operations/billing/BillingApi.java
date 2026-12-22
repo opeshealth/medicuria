@@ -115,6 +115,9 @@ public final class BillingApi {
   if(!view.equals("PENDING")&&!view.equals("ALL"))throw BillingException.bad("invalid_view");
   return consultationFees.worklist(actor(jwt),view.equals("PENDING"),offset,limit);
  }
+ @org.springframework.beans.factory.annotation.Autowired private ConsultationFeeSetup feeSetup;
+ /** The consultation points and the price item set or proposed as the consultation fee of each (m19:read). */
+ @GetMapping("/consultation-fees/setup") public Map<String,Object> consultationFeeSetup(@AuthenticationPrincipal Jwt jwt){return feeSetup.read(actor(jwt));}
  @PostMapping("/consultation-fees/{id}/collect") public Map<String,Object> collectConsultationFee(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return consultationFees.collect(cmd(jwt,k),id(id),body);
  }

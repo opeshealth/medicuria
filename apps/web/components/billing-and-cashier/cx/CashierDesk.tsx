@@ -14,8 +14,6 @@ import {itemName} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {bff} from "../../../lib/clinical-bff";
-import {classifyQuery} from "../../../lib/registry/patient-search";
 import {totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
@@ -25,6 +23,7 @@ import type {Act,Col} from "./Kit";
 import {CAT_ICON,CATS,catOf,listOf,numv,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row} from "./data";
 import {depositToBillAct,dueBills,heldDeposits} from "./Deposits";
+import {usePatientFind} from "./patient-find";
 import {useW} from "./words";
 
 /** What a bill is for, by drawn category: the read's own categories ([{category,amountMinor}]) when it gives them, otherwise its single category. */
@@ -58,7 +57,7 @@ export function CashierDesk(){
  const unpaid=usePaged("worklists/unpaid",{},[tick]);
  const wanted=useGet<{items?:Row[]}>(want?"worklists/unpaid":null,{account:want??undefined},[tick]);
  // Arrivals that cannot be charged because the hospital has no consultation fee price: said here, or the patient would wait for nothing.
- const fees=useGet<{notConfigured?:number}>("worklists/consultation-fees",{limit:1},[tick]);const noFee=numv(fees.data?.notConfigured);
+ const fees=useGet<{notConfigured?:number;holdsPatient?:boolean}>("worklists/consultation-fees",{limit:1},[tick]);const noFee=numv(fees.data?.notConfigured);
  const shifts=useGet<Row[]>("shifts",{status:"OPEN"},[tick]);
  const pays=useGet<unknown>("payments/totals",{days:1},[tick]);
  useAutoRefresh(unpaid.reload,!open,4000);useAutoRefresh(shifts.reload,!open);
@@ -94,7 +93,7 @@ export function CashierDesk(){
    {t:w("Received today"),v:received===null||pays.failure||!pays.data?"—":f.money(received,todayCur||only),icon:<Banknote/>,tone:"ok"},
    {t:w("Shift"),v:myShift?w("Open since")+" "+f.time(myShift.openedAt):w("Closed"),icon:<Clock/>,tone:myShift?"ok":"urg"}]}/>
   {unpaid.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {w("An administrator sets the fee in Billing setup.")}</Note>}
+  {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {fees.data?.holdsPatient?w("They wait until it is set."):w("They go on to triage and the doctor without paying it.")} {w("The billing officer or the finance manager chooses it on the Price list (open the item, Use as consultation fee); the finance manager approves it in Billing setup.")}</Note>}
   <List label={w("Cashier desk")} rows={rows} total={unpaid.total} cols={cols} rowKey={rowOf} rowUrgent={emg} search={r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)}
    chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
    sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(null);if(k)flow.ackQueueAlerts(k);}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
@@ -287,18 +286,8 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
   for(const x of r.data.items)foundCodes.current.set(str(x.code),x);
   return {total:r.data.total,options:r.data.items.map(x=>({v:str(x.code),l:str(x.code)+" "+itemName({description:str(x.description),descriptionFr:str(x.description_fr)},lang)}))};};
  const [manPreset,setManPreset]=useState("");const [manDesc,setManDesc]=useState("");const [manAmt,setManAmt]=useState("");const [manCur,setManCur]=useState("");
- // Direct payment: the patient is found by name, phone number or the short record number, in the registry search the shell uses. An answer to
- // earlier words is dropped; "run" also names the list field, so an earlier choice is never sent for a newer search.
- const [find,setFind]=useState<{state:"idle"|"busy"|"done"|"failed";ids:string[];run:number}>({state:"idle",ids:[],run:0});
- const typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
- useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
- const findPatient=(raw:string)=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);const run=++p.run;
-  const words=raw.trim(),q=classifyQuery(words);
-  const body=/^[0-9a-f]{8}$/i.test(words)?{recordPrefix:words.toLowerCase()}:q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName}:null;
-  setFind({state:body?"busy":"idle",ids:[],run});if(!body)return;
-  p.timer=setTimeout(()=>void bff<{items?:{patientId?:string;identityStatus?:string}[]}>("registry","POST","search",{body}).then(r=>{if(run!==p.run)return;
-   setFind(r.ok?{state:"done",run,ids:(r.data.items??[]).filter(x=>x.identityStatus!=="MERGED").map(x=>str(x.patientId)).filter(Boolean)}:{state:"failed",ids:[],run});}),300);};
- const foundNames=usePatientNames(find.ids);const pick="pid"+find.run;
+ // Direct payment: the patient is found by name, phone number or the short record number.
+ const finder=usePatientFind();const pick=finder.pick;
  // Every patient in a bed now, as drawn: a settled one shows Paid.
  const debt=useGet<{items?:Row[]}>("worklists/patient-debt",{kind:"INPATIENTS",limit:200});
  const beds=listOf(debt.data);
@@ -312,14 +301,14 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
   settleRow(id,rowOf(bill));};
  const direct:Act={id:"direct",label:w("Direct payment"),icon:<Banknote aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
   form:{title:w("Direct payment (no invoice)"),ok:w("Record payment"),info:w("Money received before any invoice exists. It is recorded as an advance on the patient's account and applied to a bill later."),
-   onChange:(key,v)=>{if(key==="p"){findPatient(v);return;}if(key!=="pre")return;setManPreset(v);lastPick.current=v;const cc=foundCodes.current.get(v);if(!cc)return;setManDesc(str(cc.description)||v);setManAmt("");
+   onChange:(key,v)=>{if(key==="p"){finder.search(v);return;}if(key!=="pre")return;setManPreset(v);lastPick.current=v;const cc=foundCodes.current.get(v);if(!cc)return;setManDesc(str(cc.description)||v);setManAmt("");
     const ccCur=str(cc.currency);if(ccCur)setManCur(ccCur);void call<Paged<PriceItem>>("GET","price-list",{query:{chargeCode:v,currency:ccCur||manCur||undefined,inForce:"true",limit:1}}).then(r=>{
      // Another item chosen while the price was read: the late answer is dropped.
      const tp=r.ok&&lastPick.current===v?r.data.items[0]:undefined;if(!tp)return;const dd=decimalsFor(digits,tp.currency);if(dd!==null)setManAmt(minorToMajorInput(tp.unitPriceMinor,dd));});},
-   fields:[{k:"p",label:w("Patient name or number"),type:"text"},...(find.ids.length?[{k:pick,label:w("Patient"),type:"select" as const,options:find.ids.map(x=>({v:x,l:foundNames(x)})),def:find.ids.length===1?find.ids[0]:undefined}]:[]),{k:"pre",label:w("Common charge"),type:"find",find:findCharge,optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
+   fields:[...finder.fields,{k:"pre",label:w("Common charge"),type:"find",find:findCharge,optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
     {k:"d",label:w("Description"),type:"text",def:manDesc||undefined},{k:"cur",label:w("Currency"),type:"select",options:curs.map(x=>({v:str(x.code),l:str(x.code)})),def:manCur||(curs.length===1?str(curs[0].code):undefined)},{k:"amt",label:w("Amount"),type:"money",def:manAmt||undefined},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},
     {k:"got",label:w("Cash received"),type:"money",optional:true},{k:"ref",label:w("Reference"),type:"text",optional:true}],
-   live:()=>find.state==="failed"?<Note tone="warn">{w("The patient search is not answering")}</Note>:find.state==="done"&&!find.ids.length?<Note tone="warn">{w("No patient matches")}</Note>:null,
+   live:()=>finder.note,
    run:async v=>{const patientRef=UUID_RE.test(v.p.trim())?v.p.trim():str(v[pick]);if(!UUID_RE.test(patientRef))return w("Choose the patient from the list");
     const dec=decimalsFor(digits,v.cur);const amt=toMinor(v.amt,dec);if(!amt.ok||amt.minor<=0)return w("Fill in:")+" "+w("Amount");
     const tt=tenders.active.find(x=>str(x.code)===v.how);const cash=str(tt?.kind)==="CASH";
@@ -329,7 +318,7 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
     const res=await call<Row>("POST","payments/manual",{body:{patientRef,currency:v.cur,amountMinor:amt.minor,tenderCode:v.how,
      chargeCode:v.pre||undefined,sourceKind:v.cat,description:v.d.trim(),receivedMinor:got?.ok?got.minor:undefined,
      externalRef:cash?undefined:(v.ref??"").trim()||undefined}});
-    if(!res.ok)return refusal(w,res.code,(v.ref??"").trim());setManPreset("");setManDesc("");setManAmt("");setManCur("");setFind(o=>({state:"idle",ids:[],run:o.run}));done(w("Saved"));return "";}}};
+    if(!res.ok)return refusal(w,res.code,(v.ref??"").trim());setManPreset("");setManDesc("");setManAmt("");setManCur("");finder.clear();done(w("Saved"));return "";}}};
  const cats=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{for(const [c,v] of owedByCat(r)){const k=w(c);m[k]=(m[k]??0)+v;}return m;},{})).sort((a,b)=>b[1]-a[1]);
  const visits=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=visitOf(r);if(k)m[w(k)]=(m[w(k)]??0)+numv(r.patientDueMinor);return m;},{}));
  const cur=str(rows[0]?.currency);

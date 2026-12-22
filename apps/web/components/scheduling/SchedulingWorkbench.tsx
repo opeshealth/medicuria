@@ -19,6 +19,7 @@ import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import rd from "./reception-drawn.module.css";
 import act from "../shared-pickers/actions.module.css";
 import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
+import {sessionMemory} from "../../lib/ui/session-memory";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -214,18 +215,15 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
  </div>;
 }
 const ids=(text:string)=>text.split(",").map(x=>x.trim()).filter(Boolean);
-// Cross-screen context travels in this tab's sessionStorage, never in the URL, and holds record UUIDs only (no patient reference).
-const HANDOFF="synq.m02.handoff";
+// Cross-screen context travels in memory, never in the URL or in browser storage, and holds record UUIDs only (no patient reference).
 type Handoff={slotId?:string;resourceId?:string;appointmentId?:string};
+const carriedOver=sessionMemory<Handoff>("synq.m02.handoff");
 export function readHandoff():Handoff{
- try{
-  const raw=JSON.parse(sessionStorage.getItem(HANDOFF)||"{}") as Record<string,unknown>;
-  const out:Handoff={};
-  for(const k of ["slotId","resourceId","appointmentId"] as const){const v=raw?.[k];if(typeof v==="string"&&uuid.test(v))out[k]=v;}
-  return out;
- }catch{return {};}
+ const raw=carriedOver.read(),out:Handoff={};
+ for(const k of ["slotId","resourceId","appointmentId"] as const){const v=raw?.[k];if(typeof v==="string"&&uuid.test(v))out[k]=v;}
+ return out;
 }
-export function writeHandoff(h:Handoff){try{sessionStorage.setItem(HANDOFF,JSON.stringify(h));}catch{/* storage unavailable: context is re-entered by hand */}}
+export function writeHandoff(h:Handoff){carriedOver.keep(h);}
 export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage(),t=dict[lang];
  const [form,setForm]=useState<Form>(initial);

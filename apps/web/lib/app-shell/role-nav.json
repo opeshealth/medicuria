@@ -351,6 +351,12 @@
    "programmes:inbox:surveillance"
   ],
   [
+   "R55L",
+   "programmes:outbox:read",
+   "programmes:coverage:read",
+   "programmes:finance:read"
+  ],
+  [
    "R53",
    "programmes:coverage:read"
   ],
@@ -950,6 +956,7 @@
   ],
   "M14-S04": [
    "operations",
+   "m14:read",
    "m14:anaesthesia"
   ],
   "M14-S05": [
@@ -1128,6 +1135,7 @@
   ],
   "/workforce/surgery/theatre-schedule#theatre-configuration": [
    "operations",
+   "m14:read",
    "m14:configure",
    "m14:configure_approve"
   ],

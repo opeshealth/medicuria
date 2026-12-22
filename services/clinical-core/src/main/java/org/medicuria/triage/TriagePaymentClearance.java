@@ -13,7 +13,8 @@ import org.medicuria.security.TrustedAccessContext;
  record Answer(String state,boolean cleared,String reference){
   /** The M19 clearance vocabulary. Which of these states let a routine call go ahead is a facility setting (see {@link Policy}), not code. */
   static final Set<String> M19_STATES=Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC",
-   // the visit arrived but the hospital has not set up its consultation fee (M19 V486): never a clearance, the administrator must act
+   // the visit arrived but the hospital has not set up its consultation fee (M19 V486): it clears only when M19 itself says cleared=true
+   // (M19 setting missing_consultation_fee_holds_patient = 0)
    "FEE_NOT_CONFIGURED",
    // M19's emergency pay-later decision at reception (charge point RECEPTION): it clears only when M19 itself says cleared=true.
    "PAY_LATER");
@@ -49,7 +50,8 @@ import org.medicuria.security.TrustedAccessContext;
   }
  }
  String POLICY_SETTING="MEDICURIA_M03_PAYMENT_CLEARED_STATES";
- /** M19 answers it when the arrival was captured but the hospital has not set up the consultation fee. A facility cannot list it as clearing. */
+ /** M19 answers it when the arrival was captured but the hospital has not set up the consultation fee. A facility cannot list it as clearing here:
+  *  whether such a patient goes on or waits is the M19 setting missing_consultation_fee_holds_patient, answered as cleared true or false. */
  String FEE_NOT_CONFIGURED="FEE_NOT_CONFIGURED";
  /** M19's emergency pay-later decision (V1277, charge point RECEPTION). Cleared only when M19 answers cleared=true. */
  String PAY_LATER="PAY_LATER";
@@ -78,8 +80,8 @@ import org.medicuria.security.TrustedAccessContext;
        ||!caseId.toString().equals(m.get("visitRef"))||!(m.get("state") instanceof String state)||!Answer.M19_STATES.contains(state)||!(m.get("cleared") instanceof Boolean cleared))return Answer.UNAVAILABLE;
     String ref=m.get("decisionRef") instanceof String r?r:null;
     if(cleared&&ref==null)return Answer.UNAVAILABLE;
-    // M19's cleared flag is authoritative for its own pay-later decision; every other state must also be listed in the facility policy.
-    return new Answer(state,cleared&&(policy.clearedStates().contains(state)||PAY_LATER.equals(state)),ref);
+    // M19's cleared flag is authoritative for its own pay-later decision and for a fee nobody set; every other state must also be listed in the facility policy.
+    return new Answer(state,cleared&&(policy.clearedStates().contains(state)||PAY_LATER.equals(state)||FEE_NOT_CONFIGURED.equals(state)),ref);
    }catch(RuntimeException refused){System.getLogger("m03.clearance").log(System.Logger.Level.WARNING,"payment clearance read refused: "+refused.getClass().getSimpleName()+" "+String.valueOf(refused.getMessage()));return Answer.UNAVAILABLE;}
   };
  }

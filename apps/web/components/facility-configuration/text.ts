@@ -50,7 +50,7 @@ export const AREA={
   listHint:"Separate the values with commas.",groupSettings:"{n} settings",noSettings:"This section has no further setting.",
   // structure
   tree:"Departments, wards and rooms",treeFilter:"Find a department, ward or room",expandAll:"Expand all",collapseAll:"Collapse all",expand:"Expand",collapse:"Collapse",
-  treeEmpty:"No department, ward or room has been recorded yet.",treeEmptyNote:"Add the first one in the location and service editor.",treeNoMatch:"Nothing matches this search.",
+  treeEmpty:"No department, ward or room has been recorded yet.",inUse:"In use now",inUseNote:"What the hospital works with today. Each list is kept on its own page.",inUseDepartments:"Departments",inUseWards:"Wards",inUsePoints:"Consultation points",inUseNone:"None yet",inUseFailed:"This list could not be read.",inUseLoading:"Loading",planEmpty:"The plan of the site is not drawn yet.",treeEmptyNote:"Add the first one in the location and service editor.",treeNoMatch:"Nothing matches this search.",
   truncated:"Only the 500 most recently changed entries are shown.",parentMissing:"Parent not found",cycle:"Parent loops back to itself",
   details:"Details",noSelection:"Choose a department, ward or room to see its details.",
   code:"Code",type:"Type",status:"Status",version:"Version",versions:"Recorded versions",parent:"Belongs to",department:"Department",effective:"In effect from",
@@ -110,7 +110,7 @@ export const AREA={
   sent:"Envoyé pour approbation.",badField:"Vérifiez ce champ : {name}.",
   listHint:"Séparez les valeurs par des virgules.",groupSettings:"{n} paramètres",noSettings:"Cette section n'a pas d'autre paramètre.",
   tree:"Services, unités et salles",treeFilter:"Chercher un service, une unité ou une salle",expandAll:"Tout développer",collapseAll:"Tout réduire",expand:"Développer",collapse:"Réduire",
-  treeEmpty:"Aucun service, unité ou salle n'a encore été enregistré.",treeEmptyNote:"Ajoutez le premier dans l'éditeur des lieux et services.",treeNoMatch:"Rien ne correspond à cette recherche.",
+  treeEmpty:"Aucun service, unité ou salle n'a encore été enregistré.",inUse:"En service actuellement",inUseNote:"Ce avec quoi l’hôpital travaille aujourd’hui. Chaque liste est tenue sur sa propre page.",inUseDepartments:"Services",inUseWards:"Unités d’hospitalisation",inUsePoints:"Points de consultation",inUseNone:"Aucun pour l’instant",inUseFailed:"Cette liste n’a pas pu être lue.",inUseLoading:"Chargement",planEmpty:"Le plan du site n’est pas encore établi.",treeEmptyNote:"Ajoutez le premier dans l'éditeur des lieux et services.",treeNoMatch:"Rien ne correspond à cette recherche.",
   truncated:"Seules les 500 entrées modifiées le plus récemment sont affichées.",parentMissing:"Parent introuvable",cycle:"Le parent renvoie à lui-même",
   details:"Détails",noSelection:"Choisissez un service, une unité ou une salle pour voir ses détails.",
   code:"Code",type:"Type",status:"Statut",version:"Version",versions:"Versions enregistrées",parent:"Rattaché à",department:"Service",effective:"En vigueur depuis",

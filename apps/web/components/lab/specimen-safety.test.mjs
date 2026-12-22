@@ -31,5 +31,6 @@ test("the label carries two identifiers, the collection time and the collector",
 
 test("label text is escaped",()=>{
  const html=labelHtml({accession:"LABABCDEFGH23",patient:"<script>",recordNo:"x",tests:"t",type:"y",collectedAt:"z",lang:"en"});
- assert.doesNotMatch(html,/<script>/);
+ assert.doesNotMatch(html,/<script/i);
+ assert.ok(html.includes("&lt;script&gt;"),"the words are kept, as text");
 });

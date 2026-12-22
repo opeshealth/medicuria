@@ -12,13 +12,14 @@ export const methodOf=(typed:string,chosen:"PIN"|"PASSWORD"):"PIN"|"PASSWORD"=>/
 type Words={staffId:string;pin:string;password:string;signInWith:string;show:string;hide:string;signIn:string;working:string;needBoth:string};
 
 /**
- * The staff ID or email, and the password or PIN, of the drawn sign-in page. The PIN is checked by the staff sign-in service only: this form opens the ordinary
+ * The staff ID and PIN of the drawn sign-in page, PIN lit first (owner decision, 22 December 2026); email and password stay possible, and the
+ * one-time password of a first sign-in is a password. The PIN is checked by the staff sign-in service only: this form opens the ordinary
  * sign-in (state, PKCE and the service's own one-time form code), then posts the two fields to the service as its own page would. The browser
  * shows the service's answer, so a refusal, a first sign-in or a lock looks and works as before. Whatever goes wrong before that step, the
  * person is sent to the service's own page. The button works only once the page is ready, so the PIN can never end up in an address.
  */
 export function StaffSignInForm({locale,words}:{locale:"en"|"fr";words:Words}){
- const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[method,setMethod]=useState<"PIN"|"PASSWORD">("PASSWORD"),[shown,setShown]=useState(false),[message,setMessage]=useState<string|null>(null);
+ const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[method,setMethod]=useState<"PIN"|"PASSWORD">("PIN"),[shown,setShown]=useState(false),[message,setMessage]=useState<string|null>(null);
  const id=useRef<HTMLInputElement>(null),secret=useRef<HTMLInputElement>(null);
  useEffect(()=>setReady(true),[]);
  // Coming back with the browser's Back button must not leave a spinning, locked form.
@@ -52,8 +53,8 @@ export function StaffSignInForm({locale,words}:{locale:"en"|"fr";words:Words}){
     aria-describedby={message?"login-message":undefined}/><IdCard aria-hidden="true"/></span></label>
   <div className="gx-choice" role="group" aria-label={words.signInWith}>
    <span aria-hidden="true">{words.signInWith}</span>
-   <button type="button" className={"sm "+(method==="PASSWORD"?"p":"alt")} aria-pressed={method==="PASSWORD"} onClick={()=>choose("PASSWORD")}><KeyRound aria-hidden="true"/>{words.password}</button>
    <button type="button" className={"sm "+(method==="PIN"?"p":"alt")} aria-pressed={method==="PIN"} onClick={()=>choose("PIN")}><Grid3x3 aria-hidden="true"/>{words.pin}</button>
+   <button type="button" className={"sm "+(method==="PASSWORD"?"p":"alt")} aria-pressed={method==="PASSWORD"} onClick={()=>choose("PASSWORD")}><KeyRound aria-hidden="true"/>{words.password}</button>
   </div>
   <label htmlFor="login-secret">{method==="PIN"?words.pin:words.password}<span className="gfield">
    <input ref={secret} id="login-secret" name="secret" className="in" type={shown?"text":"password"} autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode={method==="PIN"?"numeric":"text"} required autoComplete="current-password" maxLength={256}

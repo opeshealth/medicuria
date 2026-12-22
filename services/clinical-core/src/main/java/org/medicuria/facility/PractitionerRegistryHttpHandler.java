@@ -15,13 +15,13 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * M05 practitioner registry. Scope and actor come only from the verified bearer. Privileges themselves stay on the authority-grants routes.
  *   GET  /api/v1/clinical/practitioners                                  registered practitioners of the facility
- *   POST /api/v1/clinical/practitioners                                  {commandId,practitionerId,displayName,professionCode}
+ *   POST /api/v1/clinical/practitioners                                  {commandId,practitionerId,displayName,professionCode}   (authority:record or consultation:manage)
  *   GET  /api/v1/clinical/practitioners/{id}                             credentials and privileges with their current status
  *   POST /api/v1/clinical/practitioners/{id}/credentials                 {commandId,credentialCode,issuingBody,number,evidenceRef,validFrom[,validUntil]}
  *   POST /api/v1/clinical/practitioner-credentials/{id}/verification     {outcome:VERIFIED|REJECTED,evidenceRef}   (second person)
  *   POST /api/v1/clinical/practitioner-credentials/{id}/revocation       {reasonCode}   (also closes the privileges that rest on it)
  *   GET  /api/v1/clinical/authority-settings                             may the approved job stand in for a missing entry, and who worked that way
- *   POST /api/v1/clinical/authority-settings                             {commandId,expectedVersion,workByJobAllowed,reasonCode}
+ *   POST /api/v1/clinical/authority-settings                             {commandId,expectedVersion,workByJobAllowed,reasonCode}   (authority:grant or authority:work_by_job)
  *   POST /api/v1/clinical/signing-attestation                            {}   the caller's own current privileges, signed, for at most one minute
  */
 public final class PractitionerRegistryHttpHandler implements HttpHandler {

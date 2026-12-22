@@ -5239,6 +5239,22 @@
    "reason": "Network limit for the answer of the sign-in service; the order is sent again."
   },
   {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/AccountLinkWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the sign-in service; the accounts are read again a minute later."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/AccountLinkWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer of the sign-in service; the accounts are read again a minute later."
+  },
+  {
    "file": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
    "kind": "duration",
    "text": "5*60_000",

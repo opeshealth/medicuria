@@ -5,7 +5,7 @@ import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
 import type {Failure,Page} from "../../../lib/hr/client";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {loadAllStaff,loadStaffPage,type StaffRow} from "../../../lib/hr/people/source";
+import {idOf,loadAllStaff,loadStaffPage,type StaffRow} from "../../../lib/hr/people/source";
 import {pick} from "../../../lib/hr/people/model";
 import {DwBar,DwChips,DwEmpty,DwHead,DwPages,DwSelect,DwTable,DwWho} from "../dw/Dw";
 import {Btn,Crumb,Pill} from "./blocks";
@@ -47,12 +47,12 @@ export function StaffRegister({embedded=false}:{embedded?:boolean}={}){
   if(!r.ok){p.fail(t("The HR service did not answer.","Le service RH n’a pas répondu."));return;}
   p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+new Date().getFullYear(),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
    <table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th><th>{t("Status","Statut")}</th></tr></thead>
-    <tbody>{r.data.map(x=><tr key={x.id}><td>{x.staffNumber}</td><td>{x.familyName} {x.givenName}</td><td>{x.positionTitle}</td><td>{deptName(x.departmentCode)}</td><td>{fmtDate(x.hireDate,lang)}</td><td>{statusLabel(x.status)}</td></tr>)}</tbody></table>});
+    <tbody>{r.data.map(x=><tr key={x.id}><td>{idOf(x)}</td><td>{x.familyName} {x.givenName}</td><td>{x.positionTitle}</td><td>{deptName(x.departmentCode)}</td><td>{fmtDate(x.hireDate,lang)}</td><td>{statusLabel(x.status)}</td></tr>)}</tbody></table>});
  };
  const exportAll=async()=>{
   const r=await loadAllStaff({q,departmentId:dept,status});
   if(!r.ok){p.fail(t("The HR service did not answer.","Le service RH n’a pas répondu."));return;}
-  exportCsv("staff",[[t("Staff ID","Matricule"),t("Name","Nom"),t("Job","Poste"),t("Department","Service"),t("Hired","Embauché le"),t("Status","Statut")],...r.data.map(x=>[x.staffNumber,`${x.givenName} ${x.familyName}`,x.positionTitle,deptName(x.departmentCode),x.hireDate,statusLabel(x.status)])]);
+  exportCsv("staff",[[t("Staff ID","Matricule"),t("Name","Nom"),t("Job","Poste"),t("Department","Service"),t("Hired","Embauché le"),t("Status","Statut")],...r.data.map(x=>[idOf(x),`${x.givenName} ${x.familyName}`,x.positionTitle,deptName(x.departmentCode),x.hireDate,statusLabel(x.status)])]);
  };
  const hire=col("applications")!;
  return <>
@@ -76,7 +76,7 @@ export function StaffRegister({embedded=false}:{embedded?:boolean}={}){
      <DwSelect label={t("Job","Poste")} value={job} onChange={setJob}><option value="">{t("All","Tous")}</option>{jobs.map(j=><option key={j} value={j}>{j}</option>)}</DwSelect></>}/>
    {state.phase==="loading"&&!state.data?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:rows.length?
     <DwTable cols={header} keys={rows.map(r=>r.id)} label={t("Staff register","Registre du personnel")}
-     rows={rows.map(r=>[<DwWho key="w" name={`${r.givenName} ${r.familyName}`} sub={r.staffNumber} onOpen={()=>router.push(HR_PATH.file(r.id))}/>,deptName(r.departmentCode),fmtDate(r.hireDate,lang),
+     rows={rows.map(r=>[<DwWho key="w" name={`${r.givenName} ${r.familyName}`} sub={idOf(r)} onOpen={()=>router.push(HR_PATH.file(r.id))}/>,deptName(r.departmentCode),fmtDate(r.hireDate,lang),
       <Pill key="s" tone={STAFF_STATUS[r.status]?.tone??"n"}>{statusLabel(r.status)}</Pill>,<Btn key="o" label={t("Open file","Ouvrir le dossier")} icon={icon("Eye")} href={HR_PATH.file(r.id)}/>])}/>:
     <DwEmpty>{t("Nothing here.","Rien ici.")}</DwEmpty>}
    <DwPages page={page} size={10} total={state.data?.total??0} onPage={setPage} previous={t("Previous","Précédent")} next={t("Next","Suivant")}/>

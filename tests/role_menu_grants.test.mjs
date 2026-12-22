@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {DEMO_ROLES} from "../apps/web/lib/demo-login.mjs";
-import {moduleStatus} from "../apps/web/lib/app-shell/module-status.mjs";
+import {featureStatuses,moduleStatus} from "../apps/web/lib/app-shell/module-status.mjs";
 import {hiddenMenuEntries} from "../apps/web/lib/app-shell/role-profile.mjs";
 import {AUDIENCE_ENV} from "../apps/web/lib/service-token-exchange.mjs";
 import roleNav from "../apps/web/lib/app-shell/role-nav.json" with {type:"json"};
@@ -194,4 +194,58 @@ test("staff self-service grants (own gate scan, own workday) reach every staff a
  }
  // The nurse drawing has a roster page: a ward nurse reads the roster and holds no other HR right.
  assert.deepEqual(personas.get("wardnurse").ents.hr.filter(x=>!STAFF_SELF_PERMS.includes(x)),["m24:roster_read"]);
+});
+
+// Added 2026-12-22 (audit of the training accounts): lines the drawings 13 and 19 give a job were hidden because the job could not read the page.
+const DRAWN_LINES={
+ programmelead:["R55L",["Coverage dashboard","Use and access report","Cost centres and service costing","Financing and spending report","Waiver and social support"]],
+ surgeon:["R20",["Theatre settings","Anaesthesia chart"]],anaesthetist:["R21",["Theatre settings","Anaesthesia chart"]],theatrenurse:["R22",["Anaesthesia chart","Stock requests"]],
+};
+test("the drawn lines of the programme lead and the theatre jobs are on their menu, to read only",()=>{
+ const keys=Object.keys(roleNav.permissions).filter(k=>k.startsWith("/"));
+ for(const [persona,[profile,lines]] of Object.entries(DRAWN_LINES)){
+  const {hidden}=session(persona,{gateOn:true}),items=roleNav.drawn[profile].sections.flatMap(s=>s.items);
+  for(const line of lines){
+   const item=items.find(i=>i.en===line);assert.ok(item,persona+": "+line+" is drawn");
+   // AppShell's entryKey: the screen id, else the longest address that the line starts with.
+   const key=(item.ids??[]).find(id=>roleNav.permissions[id])??keys.filter(k=>item.href===k||item.href?.startsWith(k+"/")||item.href?.startsWith(k+"#")).sort((a,b)=>b.length-a.length)[0];
+   assert.ok(key&&!hidden.has(key),persona+" is offered "+line);
+  }
+  // Reading only: no right to change the settings, to record anaesthesia for another job, or to command or approve in the programmes.
+  const held=Object.values(personas.get(persona).ents).flat();
+  assert.ok(!held.some(x=>/^m14:configure/.test(x)||/^programmes:.*:(command|approve|sign|manage)$/.test(x)),persona+" holds no right to change them");
+  assert.equal(held.includes("m14:anaesthesia"),persona==="anaesthetist",persona);
+ }
+});
+test("the surgeon keeps the drawn lines for booking, readiness, recovery and the registers",()=>{
+ const {hidden}=session("surgeon",{gateOn:true}),items=roleNav.drawn.R20.sections.flatMap(s=>s.items);
+ for(const line of ["Book a procedure","Readiness","Recovery","Registers and reports"]){
+  const item=items.find(i=>i.en===line);assert.ok(item?.fr,line+" is drawn, in both languages");
+  // A line without an entry in permissions needs no right to be shown (AppShell, usable).
+  for(const id of item.ids)assert.ok(!roleNav.permissions[id]||!hidden.has(id),"the surgeon is offered "+line+" ("+id+")");
+ }
+});
+test("the hospital director changes the work-by-job setting by a right that opens nothing else, and gains nothing by it",()=>{
+ const jobs=new Map(read("deploy/synthetic/init/job-accounts.catalog").split("\n").filter(l=>l&&!l.startsWith("#")).map(l=>[l.split("|")[0],l.split("|")[2].split(/[;,]/).filter(Boolean)]));
+ const clinical=job=>new Set(jobs.get(job).flatMap(m=>personas.get(m)?.ents.clinical??[]));
+ const director=clinical("jobhospitaldirector");
+ assert.ok(director.has("authority:work_by_job"));
+ // The rights the setting opens (PractitionerRegistryJdbc.OPENED_BY_JOB), read from the service so that the two never differ.
+ const source=read("services/clinical-core/src/main/java/org/medicuria/facility/PractitionerRegistryJdbc.java");
+ const opened=[...source.match(/OPENED_BY_JOB=Set\.of\(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+ assert.ok(opened.length>=8);
+ for(const right of [...opened,"authority:grant","authority:record","authority:verify"])assert.ok(!director.has(right),"the director does not hold "+right);
+ for(const job of jobs.keys())assert.equal(clinical(job).has("authority:work_by_job"),job==="jobhospitaldirector",job);
+});
+test("a job that only looks at the anaesthesia chart or the theatre settings is not offered their forms",()=>{
+ const of=permissions=>{const s=featureStatuses({operations:{ok:true,permissions}});return ["read.theatreAnaesthesiaEntry","read.theatreMedicineEntry","read.theatreSettingsPropose","read.theatreSettingsApprove"].map(k=>s[k]==="role");};
+ assert.deepEqual(of(["m14:read"]),[true,true,true,true]);
+ assert.deepEqual(of(["m14:read","m14:anaesthesia"]),[false,false,true,true]);
+ assert.deepEqual(of(["m14:read","m14:recovery"]),[true,false,true,true]);
+ assert.deepEqual(of(["m14:read","m14:configure"]),[true,true,false,true]);
+ assert.equal(featureStatuses({})["read.theatreSettingsPropose"],"check","not known: the service answers");
+ const bench=read("apps/web/components/surgery-and-theatre/M14Workbench.tsx"),panel=read("apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx");
+ assert.match(bench,/caseDialog\(caseRow&&details&&\(mayChart\?\{anaes:/);assert.match(bench,/canRecord=\{mayGive\}/);
+ assert.match(panel,/\{mayPropose&&kinds\.length>0&&<form /);assert.match(panel,/mayDecide&&e\.status==="DRAFT"/);assert.match(panel,/mayDecide&&e\.status==="ACTIVE"/);
+ assert.match(panel,/Your job cannot change them\./);assert.match(panel,/votre poste ne permet pas de les modifier\./);
 });

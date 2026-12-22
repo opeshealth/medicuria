@@ -1265,7 +1265,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": false,
     "x-java-service-method": "clearance.visit",
-    "description": "Routine queue clearance of one visit, no amount and no name. visitRef is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION). state is one of PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, or PAY_LATER (cleared: reception recorded an append-only EMERGENCY_PAY_LATER deferral with reason and author; the debt stays). INSURED with decisionRef insurance-check:{arrival} is a patient whose insurance card reception checked (setting insurance_checked_clears_queue, default 1, and a clearance policy that accepts insurance); the fee stays on the cashier desk.",
+    "description": "Routine queue clearance of one visit, no amount and no name. visitRef is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION). state is one of PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, or PAY_LATER (cleared: reception recorded an append-only EMERGENCY_PAY_LATER deferral with reason and author; the debt stays). INSURED with decisionRef insurance-check:{arrival} is a patient whose insurance card reception checked (setting insurance_checked_clears_queue, default 1, and a clearance policy that accepts insurance); the fee stays on the cashier desk. FEE_NOT_CONFIGURED means the hospital has set no consultation fee for this visit: it is cleared (decisionRef no-fee-set:{visitRef}) and the patient goes on without paying, unless the setting missing_consultation_fee_holds_patient is 1, when it is not cleared.",
     "x-required-permission": "m19:clearance_read",
     "parameters": [
      {
@@ -2214,6 +2214,142 @@
      },
      "422": {
       "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/consultation-fees/setup": {
+   "get": {
+    "operationId": "readConsultationFeeSetup",
+    "tags": [
+     "BillingApi"
+    ],
+    "summary": "What is needed to say which price item is the consultation fee: the hospital's consultation points and the item set or proposed for each. The choice is made with POST config/service-tariffs (sourceKind TRIAGE_ARRIVAL, sourceCode the point code or ARRIVAL for every point without its own) and approved by another person. Read-only; m19:read.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "feeSetup.read",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "The points and the fees",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "holdsPatient",
+          "fees",
+          "pointsAvailable",
+          "points"
+         ],
+         "properties": {
+          "holdsPatient": {
+           "type": "boolean",
+           "description": "Setting missing_consultation_fee_holds_patient: a routine patient waits while no fee is set."
+          },
+          "fees": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "mappingId",
+             "sourceCode",
+             "chargeCode",
+             "status",
+             "proposedByMe"
+            ],
+            "properties": {
+             "mappingId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "sourceCode": {
+              "type": "string",
+              "description": "ARRIVAL, a point code, or point code:visit type"
+             },
+             "chargeCode": {
+              "type": "string"
+             },
+             "status": {
+              "enum": [
+               "ACTIVE",
+               "DRAFT"
+              ]
+             },
+             "description": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "descriptionFr": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "currency": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "amountMinor": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "description": "The price in force; null when the item has none, and then nothing can be charged"
+             },
+             "proposedByMe": {
+              "type": "boolean"
+             }
+            }
+           }
+          },
+          "pointsAvailable": {
+           "type": "boolean",
+           "description": "false: the clinical service could not be read, so points is empty and says nothing about the hospital"
+          },
+          "points": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "code",
+             "name"
+            ],
+            "properties": {
+             "code": {
+              "type": "string"
+             },
+             "name": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
      }
     }
    }
@@ -6316,7 +6452,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Consultation fee: arrivals of the facility window (governed setting consultation_fee_worklist_hours) with the fee state NOT_CONFIGURED, PREPARING, AWAITING_PAYMENT, PAID or CANCELLED. Amount and currency come only from the governed TRIAGE_ARRIVAL tariff. Where the fee is charged is the M19 setting consultation_fee_charge_point (TRIAGE shipped: visitRef is the triage case; RECEPTION: visitRef is the M03 arrival id, read from consultation.arrival.identified). Each item also carries paymentIntent (SEND_TO_CASHIER, INSURANCE_CHECKED, EMERGENCY_PAY_LATER, or null for triage arrivals) and payLaterReason (only for EMERGENCY_PAY_LATER). There is one fee per arrival. Its price is that of the ACTIVE TRIAGE_ARRIVAL service mapping of the consultation point: source code <point code>:<visit type> (NEW_PROBLEM, FOLLOW_UP, EMERGENCY), else <point code>, else ARRIVAL, the general fee. When the point changes before payment the unpaid fee is replaced; once anything is paid or decided on it the fee stays and reason is fee_kept_after_point_change."
+    "description": "Consultation fee: arrivals of the facility window (governed setting consultation_fee_worklist_hours) with the fee state NOT_CONFIGURED, PREPARING, AWAITING_PAYMENT, PAID or CANCELLED. Amount and currency come only from the governed TRIAGE_ARRIVAL tariff. Where the fee is charged is the M19 setting consultation_fee_charge_point (TRIAGE shipped: visitRef is the triage case; RECEPTION: visitRef is the M03 arrival id, read from consultation.arrival.identified). Each item also carries paymentIntent (SEND_TO_CASHIER, INSURANCE_CHECKED, EMERGENCY_PAY_LATER, or null for triage arrivals) and payLaterReason (only for EMERGENCY_PAY_LATER). There is one fee per arrival. Its price is that of the ACTIVE TRIAGE_ARRIVAL service mapping of the consultation point: source code <point code>:<visit type> (NEW_PROBLEM, FOLLOW_UP, EMERGENCY), else <point code>, else ARRIVAL, the general fee. When the point changes before payment the unpaid fee is replaced; once anything is paid or decided on it the fee stays and reason is fee_kept_after_point_change. holdsPatient is true when patients without a set fee (counted by notConfigured) wait for it (setting missing_consultation_fee_holds_patient, default 0: they go on without paying)."
    }
   },
   "/api/v1/operations/M19/billing/worklists/discount-requests": {

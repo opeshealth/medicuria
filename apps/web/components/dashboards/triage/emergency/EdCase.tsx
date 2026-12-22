@@ -20,6 +20,7 @@ import {BEFORE_CALL,DOCTOR_STAGES,OpenLink,PriorityPill,StagePill,Wait,reassessH
 import {rememberCase,useEdForms} from "./EdScreens";
 import type {EmText} from "./emergency-text";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {ageYears} from "../../../../lib/registry/patient-search";
 import {readIdentity,saveIdentity,type RegistryDetail} from "./ed-identity";
 import {KIND_WORDS,RESULT_WORDS,useResus,useResusCommands,type ResusRecord} from "./ed-resus";
 import {KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
@@ -130,6 +131,11 @@ export function CaseView({caseId}:{caseId:string}){
  };
  const idRefusal=(e:"stale"|"forbidden"|"unavailable")=>e==="stale"?tr("The record changed meanwhile. Open it again.","Le dossier a changé entre-temps. Rouvrez-le."):e==="forbidden"?tr("Your role may not change this record.","Votre rôle ne peut pas modifier ce dossier."):tr("The registry could not be reached. Try again.","Le registre est injoignable. Réessayez.");
  const idd=idv&&typeof idv==="object"?idv:null;
+ // The header says what the registration says; while it is read, or when this job may not read it, it never claims "not recorded".
+ const unreadId=idv===undefined?t.loading:tr("sex and age not read","sexe et âge non lus");
+ const years=idd?.estimatedAgeYears??ageYears(idd?.dateOfBirth);
+ const sexWord=!idd?unreadId:idd.administrativeSex==="male"?tr("Male","Homme"):idd.administrativeSex==="female"?tr("Female","Femme"):tr("Sex not recorded","Sexe non renseigné");
+ const ageWord=!idd?"—":years==null?tr("age unknown","âge inconnu"):years+" "+tr(years===1?"year":"years",years===1?"an":"ans");
  const asr=asmt&&typeof asmt==="object"?asmt:null;
  const groups=asr?readingGroups(asr):[];
  const readLine=(items:{code:string;value:string;unit:string}[])=>items.map(o=>o.code+" "+o.value+(o.unit?" "+o.unit:"")).join(" · ");
@@ -265,7 +271,7 @@ export function CaseView({caseId}:{caseId:string}){
   <Crumb items={[{label:t.v_patients,go:back}]} current={label}/>
   {(row.manualEscalation||row.safetyHold)&&<Alerts label={t.attention}>{row.manualEscalation&&<CriticalAlert id="esc" title={t.escalated}/>}{row.safetyHold&&<CriticalAlert id="hold" title={t.hold}/>}</Alerts>}
   <div className="cx-card profile"><span className="photo" aria-hidden="true">{initials}</span>
-   <div className="who360"><h1>{name}</h1><p>{label} · {tr("Not recorded","Non renseigné")} · {tr("age unknown","âge inconnu")} · {wait}</p><PriorityPill r={row}/> <StagePill r={row}/></div>
+   <div className="who360"><h1>{name}</h1><p>{label} · {sexWord} · {ageWord} · {wait}</p><PriorityPill r={row}/> <StagePill r={row}/></div>
    <div className="cx-row">{role==="clerk"?<Btn icon={Printer} label={tr("Print record","Imprimer")} onClick={slip.run}/>:<Btn icon={Printer} label={tr("Print record","Imprimer")} onClick={docs[0].run}/>}</div></div>
   {notice&&<p className="note" role="status">{notice}</p>}
   {overdue&&<Alerts label={t.attention}><CriticalAlert id="obs-due" title={tr("Observation review overdue","Revue d’observation en retard")} detail={state?.reviewDueAt?tr("Due ","Prévue ")+showTime(state.reviewDueAt):undefined}/></Alerts>}

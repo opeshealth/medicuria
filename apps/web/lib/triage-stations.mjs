@@ -5,6 +5,8 @@ import {admission,ok,reject} from "./clinical-cell.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const NAME=/^[^\u0000-\u001f\u007f|;<>]{1,80}$/u;
 export const MAX_STATIONS=64;
+/** The station of a hospital that has named none: every hospital triages somewhere, and the queue step needs a station. `configured` still says none was set. */
+export const DEFAULT_STATION=Object.freeze({id:"7a3e0c10-0000-4e00-8a00-000000000000",nameEn:"Triage",nameFr:"Triage",active:true});
 
 export function parseTriageStations(raw){
  if(typeof raw!=="string"||raw.trim()==="")return {configured:false,stations:[]};
@@ -27,5 +29,5 @@ export async function readTriageStations(request,options={}){
  const env=options.env??process.env;
  const parsed=parseTriageStations(env.MEDICURIA_M03_TRIAGE_STATIONS);
  if(parsed.invalid)return reject(503,"stations_misconfigured");
- return ok({configured:parsed.configured,stations:parsed.stations});
+ return ok({configured:parsed.configured,stations:parsed.stations.length?parsed.stations:[DEFAULT_STATION]});
 }

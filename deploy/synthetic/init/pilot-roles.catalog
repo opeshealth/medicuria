@@ -125,7 +125,9 @@ imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach,m22:r
 imagingreporter|operations||m37:inbox,documents:read,documents:attach
 registrar|operations||m37:inbox,m37:create,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
-pharmacist|pharmacy||pharmacy.reserve
+# Pharmacist: registers a batch and records a delivery or an adjustment (drawing 5, Inventory). secrets.sh gives it to a new stack since 11 December
+# 2026; only this file reaches a stack built before that. A different person still approves every movement before the stock changes.
+pharmacist|pharmacy||pharmacy.reserve,pharmacy.stock.propose
 # Doctor: answers the pharmacist's question and reads the pharmacy's hold, substitution and stop on a prescription this doctor may open (checked by the medication service). Never the queue, stock or dispensing.
 # Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
 pharmacychecker|pharmacy||pharmacy.exception.resolve
@@ -172,7 +174,7 @@ analyticschecker|specialty||m17:statistics_read
 # statistician), never an approval, export or settings grant.
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
 # Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
-hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read,authority:work_by_job
 hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,m37:inbox
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
@@ -265,8 +267,8 @@ clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,
 clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:sign,m31:print,m37:inbox
-# Triage nurse: records vital signs at triage; verification stays with another person.
-triagenurse|clinical||observation.read,observation.write
+# Triage nurse: records vital signs at triage; verification stays with another person. Reads allergies (drawing 3: check the name and allergies first).
+triagenurse|clinical||observation.read,observation.write,allergy:read
 # Nursing supervisor: reads the ward roster and leave, reviews attendance (capture stays with the gate and roster staff).
 # Nurse, Team & roster (drawing 3): who is on duty now, the week roster and cover. Reading only; the ward manager keeps attendance and leave.
 wardnurse|hr||m24:roster_read
@@ -338,6 +340,12 @@ itadmin|content||m30:governance_read
 registrar|privacy||m32:directive_create,m32:read
 # Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
 cashier|operations||m22:request,m37:inbox
+# Cashier, billing officer and insurance clerk find the patient who stands in front of them (Direct payment, Open account, Cover and permission;
+# 22 December 2026): identity only (name, birth date, sex, record number) over the facility care list, like the scheduling and referral desks.
+# No encounter, note, order or result; every search is recorded in patient_search_audit.
+cashier|clinical|care|patient:read,patient:search
+billing|clinical|care|patient:read,patient:search
+insuranceclerk|clinical|care|patient:read,patient:search
 gateattendant|operations||m37:inbox
 # Laboratory staff ask the stores for reagents (drawn Stock requests, owner decision 2026-12-21); approving and issuing stay with the stores.
 labtech|operations||m37:inbox,m22:read,m22:request,m19:lab_price_read
@@ -402,4 +410,7 @@ anaesthetist|operations||m37:inbox
 auditor|operations||m33:read,m37:inbox
 auditor|analytics||m28:report_read
 programmesowner|programmes||programmes:coverage:read,programmes:finance:read
+# The programme lead's five coverage and finance pages (drawing 19, 22 December 2026): reading only, never a command or an approval. Here and not in
+# personas.catalog, because only this file reaches a stack that already has the account. The Statistician job, which has this member, reads them too.
+programmelead|programmes||programmes:coverage:read,programmes:finance:read
 theatrenurse|operations||m22:request

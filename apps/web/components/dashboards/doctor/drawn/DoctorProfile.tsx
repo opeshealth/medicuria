@@ -33,6 +33,7 @@ import {showTime} from "../../../../lib/facility-profile";
 import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
 import p from "./profile.module.css";
 import {parseSignIns} from "../../../../lib/identity-and-access/sign-ins.mjs";
+import {OwnStaffId} from "../../../profile/OwnStaffId";
 
 type Mine={linked:boolean;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
 type Tab="overview"|"job"|"qualifications"|"employment"|"timetable"|"attendance"|"leave"|"pay"|"training"|"documents"|"contact"|"security"|"preferences";
@@ -178,7 +179,7 @@ export function DoctorProfile(){
  </>;
  if(!state)return <Page data-drawn-doctor="profile">{head}<p role="status">{t.reading}</p></Page>;
  if(!state.ok)return <Page data-drawn-doctor="profile">{head}<LoadFailure failure={state} lang={L} onRetry={()=>{setState(null);reload();}}/></Page>;
- if(!emp)return <Page data-drawn-doctor="profile">{head}<p role="status">{t.notLinked}</p></Page>;
+ if(!emp)return <Page data-drawn-doctor="profile">{head}<OwnStaffId lang={L}/><p role="status">{t.notLinked}</p></Page>;
  /** Shown in Overview and in Job & permissions; one tab is drawn at a time, so its id stays single. */
  const appointment=<Sheet icon={CalendarDays} title={t.appointment} id="dp-appointment">
     <Facts t={t} rows={[[t.position,emp.positionTitle],[t.department,emp.departmentName],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,day(emp.hireDate)],

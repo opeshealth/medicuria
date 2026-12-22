@@ -451,6 +451,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    String trace=UUID.randomUUID().toString();
    try{
     Prepared p=store.scoped(a,()->prepare(a,l));
+    // Hospital management gets its own copy first, in its own transaction, so that nothing about it can delay or stop the message itself.
+    if("internal".equals(l.channel()))copyToManagement(a,l);
     if(p.refusal()!=null){refuse(a,l.itemId(),l.leaseId(),p.refusal(),trace);refused++;continue;}
     String role=roleKey(l.recipientRef());
     if("internal".equals(l.channel())&&role!=null){if(deliverToRole(a,l,resolveRole(a,role),trace))sent++;else deferred++;continue;}
@@ -471,6 +473,88 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    }catch(WorkflowViolation e){LOG.warn("m37.batch trace={} item={} code={}",trace,l.itemId(),e.getMessage());}
   }
   return new BatchResult(leases.size(),sent,retried,refused,deferred);
+ }
+ // ---------------------------------------------------------------- urgent alerts to hospital management (V1323, owner decision 22 December 2026)
+ /** The built-in role of the people who hold the jobs of m37.urgentAlertJobs. It has no route and never reads the duty roster. */
+ static final String MANAGEMENT="HOSPITAL_MANAGEMENT";
+ private static final List<String> DEFAULT_ALERT_JOBS=List.of("JOB_HOSPITAL_DIRECTOR","JOB_IT_ADMINISTRATOR");
+ /** French words for the relays whose title is English only; a title that already has both languages is kept. */
+ private static final Map<String,String> TITLE_FR=Map.of("M06_CRITICAL_OBSERVATION","Constantes vitales critiques en attente d’accusé de réception",
+  "M11_CRITICAL_RESULT","Résultat de laboratoire critique en attente d’accusé de réception","M11_CRITICAL_ESCALATED","Résultat de laboratoire critique sans accusé de réception à temps");
+ private static final String MANAGEMENT_BODY="Hospital management is told of every urgent clinical alert. The care team has its own alert: acknowledging this message only says that you have read it, "+
+  "and the clinical follow-up stays open until a clinician answers. / La direction est informée de chaque alerte clinique urgente. L’équipe soignante a sa propre alerte : accuser réception de ce message "+
+  "indique seulement que vous l’avez lu, et le suivi clinique reste ouvert jusqu’à la réponse d’un soignant.";
+ private List<String> urgentAlertJobs(OperationWorkflow.Actor a){
+  var r=jdbc.queryForList("SELECT array_to_string(urgent_alert_jobs,',') FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  return r.isEmpty()?DEFAULT_ALERT_JOBS:List.of(r.getFirst().split(","));
+ }
+ /** Everybody who holds the job now and can open the inbox, on duty or not. */
+ private List<UUID> holders(OperationWorkflow.Actor a,String job){
+  return jdbc.queryForList("SELECT DISTINCT h.actor_id FROM medicuria_operations.staff_job_holders h JOIN medicuria_operations.workforce_grants g ON g.cell_id=h.cell_id "+
+   "AND g.facility_id=h.facility_id AND g.actor_id=h.actor_id WHERE h.cell_id=? AND h.facility_id=? AND h.profile_code=? AND h.active AND h.ends_at>clock_timestamp() "+
+   "AND g.active AND g.valid_until>clock_timestamp() AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[] ORDER BY h.actor_id LIMIT 200",UUID.class,a.cell(),a.facility(),job);
+ }
+ /** The holders of every configured job, in the order of the setting (director first), each person once. */
+ private List<UUID> management(OperationWorkflow.Actor a){
+  var out=new LinkedHashSet<UUID>();
+  for(String job:urgentAlertJobs(a))out.addAll(holders(a,job));
+  return List.copyOf(out);
+ }
+ /**
+  * A separate message for hospital management about a CRITICAL alert a service raised, whatever becomes of the alert itself (delivered, held or
+  * refused). It is separate because one acknowledgement closes a message for all its readers: management must never close the care team's.
+  * It names no patient and no value. A message a person wrote is theirs and is not copied. One copy per alert: the command id is the alert's.
+  * With no holder at all the copy is held, tried again and shown to m37:acknowledge holders, like any message to a role without people.
+  */
+ private void copyToManagement(OperationWorkflow.Actor a,NotificationLease l){
+  if(("role:"+MANAGEMENT).equals(l.recipientRef()))return;
+  try{
+   store.scoped(a,()->{
+    var rows=jdbc.queryForList("SELECT i.fields->>'title' AS title,n.template_ref FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id "+
+     "AND i.facility_id=n.facility_id AND i.id=n.item_id WHERE n.cell_id=? AND n.facility_id=? AND n.item_id=? AND upper(btrim(COALESCE(i.fields->>'severity','')))='CRITICAL' "+
+     "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.workforce_grants g WHERE g.cell_id=i.cell_id AND g.facility_id=i.facility_id AND g.actor_id=i.created_by AND g.active "+
+     "AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[])",a.cell(),a.facility(),l.itemId());
+    if(rows.isEmpty())return Boolean.FALSE;
+    UUID command=UUID.nameUUIDFromBytes(("m37-management-copy|"+l.itemId()).getBytes(StandardCharsets.UTF_8));
+    Integer seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.command_idempotency WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+     Integer.class,a.cell(),a.facility(),a.actor(),command);
+    if(seen!=null&&seen>0)return Boolean.FALSE;
+    String title=(String)rows.getFirst().get("title"),fr=TITLE_FR.get((String)rows.getFirst().get("template_ref"));
+    if(title==null||title.isBlank())title="Urgent clinical alert / Alerte clinique urgente";
+    else if(fr!=null&&!title.contains(" / "))title=title+" / "+fr;
+    if(title.length()>200)title=title.substring(0,200);
+    message(a,"module:M37",command,"role:"+MANAGEMENT,title,MANAGEMENT_BODY,"CRITICAL","en",true);
+    return Boolean.TRUE;
+   });
+  }catch(RuntimeException e){LOG.error("m37.management_copy_failed item={} error={}",l.itemId(),e.getClass().getSimpleName());}
+ }
+ public record JobHolders(String job,int count){}
+ public record UrgentAlertReceivers(List<String> jobs,List<JobHolders> holders,long revision){}
+ /** The jobs that receive every urgent alert and how many people hold each now: 0 everywhere means nobody in management is told. */
+ public UrgentAlertReceivers getUrgentAlertReceivers(OperationWorkflow.Actor a){
+  a.require("m37:deliver");
+  return store.scoped(a,()->{
+   var jobs=urgentAlertJobs(a);
+   return new UrgentAlertReceivers(jobs,jobs.stream().map(j->new JobHolders(j,holders(a,j).size())).toList(),settings(a).revision());
+  });
+ }
+ /** Changes the jobs (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
+ public long putUrgentAlertReceivers(OperationWorkflow.Actor a,List<String> jobs,long expectedRevision){
+  a.require("m37:approve");
+  if(jobs==null||jobs.isEmpty()||jobs.size()>10||jobs.stream().anyMatch(j->j==null||!j.matches("[A-Z][A-Z0-9_]{2,47}"))||new HashSet<>(jobs).size()!=jobs.size())
+   throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
+   Settings cur=settings(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   String list=String.join(",",jobs);
+   if(cur.revision()==0)jdbc.update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,"+
+    "sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,urgent_alert_jobs,updated_by) VALUES(?,?,?,?,?,?,?,?,?,string_to_array(?,','),?)",
+    a.cell(),a.facility(),cur.internal(),cur.email(),cur.sms(),cur.push(),cur.locale(),cur.ack(),cur.receipt(),list,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.notification_settings SET urgent_alert_jobs=string_to_array(?,','),revision=revision+1,updated_by=?,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=?",list,a.actor(),a.cell(),a.facility());
+   return cur.revision()+1;
+  });
  }
  private static boolean person(String recipient){
   try{return UUID.fromString(recipient.startsWith("staff:")?recipient.substring(6):recipient)!=null;}catch(IllegalArgumentException e){return false;}
@@ -550,7 +634,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  /** First person of the two-person rule: proposes which M02 resources form the role and who is asked when nobody is on duty. */
  public int proposeRoleRoute(OperationWorkflow.Actor a,String role,List<UUID> resourceIds,String escalationRef,String reason){
   a.require("m37:approve");
-  if(role==null||!ROLE.matcher("role:"+role).matches()||resourceIds==null||resourceIds.isEmpty()||resourceIds.size()>32||resourceIds.stream().anyMatch(Objects::isNull)
+  // The management role is built in (m37.urgentAlertJobs): a route of that name would never be read.
+  if(role==null||MANAGEMENT.equals(role)||!ROLE.matcher("role:"+role).matches()||resourceIds==null||resourceIds.isEmpty()||resourceIds.size()>32||resourceIds.stream().anyMatch(Objects::isNull)
      ||new HashSet<>(resourceIds).size()!=resourceIds.size()||escalationRef==null||!(STAFF.matcher(escalationRef).matches()||ROLE.matcher(escalationRef).matches())
      ||escalationRef.equals("role:"+role)||reason==null||reason.strip().length()<5||reason.length()>300)throw new WorkflowViolation("invalid_role_route");
   return store.scoped(a,()->{
@@ -644,13 +729,18 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  record Resolution(String role,Integer routeVersion,List<UUID> people,String via,String reason,String escalationRef){}
  /** Network calls happen here, outside every database transaction. Only people with a current workforce grant in this facility count. */
  Resolution resolveRole(OperationWorkflow.Actor a,String role){
+  if(MANAGEMENT.equals(role)){
+   var people=store.scoped(a,()->management(a));
+   return new Resolution(role,0,people,people.isEmpty()?null:"ROLE",people.isEmpty()?"role_not_addressable":null,null);
+  }
   RoleRoute r=store.scoped(a,()->Optional.ofNullable(activeRoute(a,role))).orElse(null);
   if(r==null)return new Resolution(role,null,List.of(),null,"role_not_addressable",null);
   var onDuty=granted(a,roster.onDuty(a.cell(),a.facility(),r.resourceIds(),clock.instant()));
   if(onDuty.isPresent()&&!onDuty.get().isEmpty())return new Resolution(role,r.version(),onDuty.get(),"ROLE",null,r.escalationRef());
   String reason=onDuty.isEmpty()?"roster_unavailable":"nobody_on_duty";
   List<UUID> target=List.of();
-  if(r.escalationRef().startsWith("staff:"))target=granted(a,Optional.of(Set.of(UUID.fromString(r.escalationRef().substring(6))))).orElse(List.of());
+  if(("role:"+MANAGEMENT).equals(r.escalationRef()))target=store.scoped(a,()->management(a));
+  else if(r.escalationRef().startsWith("staff:"))target=granted(a,Optional.of(Set.of(UUID.fromString(r.escalationRef().substring(6))))).orElse(List.of());
   else{
    RoleRoute e=store.scoped(a,()->Optional.ofNullable(activeRoute(a,r.escalationRef().substring(5)))).orElse(null);
    if(e!=null)target=granted(a,roster.onDuty(a.cell(),a.facility(),e.resourceIds(),clock.instant())).orElse(List.of());
@@ -877,7 +967,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    // A routine message its recipient has read needs no acknowledgement (V1278, "Mark all read"), so it is not raised to others. An urgent or
    // critical one is raised until somebody acknowledges it, read or not. A read mark older than the latest forward is the previous recipient's.
    List<UUID> due=jdbc.queryForList("SELECT n.item_id FROM medicuria_operations.notification_jobs n WHERE n.cell_id=? AND n.facility_id=? "+
-    "AND ((n.state='DELIVERED' AND n.ack_deadline_at<clock_timestamp() AND NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_reads r "+
+    // Management's copy is for information: unread, it stays in their inbox and is not raised to the care team, who have the alert itself.
+    "AND ((n.state='DELIVERED' AND n.recipient_ref<>'role:"+MANAGEMENT+"' AND n.ack_deadline_at<clock_timestamp() AND NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_reads r "+
     "JOIN medicuria_operations.items i ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id "+
     "WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.item_id=n.item_id AND NOT "+OperationsConnectorService.ESCALATION+
     " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_forwards f WHERE f.cell_id=n.cell_id AND f.facility_id=n.facility_id "+

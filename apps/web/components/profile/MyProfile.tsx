@@ -17,6 +17,7 @@ import {MyLeaveRecord} from "./MyLeaveRecord";
 import {MyPay} from "./MyPay";
 import type {Pay} from "./MyPay";
 import {MySchedule} from "./MySchedule";
+import {OwnStaffId} from "./OwnStaffId";
 import {ProfileReviews} from "./ProfileReviews";
 import {StaffIdCard} from "./StaffIdCard";
 import {useSubmit} from "./use-submit";
@@ -85,7 +86,7 @@ export function MyProfile(){
   {notice&&<p role="status">{notice}</p>}
   {!state&&<StateMessage kind="loading" message={t.loading}/>}
   {state&&!state.ok&&<LoadFailure failure={state} lang={lang} onRetry={()=>{setState(null);reload();}}/>}
-  {data&&!data.linked&&<LinkRequest lang={lang} request={data.linkRequest??null} onDone={reload}/>}
+  {data&&!data.linked&&<><OwnStaffId lang={lang}/><LinkRequest lang={lang} request={data.linkRequest??null} onDone={reload}/></>}
   {data?.linked&&data.employment&&<>
    <Identity lang={lang} employment={data.employment} credentials={data.credentials??[]}/>
    <div className={styles.noPrint}><TabList tabs={tabs} active={tab} onChange={setTab} label={more[lang].tabs} idPrefix="my-profile"/></div>

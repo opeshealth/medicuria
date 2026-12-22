@@ -26,6 +26,7 @@ import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalE
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {waitText} from "../../../lib/wait-text";
+import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  MAX_ALLERGY_READS,NEEDS,durationText,minutesFrom,NEED_TEXT,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,attentionPatients,myPatients,needCounts,boardUrl,buildBoard,criticalPatients,dueText,hasRows,isChargeView,isToday,pickMostUrgent,
@@ -559,6 +560,11 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  [home.board,loaded,home.allergies]);
 
  // Single batched patient-name resolver across every visible nursing worklist (bed board, MAR, observations, tasks, handovers, ADT).
+ // Registered at reception with no triage case yet: they wait too, and the triage queue read does not list them.
+ const queuedForTriage=useMemo(()=>rows<TriageWaiting>("triageQueue"),
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ [loaded.triageQueue]);
+ const {waiting:fromReception}=useWaitingArrivals(queuedForTriage,hasRows(loaded.triageQueue));
  const allVisiblePatientIds=useMemo(()=>{
   const set=new Set<string>();
   for(const r of boardRows)if(r.patientId&&(page!=="home"||typeof r.lastNews2==="number"))set.add(r.patientId); // the home names only the patients of its score chart
@@ -570,11 +576,12 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   for(const e of encounters)if(e.patientId)set.add(e.patientId);
   for(const q of rows<ConsultEntry>("consultQueue"))set.add(q.patientId);
   for(const q of rows<TriageWaiting>("triageQueue"))set.add(q.patientId);
+  for(const q of fromReception)set.add(q.patientId);
   for(const q of rows<AssignedPatient>("myAssignments"))set.add(q.patientId);
   for(const q of dueCounts.sampleRows)set.add(q.patientId);
   return [...set];
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[page,boardRows,doses,obs,tasks,verifyRows,handovers,encounters,loaded.consultQueue,loaded.triageQueue,loaded.myAssignments,dueCounts.sampleRows]);
+ },[page,boardRows,doses,obs,tasks,verifyRows,handovers,encounters,loaded.consultQueue,loaded.triageQueue,fromReception,loaded.myAssignments,dueCounts.sampleRows]);
  const nameOf=usePatientNames(allVisiblePatientIds);
 
  const encounterByPatient=useMemo(()=>{
@@ -764,10 +771,11 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const worst=worseAlerts[0]??null;
  // Drawn "My work": arrivals waiting for triage, emergencies first, then the longest wait.
  const triageRead=loaded.triageQueue;
- const waitingTriage=useMemo(()=>rows<TriageWaiting>("triageQueue").filter(q=>["ARRIVED","WAITING"].includes(q.stage))
+ const waitingTriage=useMemo(()=>[...rows<TriageWaiting>("triageQueue").filter(q=>["ARRIVED","WAITING"].includes(q.stage)),
+   ...fromReception.map((a):TriageWaiting=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,visitReason:a.said[lang]}))]
   .sort((a,b)=>Number(b.emergency)-Number(a.emergency)||(Date.parse(a.arrivedAt??"")||Infinity)-(Date.parse(b.arrivedAt??"")||Infinity)),
  // eslint-disable-next-line react-hooks/exhaustive-deps
- [loaded.triageQueue]);
+ [loaded.triageQueue,fromReception,lang]);
  const retry=<HomeRetry lang={lang} onRetry={home.refresh}/>;
  // The large actions open a screen only when the server says its module is available for this session (the gate the page actions used before).
  const on=(m:string)=>state.statuses[m]==="available";

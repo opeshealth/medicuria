@@ -143,7 +143,7 @@ function report() {
   for (const r of results) { (byModule[r.module] ||= { "pass-workflow": 0, "pass-loaded": 0, off: 0, fail: 0 })[r.status] += 1; }
   fs.writeFileSync(path.join(OUT, "every-screen.json"), JSON.stringify({ generatedAt: new Date().toISOString(), synthetic: true, totals, byModule, results }, null, 2));
   let md = `# Every screen status (SYNTHETIC stack)\n\npass-workflow ${totals["pass-workflow"]} | pass-loaded ${totals["pass-loaded"]} | off ${totals.off} | fail ${totals.fail} | screens ${totals.screens}\n\nOnly "pass-workflow" means a browser workflow test drove the screen. "pass-loaded" means it rendered and nothing more: it is not evidence the screen is wired. "off" means a gated or unconfigured module refused, as designed. None of these is acceptance.\n\n| Screen | Module | Persona | Status | Detail |\n|---|---|---|---|---|\n`;
-  for (const r of results) md += `| ${r.id} | ${r.module} | ${r.persona} | ${r.status} | ${r.detail.replace(/\|/g, "\\|")} |\n`;
+  for (const r of results) md += `| ${r.id} | ${r.module} | ${r.persona} | ${r.status} | ${r.detail.replace(/[\\|]/g, "\\$&")} |\n`;
   fs.writeFileSync(path.join(OUT, "every-screen.md"), md);
   console.log(`SUMMARY pass-workflow=${totals["pass-workflow"]} pass-loaded=${totals["pass-loaded"]} off=${totals.off} fail=${totals.fail} screens=${totals.screens}`);
   return totals;

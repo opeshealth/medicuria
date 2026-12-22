@@ -49,7 +49,7 @@ class ManifestMatchesTheRepository(unittest.TestCase):
             self.assertIn(session, ("dba", "owner"))
 
     def test_only_the_operations_side_script_is_kept_out_of_the_identity_database(self):
-        self.assertEqual([row[3] for row in entries() if row[1] == "operations"], ["operations_workforce_grants_sync_authority_v1.sql"])
+        self.assertEqual([row[3] for row in entries() if row[1] == "operations"], ["operations_workforce_grants_sync_authority_v1.sql", "operations_staff_job_holders_sync_v1.sql"])
 
     def assert_in_order(self, sequence, source):
         names = [row[3] for row in entries()]

@@ -461,7 +461,14 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
 
  // "My work": the person's own home, the same from every page. A drawn menu may name its own address (drawings 18 and 21 carry ?role= to the drawn home).
  const home=drawn?.home.href??(state.identityReady&&roleArea&&Object.hasOwn(roleHomes,roleArea)?roleHomePath(roleArea)+"#app-content":"/workforce");
+ // The home of some jobs is a page of its own (HR, emergency, payroll, programmes, the gate, administration): it is home too, but not its other views (?view=).
+ const ownHome=state.homePage?new URL(state.homePage,"https://medicuria.invalid"):null;
+ const onOwnHome=!!ownHome&&ownHome.pathname===here.pathname&&(sameView(ownHome.search,here.search)||!ownHome.search&&[...here.searchParams.keys()].every(key=>key==="lang"||key==="role"));
  const onHome=currentPath==="/workforce"||!!selectedHome;
+ // Exactly one line of the menu is the current one: the open page's own line, else "My work" when the home is open. aria-current is set in the sidebar only;
+ // the phone bar repeats two of its lines, so it shows the state (data-current) and says it in a description, never as a second current line.
+ const homeCurrent=(onHome||onOwnHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnActiveLabel&&activeScreenId!=="G-S11";
+ const barCurrent=(current:boolean)=>current?{"data-current":"","aria-description":lang==="fr"?"Page actuelle":"Current page"}:{};
  const homeLabel=drawn?drawn.home[lang]:t.myWork;
  const HomeIcon=drawn?DRAWN_ICONS[drawn.home.icon]??House:House;
  // Top bar: the hospital and the role's own work area, the same on every page (UI rules 1.3).
@@ -721,7 +728,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
        the pointer or the keyboard reaches its line. */}
     {state.signedIn&&<nav aria-label={t.nav} onPointerOver={fetchAhead} onFocus={fetchAhead}>
      {drawn?.role==="laboratory"&&<button type="button" className={styles.miniToggle} aria-expanded={!iconsOnly} aria-label={iconsOnly?t.showWords:t.iconsOnly} title={iconsOnly?t.showWords:t.iconsOnly} data-shell-mini onClick={()=>setIconsOnly(v=>!v)}><Menu size={25} aria-hidden="true"/></button>}
-     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={(onHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnActiveLabel?"page":undefined}><HomeIcon size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
+     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={homeCurrent?"page":undefined}><HomeIcon size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
      {/* The menu of this person: the drawn sections, items and order of their job, or the areas their permissions open. */}
      {drawnSections.length>0&&<div data-role-menu={effectiveRoleKey??"own"} data-drawn-menu>{drawnSections.map(section=><div key={section.key} data-menu-section={section.key} style={gapStyle("--section-gap",section.gap)}>{section.label&&<p className={styles.sideLabel}>{section.label}</p>}
       <ul>{section.items.map(item=>{const count=item.count&&criticalCount?criticalCount:item.queue&&queueCount?queueCount:0;const shown=item.queue&&count>=PHARMACY_QUEUE_CAP?PHARMACY_QUEUE_CAP+"+":String(count);return <li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link prefetch={false} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span data-text={item.label}>{item.label}{count>0&&<span className="visually-hidden">, {shown} {item.queue?t.queueWaiting:t.criticalWaiting}</span>}</span>{count>0&&<b className={item.queue?styles.navBadge+" "+styles.navBadgePill:styles.navBadge} aria-hidden="true" data-nav-count>{shown}</b>}</Link></li>;})}</ul></div>)}</div>}
@@ -748,8 +755,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    {/* The drawings' phone menu bar (#mbar, 900px and under): My work, the menu's first page, and Menu, which opens the sidebar.
        Drawings 1 to 4 have their phone bar at the top instead (app-shell.module.css, data-phone-bar). */}
    {state.signedIn&&!phoneTop&&<nav className={styles.mbar} aria-label={lang==="fr"?"Menu du téléphone":"Phone menu"} data-shell-mbar>
-    <Link href={home} onClick={event=>navigateIntent(event,home)} aria-current={(onHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnActiveLabel?"page":undefined}><HomeIcon size={21} aria-hidden="true"/><span>{homeLabel}</span></Link>
-    {(()=>{const second=drawnSections.flatMap(section=>section.items)[0];return second?<Link href={second.href} onClick={event=>navigateIntent(event,second.href)} aria-current={second.active?"page":undefined}><second.icon size={21} aria-hidden="true"/><span>{second.label}</span></Link>:null;})()}
+    <Link href={home} onClick={event=>navigateIntent(event,home)} {...barCurrent(homeCurrent)}><HomeIcon size={21} aria-hidden="true"/><span>{homeLabel}</span></Link>
+    {(()=>{const second=drawnSections.flatMap(section=>section.items)[0];return second?<Link href={second.href} onClick={event=>navigateIntent(event,second.href)} {...barCurrent(second.active)}><second.icon size={21} aria-hidden="true"/><span>{second.label}</span></Link>:null;})()}
     <button ref={barMenuButton} type="button" aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={21} aria-hidden="true"/>:<Menu size={21} aria-hidden="true"/>}<span>{open?t.closeMenu:t.menu}</span></button>
    </nav>}
    {/* One page frame for every page: nothing of the shell stands between the bar and the page. */}

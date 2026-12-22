@@ -138,7 +138,8 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const freeBeds=wards.reduce((n,x)=>n+x.free,0);
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=facilityDay(Date.now(),profile.timeZone).split("-").reverse().join("/");
- const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><WardShell glass={glassClass}>{c}</WardShell></div>;
+ // The drawing has no visible page title: the one h1 names the page "My work" in every state, as on the other drawn homes.
+ const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><h1 id="my-work" className="visually-hidden">{pick(l,"My work","Mon travail")}</h1><WardShell glass={glassClass}>{c}</WardShell></div>;
  if(phase==="loading")return frame(<StateMessage kind="loading" message={pick(l,"Loading the wards…","Chargement des services…")} lang={l}/>);
  if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"Your role cannot view the wards.","Votre rôle ne permet pas de consulter les services.")} lang={l}/>);
  if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={pick(l,"The wards could not be loaded. Nothing was changed.","Les services n'ont pas pu être chargés. Rien n'a été modifié.")} lang={l} onRetry={()=>{setPhase("loading");void load();}} retryLabel={pick(l,"Try again","Réessayer")}/>);

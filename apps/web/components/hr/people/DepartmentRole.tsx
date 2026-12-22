@@ -22,7 +22,7 @@ type Saved={id:string;version:number;name:string;number:string};
 type Existing={id:string;version:number;name:string;number:string;status:string;departmentId:string};
 /** "Add staff member" (no `person`), or "Department and role" of somebody already on file. */
 export function DepartmentRoleDialog({person,onClose,onSaved}:{person?:Existing;onClose:()=>void;onSaved:()=>void}){
- const {lang,t}=usePeople();
+ const {lang,t,say}=usePeople();
  const ref=useRef<HTMLDialogElement>(null);
  const lists=useDepartmentLists();
  const [who,setWho]=useState({given:"",family:"",hire:new Date().toISOString().slice(0,10),cls:"STANDARD",number:""});
@@ -38,6 +38,11 @@ export function DepartmentRoleDialog({person,onClose,onSaved}:{person?:Existing;
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select")?.focus();},[]);
  const missing=person||saved?null:!who.given.trim()?t("Fill in: Given name","À remplir : Prénom"):!who.family.trim()?t("Fill in: Family name","À remplir : Nom"):!who.hire?t("Fill in: Hired on","À remplir : Embauché le"):null;
  const problem=lists.phase==="failed"?t("The list of departments could not be read, so nothing can be saved.","La liste des services n’a pas pu être lue ; rien ne peut être enregistré."):missing??choiceProblem(choice,{holder,positionNeeded,starting},t);
+ /** A new person with every part saved: the form closes and the page says so, like every other form. A part that waits for somebody stays on screen. */
+ const finish=(file:Saved|Existing,lines:OutcomeLine[])=>{
+  if(!person&&lines.every(l=>l.tone==="ok")){say(t("Staff record saved: ","Fiche enregistrée : ")+file.name+" · "+file.number+". "+t("The person starts as Onboarding; a second person activates the record.","La personne commence en intégration ; une seconde personne active la fiche."));onClose();return;}
+  setDone(lines);
+ };
  async function submit(e:React.FormEvent){
   e.preventDefault();if(problem||busy)return;
   setBusy(true);setFailure(null);
@@ -48,14 +53,14 @@ export function DepartmentRoleDialog({person,onClose,onSaved}:{person?:Existing;
    if(!r.ok){setBusy(false);setFailure(r);return;}
    target={id:r.data.id,version:r.data.version,number:r.data.staffNumber,name:`${who.given.trim()} ${who.family.trim()}`};
    setSaved(target);onSaved();
-   if(choice.role==="MEMBER"){setBusy(false);setDone([{tone:"ok",text:t("The department is saved.","Le service est enregistré.")}]);return;}
+   if(choice.role==="MEMBER"){setBusy(false);finish(target,[{tone:"ok",text:t("The department is saved.","Le service est enregistré.")}]);return;}
   }
   // The version guards a record somebody has open; after this dialog has just made the record there is nobody else to guard against.
   const version=person?.version??null;
   const r=await sendDepartmentRole(target.id,choice,roleKey(departmentRoleBody(choice,version)),version);
   setBusy(false);
   if(!r.ok){setFailure(r);if(r.kind==="conflict")lists.reload();return;}
-  setDone(outcomeLines(r.data,t));onSaved();
+  onSaved();finish(target,outcomeLines(r.data,t));
  }
  const title=person?t("Department and role","Service et rôle"):t("Add staff member","Ajouter un employé");
  const known=person??saved;

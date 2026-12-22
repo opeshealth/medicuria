@@ -22,7 +22,7 @@ import {TheatreShell} from "./TheatreShell";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {uuid} from "../../lib/clinical-bff";
-import {mayRead} from "../../lib/app-shell/viewer-access";
+import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import {Card,Chips,Empty,Head,Line,Pill,Table as DTable,type PillTone} from "../drawn-work/DrawnWork";
 import {DrawnDialog,FormDialog,Kv,PTabs,Profile,Stack,Timeline,type FieldSpec,type L} from "../drawn-work/DrawnKit";
@@ -116,6 +116,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [phase,setPhase]=useState<Phase>("loading");
  // Questions asked while a case is open use the case page's own bar (no stacked modal).
  const {ask:askConfirm,dialog,bridge}=useInFrontAwareConfirm(locale);
+ // The surgeon and the theatre nurse read the anaesthesia chart (drawing 13); only the anaesthetist records in it.
+ const mayChart=useMayRead("theatreAnaesthesiaEntry"),mayGive=useMayRead("theatreMedicineEntry");
  const staffList=useStaffNames();
  const sheetHook=useNurseSheet(locale);
  const [config,setConfig]=useState<ConfigRow[]>([]);
@@ -432,7 +434,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    </>;
    case "who":return <>{ownerLink("who")}{(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>checklist(ph))}</>;
    case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line><div className="cx-row">{drawnGo("anaes","Reading",<Activity aria-hidden="true"/>)}{drawnGo("anaes","Medicine or fluid",<Syringe aria-hidden="true"/>)}</div>{ncButtons("chart",w("New chart"),<Plus aria-hidden="true"/>)}{section(w("Times"),<CaseTimesCard caseId={selected} lang={l} canRecord/>)}
-    {section(w("Medicine or fluid given"),<MedicationCard caseId={selected} lang={l} canRecord/>)}
+    {section(w("Medicine or fluid given"),<MedicationCard caseId={selected} lang={l} canRecord={mayGive}/>)}
     {section(w("Chart over time"),<VitalsChart lang={l} readings={d.anaesthesia.filter(a=>a.entryKind==="RECORD").map(a=>({label:label("MONITORING_FIELD",a.fieldCode),value:String(a.value??""),observedAt:String(a.observedAt??"")}))}/>)}</>;
    case "op":return <>{ownerLink("op")}
     {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
@@ -662,7 +664,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
 
    {screen==="M14-S04"&&<>
     {worklist(["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
-    {caseDialog(caseRow&&details&&{anaes:<>
+    {caseDialog(caseRow&&details&&(mayChart?{anaes:<>
      {section(w("Anaesthesia record"),tbl(t.anaesthesia,[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf],details.anaesthesia.map(a=>[a.entryKind==="NOTE"?(locale==="fr"?"Note":"Note"):a.entryKind==="SIGNATURE"?(locale==="fr"?"Signature":"Signature"):state(a.entryKind),a.entryKind==="NOTE"||a.entryKind==="SIGNATURE"?"—":label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x2=>x2.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"]),w("No entry yet.")))}
      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const at=toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
@@ -696,7 +698,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
          onClick={()=>ask(locale==="fr"?"Signer la feuille d’anesthésie":"Sign the anaesthesia chart",locale==="fr"?"Une fois signée, la feuille ne se modifie plus ; une correction reste une nouvelle entrée.":"Once signed the chart is closed for edits; a correction is still a new entry.",
           ()=>act("cases/"+selected+"/anaesthesia",{entryKind:"SIGNATURE",value:"SIGNED",observedAt:new Date().toISOString()}))}>
          <CheckCheck aria-hidden="true"/><span>{locale==="fr"?"Signer la feuille":"Sign the chart"}</span></button></div>}
-     </>;})()}</>})}</>}
+     </>;})()}</>}:{}))}</>}
 
    {screen==="M14-S05"&&<>
     {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}

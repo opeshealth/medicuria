@@ -8,7 +8,7 @@ final class Text {
 
   private static final Map<String, String> EN = Map.ofEntries(
       Map.entry("title", "Sign in"),
-      Map.entry("intro", "Sign in with your staff ID or email and your password or PIN. First time here: choose Password and type the one-time password you were given; you then choose your own."),
+      Map.entry("intro", "Sign in with your staff ID and your PIN. First time here, or no PIN yet: choose Password and type the one-time password you were given; you then choose your own password and PIN."),
       Map.entry("staff_id", "Staff ID or email"),
       Map.entry("staff_id.hint", "As on your badge, for example PPH-000127-5. Capitals and dashes are optional."),
       Map.entry("method", "Sign in with"),
@@ -84,7 +84,7 @@ final class Text {
 
   private static final Map<String, String> FR = Map.ofEntries(
       Map.entry("title", "Connexion"),
-      Map.entry("intro", "Connectez-vous avec votre identifiant d’agent ou votre e-mail et votre mot de passe ou votre PIN. Première connexion : choisissez Mot de passe et saisissez le mot de passe provisoire reçu ; vous choisirez ensuite le vôtre."),
+      Map.entry("intro", "Connectez-vous avec votre identifiant d’agent et votre PIN. Première connexion, ou pas encore de PIN : choisissez Mot de passe et saisissez le mot de passe provisoire reçu ; vous choisirez ensuite votre mot de passe et votre PIN."),
       Map.entry("staff_id", "Identifiant d’agent ou e-mail"),
       Map.entry("staff_id.hint", "Comme sur votre badge, par exemple PPH-000127-5. Majuscules et tirets facultatifs."),
       Map.entry("method", "Se connecter avec"),

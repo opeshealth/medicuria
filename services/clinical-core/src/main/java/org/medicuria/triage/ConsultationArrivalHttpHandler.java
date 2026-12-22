@@ -380,6 +380,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   LocalDate day=today(a,now);
   var rows=store.day(day,point,MAX_LIST+1);
   boolean truncated=rows.size()>MAX_LIST;
+  var untriaged=store.awaitingTriage(day,point);
   var allowed=new HashMap<UUID,Boolean>();
   // One fee reader for the whole response; it answers once per identified arrival still before the queue (cached for the counts below).
   var owed=new HashMap<UUID,Boolean>();
@@ -405,7 +406,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
      "removalReasonCode",removed.code(),"removalReason",removed.text(),"appointmentId",r.appointmentId(),
      "appointmentPatientId",r.expectedPatient()!=null&&a.permittedPatientIds().contains(r.expectedPatient())?r.expectedPatient():null,
      // V1160: the booking reason of a point without a written question; scoped like the answers, which hold it otherwise.
-     "bookingReason",own?r.bookingReason():null);
+     "bookingReason",own?r.bookingReason():null,
+     // No triage case has been opened since this arrival: the triage lists show the patient from here, or nobody would call them.
+     "awaitingTriage",untriaged.contains(r.arrivalId()));
   }).toList();
   // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
@@ -416,8 +419,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    "canRegister",any(a,ARRIVAL,"triage:intake"),"canIdentify",any(a,"triage:intake","patient:register")),rid);
  }
  private String channel(TrustedAccessContext a){
-  if(any(a,"triage:intake"))return "TRIAGE";
+  // The desk right first: reception holds both rights, and a walk-in added at the desk is a desk arrival. Display only; the triage lists rest on the admission.
   if(any(a,ARRIVAL))return "GATE";
+  if(any(a,"triage:intake"))return "TRIAGE";
   throw new ConsultationJdbc.Refused("permission_denied");
  }
  /** Hands a registered arrival to the existing queue gate and records what it answered. A gate failure leaves the ticket, never loses it. */

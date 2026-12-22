@@ -1265,6 +1265,30 @@
             "description": "Why a message to a role is waiting: no active role route names its receivers (role_not_addressable, known at once), nobody of the role is on shift and its escalation target cannot be reached (nobody_on_duty), or the roster could not be read (roster_unavailable). Null for a message to a person and for a message that is not held."
           }
         }
+      },
+      "UrgentAlertReceiversRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jobs",
+          "expectedRevision"
+        ],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{2,47}$"
+            }
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
       }
     }
   },
@@ -5136,6 +5160,156 @@
                     "minLength": 3,
                     "maxLength": 500
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/settings/urgent-alert-receivers": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_urgentAlertReceivers",
+        "summary": "The jobs whose holders receive a copy of every urgent clinical alert, on duty or not, and how many people hold each now (V1323)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:deliver",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "200": {
+            "description": "Current jobs, holders and settings revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "jobs",
+                    "holders",
+                    "revision"
+                  ],
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 10,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{2,47}$"
+                      }
+                    },
+                    "holders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "job",
+                          "count"
+                        ],
+                        "properties": {
+                          "job": {
+                            "type": "string",
+                            "pattern": "^[A-Z][A-Z0-9_]{2,47}$"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "NotificationDeliveryApi_putUrgentAlertReceivers",
+        "summary": "Change the jobs that receive every urgent clinical alert (m37:approve, optimistic revision; audited by trigger in the same transaction)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:approve",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentAlertReceiversRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "revision"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

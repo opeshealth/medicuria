@@ -1429,6 +1429,41 @@ class HrPgIntegrationTest {
   assertEquals(true,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"));
   assertEquals("invalid_transition",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(UUID.randomUUID()))));
  }
+ /** The account was approved in Administration: the file with exactly its staff ID is linked by itself, once, with the ordinary audit record. */
+ @Test void anApprovedAccountIsLinkedToTheStaffFileWithItsStaffIdAndNothingElseIs()throws Exception{
+  ProfileService profile=new ProfileService(db);
+  UUID file=activeStaff("APP01","900000"),person=UUID.randomUUID(),approver=UUID.randomUUID();
+  String staffId=signInId(file);
+  var account=new ProfileService.ApprovedAccount(cell,facility,person,staffId,approver);
+  assertEquals(0,profile.linkApproved(List.of()));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,person,staffId,person))),"nobody approves their own account");
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,person,"ZZZ-000001-3",approver))),"no file carries this ID");
+  assertEquals(0,profile.linkApproved(List.of(account,new ProfileService.ApprovedAccount(cell,facility,UUID.randomUUID(),staffId,approver))),"two accounts claim one ID");
+  Actor administrator=a(k(),Perm.STAFF_READ,Perm.STAFF_MANAGE);
+  UUID asked=id(body(ok(profile.requestLinkFor(administrator,k(),file,new ProfileService.LinkForRequest(person)))));
+  long version=admin.queryForObject("SELECT version FROM medicuria_hr.staff WHERE id=?",Long.class,file);
+  assertEquals(1,profile.linkApproved(List.of(account)));
+  assertEquals(true,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"));
+  assertEquals(version+1,(long)admin.queryForObject("SELECT version FROM medicuria_hr.staff WHERE id=?",Long.class,file));
+  assertEquals("APPROVED",admin.queryForObject("SELECT status FROM medicuria_hr.account_link_requests WHERE id=?",String.class,asked),"the waiting request is answered with it");
+  assertEquals(0,profile.linkApproved(List.of(account)),"a second pass changes nothing");
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND action='LINK_ACCOUNT' AND aggregate_id=? AND actor_id=? AND details->>'source'='ACCOUNT_APPROVED'",Long.class,file,approver));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.outbox WHERE event_type='m24.staff.link_account' AND aggregate_id=?",Long.class,file));
+  // the account is on a file: it is never put on another one, and a file never changes its account
+  UUID second=activeStaff("APP02","900000");
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,person,signInId(second),approver))));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,UUID.randomUUID(),staffId,approver))));
+  // what HR refused stays refused
+  UUID other=UUID.randomUUID();
+  UUID refused=id(body(ok(profile.requestLinkFor(administrator,k(),second,new ProfileService.LinkForRequest(other)))));
+  ok(profile.decideLink(manager,k(),refused,new ProfileService.LinkDecision(1,false,"Not this person")));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,other,signInId(second),approver))));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,UUID.randomUUID(),UUID.randomUUID(),signInId(second),approver))),"another hospital's account");
+  // somebody who left is not linked
+  admin.update("UPDATE medicuria_hr.staff SET status='TERMINATED',termination_date=current_date WHERE id=?",second);
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,UUID.randomUUID(),signInId(second),approver))));
+ }
+ String signInId(UUID file){return admin.queryForObject("SELECT staff_id FROM medicuria_hr.staff WHERE id=?",String.class,file);}
  @Test void selfProfileReachesOnlyTheSignedInPersonAndCredentialsNeedASecondPerson()throws Exception{
   ProfileService profile=new ProfileService(db);
   Actor doctor=a(k(),Perm.SELF_PROFILE),other=a(k(),Perm.SELF_PROFILE);

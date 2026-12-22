@@ -819,6 +819,15 @@ public final class CredentialStore {
     }
   }
 
+  /** The staff ID of the person's sign-in here; empty when they have none. */
+  public java.util.Optional<String> staffIdOf(UUID cell, UUID userRef) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?")) {
+      q.setObject(1, cell);
+      q.setObject(2, userRef);
+      try (var r = q.executeQuery()) { return r.next() ? java.util.Optional.of(r.getString(1)) : java.util.Optional.empty(); }
+    }
+  }
+
   /** The person's own last sign-in attempts, newest first (at most 30). */
   public java.util.List<SignInEvent> signInEvents(UUID cell, UUID userRef) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement(

@@ -383,11 +383,11 @@ const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{doo
  signs:["Réception · Reception"]};};
 /** Payment states the queue gate counts as cleared (the same words the triage reads use): paid, insured, approved credit or
  *  exemption, not required by the hospital's rule, or an emergency called without a payment check. */
-const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS","PAYMENT_NOT_REQUIRED"]);
+const CLEARED_PAY=new Set(["FEE_NOT_CONFIGURED","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS","PAYMENT_NOT_REQUIRED"]);
 /** The drawn step 2 codes (V521), in the drawn words' order (t.visitTypes / t.payments). */
 const VISIT_CODES=["NEW_PROBLEM","FOLLOW_UP","EMERGENCY"],PAY_CODES=["SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER"];
 /** Arrival paymentState codes in plain words (arrivals read); an older or unknown code is shown as its own words. */
-const PAY_WORDS:Record<string,{en:string;fr:string}>={AWAITING_PAYMENT:{en:"At cashier",fr:"À la caisse"},PAID:{en:"Cashier confirmed",fr:"Caisse confirmée"},INSURED:{en:"Cashier confirmed",fr:"Caisse confirmée"},
+const PAY_WORDS:Record<string,{en:string;fr:string}>={FEE_NOT_CONFIGURED:{en:"No consultation fee set",fr:"Aucun tarif de consultation défini"},AWAITING_PAYMENT:{en:"At cashier",fr:"À la caisse"},PAID:{en:"Cashier confirmed",fr:"Caisse confirmée"},INSURED:{en:"Cashier confirmed",fr:"Caisse confirmée"},
  EMERGENCY_PAYMENT_DEFERRED:{en:"Pay later (emergency)",fr:"Payer plus tard (urgence)"},PAY_LATER:{en:"Pay later (emergency)",fr:"Payer plus tard (urgence)"},
  EMERGENCY_BYPASS:{en:"No payment needed",fr:"Pas de paiement requis"},PAYMENT_NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"}};
 const DEFERRED_PAY=new Set(["EMERGENCY_PAYMENT_DEFERRED","PAY_LATER"]);
@@ -481,11 +481,13 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
 type Question={questionId:string;pointId:string|null;answerKind:string;active:boolean;position:number};
 function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|null)=>void}){
  const lang=ctx.lang,points=pointsOf(ctx),patient=ctx.params.get("patient");
- const [name,setName]=useState(ctx.params.get("name")??""),[phone,setPhone]=useState(""),[point,setPoint]=useState(points[0]?.pointId??""),[why,setWhy]=useState("");
+ const [name,setName]=useState(""),[phone,setPhone]=useState(""),[point,setPoint]=useState(points[0]?.pointId??""),[why,setWhy]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const command=useRef<{key:string;id:string}|null>(null);
+ // A registered patient comes by the record id alone: the name is read from the registry and never travels in the address.
+ useEffect(()=>{if(!patient)return;let live=true;void readMatch(patient).then(m=>{if(live)setName(m.name??"");});return()=>{live=false;};},[patient]);
  async function add(){
-  if(!name.trim()||!point||!why.trim()){setError(t.walkNeed);return;}
+  if(!patient&&!name.trim()||!point||!why.trim()){setError(t.walkNeed);return;}
   setBusy(true);setError("");
   // The reason is the answer to the point's first written question; a hospital without one keeps the reason out of the record.
   const qs=await call<{questions:Question[]}>("/questions");
@@ -663,7 +665,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(r.ok){forgetHalfDone();await ctx.read();ctx.go(deskHref("arrivals"));return;}
   setError(refusal(t,r));
  }
- const register=deskHref("register","arrival="+encodeURIComponent(arrival.arrivalId)+(name?"&name="+encodeURIComponent(name):""));
+ const register=deskHref("register","arrival="+encodeURIComponent(arrival.arrivalId));
  const pointName=(lang==="fr"?arrival.pointNameFr:arrival.pointNameEn)||"—";
  return <UnsavedScope lang={ctx.lang}><div data-reception-identify-page>
   <Head icon={UserCheck} title={t.identify} sub={`${[ticketNo(arrival.queueNumber),arrival.declaredName||"—",t.arrivedBy].join(" · ")} ${time(arrival.recordedAt)} ${t.by} ${t[arrival.channel]??arrival.channel}`} acts={back}/>
@@ -726,10 +728,9 @@ function isoOf(dmyText:string):string|null{
 }
 function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrival=ctx.params.get("arrival");
- const prefill=ctx.params.get("name")?.trim().split(/\s+/)??[];
  // The form's first language is the hospital setting m01.reception.defaultRegistrationLanguage (default French).
  const regSettings=useReceptionSettings(),reg0:Reg={...REG0,lg:regSettings.registrationLanguage};
- const [v,setV]=useState<Reg>({...REG0,gn:prefill[0]??"",fn:prefill.slice(1).join(" ")});
+ const [v,setV]=useState<Reg>(REG0);
  const touchedLg=useRef(false);
  // Apply the setting once it is read, unless the clerk already chose a language.
  useEffect(()=>{if(!touchedLg.current)setV(x=>({...x,lg:regSettings.registrationLanguage}));},[regSettings.registrationLanguage]);
@@ -737,8 +738,10 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const command=useRef<{key:string;id:string}|null>(null);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live)setCodes(r.ok&&Array.isArray(r.data?.items)?r.data.items:[]);});return()=>{live=false;};},[]);
  const set=<K extends keyof Reg>(k:K)=>(x:Reg[K])=>{setV(s=>({...s,[k]:x,...(k==="fn"||k==="gn"||k==="dob"||k==="ph"?{notSame:false}:{})}));if(k==="fn"||k==="gn"||k==="dob"||k==="ph")setMsg("");setError("");};
- // Register as a new patient (Confirm identity): the phone the person gave comes with the name. Read from the arrival, never from the address.
- const given=arrivalsOf(ctx.day).find(a=>a.arrivalId===arrival)?.declaredPhone?.trim()??"",phoneFilled=useRef(false);
+ // Register as a new patient (Confirm identity): the name and the phone the person gave. Read from the arrival, never from the address.
+ const from=arrivalsOf(ctx.day).find(a=>a.arrivalId===arrival),given=from?.declaredPhone?.trim()??"",phoneFilled=useRef(false);
+ const said=from?.declaredName?.trim()??"",nameFilled=useRef(false);
+ useEffect(()=>{if(!said||nameFilled.current)return;nameFilled.current=true;const [first,...rest]=said.split(/\s+/);setV(x=>x.gn||x.fn?x:{...x,gn:first,fn:rest.join(" ")});},[said]);
  useEffect(()=>{if(!given||phoneFilled.current)return;phoneFilled.current=true;setV(x=>x.ph?x:{...x,ph:given});},[given]);
  const idCodes=activeCodes(codes??[],"IDENTIFIER"),useCodes=activeCodes(codes??[],"CONTACT");
  const own=useCodes.find(c=>PHONE.test(c.code+" "+c.labelEn)&&!KIN.test(c.code+" "+c.labelEn))??useCodes.find(c=>!KIN.test(c.code+" "+c.labelEn));
@@ -811,7 +814,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    }else if(!missed.length&&(!later||later===" "+t.consentLater)){
     // No arrival yet: the new patient goes on to the desk (same route as "Check in today"). Details that were not kept hold the page, so they are read.
     saidNext=fill(t.saved,{m:recordNumber(id)})+later;
-    ctx.go(deskHref("arrivals","walkin=1&patient="+id+"&name="+encodeURIComponent(full)));
+    ctx.go(deskHref("arrivals","walkin=1&patient="+id));
    }
   }finally{setBusy(false);}
  }
@@ -1242,7 +1245,7 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
  const person={name:detail?.legalName??p.name,dob:detail?.dateOfBirth??p.dob,age:detail?.estimatedAgeYears??p.age};
  const status=detail?.identityStatus??p.status;
  const cardSrc=identityCardPrintPath(p.patientId,status??"",null,detail?.legalName??p.name);
- const checkIn=deskHref("arrivals","walkin=1&patient="+p.patientId+"&name="+encodeURIComponent(p.name??""));
+ const checkIn=deskHref("arrivals","walkin=1&patient="+p.patientId);
  const done=(saved:boolean)=>{setForm("");if(saved){setSaid(w.saved);void reread();void read();onChanged();}};
  const toggle=(f:typeof form,label:string,icon:LucideIcon)=>{const I=icon;
   return <button type="button" className="button-secondary" aria-expanded={form===f} disabled={!detail} onClick={()=>setForm(form===f?"":f)} data-reception-form-open={f}><I aria-hidden="true"/><span>{label}</span></button>;};

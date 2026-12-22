@@ -7,6 +7,7 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {say} from "../../lib/signing/strings";
 import {SigningError,clinical,operations} from "../../lib/signing/client";
 import {useSigning} from "./Signatures";
+import {WorkByJobSetting} from "./WorkByJobSetting";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import actions from "../shared-pickers/actions.module.css";
@@ -131,7 +132,7 @@ export function PractitionerRegistry(){
     <ul>{queue.map(q=><li key={q.credential.credentialId}>{q.person.displayName} · {q.credential.credentialCode} · {q.credential.issuingBody} · {when(q.credential.validFrom)}
      {" "}<button type="button" className={actions.secondary} disabled={busy} onClick={()=>{setNotice("");void open(q.person.practitionerId);}}><Check aria-hidden="true"/>{QUEUE_TEXT[lang].open}</button></li>)}</ul>}
    {people.length>60&&<p>{QUEUE_TEXT[lang].partial}</p>}</section>}
-  {people&&<WorkByJobList lang={lang}/>}
+  {people&&<><WorkByJobSetting lang={lang} headingLevel={3}/><WorkByJobList lang={lang}/></>}
   {people&&<><Field label={t.practitioners} lang={locale}><select value={selected} disabled={busy} onChange={e=>{setNotice("");void open(e.target.value);}}><option value="">{people.length?t.select:t.noPractitioners}</option>
     {people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName} · {say(t,p.professionCode)}</option>)}</select></Field>
    <InFrontDisclosure label={t.register} icon={UserPlus} title={t.register} lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("register/new",f=>{const fields=text(f,"practitionerId","displayName","professionCode");return fields.practitionerId?fields:null;})}><RequiredNote lang={locale}/><FormSection legend={t.register} columns={2}>

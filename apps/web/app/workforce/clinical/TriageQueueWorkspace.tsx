@@ -9,8 +9,11 @@ import q from "./triage-queue.module.css";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {yearsOld} from "../../../lib/facility-format";
 import {csrfHeader} from "../../../lib/clinical-bff";
-import {PatientSearch} from "../../../components/registry/PatientSearch";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
+import {usePatientIdentities} from "../../../components/shared-pickers/pickers";
+import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
+import {WAITING_TEXT,mergeByArrival,type WaitingArrival} from "../../../lib/triage/waiting-arrivals.mjs";
+import {patientRef} from "../../../lib/dashboards/nurse.mjs";
 import {SIGNED_LIST_ID,SignedPatients,useSignedCases} from "../../../components/triage/SignedPatients";
 import {countText,fill,lostReply,signedCounts,triageNextStep} from "../../../lib/triage-handoff.mjs";
 import {Badge,InFrontDisclosure,PatientBanner,StateMessage} from "../../../components/dashboards/kit";
@@ -38,13 +41,13 @@ const routine={
  en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",lookAction:"First look: no emergency signs",lookEmergencyAction:"First look: emergency",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
   first_look_required:"Record the first look before calling this patient.",payment_not_cleared:"Payment is not cleared. The patient keeps the original place. If the condition worsens, record an emergency first look.",payment_clearance_unavailable:"Billing cannot confirm payment now. Emergency patients can still be called.",payment_policy_not_configured:"The hospital payment policy is not set up, so routine patients cannot be called yet. Emergency patients can still be called. Ask the administrator to configure it.",
   NOT_REQUIRED:"Not required by hospital policy",EMERGENCY_BYPASS:"Called without a payment check",UNAVAILABLE:"Billing not available",NO_ACCOUNT:"Cashier pending: no billing account",NO_CHARGE:"Cashier pending: no charge yet",UNPAID:"Cashier pending: unpaid",PARTIAL:"Cashier pending: part paid",DISPUTED:"Cashier pending: disputed",UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",PAID:"Paid",INSURED:"Covered by insurance",CREDIT:"Approved credit",EXEMPT:"Approved exemption",POLICY_NOT_CONFIGURED:"Payment rule not set by the hospital",
-  FEE_NOT_CONFIGURED:"Consultation fee not set up by the hospital",consultation_fee_not_configured:"The consultation fee is not set up, so routine patients cannot be released to triage. Emergency patients can still be called. Ask the administrator to set it up in billing.",
-  fPay:"Payment",payReady:"Released to triage (paid or emergency)",payCashier:"Waiting at the cashier",cashierHidden:"{n} patients are waiting at the cashier and are not shown. They appear here once the consultation fee is paid.",showCashier:"Show them",feeMissing:"The consultation fee is not set up: {n} patients cannot be released to triage. Ask the administrator to set it up in billing."},
+  FEE_NOT_CONFIGURED:"Consultation fee not set up by the hospital",consultation_fee_not_configured:"The consultation fee is not set up, so routine patients cannot be released to triage. Emergency patients can still be called. Ask the finance manager to set it in Billing setup.",
+  fPay:"Payment",payReady:"Released to triage (paid or emergency)",payCashier:"Waiting at the cashier",cashierHidden:"{n} patients are waiting at the cashier and are not shown. They appear here once the consultation fee is paid.",showCashier:"Show them",feeMissing:"The consultation fee is not set up: {n} patients cannot be released to triage. Ask the finance manager to set it in Billing setup."},
  fr:{emergency:"Urgence\u00a0: aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",lookAction:"Premier regard\u00a0: aucun signe d'urgence",lookEmergencyAction:"Premier regard\u00a0: urgence",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif de l'urgence",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",
   first_look_required:"Enregistrez le premier regard avant d'appeler ce patient.",payment_not_cleared:"Le paiement n'est pas validé. Le patient garde sa place d'origine. Si son état s'aggrave, enregistrez un premier regard d'urgence.",payment_clearance_unavailable:"La facturation ne peut pas confirmer le paiement maintenant. Les patients en urgence peuvent toujours être appelés.",payment_policy_not_configured:"La politique de paiement de l'hôpital n'est pas configurée\u00a0: les patients non urgents ne peuvent pas encore être appelés. Les patients en urgence peuvent toujours être appelés. Demandez à l'administrateur de la configurer.",
   NOT_REQUIRED:"Non exigé par la politique de l’hôpital",EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",UNAVAILABLE:"Facturation indisponible",NO_ACCOUNT:"En attente de caisse\u00a0: aucun compte de facturation",NO_CHARGE:"En attente de caisse\u00a0: aucune prestation saisie",UNPAID:"En attente de caisse\u00a0: impayé",PARTIAL:"En attente de caisse\u00a0: payé en partie",DISPUTED:"En attente de caisse\u00a0: litige",UNVERIFIED_ELECTRONIC:"En attente de caisse\u00a0: virement non vérifié",PAID:"Payé",INSURED:"Couvert par l'assurance",CREDIT:"Crédit approuvé",EXEMPT:"Exonération approuvée",POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital",
-  FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",consultation_fee_not_configured:"Les frais de consultation ne sont pas configurés\u00a0: les patients non urgents ne peuvent pas passer au triage. Les patients en urgence peuvent toujours être appelés. Demandez à l’administrateur de les configurer dans la facturation.",
-  fPay:"Paiement",payReady:"Admis au triage (payé ou urgence)",payCashier:"En attente à la caisse",cashierHidden:"{n} patients attendent à la caisse et ne sont pas affichés. Ils apparaissent ici une fois les frais de consultation payés.",showCashier:"Les afficher",feeMissing:"Les frais de consultation ne sont pas configurés\u00a0: {n} patients ne peuvent pas passer au triage. Demandez à l’administrateur de les configurer dans la facturation."}
+  FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",consultation_fee_not_configured:"Les frais de consultation ne sont pas configurés\u00a0: les patients non urgents ne peuvent pas passer au triage. Les patients en urgence peuvent toujours être appelés. Demandez au responsable financier de les définir dans la configuration de la facturation.",
+  fPay:"Paiement",payReady:"Admis au triage (payé ou urgence)",payCashier:"En attente à la caisse",cashierHidden:"{n} patients attendent à la caisse et ne sont pas affichés. Ils apparaissent ici une fois les frais de consultation payés.",showCashier:"Les afficher",feeMissing:"Les frais de consultation ne sont pas configurés\u00a0: {n} patients ne peuvent pas passer au triage. Demandez au responsable financier de les définir dans la configuration de la facturation."}
 } as const;
 type Phase="loading"|"ready"|"login"|"denied"|"unavailable";
 const text={
@@ -60,7 +63,7 @@ const text={
   enqueueStation:"Station",noStations:"No triage station is set up. Ask your administrator.",stationsLoading:"Loading stations…",pickStation:"Choose a station",shown1:"{n} patient shown",shownN:"{n} patients shown",filters:"More filters",filtersActive:"More filters ({n} in use)",
   signedOut1:"{n} patient with a signed assessment is not in a doctor's queue.",signedOutN:"{n} patients with a signed assessment are not in a doctor's queue.",
   signedUnchecked1:"Where {n} patient with a signed assessment is could not be checked.",signedUncheckedN:"Where {n} patients with a signed assessment are could not be checked.",
-  signedFailed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",signedShow:"See the list",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
+  signedFailed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",signedShow:"See the list",arrivalFind:"Patients registered today who wait for triage",arrivalPick:"Choose",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
   open:"Open case",confirm:"Confirm",cancel:"Cancel",dialogLook:"Record an emergency first look",dialogEnq:"Add to queue",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again.",
   toAssess:"Assess",toReassess:"Reassess",toHandover:"Handover",toChart:"Chart",toBeds:"Bed board",clearFocus:"Clear selection",handoffNav:"Next steps for this patient",
   drawnSub1:"{n} waiting, longest wait first",drawnSubN:"{n} waiting, longest wait first",waitChart:"Waiting time, minutes",arrivalsChart:"Arrivals",arrivalsToday:"Today",arrivalsLabel:"arrivals",triageBtn:"Triage",factsLabel:"About this patient in the queue",noWaits:"No waiting time recorded yet."},
@@ -76,7 +79,7 @@ const text={
   enqueueStation:"Poste",noStations:"Aucun poste de triage n'est configuré. Contactez votre administrateur.",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",shown1:"{n} patient affiché",shownN:"{n} patients affichés",filters:"Plus de filtres",filtersActive:"Plus de filtres ({n} utilisés)",
   signedOut1:"{n} patient dont l'évaluation est signée n'est dans la file d'aucun médecin.",signedOutN:"{n} patients dont l'évaluation est signée ne sont dans la file d'aucun médecin.",
   signedUnchecked1:"L'emplacement de {n} patient dont l'évaluation est signée n'a pas pu être vérifié.",signedUncheckedN:"L'emplacement de {n} patients dont l'évaluation est signée n'a pas pu être vérifié.",
-  signedFailed:"Les évaluations signées n'ont pas pu être chargées. Cela ne signifie pas que tous les patients ont été envoyés.",signedShow:"Voir la liste",truncated:"Cette liste est longue\u00a0: tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
+  signedFailed:"Les évaluations signées n'ont pas pu être chargées. Cela ne signifie pas que tous les patients ont été envoyés.",signedShow:"Voir la liste",arrivalFind:"Patients enregistrés aujourd’hui qui attendent le triage",arrivalPick:"Choisir",truncated:"Cette liste est longue\u00a0: tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
   open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée\u00a0; vérifiez-la puis réessayez.",
   toAssess:"Évaluer",toReassess:"Réévaluer",toHandover:"Transmettre",toChart:"Dossier",toBeds:"Tableau des lits",clearFocus:"Effacer la sélection",handoffNav:"Étapes suivantes pour ce patient",
   drawnSub1:"{n} en attente, les plus anciens d’abord",drawnSubN:"{n} en attente, les plus anciens d’abord",waitChart:"Attente, minutes",arrivalsChart:"Arrivées",arrivalsToday:"Aujourd’hui",arrivalsLabel:"arrivées",triageBtn:"Trier",factsLabel:"Ce patient dans la file",noWaits:"Aucun temps d’attente enregistré pour l’instant."}
@@ -89,7 +92,7 @@ export default function TriageQueueWorkspace(){
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
  const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
- const [arriving,setArriving]=useState<string|null>(null),[arrivalOpen,setArrivalOpen]=useState(false);
+ const [arriving,setArriving]=useState<string|null>(null),[arrivingTicket,setArrivingTicket]=useState<string|undefined>(undefined),[arrivalOpen,setArrivalOpen]=useState(false);
  const [note,setNote]=useState<{from:"x2"|"c"|"t";key:string}|null>(null),[pressed,setPressed]=useState<{caseId:string;key:string}|null>(null),[filtersOpen,setFiltersOpen]=useState(false),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
  const [stationList,setStationList]=useState<{id:string;nameEn:string;nameFr:string;active:boolean}[]>([]),[stationsState,setStationsState]=useState<"loading"|"ready"|"none"|"error">("loading");
  const [fSearch,setFSearch]=useState(""),[fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all"),[fPay,setFPay]=useState("released");
@@ -162,7 +165,7 @@ export default function TriageQueueWorkspace(){
     const qPat=(params.get("patient")??params.get("patientId")??takePatientHandoff()??"").trim().toLowerCase();
     const match=(uuid.test(qCase)?result.find(row=>row.caseId.toLowerCase()===qCase):undefined)
      ??(uuid.test(qPat)?result.find(row=>row.patientId.toLowerCase()===qPat):undefined);
-    if(match)setFocusedCaseId(match.caseId);
+    if(match){setFocusedCaseId(match.caseId);if(match.paymentCleared===false)setFPay("all");}// a patient opened on purpose is shown, also while the cashier is still waited for
    }
    void annotate(result,controller);void identify(result,controller);
    if(result.length&&!probed.current){probed.current=true;void probeAssess(result[0],controller);}
@@ -185,7 +188,7 @@ export default function TriageQueueWorkspace(){
    if(r.status!==200){setStationsState("error");return;}
    const v=await r.json() as {configured?:unknown;stations?:unknown};
    const list=Array.isArray(v.stations)?(v.stations as {id:string;nameEn:string;nameFr:string;active:boolean}[]).filter(s=>uuid.test(s.id)&&s.active===true&&typeof s.nameEn==="string"&&typeof s.nameFr==="string"):[];
-   setStationList(list);setStationsState(v.configured===true&&list.length?"ready":"none");
+   setStationList(list);setStationsState(list.length?"ready":"none");
   }).catch(()=>{if(!controller.signal.aborted)setStationsState("error");});
   return()=>controller.abort();
  },[]);
@@ -245,7 +248,7 @@ export default function TriageQueueWorkspace(){
  // What the service could not read (null) or an older service did not send (undefined) is shown, never hidden. The call gate still decides.
  const urgent=(r:Row)=>r.emergency||r.firstLook==="EMERGENCY";
  const released=(r:Row)=>urgent(r)||!["ARRIVED","WAITING"].includes(r.stage)||r.paymentCleared!==false;
- const atCashier=rows.filter(r=>!released(r)).length,feeMissing=rows.filter(r=>!urgent(r)&&r.paymentState==="FEE_NOT_CONFIGURED").length;
+ const atCashier=rows.filter(r=>!released(r)).length,feeMissing=rows.filter(r=>!released(r)&&r.paymentCleared===false&&r.paymentState==="FEE_NOT_CONFIGURED").length;
  const shown=rows.filter(r=>{
   if(fPay==="released"&&!released(r))return false;
   if(fPay==="cashier"&&released(r))return false;
@@ -264,9 +267,31 @@ export default function TriageQueueWorkspace(){
   }
   return true;
  });
+ // Registered at reception and waiting for triage, with no case yet. The filters below need a case, so any filter in use leaves these out.
+ const reception=useWaitingArrivals(rows,phase==="ready"),wt=WAITING_TEXT[locale];
+ const receptionNames=usePatientIdentities(reception.waiting.map(a=>a.patientId));
+ const nameOfArrival=(a:WaitingArrival)=>receptionNames[a.patientId]?.name??patientRef(a.patientId);
+ const [opening,setOpening]=useState("");
+ async function triageArrival(a:WaitingArrival){
+  if(opening)return;
+  setOpening(a.arrivalId);setReceptionSaid("");
+  try{
+   const answer=await reception.open(a);
+   if(answer.kind!=="opened"){setReceptionSaid(wt[answer.kind]);void load(true);void reception.reload();return;}
+   // The new case still waits for the first look, and often for the cashier: it is shown whatever the payment filter says.
+   setFPay("all");await load(true);setFocusedCaseId(answer.caseId);
+   requestAnimationFrame(()=>document.getElementById("m03-focused")?.focus());
+  }finally{setOpening("");}
+ }
+ const [receptionSaid,setReceptionSaid]=useState("");
  // Emergencies are placed first; within each group the server order (arrival) is kept, so queue numbers do not change.
  const visible=[...shown.filter(urgent),...shown.filter(r=>!urgent(r))];
+ const noFilter=[fStation,fUrgency,fLook,fReassess,fReady].every(v=>v==="all")&&fPay!=="cashier";
+ const arrivalsShown=noFilter?reception.waiting.filter(a=>!searchClean||(nameOfArrival(a)+" "+(a.queueNumber??"")).toLowerCase().includes(searchClean)):[];
+ const listed:({row:Row;arrivedAt:string}|{arrival:WaitingArrival;arrivedAt:string})[]=[...visible.filter(urgent).map(row=>({row,arrivedAt:row.arrivedAt})),
+  ...mergeByArrival(visible.filter(r=>!urgent(r)).map(row=>({row,arrivedAt:row.arrivedAt})),arrivalsShown.map(arrival=>({arrival,arrivedAt:arrival.arrivedAt})))];
  const position=(r:Row)=>rows.indexOf(r)+1;
+ const waitedMinutes=(a:WaitingArrival)=>Math.max(0,Math.floor((now-Date.parse(a.arrivedAt))/60_000));
  const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?waitText(a.waitSeconds/60,locale):x2.notAnnotated;
  const look=(r:Row)=>r.firstLook===null?c.pending:r.firstLook==="EMERGENCY"?c.lookEmergency:c.look;
  const payment=(r:Row)=>r.emergency?c.emergency:r.firstLook===null?c.pending:r.paymentState===null?c.unchecked:say(r.paymentState)+(r.paymentCheckedAt?" ("+c.checked+" "+showTime(r.paymentCheckedAt)+")":"");
@@ -314,7 +339,7 @@ export default function TriageQueueWorkspace(){
  const signedTop=signed.read?.state==="failed"?[t.signedFailed]:signedNow?[...(signedNow.notInQueue?[countText(signedNow.notInQueue,t.signedOut1,t.signedOutN)]:[]),...(signedNow.unchecked?[countText(signedNow.unchecked,t.signedUnchecked1,t.signedUncheckedN)]:[])]:[];
  const toSigned=(e:MouseEvent<HTMLAnchorElement>)=>{const heading=document.getElementById(SIGNED_LIST_ID);if(!heading)return;e.preventDefault();heading.scrollIntoView({block:"start"});heading.focus({preventScroll:true});};
  return <section className={q.page+" "+drawnStyles.page} data-real-screen-id="M03-S01" data-triage-queue-status={phase} lang={locale}>
-  <DrawnHead icon={Users} title={screenLabel("M03-S01",locale)} sub={phase==="ready"?countText(rows.length,t.drawnSub1,t.drawnSubN):undefined}/>
+  <DrawnHead icon={Users} title={screenLabel("M03-S01",locale)} sub={phase==="ready"?countText(rows.length+reception.waiting.length,t.drawnSub1,t.drawnSubN):undefined}/>
   {!online&&<StateMessage kind="unavailable" message={t.offline}/>}
   {online&&stale&&<StateMessage kind="unavailable" message={t.stale} onRetry={()=>void load(true)} lang={locale}/>}
   {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -353,8 +378,13 @@ export default function TriageQueueWorkspace(){
    {signedTop.length>0&&<p role="note" className={q.signedTop} data-m03-signed-count=""><TriangleAlert aria-hidden="true"/><span>{signedTop.join(" ")}</span>
     <a className="button-quiet" href={"#"+SIGNED_LIST_ID} onClick={toSigned}><ArrowDown aria-hidden="true"/>{t.signedShow}</a></p>}
    <div data-triage-arrival=""><InFrontDisclosure label={t.arrival} icon={UserRoundPlus} title={t.arrival} size="wide" lang={locale==="fr"?"fr":"en"} onOpenChange={open=>{setArrivalOpen(open);if(!open)setArriving(null);}}>
-    {arrivalOpen&&<PatientSearch lang={locale} showRegister={false} onPick={p=>setArriving(p.patientId)}/>}
-    {arriving&&(rows.some(r=>r.patientId===arriving)?<StateMessage kind="empty" message={t.already}/>:<RecordArrival key={arriving} patientId={arriving} lang={locale} onRecorded={()=>void load(true)}/>)}
+    {/* Only today's arrivals that wait for triage: the jobs of this page have no right to search every patient of the hospital. */}
+    {arrivalOpen&&(reception.unread?<StateMessage kind="unavailable" message={wt.unread} onRetry={()=>void reception.reload()} lang={locale}/>:!reception.waiting.length&&!arriving?<StateMessage kind="empty" message={wt.none}/>
+     :<div className="list-rows-wrap"><table className="list-rows"><caption>{t.arrivalFind}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.waitingCol}</th><th scope="col">{t.actions}</th></tr></thead>
+      <tbody>{reception.waiting.map(a=><tr key={a.arrivalId}><td data-primary="" data-label={t.patient}><span>{nameOfArrival(a)}{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}</span></td>
+       <td data-label={t.waitingCol}>{waitText(waitedMinutes(a),locale)}</td>
+       <td data-label={t.actions}><button type="button" className="button-secondary" aria-pressed={arriving===a.patientId} onClick={()=>{setArriving(a.patientId);setArrivingTicket(a.arrivalId);}}><Check aria-hidden="true"/>{t.arrivalPick}</button></td></tr>)}</tbody></table></div>)}
+    {arriving&&(rows.some(r=>r.patientId===arriving)?<StateMessage kind="empty" message={t.already}/>:<RecordArrival key={arriving} patientId={arriving} arrivalId={arrivingTicket} lang={locale} onRecorded={()=>{setFPay("all");void load(true);}}/>)}
    </InFrontDisclosure></div>
    {truncated&&<p role="note" className="form-note">{t.truncated}</p>}
    {/* On a phone only the search stays open; the other filters open with one control, which says how many are in use. */}
@@ -371,11 +401,18 @@ export default function TriageQueueWorkspace(){
    {fPay==="released"&&atCashier>0&&<p role="note" className="form-note"><CreditCard aria-hidden="true"/>{c.cashierHidden.replace("{n}",String(atCashier))} <button type="button" className="button-quiet" onClick={()=>setFPay("cashier")}><ListPlus aria-hidden="true"/>{c.showCashier}</button></p>}
    <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{noteText}</p>
    <div className={drawnStyles.listCard} data-drawn-list="">
-   <ListTools lang={locale==="fr"?"fr":"en"} query={fSearch} onQuery={setFSearch} shown={visible.length} total={rows.length} label={t.fSearch}/>
-   {visible.length===0?<StateMessage kind="empty" message={rows.length?t.noMatch:t.noRows}/>:<>
-    <p className="visually-hidden">{countText(visible.length,t.shown1,t.shownN)}</p>
+   <ListTools lang={locale==="fr"?"fr":"en"} query={fSearch} onQuery={setFSearch} shown={listed.length} total={rows.length+reception.waiting.length} label={t.fSearch}/>
+   {reception.unread&&<p role="alert" className="form-note">{wt.unread}</p>}
+   {reception.hidden>0&&<p role="note" className="form-note">{wt.hidden.replace("{n}",String(reception.hidden))}</p>}
+   {receptionSaid&&<p role="alert" className="form-note">{receptionSaid}</p>}
+   {listed.length===0?<StateMessage kind="empty" message={rows.length+reception.waiting.length?t.noMatch:t.noRows}/>:<>
+    <p className="visually-hidden">{countText(listed.length,t.shown1,t.shownN)}</p>
     <div className={"list-rows-wrap "+q.rows+" "+listIn}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.said}</th><th scope="col">{t.waitingCol}</th><th scope="col">{t.stateCol}</th><th scope="col">{t.sentTo}</th><th scope="col">{t.actions}</th></tr></thead>
-     <tbody>{visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}><span className={q.sub} title={t.saidNotSent}>—</span></td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}><Badge tone="warning">{stateLabel(r.stage,locale)}</Badge></td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r,"row")}</td></tr>)}</tbody></table></div>
+     <tbody>{listed.map(item=>{
+      if("arrival" in item){const a=item.arrival;return <tr key={a.arrivalId} data-waiting-arrival=""><td data-primary="" data-label={t.patient}><span><span>{nameOfArrival(a)}</span>{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}</span></td>
+       <td data-label={t.said}>{a.said[locale]??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{waitText(waitedMinutes(a),locale)}</td><td data-label={t.stateCol}><Badge tone="warning">{wt.state}</Badge></td><td data-label={t.sentTo}><span className={q.sub}>—</span></td>
+       <td data-label={t.actions}><button type="button" className="button-primary" disabled={!!opening&&opening!==a.arrivalId} aria-busy={opening===a.arrivalId||undefined} onClick={()=>void triageArrival(a)}><Stethoscope aria-hidden="true"/>{t.triageBtn}</button></td></tr>;}
+      const r=item.row;return <tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}><span className={q.sub} title={t.saidNotSent}>—</span></td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}><Badge tone="warning">{stateLabel(r.stage,locale)}</Badge></td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r,"row")}</td></tr>;})}</tbody></table></div>
    </>}
    {/* The drawing has no Refresh or Updated in the page head; both stay, at the foot of the list they refresh (the list also refreshes itself every 30 s). */}
    <ListFoot><div className={q.headActions}>{lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}

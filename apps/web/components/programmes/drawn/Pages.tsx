@@ -46,6 +46,8 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
  const label=(id:string)=>pick(SPEC.screens[id].n,lang);
  const title=(id:string,r:Item)=>showValue(SPEC.screens[id].f[0],r.v.f0,lang,w);
  return <Frame area="home">
+  {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
+  <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className="hero">
    <div className="greet"><span>{w.welcome}</span><b>{user||roleLabel(role,lang)}</b><span>{roleLabel(role,lang)} · {showDate(new Date(),lang)}</span></div>
    <Link className="button-primary b" href={first?hrefOf(first.id,first.item.id):hrefOf(start)}><Play aria-hidden="true"/><span>{first?w.next:label(start)}</span></Link>

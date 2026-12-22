@@ -155,6 +155,23 @@ public final class PatientAttributeService {
    lockMaster(c,patient);
    Prior p=prior(c,command);
    if(p!=null){if(!"ADDED".equals(p.kind())||!patient.equals(p.patient())||p.fingerprint()==null||!MessageDigest.isEqual(fp,p.fingerprint()))throw no("command_id_reused");return new Added(p.attribute(),true);}
+   return new Added(insert(c,a,command,patient,kind,c0,payload,json,fp,now),false);
+  });
+ }
+ /**
+  * The identity document given at the registration desk, kept on the patient that the caller's transaction has just created. It needs only the right to
+  * register: whoever registers a patient asks for the document, and nothing already recorded can be read or changed this way. Does not commit.
+  */
+ void addAtRegistration(Connection c,TrustedAccessContext a,UUID command,UUID patient,RegistrationIdentityDocument document,Instant now)throws SQLException{
+  need(a,"patient:register");configured();
+  String code=codeOf(document.type());Map<String,String> payload=new LinkedHashMap<>();
+  payload.put("value",clean(document.number(),120,true));
+  String issuer=clean(document.issuer(),120,false);if(issuer!=null)payload.put("issuer",issuer);
+  String json=canonical(payload);
+  insert(c,a,command,patient,"IDENTIFIER",code,payload,json,hmac("m01-attr-command-v1|"+a.tenantId()+"|"+a.facilityId()+"|"+patient+"|IDENTIFIER|"+code+"|"+json),now);
+ }
+ /** Seals and writes one attribute with its event and outbox row, in the caller's transaction. */
+ private UUID insert(Connection c,TrustedAccessContext a,UUID command,UUID patient,String kind,String c0,Map<String,String> payload,String json,byte[] fp,Instant now)throws SQLException{
    byte[] token=null;
    if(c0!=null){
     boolean[] issuerRequired={false};
@@ -171,8 +188,7 @@ public final class PatientAttributeService {
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,id);s.setObject(4,patient);s.setString(5,kind);s.setString(6,c0);s.setBytes(7,token);s.setString(8,env.keyId());s.setBytes(9,env.value());s.setObject(10,a.actorId());s.setTimestamp(11,Timestamp.from(now));s.executeUpdate();
    }
    event(c,a,command,patient,id,"ADDED",null,fp,now);outbox(c,a,id,1,"patient.attribute.added",command);
-   return new Added(id,false);
-  });
+   return id;
  }
 
  public boolean retire(TrustedAccessContext a,UUID command,UUID attribute,String reasonCode,Instant now){

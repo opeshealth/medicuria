@@ -163,6 +163,12 @@ public final class NotificationDeliveryApi {
  @PutMapping("/api/v1/operations/connectors/M37/settings/critical-acknowledgement-note")
  public Map<String,Long> putCriticalNote(@RequestBody CriticalNoteRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("revision",service.putCriticalNote(actor(jwt),r.rule(),r.expectedRevision()));}
+ public record UrgentAlertReceiversRequest(List<String> jobs,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/settings/urgent-alert-receivers")
+ public NotificationDeliveryService.UrgentAlertReceivers urgentAlertReceivers(@AuthenticationPrincipal Jwt jwt){return service.getUrgentAlertReceivers(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/urgent-alert-receivers")
+ public Map<String,Long> putUrgentAlertReceivers(@RequestBody UrgentAlertReceiversRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putUrgentAlertReceivers(actor(jwt),r.jobs(),r.expectedRevision()));}
  @GetMapping("/api/v1/operations/connectors/M37/settings")
  public NotificationDeliveryService.Settings settings(@AuthenticationPrincipal Jwt jwt){return service.getSettings(actor(jwt));}
  @PutMapping("/api/v1/operations/connectors/M37/settings")

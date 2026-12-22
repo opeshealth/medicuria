@@ -154,9 +154,11 @@ test("issuer honours login_hint only for a known persona, on the same code path,
  assert.doesNotMatch(form,/localStorage|sessionStorage|document\.cookie|console\./);
  const send=form.slice(form.indexOf("const submit=async"),form.indexOf(" return <form"));
  assert.equal((send.match(/typed/g)||[]).length,4,"the typed secret is read once, checked for being empty, told apart as password or PIN and posted, nothing else");
- assert.match(form,/useState<"PIN"\|"PASSWORD">\("PASSWORD"\)/,"the password choice is lit first");
+ assert.match(form,/useState<"PIN"\|"PASSWORD">\("PIN"\)/,"staff ID and PIN first (owner decision, 22 December 2026)");
+ assert.ok(form.indexOf('choose("PIN")')<form.indexOf('choose("PASSWORD")'),"PIN is the first button, password stays possible");
  const words=read("apps/web/app/login/login-text.ts");
  assert.match(words,/staffId:"Staff ID or email"/);assert.match(words,/staffId:"Matricule ou e-mail"/);assert.doesNotMatch(words,/lock the account|verrouillent/);
+ assert.match(words,/First time, or no PIN yet: choose Password/);assert.match(words,/Première fois, ou pas encore de PIN : choisissez Mot de passe/);
  const methodOf=new Function("typed","chosen","return "+form.match(/=>(\/\^.*?:chosen);/)[1]);
  assert.equal(methodOf("482913","PASSWORD"),"PIN");assert.equal(methodOf("a long password","PIN"),"PASSWORD");assert.equal(methodOf("48291375","PIN"),"PIN");
 });

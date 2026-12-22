@@ -81,6 +81,8 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
  const rows=read?.state!=="ready"?[]:s.web.valuePath?[{value:valueAt(data,s.web.valuePath)}]:rowsOf(data);
  const meta=(row:Record<string,unknown>)=>s.web.valuePath&&data&&typeof data==="object"?data as Record<string,unknown>:row;
  const show=(row:Record<string,unknown>)=>s.type==="secret"?(row.value===null||row.value===undefined||row.value===""?words.notSet:t.secret):s.web.valuePath?describe(row.value,words):plain(row,locale);
+ // Where the service says whether the reader may change the value, a reader who may not sees who can, and no form that would end in a refusal.
+ const mayWrite=!!s.web.write&&(!s.web.write.mayPath||(read?.state==="ready"&&valueAt(data,s.web.write.mayPath)===true));
  const single=rows.length===1&&(s.web.valuePath||rows[0]===data);
  const current=!s.web.read?t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
   rows.length===0?t.noEntries:single?show(rows[0]):fill(t.entries,{n:rows.length});
@@ -111,9 +113,10 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
    </dl></details>
   <div className={styles.rowActions}>
    {owner&&<span className={styles.note}>{t.whereChanged}: <Link data-screen-id={s.screenId} href={owner.href}>{owner.label}</Link></span>}
-   {s.web.write&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.propose}</button>}
+   {mayWrite&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.propose}</button>}
   </div>
-  {s.web.write&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={t.propose} description={name} icon={Pencil} lang={locale}>
+  {!mayWrite&&s.web.write&&read&&read.state!=="loading"&&<p className={styles.note} role="note">{locale==="fr"?s.web.write.whoFr:s.web.write.whoEn}</p>}
+  {mayWrite&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={t.propose} description={name} icon={Pencil} lang={locale}>
    <ProposalForm s={s} locale={locale} read={read?.state==="ready"?read.data:undefined} onClose={()=>setEditing(false)} onSent={()=>{setEditing(false);setDone(t.sent);reload();}}/>
   </InFrontDialog>}
   <p className={styles.status} role="status" aria-live="polite">{done}</p>
@@ -158,7 +161,7 @@ function ProposalForm({s,locale,read,onSent,onClose}:{s:Setting;locale:Locale;re
     {write.fields.map(f=>f.type==="boolean"?<CheckField key={f.name} lang={locale} label={label(f.name)} checked={input[f.name]===true} onChange={checked=>change(f.name,checked)}/>:
      <Field key={f.name} lang={locale} label={label(f.name)} required={f.required} wide={f.type==="json"||f.type==="codes"} error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}
       hint={f.type==="integer"?(limits(f)?t.allowed+": "+limits(f):undefined):f.type==="list"?t.listHint:f.type==="codes"?(locale==="fr"?"Un par ligne : code|anglais|français":"One per line: code|English|French"):undefined}>
-      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{o==="en"?"English":o==="fr"?"Français":o}</option>)}</select>:
+      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{o==="en"?"English":o==="fr"?"Français":f.optionLabels?.[o]?.[locale==="fr"?1:0]??o}</option>)}</select>:
        f.type==="json"||f.type==="codes"?<textarea rows={5} value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}/>:
        <input type="text" inputMode={f.type==="integer"?"numeric":undefined} maxLength={f.type==="text"?f.max:undefined} value={String(input[f.name]??"")} autoComplete="off" onChange={e=>change(f.name,e.target.value)}/>}
      </Field>)}

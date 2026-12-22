@@ -6,7 +6,7 @@
  */
 import {createContext,useContext} from "react";
 
-export type ReadName="staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"imagingAudit"|"specialty"|"theatre"|"theatreIncoming"|"theatreReceivers"
+export type ReadName="staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"imagingAudit"|"specialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
  |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"accessRequests"|"adminSteps"|"inbox"|"programmeCoverage"|"programmeFinance"|"hrStaff"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList";
 type Statuses=Readonly<Record<string,string>>;
 

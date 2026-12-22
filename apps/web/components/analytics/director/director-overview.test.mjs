@@ -132,7 +132,9 @@ test("Ask for more tells the requester through M37's api as governance, never by
  assert.doesNotMatch(gov,/add\("m37:create"\)/);
  assert.match(gov,/notices\.sendToStaff\(a,"GOV"/);
  assert.match(m37,/implements org\.medicuria\.operations\.api\.SystemMessages/);
- assert.match(m37,/fields\.put\("routingRef","module:"\+fromModule\)/);
+ // The sending module is handed to the shared message(...) step, which records it as routingRef.
+ assert.match(m37,/return message\(onBehalfOf,"module:"\+fromModule,commandId,/);
+ assert.match(m37,/fields\.put\("routingRef",routing\)/);
 });
 test("the register of decisions adds HR decisions read through the HR api",()=>{
  assert.match(ws,/\/api\/hr\/proxy\/decisions\/mine/);

@@ -51,7 +51,9 @@ try{
  await page.evaluate(({patient,encounter})=>window.__setContext({patient,encounter}),{patient:P,encounter:E});await page.locator(`[data-current="${P}"]`).waitFor();await top().click();await cookie('synthetic-session-b');assert.equal(await take(),null);await top().click();assert.equal(await take(),null);pass();
  await page.evaluate(()=>window.__setContext(null));await page.locator('[data-current=""]').waitFor();await page.evaluate(({patient,encounter})=>window.__setContext({patient,encounter}),{patient:P,encounter:E});await page.locator(`[data-current="${P}"]`).waitFor();
  await top().click();await context.clearCookies();assert.equal(await take(),null);await top().click();assert.equal(await take(),null);pass();
- await cookie('synthetic-session-b');await top().click();await page.evaluate(()=>window.__setDirty(true));await page.getByRole('link',{name:'Diagnoses for this encounter',exact:true}).click();assert.equal(await take(),null);pass();
+ await cookie('synthetic-session-b');await top().click();await page.evaluate(()=>window.__setDirty(true));await page.getByRole('link',{name:'Record a diagnosis',exact:true}).click();assert.equal(await take(),null);
+ // Unsaved text: the page asks in its own dialog; staying keeps the person here and nothing is carried.
+ const asked=page.locator('dialog[open]');await asked.waitFor();assert.match(await asked.innerText(),/You have unsaved changes/);await page.keyboard.press('Escape');await asked.waitFor({state:'detached'});assert.equal(new URL(page.url()).pathname,'/');assert.equal(await take(),null);pass();
  // Codex regression: a shell intent to the named note editor must preserve verified encounter context.
  await page.evaluate(()=>{window.__setDirty(false);window.__setContext(null);});await page.locator('[data-current=""]').waitFor();
  await page.evaluate(({patient,encounter})=>{window.__setContext({patient,encounter});window.__target="/workforce/clinical-notes/note-editor";},{patient:P,encounter:E});await page.locator(`[data-current="${P}"]`).waitFor();

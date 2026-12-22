@@ -10,7 +10,7 @@ import {uuidV4} from "./uuid";
 import {showTime} from "./facility-profile";
 
 const BASE="/api/operations/proxy/connectors/M37/";
-export type M37Item={id:string;title:string;urgent:boolean;read:boolean;at:string|null;link:string|null};
+export type M37Item={id:string;title:string;urgent:boolean;critical?:boolean;read:boolean;at:string|null;link:string|null};
 export type M37Phase="loading"|"ready"|"denied"|"failed";
 const str=(v:unknown)=>typeof v==="string"?v:null;
 
@@ -20,7 +20,7 @@ export function parseM37Inbox(body:unknown):M37Item[]|null{
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>{
   const sev=String(str(x.severity)??str(x.priority)??"").toUpperCase(),link=str(x.deep_link)??str(x.deepLink);
   return {id:String(x.item_id??x.itemId??x.notificationId??x.id??""),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),
-   urgent:["CRITICAL","HIGH","URGENT"].includes(sev),
+   critical:sev==="CRITICAL",urgent:["CRITICAL","HIGH","URGENT"].includes(sev),
    read:x.acknowledged===true||x.read===true||x.state==="ACKNOWLEDGED"||x.status==="ACKNOWLEDGED"||x.status==="READ",
    at:str(x.created_at)??str(x.createdAt),link:link&&/^\/workforce\/[A-Za-z0-9/_?=&.-]*$/.test(link)?link:null};
  }).filter(n=>n.id);

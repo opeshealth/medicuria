@@ -19,6 +19,7 @@ import {Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {StateMessage} from "../../dashboards/kit";
 import {Banner,Bars,Btn,Card,Crumb,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
 import {NotificationsView} from "../../dashboards/dw/dw-inbox";
+import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -36,6 +37,7 @@ import {PeriodPicker,chosenRange,type PeriodChoice} from "../../statistics/Perio
 import {monthOf} from "../../statistics/periods";
 import {useAreaData,type AreaData} from "../../statistics/useAreaData";
 import {Busy,StatProvider,isOff,useStat} from "../../statistics/ui";
+import {WorkByJobSetting} from "../../signing/WorkByJobSetting";
 import dirCss from "./director.module.css";
 
 export type View="home"|"approvals"|"money"|"activity"|"departments"|"staff"|"supplies"|"quality"|"followup"|"announce"|"delegation"|"reports"|"settings"|"account"|"notices"|"help";
@@ -563,6 +565,9 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
    :<Table cols={[tr("Day","Jour"),tr("Received","Encaissé")]} rows={five.map(c=>({key:c.day+c.currency,cells:[c.day,<span key="r" className="tnum">{moneyOf(c.received,c.currency,L==="fr"?"fr":"en")}</span>]}))}/>;};
  const home=<>
   {role==="acting"&&!myDelegation&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>{tr("You can read, not decide, until the director names you.","Lecture seule sans délégation.")}</Banner>}
+  {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
+  <h1 id="my-work" className="visually-hidden">{tr("My work","Mon travail")}</h1>
+  <HomeUrgentAlerts lang={L==="fr"?"fr":"en"} href={"?view=notices"+(askedRole?"&role="+askedRole:"")}/>
   <div className="hero">
    <div className="greet"><span>{tr("Welcome back,","Bon retour,")}</span><b>{state.person?.name||state.user||PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today?today.split("-").reverse().join("/"):""}</span></div>
    <Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} onClick={()=>go("approvals",nextApproval)}/>
@@ -826,6 +831,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
        service refuses self-approval; the button opens it, or says why not when this session may not open that module. */}
    <ListTools><Btn primary icon={Pencil} label={tr("Propose a change","Proposer un changement")} href={screenPath("M29-S01")} why={allowedModule("M29")?undefined:tr("The facility settings screen is not open to this session.","L’écran des paramètres de l’établissement n’est pas ouvert à cette session.")}/></ListTools>
   </SetupPage>
+  {role==="director"&&<WorkByJobSetting lang={L}/>}
   {linksCard("settings")}</>;
 
  const help=<>

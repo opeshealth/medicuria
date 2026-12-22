@@ -37,7 +37,7 @@ No migration is added. The existing scripts are enough, applied by a DBA in this
 
 1. In the identity database: `workforce_grant_admin_v1.sql`, then `workforce_grant_feed_reader_v1.sql`.
 2. The chart's provision job creates `medicuria_operations_grant_sync` as a restricted NOLOGIN role.
-3. After the operations-core migrations, in `medicuria_operations` as `medicuria_operations_migrator`: `services/identity/db/operations_workforce_grants_sync_authority_v1.sql`.
+3. After the operations-core migrations, in `medicuria_operations` as `medicuria_operations_migrator`: `services/identity/db/operations_workforce_grants_sync_authority_v1.sql`, then `services/identity/db/operations_staff_job_holders_sync_v1.sql` (after V1323). In the identity database, `services/identity/db/staff_job_holders_feed_v1.sql` lets the sync read who holds which job. Until both are applied the grants are synchronised as before and the log says `grant_sync_job_holders_skipped`.
 4. Create the two logins. The names are examples. Set the passwords with `\password` in `psql` and store them at `grant-sync/feed-db-password` and `grant-sync/operations-db-password`.
 
 ```sql

@@ -198,7 +198,7 @@ paths:
   /internal/sign-ins:
     get:
       operationId: signIns
-      summary: The person's own last 30 sign-in attempts (V430; 2-doctor My profile > Security, last sign-in and devices)
+      summary: The person's own staff ID and last 30 sign-in attempts (V430; 2-doctor My profile > Security, last sign-in and devices)
       description: 'Called only by the Medicuria web server with its back-channel unlock secret, for the user_ref of the staff session it has
         verified (the browser never names the user_ref), so a person reads only their own history. Each attempt on a known account is
         recorded at sign-in: time, success, a short device label (browser and system only) and the client address. Newest first, at most 30.'
@@ -217,8 +217,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [staffId, items]
                 properties:
+                  staffId:
+                    type: [string, 'null']
+                    maxLength: 16
+                    description: The staff ID this person signs in with. My profile shows it when the staff file is not linked to the account yet; null without a sign-in here.
                   items:
                     type: array
                     maxItems: 30

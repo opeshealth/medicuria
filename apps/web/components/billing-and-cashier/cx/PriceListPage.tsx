@@ -25,6 +25,8 @@ import type {Act,Col} from "./Kit";
 import {CATS,CAT_ICON,catOf,listOf,numv,stateWord,str,useCursorList,useFmt,useGet} from "./data";
 import type {Cat,Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {useFeeAct} from "./ConsultationFee";
+import type {FeeSetup} from "../../../lib/billing-and-cashier/consultation-fee";
 import {useW} from "./words";
 
 /** The drawn units and the codes a charge code keeps for them. */
@@ -92,6 +94,9 @@ export function PriceListPage(){
  // The new price waiting for an active item stands on another line, perhaps on another page: it is read for the item that is open.
  const chosen=list.rows.find(r=>r.priceId===sel);
  const waiting=useGet<Paged<PriceItem>>(chosen?.status==="ACTIVE"?"price-list":null,{chargeCode:chosen?.chargeCode,status:"DRAFT",limit:1},[tick]).data?.items?.[0];
+ // "This item is the consultation fee": the consultation points are read when an item in use is open, for a job that may propose it.
+ const feeSetup=useGet<FeeSetup>(canConfig&&chosen?.status==="ACTIVE"?"consultation-fees/setup":null,undefined,[tick]).data??null;
+ const fee=useFeeAct({chargeCode:chosen?.chargeCode,setup:feeSetup,done});
  /** The second person's two buttons for a proposed price. */
  const decide=(r:PriceItem)=><Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={w("You proposed it: another person approves")} onClick={()=>void step(r,"approve")}/>
   <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve prices.")} onClick={()=>void step(r,"retire")}/></Row>;
@@ -110,7 +115,7 @@ export function PriceListPage(){
    <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w("In use since"),f.day(r.effectiveFrom)||"—"],[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
    {next&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("New price")} {price(next)} {w("from")} {f.day(next.effectiveFrom)||"—"}, {w("proposed by")} {by}.</Note>}
    {next?decide(next):prop?decide(r):null}
-   <Actions items={[canConfig&&active&&change,canConfig&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
+   <Actions items={[canConfig&&active&&change,canConfig&&active&&fee,canConfig&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
   </>;};
  const groups=list.counts?.byGroup??{};const chipCounts={All:Object.values(groups).reduce((n,x)=>n+x,0),...Object.fromEntries(CATS.map(c=>[c,groups[groupOf(c)]??0]))};
  const byState=Object.entries(whole?.counts?.byState??{}).map(([k,n])=>[w(st({status:k})),n] as [string,number]);

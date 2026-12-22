@@ -173,6 +173,11 @@ const STATES:Record<string,Pair>={
  COUNT_GAIN:p("More found when counting","Excédent constaté au comptage"),COUNT_LOSS:p("Less found when counting","Manquant constaté au comptage"),
  EMR_FILE_CORRECTION:p("Corrected from the hospital’s own file","Corrigé d’après le fichier de l’hôpital"),
  OPENING_STOCK:p("Opening stock","Stock d’ouverture"),RETURN:p("Return","Retour"),
+ SUPPLIER_DELIVERY:p("Delivery from the supplier","Livraison du fournisseur"),TRANSFER_IN:p("Received from another store","Reçu d’un autre magasin"),TRANSFER_OUT:p("Sent to another store","Envoyé à un autre magasin"),
+ WARD_RETURN:p("Returned unused by a ward","Retourné non utilisé par un service"),RETURN_TO_SUPPLIER:p("Returned to the supplier","Retourné au fournisseur"),
+ DAMAGED:p("Damaged or broken","Abîmé ou cassé"),STOCK_CORRECTION:p("Correction of an error","Correction d’une erreur"),
+ // Storage places of the pharmacy (5-pharmacy.html).
+ MAIN_SHELVES:p("Main shelves","Rayons principaux"),FRIDGE:p("Fridge","Réfrigérateur"),
  PRODUCT_CHECKED:p("Product checked","Produit vérifié"),LABEL_CHECKED:p("Label checked","Étiquette vérifiée"),
  NAME_CHECKED:p("Name checked","Nom vérifié"),BIRTH_DATE_CHECKED:p("Date of birth checked","Date de naissance vérifiée"),
  BENEFIT_OUTWEIGHS_RISK:p("The benefit outweighs the risk","Le bénéfice l’emporte sur le risque"),
@@ -189,6 +194,8 @@ export function stateLabel(code:unknown,lang:string):string{
  if(typeof code!=="string"||!code.trim())return "—";
  const key=code.trim().toUpperCase().replace(/[\s-]+/g,"_");
  if(Object.hasOwn(STATES,key))return STATES[key][lang==="fr"?"fr":"en"];
+ // A code of an earlier set-up keeps its marker in the records; staff read the words without it.
+ if(/^SYNTHETIC_./.test(key))return stateLabel(key.slice(10),lang);
  const words=code.trim().replace(/[_-]+/g," ").toLowerCase();
  return words.charAt(0).toUpperCase()+words.slice(1);
 }

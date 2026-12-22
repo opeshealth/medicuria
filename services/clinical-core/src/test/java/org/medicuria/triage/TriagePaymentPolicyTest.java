@@ -34,11 +34,14 @@ public final class TriagePaymentPolicyTest {
   ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","PAID","cleared",false),policy).cleared(),"M19 not cleared");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","PAID","cleared",true),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"cleared without reference");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","MADE_UP","cleared",false),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"unknown M19 state");
-  // consultation fee not set up in M19 (V486): read as its own never-cleared state, even if a facility listed it
+  // consultation fee not set up in M19 (V486): read as its own state; only M19 decides whether the patient goes on
   var feeMissing=read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",false),policy);
   ok("FEE_NOT_CONFIGURED".equals(feeMissing.state())&&!feeMissing.cleared(),"fee not configured is read and not cleared");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"fee not configured claimed cleared without reference");
-  ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","x:1"),policy).cleared(),"fee not configured never cleared by a policy that does not list it");
+  ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",false,"decisionRef","x:1"),policy).cleared(),"the hospital holds patients without a fee: M19 says not cleared");
+  var goesOn=read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","no-fee-set:"+caseId),policy);
+  ok(goesOn.cleared()&&"FEE_NOT_CONFIGURED".equals(goesOn.state()),"no fee set and M19 lets the patient go on: cleared, with the reason kept");
+  ok(!ConsultationArrivals.owedAtReception(goesOn),"nothing is owed at the cashier when no fee is set and the patient goes on");
   // no policy: refused as policy not configured, M19 is not asked
   ok(TriagePaymentClearance.over((a,path)->{throw new AssertionError("M19 asked without policy");},null).current(null,patient,caseId)==TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED,"no policy");
   // composition: no M19 setting at all stays UNAVAILABLE; M19 set but no policy is POLICY_NOT_CONFIGURED
@@ -57,6 +60,8 @@ public final class TriagePaymentPolicyTest {
   // the fee not set up: the routine call waits with its own code for the administrator; an emergency is called at once
   var noFee=new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",false,null);
   ok(TriageRoutineCallRefused.FEE_NOT_CONFIGURED.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),noFee))),"fee not configured code");
+  var noFeeGoesOn=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),goesOn);
+  ok(noFeeGoesOn.stage()==TriageCase.Stage.CALLED&&"FEE_NOT_CONFIGURED".equals(noFeeGoesOn.metadata().get("paymentState")),"called without a fee, and the case says why");
   var urgent=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),noFee);
   ok(urgent.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(urgent.metadata().get("paymentState")),"emergency bypass when the fee is not set up");
   // the triage queue reads the live clearance only for routine patients still before the call; emergencies are never looked up

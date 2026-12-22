@@ -40,7 +40,8 @@ final class NotificationRoleRecipientPgTest {
    for(UUID r:resources){var m=shifts.get();if(m==null)return Optional.empty();out.addAll(m.getOrDefault(r,Set.of()));}
    return Optional.of(out);
   };
-  for(UUID p:List.of(nurse,doctor,lead))grant(p);
+  // The maker holds a grant, so its messages are a person's: only the tests that name a service sender see the copy to management.
+  for(UUID p:List.of(nurse,doctor,lead,maker))grant(p);
   return new NotificationDeliveryService(store,jdbc,connector,new NotificationDispatcher.FailClosed(),NotificationRetryPolicy.standard(),
    new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),100,100,100,RecipientDirectory.FAIL_CLOSED,roster);
  }
@@ -202,5 +203,72 @@ final class NotificationRoleRecipientPgTest {
   UUID bad=message("role:lowercase");
   due(id);s.dispatchBatch(worker(),10);
   assertEquals("DEAD_LETTERED",state(bad));
+ }
+
+ // ---- V1323: hospital management receives every urgent alert (owner decision, 22 December 2026)
+ private final UUID director=UUID.randomUUID(),administrator=UUID.randomUUID(),service=UUID.randomUUID();
+ private void holds(UUID who,String job,String until){
+  admin().update("INSERT INTO medicuria_operations.staff_job_holders(cell_id,facility_id,actor_id,profile_code,source_ref,ends_at) VALUES(?,?,?,?,'job-assignment',now()+?::interval)",cell,facility,who,job,until);
+ }
+ /** An alert as a relay sends it: the sender is a service principal, not a person. */
+ private UUID alert(String recipient){
+  UUID id=message(recipient);admin().update("UPDATE medicuria_operations.items SET created_by=? WHERE id=?",service,id);return id;
+ }
+ private List<UUID> copies(){return admin().queryForList("SELECT item_id FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND recipient_ref='role:HOSPITAL_MANAGEMENT' ORDER BY created_at",UUID.class,cell,facility);}
+
+ @Test void directorAndAdministratorReceiveACopyWithoutAShiftAndCannotCloseTheDoctorsAlert(){
+  var s=service();template(s);grant(director);grant(administrator);
+  holds(director,"JOB_HOSPITAL_DIRECTOR","30 days");holds(administrator,"JOB_IT_ADMINISTRATOR","30 days");
+  shifts.set(null); // the roster does not answer: management is never read from it
+  UUID id=alert(doctor.toString());
+  s.dispatchBatch(worker(),10);s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(id));assertEquals(1,copies().size());UUID copy=copies().getFirst();
+  assertEquals("DELIVERED",state(copy));assertEquals(new TreeSet<>(List.of(director,administrator)),new TreeSet<>(recipients(copy)));
+  var row=s.inbox(as(director,"m37:inbox"),null,null,50).getFirst();
+  assertEquals(copy,row.get("item_id"));assertEquals("CRITICAL",row.get("severity"));assertNull(row.get("reference"),"no patient, encounter or observation");
+  refused("not_found",()->s.acknowledge(as(director,"m37:inbox"),id));
+  s.acknowledge(as(director,"m37:inbox"),copy);
+  assertEquals("ACKNOWLEDGED",state(copy));assertEquals("DELIVERED",state(id),"the doctor's own alert stays open");
+ }
+
+ @Test void aHeldAlertStaysWithTheCareTeamAndManagementIsToldOnce(){
+  var s=service();template(s);grant(director);holds(director,"JOB_HOSPITAL_DIRECTOR","30 days");
+  route(s,"M06_ON_DUTY_TEAM",List.of(ward),"staff:"+unrostered);shifts.set(Map.of());
+  UUID id=alert("role:M06_ON_DUTY_TEAM");
+  s.dispatchBatch(worker(),10);due(id);s.dispatchBatch(worker(),10);
+  assertEquals("QUEUED",state(id));assertEquals(1,copies().size());assertEquals(List.of(director),recipients(copies().getFirst()));
+  shifts.set(Map.of(ward,Set.of(nurse)));due(id);s.dispatchBatch(worker(),10);
+  assertEquals(List.of(nurse),recipients(id));assertEquals(1,copies().size());
+ }
+
+ @Test void withoutAHolderTheCopyWaitsForOneAndAnEndedJobReceivesNothing(){
+  var s=service();template(s);grant(director);grant(administrator);holds(administrator,"JOB_IT_ADMINISTRATOR","-1 day");
+  alert(doctor.toString());s.dispatchBatch(worker(),10);s.dispatchBatch(worker(),10);
+  UUID copy=copies().getFirst();assertEquals("QUEUED",state(copy));
+  assertEquals(List.of(copy),ids(s.inbox(as(checker,"m37:acknowledge"),null,null,50)));
+  assertEquals(List.of(0,0),s.getUrgentAlertReceivers(worker()).holders().stream().map(NotificationDeliveryService.JobHolders::count).toList());
+  holds(director,"JOB_HOSPITAL_DIRECTOR","30 days");due(copy);s.dispatchBatch(worker(),10);
+  assertEquals(List.of(director),recipients(copy));
+ }
+
+ @Test void aRefusedAlertStillReachesManagementAndAPersonsMessageIsNotCopied(){
+  var s=service();grant(director);holds(director,"JOB_HOSPITAL_DIRECTOR","30 days"); // no template: M37 refuses the alert itself
+  UUID id=alert(doctor.toString());s.dispatchBatch(worker(),10);s.dispatchBatch(worker(),10);
+  assertEquals("DEAD_LETTERED",state(id));assertEquals(List.of(director),recipients(copies().getFirst()));
+  message(doctor.toString());s.dispatchBatch(worker(),10);
+  assertEquals(1,copies().size(),"a message a person wrote is not copied");
+ }
+
+ @Test void theReceivingJobsAreAnAuditedSettingAndTheBuiltInRoleHasNoRoute(){
+  var s=service();
+  assertEquals(List.of("JOB_HOSPITAL_DIRECTOR","JOB_IT_ADMINISTRATOR"),s.getUrgentAlertReceivers(worker()).jobs());
+  refused("capability_denied",()->s.putUrgentAlertReceivers(as(maker,"m37:deliver"),List.of("JOB_HOSPITAL_DIRECTOR"),0));
+  refused("invalid_settings",()->s.putUrgentAlertReceivers(worker(),List.of(),0));
+  refused("invalid_settings",()->s.putUrgentAlertReceivers(worker(),List.of("a,b"),0));
+  assertEquals(1,s.putUrgentAlertReceivers(worker(),List.of("JOB_HOSPITAL_DIRECTOR"),0));
+  refused("stale_revision",()->s.putUrgentAlertReceivers(worker(),List.of("JOB_IT_ADMINISTRATOR"),0));
+  assertEquals(List.of("JOB_HOSPITAL_DIRECTOR"),s.getUrgentAlertReceivers(worker()).jobs());
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_settings_audit WHERE cell_id=? AND facility_id=? AND event='M37_SETTINGS_CHANGED' AND actor_id=?",Integer.class,cell,facility,maker));
+  refused("invalid_role_route",()->s.proposeRoleRoute(as(maker,"m37:approve"),"HOSPITAL_MANAGEMENT",List.of(ward),"staff:"+lead,"Synthetic route"));
  }
 }

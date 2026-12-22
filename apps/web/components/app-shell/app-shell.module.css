@@ -464,7 +464,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:calc(var(--layer-drawer) + 1);background:var(--surface);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom)}
  .mbar>a,.mbar>button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:7px 2px;border:0;background:none;color:var(--text);font:inherit;font-size:12px;line-height:1.2;text-align:center;text-decoration:none;cursor:pointer}
  .mbar>a>span,.mbar>button>span{max-width:100%;overflow:hidden;overflow-wrap:anywhere}
- .mbar>a[aria-current]{color:var(--nav-selected-bg);font-weight:700}
+ .mbar>a[data-current]{color:var(--nav-selected-bg);font-weight:700}
  .mbar>a:focus-visible,.mbar>button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
  .shell:has([data-shell-mbar]) .menu{display:none}
  .shell:has([data-shell-mbar]) .main{padding-bottom:90px}

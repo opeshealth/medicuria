@@ -33,7 +33,7 @@ const m37TypePreferences=/^connectors\/M37\/notification-preferences$/;
 // M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling is allowed (POST only); the provider callback is NOT proxied.
 const m37Redrive=new RegExp("^connectors/M37/"+uuid+"/redrive$");
 // settings/critical-acknowledgement-note (V1278): when a critical message needs a note to be acknowledged; m37:deliver reads, m37:approve changes.
-const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|allocation|limits)$/;
+const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|settings\/urgent-alert-receivers|allocation|limits)$/;
 // M37 schedule a QUEUED notification (POST {at}); the server validates the window (not past, at most 30 days) and state.
 const m37Schedule=new RegExp("^connectors/M37/"+uuid+"/schedule$");
 const mortuaryList=/^M27\/cases$/;

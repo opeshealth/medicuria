@@ -55,7 +55,10 @@ public record ReceptionSettings(long version,String pointBlocks,String pointFloo
   /** The gate QR scan (and the attendance rows) on My workday. */
   GATE_SCAN("workdayGateScan","m01.reception.workdayGateScan","workday_gate_scan","OFF","ON|OFF"),
   /** Where this hospital's server runs: ON_PREMISES lets the top bar say "Online (Local)"; HOSTED says "Online". */
-  INSTALLATION("installationType","m01.facility.installationType","installation_type","ON_PREMISES","ON_PREMISES|HOSTED");
+  INSTALLATION("installationType","m01.facility.installationType","installation_type","ON_PREMISES","ON_PREMISES|HOSTED"),
+  /** V1215: must the identity document type be chosen at registration? "No document presented" is always a valid choice. Emergency, mass casualty,
+   *  unknown patient, newborn and import registrations are never refused for it. */
+  IDENTITY_DOCUMENT("identityDocumentType","m01.reception.identityDocumentType","identity_document_type","REQUIRED","REQUIRED|OPTIONAL");
   private final String field,key,column,standard;private final java.util.regex.Pattern allowed;
   ScreenOption(String field,String key,String column,String standard,String allowed){
    this.field=field;this.key=key;this.column=column;this.standard=standard;this.allowed=allowed==null?null:java.util.regex.Pattern.compile(allowed);
@@ -81,6 +84,8 @@ public record ReceptionSettings(long version,String pointBlocks,String pointFloo
   for(String l:lines)if(!CLOCK_TIME.matcher(l.substring(0,l.indexOf('|'))).matches())throw no("invalid_settings");
   return String.join("\n",lines);
  }
+ /** Is the identity document type compulsory at registration (V1215)? */
+ boolean identityDocumentRequired(){return "REQUIRED".equals(screen.get(ScreenOption.IDENTITY_DOCUMENT.field()));}
  /** The steps of the day plan as [{code,en,fr}]; the code is the time of the step. */
  List<Map<String,Object>> dayPlan(){return entries(screen.get(ScreenOption.DAY_PLAN.field()));}
  /** Same administrator capability as the identity proof settings: one "change patient desk settings" permission. */

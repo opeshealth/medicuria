@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: M03 reception arrival identification (Confirm identity, steps 1 and 2)
-  version: 1.5.0
+  version: 1.6.0
   description: >-
     Drawing 4-reception.html "Confirm identity". Links an arrival waiting for identity to the M01 patient and records this visit's type and
     payment intent. V842 adds the optional service point: the receptionist may send the arrival to another active consultation point of the
@@ -12,6 +12,7 @@ info:
     check-in point, and refuses pay later (EMERGENCY_PAY_LATER) when the visit type is not EMERGENCY.
     1.5.0 (V1160, additive) adds bookingReason to the arrivals list, and declaredPhone carries the registered phone of a patient who came for an
     appointment, for callers who may read it.
+    1.6.0 (additive) adds awaitingTriage to the arrivals list, so the triage lists can show a patient nobody has opened a triage case for.
 servers:
   - url: /api/v1/triage
 paths:
@@ -208,6 +209,12 @@ paths:
                           description: V1160. The reason given when the appointment was booked, when the check-in point has no written question to hold it.
                             Null when answers already holds it, when none was given, for the other channels, and when the booked patient is outside
                             the caller's care scope.
+                        awaitingTriage:
+                          type: boolean
+                          description: 1.6.0. True while the identified arrival waits for triage and no triage case of the patient has been worked on since
+                            the arrival. A holder of triage:intake opens the case with POST /patients/{patientId}/cases/{caseId}/intake, using the arrival
+                            id as the case id, so a double press or a lost reply never opens a second one. False once a case, a queue ticket at any point
+                            or a hold naming a triage case exists.
                   truncated:
                     type: boolean
                   points:

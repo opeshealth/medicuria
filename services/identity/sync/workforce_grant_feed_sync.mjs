@@ -52,7 +52,25 @@ async function closeClinical(clinicalClient,fac,list,now){
  });
  return closed;
 }
-export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient=null,cells,onUnfed=()=>{},deactivateUnfed=false,keepSourceRef=null,now=Date.now}){
+/**
+ * Who holds which job now (staff_assignments, approved and running) -> medicuria_operations.staff_job_holders, so that urgent alerts reach the
+ * holders of the hospital's chosen jobs. Its own transactions: nothing here can undo or stop the grants. An installation where the two scripts
+ * (staff_job_holders_feed_v1.sql, operations_staff_job_holders_sync_v1.sql) are not applied yet is reported, not failed.
+ */
+async function syncJobHolders(feedClient,writerClient,cell,fac){
+ const rows=await inTx(feedClient,"medicuria_identity_grant_feed_reader",async()=>{
+  await guc(feedClient,"medicuria.cell",cell);
+  await guc(feedClient,"medicuria.facility",fac);
+  return (await feedClient.query("SELECT actor_id,profile_code,max(ends_at)::text AS ends_at FROM medicuria_identity.staff_assignments WHERE cell_id=$1 AND facility_id=$2 AND status='ACTIVE' AND starts_at<=clock_timestamp() AND ends_at>clock_timestamp() GROUP BY actor_id,profile_code",[cell,fac])).rows;
+ });
+ return inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
+  await guc(writerClient,"medicuria.cell",cell);
+  await guc(writerClient,"medicuria.facility",fac);
+  return Number((await writerClient.query("SELECT medicuria_operations.apply_staff_job_holders($1,$2,$3::jsonb) AS changed",[cell,fac,JSON.stringify(rows)])).rows[0]?.changed??0);
+ });
+}
+const NOT_INSTALLED=["42P01","42501","42883"]; // no such table, not allowed yet, no such function
+export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient=null,cells,onUnfed=()=>{},onJobHolders=()=>{},deactivateUnfed=false,keepSourceRef=null,now=Date.now}){
  if(!feedClient||!writerClient||feedClient===writerClient)throw new Error("distinct_feed_and_writer_clients_required");
  if(clinicalClient&&(clinicalClient===feedClient||clinicalClient===writerClient))throw new Error("distinct_clinical_client_required");
  if(!Array.isArray(cells)||!cells.length||!cells.every(c=>typeof c==="string"&&UUID.test(c)))
@@ -99,6 +117,8 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalCl
     });
     if(unfed.length)onUnfed(fac,unfed.length,deactivate);
    }catch(e){failures.add("operations_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
+   try{onJobHolders(fac,{changed:await syncJobHolders(feedClient,writerClient,cell,fac)});}
+   catch(e){if(NOT_INSTALLED.includes(e?.code))onJobHolders(fac,{skipped:e.code});else failures.add("job_holders_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
    if(clinicalClient)try{total.clinicalClosed+=await closeClinical(clinicalClient,fac,list,now());}
    catch(e){failures.add("clinical_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
   }

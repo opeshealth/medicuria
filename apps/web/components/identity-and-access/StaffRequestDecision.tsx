@@ -45,7 +45,7 @@ export function StaffRequestDecision({requests,lang,onDone}:{requests:readonly R
   </form>}
   <div aria-live="polite">
    {good.length>0&&<p className="fnote"><CircleCheck aria-hidden="true" className="icon-md"/> <b>{out?.approve?t("Approved: ","Approuvé : "):t("Refused: ","Refusé : ")}</b>{good.map(x=>x.name).join(", ")}. {t("The administrator who asked is told.","L’administrateur qui a demandé est prévenu.")}</p>}
-   {out?.approve&&later.length>0&&<p className="fnote"><b>{t("Next step: ","Étape suivante : ")}</b>{t("someone in Human Resources who approves staff files still has to accept the link with the staff file (Waiting for me, Sign-in account links): ","une personne des ressources humaines qui approuve les dossiers doit encore accepter le lien avec le dossier (En attente pour moi, Comptes de connexion) : ")}{later.map(x=>x.name).join(", ")}.</p>}
+   {out?.approve&&later.length>0&&<p className="fnote"><b>{t("Next step: ","Étape suivante : ")}</b>{t("the staff file is linked within a few minutes by itself. If it is not, someone in Human Resources accepts the link (Waiting for me, Sign-in account links): ","le dossier est lié de lui-même en quelques minutes. Sinon, une personne des ressources humaines accepte le lien (En attente pour moi, Comptes de connexion) : ")}{later.map(x=>x.name).join(", ")}.</p>}
    {bad.length>0&&<div role="alert"><p><TriangleAlert aria-hidden="true" className="icon-md"/> <b>{t("Not done:","Non effectué :")}</b></p><ul>{bad.map(x=><li key={x.key}><b>{x.name}</b>: {refusalText(lang,x.code)}</li>)}</ul></div>}
   </div>
  </div>;

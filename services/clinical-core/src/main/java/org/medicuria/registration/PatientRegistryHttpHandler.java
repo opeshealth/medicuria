@@ -171,10 +171,10 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   return new RegistrationDraft(text(b,"legalName",false),dob==null?null:LocalDate.parse(dob),age==null?null:Math.toIntExact((Long)age),
    RegistrationDraft.BirthInformation.valueOf(text(b,"birthInformation",true)),text(b,"language",true),cleared,RegistrationDraft.AdministrativeSex.fromCode(text(b,"administrativeSex",false)));
  }
- private byte[] fingerprint(UUID command,RegistrationDraft d){
+ private byte[] fingerprint(UUID command,RegistrationDraft d,RegistrationIdentityDocument document){
   try{
    var mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(fingerprintKey,"HmacSHA256"));
-   return mac.doFinal((command+"|"+d.legalName()+"|"+d.dateOfBirth()+"|"+d.estimatedAgeYears()+"|"+d.birthInformation()+"|"+d.language()+"|"+RegistrationDraft.AdministrativeSex.codeOf(d.administrativeSex())).getBytes(StandardCharsets.UTF_8));
+   return mac.doFinal((command+"|"+d.legalName()+"|"+d.dateOfBirth()+"|"+d.estimatedAgeYears()+"|"+d.birthInformation()+"|"+d.language()+"|"+RegistrationDraft.AdministrativeSex.codeOf(d.administrativeSex())+document.fingerprint()).getBytes(StandardCharsets.UTF_8));
   }catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
  }
 
@@ -182,8 +182,8 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
-   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required"->409;
-   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings","day_step_not_in_plan"->422; // invalid_settings: a settings change outside its bounds; day_step_not_in_plan: no such step in the day plan now
+   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required","code_not_active","identifier_in_use"->409;
+   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","identity_document_required","identity_document_number_required","issuer_required","invalid_value","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings","day_step_not_in_plan"->422; // invalid_settings: a settings change outside its bounds; day_step_not_in_plan: no such step in the day plan now
    default->503;
   };
  }
@@ -261,7 +261,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     if(settings&&reception){ // reception desk settings: lists are code|English|French lines (StrictJson bodies are flat)
      allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode",
       "noAnswerButton","panelVisitType","emergencyMark","reviewQuestionRow","phonePointPicker","teamView","consentRemindersOnTasks","defaultTaskWard","defaultTaskKind","recordsOfficeRole",
-      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType");
+      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType","identityDocumentType");
      // V1156: every choice is optional in the body; one left out keeps the value in force.
      Map<String,String> screen=new LinkedHashMap<>();
      for(var o:ReceptionSettings.ScreenOption.values())if(body.containsKey(o.field()))screen.put(o.field(),text(body,o.field(),true));
@@ -329,16 +329,22 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(changes?changeHistory(svc,a,patient,now):duplicates(svc,a,patient,20,now)),rid);return;}
     if(isRead){Map<String,Object> out=new LinkedHashMap<>(svc.read(a,patient));attachDocuments(out,a,patient,now);send(x,200,render(out),rid);return;}
     if(patient==null&&!merge){ // register
-     allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared","administrativeSex");
+     allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared","administrativeSex",
+      "identityDocumentType","identityDocumentNumber","identityDocumentIssuer","identityDocumentLater");
      UUID command=uuid(body.get("commandId"));RegistrationDraft d=draft(body);UUID newPatient=UUID.randomUUID();
-     var cmd=new RegistrationCommand(newPatient,command,rid,fingerprint(command,d),d,now);
-     var r=new RegistrationJdbc(connections.forActor(a)).create(a,cmd,posture.facilityActive(a),posture.shiftValid(a,now),posture.grantsCurrent(a,now),false,now);
+     var document=new RegistrationIdentityDocument(text(body,"identityDocumentType",false),text(body,"identityDocumentNumber",false),text(body,"identityDocumentIssuer",false),text(body,"identityDocumentLater",false));
+     var cmd=new RegistrationCommand(newPatient,command,rid,fingerprint(command,d,document),d,now);
+     // The document is kept with the registration (same transaction, same command id), so a retry after a lost reply adds neither a patient nor a document.
+     var attributes=patientPhones==null?null:patientPhones.apply(a);
+     RegistrationJdbc.DocumentStore store=attributes==null?null:(c,p,doc)->attributes.addAtRegistration(c,a,command,p,doc,now);
+     var r=new RegistrationJdbc(connections.forActor(a)).create(a,cmd,posture.facilityActive(a),posture.shiftValid(a,now),posture.grantsCurrent(a,now),false,now,document,store);
      switch(r.state()){
       case COMMITTED->send(x,201,"{\"patientId\":"+json(r.patientId().toString())+",\"identityStatus\":\"PROVISIONAL\",\"revision\":1}",rid);
       case REPLAYED->send(x,200,"{\"patientId\":"+json(r.patientId().toString())+",\"replay\":true}",rid);
       case CONFLICT->send(x,409,ClinicalResponse.problem(409,"command_id_reused"),rid);
       case REJECTED->send(x,403,ClinicalResponse.problem(403,"registration_refused"),rid);
       case SEX_REQUIRED->send(x,422,ClinicalResponse.problem(422,"administrative_sex_required"),rid);
+      case IDENTITY_DOCUMENT_REQUIRED->send(x,422,ClinicalResponse.problem(422,"identity_document_required"),rid);
       default->send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);
      }
      return;

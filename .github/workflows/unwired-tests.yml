@@ -49,6 +49,7 @@ jobs:
             tests/web_small_defects_d50.test.mjs tests/legacy_coded_redirect_matrix.test.mjs tests/no_shadowed_route_pages.test.mjs tests/web_frontend_defects_batch3.test.mjs \
             tests/clinical_cell_session.test.mjs \
             tests/demo_login.test.mjs \
+            tests/own_staff_id_everywhere.test.mjs \
             tests/m29_facility_settings.test.mjs tests/no_internal_codes_in_ui.test.mjs \
             tests/hospital_display_profile_access.test.mjs \
             tests/m05_note_rendering_security.test.mjs \
@@ -75,6 +76,7 @@ jobs:
             tests/consultation_admin_web.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
+            tests/own_staff_id_everywhere.test.mjs \
             tests/synthetic_ci_gates_default_dark.test.mjs \
             tests/facility_zone_screens.test.mjs \
             tests/facility_time_helper.test.mjs \
@@ -198,6 +200,7 @@ jobs:
             tests/triage_acuity_policy_bff.test.mjs \
             tests/triage_dashboard.test.mjs \
             tests/triage_stations.test.mjs \
+            tests/waiting_for_triage.test.mjs \
             tests/ui_audit_v2_css_guards.test.mjs
       - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
         run: |
@@ -205,6 +208,9 @@ jobs:
             tests/b4_drawn_words.test.mjs \
             tests/blood_drawn_create_forms.test.mjs \
             tests/cx_pages.test.mjs \
+            tests/cashier_patient_search.test.mjs \
+            tests/consultation_fee_setup.test.mjs \
+            tests/emergency_file_and_staff_dialog.test.mjs \
             tests/demo_import_v4.test.mjs \
             tests/drawn_support_clinics_records.test.mjs \
             tests/drawn_support_registers.test.mjs \
@@ -226,6 +232,7 @@ jobs:
             tests/parity_theatre_blood_retries.test.mjs \
             tests/parity_theatre_round3.test.mjs \
             tests/pharmacy_drawn_pages.test.mjs \
+            tests/pharmacy_receive_delivery.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs
       - name: Facility settings register and hardcoded values guard

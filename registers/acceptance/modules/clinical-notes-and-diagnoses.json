@@ -480,7 +480,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the doctor's returned-work card and My reports no longer say unread when the answer is none. The consultation page no longer scrolls sideways on a phone. No clinical approval.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the doctor's returned-work card and My reports no longer say unread when the answer is none. The consultation page no longer scrolls sideways on a phone. Engineering only, 22 December 2026: whoever staffs the consultation points may make the practitioner register entry (a name and a profession, never a credential or a privilege, never their own); the entry is audited. On the consultation points page approved accounts with a clinical job can be chosen and assigned in one step. No clinical approval. Engineering only, 22 December 2026: the practitioner registry contract lets authority:work_by_job read and change the work-by-job setting only, and its answer adds the reason and whether the caller may change it. No clinical approval.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/clinical-notes-and-diagnoses.json",
     "extractedItems": 25,

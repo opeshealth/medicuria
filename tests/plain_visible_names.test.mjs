@@ -6,7 +6,7 @@ import {readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {spawnSync} from "node:child_process";
-import {plainLabel, plainFields, CONTENT_FIELDS} from "../apps/web/lib/plain-label.mjs";
+import {plainLabel, plainFields, plainLabNames, CONTENT_FIELDS} from "../apps/web/lib/plain-label.mjs";
 
 const OLD = /\b(demo|synthetic|démo|démonstration|synthétiques?)\b/i;
 const read = p => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -73,6 +73,12 @@ test("approved names stored earlier are read without the marker; patients' names
   assert.equal(plainLabel("Demo use only - not clinically approved. Cameroon reference 12"), "Standard default, to be confirmed by the hospital. Cameroon reference 12");
   assert.equal(plainLabel("Amoxicillin"), "Amoxicillin");
   assert.deepEqual(plainFields({items: [{displayEn: "SYNTHETIC gram", code: "SYNTHETIC_X", patientName: "SYNTHETIC Patient", n: null}]}, CONTENT_FIELDS), {items: [{displayEn: "Gram", code: "SYNTHETIC_X", patientName: "SYNTHETIC Patient", n: null}]});
+});
+
+test("a laboratory test of an earlier set-up is read by its plain name, and the stored name is kept beside it", () => {
+  assert.deepEqual(plainLabNames({versions: [{testCode: "FBC", display: "Full blood count (SYNTHETIC)"}, {testCode: "HB", display: "Haemoglobin"}]}),
+    {versions: [{testCode: "FBC", display: "Full blood count", storedDisplay: "Full blood count (SYNTHETIC)"}, {testCode: "HB", display: "Haemoglobin"}]});
+  assert.match(read("apps/web/app/api/lab/proxy/[...segments]/route.ts"), /route\.startsWith\("config\/"\)\?plainLabNames\(value\)/);
 });
 
 test("the files that rename stored names never switch a trigger off and never touch clinical records, money or audit rows", () => {

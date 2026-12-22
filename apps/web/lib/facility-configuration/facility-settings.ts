@@ -1,11 +1,13 @@
 // M29-S01 facility settings area: types, EN/FR text and pure helpers (unit-tested without a browser).
 type Locale="en"|"fr";
-export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"integer"|"boolean"|"select"|"json"|"list"|"codes";required?:boolean;min?:number;max?:number;options?:string[]};
+export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"integer"|"boolean"|"select"|"json"|"list"|"codes";required?:boolean;min?:number;max?:number;options?:string[];/** Words of a stored code: [English, French]. */optionLabels?:Record<string,[string,string]>};
 export type Setting={key:string;module:string;labelEn:string;labelFr:string;type:string;default?:unknown;min?:number;max?:number;allowed?:string|string[];
  ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap";clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
  web:{read:string;valuePath?:string;write?:{path:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[];
   /** Optimistic version: dotted path (see valueAt) into the setting's read answer, sent as expectedVersion; 0 when the answer has none yet. */
-  versionFrom?:string};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
+  versionFrom?:string;
+  /** Dotted path into the read answer that says whether this reader may change the value, and who may when they may not. */
+  mayPath?:string;whoEn?:string;whoFr?:string};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
 export type ProfileValues={hospitalName:string|null;defaultCurrency:string|null;defaultLanguage:string;dateFormat:string;timeFormat:string;address:string|null;phone:string|null;email:string|null;logoMediaType:string|null;logoBase64:string|null;
  city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;taxNumber?:string|null;authorisationNumber?:string|null;openingHours?:string|null;confidentialityLine?:string|null;sealWatermark?:boolean};
 export type Profile={configured:boolean;version:number;values:ProfileValues;changedBy:string|null;changedAt:string|null;timeZone?:string|null};

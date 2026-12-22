@@ -97,3 +97,12 @@ test("the settings area is on M29-S01, as an index of sections that each save on
  walk("services/operations-core/src/main/java");
  for(const k of LETTERHEAD_ONLY)assert.ok(!java.some(j=>j.includes(k)),`operations-core now stores ${k}: add it to a settings section`);
 });
+// 22 Dec 2026, training: the section said "nothing recorded" while a ward and a consultation point existed, because it read only the site plan.
+test("the structure section shows the departments, wards and points in use, and says nothing is recorded only when all are read and empty",()=>{
+ const read=p=>readFileSync("apps/web/components/"+p,"utf8");
+ const section=read("facility-configuration/HierarchySection.tsx"),data=read("hospital-areas/data.ts");
+ for(const f of ["readDepartments","readWards","readPoints"])assert.ok(section.includes(f)&&data.includes("export const "+f),f);
+ assert.match(section,/every\(l=>Array\.isArray\(l\)&&l\.length===0\)/);
+ assert.match(section,/title=\{nothing\?t\.treeEmpty:t\.planEmpty\}/);
+ assert.match(section,/list===null\?t\.inUseFailed/,"a failed read is not an empty list");
+});

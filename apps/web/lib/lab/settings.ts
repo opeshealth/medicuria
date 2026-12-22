@@ -1,6 +1,39 @@
-/** M11 settings proposals: the closed body the laboratory service accepts for each kind. Returns null when a required value is missing. No value is defaulted. */
+/** M11 settings proposals: the closed body the laboratory service accepts for each kind. Returns null when a required value is missing. No clinical value is
+ * defaulted; a test without a standard code is filed under the hospital's own code (LOCAL_CODE_SYSTEM), because the service and the database ask for one. */
 export const LAB_SETTING_KINDS=["TEST","REFERENCE_INTERVAL","CRITICAL_LIMIT","REJECTION_REASON","ESCALATION_TIMER"] as const;
 export type LabSettingKind=(typeof LAB_SETTING_KINDS)[number];
+/** The code system of a test the hospital names itself: its terminology code is then its own test code. Never a LOINC code made up here. */
+export const LOCAL_CODE_SYSTEM="urn:medicuria:hospital-local";
+/** The sections of the owner's drawing (6-laboratory.html); a hospital may write another one. */
+export const LAB_SECTIONS=["HEMATOLOGY","BIOCHEMISTRY","MICROBIOLOGY","PARASITOLOGY","SEROLOGY","URINALYSIS","BLOOD_BANK"] as const;
+export const LAB_REQUIRED:Record<LabSettingKind,readonly string[]>={TEST:["testCode","display","specimenTypeCode","requiredAnalytes","sourceRef"],REFERENCE_INTERVAL:["testCode","analyteCode","unit","sourceRef"],
+ CRITICAL_LIMIT:["testCode","analyteCode","unit","sourceRef"],REJECTION_REASON:["reasonCode","display","sourceRef"],ESCALATION_TIMER:["timerMin","escalateToRoleCode","sourceRef"]};
+const CODE_SHAPE=/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/,TERM_SHAPE=/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,SYSTEM_SHAPE=/^[A-Za-z0-9][A-Za-z0-9:/._-]{1,127}$/;
+/** The fields of the form that stop a proposal: those left empty, and those the service would refuse as they are written. */
+export function labSettingProblems(kind:LabSettingKind,form:Record<string,string>):{missing:string[];wrong:string[]}{
+ const v=(k:string)=>(form[k]??"").trim(),wrong=new Set<string>();
+ const missing=LAB_REQUIRED[kind].filter(k=>k==="requiredAnalytes"?!v(k).split(",").some(x=>x.trim()):!v(k));
+ const shape=(k:string,ok:RegExp)=>{if(v(k)&&!ok.test(v(k)))wrong.add(k);};
+ if(kind==="TEST"){
+  shape("testCode",CODE_SHAPE);shape("specimenTypeCode",CODE_SHAPE);shape("sectionCode",CODE_SHAPE);shape("terminologySystem",SYSTEM_SHAPE);shape("terminologyCode",TERM_SHAPE);
+  const lines=v("requiredAnalytes").split(",").map(x=>x.trim()).filter(Boolean);
+  if(lines.some(x=>!CODE_SHAPE.test(x))||new Set(lines).size!==lines.length||lines.length>50)wrong.add("requiredAnalytes");
+  // A standard code and its system go together; both empty means the hospital's own code.
+  if(Boolean(v("terminologySystem"))!==Boolean(v("terminologyCode")))missing.push(v("terminologySystem")?"terminologyCode":"terminologySystem");
+  // The test's own code stands in for the standard one, which may not hold a colon.
+  if(!v("terminologyCode")&&v("testCode")&&!TERM_SHAPE.test(v("testCode")))wrong.add("testCode");
+  if(v("readyInMinutes")&&!(/^\d+$/.test(v("readyInMinutes"))&&Number(v("readyInMinutes"))>=1&&Number(v("readyInMinutes"))<=525600))wrong.add("readyInMinutes");
+  if(v("containerText").length>80)wrong.add("containerText");
+  if(v("volumeMl")&&!(/^\d{1,4}(\.\d{1,3})?$/.test(v("volumeMl"))&&Number(v("volumeMl"))>0&&Number(v("volumeMl"))<=1000))wrong.add("volumeMl");
+  if(v("collectionNote").length>400)wrong.add("collectionNote");
+ }else if(kind==="REFERENCE_INTERVAL"||kind==="CRITICAL_LIMIT"){
+  shape("testCode",CODE_SHAPE);shape("analyteCode",CODE_SHAPE);shape("unit",/^\S{1,64}$/);
+  if(!v("lowerBound")&&!v("upperBound"))missing.push("lowerBound");
+  for(const k of ["lowerBound","upperBound"])if(v(k)&&!/^-?\d{1,18}(\.\d{1,12})?$/.test(v(k).replace(",",".")))wrong.add(k);
+  if(!wrong.size&&v("lowerBound")&&v("upperBound")&&Number(v("lowerBound").replace(",","."))>Number(v("upperBound").replace(",",".")))wrong.add("upperBound");
+ }
+ return {missing,wrong:[...wrong]};
+}
 export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):Record<string,unknown>|null{
  const v=(k:string)=>(form[k]??"").trim();
  const take=(keys:string[])=>keys.every(k=>v(k))?Object.fromEntries(keys.map(k=>[k,v(k)])):null;
@@ -8,7 +41,9 @@ export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):R
  if(!sourceRef||sourceRef.length>300)return null;
  switch(kind){
   case "TEST":{
-   const b=take(["testCode","display","terminologySystem","terminologyCode","specimenTypeCode"]);
+   const b=take(["testCode","display","specimenTypeCode"]);
+   if(Boolean(v("terminologySystem"))!==Boolean(v("terminologyCode")))return null;
+   const terminology={terminologySystem:v("terminologySystem")||LOCAL_CODE_SYSTEM,terminologyCode:v("terminologyCode")||v("testCode")};
    const requiredAnalytes=v("requiredAnalytes").split(",").map(x=>x.trim()).filter(Boolean);
    if(!b||!requiredAnalytes.length)return null;
    // The drawn catalogue details are optional; one that is given must be well formed (the service refuses the rest). Nothing is defaulted.
@@ -18,7 +53,7 @@ export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):R
    if(v("containerText")){if(v("containerText").length>80)return null;extra.containerText=v("containerText");}
    if(v("volumeMl")){const ml=Number(v("volumeMl"));if(!/^\d{1,4}(\.\d{1,3})?$/.test(v("volumeMl"))||!(ml>0)||ml>1000)return null;extra.volumeMl=v("volumeMl");}
    if(v("collectionNote")){if(v("collectionNote").length>400)return null;extra.collectionNote=v("collectionNote");}
-   return {...b,requiredAnalytes,...extra,sourceRef};
+   return {...b,...terminology,requiredAnalytes,...extra,sourceRef};
   }
   case "REFERENCE_INTERVAL":case "CRITICAL_LIMIT":{
    const b=take(["testCode","analyteCode","unit"]);

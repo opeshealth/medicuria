@@ -21,7 +21,7 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  for(const testCase of [{zone:"UTC",lang:"en",format:"24h"},{zone:"Africa/Douala",lang:"fr",format:"12h"},{zone:"America/New_York",lang:"en",format:"24h"},{zone:"Africa/Douala",lang:"fr",storedLanguage:"en",shellLanguage:"fr",format:"24h"},{zone:"Africa/Douala",lang:"en",format:"24h",blocked:true}]){
   const context=await browser.newContext({timezoneId:testCase.zone}),page=await context.newPage(),errors=[];page.on("pageerror",error=>errors.push(error.message));page.on("console",message=>{if(message.type()==="error")errors.push(message.text());});
-  await page.route("https://fixture.invalid/**",route=>route.fulfill({contentType:"text/html",body:`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body><div id="root">${html}</div></body></html>`}));
+  await page.route("https://fixture.invalid/**",route=>route.fulfill({contentType:"text/html",body:`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body><script>window.process={env:{}}</script><div id="root">${html}</div></body></html>`}));
   await page.addInitScript(({testCase})=>{
    if(testCase.blocked){
     for(const method of ["getItem","setItem"])Object.defineProperty(Storage.prototype,method,{configurable:true,value(){throw new DOMException("Synthetic storage denial","SecurityError");}});
@@ -30,9 +30,9 @@ try{
     if(testCase.shellLanguage)localStorage.setItem("synq_lang",testCase.shellLanguage);
    }
   },{testCase});
-  await page.goto("https://fixture.invalid/");assert.equal(await page.locator(".syn-settings-note > p").first().textContent(),"—");await page.addScriptTag({content:await readFile(path.join(temporary,"client.js"),"utf8")});await page.getByRole("status").waitFor();
+  await page.goto("https://fixture.invalid/");assert.equal(await page.locator(".syn-settings-note > p").first().textContent(),"—");await page.addScriptTag({content:await readFile(path.join(temporary,"client.js"),"utf8")});await page.locator('.syn-settings-status').waitFor({state:"attached"});
   const expected=await page.evaluate(({lang,format})=>new Date("2026-11-05T14:15:00.000Z").toLocaleTimeString(lang==="fr"?"fr-CM":"en-CM",{hour:"2-digit",minute:"2-digit",hour12:format==="12h"}),testCase);
-  assert.equal(await page.locator(".syn-settings-note > p").first().textContent(),expected);assert.equal(await page.locator("main").getAttribute("lang"),testCase.lang);assert.deepEqual(await page.evaluate(()=>window.__hydrationErrors),[]);assert.deepEqual(errors,[]);assertions++;
+  assert.equal(await page.locator(".syn-settings-note > p").first().textContent(),expected);assert.equal(await page.locator("section.syn-settings").getAttribute("lang"),testCase.lang);assert.deepEqual(await page.evaluate(()=>window.__hydrationErrors),[]);assert.deepEqual(errors,[]);assertions++;
   if(testCase.blocked){await page.getByRole("button",{name:"Save preferences",exact:true}).click();await page.getByText("This browser did not keep the preferences. They apply until you close the page.",{exact:true}).waitFor();assertions++;}
   else {const save=testCase.lang==="fr"?"Enregistrer les préférences":"Save preferences";await page.getByRole("button",{name:save,exact:true}).click();const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem("medicuria.ui.preferences.v1")));assert.equal(stored.language,testCase.lang);assert.equal(stored.timeFormat,testCase.format);assert.equal(stored.density,"compact");assert.equal(stored.contrast,"high");assert.equal(stored.motion,"reduced");assertions++;}
   if(testCase.shellLanguage){
@@ -42,7 +42,7 @@ try{
     document.documentElement.lang="en";
     window.dispatchEvent(new CustomEvent("synq-lang-change",{detail:"en"}));
    });
-   await page.getByRole("heading",{name:"Personal settings & accessibility"}).waitFor();
+   await page.getByRole("heading",{name:"Personal settings and accessibility"}).waitFor();
    await page.getByLabel("Language",{exact:true}).selectOption("fr");
    await page.getByRole("button",{name:"Enregistrer les préférences"}).click();
    assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),"fr");

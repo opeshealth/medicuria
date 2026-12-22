@@ -12,7 +12,7 @@ import {ShieldAlert,WifiOff} from "lucide-react";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Btn,Dw,DwCtx,Head,NotConnected,useAddress} from "../../dw/dw";
 import {NotificationsView} from "../../dw/dw-inbox";
-import {showTime} from "../../../../lib/facility-profile";
+import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../../lib/app-shell/patient-names";
@@ -20,6 +20,8 @@ import {hasRows,queueLabel,type QueueRow} from "../../../../lib/dashboards/triag
 import {useNurseSheet} from "../../../nursing/NursePrintSheet";
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
+import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
+import {WAITING_TEXT,mergeByArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
@@ -49,9 +51,20 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const states=useMemo(()=>caseStates(board.value),[board.value]);
  const known=useMemo(()=>loaded.queue&&loaded.queue.phase!=="loading"&&!loaded.queue.waiting?new Set(triageRows.map(r=>r.caseId)):null,[loaded.queue]); // eslint-disable-line react-hooks/exhaustive-deps
  const boardRows=useBoardRows(states,known);
- const queue=[...triageRows,...boardRows];
+ // Registered at reception and waiting for triage, with no case yet: the triage queue does not list them, so they are added here for the jobs that triage.
+ const triages=role==="triage"||role==="nurse"||role==="charge";
+ const fromReception=useWaitingArrivals(triageRows,triages&&hasRows(loaded.queue)),w=WAITING_TEXT[L];
+ const arrivals=useMemo(()=>new Map(fromReception.waiting.map(a=>[a.caseId,a])),[fromReception.waiting]);
+ const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,
+  safetyHold:false,paused:false,manualEscalation:false,assigned:false,stationSet:false,priorityCode:null,consultationPoint:null}));
+ const queue=[...mergeByArrival(triageRows,arrivalRows),...boardRows];
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];
  const names=usePatientNames([...queue,...handovers].map(r=>r.patientId));
+ // Times follow the hospital's clock: the page is drawn again when its zone arrives. The server draws the first picture before it knows the
+ // zone, and the greeting keeps that text (suppressHydrationWarning), one hour behind in Douala: the home is made afresh once in the browser.
+ const zone=useFacilityProfile().timeZone??null;
+ const [inBrowser,setInBrowser]=useState(false);
+ useEffect(()=>{setInBrowser(true);},[]);
  const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{setNow(new Date());},[loaded]);
  const [docNode,setDocNode]=useState<ReactNode>(null);
@@ -63,11 +76,11 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   role,L,t,loaded,labels,queue,handovers,
   queueState:phaseState(loaded.queue,t,L,reads.reload),handoverState:phaseState(loaded.handovers,t,L,reads.reload),
   nameOf:(id:string)=>names(id)??t.nameUnknown,
-  labelOf:(r:QueueRow)=>queueLabel(Math.max(0,queue.findIndex(q=>q.caseId===r.caseId)),L),
+  labelOf:(r:QueueRow)=>{const n=arrivals.get(r.caseId)?.queueNumber;return n?w.ticket.replace("{n}",String(n)):queueLabel(Math.max(0,queue.findIndex(q=>q.caseId===r.caseId)),L);},
   priorityName:(code:string|null)=>{if(!code)return null;const l=(labels??[]).find(x=>x.code===code);return l?(L==="fr"?l.fr:l.en):code;},
-  now,params,go,reload:reads.reload,person,board,states,
+  now,params,go,reload:()=>{reads.reload();void fromReception.reload();},person,board,states,arrivals,openArrival:fromReception.open,
   // eslint-disable-next-line react-hooks/exhaustive-deps
- }),[role,L,loaded,labels,queue,handovers,names,now,params.toString(),reads.reload,person,board.value]);
+ }),[role,L,loaded,labels,queue,handovers,names,now,zone,params.toString(),reads.reload,person,board.value,arrivals]);
 
  const key=params.get("key");
  const allowed=MENUS[role].includes(view)||(!!caseId&&MENUS[role].includes("patients"));
@@ -76,7 +89,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  if(!allowed)body=<><Head icon={ShieldAlert} title={L==="fr"?"Non autorisé":"Not allowed"} sub={L==="fr"?"Votre poste ne permet pas d’ouvrir cette page.":"Your job cannot open this page."}><Btn primary label={L==="fr"?"Revenir":"Back to work"} onClick={()=>go("home")}/></Head></>;
  else if(caseId)body=<CaseView caseId={caseId}/>;
  else switch(view){
-  case "home":body=<HomeView/>;break;
+  case "home":body=<HomeView key={inBrowser?"browser":"server"}/>;break;
   case "arrival":body=<ArrivalView/>;break;
   case "patients":case "resus":case "leaving":body=<ListView kind={view}/>;break;
   case "obs":body=<ObsView/>;break;
@@ -90,11 +103,15 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  }
  const ctx=useMemo(()=>({L,doc:(title:string,node:ReactNode)=>{setDocNode(node);setDocTitle(title);sheet.print(title);}}),[L,sheet]);
  return <div className={ems.ws}>
+  {/* The drawn home has no visible page title: the one h1 names it "My work", as on the other drawn homes. Every other view has its own head. */}
+  {allowed&&view==="home"&&!caseId&&<h1 id="my-work" className="visually-hidden">{L==="fr"?"Mon travail":"My work"}</h1>}
   <Dw wrap={Dw10} home={view==="home"&&!caseId} attrs={{"data-emergency-workspace":"","data-view":view,lang:L}}>
    <DwCtx.Provider value={ctx}><EdProvider value={value}>
     {(!profile||askedRole)&&<label className="fsel" style={{marginBottom:8}}>{L==="fr"?"Écrans du poste":"Screens of the job"}
      <select value={role} onChange={e=>navigate({view:null,role:e.target.value})}>{ROLES.map(r=><option key={r} value={r}>{ROLE_TITLE[r][L==="fr"?1:0]}</option>)}</select></label>}
     {!reads.online&&<p className="note" role="alert"><WifiOff aria-hidden="true" width={14} height={14}/> {t.offline}</p>}
+    {triages&&fromReception.unread&&<p className="note" role="alert">{w.unread}</p>}
+    {triages&&fromReception.hidden>0&&<p className="note" role="status">{w.hidden.replace("{n}",String(fromReception.hidden))}</p>}
     {body}
     {view==="home"&&!caseId&&<p className="note" data-emergency-updated="">{reads.lastOk?t.updated.replace("{t}",showTime(new Date(reads.lastOk).toISOString())):t.never}</p>}
     {profile===null&&askedRole===null&&<NotConnected title={L==="fr"?"Poste inconnu":"Job not known"} why={L==="fr"?"Le profil de votre poste n’est pas connu ; les écrans de l’infirmière-cheffe sont affichés. Les services décident de ce que vous pouvez faire.":"Your job profile is not known, so the charge nurse screens are shown. The services decide what you may do."}/>}

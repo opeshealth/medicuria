@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
-  title: Medicuria staff sign-in, orders for people who leave
-  version: 1.0.0
+  title: Medicuria staff sign-in, for the HR service (people who leave, approved accounts)
+  version: 1.1.0
   description: |
     Called by the HR service only, inside the hospital network. HR repeats an order with the same id until it gets an answer; the answer to a
     repeated order is the answer to the first. A closure ends every open session. `REOPEN` gives no access: it leaves a proposal that a second
     person approves in Administration.
+    HR also reads the approved accounts, about once a minute, and links the staff file that carries exactly the same staff ID.
 servers:
 - url: /
 security:
@@ -46,6 +47,36 @@ paths:
                     description: LOCKED is a sign-in without an administration account; NO_SIGN_IN is a person who never had one.
         default:
           description: Not done; `error` is a code (unauthorized, scope_denied, invalid_request, maker_checker_required, no_account, unavailable)
+          content:
+            application/json:
+              schema: {type: object, required: [error], properties: {error: {type: string}}}
+  /internal/workforce/approved-accounts:
+    get:
+      operationId: approvedStaffAccounts
+      summary: Active accounts a second person approved, with the staff ID each was approved with; newest first, no names
+      responses:
+        '200':
+          description: The accounts of this hospital, at most 5000
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cell_id, items]
+                properties:
+                  cell_id: {type: string, format: uuid}
+                  items:
+                    type: array
+                    maxItems: 5000
+                    items:
+                      type: object
+                      required: [facility_id, user_ref, staff_id, approved_by]
+                      properties:
+                        facility_id: {type: string, format: uuid}
+                        user_ref: {type: string, format: uuid, description: The person's reference in every session}
+                        staff_id: {type: string}
+                        approved_by: {type: string, format: uuid, description: The person who approved the account; never the person themselves}
+        default:
+          description: Not read; `error` is a code (unauthorized, not_configured, unavailable)
           content:
             application/json:
               schema: {type: object, required: [error], properties: {error: {type: string}}}

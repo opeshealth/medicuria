@@ -33,9 +33,9 @@ final class Pages {
   private static final String I_HELP = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01\"/></svg>";
   private static final String I_BACK = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg>";
 
-  static String signIn(String lang, String state, String csrf, String typedId, String error) { return signIn(lang, state, csrf, typedId, error, false); }
+  static String signIn(String lang, String state, String csrf, String typedId, String error) { return signIn(lang, state, csrf, typedId, error, true); }
 
-  /** pin: PIN is chosen, as in the person's last try, so that a second try is not checked as a password by mistake. */
+  /** Staff ID and PIN come first (owner decision, 22 December 2026; drawing 2-doctor.html, gate). pin false: the last try was a password, so Password stays chosen. */
   static String signIn(String lang, String state, String csrf, String typedId, String error, boolean pin) {
     String href = "/start?state=" + esc(state) + "&amp;lang=";
     var b = gate(lang, Text.t(lang, "title"), Text.t(lang, "intro"));
@@ -47,8 +47,8 @@ final class Pages {
         .append(error != null ? " aria-invalid=\"true\" autofocus" : " autofocus").append(">").append(I_ID).append("</span></label>")
         .append("<span class=\"hint\" id=\"staff_id_hint\">").append(Text.t(lang, "staff_id.hint")).append("</span></div>");
     b.append("<fieldset><legend>").append(Text.t(lang, "method")).append("</legend><div class=\"choices\">")
-        .append("<label class=\"choice\"><input type=\"radio\" name=\"method\" value=\"PASSWORD\"").append(pin ? "" : " checked").append("><span>").append(I_KEY).append(Text.t(lang, "method.password")).append("</span></label>")
         .append("<label class=\"choice\"><input type=\"radio\" name=\"method\" value=\"PIN\"").append(pin ? " checked" : "").append("><span>").append(I_PIN).append(Text.t(lang, "method.pin")).append("</span></label>")
+        .append("<label class=\"choice\"><input type=\"radio\" name=\"method\" value=\"PASSWORD\"").append(pin ? "" : " checked").append("><span>").append(I_KEY).append(Text.t(lang, "method.password")).append("</span></label>")
         .append("</div></fieldset>");
     b.append("<div class=\"gx-field\"><label for=\"secret\">").append(Text.t(lang, "secret")).append(req(lang)).append("<span class=\"gfield\">")
         .append("<input class=\"in\" type=\"password\" id=\"secret\" name=\"secret\" required autocomplete=\"current-password\" maxlength=\"256\">").append(I_LOCK).append("</span></label></div>");

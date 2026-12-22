@@ -16,7 +16,7 @@ import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
-type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;terminationDate:string|null;
+type Staff={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;terminationDate:string|null;
  lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[];canManageBadge?:boolean};
 const KINDS=["ACTIVATE","SUSPEND","REINSTATE","TRANSFER","TERMINATE","REHIRE"];
 const ALLOWED:Record<string,string[]>={ONBOARDING:["ACTIVATE","TERMINATE"],ACTIVE:["SUSPEND","TRANSFER","TERMINATE"],SUSPENDED:["REINSTATE","TRANSFER","TERMINATE"],TERMINATED:["REHIRE"]};
@@ -210,7 +210,7 @@ function Inner(){
      <Field id="em-q" label={t("common.search")}><input id="em-q" type="search" maxLength={80} value={q} onChange={e=>setQ(e.target.value)}/></Field>
      {found.data&&found.data.items.length>0&&<ul className={styles.list}>{found.data.items.map((r:any)=><li key={r.id}>
       <button type="button" className={styles.row} aria-pressed={staffId===r.id} onClick={()=>selectStaff(r.id)}>
-       <strong>{r.familyName}, {r.givenName}</strong><span className={styles.mono}>{r.staffNumber}</span></button></li>)}</ul>}
+       <strong>{r.familyName}, {r.givenName}</strong><span className={styles.mono}>{r.staffId??r.staffNumber}</span></button></li>)}</ul>}
      {found.phase==="failed"&&found.failure&&<FailureView failure={found.failure} onRetry={found.reload}/>}
      {q.trim().length>=2&&found.phase==="ready"&&found.data?.items.length===0&&<Empty message="common.noMatch"/>}
      {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
@@ -256,11 +256,11 @@ function Inner(){
     {s&&<section className={styles.panel} aria-label={t("nav.employment")} aria-live="polite">
      <h2>{s.familyName}, {s.givenName} <Badge tone={toneFor(s.status)}>{enumLabel(lang,"staff",s.status)}</Badge>{s.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",s.classification)}</Badge></>}</h2>
      <dl className={styles.kv}>
-      <dt>{t("dir.number")}</dt><dd className={styles.mono}>{s.staffNumber}</dd><dt>{t("common.department")}</dt><dd>{(org.data?.departments??[]).find((d:any)=>d.code===s.departmentCode)?.name||s.departmentCode} · {s.positionTitle}</dd>
+      <dt>{t("dir.number")}</dt><dd className={styles.mono}>{s.staffId??s.staffNumber}</dd><dt>{t("common.department")}</dt><dd>{(org.data?.departments??[]).find((d:any)=>d.code===s.departmentCode)?.name||s.departmentCode} · {s.positionTitle}</dd>
       <dt>{t("emp.hire")}</dt><dd>{fmtDay(s.hireDate)}</dd><dt>{t("emp.last")}</dt><dd>{fmtDay(s.lastEffectiveDate)}</dd>
       {s.terminationDate&&<><dt>{enumLabel(lang,"kind","TERMINATE")}</dt><dd>{fmtDay(s.terminationDate)}</dd></>}
      </dl>
-     {s.canManageBadge===true&&<StaffBadge key={s.id} id={s.id} number={s.staffNumber} name={s.givenName+" "+s.familyName} active={s.status==="ACTIVE"} lang={lang}/>}
+     {s.canManageBadge===true&&<StaffBadge key={s.id} id={s.id} number={s.staffId??s.staffNumber} name={s.givenName+" "+s.familyName} active={s.status==="ACTIVE"} lang={lang}/>}
      <StaffProfileView key={"profile-"+s.id} id={s.id} lang={lang}/>
      <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("emp.requestChange")} columns={2}>
       <Field id="ch-k" required label={t("emp.kind")}><select id="ch-k" value={ch.kind} onChange={e=>{editChange({...ch,kind:e.target.value});key.current=newKey();}}>

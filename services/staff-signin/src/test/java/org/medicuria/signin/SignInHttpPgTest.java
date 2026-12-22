@@ -269,6 +269,18 @@ class SignInHttpPgTest {
     assertEquals(303, signIn(begin(), id, "PIN", "583012").status());
   }
 
+  /** PIN is lit first: a one-time password typed under it still opens the first sign-in, and digits stay a PIN. */
+  @Test void aPasswordTypedWhilePinIsChosenIsCheckedAsAPassword() throws Exception {
+    assertEquals(CredentialStore.Method.PASSWORD, SignInServer.method("PIN", "ABCD-2345"));
+    assertEquals(CredentialStore.Method.PIN, SignInServer.method("PIN", "402917"));
+    assertEquals(CredentialStore.Method.PIN, SignInServer.method("PIN", ""));
+    assertEquals(CredentialStore.Method.PASSWORD, SignInServer.method("PASSWORD", "402917"));
+    assertEquals(CredentialStore.Method.PASSWORD, SignInServer.method(null, "402917"));
+    Page first = signIn(begin(), account(), "PIN", "first-time-test-pw");
+    assertEquals(200, first.status());
+    assertTrue(first.body().contains("action=\"") && first.body().contains("name=\"new_pin\""), first.body());
+  }
+
   @Test void formsNeedTheirFlowCookieAndToken() throws Exception {
     String id = ready("402917");
     Page form = begin();

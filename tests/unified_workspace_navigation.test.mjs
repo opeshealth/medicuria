@@ -563,3 +563,44 @@ test("drawn menus carry the phone menu bar of the drawings",()=>{
  assert.match(bar[1],/<button[^>]*aria-controls="app-sidebar"/);
  assert.match(css,/\.mbar\{display:none\}/);
 });
+// Added 2026-12-22 (audit of the training accounts): on a job's own home exactly one line of the page is the current one, and it is "My work".
+// (The switch between the two spaces in the account menu is not a menu line and keeps its own mark.)
+// HR, triage, payroll, the programmes and the gate marked none (their home is a page of its own); the administrator and the midwife marked two (the phone bar repeated it).
+const {ownHomePage}=localTsx(path.join(root,"apps/web/lib/app-shell/own-home.ts"));
+const lines=html=>[...html.replace(/<nav class="spaces"[\s\S]*?<\/nav>/g,"").matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map(m=>({tag:m[1],href:m[1].match(/href="([^"]*)"/)?.[1].replaceAll("&amp;","&")??"",label:m[2].replace(/<[^>]*>/g,"")}));
+const currentLines=html=>lines(html).filter(x=>x.tag.includes('aria-current="page"'));
+const homeLine=html=>lines(html).find(x=>x.tag.includes('class="homeLink"'));
+test("every job's home marks exactly one menu line, My work, in English and in French",()=>{
+ const statuses=allAvailable(),jobs=[...new Set([...Object.keys(nav.roles),...Object.keys(nav.drawn)])];
+ assert.ok(jobs.length>60,"all jobs: "+jobs.length);
+ const wrong=[],own=new Set();
+ for(const roleProfile of jobs){
+  const homePage=ownHomePage(roleProfile,statuses),extra={roleProfile,homePage};
+  if(homePage)own.add(homePage);
+  // The home as the person reaches it: the address the menu's own first line carries (the same from every page), and the job's own page where it has one.
+  const link=homeLine(render({statuses,extra})).href;
+  for(const language of ["en","fr"])for(const route of new Set([homePage??link,link])){
+   const html=render({route:route.replace(/#.*$/,""),statuses,language,extra}),marked=currentLines(html);
+   // "My work" is named "Dashboard" in the laboratory and pharmacy drawings; a menu line that is this very address may stand for it. Accounts without a drawn menu mark their area.
+   if(marked.length!==1||marked[0].label!==homeLine(html).label&&marked[0].href.replace(/#.*$/,"")!==route.replace(/#.*$/,"")&&resolveDrawn(roleProfile))wrong.push([roleProfile,language,route,marked.map(x=>x.label+" "+x.href).join(" + ")||"none"].join(" "));
+  }
+ }
+ assert.deepEqual(wrong,[]);
+ for(const page of ["/workforce/hr/work","/workforce/emergency","/workforce/hr/payroll","/workforce/programmes","/workforce/gate"])assert.ok(own.has(page),page+" is a job's own home");
+});
+test("a view of the emergency page is not My work, and the phone bar never adds a second current line",()=>{
+ const statuses=allAvailable(),extra={roleProfile:"R05",homePage:"/workforce/emergency"};
+ assert.deepEqual(currentLines(render({route:"/workforce/emergency?view=patients",statuses,extra})).map(x=>x.label),["Emergency patients"]);
+ assert.deepEqual(currentLines(render({route:"/workforce/emergency?view=stock",statuses,extra})),[]);
+ const bar=language=>render({route:"/workforce/emergency",statuses,extra,language}).match(/<nav[^>]*data-shell-mbar[^>]*>([\s\S]*?)<\/nav>/)[1];
+ for(const [language,words] of [["en","Current page"],["fr","Page actuelle"]]){assert.doesNotMatch(bar(language),/aria-current/);assert.equal([...bar(language).matchAll(new RegExp('data-current="" aria-description="'+words+'"',"g"))].length,1);}
+ assert.match(css,/\.mbar>a\[data-current\]\{/);
+});
+// Added 2026-12-22: the drawn homes have no visible title, so each names itself "My work" once for a screen reader.
+test("every drawn home without a visible title has one h1, in English and in French",()=>{
+ for(const [file,times] of [["wards-maternity/WardsHome",1],["surgery-and-theatre/TheatreHome",1],["dashboards/triage/emergency/EmergencyWorkspace",1],["programmes/drawn/Pages",1],["analytics/director/DirectorWorkspace",1]]){
+  const text=readFileSync(path.join(root,"apps/web/components",file+".tsx"),"utf8");
+  assert.equal([...text.matchAll(/<h1 id="my-work" className="visually-hidden">\{[^}]*"My work"[^}]*\}<\/h1>|<h1 id="my-work" className="visually-hidden">\{lang==="fr"\?"Mon travail":"My work"\}<\/h1>/g)].length,times,file);
+  assert.match(text,/Mon travail/);
+ }
+});

@@ -130,7 +130,7 @@ export function Check({label,checked,onChange}:{label:ReactNode;checked:boolean;
 
 /** Pharmacy service reads and commands for the drawn pages, through /api/pharmacy/proxy; one Idempotency-Key per intent (a retry after a lost reply replays). */
 export type Blocked=""|"signedout"|"notallowed"|"off"|"offline";
-export type Io={get:(<X>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry:(route:string)=>boolean};post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;/** A step that was saved. */toast:(m:string)=>void;/** A refusal or a failed read: it stays until closed. */fail:(m:string)=>void};
+export type Io={get:(<X>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry:(route:string)=>boolean};post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string;/** The answer of a saved command. */data?:Row|null}>;busy:boolean;blocked:Blocked;/** A step that was saved. */toast:(m:string)=>void;/** A refusal or a failed read: it stays until closed. */fail:(m:string)=>void};
 const IoContext=createContext<Io|null>(null);
 export function useIo(){const io=useContext(IoContext);if(!io)throw new Error("pharmacy io");return io;}
 /** bare: wraps drawers opened from another page, without the page layout of its own. */
@@ -148,7 +148,7 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
    if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
    if(!r.ok){explain(r.status,r.error);return {ok:false,error:r.error};}
    if(typeof window!=="undefined")void import("../../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());
-   return {ok:true,error:""};}finally{pending.current=false;setBusy(false);}
+   return {ok:true,error:"",data:r.data};}finally{pending.current=false;setBusy(false);}
  },[explain]);
  const say:Say=(en,fr)=>lang==="fr"?fr:en;
   const title=typeof given==="string"?given:say(given[0],given[1]);

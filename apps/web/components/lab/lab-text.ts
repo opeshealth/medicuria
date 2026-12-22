@@ -194,7 +194,9 @@ export type LabText=typeof en;
 /** Sample types the hospital writes as one plain word (BLOOD, URINE): staff read the word, in English or French. */
 const SPECIMEN_WORDS:Record<string,[string,string]>={BLOOD:["Blood","Sang"],WHOLE_BLOOD:["Whole blood","Sang total"],SERUM:["Serum","Sérum"],PLASMA:["Plasma","Plasma"],
  URINE:["Urine","Urine"],STOOL:["Stool","Selles"],FAECES:["Stool","Selles"],FECES:["Stool","Selles"],SPUTUM:["Sputum","Crachat"],SWAB:["Swab","Écouvillon"],SALIVA:["Saliva","Salive"],
- TISSUE:["Tissue","Tissu"],PUS:["Pus","Pus"],SEMEN:["Semen","Sperme"],FLUID:["Body fluid","Liquide biologique"],CAPILLARY:["Capillary blood","Sang capillaire"]};
+ TISSUE:["Tissue","Tissu"],PUS:["Pus","Pus"],SEMEN:["Semen","Sperme"],FLUID:["Body fluid","Liquide biologique"],CAPILLARY:["Capillary blood","Sang capillaire"],
+ // The sections of the drawing.
+ HEMATOLOGY:["Hematology","Hématologie"],BIOCHEMISTRY:["Biochemistry","Biochimie"],MICROBIOLOGY:["Microbiology","Microbiologie"],PARASITOLOGY:["Parasitology","Parasitologie"],SEROLOGY:["Serology","Sérologie"],URINALYSIS:["Urinalysis","Analyse d’urine"],BLOOD_BANK:["Blood bank","Banque de sang"]};
 export function plainCode(code:string,lang:Lang="en"):string{
  const known=SPECIMEN_WORDS[code];if(known)return known[lang==="fr"?1:0];
  if(!/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(code)&&!/^[A-Z]{7,}$/.test(code))return code;

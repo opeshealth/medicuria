@@ -1,11 +1,12 @@
 "use client";
-import {Archive,Check,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock,X,Plus} from "lucide-react";
+import {Archive,Check,Eye,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock,X,Plus} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Pill} from "../drawn-work/DrawnWork";
 import {NotConnected} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {useStaffNames} from "../notes/use-staff-names";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {LoadFence,CONFIG_CODE,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 
@@ -61,6 +62,8 @@ const SECTIONS:{id:string;en:string;icon:typeof Settings;kinds:readonly string[]
  {id:"safety",en:"Safety rules",icon:ShieldCheck,kinds:["CHECKLIST_ITEM","COUNT_ITEM","MONITORING_FIELD"]},
 ];
 export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void}){
+  // The surgeon and the anaesthetist open these settings from their menu (drawing 13). A job that may not propose or approve looks only: no form, no button.
+  const mayPropose=useMayRead("theatreSettingsPropose"),mayDecide=useMayRead("theatreSettingsApprove");
   const t=T[lang];const w=(k:string)=>w13(lang,k);const {ask,dialog}=useConfirmDialog(lang);const staff=useStaffNames();
   const [state,setState]=useState<"loading"|"ready"|"denied"|"unavailable">("loading");
   const [entries,setEntries]=useState<Entry[]>([]),[status,setStatus]=useState<Record<string,number>|null>(null);
@@ -108,6 +111,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   return <>
    {head}
    {stillNeeded.length>0&&<div className="tbb" role="status"><div><b>{entries.length===0?t.empty:t.missing}</b>{" "}<span>{stillNeeded.map(k=>configKindLabel(k,lang)).join(" · ")}</span></div></div>}
+   {!mayPropose&&!mayDecide&&<p className="fnote" data-look-only=""><Eye aria-hidden="true"/> {lang==="fr"?"Lecture seule : votre poste ne permet pas de les modifier.":"You can read these settings. Your job cannot change them."}</p>}
    <div role="status" aria-live="polite">{notice&&(notice.ok?<p className="fnote">{notice.text}</p>:<StateMessage kind="error" message={notice.text}/>)}</div>
    <div className="su">
     <nav className="su-nav" aria-label={w("Settings sections")}>{SECTIONS.map(x=><button key={x.id} type="button" style={{justifyContent:"flex-start",textAlign:"start"}} aria-current={x.id===sec.id} onClick={()=>setSection(x.id)}><x.icon aria-hidden="true"/><span>{w(x.en)}</span></button>)}</nav>
@@ -122,11 +126,11 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
         <tbody>{rows.map(e=><tr key={e.kind+e.code}><td data-l={t.labelEn}><div>{label(e)}</div></td><td data-l={t.code}><div>{e.code}</div></td>{kind==="CHECKLIST_ITEM"&&<td data-l={t.phase}><div>{stateLabel(e.phase,lang)}</div></td>}{kind==="PROCEDURE"&&<td data-l={w("Usual minutes")}><div>{e.usualMinutes??"—"}</div></td>}
          <td data-l={t.status}><div><Pill tone={e.status==="ACTIVE"?"done":e.status==="DRAFT"?"waiting":"idle"}>{stateLabel(e.status==="DRAFT"?"PROPOSED":e.status,lang)}</Pill></div></td>
          <td data-l={t.proposedBy}><div>{name(e.createdBy)}</div></td><td data-l={t.approvedBy}><div>{name(e.approvedBy)}</div></td>
-         <td data-action=""><div>{e.status==="DRAFT"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(e,true)}><Check aria-hidden="true"/><span>{t.approve}</span></button>}
-          {e.status==="ACTIVE"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void ask({title:t.retireTitle,message:label(e)+". "+t.retireBody,confirmLabel:t.confirm,cancelLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void decide(e,false);})}><Archive aria-hidden="true"/><span>{t.retire}</span></button>}</div></td></tr>)}</tbody></table></div>}
+         <td data-action=""><div>{mayDecide&&e.status==="DRAFT"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(e,true)}><Check aria-hidden="true"/><span>{t.approve}</span></button>}
+          {mayDecide&&e.status==="ACTIVE"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void ask({title:t.retireTitle,message:label(e)+". "+t.retireBody,confirmLabel:t.confirm,cancelLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void decide(e,false);})}><Archive aria-hidden="true"/><span>{t.retire}</span></button>}</div></td></tr>)}</tbody></table></div>}
       </div>;})}
      </section>
-     {kinds.length>0&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+     {mayPropose&&kinds.length>0&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
       <div className="ch"><h2>{sec.id==="rooms"?w("Add a room"):t.propose}</h2></div>
       <p className="fnote">{lang==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
       <div className="cx-fields">

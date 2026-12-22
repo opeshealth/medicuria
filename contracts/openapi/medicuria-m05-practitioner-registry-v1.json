@@ -45,6 +45,7 @@
    },
    "post": {
     "operationId": "registerPractitioner",
+    "description": "Needs authority:record or consultation:manage: whoever staffs the consultation points may enter the person they assign. The entry is a name and a profession; it is not a licence and gives no right. Nobody enters themselves. Audited; a retry with the same commandId changes nothing, and a person already in the register answers 409 conflict.",
     "security": [
      {
       "bearerAuth": []
@@ -486,6 +487,9 @@
           "workByJobAllowed",
           "changedBy",
           "changedAt",
+          "reasonCode",
+          "mayChange",
+          "mayTurnOn",
           "registrationNotVerified"
          ],
          "properties": {
@@ -510,6 +514,21 @@
             "null"
            ],
            "format": "date-time"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Why it was last changed; null while nobody has decided"
+          },
+          "mayChange": {
+           "type": "boolean",
+           "description": "The caller holds authority:grant or authority:work_by_job. For the screen only; the change checks again"
+          },
+          "mayTurnOn": {
+           "type": "boolean",
+           "description": "mayChange, and the caller's own job would gain nothing by it"
           },
           "registrationNotVerified": {
            "type": "array",
@@ -551,7 +570,7 @@
    },
    "post": {
     "operationId": "changeWorkByJobSetting",
-    "description": "Needs authority:grant. A caller whose own job would gain rights cannot switch it on. Audited and versioned; a retry with the same commandId changes nothing.",
+    "description": "Needs authority:grant, or authority:work_by_job, which changes only this setting and grants no privilege (hospital director). A caller whose own job would gain rights cannot switch it on. Audited and versioned; a retry with the same commandId changes nothing.",
     "security": [
      {
       "bearerAuth": []
@@ -618,7 +637,8 @@
           "version",
           "workByJobAllowed",
           "changedBy",
-          "changedAt"
+          "changedAt",
+          "reasonCode"
          ],
          "properties": {
           "version": {
@@ -642,6 +662,13 @@
             "null"
            ],
            "format": "date-time"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Why it was last changed; null while nobody has decided"
           }
          }
         }

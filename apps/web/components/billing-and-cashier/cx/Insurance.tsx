@@ -6,12 +6,11 @@
  * confirmed by another (the service refuses the same person). Evidence files are fingerprinted (SHA-256) in the browser; the hospital
  * keeps the document itself.
  */
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {Archive,Checks as CheckCheck,Coins,Copy,Eraser,FileText,Gavel,Mail,Pause,Pencil,Plus,RefreshCw,Send,ShieldAlert,ShieldCheck,ShieldPlus,X,Building2} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {bff} from "../../../lib/clinical-bff";
 import {stateLabel} from "../../../lib/clinical/server-message";
-import {classifyQuery} from "../../../lib/registry/patient-search";
 import {api} from "../../../lib/insurance/client";
 import {digestEvidence} from "../../../lib/insurance/evidence";
 import {payerRuleBody,insuranceRefusal,insuranceCodeLabel} from "../../../lib/insurance/settings";
@@ -22,6 +21,7 @@ import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,List,
 import type {Act,Col,Field} from "./Kit";
 import {numv,str,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
+import {usePatientFind} from "./patient-find";
 import {useW} from "./words";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,23 +57,9 @@ function NotConnected(){
  const w=useW();const {notConnected}=useInsuranceSettings();
  return notConnected?<Note tone="warn" icon={<ShieldAlert aria-hidden="true"/>}>{w("The system is not connected to insurers, so claims and permissions are sent outside it and recorded here.")}</Note>:null;
 }
-/** Finds a patient by name, phone number or short record number in the registry search, as on the Cashier desk. An answer to earlier words is
- *  dropped, and the list field is named after its search, so an earlier choice is never sent for a newer one. */
-function usePatientFind(){
- const w=useW();
- const [find,setFind]=useState<{state:"idle"|"busy"|"done"|"failed";ids:string[];run:number}>({state:"idle",ids:[],run:0});
- const typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
- useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
- const search=(raw:string)=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);const run=++p.run;
-  const words=raw.trim(),q=classifyQuery(words);
-  const body=/^[0-9a-f]{8}$/i.test(words)?{recordPrefix:words.toLowerCase()}:q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName}:null;
-  setFind({state:body?"busy":"idle",ids:[],run});if(!body)return;
-  p.timer=setTimeout(()=>void bff<{items?:{patientId?:string;identityStatus?:string}[]}>("registry","POST","search",{body}).then(r=>{if(run!==p.run)return;
-   setFind(r.ok?{state:"done",run,ids:(r.data.items??[]).filter(x=>x.identityStatus!=="MERGED").map(x=>str(x.patientId)).filter(Boolean)}:{state:"failed",ids:[],run});}),300);};
- const names=usePatientNames(find.ids);const pick="pid"+find.run;
- const fields:Field[]=[{k:"p",label:w("Patient name or number"),type:"text"},
-  ...(find.ids.length?[{k:pick,label:w("Patient"),type:"select" as const,options:find.ids.map(x=>({v:x,l:names(x)})),def:find.ids.length===1?find.ids[0]:undefined}]:[])];
- const note=find.state==="failed"?<Note tone="warn">{w("The patient search is not answering")}</Note>:find.state==="done"&&!find.ids.length?<Note tone="warn">{w("No patient matches")}</Note>:null;
+/** The one patient search of these pages, with the record chosen in the form's answers. */
+function usePatientChoice(){
+ const {search,fields,note,pick}=usePatientFind();
  /** The chosen patient's record id, or "" when none is chosen. A full record number typed in the box is taken as it is. */
  const chosen=(o:Record<string,string>)=>UUID.test(o.p.trim())?o.p.trim():UUID.test(str(o[pick]))?str(o[pick]):"";
  return {search,fields,note,chosen};
@@ -132,7 +118,7 @@ export function CoverPermission(){
  const eligibilityOf=(cv:R)=>{const e=checksAll.rows.find(x=>x.coverage_id===cv.id);if(e)return <Badge s={lbl(e.decision,lang)} code={e.decision}/>;
   return everyCover&&!checksAll.loading&&checksAll.rows.length<100?<Badge s="Not checked"/>:"—";};
  const authDetail=useIns(tab==="Prior permission"&&sel?"authorization/"+sel:null,undefined,[tick]);
- const find=usePatientFind();const visits=useVisits(str(pickedCover?.patient_ref));
+ const find=usePatientChoice();const visits=useVisits(str(pickedCover?.patient_ref));
  const reg:Act={id:"reg",label:w("Register cover"),icon:<ShieldPlus aria-hidden="true"/>,kind:"p",
   form:{title:w("Register cover"),ok:w("Register"),onChange:(k,v)=>{if(k==="p")find.search(v);},live:()=>find.note,fields:[...find.fields,{k:"i",label:w("Insurer"),type:"select",options:active.map(p=>({v:str(p.id),l:str(p.name)}))},
    {k:"c",label:w("Card number"),type:"text",optional:true},{k:"to",label:w("Valid to"),type:"date",optional:true},{k:"pol",label:w("Policy number"),type:"text"},{k:"mem",label:w("Member number"),type:"text"},

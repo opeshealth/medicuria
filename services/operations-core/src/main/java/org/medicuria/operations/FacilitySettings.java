@@ -104,6 +104,9 @@ public final class FacilitySettings {
    // Drawing 4 (reception): "Insurance card checked" sends the patient to the queue (PaymentClearance.visit); the fee stays owed.
    SettingSpec.number("insurance_checked_clears_queue","A patient whose insurance card reception checked joins the queue without paying first (1 = yes, 0 = no)",
     "Un patient dont l'accueil a vérifié la carte d'assurance rejoint la file sans payer d'abord (1 = oui, 0 = non)",1,0,1),
+   // A consultation fee the hospital has not set yet never stops care by itself (PaymentClearance.visit). 1 holds the routine patient as before.
+   SettingSpec.number("missing_consultation_fee_holds_patient","A routine patient waits when the hospital has set no consultation fee (1 = yes, 0 = no: the patient goes on without paying)",
+    "Un patient non urgent attend lorsque l'hôpital n'a défini aucun tarif de consultation (1 = oui, 0 = non : le patient continue sans payer)",0,0,1),
    // Inpatient folios (FolioService, V499). Bed days: one per patient per hospital day whose census time (local hour of the facility) the stay
    // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
    SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",

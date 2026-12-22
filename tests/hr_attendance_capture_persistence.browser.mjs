@@ -27,6 +27,8 @@ try{
   const req=route.request(),url=new URL(req.url());
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="en"><meta charset="utf-8"><div id="root"></div></html>'});return;}
   if(url.pathname==="/api/operations/proxy/M29/facility-profile/display"){assert.equal(req.method(),"GET");await route.fulfill({status:404,json:{error:"profile_not_configured"}});return;}
+  // The gate attendant's other card, consultation arrivals, is not this test's subject: this person may not read it, so it stays hidden.
+  if(url.pathname.startsWith("/api/")&&!url.pathname.startsWith("/api/hr/proxy/")){await route.fulfill({status:403,json:{error:"permission_denied"}});return;}
   const endpoint=url.pathname.replace("/api/hr/proxy/","");
   if(req.method()==="GET")gets.push(endpoint);
   if(endpoint==="gate/access"){await route.fulfill({json:access});return;}
@@ -81,7 +83,7 @@ try{
    },url);
   }
   await page.setViewportSize({width:360,height:780});
-  await page.getByText("Staff ID badge",{exact:true}).click();
+  await page.getByRole("button",{name:"Staff ID badge",exact:true}).click();
   await page.getByRole("button",{name:"Issue or replace badge"}).click();
   assert.equal(badgeOps.length,0);
   await page.getByRole("button",{name:"Confirm",exact:true}).click();

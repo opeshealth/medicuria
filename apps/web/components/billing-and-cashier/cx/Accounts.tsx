@@ -13,8 +13,6 @@ import {api as insApi} from "../../../lib/insurance/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {bff} from "../../../lib/clinical-bff";
-import {classifyQuery} from "../../../lib/registry/patient-search";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
@@ -28,6 +26,7 @@ import {refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
 import {Brand,Items} from "./Paper";
 import {useToast} from "./Kit";
+import {usePatientFind} from "./patient-find";
 import {useW} from "./words";
 import {frenchWords} from "./words-fr-number";
 import {useSetting} from "./Books";
@@ -55,20 +54,6 @@ function usePayers(){
  /** The stored payer reference in words: the insurer's name, else the reference itself (shortened when it is an internal number). */
  const name=(ref:unknown)=>{const x=str(ref);return str(payers.find(p=>str(p.id)===x)?.name)||(UUID.test(x)?short(x):x);};
  return {active:payers.filter(p=>str(p.status)==="ACTIVE").map(p=>({v:str(p.id),l:str(p.name)})),name};
-}
-/** Finds a patient by name, phone number or the short record number, in the registry search the shell uses. An answer to earlier words is dropped;
- *  `pick` names the list field after the search, so an earlier choice is never sent for a newer one. */
-function usePatientFind(){
- const [found,setFound]=useState<{state:"idle"|"busy"|"done"|"failed";ids:string[];run:number}>({state:"idle",ids:[],run:0});
- const typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
- useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
- const names=usePatientNames(found.ids);
- const search=(raw:string)=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);const run=++p.run;const words=raw.trim(),q=classifyQuery(words);
-  const body=/^[0-9a-f]{8}$/i.test(words)?{recordPrefix:words.toLowerCase()}:q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName}:null;
-  setFound({state:body?"busy":"idle",ids:[],run});if(!body)return;
-  p.timer=setTimeout(()=>void bff<{items?:{patientId?:string;identityStatus?:string}[]}>("registry","POST","search",{body}).then(r=>{if(run!==p.run)return;
-   setFound(r.ok?{state:"done",run,ids:(r.data.items??[]).filter(x=>x.identityStatus!=="MERGED").map(x=>str(x.patientId)).filter(Boolean)}:{state:"failed",ids:[],run});}),300);};
- return {found,search,pick:"pid"+found.run,options:found.ids.map(x=>({v:x,l:names(x)})),clear:()=>setFound(o=>({state:"idle",ids:[],run:o.run}))};
 }
 
 /* ------------------------------------------------------------------ Patient accounts */
@@ -102,11 +87,11 @@ export function PatientAccounts(){
  const kinds=keepsKind?(kindRows as unknown[]).map(x=>str(typeof x==="string"?x:(x as R)?.code)).filter(Boolean).map(k=>({v:k,l:w(VISIT[k]??k)})):[];
  const newac:Act={id:"newac",label:w("Open account"),icon:<FolderPlus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:capture")||flow.can("m19:invoice")?undefined:w("Your job does not open accounts."),
   form:{title:w("Open an account"),ok:w("Open account"),onChange:(key,v)=>{if(key==="p")finder.search(v);},
-   fields:[{k:"p",label:w("Patient name or number"),type:"text"},...(finder.options.length?[{k:finder.pick,label:w("Patient"),type:"select" as const,options:finder.options,def:finder.options.length===1?finder.options[0].v:undefined}]:[]),
+   fields:[...finder.fields,
    {k:"t",label:w("Kind"),type:"select",options:kinds,disabled:keepsKind?undefined:w("Not recorded yet: the billing service keeps no kind of visit on an account.")},
    {k:"enc",label:w("Visit"),type:"text",optional:true},{k:"tri",label:w("Triage case or manual reference"),type:"text",optional:true,disabled:keepsKind?undefined:w("Not recorded yet: an account keeps the visit only.")},
    {k:"cur",label:w("Currency"),type:"select",options:active.map(x=>({v:str(x.code),l:str(x.code)})),def:active.length===1?str(active[0].code):undefined}],
-   live:()=>finder.found.state==="failed"?<Note tone="warn">{w("The patient search is not answering")}</Note>:finder.found.state==="done"&&!finder.options.length?<Note tone="warn">{w("No patient matches")}</Note>:null,
+   live:()=>finder.note,
    run:async v=>{const patientRef=UUID.test(v.p.trim())?v.p.trim():str(v[finder.pick]);if(!UUID.test(patientRef))return w("Choose the patient from the list");if(v.enc.trim()&&!UUID.test(v.enc.trim()))return w("Use the visit number from the visit record");
     if(v.tri.trim()&&!TRIAGE_REF.test(v.tri.trim()))return w("Use letters, numbers and - _ . / : only");
     const r=await call<R>("POST","accounts",{body:{patientRef,visitRef:v.enc.trim()||undefined,currency:v.cur,...(keepsKind?{visitKind:v.t||undefined,triageRef:v.tri.trim()||undefined}:{})}});if(!r.ok)return refusal(w,r.code);finder.clear();setSel(str(r.data.accountId)||null);done(w("Saved"));return "";}}};

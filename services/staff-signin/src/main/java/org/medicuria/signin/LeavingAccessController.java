@@ -58,7 +58,9 @@ class LeavingAccessController {
     return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).header("Content-Type", "application/json")
         .body(EmergencyAccessOverviewController.json(Map.of(key, value)));
   }
-  private boolean caller(String authorization) {
+  private boolean caller(String authorization) { return hrCaller(secret, authorization); }
+  /** The HR service, by its own secret; also asked by ApprovedAccountController. */
+  static boolean hrCaller(String secret, String authorization) {
     return !secret.isEmpty() && authorization != null && authorization.startsWith("Bearer ")
         && MessageDigest.isEqual(authorization.substring(7).getBytes(StandardCharsets.UTF_8), secret.getBytes(StandardCharsets.UTF_8));
   }
