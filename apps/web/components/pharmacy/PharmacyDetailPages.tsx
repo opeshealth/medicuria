@@ -15,6 +15,7 @@ import Link from "next/link";
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {AlertTriangle,ArrowLeft,Circle,CircleCheck,CircleDashed,FileText,FolderOpen,Hand,Info,MessageCircleQuestion,PauseCircle,Pill,Plus,Printer,Replace,ShieldAlert,ShoppingCart,SlidersHorizontal,Truck,Undo2,Users,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {isBatchOf} from "../../lib/pharmacy/medicine-codes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -381,7 +382,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
  // Hospital-approved reference and relations (pharmacy medicine reference store, approved by a second person).
  const medRef=useRead<Row>(get,/^[A-Z0-9_.-]{1,80}$/.test(refCode)?"medicines/"+refCode+"/reference":null,tick);
  const day=facilityToday();
- const held=useMemo(()=>stock?stockForProduct(stock,ref,day):{batches:[],totals:[]},[stock,ref,day]);
+ const held=useMemo(()=>stock?stockForProduct(list(stock).map(b=>isBatchOf(b,ref)?{...b,productCode:ref}:b),ref,day):{batches:[],totals:[]},[stock,ref,day]);
  const batchIds=new Set(held.batches.map(b=>s(b.batchId)));
  const same=(v:unknown)=>s(v).toUpperCase()===ref.toUpperCase();
  const mv=list(moves||[]).filter(m=>same(m.productCode)||batchIds.has(s(m.batchId)));
@@ -413,7 +414,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
  const groupText=list(concept?.ancestors).map(a=>s(lang==="fr"?a.displayFr||a.displayEn:a.displayEn||a.displayFr)).filter(Boolean).reverse().join(" › ");
  const restrictions=Array.isArray(e?.restrictions)?e.restrictions.map(v=>s(v)).filter(Boolean):[];
  const cautionText=restrictions.join(", ");
- const controlRow=list(controlCfg||[]).find(r=>s(r.configKey)===s(e?.productCode)&&s(r.status)==="ACTIVE");
+ const controlRow=list(controlCfg||[]).find(r=>s(r.configKey)===s(e?.id).toUpperCase()&&s(r.status)==="ACTIVE")??list(controlCfg||[]).find(r=>s(r.configKey)===s(e?.productCode)&&s(r.status)==="ACTIVE");
  const controlBody=(()=>{if(!controlRow)return undefined;try{return (typeof controlRow.body==="string"?JSON.parse(controlRow.body):controlRow.body) as Row;}catch{return undefined;}})();
  const controlledText=controlRow?(controlBody?.controlled===true?x.controlledYes:x.controlledNo):"";
  const notYet=(k:string)=><NotYet key={k} x={x}/>;

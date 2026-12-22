@@ -114,7 +114,8 @@ public class DispenseService {
  private static final java.util.regex.Pattern UNIT_SYSTEM=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{0,199}$"),UNIT_CODE=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._\\-/%{}\\[\\]]{0,19}$"),SOURCE_STATUS=java.util.regex.Pattern.compile("^[A-Z_]{1,20}$");
  private final Db db;
  private final ReleaseAuthority authority;
- public DispenseService(Db db,ReleaseAuthority authority){this.db=db;this.authority=authority;}
+ private final MedicineList medicines;
+ public DispenseService(Db db,ReleaseAuthority authority,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.authority=authority;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  private Map<String,Object> lock(UUID id){return db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=? FOR UPDATE",id);}
  private void move(UUID id,String to){db.jdbc.update("UPDATE "+S+"dispenses SET status=?,row_version=row_version+1 WHERE dispense_id=?",to,id);}
@@ -243,11 +244,14 @@ public class DispenseService {
  // ------------------------------------------------------------------- M13-S02 substitution and reservation
  public Reply proposeSubstitution(Actor a,UUID key,UUID order,NewSubstitution b){
   a.require(Perm.RESERVE);
-  String sub=Domain.code(b.substituteProductCode(),"invalid_code");Domain.text(b.reason(),3,400,"invalid_text");
+  String given=Domain.code(b.substituteProductCode(),"invalid_code");Domain.text(b.reason(),3,400,"invalid_text");
+  List<MedicineCodes.Entry> list=medicines.entries(a);
   return db.command(a,key,"substitution.propose",List.of(order,b),()->{
    Map<String,Object> o=db.one("SELECT order_version,product_code,status FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",order);
    if(!"ACTIVE".equals(o.get("status")))throw new Violation("order_not_active");
-   if(sub.equals(o.get("productCode")))throw new Violation("substitution_same_product");
+   // Saved as the medicines-list entry in force, like a batch; a product code of two medicines is refused.
+   String sub=MedicineCodes.toSave(list,given);
+   if(MedicineCodes.match(list,(String)o.get("productCode")).codes().contains(sub))throw new Violation("substitution_same_product");
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO "+S+"substitution_approvals(substitution_id,cell_id,facility_id,order_ref,order_version,original_product_code,substitute_product_code,reason,status,requested_by) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?)",
     id,a.cell(),a.facility(),order,o.get("orderVersion"),o.get("productCode"),sub,b.reason(),a.id());
@@ -277,6 +281,10 @@ public class DispenseService {
   BigDecimal q=Domain.qty(b.quantity());
   String product=Domain.code(b.productCode(),"invalid_code"),location=Domain.code(b.locationCode(),"invalid_code");
   if(b.orderRef()==null)throw new Violation("malformed_request");
+  // Every code that is certain to name this medicine, read before the transaction opens. The dispense keeps the prescribed code.
+  MedicineCodes.Match match=MedicineCodes.match(medicines.entries(a),product);
+  // A substitution approved long ago for a product code that names two medicines: it cannot say which one was meant.
+  if(match.ambiguous()&&!MedicineCodes.isEntryId(product))throw new Violation("medicine_code_ambiguous",List.of(product));
   return db.command(a,key,"reserve",b,()->{
    Map<String,Object> o=db.one("SELECT * FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",b.orderRef());
    if(!"ACTIVE".equals(o.get("status")))throw new Violation("order_not_active");
@@ -290,7 +298,7 @@ public class DispenseService {
      throw new Violation("substitution_not_approved");
    }else if(b.substitutionId()!=null)throw new Violation("substitution_not_applicable");
    // Controlled-medicine classification and limits are governed configuration. No active version for the product refuses.
-   Map<String,Object> control=db.activeConfig("PRODUCT_CONTROL",product,"product_control_not_configured");
+   Map<String,Object> control=productControl(match.codes());
    Map<String,Object> rule=db.map(control.get("body"));
    if(!Objects.equals(rule.get("unit"),b.unit()))throw new Violation("unit_mismatch");
    if(q.compareTo(new BigDecimal((String)rule.get("maxDispenseQuantity")))>0)throw new Violation("dispense_limit_exceeded");
@@ -300,9 +308,10 @@ public class DispenseService {
    boolean partial=used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))<0;
    String partialReason=b.partialReasonCode()==null||b.partialReasonCode().isBlank()?null:Domain.code(b.partialReasonCode(),"invalid_code");
    if(partial){if(partialReason==null){if(partialReasonRequired())throw new Violation("partial_reason_required");}else if(!partialReasons().contains(partialReason))throw new Violation("invalid_code");}
-   var fefo=db.rows("SELECT s.batch_id,(s.on_hand-s.reserved) AS available FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
-    "WHERE x.product_code=? AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.use_first DESC,x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",product,location,b.unit(),db.today());
-   if(fefo.isEmpty())throw new Violation("no_eligible_stock");
+   List<Object> find=new ArrayList<>(match.codes());find.addAll(List.of(location,b.unit(),db.today()));
+   var fefo=db.rows("SELECT s.batch_id,x.product_code,(s.on_hand-s.reserved) AS available FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
+    "WHERE x.product_code IN ("+marks(match.codes().size())+") AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.use_first DESC,x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",find.toArray());
+   if(fefo.isEmpty())throw noStock(match,location,b.unit());
    BigDecimal available=new BigDecimal(fefo.getFirst().get("available").toString());
    UUID batch=Db.uuid(fefo.getFirst().get("batchId"));
    if(available.compareTo(q)<0)throw new Violation("fefo_batch_insufficient",List.of(batch.toString(),available.toPlainString()));
@@ -315,10 +324,31 @@ public class DispenseService {
     id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("witnessRequired")),twoPeople,digest,a.id(),partial?partialReason:null,counsellingBlocksHandover());
    ledger(a,batch,location,"RESERVE",BigDecimal.ZERO,q,id);
    UUID counselling=needCounselling(a,id,b.orderRef(),patient,product,Boolean.TRUE.equals(rule.get("controlled")));
-   db.audit(a,key,"DISPENSE",id,"RESERVED",null,"RESERVED",m("orderVersion",orderVersion));
+   Object saved=fefo.getFirst().get("productCode");
+   db.audit(a,key,"DISPENSE",id,"RESERVED",null,"RESERVED",product.equals(saved)?m("orderVersion",orderVersion):m("orderVersion",orderVersion,"batchCode",saved));
    if(counselling!=null)db.audit(a,key,"COUNSELLING",counselling,"RECORDED",null,"WAITING",m("patientRef",patient.toString()));
    return new Reply(201,m("dispenseId",id,"batchId",batch,"status","RESERVED","reservationDigest",digest));
   });
+ }
+ private static String marks(int n){return String.join(",",Collections.nCopies(n,"?"));}
+ /**
+  * The active rule of the medicine: the one of the code asked for, else the one saved under another code of the same medicine. Two such rules that
+  * differ refuse: the hospital writes one for the medicine itself. No rule never means allowed.
+  */
+ private Map<String,Object> productControl(List<String> codes){
+  List<Map<String,Object>> rules=db.rows("SELECT config_id,config_key,body FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE' AND config_key IN ("+marks(codes.size())+") ORDER BY config_key",codes.toArray());
+  for(Map<String,Object> r:rules)if(codes.getFirst().equals(r.get("configKey")))return r;
+  if(rules.isEmpty()||rules.stream().map(r->r.get("body")).distinct().count()>1)throw new Violation("product_control_not_configured",List.of("PRODUCT_CONTROL",codes.getFirst()));
+  return rules.getFirst();
+ }
+ /** Why nothing can be given: usable stock saved with a code of two medicines, stock saved with a product code while the list could not be read, or no stock. */
+ private Violation noStock(MedicineCodes.Match match,String location,String unit){
+  String usable="SELECT x.product_code FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
+   "WHERE s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ";
+  if(match.ambiguous()&&!db.rows(usable+"AND x.product_code=? LIMIT 1",location,unit,db.today(),match.shared()).isEmpty())return new Violation("medicine_code_ambiguous",List.of(match.shared()));
+  if(!match.read()&&medicines.connected()&&MedicineCodes.isEntryId(match.codes().getFirst())
+   &&!db.rows(usable+"AND x.product_code !~ '^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$' LIMIT 1",location,unit,db.today()).isEmpty())return new Violation("medicines_list_unavailable");
+  return new Violation("no_eligible_stock");
  }
  /**
   * Puts the patient on the Counselling page when the hospital's rule asks for it (setting COUNSELLING_REQUIRED_FOR). One record for an order: a second

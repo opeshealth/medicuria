@@ -15,8 +15,10 @@ import {s} from "./kit";
 /** Medicine names for product references: one read of the formulary (the same read as the pharmacy screens). Every status is read so a
  * reference to a superseded version still shows its name; product codes (the pick list) come from APPROVED entries only. */
 export type MedicineDetailInfo={permittedUse:string;route:string;formulation:string;restrictions:string[]};
-type MedicineRead={names:Record<string,string>;details:Record<string,MedicineDetailInfo>;state:MedicineListState};
-const NOTHING_READ:MedicineRead={names:{},details:{},state:"reading"};
+/** A medicine to choose: `id` is the code prescriptions and batches carry. */
+export type MedicineEntry={id:string;code:string;name:string};
+type MedicineRead={names:Record<string,string>;details:Record<string,MedicineDetailInfo>;/** The entries in force, one line for each medicine: two medicines may share a product code. */entries:MedicineEntry[];state:MedicineListState};
+const NOTHING_READ:MedicineRead={names:{},details:{},entries:[],state:"reading"};
 let medicineRead:Promise<MedicineRead>|null=null;
 function readMedicines(){
  if(!medicineRead)medicineRead=(async():Promise<MedicineRead>=>{let refused=false;try{
@@ -28,7 +30,10 @@ function readMedicines(){
   // An incomplete list still names what it holds, and is read again.
   if(!complete)medicineRead=null;
   const detailOfEntry=(e:NonNullable<Page["items"]>[number]):MedicineDetailInfo=>({permittedUse:s(e.permittedUse),route:s(e.route),formulation:s(e.formulation),restrictions:Array.isArray(e.restrictions)?e.restrictions.map(String).filter(Boolean):[]});
-   return {state:complete?"ready":refused?"refused":"failed",names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];})),
+  // Two medicines with the same name are told apart by their form.
+  const inForce=items.filter(e=>s(e.status)==="APPROVED").map(e=>({id:s(e.id).toUpperCase(),code:s(e.productCode).toUpperCase(),name:s(e.productDisplayEn)||s(e.productCode),form:s(e.formulation)}));
+  const entries=inForce.map(e=>({id:e.id,code:e.code,name:e.form&&inForce.some(o=>o.id!==e.id&&o.name===e.name)?e.name+" · "+e.form:e.name}));
+   return {entries,state:complete?"ready":refused?"refused":"failed",names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];})),
     details:Object.fromEntries(items.flatMap(e=>[[s(e.id).toLowerCase(),detailOfEntry(e)],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),detailOfEntry(e)]]:[])]))};
  }catch{medicineRead=null;return {...NOTHING_READ,state:"failed"};}})();
  return medicineRead;
@@ -39,7 +44,7 @@ function useMedicineBook():MedicineRead{
  useEffect(()=>{
   let live=true,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
   const run=()=>void readMedicines().then(r=>{if(!live)return;
-   setBook(old=>r.state==="ready"?r:{state:r.state,names:{...old.names,...r.names},details:{...old.details,...r.details}});
+   setBook(old=>r.state==="ready"?r:{state:r.state,names:{...old.names,...r.names},details:{...old.details,...r.details},entries:r.entries.length?r.entries:old.entries});
    if(r.state==="failed")timer=setTimeout(run,nextReadDelay(failures++));});
   const onReset=()=>{medicineRead=null;setBook(NOTHING_READ);};
   run();window.addEventListener("medicuria:session-reset",onReset);
@@ -47,13 +52,13 @@ function useMedicineBook():MedicineRead{
  },[]);
  return book;
 }
-export type MedicineNames=((code:unknown)=>string)&{/** Whether the medicines list was read. */state:MedicineListState;/** Ids of the list entries, as the pharmacy carries them. */ids:string[];list:{code:string;name:string}[];detailOf:(code:unknown)=>MedicineDetailInfo|null;
+export type MedicineNames=((code:unknown)=>string)&{/** Whether the medicines list was read. */state:MedicineListState;/** Ids of the list entries, as the pharmacy carries them. */ids:string[];list:{code:string;name:string}[];/** The medicines to choose from when a batch or a change of medicine is saved. */entries:MedicineEntry[];detailOf:(code:unknown)=>MedicineDetailInfo|null;
  /** A typed quantity in packs of this medicine ("2 × box of 14 (28 in all)"); empty when the medicine carries no pack note. */
  packs:(code:unknown,quantity:unknown)=>string};
 export function useMedicineNames(lang:Lang):MedicineNames{
- const {names,details,state}=useMedicineBook();
+ const {names,details,entries,state}=useMedicineBook();
  const name=(code:unknown)=>{const n=medicineLabel(names,code,state,lang);if(!names[s(code).toLowerCase()])return n;const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);};
- return Object.assign(name,{state,ids:Object.keys(names).filter(k=>uuid.test(k)).map(k=>k.toUpperCase()),list:Object.entries(names).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details[s(code).toLowerCase()]??null,packs:(code:unknown,quantity:unknown)=>quantityInPacks(quantity,details[s(code).toLowerCase()]?.formulation,lang)});
+ return Object.assign(name,{state,entries,ids:Object.keys(names).filter(k=>uuid.test(k)).map(k=>k.toUpperCase()),list:Object.entries(names).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details[s(code).toLowerCase()]??null,packs:(code:unknown,quantity:unknown)=>quantityInPacks(quantity,details[s(code).toLowerCase()]?.formulation,lang)});
 }
 
 /** Where a prescription stands, in the drawing's status words (r.st), from the pharmacy service's dispense state. */

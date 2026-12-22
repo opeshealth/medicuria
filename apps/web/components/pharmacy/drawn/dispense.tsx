@@ -16,6 +16,7 @@ import {medicationCall} from "../../../lib/medication/client";
 import {INTERACTION_ACK,type InteractionScreen} from "../../medication/InteractionPanel";
 import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
 import {uuidV4} from "../../../lib/uuid";
+import {isBatchOf,mayBeBatchOf} from "../../../lib/pharmacy/medicine-codes.mjs";
 import {StaffPicker} from "../../dashboards/kit";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
@@ -44,6 +45,9 @@ const OWN:Record<string,[string,string]>={
  release_approver_must_be_independent:["The person who prepared this medicine cannot check it. A different person must do it.","La personne qui a préparé ce médicament ne peut pas le contrôler. Une autre personne doit le faire."],
  outcome_unknown_use_status_lookup:["The release answer was lost. Look up its status under Exceptions first.","La réponse de libération a été perdue. Consultez d’abord son état dans Exceptions."],
  stop_requested:["The doctor asked to stop this prescription. It cannot be handed over.","Le médecin a demandé l’arrêt de cette ordonnance. Elle ne peut pas être remise."],
+ medicine_code_ambiguous:["This product code names more than one medicine. Choose the exact medicine. For stock already saved with this code, ask the pharmacist to check the box and register it again under the exact medicine.","Ce code produit désigne plusieurs médicaments. Choisissez le médicament exact. Pour un stock déjà enregistré sous ce code, demandez au pharmacien de vérifier la boîte et de l’enregistrer à nouveau sous le médicament exact."],
+ medicines_list_unavailable:["The medicines list could not be read, so the medicine of an older batch could not be checked. Try again in a moment.","La liste des médicaments n’a pas pu être lue ; le médicament d’un ancien lot n’a pas pu être vérifié. Réessayez dans un instant."],
+ substitution_same_product:["This is the prescribed medicine. Choose a different one.","C’est le médicament prescrit. Choisissez-en un autre."],
  order_not_active:["The doctor stopped or changed this prescription. Reload the queue.","Le médecin a arrêté ou modifié cette ordonnance. Rechargez la file."],
 };
 export const refusalWords=(e:string,lang:"en"|"fr")=>OWN[e]?.[lang==="fr"?1:0]??serverMessage(e,lang);
@@ -87,8 +91,10 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  const [careMode,setCareMode]=useState<""|"counsel">(""),[careMsg,setCareMsg]=useState(""),[shortReason,setShortReason]=useState(""),[docSlip,setDocSlip]=useState(false);
  const heldActive=s(row.holdStatus)==="ACTIVE";
  // FEFO: the batch that expires first with stock for this medicine; its location is where the stock is taken from.
- const batches=Array.isArray(stock)?stock.filter(b=>s(b.productCode)===product&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE").sort((a,b)=>(Boolean(b.useFirst)?1:0)-(Boolean(a.useFirst)?1:0)||s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
+ const batches=Array.isArray(stock)?stock.filter(b=>isBatchOf(b,product)&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE").sort((a,b)=>(Boolean(b.useFirst)?1:0)-(Boolean(a.useFirst)?1:0)||s(a.expiryDate).localeCompare(s(b.expiryDate))):null;
  const fefo=batches?.[0];
+ // Usable stock whose saved code could mean this medicine or another: it is never given on a guess, and the page says why.
+ const unclear=!fefo&&Array.isArray(stock)&&stock.some(b=>mayBeBatchOf(b,product)&&Number(s(b.available)||"0")>0&&s(b.status||"ACTIVE").toUpperCase()==="ACTIVE");
  const inStock=batches?batches.reduce((n,b)=>n+Number(s(b.available)||"0"),0):null;
  const refused=(e:string)=>setErr(e==="busy"?"":refusalWords(e,lang));
  const scr=screen&&screen!=="failed"?screen:null;
@@ -197,7 +203,7 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  const pri=priorityOf(row),st=statusOf(row);
  const working=say("Working…","En cours…");
  const asked=Number(s(row.quantity)||"0"),short=allergic||(inStock!==null&&inStock<asked);
- const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {num(row.quantity)}{med.packs(product,row.quantity)&&<> · {med.packs(product,row.quantity)}</>}<br/><small>{!allergyOpen?say("Held: allergy","Retenu : allergie"):!batches?stock==="failed"?say("The stock could not be read. Trying again…","Le stock n’a pas pu être lu. Nouvel essai en cours…"):say("Reading the stock…","Lecture du stock…"):!fefo?say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${monthYear(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${monthYear(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
+ const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {num(row.quantity)}{med.packs(product,row.quantity)&&<> · {med.packs(product,row.quantity)}</>}<br/><small>{!allergyOpen?say("Held: allergy","Retenu : allergie"):!batches?stock==="failed"?say("The stock could not be read. Trying again…","Le stock n’a pas pu être lu. Nouvel essai en cours…"):say("Reading the stock…","Lecture du stock…"):!fefo?unclear?refusalWords("medicine_code_ambiguous",lang):say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${monthYear(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${monthYear(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
   {ready||second_?<b>{num(s(disp?.quantity)||row.quantity)}</b>:!allergyOpen||(!fefo&&batches)?<Tag tone="Held" text={word(lang,"Held")}/>:<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={inStock===null?asked||undefined:Math.min(asked||inStock,inStock)} value={qty} onChange={e=>setQty(e.target.value)}/></label>}{!second_&&!ready&&<Packs text={med.packs(product,qty)}/>}</div>;
  const careSubmit=async()=>{
   setErr("");

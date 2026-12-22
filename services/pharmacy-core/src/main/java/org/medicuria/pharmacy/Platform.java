@@ -45,6 +45,10 @@ public class Platform {
  @Bean ReleaseAuthority releaseAuthority(PharmacyModuleGate gate,Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
   return HttpReleaseAuthority.select(System::getenv,gate,clock,json,issuer);
  }
+ /** The medicines list, asked for the codes that name one medicine. Not connected without MEDICURIA_M13_M30_BASE_URL. */
+ @Bean MedicineList medicineList(Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
+  return HttpMedicineList.select(System::getenv,clock,json,issuer);
+ }
  @Bean FilterRegistrationBean<PharmacyModuleGate.Filter> pharmacyGateFilter(PharmacyModuleGate gate){return gateRegistration(gate);}
 
  public static FilterRegistrationBean<PharmacyModuleGate.Filter> gateRegistration(PharmacyModuleGate gate){

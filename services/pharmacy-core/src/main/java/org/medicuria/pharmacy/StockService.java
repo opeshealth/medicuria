@@ -23,19 +23,29 @@ public class StockService {
  public record SupplierReturn(String quantity,String locationCode,String supplierRef,String reasonCode,String reason){}
  public record NewTransfer(UUID batchId,String sourceLocationCode,String destinationLocationCode,String quantity,String reason){}
  private static final Set<String> TYPES=Set.of("RECEIPT","RETURN","ADJUST_IN","ADJUST_OUT");
- private final Db db;
- public StockService(Db db){this.db=db;}
+ private final Db db;private final MedicineList medicines;
+ public StockService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
+ /**
+  * Registers a batch under the medicines-list entry in force, the code prescriptions carry. A product code is turned into that entry here; one that names
+  * two medicines is refused, so the person chooses the medicine. The same lot already saved under another code of this medicine is refused as a duplicate.
+  */
  public Reply createBatch(Actor a,UUID key,NewBatch b){
   a.require(Perm.STOCK_PROPOSE);
-  String product=Domain.code(b.productCode(),"invalid_code");
+  String given=Domain.code(b.productCode(),"invalid_code");
   Domain.text(b.batchNo(),1,60,"invalid_text");Domain.text(b.unit(),1,20,"invalid_text");
   LocalDate expiry;
   try{expiry=LocalDate.parse(b.expiryDate());}catch(RuntimeException e){throw new Violation("invalid_text");}
+  // Read before the transaction opens: no database lock waits for another service.
+  List<MedicineCodes.Entry> list=medicines.entries(a);
   return db.command(a,key,"batch.create",b,()->{
+   String product=MedicineCodes.toSave(list,given);
+   List<String> codes=MedicineCodes.match(list,product).codes();
+   List<Object> args=new ArrayList<>(codes);args.add(b.batchNo());
+   if(!db.rows("SELECT 1 FROM "+S+"batches WHERE product_code IN ("+String.join(",",Collections.nCopies(codes.size(),"?"))+") AND batch_no=? LIMIT 1",args.toArray()).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO "+S+"batches(batch_id,cell_id,facility_id,product_code,batch_no,expiry_date,unit,created_by) VALUES (?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),product,b.batchNo(),expiry,b.unit(),a.id());
-   db.audit(a,key,"BATCH",id,"CREATED",null,"ACTIVE",m("productCode",product));
+   db.audit(a,key,"BATCH",id,"CREATED",null,"ACTIVE",product.equals(given)?m("productCode",product):m("productCode",product,"givenCode",given));
    return new Reply(201,m("batchId",id,"status","ACTIVE"));
   });
  }
@@ -204,8 +214,25 @@ public class StockService {
   return db.scoped(a,()->db.rows("SELECT t.transfer_id,t.batch_id,b.batch_no,b.product_code,t.source_location_code,t.destination_location_code,t.quantity,t.reason,t.status,t.proposed_by,t.proposed_at,t.decided_by,t.decided_at,t.decision_note FROM "+S+"stock_transfers t JOIN "+S+"batches b ON b.cell_id=t.cell_id AND b.facility_id=t.facility_id AND b.batch_id=t.batch_id WHERE t.status='PROPOSED' OR t.transfer_id IN (SELECT x.transfer_id FROM "+S+"stock_transfers x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (t.status<>'PROPOSED'),t.proposed_at DESC"));
  }
 
+ /**
+  * Every batch with its balances. productCode is the code the batch was saved with and never changes. medicineCodes: every code certain to name the same medicine,
+  * so a screen finds the batch for a prescription. medicineCandidates: when the saved code names more than one medicine, the entries that share it.
+  */
  public List<Map<String,Object>> stock(Actor a){
   a.require(Perm.READ);
+  List<MedicineCodes.Entry> list=medicines.entries(a);
+  List<Map<String,Object>> rows=balances(a);
+  Map<String,MedicineCodes.Match> known=new HashMap<>();
+  for(Map<String,Object> r:rows){
+   String code=(String)r.get("productCode");
+   MedicineCodes.Match match=known.computeIfAbsent(code,c->MedicineCodes.match(list,c));
+   r.put("medicineCodes",match.codes());
+   // A batch saved with the entry id is certain even when its product code is shared.
+   r.put("medicineCandidates",MedicineCodes.isEntryId(code)?List.of():match.rivals());
+  }
+  return rows;
+ }
+ private List<Map<String,Object>> balances(Actor a){
   return db.scoped(a,()->db.whole("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available,r.reorder_level "+
    "FROM "+S+"batches b LEFT JOIN "+S+"medicine_reference r ON r.cell_id=b.cell_id AND r.facility_id=b.facility_id AND r.product_code=b.product_code AND r.status='ACTIVE' LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id"));
  }

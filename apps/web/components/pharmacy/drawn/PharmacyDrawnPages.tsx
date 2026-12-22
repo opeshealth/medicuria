@@ -32,6 +32,7 @@ import {refusalText} from "../../../lib/stock-requests/labels";
 import {facilityToday} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import type {InteractionScreen} from "../../medication/InteractionPanel";
+import {batchCodes,isBatchOf} from "../../../lib/pharmacy/medicine-codes.mjs";
 import {pharmacySettingBody,type PharmacySettingKind} from "../../../lib/pharmacy/settings";
 import {PHARMACY_STOCK_TEXT,StockCountPage,outOfStock} from "../PharmacyStockPages";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
@@ -148,12 +149,16 @@ export function HoldForm({r,release,done}:{r:Row;release?:boolean;done:(m:string
    void post(release?"holds/"+s(r.holdId).toLowerCase()+"/release":"orders/"+s(r.orderRef).toLowerCase()+"/holds",release?{reason:why.trim()}:{reason:why.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null}).then(x=>x.ok?done(release?say("Hold removed","Attente levée"):say("Prescription on hold","Ordonnance mise en attente")):setErr(serverMessage(x.error,lang)));}}>{release?say("Remove hold","Lever l’attente"):say("Put on hold","Suspendre")}</Ok></>;
 }
 /** Drawn "Change medicine": another medicine for the prescribed one, with a reason. A different person approves it before it can be given.
- *  The hospital's stocked medicines come first, by the exact code the stock carries; then the rest of the approved list. */
+ *  The hospital's stocked medicines come first, then the rest of the approved list. The choice is saved as the medicines-list entry, the code
+ *  prescriptions carry; a stocked code that the list does not hold is offered as it is saved. */
 function SubstituteForm({r,med,done}:{r:Row;med:ReturnType<typeof useMedicineNames>;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const stock=rowsOf(useRead<Row[]>("stock"));
  const from=s(r.productCode);const [to,setTo]=useState(""),[why,setWhy]=useState(""),[err,setErr]=useState("");
- const stocked=[...new Set((stock??[]).map(b=>s(b.productCode)).filter(Boolean))];
- const options=[...stocked.map(code=>({code,name:med(code)})),...med.list.map(m=>({code:m.code.toUpperCase(),name:m.name})).filter(m=>!stocked.includes(m.code))].filter(o=>o.code!==from);
+ const held=new Set((stock??[]).flatMap(batchCodes)),choices=med.entries.map(e=>({code:e.id,name:e.name,stocked:held.has(e.id),product:e.code}));
+ const listed=new Set(med.entries.flatMap(e=>[e.id,e.code]));
+ // The prescribed medicine is not offered, whatever code a batch of it carries.
+ const own=new Set([from.toUpperCase(),...(stock??[]).filter(b=>isBatchOf(b,from)).flatMap(batchCodes)]);
+ const options=[...choices.filter(c=>c.stocked),...[...new Set((stock??[]).filter(b=>!batchCodes(b).some(c=>listed.has(c))).map(b=>s(b.productCode)).filter(Boolean))].map(code=>({code,name:med(code)})),...choices.filter(c=>!c.stocked)].filter(o=>!own.has(o.code));
  return <><Field label={say("Medicine to replace","Médicament à remplacer")}><select value={from} onChange={()=>undefined}><option value={from}>{med(from)}</option></select></Field>
   <Field label={say("Replace with","Remplacer par")}><select value={to} onChange={e=>{setTo(e.target.value);setErr("");}}><option value="">{say("Choose…","Choisir…")}</option>{options.map(o=><option key={o.code} value={o.code}>{o.name}</option>)}</select></Field>
   <Field label={say("Reason (3 letters or more)","Motif (3 lettres ou plus)")}><textarea rows={3} maxLength={400} value={why} onChange={e=>{setWhy(e.target.value);setErr("");}}/></Field>
@@ -395,7 +400,7 @@ function DoseCell({code}:{code:string}){
 /* It reads the stock itself: the drawer may open before the page has it. */
 function MedicineDetail({code}:{code:string}){
  const read=useRead<Row[]>("stock"),stock=rowsOf(read),unread=useUnread();
- const {lang,say}=useSay();const md=useMedicineNames(lang);const batches=stock?.filter(b=>s(b.productCode).toUpperCase()===code.toUpperCase())??null;
+ const {lang,say}=useSay();const md=useMedicineNames(lang);const batches=stock?.filter(b=>isBatchOf(b,code))??null;
  return <><Line><span>{say("Code","Code")}</span><b>{code}</b></Line>
   <Line><span>{say("Usual adult dose","Dose adulte habituelle")}</span><span><DoseCell code={code}/></span></Line>
   <Line><span>{say("Caution","Précaution")}</span>{(()=>{const c=md.detailOf(code)?.restrictions.map(r=>caution(lang,r)).filter(Boolean).join(", ");return c?<span>{c}</span>:<span title={say(...NOT_YET)}>—</span>;})()}</Line>
@@ -471,16 +476,17 @@ export function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicine
  const {lang,say}=useSay();const {post,busy}=useIo();const [m,setM]=useState(""),[n,setN]=useState(""),[x,setX]=useState(""),[u,setU]=useState(""),[err,setErr]=useState("");
  // The unit must be the one of the medicine's rule and of the prescription, or the batch could never be given: the rule's unit is chosen first.
  const rules=rowsOf(useRead<Row[]>("config/PRODUCT_CONTROL"));
- const ruleUnit=(code:string)=>{const b=rules?.find(q=>s(q.status)==="ACTIVE"&&s(q.configKey)===code)?.body;try{return s((typeof b==="string"?JSON.parse(b) as Row:b as Row|undefined)?.unit);}catch{return "";}};
+ // The rule may be saved under the entry or under its product code.
+ const ruleUnit=(id:string)=>{const product=med.entries.find(e=>e.id===id)?.code,active=rules?.filter(q=>s(q.status)==="ACTIVE"),b=(active?.find(q=>s(q.configKey)===id)??active?.find(q=>s(q.configKey)===product))?.body;try{return s((typeof b==="string"?JSON.parse(b) as Row:b as Row|undefined)?.unit);}catch{return "";}};
  const governed=m?ruleUnit(m):"",held=[...new Set([governed,...(stock??[]).map(b=>s(b.unit))].filter(Boolean))];
  const units=[...held.map(v=>[v,v,v] as const),...UNITS.filter(([en])=>!held.some(h=>h.toLowerCase()===en.toLowerCase())).map(([en,fr])=>[en,en,fr] as const)];
- return <><Field label={say("Medicine","Médicament")}><select value={m} onChange={e=>{const v=e.target.value;setM(v);const own=ruleUnit(v)||s(stock?.find(b=>s(b.productCode)===v)?.unit);if(own)setU(own);}}><option value="">{say("Choose…","Choisir…")}</option>{med.list.map(o=><option key={o.code} value={o.code.toUpperCase()}>{o.name}</option>)}</select></Field>
+ return <><Field label={say("Medicine","Médicament")}><select value={m} onChange={e=>{const v=e.target.value;setM(v);const own=ruleUnit(v)||s(stock?.find(b=>isBatchOf(b,v))?.unit);if(own)setU(own);}}><option value="">{say("Choose…","Choisir…")}</option>{med.entries.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
   <Field label={say("Batch number","Numéro de lot")}><input value={n} onChange={e=>setN(e.target.value)}/></Field><Field label={say("Expiry (MM/YYYY)","Péremption (MM/AAAA)")}><input value={x} onChange={e=>setX(e.target.value)}/></Field>
   <Field label={say("Unit","Unité")}><select value={u} onChange={e=>setU(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{units.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
   {governed&&u&&u!==governed&&<Note tone="warn" icon={AlertTriangle}>{say(`The rule of this medicine uses ${governed}. A batch in another unit cannot be given.`,`La règle de ce médicament utilise ${governed}. Un lot dans une autre unité ne pourra pas être remis.`)}</Note>}
   <Ok err={err} icon={Plus} off={busy&&say("Working…","En cours…")} onClick={()=>{const mm=/^(0[1-9]|1[0-2])\/(20\d\d)$/.exec(x);if(!m||!n.trim()||!mm||!u.trim())return setErr(say("Fill every field; expiry as MM/YYYY; the batch number must be new.","Remplissez chaque champ ; péremption au format MM/AAAA ; le numéro de lot doit être nouveau."));
    const last=new Date(Date.UTC(+mm[2],+mm[1],0)).toISOString().slice(0,10);
-   void post("batches",{productCode:m,batchNo:n.trim(),expiryDate:last,unit:u.trim()}).then(r=>r.ok?done():setErr(serverMessage(r.error,lang)));}}>{say("Register","Enregistrer")}</Ok></>;
+   void post("batches",{productCode:m,batchNo:n.trim(),expiryDate:last,unit:u.trim()}).then(r=>r.ok?done():setErr(refusalWords(r.error,lang)));}}>{say("Register","Enregistrer")}</Ok></>;
 }
 function Decide({m,med,by,done}:{m:Row;med:(c:unknown)=>string;by:string;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [dec,setDec]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");

@@ -76,6 +76,16 @@ grep -q 'MEDICURIA_HR_CARD_SIGNING_KEY=' "$OUT/hr-payroll-core/service.env" ||
 grep -q 'MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL=' "$OUT/operations-core/service.env" ||
   printf "export MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL='%s' MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_FACILITY='%s'\n" "$CELL" "$FACILITY" >> "$OUT/operations-core/service.env"
 
+# The pharmacy reads the medicines list (M30) with the signed-in person's own rights, so a batch saved under a product code is found when its
+# medicine is prescribed. Only where the pharmacy already exchanges tokens; both files are written in place, so owner and mode stay.
+if grep -q 'MEDICURIA_M13_TOKEN_EXCHANGE_ENDPOINT=' "$OUT/pharmacy-core/service.env" 2>/dev/null && grep -q '^medicuria-synthetic-m13-release|' "$OUT/issuer/exchange_clients" 2>/dev/null; then
+  f="$OUT/issuer/exchange_clients"; t=$(mktemp)
+  sed '/^medicuria-synthetic-m13-release|/{/medicuria-synthetic-content/!s/$/,medicuria-synthetic-content/}' "$f" > "$t"; cat "$t" > "$f"; rm -f "$t"
+  f="$OUT/pharmacy-core/service.env"; [ -z "$(tail -c1 "$f")" ] || echo >> "$f"
+  grep -q 'MEDICURIA_M13_M30_BASE_URL=' "$f" ||
+    echo "export MEDICURIA_M13_M30_BASE_URL='https://content-api-synthetic.test:8443' MEDICURIA_M13_M30_AUDIENCE='medicuria-synthetic-content'" >> "$f"
+fi
+
 # Reminder relays: client id|service dir|env prefix.
 for spec in medicuria-synthetic-m20-reminders:insurance-core:MEDICURIA_INSURANCE_REMINDERS medicuria-synthetic-m16-reminders:referrals-core:MEDICURIA_REFERRALS_REMINDERS; do
   ID=${spec%%:*}; rest=${spec#*:}; DIR=${rest%%:*}; PFX=${rest#*:}

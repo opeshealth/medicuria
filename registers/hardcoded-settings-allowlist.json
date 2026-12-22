@@ -482,6 +482,14 @@
    "reason": "Network timeout of the display-only allergy read on the pharmacy queue; on timeout the flag fails closed to UNKNOWN."
   },
   {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpMedicineList.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeouts of the medicines-list read; on timeout only stock saved with the prescribed code itself is used."
+  },
+  {
    "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedTokens.java",
    "kind": "duration",
    "text": "minusSeconds(60)",

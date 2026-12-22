@@ -24,6 +24,7 @@ import {medicationCall} from "../../lib/medication/client";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {addDecimals,showDay,usableBatch} from "../record-detail/medicine-links.mjs";
 import {bff} from "../../lib/clinical-bff";
+import {isBatchOf,medicineKey} from "../../lib/pharmacy/medicine-codes.mjs";
 import {getCatalogue,type CatalogueEntry} from "../../lib/stock-requests/api";
 import {readBatchCost,showMoney,type BatchCost} from "../../lib/pharmacy/batch-cost";
 import {uuidV4} from "../../lib/uuid";
@@ -317,17 +318,17 @@ type OutRow={code:string;why:keyof Y["why"];waiting:Row[]};
 /** Medicines with nothing usable: from the stock read, plus medicines a prescription waits for that the pharmacy has never received. */
 export function outOfStock(stock:unknown,queue:unknown,today:string):OutRow[]{
  const by=new Map<string,Row[]>();
- for(const r of list(stock)){const k=s(r.productCode).toUpperCase();if(k)by.set(k,[...(by.get(k)??[]),r]);}
+ for(const r of list(stock)){if(!s(r.productCode))continue;const k=medicineKey(r);by.set(k,[...(by.get(k)??[]),r]);}
  const waiting=list(queue).filter(r=>!["HANDED_OVER","RECONCILED"].includes(s(r.latestDispenseStatus)));
  const waitFor=(k:string)=>waiting.filter(r=>s(r.productCode).toUpperCase()===k);
  const out:OutRow[]=[];
- for(const [k,rows] of by){
+ for(const rows of by.values()){
   if(rows.some(b=>usableBatch(b,today)&&positive(s(b.available))))continue;
   const why:OutRow["why"]=rows.some(b=>s(b.status)==="RECALLED")?"recalled":rows.some(b=>s(b.status)==="ACTIVE"&&!usableBatch(b,today)&&positive(s(b.onHand)))?"expired"
    :rows.some(b=>s(b.status)==="QUARANTINED"&&positive(s(b.onHand)))?"held":"none";
-  out.push({code:s(rows[0].productCode),why,waiting:waitFor(k)});
+  out.push({code:s(rows[0].productCode),why,waiting:waiting.filter(r=>isBatchOf(rows[0],r.productCode))});
  }
- for(const r of waiting){const k=s(r.productCode).toUpperCase();if(k&&!by.has(k)&&!out.some(o=>o.code.toUpperCase()===k))out.push({code:s(r.productCode),why:"never",waiting:waitFor(k)});}
+ for(const r of waiting){const k=s(r.productCode).toUpperCase();if(k&&!list(stock).some(b=>isBatchOf(b,k))&&!out.some(o=>o.code.toUpperCase()===k))out.push({code:s(r.productCode),why:"never",waiting:waitFor(k)});}
  return out;
 }
 export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string}){

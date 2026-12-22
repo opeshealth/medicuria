@@ -10,6 +10,7 @@ import {useEffect,useRef,useState} from "react";
 import {Info,PlusCircle,ShieldCheck} from "lucide-react";
 import {Line,Note,PharmacyFrame,s,useDrawer,useIo,useSay,type Row} from "./kit";
 import {nameOf,useMedicineNames} from "./data";
+import {batchCodes} from "../../../lib/pharmacy/medicine-codes.mjs";
 import {AskForm,HoldForm,LabelPreview,More,MoveForm,RegisterForm,ScanForm,useQueue,useStock} from "./PharmacyDrawnPages";
 
 /** What to open. `n` grows by one for each press, so the same drawer opens again after it was closed. */
@@ -67,12 +68,12 @@ function StockPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"receive"|"adju
   if(!named||(x.stock===null&&!waited)||opened.current===ask.n)return;
   opened.current=ask.n;
   const codes=new Set(ask.codes.map(c=>c.toUpperCase()));
-  const rows:Row[]=(x.stock??[]).filter(b=>ask.batch?s(b.batchId).toLowerCase()===ask.batch.toLowerCase():codes.has(s(b.productCode).toUpperCase()));
+  const rows:Row[]=(x.stock??[]).filter(b=>ask.batch?s(b.batchId).toLowerCase()===ask.batch.toLowerCase():batchCodes(b).some(c=>codes.has(c)));
   const done=(m:string)=>()=>{drawer.close();toast(m);x.refresh();onChanged();};
   if(ask.kind==="register"){
-   const own=x.med.list.filter(m=>codes.has(m.code.toUpperCase()));
+   const own=x.med.entries.filter(m=>codes.has(m.id)||codes.has(m.code));
    // Only this medicine in the list; the whole list when its code is not known to the formulary read.
-   const med=Object.assign((c:unknown)=>x.med(c),{state:x.med.state,ids:x.med.ids,list:own.length?own:x.med.list,detailOf:x.med.detailOf,packs:x.med.packs});
+   const med=Object.assign((c:unknown)=>x.med(c),{state:x.med.state,ids:x.med.ids,list:x.med.list,entries:own.length?own:x.med.entries,detailOf:x.med.detailOf,packs:x.med.packs});
    drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={med} stock={x.stock??null} done={done(say("Batch registered","Lot enregistré"))}/>});
    return;
   }

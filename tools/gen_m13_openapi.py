@@ -19,7 +19,13 @@ OPTIONAL = {"sourceStatus"}
 OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass")}
 NOTES = {
     "configList": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
-    "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
+    "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list. "
+                 "productCode is the code the batch was saved with and never changes. medicineCodes lists every code certain to name the same medicine "
+                 "(medicines-list entry id, its earlier versions, its product code). medicineCandidates is empty, or the entries that share the saved product code when it names more than one medicine.",
+    "createBatch": ("productCode is the id of the medicines-list entry in capitals, or its product code, which is saved as the entry in force. "
+                    "409 medicine_code_ambiguous: the product code names more than one medicine; send the entry id. 409 duplicate_record: this lot is already saved for this medicine."),
+    "proposeSubstitution": ("substituteProductCode is read like productCode of createBatch. 409 medicine_code_ambiguous when it names more than one medicine; "
+                            "409 substitution_same_product when it is the prescribed medicine under another code."),
     "movementList": "Every movement waiting for a second person, then the 200 latest decided ones.",
     "transferList": "Every transfer waiting for a second person, then the 200 latest decided ones.",
     "releaseReservation": "Frees the reserved stock. reason (3 to 400 letters) is kept on the dispense and in the audit record; the drawn screen asks for it.",
@@ -37,7 +43,8 @@ NOTES = {
                       "approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode."),
     "handover": ("409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER "
                  "before the stock was reserved."),
-    "reserve": ("Reserves on the earliest-expiring eligible batch. A patient who needs counselling (setting DISPENSING/COUNSELLING_REQUIRED_FOR) is put on the "
+    "reserve": ("Reserves on the earliest-expiring eligible batch of the medicine, also one saved with its product code. 409 medicine_code_ambiguous: the usable stock "
+                "carries a product code of more than one medicine. 409 medicines_list_unavailable: the list needed to check a product code could not be read. A patient who needs counselling (setting DISPENSING/COUNSELLING_REQUIRED_FOR) is put on the "
                 "counselling list in the same transaction, once for an order, with topic NEW_MEDICINE or CONTROLLED_MEDICINE."),
     "openQuestions": ("Prescriptions with a question waiting for the prescriber: questionId, orderRef and askedAt only. "
                       "Permission pharmacy.read or pharmacy.question.reply."),
