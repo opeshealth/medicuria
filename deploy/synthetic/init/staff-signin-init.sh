@@ -38,6 +38,18 @@ mkdir -p "$S/web"
 printf '%s' "$UNLOCK" > "$S/web/staff_signin_unlock_secret"
 chown 1000:1000 "$S/web/staff_signin_unlock_secret"
 chmod 400 "$S/web/staff_signin_unlock_secret"
+# People who leave: the HR service orders the end of a sign-in with its own secret, never the unlock or redeem secret. Generated once; an
+# existing stack gets it on its next run. Recreate staff-signin and hr-payroll-core after the first run.
+grep -q '^export MEDICURIA_SIGNIN_LEAVING_SECRET=' "$S/staff-signin/service.env" || echo "export MEDICURIA_SIGNIN_LEAVING_SECRET='$(hex)'" >> "$S/staff-signin/service.env"
+if [ -f "$S/hr-payroll-core/service.env" ]; then
+  LEAVING=$(sed -n "s/^export MEDICURIA_SIGNIN_LEAVING_SECRET='\(.*\)'$/\1/p" "$S/staff-signin/service.env")
+  f="$S/hr-payroll-core/service.env"; t=$(mktemp)
+  grep -v 'MEDICURIA_HR_SIGNIN_' "$f" > "$t" || true
+  echo "export MEDICURIA_HR_SIGNIN_ORIGIN='http://staff-signin:8095' MEDICURIA_HR_SIGNIN_LEAVING_SECRET='$LEAVING'" >> "$t"
+  cat "$t" > "$f"; rm -f "$t"   # written in place: owner and mode stay as they were
+else
+  echo "no settings of hr-payroll-core: the sign-in of a person who leaves must be closed by hand" >&2
+fi
 # clinical-core gets only the derived key that verifies a dose witness's proof (WitnessPinProof): with it, it can neither unlock a screen nor
 # sign another kind of proof. Without the key the witness confirms from their own sign-in. Recreate clinical-core after the first run.
 if [ -f "$S/clinical-core/service.env" ] && command -v openssl >/dev/null 2>&1; then
@@ -59,6 +71,8 @@ printf '%s' "$PUBLIC" > "$S/issuer/staff_signin_url"
 printf '%s' "http://staff-signin:8095" > "$S/issuer/staff_signin_internal_url"
 printf '%s' "${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-1}" > "$S/issuer/demo_personas"
 cp "$S/issuer/personas.txt" "$S/staff-signin/personas.txt"
+# The authority that signed the notification service's and the issuer's certificates (StaffNoticeSender). Not a secret.
+[ ! -f "$S/web/ca.pem" ] || cp "$S/web/ca.pem" "$S/staff-signin/ca.pem"
 touch "$S/staff-signin/demo_accounts.txt"
 chown -R 10001:10001 "$S/staff-signin"
 chmod 600 "$S/staff-signin/service.env" "$S/staff-signin/demo_accounts.txt"
@@ -100,6 +114,9 @@ GRANT SELECT, INSERT ON medicuria_signin.settings_history, medicuria_signin.audi
 GRANT SELECT, INSERT ON medicuria_signin.sign_in_events, medicuria_signin.device_block_events TO medicuria_signin_runtime;
 -- V435: who issued a one-time password, never its value.
 GRANT SELECT, INSERT ON medicuria_signin.one_time_password_issues TO medicuria_signin_runtime;
+-- V434: the Settings page. The values are changed in place; proposals and decisions are only ever added.
+GRANT SELECT, INSERT, UPDATE ON medicuria_signin.admin_settings TO medicuria_signin_runtime;
+GRANT SELECT, INSERT ON medicuria_signin.settings_proposals, medicuria_signin.settings_decisions TO medicuria_signin_runtime;
 SQL
 # The backup reader (read only, created by db-init.sh) must still reach this database after the PUBLIC connect right is removed.
 $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1   && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"

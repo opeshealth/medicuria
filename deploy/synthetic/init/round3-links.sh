@@ -6,7 +6,8 @@
 #   operations-core  the deployment facility of the public letterhead (MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL/FACILITY);
 #   insurance-core and referrals-core  M37 reminder relays (MEDICURIA_INSURANCE_REMINDERS_*, MEDICURIA_REFERRALS_REMINDERS_*): one service
 #                 principal each with m37:create (issuer client plus operations workforce grant), and the role routes their reminders go to
-#                 (m37-seed/role-routes.json, applied by init/seed-m37-routing.mjs).
+#                 (m37-seed/role-routes.json, applied by init/seed-m37-routing.mjs);
+#   staff-signin  notices about staff accounts to M37 (MEDICURIA_SIGNIN_NOTICES_*, compose.staff-signin.yaml): one principal with m37:create.
 # The static halves (addresses, client ids, audiences, timings) are in compose.e2e.yaml; only secrets and stack ids are written here.
 # Usage: round3-links.sh [secrets-root]. Idempotent. Run by secrets.sh on a new stack and by refresh-personas.sh on an existing one; then restart
 # oidc-issuer (it reads service_clients at start), run refresh-ops-grants.sh in the seed container, m37-seed, and recreate the five services.
@@ -85,6 +86,16 @@ for spec in medicuria-synthetic-m20-reminders:insurance-core:MEDICURIA_INSURANCE
   printf "export %s_SERVICE_ACTOR_ID='%s' %s_SCOPES='%s:%s'\n" "$PFX" "$A" "$PFX" "$CELL" "$FACILITY" >> "$OUT/$DIR/service.env"
   printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
 done
+
+# Staff account requests (staff-signin StaffNoticeSender): its own principal with m37:create only. Human Resources hear that an account waits
+# for their approval, and the administrator hears the answer.
+if ! grep -q '^medicuria-synthetic-m33-notices|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/staff-signin"
+  printf 'medicuria-synthetic-m33-notices|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/staff-signin/notices_client_secret"
+  printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
+fi
+chown 10001:10001 "$OUT/staff-signin" "$OUT/staff-signin/notices_client_secret" 2>/dev/null || true
 
 # Who the reminders reach: role:INSURANCE_OFFICER -> the insurance officer job, role:REFERRAL_COORDINATOR -> the receptionist job (the referral
 # desk, referralclerk). A job missing from this stack (pilot roles off) is left out; seed-m37-routing.mjs skips a role with nobody.

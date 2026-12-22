@@ -10,6 +10,8 @@ import java.util.UUID;
  * address), _REDEEM_SECRET (shared with the issuer, 32+ characters), _TRUST_FORWARDED (1 behind the hospital's reverse
  * proxy), _ATTEMPTS_PER_MINUTE (default 20), _PORT (default 8095), _BASE_PATH (where the browser reaches the pages, for example
  * /staff-signin behind the edge; default the root).
+ * Notices about staff accounts to the notification service (StaffNoticeSender): MEDICURIA_SIGNIN_NOTICES_BASE_URL (unset: off), _TOKEN_ENDPOINT,
+ * _CLIENT_ID, _CLIENT_SECRET_FILE, _AUDIENCE, _CA_FILE.
  * Demo stack only: {@code seed-demo <personas.txt> <handout>} gives each synthetic persona an account (see DemoAccounts).
  */
 public final class SignInMain {
@@ -38,8 +40,10 @@ public final class SignInMain {
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_BASE_PATH", ""),
         // The web server's back-channel secret for the screen lock; unset leaves the lock-screen addresses off.
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_UNLOCK_SECRET", ""));
-    int port = new SignInServer(store, config, Clock.systemUTC()).start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
+    var server = new SignInServer(store, config, Clock.systemUTC());
+    int port = server.start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
+    StaffNoticeSender.startFromEnvironment(server::cell, new StaffAdminController(server), store);
   }
 
   private static String need(String name) {

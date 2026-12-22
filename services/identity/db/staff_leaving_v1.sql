@@ -49,7 +49,9 @@ BEGIN
  IF p_action IS NULL OR p_action NOT IN('SUSPEND','CLOSE','REOPEN') OR p_by IS NULL OR p_subject IS NULL THEN RAISE EXCEPTION 'INVALID_REQUEST' USING ERRCODE='22023'; END IF;
  IF p_by=p_subject THEN RAISE EXCEPTION 'SELF_CHANGE_FORBIDDEN' USING ERRCODE='42501'; END IF;
  SELECT * INTO a FROM medicuria_identity.workforce_accounts WHERE cell_id=p_cell AND facility_id=p_fac AND subject_id=p_subject FOR UPDATE;
- IF NOT FOUND OR a.status IN('PENDING_VERIFICATION','REJECTED') THEN RETURN 'NO_ACCOUNT'; END IF;
+ IF NOT FOUND OR a.status='REJECTED' THEN RETURN 'NO_ACCOUNT'; END IF;
+ -- A request that still waits could be approved after the person has left: the order stays open until somebody has refused it.
+ IF a.status='PENDING_VERIFICATION' THEN RAISE EXCEPTION 'INVALID_TRANSITION' USING ERRCODE='55000'; END IF;
  IF p_action='REOPEN' THEN
   IF a.status='ACTIVE' THEN RAISE EXCEPTION 'INVALID_TRANSITION' USING ERRCODE='55000'; END IF;
   IF a.status='CLOSED' THEN UPDATE medicuria_identity.workforce_accounts SET status='SUSPENDED' WHERE account_id=a.account_id; END IF;

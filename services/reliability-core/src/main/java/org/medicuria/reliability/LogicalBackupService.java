@@ -336,7 +336,7 @@ public class LogicalBackupService {
    Path file=cfg.archive(fileOf(b));byte[] key=cfg.encryptionKey(a.facility(),keyRef),aad=aad(a.facility(),keyRef);
    Checked o=check(file,String.valueOf(b.get("digest")),key,aad);
    if(!o.manifest().schema().equals(t.schema()))throw new Violation("restore_target_mismatch");
-   try(Connection target=cfg.restorer(t);InputStream archive=new ArchiveCipher.Reader(new BufferedInputStream(Files.newInputStream(file)),key,aad)){load(target,o.manifest(),archive,cfg.migrations(t));}
+   try(Connection target=cfg.restorer(t);InputStream archive=new ArchiveCipher.Reader(new BufferedInputStream(Files.newInputStream(file)),key,aad)){workAs(target,t.restoreOwnerRole());load(target,o.manifest(),archive,cfg.migrations(t));}
    long rows=o.manifest().tables().stream().mapToLong(TableEntry::rows).sum();
    db.scoped(a,()->{db.audit(a,cmd,"BACKUP",backupId,"RESTORE","VERIFIED","RESTORED",version,m("target",t.name(),"tables",o.manifest().tables().size(),"rows",rows));return 0;});
    return m("backupId",backupId.toString(),"target",t.name(),"schema",o.manifest().schema(),"tables",o.manifest().tables().size(),"rows",rows,"digest",o.digest());
@@ -347,6 +347,11 @@ public class LogicalBackupService {
   db.scoped(a,()->{db.audit(a,cmd,"BACKUP",backupId,"RESTORE_REFUSED",null,"REFUSED",version,m("reason",reason));return 0;});
  }
 
+ /** The restore works as the target's no-login owner role when it names one; load then checks that role as it checks the login. */
+ static void workAs(Connection target,String role)throws SQLException{
+  if(role==null)return;
+  try(Statement s=target.createStatement()){s.execute("SET ROLE \""+role+"\"");}
+ }
  static Map<String,Set<String>> parents(Connection c,String schema,Collection<String> tables)throws SQLException{
   Map<String,Set<String>> parents=new HashMap<>();
   for(String t:tables)parents.put(t,new HashSet<>());

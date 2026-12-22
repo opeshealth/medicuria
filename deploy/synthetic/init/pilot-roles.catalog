@@ -281,8 +281,11 @@ billing|analytics||m28:read_financial,m28:report_read,m28:report_run,m28:export_
 billingsupervisor|insurance||m20:read,m20:settle
 # Insurance clerk: reads the patient billing account.
 insuranceclerk|operations||m19:read
-# HR officer: reads workforce accounts; onboarding and verification stay with the platform administrator and the access approver.
-hrofficer|operations||m33:read
+# HR officer: reads workforce accounts; preparing them stays with the platform administrator.
+# Human Resources approve the staff accounts and jobs that an administrator prepared (owner decision, December 2026). This one right reads and
+# decides those requests and nothing else of account administration: no preparing, no one-time password, no suspending.
+hrofficer|operations||m33:read,m33:staff_account_approve,m37:inbox
+hrmanager|operations||m33:read,m33:staff_account_approve,m37:inbox
 # Biomedical technician: reads the device fleet and runs gateway diagnostics; enrolment decisions stay with the device reviewer.
 biomedtech|operations||m36:read,m36:diagnose
 # Dietitian: reads food allergies and the encounter of the patients in care.

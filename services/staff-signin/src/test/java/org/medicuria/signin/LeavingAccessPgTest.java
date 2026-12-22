@@ -76,6 +76,11 @@ class LeavingAccessPgTest {
     assertEquals("200 {\"status\":\"CLOSED\"}", send(UUID.randomUUID(), "SUSPEND", approver), "a late suspension never reopens a closed account");
     assertEquals("CLOSED", accountStatus());
   }
+  @Test void anAccountThatStillWaitsForApprovalKeepsTheOrderOpen() throws Exception {
+    owner("INSERT INTO medicuria_identity.workforce_accounts(account_id,cell_id,facility_id,subject_id,organization,evidence_ref,contact_ref,employment_ref,roles,status,expires_at,submitted_by) "
+        + "VALUES(?,?,?,?,'Medicine','EVID-1','CONTACT-1','EMP-1','{}','PENDING_VERIFICATION',now()+interval '1 year',?)", account, cell, fac, person, maker);
+    assertTrue(send(UUID.randomUUID(), "CLOSE", approver).startsWith("409 "), "it could still be approved after the person has left");
+  }
   @Test void comingBackIsOnlyAProposalThatASecondPersonApproves() throws Exception {
     withAccount();
     send(UUID.randomUUID(), "SUSPEND", approver); assertEquals("SUSPENDED", accountStatus());

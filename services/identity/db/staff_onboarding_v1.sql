@@ -59,11 +59,19 @@ CREATE TABLE IF NOT EXISTS medicuria_identity.job_audience_access(
  PRIMARY KEY(cell_id,facility_id,profile_code,department_head,audience),
  FOREIGN KEY(cell_id,facility_id,profile_code) REFERENCES medicuria_identity.job_access(cell_id,facility_id,profile_code));
 
+-- A refused request frees the staff ID that HR gave: the administrator corrects the request and prepares it again for the same person. The
+-- refused one stays, names the account that replaced it, and leaves the list.
+ALTER TABLE medicuria_identity.staff_account_people ADD COLUMN IF NOT EXISTS superseded_by uuid;
+ALTER TABLE medicuria_identity.staff_account_people DROP CONSTRAINT IF EXISTS staff_account_people_cell_id_staff_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS staff_account_people_one_staff_id ON medicuria_identity.staff_account_people(cell_id,staff_id) WHERE superseded_by IS NULL;
+
 DROP TRIGGER IF EXISTS staff_account_people_no_delete ON medicuria_identity.staff_account_people;
 CREATE TRIGGER staff_account_people_no_delete BEFORE DELETE OR TRUNCATE ON medicuria_identity.staff_account_people
  FOR EACH STATEMENT EXECUTE FUNCTION medicuria_identity.no_delete();
 CREATE OR REPLACE FUNCTION medicuria_identity.staff_account_people_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+ IF OLD.superseded_by IS NULL AND NEW.superseded_by IS NOT NULL AND to_jsonb(NEW)-'superseded_by'=to_jsonb(OLD)-'superseded_by'
+  AND EXISTS(SELECT 1 FROM medicuria_identity.workforce_accounts w WHERE w.account_id=OLD.account_id AND w.status='REJECTED') THEN RETURN NEW; END IF;
  IF to_jsonb(NEW)-'decision_note' IS DISTINCT FROM to_jsonb(OLD)-'decision_note' OR OLD.decision_note IS NOT NULL THEN
   RAISE EXCEPTION 'ACCOUNT_IMMUTABLE' USING ERRCODE='55000'; END IF;
  RETURN NEW;
@@ -101,22 +109,19 @@ END $$;
 -- An assignment without an end date is stored with this instant and shown as "no end".
 CREATE OR REPLACE FUNCTION medicuria_identity.no_end() RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$ SELECT '2099-12-31 00:00:00+00'::timestamptz $$;
 
--- The person who asks must hold one of the two administrator authorities to read the register.
-CREATE OR REPLACE FUNCTION medicuria_identity.staff_register_reader(p_cell uuid,p_fac uuid,p_by uuid) RETURNS void LANGUAGE plpgsql STABLE AS $$
-BEGIN
- PERFORM medicuria_identity.m33s_scope(p_cell,p_fac);
- IF NOT EXISTS(SELECT 1 FROM medicuria_identity.m33_authorities a WHERE a.cell_id=p_cell AND a.facility_id=p_fac AND a.admin_id=p_by
-   AND a.active AND a.valid_until>clock_timestamp() AND (a.can_onboard OR a.can_verify)) THEN
-  RAISE EXCEPTION 'AUTHORITY_DENIED:REGISTER' USING ERRCODE='42501'; END IF;
-END $$;
+-- Replaced by staff_request_reader (staff_account_approval_v1.sql), which also admits the people who approve for Human Resources.
+DROP FUNCTION IF EXISTS medicuria_identity.staff_register_reader(uuid,uuid,uuid);
 
 -- One command, one answer: the replay row and the durable hand-off. The audit rows are written by the functions this file calls.
 CREATE OR REPLACE FUNCTION medicuria_identity.staff_command_done(p_cell uuid,p_fac uuid,p_cmd uuid,p_op text,p_target uuid,p_result text,
  p_event text,p_by uuid,p_payload jsonb) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v_event uuid:=gen_random_uuid();
 BEGIN
  INSERT INTO medicuria_identity.m33_commands(cell_id,command_id,operation,target,result) VALUES(p_cell,p_cmd,p_op,p_target,p_result);
  INSERT INTO medicuria_identity.m33_outbox(event_id,cell_id,facility_id,event_type,subject_ref,payload)
-  VALUES(gen_random_uuid(),p_cell,p_fac,p_event,p_target,p_payload||jsonb_build_object('actor',p_by));
+  VALUES(v_event,p_cell,p_fac,p_event,p_target,(p_payload-'department')||jsonb_build_object('actor',p_by));
+ -- Who has to hear of it, in the same transaction (staff_account_approval_v1.sql).
+ PERFORM medicuria_identity.staff_notify(p_cell,p_fac,v_event,p_event,p_by,p_payload);
  RETURN p_result;
 END $$;
 -- Two requests with one command id run one after the other, so the second finds the first one's answer.
@@ -194,13 +199,17 @@ BEGIN
  RETURN n;
 END $$;
 
--- The jobs an administrator may give, with what else the person will need.
+-- The jobs an administrator may give, with what else the person will need and the rights each one gives (head_permissions: added for the head of department).
 CREATE OR REPLACE FUNCTION medicuria_identity.staff_jobs(p_cell uuid,p_fac uuid,p_by uuid) RETURNS jsonb LANGUAGE plpgsql AS $$
 BEGIN
- PERFORM medicuria_identity.staff_register_reader(p_cell,p_fac,p_by);
+ PERFORM medicuria_identity.staff_request_reader(p_cell,p_fac,p_by);
  RETURN COALESCE((SELECT jsonb_agg(jsonb_build_object('code',r.profile_code,'name_en',r.name_en,'name_fr',r.name_fr,'category',r.category,
    'has_head_rights',EXISTS(SELECT 1 FROM medicuria_identity.job_audience_access h WHERE h.cell_id=r.cell_id AND h.facility_id=r.facility_id
      AND h.profile_code=r.profile_code AND h.department_head AND cardinality(h.permissions)>0),
+   'permissions',COALESCE((SELECT jsonb_agg(DISTINCT p ORDER BY p) FROM medicuria_identity.job_audience_access h CROSS JOIN LATERAL unnest(h.permissions) p
+     WHERE h.cell_id=r.cell_id AND h.facility_id=r.facility_id AND h.profile_code=r.profile_code AND NOT h.department_head),'[]'::jsonb),
+   'head_permissions',COALESCE((SELECT jsonb_agg(DISTINCT p ORDER BY p) FROM medicuria_identity.job_audience_access h CROSS JOIN LATERAL unnest(h.permissions) p
+     WHERE h.cell_id=r.cell_id AND h.facility_id=r.facility_id AND h.profile_code=r.profile_code AND h.department_head),'[]'::jsonb),
    'password_only',j.password_only,'clinical_steps',to_jsonb(j.clinical_steps)) ORDER BY r.name_en)
   FROM medicuria_identity.job_access j JOIN medicuria_identity.role_profiles r USING(cell_id,facility_id,profile_code)
   WHERE j.cell_id=p_cell AND j.facility_id=p_fac AND j.active AND r.active),'[]'::jsonb);
@@ -217,8 +226,11 @@ END $$;
 -- First person (maker): the account and its jobs wait for a second person. Gives no access.
 -- p_staff_id is the ID HR's counter gave, or NULL: the next number after p_floor (the highest one the sign-in database knows) is then taken here.
 -- p_jobs: [{"code":"JOB_NURSE","head":false}], one to five different jobs. Returns the account id.
+-- p_approver: who approves, from the hospital setting; stamped on the account and its jobs. p_department_name: only for the message to the approver.
+DROP FUNCTION IF EXISTS medicuria_identity.create_staff_account(uuid,uuid,uuid,uuid,text,text,text,boolean,text,integer,uuid,jsonb,timestamptz,timestamptz);
 CREATE OR REPLACE FUNCTION medicuria_identity.create_staff_account(p_cmd uuid,p_cell uuid,p_fac uuid,p_by uuid,p_given text,p_family text,
- p_staff_id text,p_staff_id_used boolean,p_prefix text,p_floor int,p_department uuid,p_jobs jsonb,p_from timestamptz,p_until timestamptz) RETURNS uuid
+ p_staff_id text,p_staff_id_used boolean,p_prefix text,p_floor int,p_department uuid,p_jobs jsonb,p_from timestamptz,p_until timestamptz,
+ p_approver text,p_department_name text) RETURNS uuid
 LANGUAGE plpgsql AS $$
 DECLARE o medicuria_identity.staff_account_people; v_sha text; v_account uuid:=gen_random_uuid(); v_subject uuid:=gen_random_uuid();
  v_staff text; v_from timestamptz; v_until timestamptz:=COALESCE(p_until,medicuria_identity.no_end()); x jsonb;
@@ -244,25 +256,28 @@ BEGIN
   v_staff:=p_staff_id;
   IF v_staff !~ '^[A-Z]{2,6}-[0-9]{6}-[0-9]$' OR medicuria_identity.staff_id_text(split_part(v_staff,'-',1),split_part(v_staff,'-',2)::int)<>v_staff THEN
    RAISE EXCEPTION 'STAFF_ID_INVALID' USING ERRCODE='22023'; END IF;
-  IF p_staff_id_used IS DISTINCT FROM false OR EXISTS(SELECT 1 FROM medicuria_identity.staff_account_people WHERE cell_id=p_cell AND staff_id=v_staff) THEN
+  UPDATE medicuria_identity.staff_account_people old SET superseded_by=v_account FROM medicuria_identity.workforce_accounts w
+   WHERE old.cell_id=p_cell AND old.facility_id=p_fac AND old.staff_id=v_staff AND old.superseded_by IS NULL AND w.account_id=old.account_id AND w.status='REJECTED';
+  IF p_staff_id_used IS DISTINCT FROM false OR EXISTS(SELECT 1 FROM medicuria_identity.staff_account_people WHERE cell_id=p_cell AND staff_id=v_staff AND superseded_by IS NULL) THEN
    RAISE EXCEPTION 'STAFF_ID_TAKEN' USING ERRCODE='23505'; END IF;
  END IF;
  -- The account holds references only; its own end is open because each job carries its period.
  PERFORM medicuria_identity.submit_workforce_account(v_account,p_cell,p_fac,v_subject,'dept-'||p_department::text,'staff-id:'||v_staff,'hr-record:'||v_staff,
   'hr-record:'||v_staff,'{}'::text[],medicuria_identity.no_end(),p_by);
- INSERT INTO medicuria_identity.staff_account_people(account_id,cell_id,facility_id,subject_id,staff_id,given_name,family_name,command_id,request_sha256,created_by)
-  VALUES(v_account,p_cell,p_fac,v_subject,v_staff,btrim(p_given),btrim(p_family),p_cmd,v_sha,p_by);
+ INSERT INTO medicuria_identity.staff_account_people(account_id,cell_id,facility_id,subject_id,staff_id,given_name,family_name,command_id,request_sha256,created_by,approver)
+  VALUES(v_account,p_cell,p_fac,v_subject,v_staff,btrim(p_given),btrim(p_family),p_cmd,v_sha,p_by,p_approver);
  FOR x IN SELECT e FROM jsonb_array_elements(p_jobs) e LOOP
   PERFORM medicuria_identity.staff_job_known(p_cell,p_fac,x->>'code');
   PERFORM medicuria_identity.propose_assignment(gen_random_uuid(),p_cell,p_fac,v_subject,x->>'code','dept-'||p_department::text,NULL,
    COALESCE((x->>'head')::boolean,false),v_from,v_until,p_by);
  END LOOP;
+ UPDATE medicuria_identity.staff_assignments SET approver=p_approver WHERE cell_id=p_cell AND facility_id=p_fac AND actor_id=v_subject;
  PERFORM medicuria_identity.staff_command_done(p_cell,p_fac,p_cmd,'STAFF_ACCOUNT_CREATE',v_account,'PENDING_VERIFICATION','STAFF_ACCOUNT_CREATED',p_by,
-  jsonb_build_object('accountId',v_account,'subjectId',v_subject));
+  jsonb_build_object('accountId',v_account,'subjectId',v_subject,'department',left(p_department_name,120)));
  RETURN v_account;
 END $$;
 
--- Second person (checker): the account and all its waiting jobs, together. Never the maker and never the person concerned.
+-- Second person (checker), of the kind stamped on the request: the account and all its waiting jobs, together. Never the maker and never the person concerned.
 CREATE OR REPLACE FUNCTION medicuria_identity.decide_staff_account(p_cmd uuid,p_cell uuid,p_fac uuid,p_account uuid,p_by uuid,p_approve boolean,p_note text)
 RETURNS text LANGUAGE plpgsql AS $$
 DECLARE o medicuria_identity.staff_account_people; prev text; v text; a uuid;
@@ -280,18 +295,20 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'ACCOUNT_NOT_FOUND' USING ERRCODE='P0002'; END IF;
  IF NOT EXISTS(SELECT 1 FROM medicuria_identity.workforce_accounts WHERE account_id=p_account AND status='PENDING_VERIFICATION') THEN
   RAISE EXCEPTION 'INVALID_TRANSITION' USING ERRCODE='55000'; END IF;
- v:=medicuria_identity.verify_workforce_account(p_account,p_cell,p_fac,p_by,p_approve);
+ v:=medicuria_identity.staff_decide_account(p_account,p_by,p_approve);
  FOR a IN SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=p_cell AND facility_id=p_fac AND actor_id=o.subject_id AND status='PENDING' LOOP
-  PERFORM medicuria_identity.decide_assignment(a,p_by,p_approve);
+  PERFORM medicuria_identity.staff_decide_job(a,p_by,p_approve,p_note);
  END LOOP;
  IF NULLIF(btrim(p_note),'') IS NOT NULL THEN UPDATE medicuria_identity.staff_account_people SET decision_note=left(btrim(p_note),500) WHERE account_id=p_account; END IF;
  RETURN medicuria_identity.staff_command_done(p_cell,p_fac,p_cmd,'STAFF_ACCOUNT_DECIDE',p_account,v,
-  CASE WHEN p_approve THEN 'STAFF_ACCOUNT_APPROVED' ELSE 'STAFF_ACCOUNT_REFUSED' END,p_by,jsonb_build_object('accountId',p_account,'subjectId',o.subject_id));
+  CASE WHEN p_approve THEN 'STAFF_ACCOUNT_APPROVED' ELSE 'STAFF_ACCOUNT_REFUSED' END,p_by,
+  jsonb_build_object('accountId',p_account,'subjectId',o.subject_id,'reason',left(btrim(p_note),500)));
 END $$;
 
 -- Another job for a person who has an account: proposed by one person, decided by another. The assignment id is the command id.
+DROP FUNCTION IF EXISTS medicuria_identity.propose_staff_job(uuid,uuid,uuid,uuid,uuid,text,uuid,boolean,timestamptz,timestamptz);
 CREATE OR REPLACE FUNCTION medicuria_identity.propose_staff_job(p_cmd uuid,p_cell uuid,p_fac uuid,p_account uuid,p_by uuid,p_code text,p_department uuid,
- p_head boolean,p_from timestamptz,p_until timestamptz) RETURNS text LANGUAGE plpgsql AS $$
+ p_head boolean,p_from timestamptz,p_until timestamptz,p_approver text,p_department_name text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE o medicuria_identity.staff_account_people; a medicuria_identity.staff_assignments; v_from timestamptz:=COALESCE(p_from,clock_timestamp());
 BEGIN
  PERFORM medicuria_identity.m33s_scope(p_cell,p_fac);
@@ -313,11 +330,13 @@ BEGIN
   RAISE EXCEPTION 'INVALID_TRANSITION' USING ERRCODE='55000'; END IF;
  PERFORM medicuria_identity.propose_assignment(p_cmd,p_cell,p_fac,o.subject_id,p_code,'dept-'||p_department::text,NULL,COALESCE(p_head,false),v_from,
   COALESCE(p_until,medicuria_identity.no_end()),p_by);
+ UPDATE medicuria_identity.staff_assignments SET approver=p_approver WHERE assignment_id=p_cmd;
  RETURN medicuria_identity.staff_command_done(p_cell,p_fac,p_cmd,'STAFF_JOB_PROPOSE',p_cmd,'PENDING','STAFF_JOB_PROPOSED',p_by,
-  jsonb_build_object('accountId',p_account,'subjectId',o.subject_id,'assignmentId',p_cmd));
+  jsonb_build_object('accountId',p_account,'subjectId',o.subject_id,'assignmentId',p_cmd,'department',left(p_department_name,120)));
 END $$;
 -- Both functions below answer '<status> <subject id>': the caller then ends that person's sessions, so their next sign-in carries the change.
-CREATE OR REPLACE FUNCTION medicuria_identity.decide_staff_job(p_cmd uuid,p_cell uuid,p_fac uuid,p_assignment uuid,p_by uuid,p_approve boolean) RETURNS text
+DROP FUNCTION IF EXISTS medicuria_identity.decide_staff_job(uuid,uuid,uuid,uuid,uuid,boolean);
+CREATE OR REPLACE FUNCTION medicuria_identity.decide_staff_job(p_cmd uuid,p_cell uuid,p_fac uuid,p_assignment uuid,p_by uuid,p_approve boolean,p_note text) RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE a medicuria_identity.staff_assignments; prev text; v text:=CASE WHEN p_approve THEN 'ACTIVE' ELSE 'REJECTED' END;
 BEGIN
@@ -329,6 +348,7 @@ BEGIN
   IF split_part(prev,' ',1)<>v THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT' USING ERRCODE='23505'; END IF;
   RETURN prev; END IF;
  IF p_approve IS NULL THEN RAISE EXCEPTION 'INVALID_REQUEST' USING ERRCODE='22023'; END IF;
+ IF NOT p_approve AND (p_note IS NULL OR char_length(btrim(p_note))<5) THEN RAISE EXCEPTION 'REASON_REQUIRED' USING ERRCODE='22023'; END IF;
  SELECT s.* INTO a FROM medicuria_identity.staff_assignments s JOIN medicuria_identity.staff_account_people o ON o.cell_id=s.cell_id AND o.subject_id=s.actor_id
   WHERE s.assignment_id=p_assignment AND s.cell_id=p_cell AND s.facility_id=p_fac;
  IF NOT FOUND THEN RAISE EXCEPTION 'ASSIGNMENT_NOT_FOUND' USING ERRCODE='P0002'; END IF;
@@ -336,9 +356,10 @@ BEGIN
  IF a.status<>'PENDING' THEN RAISE EXCEPTION 'INVALID_TRANSITION' USING ERRCODE='55000'; END IF;
  IF NOT EXISTS(SELECT 1 FROM medicuria_identity.workforce_accounts WHERE cell_id=p_cell AND facility_id=p_fac AND subject_id=a.actor_id AND status='ACTIVE') THEN
   RAISE EXCEPTION 'ACCOUNT_NOT_ACTIVE' USING ERRCODE='55000'; END IF;
- PERFORM medicuria_identity.decide_assignment(p_assignment,p_by,p_approve);
+ PERFORM medicuria_identity.staff_decide_job(p_assignment,p_by,p_approve,p_note);
  RETURN medicuria_identity.staff_command_done(p_cell,p_fac,p_cmd,'STAFF_JOB_DECIDE',p_assignment,v||' '||a.actor_id,
-  CASE WHEN p_approve THEN 'STAFF_JOB_APPROVED' ELSE 'STAFF_JOB_REFUSED' END,p_by,jsonb_build_object('subjectId',a.actor_id,'assignmentId',p_assignment));
+  CASE WHEN p_approve THEN 'STAFF_JOB_APPROVED' ELSE 'STAFF_JOB_REFUSED' END,p_by,
+  jsonb_build_object('subjectId',a.actor_id,'assignmentId',p_assignment,'reason',left(btrim(p_note),500)));
 END $$;
 -- Taking a job away needs one person with the authority to revoke, never the person concerned.
 CREATE OR REPLACE FUNCTION medicuria_identity.end_staff_job(p_cmd uuid,p_cell uuid,p_fac uuid,p_assignment uuid,p_by uuid,p_reason text) RETURNS text
@@ -418,17 +439,22 @@ END $$;
 
 -- The register: every person added here, or one of them. The sign-in half of the state is added by the identity service.
 CREATE OR REPLACE FUNCTION medicuria_identity.staff_accounts(p_cell uuid,p_fac uuid,p_by uuid,p_account uuid,p_limit int) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE v_all boolean:=medicuria_identity.staff_request_reader(p_cell,p_fac,p_by); -- false: Human Resources, who see only the requests they decide
 BEGIN
- PERFORM medicuria_identity.staff_register_reader(p_cell,p_fac,p_by);
  RETURN COALESCE((SELECT jsonb_agg(x.o ORDER BY x.created_at DESC) FROM (
   SELECT o.created_at,jsonb_build_object('account_id',o.account_id,'user_ref',o.subject_id,'staff_id',o.staff_id,'given_name',o.given_name,'family_name',o.family_name,
    'account_status',w.status,'created_by',o.created_by,'created_at',o.created_at,'decided_by',w.verified_by,'decided_at',w.verified_at,'decision_note',o.decision_note,
-   'can_be_decided_by_you',w.status='PENDING_VERIFICATION' AND o.created_by<>p_by AND EXISTS(SELECT 1 FROM medicuria_identity.m33_authorities m
-     WHERE m.cell_id=p_cell AND m.facility_id=p_fac AND m.admin_id=p_by AND m.active AND m.can_verify AND m.valid_until>clock_timestamp()),
+   'approver',o.approver,'created_by_name',medicuria_identity.staff_person_name(p_cell,p_fac,o.created_by),'decided_by_name',medicuria_identity.staff_person_name(p_cell,p_fac,w.verified_by),
+   'can_be_decided_by_you',w.status='PENDING_VERIFICATION' AND medicuria_identity.staff_decision_block(p_cell,p_fac,p_by,o.approver,o.created_by,o.subject_id) IS NULL,
+   'decision_block',CASE WHEN w.status='PENDING_VERIFICATION' THEN medicuria_identity.staff_decision_block(p_cell,p_fac,p_by,o.approver,o.created_by,o.subject_id) END,
    'jobs',COALESCE((SELECT jsonb_agg(jsonb_build_object('assignment_id',a.assignment_id,'code',a.profile_code,'name_en',r.name_en,'name_fr',r.name_fr,
       'department_id',CASE WHEN a.department LIKE 'dept-%' THEN substr(a.department,6) END,'department_head',a.department_head,
       'starts_at',a.starts_at,'ends_at',CASE WHEN a.ends_at<medicuria_identity.no_end() THEN a.ends_at END,
       'status',CASE WHEN a.status='ACTIVE' AND a.ends_at<=clock_timestamp() THEN 'EXPIRED' WHEN a.status='ACTIVE' AND a.starts_at>clock_timestamp() THEN 'NOT_STARTED' ELSE a.status END,
+      -- The first jobs are decided with the account, so only a job added to an open account is decided alone.
+      'can_be_decided_by_you',a.status='PENDING' AND w.status='ACTIVE' AND medicuria_identity.staff_decision_block(p_cell,p_fac,p_by,COALESCE(a.approver,'SECOND_ADMINISTRATOR'),a.requested_by,a.actor_id) IS NULL,
+      'decision_block',CASE WHEN a.status='PENDING' AND w.status='ACTIVE' THEN medicuria_identity.staff_decision_block(p_cell,p_fac,p_by,COALESCE(a.approver,'SECOND_ADMINISTRATOR'),a.requested_by,a.actor_id) END,
+      'requested_at',a.created_at,'requested_by_name',medicuria_identity.staff_person_name(p_cell,p_fac,a.requested_by),'decision_note',a.decision_note,
       'requested_by',a.requested_by,'decided_by',a.decided_by) ORDER BY a.created_at,a.profile_code)
      FROM medicuria_identity.staff_assignments a JOIN medicuria_identity.role_profiles r USING(cell_id,facility_id,profile_code)
      WHERE a.cell_id=o.cell_id AND a.facility_id=o.facility_id AND a.actor_id=o.subject_id),'[]'::jsonb),
@@ -436,7 +462,9 @@ BEGIN
      CROSS JOIN LATERAL unnest(j.clinical_steps) s WHERE a.cell_id=o.cell_id AND a.facility_id=o.facility_id AND a.actor_id=o.subject_id
       AND a.status IN('PENDING','ACTIVE') AND a.ends_at>clock_timestamp()),'[]'::jsonb)) AS o
   FROM medicuria_identity.staff_account_people o JOIN medicuria_identity.workforce_accounts w USING(account_id)
-  WHERE o.cell_id=p_cell AND o.facility_id=p_fac AND (p_account IS NULL OR o.account_id=p_account)
+  WHERE o.cell_id=p_cell AND o.facility_id=p_fac AND (CASE WHEN p_account IS NULL THEN o.superseded_by IS NULL ELSE o.account_id=p_account END)
+   AND (v_all OR o.approver='HUMAN_RESOURCES' OR EXISTS(SELECT 1 FROM medicuria_identity.staff_assignments s WHERE s.cell_id=o.cell_id AND s.facility_id=o.facility_id
+     AND s.actor_id=o.subject_id AND s.approver='HUMAN_RESOURCES'))
   ORDER BY o.created_at DESC LIMIT LEAST(GREATEST(p_limit,1),500)) x),'[]'::jsonb);
 END $$;
 
@@ -525,15 +553,15 @@ DO $f$
 DECLARE s text; v_role text;
 BEGIN
  FOREACH s IN ARRAY ARRAY[
-  'staff_account_people_guard()|','staff_id_text(text,integer)|','no_end()|','staff_register_reader(uuid,uuid,uuid)|',
+  'staff_account_people_guard()|','staff_id_text(text,integer)|','no_end()|',
   'staff_command_done(uuid,uuid,uuid,text,uuid,text,text,uuid,jsonb)|','staff_command_lock(uuid,uuid)|','staff_command_same(uuid,uuid,uuid)|',
   'install_job_access(uuid,uuid,uuid,jsonb,text,text)|','staff_job_known(uuid,uuid,text)|','staff_account_grant_follow()|','staff_grant_needs_open_account()|',
   'staff_access_current(uuid,uuid)|','staff_audience_rights(uuid,uuid,uuid)|',
   'staff_jobs(uuid,uuid,uuid)|medicuria_identity_m33_screens_runtime',
-  'create_staff_account(uuid,uuid,uuid,uuid,text,text,text,boolean,text,integer,uuid,jsonb,timestamptz,timestamptz)|medicuria_identity_m33_screens_runtime',
+  'create_staff_account(uuid,uuid,uuid,uuid,text,text,text,boolean,text,integer,uuid,jsonb,timestamptz,timestamptz,text,text)|medicuria_identity_m33_screens_runtime',
   'decide_staff_account(uuid,uuid,uuid,uuid,uuid,boolean,text)|medicuria_identity_m33_screens_runtime',
-  'propose_staff_job(uuid,uuid,uuid,uuid,uuid,text,uuid,boolean,timestamptz,timestamptz)|medicuria_identity_m33_screens_runtime',
-  'decide_staff_job(uuid,uuid,uuid,uuid,uuid,boolean)|medicuria_identity_m33_screens_runtime',
+  'propose_staff_job(uuid,uuid,uuid,uuid,uuid,text,uuid,boolean,timestamptz,timestamptz,text,text)|medicuria_identity_m33_screens_runtime',
+  'decide_staff_job(uuid,uuid,uuid,uuid,uuid,boolean,text)|medicuria_identity_m33_screens_runtime',
   'end_staff_job(uuid,uuid,uuid,uuid,uuid,text)|medicuria_identity_m33_screens_runtime',
   'staff_account_for_password(uuid,uuid,uuid,uuid)|medicuria_identity_m33_screens_runtime',
   'staff_accounts(uuid,uuid,uuid,uuid,integer)|medicuria_identity_m33_screens_runtime',

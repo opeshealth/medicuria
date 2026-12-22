@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
  * /internal/entitlements; owner order 22 December 2026): create, second-person decision, one-time password, more jobs, account state.
  *
  * <p>The rules are in the database functions of services/identity/db/staff_onboarding_v1.sql: the caller's own administrator authority, nobody
- * on their own account, a second person before anything gives access, audit and outbox in the same transaction, replay of a command id. This
+ * on their own account, a second person of the kind the hospital chose (Human Resources by default, staff_account_approval_v1.sql) before
+ * anything gives access, audit, outbox and the notices in the same transaction, replay of a command id. This
  * class passes values, words the answer and joins the two databases' halves of an account's state. A hospital's first administrators are named
  * by its installation; no call here names one.
  *
@@ -34,6 +35,7 @@ class StaffAccountController {
   /** What this class needs from the sign-in database; tests give their own. */
   interface SignIns {
     String accountIdPrefix() throws Exception;
+    String accountApprover() throws Exception;
     int highestSequence(String prefix) throws Exception;
     boolean staffIdUsed(String staffId) throws Exception;
     CredentialStore.OneTimePassword issue(String staffId, UUID person, boolean passwordOnly, UUID issuer, UUID command) throws Exception;
@@ -58,6 +60,7 @@ class StaffAccountController {
   static SignIns of(CredentialStore store, java.util.function.Supplier<UUID> cell) {
     return new SignIns() {
       public String accountIdPrefix() throws Exception { return store.accountIdPrefix(cell.get()); }
+      public String accountApprover() throws Exception { return store.accountApprover(cell.get()); }
       public int highestSequence(String prefix) throws Exception { return store.highestSequence(cell.get(), prefix); }
       public boolean staffIdUsed(String staffId) throws Exception { return store.staffIdUsed(cell.get(), staffId); }
       public CredentialStore.OneTimePassword issue(String staffId, UUID person, boolean passwordOnly, UUID by, UUID command) throws Exception {
@@ -115,7 +118,8 @@ class StaffAccountController {
   static ResponseEntity<String> refused(SQLException e) {
     String m = String.valueOf(e.getMessage());
     record Known(String word, int status, String code) {}
-    for (var k : List.of(new Known("SELF_GRANT_FORBIDDEN", 403, "maker_checker_required"), new Known("JOB_NOT_FOUND", 422, "unknown_job"),
+    for (var k : List.of(new Known("APPROVER_DENIED:HUMAN_RESOURCES", 403, "human_resources_approves"),
+        new Known("APPROVER_DENIED:SECOND_ADMINISTRATOR", 403, "second_administrator_approves"), new Known("SELF_GRANT_FORBIDDEN", 403, "maker_checker_required"), new Known("JOB_NOT_FOUND", 422, "unknown_job"),
         new Known("JOB_CONFLICT", 409, "job_conflict"), new Known("STAFF_ID_TAKEN", 409, "staff_id_taken"), new Known("STAFF_ID_INVALID", 422, "invalid_staff_id"),
         new Known("ASSIGNMENT_IN_THE_PAST", 422, "invalid_dates"), new Known("REQUEST_EXPIRED", 409, "request_expired"),
         new Known("ASSIGNMENT_NOT_FOUND", 404, "not_found"), new Known("ACCOUNT_NOT_ACTIVE", 409, "account_not_active"),
@@ -164,7 +168,15 @@ class StaffAccountController {
   @GetMapping("/internal/workforce/staff-accounts")
   ResponseEntity<String> accounts(HttpServletRequest q) { return accounts(Form.of(q)); }
   ResponseEntity<String> accounts(Form f) {
-    return asAdministrator(f, (actor, fac) -> answer(200, Map.of("accounts", read(actor, fac, null))));
+    return asAdministrator(f, (actor, fac) -> {
+      var accounts = read(actor, fac, null);
+      String approver = signIns.accountApprover();
+      String approvers = identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.staff_approver_count(?,?,?,?)::text", cell.get(), fac, actor, approver));
+      Map<String, Object> out = new LinkedHashMap<>();
+      // The rule for the next request, and how many people could decide a request of this person: 0 is said on the screen, before anyone waits.
+      out.put("accounts", accounts); out.put("approver", approver); out.put("approvers", Integer.parseInt(approvers)); out.put("limit", LIST_LIMIT);
+      return answer(200, out);
+    });
   }
 
   @GetMapping("/internal/workforce/staff-accounts/{accountId}")
@@ -256,11 +268,11 @@ class StaffAccountController {
       String staffId = typed == null ? null : StaffId.normalise(typed).orElseThrow(() -> new Bad(422, "invalid_staff_id"));
       String jobs = jobsJson(f.values().get("job"));
       OffsetDateTime from = f.time("starts_at"), until = f.time("ends_at");
-      String prefix = signIns.accountIdPrefix();
+      String prefix = signIns.accountIdPrefix(), approver = signIns.accountApprover(), departmentName = f.limited("department_name", 120);
       int floor = signIns.highestSequence(prefix);
       boolean used = staffId != null && signIns.staffIdUsed(staffId);
-      String account = identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.create_staff_account(?,?,?,?,?,?,?::text,?,?,?,?,?::jsonb,?::timestamptz,?::timestamptz)::text",
-          command, cell.get(), fac, actor, given, family, staffId, used, prefix, floor, department, jobs, from, until));
+      String account = identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.create_staff_account(?,?,?,?,?,?,?::text,?,?,?,?,?::jsonb,?::timestamptz,?::timestamptz,?,?::text)::text",
+          command, cell.get(), fac, actor, given, family, staffId, used, prefix, floor, department, jobs, from, until, approver, departmentName));
       return one(actor, fac, UUID.fromString(account), 200);
     });
   }
@@ -280,7 +292,7 @@ class StaffAccountController {
     return EmergencyAccessOverviewController.json(out);
   }
 
-  /** Second person: approves or refuses the account with its waiting jobs. */
+  /** Second person, of the kind stamped on the request: approves or refuses the account with its waiting jobs. */
   @PostMapping("/internal/workforce/staff-accounts/{accountId}/decision")
   ResponseEntity<String> decide(HttpServletRequest q, @PathVariable String accountId) { return decide(Form.of(q), accountId); }
   ResponseEntity<String> decide(Form f, String accountId) {
@@ -323,8 +335,9 @@ class StaffAccountController {
       var m = JOB.matcher(Objects.requireNonNullElse(f.text("job"), ""));
       if (!m.matches()) throw new Bad(422, "unknown_job");
       OffsetDateTime from = f.time("starts_at"), until = f.time("ends_at");
-      identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.propose_staff_job(?,?,?,?,?,?,?,?,?::timestamptz,?::timestamptz)", command, cell.get(), fac, account, actor,
-          m.group(1), department, m.group(2) != null, from, until));
+      String approver = signIns.accountApprover(), departmentName = f.limited("department_name", 120);
+      identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.propose_staff_job(?,?,?,?,?,?,?,?,?::timestamptz,?::timestamptz,?,?::text)", command, cell.get(), fac, account, actor,
+          m.group(1), department, m.group(2) != null, from, until, approver, departmentName));
       return one(actor, fac, account, 200);
     });
   }
@@ -335,7 +348,8 @@ class StaffAccountController {
     return asAdministrator(f, (actor, fac) -> {
       UUID assignment = path(assignmentId), command = f.ref("command_id");
       boolean approve = f.flag("approve");
-      return changed(identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.decide_staff_job(?,?,?,?,?,?)", command, cell.get(), fac, assignment, actor, approve)), "job given");
+      String note = f.limited("note", 500);
+      return changed(identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.decide_staff_job(?,?,?,?,?,?,?::text)", command, cell.get(), fac, assignment, actor, approve, note)), "job given");
     });
   }
 

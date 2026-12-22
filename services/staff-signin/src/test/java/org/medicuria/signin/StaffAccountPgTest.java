@@ -16,7 +16,8 @@ import org.springframework.http.ResponseEntity;
 
 /**
  * Adding a staff member who can sign in, on two real databases (FORCE row security): the identity database with staff_onboarding_v1.sql, and
- * the sign-in database with V435. Same settings as StaffAdminPgTest and CredentialStorePgTest. Invented people and ids only.
+ * staff_account_approval_v1.sql, and the sign-in database with V435 and V436. The older tests run with the hospital setting "a second
+ * administrator approves"; the ones that call humanResources() run with the default, "Human Resources approve". Same settings as StaffAdminPgTest and CredentialStorePgTest. Invented people and ids only.
  */
 class StaffAccountPgTest {
   static final SecretHasher HASHER = new SecretHasher();
@@ -62,6 +63,8 @@ class StaffAccountPgTest {
     }
     store = new CredentialStore(CredentialStore.scoped(this::signIn, cell), HASHER);
     store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true), maker, "defaults for the test");
+    assertEquals("HUMAN_RESOURCES", store.accountApprover(cell), "the default is Human Resources");
+    approver("SECOND_ADMINISTRATOR");
     owner("INSERT INTO medicuria_identity.m33_authorities VALUES(?,?,?,true,false,false,false,false,true,now()+interval '1 year')", cell, fac, maker);
     owner("INSERT INTO medicuria_identity.m33_authorities VALUES(?,?,?,false,true,false,false,false,true,now()+interval '1 year')", cell, fac, checker);
     owner("INSERT INTO medicuria_identity.admin_authorities VALUES(?,?,?,true,false,false,true,now()+interval '1 year')", cell, fac, maker);
@@ -72,12 +75,14 @@ class StaffAccountPgTest {
         job("JOB_NURSE", "nurse", false, "medicuria-synthetic-hr", "m24:roster_read", "PRACTITIONER_REGISTRATION,MEDICATION_AUTHORITY", false),
         job("JOB_NURSE", "nurse", true, "medicuria-synthetic-operations", "m22:approve", "PRACTITIONER_REGISTRATION,MEDICATION_AUTHORITY", false),
         job("JOB_CASHIER", "cashier", false, "medicuria-synthetic-operations", "m19:read", "", false),
+        job("JOB_HR_OFFICER", "hrofficer", false, "medicuria-synthetic-operations", "m33:read,m33:staff_account_approve,m37:inbox", "", false),
         job("JOB_IT", "it", false, "medicuria-synthetic-operations", "m33:read", "", true)) + "]";
-    assertEquals("3", owner("SELECT medicuria_identity.install_job_access(?,?,?,?::jsonb,'medicuria-synthetic-operations','medicuria-synthetic-clinical')", cell, fac, tenant, jobs));
+    assertEquals("4", owner("SELECT medicuria_identity.install_job_access(?,?,?,?::jsonb,'medicuria-synthetic-operations','medicuria-synthetic-clinical')", cell, fac, tenant, jobs));
     lifecycle = new StaffAdminController(() -> cell, a -> "Bearer web".equals(a), url, screensUser, screensPw);
     var real = StaffAccountController.of(store, () -> cell);
     api = new StaffAccountController(() -> cell, a -> "Bearer web".equals(a), a -> "Bearer issuer".equals(a), lifecycle, new StaffAccountController.SignIns() {
       public String accountIdPrefix() throws Exception { return real.accountIdPrefix(); }
+      public String accountApprover() throws Exception { return real.accountApprover(); }
       public int highestSequence(String p) throws Exception { return real.highestSequence(p); }
       public boolean staffIdUsed(String s) throws Exception { return real.staffIdUsed(s); }
       public CredentialStore.OneTimePassword issue(String s, UUID p, boolean o, UUID i, UUID m) throws Exception { return real.issue(s, p, o, i, m); }
@@ -86,6 +91,13 @@ class StaffAccountPgTest {
     });
   }
 
+  void approver(String who) throws Exception { try (var c = signIn(); var s = c.createStatement()) { s.execute("UPDATE medicuria_signin.settings SET staff_account_approver='" + who + "'"); } }
+  /** The default setting, and one real HR officer who got the job through two administrators, as a hospital starts. */
+  UUID humanResources() throws Exception {
+    String person = nurse("job", "JOB_HR_OFFICER")[1];
+    approver("HUMAN_RESOURCES");
+    return UUID.fromString(person);
+  }
   StaffAccountController.Form form(UUID actor, UUID command, String... kv) {
     Map<String, List<String>> m = new HashMap<>(Map.of("actor_ref", List.of(actor.toString()), "facility_id", List.of(fac.toString()), "command_id", List.of(command.toString())));
     for (int i = 0; i < kv.length; i += 2) m.merge(kv[i], List.of(kv[i + 1]), (x, y) -> { var l = new ArrayList<>(x); l.addAll(y); return l; });
@@ -173,6 +185,20 @@ class StaffAccountPgTest {
     assertEquals(hr, field(ok(create(maker, UUID.randomUUID(), "staff_id", hr.toLowerCase(Locale.ROOT))), "staff_id"));
     refusal(409, "staff_id_taken", create(maker, UUID.randomUUID(), "staff_id", hr));
     refusal(422, "invalid_staff_id", create(maker, UUID.randomUUID(), "staff_id", "PPH-000041-" + (hr.endsWith("0") ? 1 : 0)));
+  }
+
+  /** Human Resources refuse because the job is wrong: the same person, with the same staff ID from HR, is prepared again. */
+  @Test void aRefusedRequestCanBePreparedAgainForTheSamePerson() throws Exception {
+    String hr = StaffId.format("PPH", 77);
+    String first = field(ok(create(maker, UUID.randomUUID(), "staff_id", hr)), "account_id");
+    refusal(409, "staff_id_taken", create(maker, UUID.randomUUID(), "staff_id", hr));
+    assertEquals("refused", field(ok(decide(first, checker, false)), "state"));
+    var again = ok(create(maker, UUID.randomUUID(), "staff_id", hr, "job", "JOB_CASHIER"));
+    assertNotEquals(first, field(again, "account_id")); assertEquals(hr, field(again, "staff_id"));
+    assertFalse(ok(api.accounts(form(maker, UUID.randomUUID()))).getBody().contains(first), "the refused one left the list");
+    assertEquals("refused", field(ok(api.account(form(maker, UUID.randomUUID()), first)), "state"), "and is still kept");
+    assertEquals("ready_for_first_sign_in", field(ok(decide(field(again, "account_id"), checker, true)), "state"));
+    refusal(409, "staff_id_taken", create(maker, UUID.randomUUID(), "staff_id", hr));
   }
 
   @Test void nobodyCreatesOrApprovesWithoutTheirOwnAuthorityNorTheirOwnRequest() throws Exception {
@@ -269,7 +295,7 @@ class StaffAccountPgTest {
     ok(api.addJob(form(maker, job, "job", "JOB_CASHIER", "department_id", department.toString()), n[0]));
     refusal(409, "idempotency_conflict", api.addJob(form(maker, job, "job", "JOB_IT", "department_id", department.toString()), n[0]));
     assertFalse(entitlements(n[1]).getBody().contains("m19:read"), "not before the second person");
-    refusal(403, "authority_denied", api.decideJob(form(maker, UUID.randomUUID(), "approve", "true"), job.toString()));
+    refusal(403, "maker_checker_required", api.decideJob(form(maker, UUID.randomUUID(), "approve", "true"), job.toString()));
     assertEquals("ACTIVE", field(ok(api.decideJob(form(checker, UUID.randomUUID(), "approve", "true"), job.toString())), "status"));
     assertEquals(List.of(UUID.fromString(n[1])), ended, "the next sign-in carries the new job");
     assertTrue(entitlements(n[1]).getBody().contains("m19:read"));
@@ -286,5 +312,129 @@ class StaffAccountPgTest {
     ok(api.endJob(form(checker, UUID.randomUUID(), "reason", "No longer needed there"), again.toString()));
     assertEquals(0, count("workforce_grants", "actor_id='" + n[1] + "' AND active"));
     refusal(404, "no_access", entitlements(n[1]));
+  }
+
+  @Test void humanResourcesApproveAndASecondAdministratorDoesNot() throws Exception {
+    UUID hr = humanResources();
+    var made = ok(create(maker, UUID.randomUUID(), "department_name", "Maternité"));
+    String account = field(made, "account_id"), person = field(made, "user_ref");
+    assertTrue(made.getBody().contains("\"decision_block\": \"YOU_PREPARED_IT\""), made.getBody());
+    // The second administrator reads the request and is told who decides; neither this path nor the older screens let them decide.
+    assertTrue(ok(api.account(form(checker, UUID.randomUUID()), account)).getBody().contains("\"decision_block\": \"HUMAN_RESOURCES_DECIDES\""));
+    refusal(403, "human_resources_approves", decide(account, checker, true));
+    var older = assertThrows(java.sql.SQLException.class, () -> lifecycle.inTx(fac, c -> {
+      try (var s = c.prepareStatement("SELECT medicuria_identity.verify_workforce_account(?::uuid,?,?,?,true)")) {
+        s.setString(1, account); s.setObject(2, cell); s.setObject(3, fac); s.setObject(4, checker); s.executeQuery().close(); return "";
+      }
+    }));
+    assertTrue(older.getMessage().contains("APPROVER_DENIED:HUMAN_RESOURCES"), older.getMessage());
+    refusal(403, "maker_checker_required", decide(account, maker, true));
+    // Human Resources see the request, the person who asked and the rights of the job, and nothing else of account administration.
+    assertTrue(ok(api.accounts(form(hr, UUID.randomUUID()))).getBody().contains(account));
+    assertTrue(ok(api.jobs(form(hr, UUID.randomUUID()))).getBody().contains("triage:sign"));
+    refusal(403, "authority_denied", create(hr, UUID.randomUUID()));
+    refusal(422, "reason_required", api.decide(form(hr, UUID.randomUUID(), "approve", "false"), account));
+    assertEquals("ready_for_first_sign_in", field(ok(decide(account, hr, true)), "state"));
+    refusal(403, "authority_denied", api.oneTimePassword(form(hr, UUID.randomUUID()), account));
+    refusal(403, "authority_denied", lifecycle.changeAccount("Bearer web", account, hr.toString(), fac.toString(), UUID.randomUUID().toString(), "SUSPEND", "Absent without leave", null, null));
+    ok(api.oneTimePassword(form(maker, UUID.randomUUID()), account));
+    ok(entitlements(person));
+    // An added job follows the same rule.
+    UUID job = UUID.randomUUID();
+    ok(api.addJob(form(maker, job, "job", "JOB_CASHIER", "department_id", department.toString()), account));
+    refusal(403, "human_resources_approves", api.decideJob(form(checker, UUID.randomUUID(), "approve", "true"), job.toString()));
+    refusal(422, "reason_required", api.decideJob(form(hr, UUID.randomUUID(), "approve", "false"), job.toString()));
+    assertEquals("ACTIVE", field(ok(api.decideJob(form(hr, UUID.randomUUID(), "approve", "true"), job.toString())), "status"));
+    refusal(403, "authority_denied", api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), job.toString()));
+  }
+
+  @Test void nobodyInHumanResourcesDecidesTheirOwnRequestOrAfterTheirJobEnded() throws Exception {
+    UUID hr = humanResources();
+    String mine = owner("SELECT account_id FROM medicuria_identity.staff_account_people WHERE subject_id=?", hr);
+    UUID job = UUID.randomUUID();
+    ok(api.addJob(form(maker, job, "job", "JOB_CASHIER", "department_id", department.toString()), mine));
+    refusal(403, "maker_checker_required", api.decideJob(form(hr, UUID.randomUUID(), "approve", "true"), job.toString()));
+    // An HR officer who also prepares accounts never approves one of their own.
+    owner("INSERT INTO medicuria_identity.m33_authorities VALUES(?,?,?,true,false,false,false,false,true,now()+interval '1 year')", cell, fac, hr);
+    owner("INSERT INTO medicuria_identity.admin_authorities VALUES(?,?,?,true,false,false,true,now()+interval '1 year')", cell, fac, hr);
+    String account = field(ok(create(hr, UUID.randomUUID())), "account_id");
+    refusal(403, "maker_checker_required", decide(account, hr, true));
+    // The setting changes: what waits keeps the rule it was made under, the next request follows the new one.
+    String waiting = field(ok(create(maker, UUID.randomUUID())), "account_id");
+    approver("SECOND_ADMINISTRATOR");
+    String next = field(ok(create(maker, UUID.randomUUID())), "account_id");
+    refusal(403, "second_administrator_approves", decide(next, hr, true));
+    refusal(403, "human_resources_approves", decide(waiting, checker, true));
+    ok(decide(next, checker, true));
+    // The HR job ends: the right ends with it.
+    owner("UPDATE medicuria_identity.staff_assignments SET ends_at=now()-interval '1 second' WHERE actor_id=? AND profile_code='JOB_HR_OFFICER'", hr);
+    refusal(403, "human_resources_approves", decide(waiting, hr, true));
+  }
+
+  @Test void eachRequestAndDecisionIsToldOnce() throws Exception {
+    UUID hr = humanResources();
+    var sent = new ArrayList<String>();
+    var answers = new ArrayDeque<StaffNoticeSender.Answer>();
+    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", (n, text, locale) -> {
+      sent.add(n.message() + "|" + n.recipient() + "|" + text.title() + "|" + text.body() + "|" + text.link());
+      return answers.isEmpty() ? StaffNoticeSender.Answer.DELIVERED : answers.poll();
+    });
+    sender.run(); sent.clear();
+    UUID command = UUID.randomUUID();
+    String account = field(ok(create(maker, command, "department_name", "Maternité")), "account_id");
+    ok(create(maker, command, "department_name", "Maternité"));
+    assertEquals(1, count("staff_notices", "kind='REQUEST' AND recipient='" + hr + "' AND account_id='" + account + "'"));
+    // The notification service is down, then answers: the same message id, so it keeps one message.
+    answers.add(StaffNoticeSender.Answer.UNREACHABLE);
+    assertEquals(0, sender.run());
+    assertEquals(0, sender.run(), "held until the next try");
+    owner("UPDATE medicuria_identity.staff_notices SET next_attempt_at=now()-interval '1 second' WHERE status='PENDING'");
+    assertEquals(1, sender.run());
+    assertEquals(2, sent.size()); assertEquals(sent.get(0), sent.get(1));
+    assertTrue(sent.get(0).contains("|" + hr + "|Staff account to approve: Hervé Essai|") && sent.get(0).contains("Job: nurse\nDepartment: Maternité") && sent.get(0).endsWith("/workforce/hr/accounts/" + account), sent.get(0));
+    assertEquals(0, sender.run());
+    // The answer goes to the administrator who prepared it, with the reason.
+    UUID no = UUID.randomUUID();
+    ok(api.decide(form(hr, no, "approve", "false", "note", "Contract not signed"), account));
+    ok(api.decide(form(hr, no, "approve", "false", "note", "Contract not signed"), account));
+    sent.clear();
+    assertEquals(1, sender.run());
+    assertTrue(sent.get(0).contains("|" + maker + "|Account refused: Hervé Essai|Hervé Essai refused") && sent.get(0).contains("Reason: Contract not signed"), sent.get(0));
+    // Many requests that wait together are one message; one decided before it was sent is not announced.
+    String early = field(ok(create(maker, UUID.randomUUID())), "account_id");
+    for (int i = 0; i < 3; i++) ok(create(maker, UUID.randomUUID()));
+    ok(decide(early, hr, true));
+    sent.clear();
+    assertEquals(2, sender.run());
+    assertTrue(sent.stream().anyMatch(x -> x.contains("|3 staff accounts to approve|") && x.endsWith("|/workforce/hr/accounts")), sent.toString());
+    assertTrue(sent.stream().anyMatch(x -> x.contains("|Account approved: Hervé Essai|")), sent.toString());
+    assertEquals(0, count("staff_notices", "status='PENDING'"));
+  }
+
+  /** The drawing-15 settings: reached through the running service (AdminSettingsController is imported), read, proposed and approved. */
+  @Test void theStaffAccountSettingsAreChangedByTwoPeople() throws Exception {
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    assertTrue(List.of(SignInApplication.class.getAnnotation(org.springframework.context.annotation.Import.class).value()).contains(AdminSettingsController.class));
+    var settings = new AdminSettingsController(() -> cell, new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell)), lifecycle);
+    approver("HUMAN_RESOURCES");
+    var read = ok(settings.read("Bearer web", maker.toString(), fac.toString()));
+    assertTrue(read.getBody().replace(" ", "").contains("\"otp\":\"72\",\"pfx\":\"ACC\",\"appr\":\"HUMAN_RESOURCES\""), read.getBody());
+    refusal(403, "authority_denied", settings.read("Bearer web", stranger.toString(), fac.toString()));
+    for (var bad : List.of(Map.entry("otp", "0"), Map.entry("otp", "337"), Map.entry("pfx", "acc"), Map.entry("appr", "NOBODY")))
+      refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, bad.getKey(), bad.getValue())));
+    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "otp", "48", "pfx", "PPH", "appr", "SECOND_ADMINISTRATOR"))), "status"));
+    String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    refusal(403, "maker_checker_required", settings.decide("Bearer web", id, maker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
+    assertEquals("APPROVED", field(ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null)), "status"));
+    assertEquals("PPH", store.accountIdPrefix(cell)); assertEquals("SECOND_ADMINISTRATOR", store.accountApprover(cell));
+    String[] n = nurse();
+    assertEquals(StaffId.format("PPH", 1), n[2]);
+    Instant end = Instant.parse(field(ok(api.oneTimePassword(form(maker, UUID.randomUUID()), n[0])), "expires_at"));
+    assertTrue(end.isBefore(Instant.now().plus(Duration.ofHours(49))) && end.isAfter(Instant.now().plus(Duration.ofHours(47))));
+  }
+  private Map<String, String> proposal(UUID who, String... values) {
+    var m = new HashMap<>(Map.of("actor_ref", who.toString(), "facility_id", fac.toString(), "command_id", UUID.randomUUID().toString(), "reason", "Décision de l'hôpital"));
+    for (int i = 0; i < values.length; i += 2) m.put(values[i], values[i + 1]);
+    return m;
   }
 }

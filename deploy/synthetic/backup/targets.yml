@@ -217,3 +217,15 @@ medicuria:
           restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_signin_synthetic_test
           restore-user: medicuria_backup_restore
           restore-secret-ref: backup-restore-password
+        # Identity: the real staff accounts, their jobs, who asked and who approved, emergency access. Created by init/identity-init.sh, which also
+        # makes the restore database and the no-login role the restore works as. Its files are ordered by services/identity/db/restore-order.txt.
+        - name: identity
+          schema: medicuria_identity
+          jdbc-url: jdbc:postgresql://postgres:5432/identity_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/identity/db
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_identity_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+          restore-owner-role: medicuria_identity_restore_owner

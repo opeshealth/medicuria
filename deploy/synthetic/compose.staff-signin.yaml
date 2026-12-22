@@ -29,6 +29,15 @@ services:
     restart: unless-stopped
     networks: [backend]
     hostname: staff-signin
+    environment:
+      # Notices about staff accounts to M37 as its own service principal (m37:create). The secret comes from init/round3-links.sh, the certificate
+      # authority from init/staff-signin-init.sh. Without the secret the service starts and says that notices are off.
+      MEDICURIA_SIGNIN_NOTICES_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_SIGNIN_NOTICES_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_SIGNIN_NOTICES_CLIENT_ID: medicuria-synthetic-m33-notices
+      MEDICURIA_SIGNIN_NOTICES_CLIENT_SECRET_FILE: /run/medicuria/notices_client_secret
+      MEDICURIA_SIGNIN_NOTICES_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_SIGNIN_NOTICES_CA_FILE: /run/medicuria/ca.pem
     read_only: true
     # Spring Boot's embedded Tomcat needs a writable scratch folder; the rest of the disk stays read-only.
     tmpfs: ["/tmp"]
@@ -61,6 +70,11 @@ services:
 
   # M09 bedside witness PIN: staff-signin-init writes the key that verifies the witness's proof into clinical-core's secrets first.
   clinical-core:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
+  # People who leave: staff-signin-init writes the address and the secret with which HR orders the end of a sign-in.
+  hr-payroll-core:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 

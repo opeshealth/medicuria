@@ -10,3 +10,4 @@ DeviceBlockPgTest
 SignInEventsPgTest
 StaffAdminPgTest
 StaffAccountPgTest
+LeavingAccessPgTest

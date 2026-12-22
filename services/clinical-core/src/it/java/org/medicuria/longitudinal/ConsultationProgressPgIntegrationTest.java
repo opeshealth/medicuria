@@ -37,8 +37,8 @@ final class ConsultationProgressPgIntegrationTest {
   assertEquals("{\"items\":[{\"patientId\":\""+patient+"\",\"encounterId\":\""+visit+"\",\"notes\":false,\"sent\":false,\"results\":false,\"diagnosis\":false,\"signed\":false}]}",read(doctor,GIVEN));
  }
  @Test void aRecordedDiagnosisFillsItsStepOnly()throws Exception{
-  f.execAdmin("INSERT INTO encounter_diagnoses(tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,status,source,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,'ICD-10','E11.9','Synthetic diagnosis','CONFIRMED','PRIMARY','ACTIVE','CLINICIAN_ENTERED',?,now())",
-   doctor.tenantId(),doctor.facilityId(),UUID.randomUUID(),UUID.randomUUID(),visit,patient,doctor.actorId());
+  try(var c=SafetyPgFixture.admin()){SafetyPgFixture.exec(c,"INSERT INTO encounter_diagnoses(tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,status,source,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,'ICD-10','E11.9','Synthetic diagnosis','CONFIRMED','PRIMARY','ACTIVE','CLINICIAN_ENTERED',?,now())",
+   doctor.tenantId(),doctor.facilityId(),UUID.randomUUID(),UUID.randomUUID(),visit,patient,doctor.actorId());}
   String body=read(doctor,GIVEN);
   assertTrue(body.contains("\"diagnosis\":true")&&body.contains("\"notes\":false")&&body.contains("\"sent\":false"),body);
   assertFalse(body.contains("Synthetic diagnosis"),"yes or no only");

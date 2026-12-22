@@ -84,7 +84,7 @@ class LogicalBackupRestorePgTest {
   build(RESTORER);
  }
  Target target(String schema,String migrations,String restoreUser){
-  return new Target(schema.equals(M40)?"reliability":"demo-ward",schema,url,READER,"reader-pw",migrations,dbUrl(freshDb==null?"none":freshDb),restoreUser,restoreUser.equals(RESTORER)?"restore-pw":"admin-pw");
+  return new Target(schema.equals(M40)?"reliability":"demo-ward",schema,url,READER,"reader-pw",migrations,dbUrl(freshDb==null?"none":freshDb),restoreUser,restoreUser.equals(RESTORER)?"restore-pw":"admin-pw",null);
  }
  void build(String restoreUser)throws Exception{
   if(!restoreUser.equals(RESTORER))Files.writeString(secrets.resolve("admin-pw"),adminPassword);
@@ -280,7 +280,7 @@ class LogicalBackupRestorePgTest {
     s.execute(Files.readString(pub.resolve("V001__pub.sql")));
     s.execute("INSERT INTO public.wards(cell_id,facility_id,code) VALUES('"+cell+"','"+facility+"','PUB-A')");
    }
-   BackupConfig cfg=new BackupConfig(archive.toString(),secrets.toString(),List.of(new Target("clinical","public",dbUrl(src),READER,"reader-pw",pub.toString(),dbUrl(freshDb),RESTORER,"restore-pw")));
+   BackupConfig cfg=new BackupConfig(archive.toString(),secrets.toString(),List.of(new Target("clinical","public",dbUrl(src),READER,"reader-pw",pub.toString(),dbUrl(freshDb),RESTORER,"restore-pw",null)));
    lb=new LogicalBackupService(db,bk,cfg);
    Map<String,Object> a=approved(verified("clinical"));
    assertEquals("COMPLETED",body(lb.executeRestore(ops,k(),id(a),new RestoreDecision(ver(a)))).get("status"));
@@ -396,5 +396,33 @@ class LogicalBackupRestorePgTest {
    assertEquals(false,new FailoverService(db,cfg,List.of()).status(admin40).get("configured"));
    assertThrows(IllegalStateException.class,()->new FailoverService(db,cfg,List.of("http://bad host/")));
   }finally{server.stop(0);}
+ }
+ /**
+  * The identity database (real accounts, jobs, approvals): its own files, in restore-order.txt, rebuild the schema in the empty restore database,
+  * worked by the no-login role the files ask for, and every row comes back. The files are the real ones of services/identity/db.
+  */
+ @Test void theIdentityDatabaseIsRestoredByItsNoLoginOwner()throws Exception{
+  String src="m40_identity_"+UUID.randomUUID().toString().replace("-","").substring(0,10),owner="medicuria_identity_owner",restoreOwner="medicuria_identity_restore_owner";
+  for(String r:List.of(owner,restoreOwner,"medicuria_identity_admin_runtime","medicuria_identity_m33_screens_runtime","medicuria_identity_break_glass_runtime","medicuria_identity_grant_feed_reader","medicuria_identity_bg_overview_reader","medicuria_identity_leaving_runtime","medicuria_staff_session_runtime"))
+   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='"+r+"') THEN CREATE ROLE "+r+" NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; END IF; END $$");
+  admin.execute("GRANT "+restoreOwner+" TO "+RESTORER+" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE");
+  admin.execute("CREATE DATABASE "+src+" OWNER "+owner);
+  admin.execute("GRANT CREATE ON DATABASE "+freshDb+" TO "+restoreOwner);
+  try{
+   Target t=new Target("identity","medicuria_identity",dbUrl(src),READER,"reader-pw","../identity/db",dbUrl(freshDb),RESTORER,"restore-pw",restoreOwner);
+   List<Path> files=cfg.migrations(t);
+   try(Connection c=DriverManager.getConnection(dbUrl(src),adminUser,adminPassword);Statement s=c.createStatement()){
+    s.execute("SET ROLE "+owner);
+    for(Path p:files)s.execute(Files.readString(p));
+    s.execute("RESET ROLE");
+    s.execute("INSERT INTO medicuria_identity.staff_request_people VALUES('"+cell+"','"+facility+"','"+UUID.randomUUID()+"','Synthetic Person',true,true,now()+interval '1 day')");
+   }
+   java.io.ByteArrayOutputStream zip=new java.io.ByteArrayOutputStream();Manifest m;
+   try(Connection c=cfg.reader(t)){m=LogicalBackupService.dump(c,t.schema(),zip);}
+   assertTrue(m.tables().stream().anyMatch(x->x.table().equals("staff_request_people")&&x.rows()==1));
+   try(Connection c=cfg.restorer(t)){assertThrows(SQLException.class,()->LogicalBackupService.load(c,m,new java.io.ByteArrayInputStream(zip.toByteArray()),files),"a login may not own the identity tables");}
+   try(Connection c=cfg.restorer(t)){LogicalBackupService.workAs(c,t.restoreOwnerRole());LogicalBackupService.load(c,m,new java.io.ByteArrayInputStream(zip.toByteArray()),files);}
+   assertEquals(1,count(dbUrl(freshDb),adminUser,adminPassword,"SELECT count(*) FROM medicuria_identity.staff_request_people WHERE display_name='Synthetic Person'"));
+  }finally{admin.execute("DROP DATABASE IF EXISTS "+src+" WITH (FORCE)");}
  }
 }

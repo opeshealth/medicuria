@@ -15,16 +15,15 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 class AdminSettingsController {
-  private final SignInServer server;
+  private final java.util.function.Supplier<UUID> cell;
+  private final AdminSettingsStore store;
   private final StaffAdminController staff;
-  private volatile AdminSettingsStore store;
 
-  AdminSettingsController(SignInServer server, StaffAdminController staff) { this.server = server; this.staff = staff; }
-
-  private AdminSettingsStore store() {
-    var s = store;
-    if (s == null) store = s = new AdminSettingsStore(server.store().connections());
-    return s;
+  @org.springframework.beans.factory.annotation.Autowired
+  AdminSettingsController(SignInServer server, StaffAdminController staff) { this(server::cell, new AdminSettingsStore(server.store().connections()), staff); }
+  /** For tests: the cell and the store given directly. */
+  AdminSettingsController(java.util.function.Supplier<UUID> cell, AdminSettingsStore store, StaffAdminController staff) {
+    this.cell = cell; this.store = store; this.staff = staff;
   }
 
   private static ResponseEntity<String> answer(int status, Map<String, Object> body) {
@@ -42,34 +41,44 @@ class AdminSettingsController {
       @RequestParam(value = "actor_ref", required = false) String actor, @RequestParam(value = "facility_id", required = false) String facility) {
     var no = staff.authorizeSetter(auth, actor, facility, UUID.randomUUID().toString());
     if (no != null) return no;
-    try { return answer(200, store().read(server.cell())); } catch (Exception e) { return failed(e); }
+    try { return answer(200, store.read(cell.get())); } catch (Exception e) { return failed(e); }
   }
 
-  /** Values come as form fields named by the drawing's keys (lock, try, len, ema, rev, bk, keep, off, lang, tz); only those sent are proposed. */
+  /** Values come as form fields named by the drawing's keys (AdminSettingsStore.KEYS); only those sent are proposed. */
   @PostMapping("/internal/workforce/settings/proposals")
-  ResponseEntity<String> propose(@RequestHeader(value = "Authorization", required = false) String auth, @RequestParam Map<String, String> form) {
+  ResponseEntity<String> propose(jakarta.servlet.http.HttpServletRequest q) {
+    // Read as UTF-8 before any parameter is parsed: the reason is written with accents and the container's default is another encoding.
+    var f = StaffAccountController.Form.of(q);
+    Map<String, String> form = new HashMap<>();
+    f.values().forEach((k, v) -> { if (!v.isEmpty()) form.put(k, v.get(0)); });
+    return propose(f.auth(), form);
+  }
+  ResponseEntity<String> propose(String auth, Map<String, String> form) {
     String actor = form.get("actor_ref"), facility = form.get("facility_id"), command = form.get("command_id");
     var no = staff.authorizeSetter(auth, actor, facility, command);
     if (no != null) return no;
     Map<String, String> values = new LinkedHashMap<>();
     for (String k : AdminSettingsStore.KEYS) if (form.containsKey(k)) values.put(k, form.get(k));
     try {
-      return answer(200, Map.of("status", store().propose(server.cell(), UUID.fromString(actor), UUID.fromString(command), values, form.get("reason"))));
+      return answer(200, Map.of("status", store.propose(cell.get(), UUID.fromString(actor), UUID.fromString(command), values, form.get("reason"))));
     } catch (Exception e) { return failed(e); }
   }
 
   @PostMapping("/internal/workforce/settings/proposals/{proposalId}/decision")
-  ResponseEntity<String> decide(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable String proposalId,
-      @RequestParam(value = "actor_ref", required = false) String actor, @RequestParam(value = "facility_id", required = false) String facility,
-      @RequestParam(value = "command_id", required = false) String command, @RequestParam(value = "approve", required = false) Boolean approve,
-      @RequestParam(value = "note", required = false) String note) {
+  ResponseEntity<String> decide(jakarta.servlet.http.HttpServletRequest q, @PathVariable String proposalId) {
+    var f = StaffAccountController.Form.of(q);
+    String approve = f.text("approve");
+    return decide(f.auth(), proposalId, f.text("actor_ref"), f.text("facility_id"), f.text("command_id"),
+        "true".equals(approve) ? Boolean.TRUE : "false".equals(approve) ? Boolean.FALSE : null, f.text("note"));
+  }
+  ResponseEntity<String> decide(String auth, String proposalId, String actor, String facility, String command, Boolean approve, String note) {
     var no = staff.authorizeSetter(auth, actor, facility, command);
     if (no != null) return no;
     UUID id;
     try { id = UUID.fromString(proposalId); } catch (IllegalArgumentException e) { return answer(400, Map.of("error", "invalid_request")); }
     if (approve == null) return answer(400, Map.of("error", "invalid_request"));
     try {
-      return answer(200, Map.of("status", store().decide(server.cell(), id, UUID.fromString(actor), UUID.fromString(command), approve, note)));
+      return answer(200, Map.of("status", store.decide(cell.get(), id, UUID.fromString(actor), UUID.fromString(command), approve, note)));
     } catch (Exception e) { return failed(e); }
   }
 }

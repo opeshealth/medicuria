@@ -814,6 +814,20 @@ public final class CredentialStore {
       try (var r = q.executeQuery()) { if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital"); return r.getString(1); }
     }
   }
+  /** The hospital's default language (fr or en), for messages written by the service itself. */
+  public String defaultLanguage(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT default_language FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "fr"; }
+    }
+  }
+  /** Hospital setting m33.staff.accountApprover (V436): who approves a new staff account or an added job. Stamped on the request. */
+  public String accountApprover(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_approver FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital"); return r.getString(1); }
+    }
+  }
   /** True when a sign-in account already uses this staff ID. */
   public boolean staffIdUsed(UUID cell, String staffId) throws Exception {
     return exists("SELECT 1 FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?", cell, staffId);
