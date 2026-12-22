@@ -6678,6 +6678,13 @@
        "area": "M19"
       },
       {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M19"
+      },
+      {
        "en": "Billing setup",
        "fr": "Paramètres de facturation",
        "icon": "Settings",
@@ -7243,6 +7250,13 @@
        "area": "M22"
       },
       {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M21"
+      },
+      {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
@@ -7512,6 +7526,13 @@
        "fr": "Rapports",
        "icon": "ChartColumn",
        "href": "/workforce/stores/reports",
+       "area": "M22"
+      },
+      {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
        "area": "M22"
       },
       {
@@ -8506,6 +8527,13 @@
        "fr": "Rapports",
        "icon": "ChartColumn",
        "href": "/workforce/analytics/director?view=reports",
+       "area": "M28"
+      },
+      {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
        "area": "M28"
       },
       {
@@ -9537,6 +9565,13 @@
        ]
       },
       {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M29"
+      },
+      {
        "en": "Reports",
        "fr": "Rapports",
        "icon": "ChartColumn",
@@ -10164,6 +10199,13 @@
         "M31-S02",
         "M31-S03"
        ]
+      },
+      {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M29"
       }
      ]
     },

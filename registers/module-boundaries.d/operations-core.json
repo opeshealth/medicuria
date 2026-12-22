@@ -103,6 +103,18 @@
     "medicuria_operations.stock_request_*"
    ],
    "dependsOn": []
+  },
+  {
+   "code": "OPS-ARCHIVE",
+   "name": "Former system records (read-only archive)",
+   "packages": [
+    "org.medicuria.operations.archive"
+   ],
+   "tables": [
+    "former_record_*",
+    "medicuria_operations.former_record_*"
+   ],
+   "dependsOn": []
   }
  ],
  "legacy": {

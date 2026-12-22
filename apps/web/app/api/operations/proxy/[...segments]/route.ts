@@ -614,6 +614,17 @@ extraQuery.push({test:p=>p==="connectors/M37/sent",keys:["beforeAt","beforeId"],
 extraPost.push(/^connectors\/M37\/inbox\/read$/);
 extraGet.push(new RegExp("^connectors/M37/"+uuid+"/history$"));
 // ===== proxy slot M37 read state and history end =====
+// ===== proxy slot former records begin =====
+// Former system records: the lists and the pages of one list. Read only; the service decides which groups the person may read.
+const formerRows=/^former-records\/sets\/[a-z][a-z0-9-]{1,59}\/rows$/;
+extraGet.push(/^former-records\/sets$/,formerRows);
+extraQuery.push({test:p=>formerRows.test(p),keys:["q","from","to","sort","dir","page","size","purpose"],validate:(sp,url)=>{
+ for(const [k,re] of [["q",/^[^\0]{1,80}$/],["from",/^\d{4}-\d{2}-\d{2}$/],["to",/^\d{4}-\d{2}-\d{2}$/],["sort",/^c\d{1,2}$/],["dir",/^(?:asc|desc)$/],["page",/^\d{1,6}$/],["size",/^(?:[1-9]\d{0,2}|1000)$/],["purpose",/^(?:VIEW|PRINT|EXPORT)$/]] as const){
+  const v=sp.get(k);if(v){if(!re.test(v))return "invalid_filter";url.searchParams.set(k,v);}
+ }
+ return null;
+}});
+// ===== proxy slot former records end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

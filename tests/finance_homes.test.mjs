@@ -155,13 +155,13 @@ test("cashier, billing officer and finance manager sidebars are the drawn ones, 
  const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8"));
  const like=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8")).like;
  const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
- const icons=shell.match(/const DRAWN_ICONS:Record<string,LucideIcon>=\{([^}]*)\}/)[1].split(",").map(x=>x.split(":")[0].trim());
+ const icons=shell.match(/const DRAWN_ICONS:Record<string,LucideIcon>=\{([^}]*)\}/)[1].split(",").map(x=>x.split(":")[0].trim()).concat(readFileSync(path.join(root,"apps/web/components/app-shell/drawn-icons.mjs"),"utf8").match(/MORE_DRAWN_ICONS=Object\.freeze\(\{([^}]*)\}/)[1].split(",").map(x=>x.split(":")[0].trim()));
  // Updated 2026-12-13 (exact pass): Stock requests is drawn below Help ("after", as on the other drawn menus); Price list, Reports, Help and
  // Stock requests open the drawn billing pages.
  const plan={R25:[["Cashier",["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help"]]],
   R26:[["Billing",["Patient accounts","Charges","Invoices","Price list","Reports","Help"]]],
   "JOB-FINANCEMANAGER":[["Finance",["Approvals"]],["Insurance",["Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules"]],
-   ["Books",["Ledger","Expenses","Bank reconciliation","Reports","Billing setup","Help"]]]};
+   ["Books",["Ledger","Expenses","Bank reconciliation","Reports","Former system records","Billing setup","Help"]]]};
  const B="/workforce/billing/billing-account?tab=";
  assert.equal(like["JOB-CASHIER"],"R25");assert.equal(like["JOB-BILLINGANDINSURANCEOFFICER"],"R26");
  for(const [key,sections] of Object.entries(plan)){

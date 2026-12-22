@@ -290,7 +290,7 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  assert.deepEqual(drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-CASHIER"}}))),["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help","Stock requests"]);
  const financeRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-FINANCEMANAGER"}}));
  assert.deepEqual(sectionLabels(financeRail),["Finance","Insurance","Books"]);
- assert.deepEqual(drawnItems(financeRail),["Approvals","Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules","Ledger","Expenses","Bank reconciliation","Reports","Billing setup","Help","Stock requests"]);
+ assert.deepEqual(drawnItems(financeRail),["Approvals","Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules","Ledger","Expenses","Bank reconciliation","Reports","Former system records","Billing setup","Help","Stock requests"]);
  // Without insurance switched on, its drawn items are not shown (a menu grants nothing).
  const noInsurance=drawnItems(sidebar(render({statuses:{M19:"available"},extra:{roleProfile:"JOB-BILLINGANDINSURANCEOFFICER"}})));
  assert.ok(noInsurance.includes("Charges")&&!noInsurance.includes("Claims"),noInsurance.join());
@@ -343,7 +343,7 @@ const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a
  "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
 // Not in the drawing: the owner decided on 22 December 2026 that the administrator adds staff and Human Resources approve.
 // The director and the administrators see all staff and beds (owner, 22 December 2026).
-const SEE_ALL=["Staff list","Beds and wards"],OWNER_EXTRA={R38:SEE_ALL,R39:SEE_ALL,R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
+const SEE_ALL=["Staff list","Beds and wards","Former system records"],OWNER_EXTRA={R38:SEE_ALL,R39:SEE_ALL,R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
 test("the IT administrator has the drawn System administrator menu, then the IT engineer lines: no access administrator job (owner, 22 December 2026)",()=>{
  const labels=plan=>plan.sections.flatMap(s=>s.items.map(i=>i.en)),foot=["Reports","Settings","Notifications","Help"];
  const admin=labels(nav.drawn.R39),engineer=labels(nav.drawn.R47).filter(l=>!foot.includes(l)&&!["Staff accounts","Add staff","Staff list","Beds and wards"].includes(l));

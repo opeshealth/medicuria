@@ -1,0 +1,491 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria operations former system records",
+  "version": "1.0.0",
+  "description": "Read-only archive of the lists the hospital brought from the system it used before Medicuria. History only: nothing here is part of today's ledger, stock, takings or statistics, and no route writes a record. Each page given is recorded. Engineering contract, not hospital acceptance."
+ },
+ "servers": [
+  {
+   "url": "https://operations.invalid"
+  }
+ ],
+ "paths": {
+  "/api/v1/operations/former-records/sets": {
+   "get": {
+    "operationId": "ArchiveApi_get_sets",
+    "tags": [
+     "ArchiveApi"
+    ],
+    "summary": "The lists this person may read, the newest of each",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ArchiveApi",
+    "x-required-permission": "any of gov:read, m29:settings_manage (every group); m21:read, m22:receive (STOCK); m19:read (MONEY)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Sets"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "No right to any list of the archive.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such list, or a list of a group this person may not read.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Invalid value.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/former-records/sets/{setKey}/rows": {
+   "get": {
+    "operationId": "ArchiveApi_get_rows",
+    "tags": [
+     "ArchiveApi"
+    ],
+    "summary": "One page of a list: words, a date range and one column to sort by, worked out on the server",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ArchiveApi",
+    "x-required-permission": "any of gov:read, m29:settings_manage (every group); m21:read, m22:receive (STOCK); m19:read (MONEY)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Rows"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "No right to any list of the archive.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such list, or a list of a group this person may not read.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Invalid value.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "setKey",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{1,59}$"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "description": "Words that must all be in the row, in capitals or not, with or without accents.",
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "description": "First day, on the date of the row. A row without a date is left out when a day is given.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "description": "Last day.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "description": "Key of the column to sort by; without it, by date.",
+      "schema": {
+       "type": "string",
+       "pattern": "^c[0-9]{1,2}$"
+      }
+     },
+     {
+      "name": "dir",
+      "in": "query",
+      "description": "Direction of the sort.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "default": "desc"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "description": "Page number, from 0.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000,
+       "default": 0
+      }
+     },
+     {
+      "name": "size",
+      "in": "query",
+      "description": "Rows on one page.",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "default": 50
+      }
+     },
+     {
+      "name": "purpose",
+      "in": "query",
+      "description": "Why the page is read; kept in the record of reads.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "VIEW",
+        "PRINT",
+        "EXPORT"
+       ],
+       "default": "VIEW"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT",
+    "description": "Live issuer/audience and independently provisioned facility, shift and role grants."
+   }
+  },
+  "schemas": {
+   "Column": {
+    "type": "object",
+    "required": [
+     "key",
+     "en",
+     "fr",
+     "type"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "en": {
+      "type": "string"
+     },
+     "fr": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "text",
+       "id",
+       "number",
+       "date"
+      ]
+     },
+     "main": {
+      "type": "boolean",
+      "description": "Shown and printed first."
+     },
+     "words": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "French words of the few fixed values of this column."
+     }
+    }
+   },
+   "Set": {
+    "type": "object",
+    "required": [
+     "key",
+     "group",
+     "nameEn",
+     "nameFr",
+     "columns",
+     "rowCount",
+     "sourceFile",
+     "loadedBy",
+     "loadedAt"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "group": {
+      "type": "string",
+      "enum": [
+       "STOCK",
+       "MONEY",
+       "GENERAL"
+      ]
+     },
+     "nameEn": {
+      "type": "string"
+     },
+     "nameFr": {
+      "type": "string"
+     },
+     "noteEn": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "noteFr": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "columns": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Column"
+      }
+     },
+     "rowCount": {
+      "type": "integer"
+     },
+     "dateFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "dateTo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "sourceFile": {
+      "type": "string"
+     },
+     "loadedBy": {
+      "type": "string"
+     },
+     "loadedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Sets": {
+    "type": "object",
+    "required": [
+     "sets",
+     "groups"
+    ],
+    "properties": {
+     "sets": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Set"
+      }
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "Row": {
+    "type": "object",
+    "required": [
+     "no",
+     "values"
+    ],
+    "properties": {
+     "no": {
+      "type": "integer"
+     },
+     "date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "values": {
+      "type": "array",
+      "description": "One value for each column of the list, in its order.",
+      "items": {
+       "type": [
+        "string",
+        "number",
+        "null"
+       ]
+      }
+     }
+    }
+   },
+   "Rows": {
+    "type": "object",
+    "required": [
+     "key",
+     "total",
+     "page",
+     "size",
+     "rows"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Row"
+      }
+     }
+    }
+   },
+   "Refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "error": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}
