@@ -10763,6 +10763,28 @@
   }
  },
  {
+  "key": "request_unit_from_department",
+  "module": "M22",
+  "labelEn": "A person's department in the staff register gives them its stock request unit (1 = yes, 0 = no: the stock office adds each person)",
+  "labelFr": "Le service inscrit au dossier du personnel donne à la personne son unité demandeuse de stock (1 = oui, 0 = non : le magasin ajoute chaque personne)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Shortest real path (AGENTS section 4): HR already decides who works in which department, so a new nurse or cashier can ask the stores without being added a second time. Off: only people added by the stock office (Request queue, Who may ask the stores). Every membership given or ended is audited; one given by an administrator is never changed.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
   "key": "reception_stock_unit",
   "module": "M22",
   "labelEn": "Stock request unit used by the Reception page (one code)",

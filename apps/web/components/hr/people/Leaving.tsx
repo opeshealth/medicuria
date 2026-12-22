@@ -52,6 +52,15 @@ function StatusPill({status}:{status:string}){
 const reasonWord=(k:string,fr:boolean)=>{const r=LEAVING_REASONS.find(x=>x[0]===k);return r?r[fr?2:1]:k;};
 
 // ------------------------------------------------------------------ the staff file
+/** The one form that starts a leaving, for the card and the button at the top of the file. */
+export function startLeavingSpec({t,fr,staffId,name,onDone}:{t:(en:string,fr:string)=>string;fr:boolean;staffId:string;name:string;onDone:()=>void}):FormSpec{
+ return {title:t("Start leaving","Lancer le départ"),intro:name,icon:DoorOpen,ok:t("Record the leaving","Enregistrer le départ"),
+  fields:[{k:"kind",label:t("Reason for leaving","Motif du départ"),type:"select",req:true,opts:LEAVING_REASONS.map(r=>[r[0],r[fr?2:1]])},
+   {k:"lastDay",label:t("Last working day","Dernier jour de travail"),type:"date",req:true},{k:"reason",label:t("Explanation","Explication"),type:"area",req:true},
+   {k:"urgent",label:t("Take the access away now?","Retirer l’accès maintenant ?"),type:"select",req:true,opts:[["NO",t("No, the access ends on the last day","Non, l’accès se termine le dernier jour")],["YES",t("Yes, urgent removal: now, without waiting","Oui, retrait urgent : maintenant, sans attendre")]]}],
+  initial:{urgent:"NO"},note:t("Unless the hospital chose otherwise, a second person approves the leaving. An urgent removal closes the sign-in at once.","Sauf choix contraire de l’hôpital, une seconde personne approuve le départ. Un retrait urgent ferme l’accès tout de suite."),
+  run:(v,key)=>send(`staff/${staffId}/leaving`,{kind:v.kind,lastDay:v.lastDay,reason:v.reason,urgent:v.urgent==="YES"},key,fr),onDone,said:()=>t("The leaving is recorded.","Le départ est enregistré.")};
+}
 /** The leaving card of a person's file: start a leaving, or open the one there is. */
 export function StaffLeaving({staffId,name,ended}:{staffId:string;name:string;ended:boolean}){
  const {t,lang,caps,openForm}=usePeople();const fr=lang==="fr";
@@ -60,12 +69,7 @@ export function StaffLeaving({staffId,name,ended}:{staffId:string;name:string;en
  if(st.phase==="loading")return <DwCard title={title}><p className="fnote" role="status">{t("Loading…","Chargement…")}</p></DwCard>;
  if(st.phase==="failed")return <DwCard title={title}><Unread failure={st.failure} again={again}/></DwCard>;
  const c=st.data.leaving,open=!!c&&(c.status==="REQUESTED"||c.status==="APPROVED");
- const start=()=>openForm({title:t("Start leaving","Lancer le départ"),intro:name,icon:DoorOpen,ok:t("Record the leaving","Enregistrer le départ"),
-  fields:[{k:"kind",label:t("Reason for leaving","Motif du départ"),type:"select",req:true,opts:LEAVING_REASONS.map(r=>[r[0],r[fr?2:1]])},
-   {k:"lastDay",label:t("Last working day","Dernier jour de travail"),type:"date",req:true},{k:"reason",label:t("Explanation","Explication"),type:"area",req:true},
-   {k:"urgent",label:t("Take the access away now?","Retirer l’accès maintenant ?"),type:"select",req:true,opts:[["NO",t("No, the access ends on the last day","Non, l’accès se termine le dernier jour")],["YES",t("Yes, urgent removal: now, without waiting","Oui, retrait urgent : maintenant, sans attendre")]]}],
-  initial:{urgent:"NO"},note:st.data.secondPersonRequired?t("A second person approves the leaving. An urgent removal closes the sign-in at once.","Une seconde personne approuve le départ. Un retrait urgent ferme l’accès tout de suite."):undefined,
-  run:(v,key)=>send(`staff/${staffId}/leaving`,{kind:v.kind,lastDay:v.lastDay,reason:v.reason,urgent:v.urgent==="YES"},key,fr),onDone:again,said:()=>t("The leaving is recorded.","Le départ est enregistré.")});
+ const start=()=>openForm(startLeavingSpec({t,fr,staffId,name,onDone:again}));
  return <DwCard title={title}>
   {c?<DwKv rows={[[t("Status","Statut"),<StatusPill key="s" status={c.status}/>],[t("Last working day","Dernier jour de travail"),fmtDate(c.lastDay,lang)],[t("Reason","Motif"),reasonWord(c.reasonKind,fr)],[t("Sign-in","Connexion"),<AccessPill key="a" access={c.access}/>]]}/>
    :<DwEmpty>{t("No leaving recorded.","Aucun départ enregistré.")}</DwEmpty>}

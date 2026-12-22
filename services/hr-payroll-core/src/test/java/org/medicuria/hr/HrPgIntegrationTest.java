@@ -817,7 +817,9 @@ class HrPgIntegrationTest {
   assertEquals("coverage_gap",code(()->time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
   ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s2,mon.plusDays(1),false)));
   Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
-  assertEquals("reviewer_must_be_independent",code(()->time.review(a(rosterMgrId,Perm.ROSTER_REVIEW),k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
+  // The hospital director approves rosters by default (V1538); a director who prepared the roster still cannot.
+  assertEquals("permission_denied",code(()->time.review(a(k(),Perm.ROSTER_REVIEW),k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
+  assertEquals("reviewer_must_be_independent",code(()->time.review(a(rosterMgrId,Perm.ROSTER_REVIEW,Perm.DEPARTMENT_HEAD_MANAGE),k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
   assertEquals("invalid_transition",code(()->time.addShift(rosterMgr,k(),id(sub),new ShiftRequest(day,s2,mon,false))),"submitted rosters are frozen");
   Map<String,Object> pub=body(ok(time.review(rosterRev,k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
   assertEquals("PUBLISHED",pub.get("status"));
@@ -1402,6 +1404,25 @@ class HrPgIntegrationTest {
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.facility_setting_proposals"));
   assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='SETTING' AND action IN('APPROVE','REJECT')",Long.class));
   assertEquals("not_set",settingNamed(fs.view(new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ))),"min_rest_hours").get("source"),"another hospital is not affected");
+ }
+ /** V1540: the administrator who prepared the sign-in account asks for the link; somebody else of HR gives it, and nobody for themselves. */
+ @Test void anAdministratorAsksForTheAccountLinkAndHumanResourcesDecideIt()throws Exception{
+  ProfileService profile=new ProfileService(db);
+  UUID staffId=activeStaff("LNK01","900000"),person=UUID.randomUUID(),command=k();
+  Actor administrator=a(k(),Perm.STAFF_READ,Perm.STAFF_MANAGE,Perm.STAFF_APPROVE);
+  var wanted=new ProfileService.LinkForRequest(person);
+  assertEquals("permission_denied",code(()->profile.requestLinkFor(manager,k(),staffId,wanted)));
+  assertEquals("approver_must_be_independent",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(administrator.id()))));
+  var asked=body(profile.requestLinkFor(administrator,command,staffId,wanted));
+  assertEquals(id(asked),id(body(profile.requestLinkFor(administrator,command,staffId,wanted))),"a retry");
+  assertEquals(id(asked),id(body(profile.requestLinkFor(administrator,k(),staffId,wanted))),"asked again");
+  assertEquals("duplicate_record",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(UUID.randomUUID()))));
+  assertEquals("approver_must_be_independent",code(()->profile.decideLink(administrator,k(),id(asked),new ProfileService.LinkDecision(1,true,null))));
+  assertEquals("approver_must_be_independent",code(()->profile.decideLink(a(person,Perm.STAFF_APPROVE),k(),id(asked),new ProfileService.LinkDecision(1,true,null))));
+  assertEquals(false,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"),"nothing before the second person");
+  ok(profile.decideLink(manager,k(),id(asked),new ProfileService.LinkDecision(1,true,null)));
+  assertEquals(true,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"));
+  assertEquals("invalid_transition",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(UUID.randomUUID()))));
  }
  @Test void selfProfileReachesOnlyTheSignedInPersonAndCredentialsNeedASecondPerson()throws Exception{
   ProfileService profile=new ProfileService(db);

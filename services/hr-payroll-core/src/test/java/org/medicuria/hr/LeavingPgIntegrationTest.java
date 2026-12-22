@@ -172,6 +172,11 @@ class LeavingPgIntegrationTest {
   assertEquals("ASKED_AGAIN",access(c).get("state"));
   assertEquals(staffId,admin.queryForObject("SELECT staff_id FROM medicuria_hr.staff WHERE id=?",String.class,p));
  }
+ @Test void applyingTheDueChangesDoesNotEndTheLastWorkingDayInTheMorning(){
+  UUID p=person(UUID.randomUUID(),"STANDARD"),c=started(p,today,false);leaving.decide(manager,k(),c,new Decide(true,null));
+  staff.applyDue(manager,k());assertEquals("ACTIVE",status(p));
+  lastDayIsOver(c);staff.applyDue(manager,k());assertEquals("TERMINATED",status(p));
+ }
  @Test void aRefusedOrCancelledLeavingClosesNothing(){
   UUID p=person(UUID.randomUUID(),"STANDARD"),c=started(p,today.plusDays(9),false);
   refused("reason_required",()->leaving.decide(manager,k(),c,new Decide(false,null)));

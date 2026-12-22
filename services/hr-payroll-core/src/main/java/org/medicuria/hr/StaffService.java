@@ -357,7 +357,9 @@ public class StaffService {
   a.require(Perm.STAFF_APPROVE);
   return db.command(a,cmd,"APPLY_DUE",m("day",LocalDate.ofInstant(db.clock.instant(),db.zone(a)).toString()),()->{
    int n=0;
-   for(Map<String,Object> c:db.rows("SELECT id FROM medicuria_hr.staff_changes WHERE status='SCHEDULED' AND effective_date<=? ORDER BY effective_date,id FOR UPDATE",Date.valueOf(today()))){
+   // Somebody who leaves works through the last day: their employment ends at the hour of the leaving case (V1539), not on that morning.
+   for(Map<String,Object> c:db.rows("SELECT id FROM medicuria_hr.staff_changes s WHERE status='SCHEDULED' AND effective_date<=? AND NOT EXISTS (SELECT 1 FROM medicuria_hr.leaving_cases l WHERE l.id=s.id AND l.employment_ends_at>?) "
+     +"ORDER BY effective_date,id FOR UPDATE OF s",Date.valueOf(today()),java.sql.Timestamp.from(db.clock.instant()))){
     apply(a,cmd,(UUID)c.get("id"));n++;
    }
    return new Reply(200,m("applied",n));

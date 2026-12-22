@@ -14,6 +14,7 @@ import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
 import {Entries} from "./entries";
 import {DepartmentRoleDialog} from "./DepartmentRole";
 import {createSpec,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
+import {StaffLeaving,startLeavingSpec} from "./Leaving";
 import {usePeople,type FormField,type FormSpec} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,fmtDate,useOrg,useRows} from "./lists";
@@ -133,6 +134,7 @@ export function StaffFile({id}:{id:string}){
  useEffect(()=>{if(s)rememberResume(HR_PATH.file(id,tab),`${s.givenName} ${s.familyName}`);},[s,id,tab]);
  const go=(k:string)=>router.replace(HR_PATH.file(id,k));
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
+ const [left,setLeft]=useState(0); // reads the leaving card again after a leaving was started
  const reload=useCallback(()=>setTick(x=>x+1),[]);
  const staffAdmin=role==="officer"||role==="manager";
  const gradeDecider=role==="payroll"||role==="manager"||role==="director";
@@ -154,14 +156,8 @@ export function StaffFile({id}:{id:string}){
  const date=(k:string,label:string):FormField=>({k,label,type:"date",req:true});
  const suspend=()=>p.openForm(changeSpec("SUSPEND",t("Propose suspension","Proposer une suspension"),[{k:"why",label:t("Allegation","Griefs"),type:"area",req:true},date("from",t("From","À partir du"))],v=>v.why.trim(),"from"));
  const reinstate=()=>p.openForm(changeSpec("REINSTATE",t("Reinstate","Réintégrer"),[date("from",t("From","À partir du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"from"));
- const yn=(k:string,label:string):FormField=>({k,label,type:"select",opts:[["NO",t("No","Non")],["YES",t("Yes","Oui")]]});
- const exit=()=>{
-  const reasons:[string,string][]=[["RESIGN",t("Resignation","Démission")],["END",t("End of contract","Fin de contrat")],["RETIRE",t("Retirement","Retraite")],["DISMISS",t("Dismissal","Licenciement")]];
-  p.openForm(changeSpec("TERMINATE",t("Start exit","Lancer le départ"),[{k:"why",label:t("Reason for leaving","Motif du départ"),type:"select",req:true,opts:reasons},date("last",t("Last working day","Dernier jour travaillé")),
-   yn("prop",t("Property returned (badge, keys, uniform)","Matériel rendu (badge, clés, tenue)")),yn("acc",t("Accounts and access closed","Comptes et accès fermés")),yn("adv",t("Advances and cash cleared","Avances et caisse soldées")),yn("hand",t("Handover to the department","Passation au service")),{k:"notes",label:t("Notes","Notes"),type:"area"}],
-   v=>[reasons.find(r=>r[0]===v.why)?.[1],v.notes?.trim(),[["prop",t("Property returned","Matériel rendu")],["acc",t("Accounts closed","Comptes fermés")],["adv",t("Advances cleared","Avances soldées")],["hand",t("Handover","Passation")]].filter(x=>v[x[0]]).map(x=>`${x[1]}: ${v[x[0]]==="YES"?t("yes","oui"):t("no","non")}`).join(", ")].filter(Boolean).join(" — "),"last",
-   t("The four clearance answers are added to the reason text: the HR service has no separate fields for them.","Les quatre réponses de départ sont ajoutées au texte du motif : le service RH n’a pas de champs séparés.")));
- };
+ // The checklist of the leaving case replaces the clearance questions the old form put into the reason text.
+ const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
  const transfer=()=>p.openForm(changeSpec("TRANSFER",t("Request a transfer","Demander un transfert"),[{k:"dept",label:t("New department","Nouveau service"),type:"dept",req:true},
   {k:"pos",label:t("New position","Nouveau poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${x.title} · ${org?.departments.find(d=>d.id===x.departmentId)?.name??""}`] as [string,string])},date("eff",t("Effective","À compter du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"eff"));
  const proposal=gradeOpen.data?.proposed??null;
@@ -192,14 +188,14 @@ export function StaffFile({id}:{id:string}){
      <Btn label={t("Refuse grade","Refuser le grade")} icon={X} onClick={()=>decideGrade(false)}/></>}
     {staffAdmin&&!own&&s.status!=="TERMINATED"&&<>
      {s.status==="SUSPENDED"?<Btn label={t("Reinstate","Réintégrer")} icon={RotateCcw} onClick={reinstate}/>:<Btn label={t("Suspend","Suspendre")} icon={Pause} onClick={suspend}/>}
-     <Btn label={t("Start exit","Lancer le départ")} icon={DoorOpen} onClick={exit}/></>}
+     <Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={exit}/></>}
    </div>
   </div>
   <div className="ptabs" role="tablist" aria-label={t("Staff file","Dossier")}>
    {TABS.filter(x=>tabs.includes(x[0])).map(x=>{const I=icon(x[1]);return <button key={x[0]} type="button" role="tab" aria-selected={tab===x[0]} onClick={()=>go(x[0])}><I aria-hidden="true"/><span>{t(x[2],x[3])}</span></button>;})}
   </div>
   <div className="stack" role="tabpanel">
-   <TabBody tab={tab} s={s} id={s.id} own={own} contacts={contacts??null} credentials={prof.data?.credentials??[]} years={years} deptName={deptName} env={env} p={p} transfer={transfer} card={card} letter={letter} exit={exit} reload={reload}/>
+   <TabBody tab={tab} s={s} id={s.id} own={own} contacts={contacts??null} credentials={prof.data?.credentials??[]} years={years} deptName={deptName} env={env} p={p} transfer={transfer} card={card} letter={letter} left={left} reload={reload}/>
   </div>
  </>;
 }
@@ -233,8 +229,8 @@ function Balances({id}:{id:string}){
   <Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="—" sub={b.failure?t("Not allowed or not answered","Non autorisé ou sans réponse"):t("No balance recorded","Aucun solde enregistré")}/>}</Kpis>;
 }
 
-type BodyProps={tab:string;s:Staff;id:string;own:boolean;contacts:Record<string,any>|null;credentials:any[];years:number;deptName:string;env:Env;p:ReturnType<typeof usePeople>;transfer:()=>void;card:()=>void;letter:(k:"cert"|"attest")=>void;exit:()=>void;reload:()=>void};
-function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfer,card,letter,exit,reload}:BodyProps){
+type BodyProps={tab:string;s:Staff;id:string;own:boolean;contacts:Record<string,any>|null;credentials:any[];years:number;deptName:string;env:Env;p:ReturnType<typeof usePeople>;transfer:()=>void;card:()=>void;letter:(k:"cert"|"attest")=>void;left:number;reload:()=>void};
+function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfer,card,letter,left,reload}:BodyProps){
  const {t,lang,role}=env;
  const name=`${s.givenName} ${s.familyName}`;
  const join=(...v:(string|null|undefined)[])=>v.filter(Boolean).join(", ")||"—";
@@ -270,12 +266,12 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
      rows={(s.contracts??[]).map((c:any)=>{const st=statusOf(contracts,String(c.status??""));return [<b key="a">{pick(contracts.one,lang)}</b>,`${fmtDate(String(c.startDate??c.effectiveFrom??"").slice(0,10),lang)} → ${c.endDate??c.effectiveTo?fmtDate(String(c.endDate??c.effectiveTo).slice(0,10),lang):"—"}`,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
     {["renewals","probation"].map(col).filter((c):c is Collection=>!!c).map(c=><RecRows key={c.key} c={c} staffId={s.id}/>)}</DwCard>
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
+   <StaffLeaving key={left} staffId={s.id} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
    {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}
    <Row>{(role==="officer"||role==="manager"||own)&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id}))}/>}
     {(role==="officer"||role==="manager")&&!own&&s.status!=="TERMINATED"&&<DepartmentRoleButton s={s} onSaved={reload}/>}
     {(role==="officer"||role==="manager")&&<Btn label={t("Request a transfer","Demander un transfert")} icon={Plus} onClick={transfer}/>}
-    <Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/>
-    {(own||role==="officer"||role==="manager")&&s.status!=="TERMINATED"&&<Btn label={t("Start exit","Lancer le départ")} icon={DoorOpen} onClick={exit}/>}</Row></>;
+    <Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/></Row></>;
   case "time":return <>
    <Two a={<DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard>}
     b={<DwCard title={t("Month","Mois")}><PersonShifts staffId={s.id} span="month"/><Balances id={s.id}/></DwCard>}/>

@@ -14,7 +14,8 @@ import org.medicuria.hr.domain.Domain.*;
  */
 @Service
 public class FacilitySettings {
- static final List<SettingSpec> SPECS=List.of(
+ /** This list and the settings of people who leave ({@link LeavingSettings}). */
+ static final List<SettingSpec> SPECS=java.util.stream.Stream.concat(List.of(
   SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960),
   SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24),
   SettingSpec.text("staff_id_prefix","Letters at the start of every new staff ID (2 to 6 capital letters)","Lettres au début de chaque nouvel identifiant d’agent (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
@@ -89,7 +90,7 @@ public class FacilitySettings {
   SettingSpec.text("acct_social_bodies","Account for CNPS owed (SYSCOHADA)","Compte de la CNPS due (SYSCOHADA)","431",2,10,"[0-9]{2,10}"),
   SettingSpec.text("acct_tax_withheld","Account for taxes withheld on pay (SYSCOHADA)","Compte des impôts retenus sur salaires (SYSCOHADA)","447",2,10,"[0-9]{2,10}"),
   SettingSpec.text("cnps_component_codes","Payslip codes counted on the CNPS return (comma separated)","Codes du bulletin comptés dans la déclaration CNPS (séparés par des virgules)","CNPS,CNPS_PV,CNPS_EMP,CNPS_PF,CNPS_AT",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"),
-  SettingSpec.text("tax_component_codes","Payslip codes counted on the tax return, DIPE (comma separated)","Codes du bulletin comptés dans la DIPE (séparés par des virgules)","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"));
+  SettingSpec.text("tax_component_codes","Payslip codes counted on the tax return, DIPE (comma separated)","Codes du bulletin comptés dans la DIPE (séparés par des virgules)","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*")).stream(),LeavingSettings.SPECS.stream()).toList();
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;

@@ -232,6 +232,9 @@
     "V1188__m12_imaging_acquisition_machine.sql": "9137425c3f47f7a38696a56a83d680cf8850a039994e8a1cc05b36643ddeae04",
     "V1202__m10_nurse_screen_extras_settings.sql": "a2b93830f95b0d34499717518bc7686af713e0a7006b797b28699564e5d3ed44",
     "V1207__m10_doctor_may_report_incidents_setting.sql": "d7ff602f7024cb027539b2296e3d4f7c23b87ae5035543f8a4de2aff5495801f",
-    "V1208__m11_lab_manager_may_validate_setting.sql": "ea70bebb720d395ebf7627bcf9b3ebf15f805db808db8aef2e6b91290a3b044a"
+    "V1208__m11_lab_manager_may_validate_setting.sql": "ea70bebb720d395ebf7627bcf9b3ebf15f805db808db8aef2e6b91290a3b044a",
+    "V1209__m10_department_tasks.sql": "4e4da4a96279104db4886f09b83bfbd918f47d2dd9fd562cd63b14d750976901",
+    "V1210__m12_arrival_screenings_cell_write_fence.sql": "8e483f0122ec83464e9fef172094a9c4b3ed15a44c54e92556f386abbfb18c76",
+    "V1211__m08_allergies_read_before_signing.sql": "dcf9d6af43fe9b93b51e09938621b44b3f4fb37558f5bed6ffbcffc921d46903"
   }
 }

@@ -30,6 +30,7 @@ public class ProfileService {
  public record WithdrawRequest(long expectedVersion){}
  public record CredentialDecision(long expectedVersion,boolean approve,String note){}
  public record LinkRequest(String staffNumber){}
+ public record LinkForRequest(UUID userRef){}
  public record LinkDecision(long expectedVersion,boolean approve,String note){}
 
  private static final Set<String> KINDS=Set.of("LICENCE","REGISTRATION","CERTIFICATE","QUALIFICATION","SPECIALITY");
@@ -197,12 +198,37 @@ public class ProfileService {
   });
  }
 
+ /**
+  * V1540: the administrator who prepared a sign-in account asks for its link to the person's staff record. The link takes effect only when a
+  * second person of HR decides it (decideLink). The same account and record asked again answer the request that waits, so nothing doubles.
+  */
+ public Reply requestLinkFor(Actor a,UUID cmd,UUID staffId,LinkForRequest r){
+  a.require(Perm.STAFF_MANAGE);
+  if(r.userRef()==null)throw new Violation("invalid_staff");
+  if(a.id().equals(r.userRef()))throw new Violation("approver_must_be_independent");
+  return db.command(a,cmd,"LINK_REQUEST_FOR|"+staffId,r,()->{
+   List<Map<String,Object>> s=db.rows("SELECT staff_number,user_ref,status FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
+   if(s.isEmpty())throw new Violation("not_found");
+   String number=(String)s.getFirst().get("staffNumber");
+   List<Map<String,Object>> open=db.rows("SELECT id,staff_number,status,requested_at,user_ref,version FROM medicuria_hr.account_link_requests WHERE (staff_number=? OR user_ref=?) AND status='REQUESTED'",number,r.userRef());
+   if(open.size()==1&&r.userRef().equals(open.getFirst().get("userRef"))&&number.equals(open.getFirst().get("staffNumber"))){
+    var same=new LinkedHashMap<>(open.getFirst());same.remove("userRef");return new Reply(200,same);}
+   if(!open.isEmpty())throw new Violation("duplicate_record");
+   if(s.getFirst().get("userRef")!=null||"TERMINATED".equals(s.getFirst().get("status"))
+      ||!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE user_ref=? AND status<>'TERMINATED'",r.userRef()).isEmpty())throw new Violation("invalid_transition");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_hr.account_link_requests(id,cell_id,facility_id,user_ref,staff_number,status,version,requested_by) VALUES (?,?,?,?,?,'REQUESTED',1,?)",id,a.cell(),a.facility(),r.userRef(),number,a.id());
+   db.audit(a,cmd,"ACCOUNTLINK",id,"REQUEST",null,"REQUESTED",1,m("staffId",staffId.toString()));
+   return new Reply(201,db.one("SELECT id,staff_number,status,requested_at,version FROM medicuria_hr.account_link_requests WHERE id=?",id));
+  });
+ }
+
  // ---------------------------------------------------------------- second person (HR)
  public Map<String,Object> pendingReviews(Actor a){
   a.require(Perm.STAFF_APPROVE);
   return db.scoped(a,()->m(
-   "links",db.rows("SELECT l.id,l.staff_number,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=?) AS own "+
-    "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 100",a.id()),
+   "links",db.rows("SELECT l.id,l.staff_number,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=? OR l.requested_by IS NOT DISTINCT FROM ?) AS own "+
+    "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 100",a.id(),a.id()),
    "credentials",db.rows("SELECT c.id,c.kind,c.title,c.number,c.issuer,c.issued_on,c.expires_on,c.document_ref,c.entered_at,c.version,s.staff_number,s.given_name,s.family_name,"+
     "(c.entered_by=? OR s.user_ref IS NOT DISTINCT FROM ?) AS own FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id "+
     "WHERE c.status='PENDING' ORDER BY c.entered_at,c.id LIMIT 200",a.id(),a.id())));
@@ -235,7 +261,7 @@ public class ProfileService {
    Map<String,Object> l=rows.getFirst();
    if(((Number)l.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(l.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(l.get("userRef")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(l.get("userRef"))||a.id().equals(l.get("requestedBy")))throw new Violation("approver_must_be_independent");
    String note=d.note()==null||d.note().isBlank()?null:d.note().strip();
    if(note!=null&&note.length()>300||!d.approve()&&note==null)throw new Violation("reason_required");
    UUID staffId=null;

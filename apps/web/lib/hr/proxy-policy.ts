@@ -27,6 +27,8 @@ const GET_ROUTES = [
  "departments/heads",
  // V1538 my departments, a department's staff and history of heads, what is still missing, rosters waiting for my approval
  "me/departments", "departments/gaps", `departments/${uuid}/staff`, `departments/${uuid}/lead-history`, "rosters/awaiting-approval",
+ // V1539 people who leave
+ "leavings", `leavings/${uuid}`, `staff/${uuid}/leaving`,
  // V1500 attachments of a pay record (upload and download go through app/api/hr/pay-attachments, which allows larger bodies)
  "pay-attachments/(?:runs|adjustments|advances|settlements|declarations|periods|payments|part-month|pay-questions)/[A-Za-z0-9._:|-]{1,120}"
 ].map(re);
@@ -36,8 +38,10 @@ const POST_ROUTES = [
  `departments/${uuid}/head`, `department-head-changes/${uuid}/decision`,
  // V1538 assistant head, and the onboarding choice of department and post
  `departments/${uuid}/assistant`, `departments/${uuid}/assistant/end`, `department-assistant-changes/${uuid}/decision`, `staff/${uuid}/department-role`,
+ // V1539 people who leave
+ `staff/${uuid}/leaving`, `leavings/${uuid}/(?:decision|urgent|vacate-shifts|cancel|complete|ask-access-again)`, `leavings/${uuid}/steps/[A-Z_]{4,16}`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
- "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,
+ "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,`staff/${uuid}/account-link`,
  "me/requests",
  "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,

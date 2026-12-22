@@ -258,6 +258,9 @@ public final class FacilitySettings {
      "Le chef de service approuve une demande de stock avant le magasin (1 = oui, 0 = non)",0,0,1),
     SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
      "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",1,0,1),
+    // Who may ask for a unit without being added by hand: the people HR recorded in that department (StockRequestService.followDepartment).
+    SettingSpec.number("request_unit_from_department","A person's department in the staff register gives them its stock request unit (1 = yes, 0 = no: the stock office adds each person)",
+     "Le service inscrit au dossier du personnel donne à la personne son unité demandeuse de stock (1 = oui, 0 = non : le magasin ajoute chaque personne)",1,0,1),
     // The stores request unit the Reception "Stock requests" page asks from (2026-12-20, AGENTS §4: never hardcoded). One code, the
     // first entry; the drawn department RECEPTION ships as the default. V1276 checks in PostgreSQL that the code is a request unit.
     SettingSpec.codes("reception_stock_unit","Stock request unit used by the Reception page (one code)","Service demandeur de stock utilisé par la page Accueil (un code)",32,Set.of(),
@@ -277,7 +280,7 @@ public final class FacilitySettings {
     SettingSpec.number("stores_journal_consumption_account","Stores journal: consumption by departments (SYSCOHADA 6033, change in stock of other supplies)","Journal du magasin : consommation des services (SYSCOHADA 6033, variation des stocks d'autres approvisionnements)",6033,1,99_999_999),
     SettingSpec.number("stores_journal_write_off_account","Stores journal: stock written off, disposed of or lost (SYSCOHADA 6588)","Journal du magasin : stock sorti, détruit ou perdu (SYSCOHADA 6588)",6588,1,99_999_999),
     SettingSpec.number("stores_journal_adjustment_gain_account","Stores journal: stock found on count (SYSCOHADA 7588)","Journal du magasin : stock retrouvé à l'inventaire (SYSCOHADA 7588)",7588,1,99_999_999),
-    SettingSpec.number("retire_with_stock_allowed","Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first)","Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (1 = oui, le reste est épuisé, retourné ou sorti ; 0 = non, il doit être à zéro)",1,0,1),
+    SettingSpec.number("retire_with_stock_allowed","Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first)","Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (1 = oui, le reste est épuisé, retourné ou sorti ; 0 = non, il doit être à zéro)",0,0,1),
     SettingSpec.number("stores_journal_requires_signed_period","Post the stores journal only after the closed month is signed by a second person (1 = yes, 0 = no: closing is enough)","N'envoyer le journal du magasin qu'après la signature du mois clôturé par une seconde personne (1 = oui, 0 = non : la clôture suffit)",1,0,1),
     // Reasons recorded against what a ward used above or below its expected consumption (drawn ward consumption page).
     SettingSpec.codes("ward_consumption_reasons","Reasons recorded for a ward's consumption variance","Motifs enregistrés pour un écart de consommation d'un service",24,Set.of(),

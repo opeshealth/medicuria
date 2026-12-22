@@ -63,6 +63,7 @@ export const EXTRAS:Record<string,Extra[]>={
   {id:"payroll",icon:"Calculator",title:["Payroll","Paie"],roles:["payroll","manager","director"],screen:"M24-S05"},
   {id:"payslips",icon:"Receipt",title:["My payslips","Mes bulletins"],roles:STAFF_ALL,href:"/workforce/my-profile"},
   {id:"rules",icon:"Settings",title:["Settings","Paramètres"],roles:["payroll","manager","director"],screen:"M24-S05"}],
+ exit:[{id:"leaving",icon:"UserMinus",title:["People leaving","Départs du personnel"],roles:["officer","manager","director"],href:"/workforce/hr/list/leaving"}],
  access:[{id:"audit",icon:"History",title:["Audit trail","Journal d’audit"],roles:["manager","director","officer"],href:"/workforce/audit"}]
 };
 

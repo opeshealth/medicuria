@@ -142,7 +142,7 @@ extraQuery.push({test:p=>p==="M21/procurement/office/budgets/orders",keys:["cost
 // M21 drawn procurement forms (V980, ProcurementFormsApi): supplier registration, edit, approval and change decision, statement totals,
 // supplier category edit, contract extend/end, three-way match decision, order approve/reject/cancel, requisition, quotation and choice.
 // Permissions, second person, facility (RLS) and idempotency are checked by the service.
-const m21FormsPost=new RegExp("^M21/procurement/forms/(?:suppliers|requisitions|suppliers/"+uuid+"/(?:edit|approve|change-decision|statement-totals)"
+const m21FormsPost=new RegExp("^M21/procurement/forms/(?:suppliers|requisitions|suppliers/"+uuid+"/(?:edit|approve|change-decision|status-requests|statement-totals)"
  +"|supplier-categories/"+uuid+"/edit|contracts/"+uuid+"/(?:extend|end)|orders/"+uuid+"/(?:match|decision|cancel)|requisitions/"+uuid+"/(?:quotations|choice))$");
 extraPost.push(m21FormsPost);
 extraGet.push(/^M21\/procurement\/forms$/,/^M21\/procurement\/forms\/item-categories$/);
@@ -174,6 +174,9 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
  return null;
 }});
 // M22 department stock requests (contract medicuria-operations-m22-stock-requests-v1). The service checks m22:request and unit membership, or m22:read/approve/reserve/issue/configure.
+// "My request units" carries the caller's own HR token when there is one: the service reads the person's department in the staff register,
+// which gives their unit (setting request_unit_from_department). Without it the service answers with the units an administrator gave.
+const m22OwnUnits=/^M22\/stores\/request-units$/;
 const stockReqNo="REQ-[0-9]{4,9}",stockReqUnit="[A-Z0-9_]{2,32}";
 extraGet.push(new RegExp("^M22/stores/(?:short-deliveries|medicine-requests|request-unit-directory|request-units(?:/"+stockReqUnit+"/(?:members|helpers))?|reception-unit|request-catalogue|requests|requests/"+stockReqNo+"(?:/pick-suggestion)?)$"));
 extraPost.push(new RegExp("^M22/stores/(?:requests|requests/"+stockReqNo+"/(?:draft|submit|cancel|receipt|head-decision|approve|reject|pick|undo-pick|issue|back-order)|short-deliveries/"+uuid+"/close|medicine-requests(?:/SR-[0-9]{3,9}/(?:decision|receipt))?|request-units/"+stockReqUnit+"/members)$"));
@@ -552,6 +555,10 @@ const m22Forms=/^M22\/stores\/office\/forms$/;
 extraGet.push(m22Forms,/^M22\/stores\/office\/forms\/(?:staff-options|departments|my-store)$/);
 // Drawn "Edit item" saves the existing item profile (StockOfficeApi POST items/{itemId}/profile; the service checks the permission).
 extraPost.push(new RegExp("^M22/stores/office/items/"+uuid+"/profile$"));
+// Bring items in, and take items, stores and bins out of use or bring them back (StockLifecycleApi).
+const m22Subject="^M22/stores/office/lifecycle/(?:items/"+uuid+"|stores/"+uuid+"|bins/[A-Za-z0-9_.:-]{1,80})";
+extraGet.push(/^M22\/stores\/office\/stores$/,new RegExp(m22Subject+"$"));
+extraPost.push(/^M22\/stores\/office\/items$/,new RegExp(m22Subject+"/(?:retire|bring-back)$"));
 extraLimited.push(m22Forms);
 extraPost.push(m22Forms,new RegExp("^M22/stores/office/(?:forms/"+uuid+"/sign|par-levels|par-levels/"+uuid+"/cupboard|counts/"+uuid+"/sign)$"));
 extraQuery.push({test:p=>m22Forms.test(p),keys:["kind","page","state"],validate:(sp,url)=>{
@@ -677,11 +684,16 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    idempotencyKey=key;
   }
  }
+ let hrToken:string|null=null;
+ if(method==="GET"&&m22OwnUnits.test(path)){
+  try{const hr=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"hr");if(hr.ok&&hr.token&&hr.token.length>=80&&hr.token.length<=16000)hrToken=hr.token;}
+  catch{/* HR is not configured here: the units given by hand still answer */}
+ }
  try{
   const upstream=await fetch(url,{
    method,
    headers:{"Authorization":"Bearer "+token,"Accept":adminRecordFile.test(path)||documentStoreFile.test(path)?"application/octet-stream, application/json":"application/json",
-    ...(method!=="GET"?{"Content-Type":"application/json"}:{}),...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{})},
+    ...(method!=="GET"?{"Content-Type":"application/json"}:{}),...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{}),...(hrToken?{"X-Medicuria-Hr-Token":hrToken}:{})},
    ...(method!=="GET"?{body}:{}),
    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)
   });

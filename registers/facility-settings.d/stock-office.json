@@ -394,9 +394,9 @@
   "effect": "immediate",
   "labelEn": "Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first)",
   "labelFr": "Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (1 = oui, le reste est épuisé, retourné ou sorti ; 0 = non, il doit être à zéro)",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
-  "basis": "Owner request, 22 December 2026: what is left on the shelf stays visible and is used up, transferred, returned or written off. 0 is the stricter rule drawn in 7-stock-office.html (Issue or adjust it to zero first)."
+  "basis": "Drawing 7-stock-office.html: issue or adjust it to zero first (defaults follow the drawing). With 1, what is left on the shelf stays visible and is used up, transferred, returned or written off afterwards."
  }
 ]

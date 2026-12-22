@@ -6,7 +6,7 @@ import {readFileSync} from "node:fs";
 import {STOCK_WIRES,wireFor,wireId,wireRequest} from "./stock-form-wiring.ts";
 
 const ID="33333333-3333-4333-8333-333333333333",CMD="44444444-4444-4444-8444-444444444444";
-const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
+const read=f=>readFileSync(new URL(f,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const generated=read("./stock-forms-generated.ts");
 const route=read("../../app/api/operations/proxy/[...segments]/route.ts");
 

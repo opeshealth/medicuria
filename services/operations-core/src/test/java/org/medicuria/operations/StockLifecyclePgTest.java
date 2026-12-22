@@ -45,12 +45,19 @@ final class StockLifecyclePgTest {
   admin().update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code,direction)"
     + " VALUES(?,?,?,?,'L1',?,?,1,?,?,'REF',?)", UUID.randomUUID(), cell, facility, item, bin, movement, manager, UUID.randomUUID(), direction);
  }
+ /** The hospital's choice to let an item go out of use while stock remains (default 0). */
+ private void allowStock() {
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','retire_with_stock_allowed','1'::jsonb,?)", cell, facility, manager);
+ }
  private StockLifecycleService.RetireRequest retire(boolean confirm) { return new StockLifecycleService.RetireRequest("no longer used here", confirm, UUID.randomUUID()); }
 
  @Test void aRetiredItemCannotBeReceivedOrRequestedButItsStockCanLeaveAndItComesBack() {
   ready();
   UUID item = newItem("LC-1");
   shelf(item, "B1", 7);
+  // As drawn, the shelf must be at zero first; a hospital may choose otherwise.
+  assertEquals("item_stock_remains", denied(() -> life.retire(boss, "ITEM", item.toString(), retire(true))));
+  allowStock();
   assertEquals("capability_denied", denied(() -> life.retire(actor(other, "m22:read"), "ITEM", item.toString(), retire(true))));
   assertEquals("open_work_confirm_required", denied(() -> life.retire(boss, "ITEM", item.toString(), retire(false))));
   assertEquals("reason_required", denied(() -> life.retire(boss, "ITEM", item.toString(), new StockLifecycleService.RetireRequest(" ", true, UUID.randomUUID()))));
@@ -86,6 +93,7 @@ final class StockLifecyclePgTest {
 
  @Test void aRetiredItemCannotBePurchasedAndAnOlderRequisitionCannotBeOrdered() {
   ready();
+  allowStock();
   UUID item = newItem("LC-2"), req = UUID.randomUUID();
   admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
     + " VALUES(?,?,?,'M21','REQUISITION','DRAFT',1,?,?,'{\"title\":\"Synthetic purchase\"}'::jsonb)", req, cell, facility, manager, manager);
@@ -102,6 +110,7 @@ final class StockLifecyclePgTest {
 
  @Test void theStricterRuleKeepsAnItemInUseWhileStockRemains() {
   ready();
+  allowStock();
   UUID item = newItem("LC-3");
   shelf(item, "B1", 1);
   // The database counts the shelf itself: a stamp of "not allowed" with stock left is refused.
@@ -111,6 +120,7 @@ final class StockLifecyclePgTest {
 
  @Test void aStoreOutOfUseTakesNoStockInAnyOfItsBins() {
   ready();
+  allowStock();
   UUID item = newItem("LC-4"), storeForm = UUID.randomUUID();
   String form = "INSERT INTO medicuria_operations.stock_office_forms(form_id,cell_id,facility_id,page_code,form_kind,subject_ref,fields,needs_sign,single_person_allowed,state,recorded_by,command_id)"
     + " VALUES(?,?,?,'stores-and-bins',?,?,?::jsonb,false,true,'RECORDED',?,?)";
@@ -136,6 +146,7 @@ final class StockLifecyclePgTest {
 
  @Test void aRetirementIsNeverEditedOrDeletedAndAnotherFacilitySeesNothing() {
   ready();
+  allowStock();
   UUID item = newItem("LC-5");
   life.retire(boss, "ITEM", item.toString(), retire(false));
   assertThrows(Exception.class, () -> admin().update("DELETE FROM medicuria_operations.stock_retirements WHERE item_id=?", item));
