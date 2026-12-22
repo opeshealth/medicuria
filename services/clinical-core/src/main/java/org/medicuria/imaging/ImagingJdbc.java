@@ -893,7 +893,7 @@ public final class ImagingJdbc {
  private void backfillCriticalAlerts(Connection c,TrustedAccessContext a,String ref)throws SQLException{
   ImagingSettings s=settingsCurrent(c);
   exec(c,"INSERT INTO imaging_critical_alerts (tenant_id,facility_id,alert_id,raising_command_id,report_version_id,request_id,patient_id,recipient_id,status,version,raised_at,ack_minutes,due_at,escalate_to_role_code,authorization_ref)"
-   +" SELECT ?,?,gen_random_uuid(),NULL,v.version_id,v.request_id,r.patient_id,r.requester_id,'OPEN',1,v.submitted_at,?,?,v.submitted_at+(?::text||' minutes')::interval,?,?"
+   +" SELECT ?,?,gen_random_uuid(),NULL,v.version_id,v.request_id,r.patient_id,r.requester_id,'OPEN',1,v.submitted_at,?,v.submitted_at+(?::text||' minutes')::interval,?,?"
    +" FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id"
    +" WHERE v.critical_finding AND v.submitted_at IS NOT NULL"
    +" ON CONFLICT (tenant_id, facility_id, report_version_id) DO NOTHING",
@@ -1213,7 +1213,7 @@ public final class ImagingJdbc {
     return new Result(uid(done.get("machineId")),true);
    }
    UUID id=UUID.randomUUID();
-   exec(c,"INSERT INTO imaging_machines (tenant_id,facility_id,machine_id,command_id,code,name,room,modality_code,model,serial_number,ae_title,state_code,next_service_date,version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,'IN_SERVICE',?,1,?)",
+   exec(c,"INSERT INTO imaging_machines (tenant_id,facility_id,machine_id,command_id,code,name,room,modality_code,model,serial_number,ae_title,state_code,next_service_date,version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,'IN_SERVICE',?,1,?)",
     a.tenantId(),a.facilityId(),id,command,code,name.strip(),room.strip(),modalityCode,model==null?null:model.strip(),serialNumber==null?null:serialNumber.strip(),aeTitle==null?null:aeTitle.strip(),nextServiceDate,ref);
    audit(c,a,null,"m12.machine.create",command,ref);
    return new Result(id,false);

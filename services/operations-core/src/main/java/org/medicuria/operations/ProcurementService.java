@@ -336,7 +336,7 @@ public final class ProcurementService {
    newOnHand,newHeld,stockItemId,l.lot(),l.bin(),((Number)bal.getFirst().get("version")).longValue())!=1)
    throw new WorkflowViolation("stale_stock_balance");
   jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,"
-   +"movement,quantity,actor_id,command_id,reference_code,direction,unit_cost_minor) VALUES (?,?,?,?,?,?,'RECEIVE',?,?,?,?,?,'INCREASE',?)",
+   +"movement,quantity,actor_id,command_id,reference_code,direction,unit_cost_minor) VALUES (?,?,?,?,?,?,'RECEIVE',?,?,?,?,'INCREASE',?)",
    UUID.randomUUID(),actor.cell(),actor.facility(),stockItemId,l.lot(),l.bin(),stockQty,actor.actor(),
    request.commandId()==null?UUID.randomUUID()
     :UUID.nameUUIDFromBytes((request.commandId()+":GRN:"+l.lineNo()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),

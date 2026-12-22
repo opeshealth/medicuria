@@ -245,6 +245,7 @@ jobs:
             test_production_chart_release_wiring.py test_sql_policy_audit.py \
             test_shell_sources.py \
             test_sql_new_migrations.py \
+            test_sql_insert_counts.py \
             test_batch3_db_policy_overlays.py \
             test_triage_correlated_migration_gate.py \
             test_triage_encrypted_migration_gate.py \

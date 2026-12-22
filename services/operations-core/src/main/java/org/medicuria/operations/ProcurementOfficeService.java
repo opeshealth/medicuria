@@ -396,7 +396,7 @@ public final class ProcurementOfficeService {
     Long ver = jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?", Long.class, subject);
     jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,"
       + "action,from_status,to_status,item_version,actor_id,command_id,field_digest) VALUES (?,?,?,?,'M21',"
-      + "'SUPPLIER_CATEGORY_CREATED','SUPPLIER_CATEGORY_CREATED','CREATED',?,?,?,?,?)",
+      + "'SUPPLIER_CATEGORY_CREATED','SUPPLIER_CATEGORY_CREATED','CREATED',?,?,?,?)",
       UUID.randomUUID(), a.cell(), a.facility(), subject, ver == null ? 1 : ver, a.actor(), r.commandId(),
       StockOfficeService.sha("supplier-category|" + id));
    }
