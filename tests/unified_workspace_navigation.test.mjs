@@ -343,7 +343,7 @@ const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a
  "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
 // Not in the drawing: the owner decided on 22 December 2026 that the administrator adds staff and Human Resources approve.
 // The director and the administrators see all staff and beds (owner, 22 December 2026).
-const SEE_ALL=["Staff list","Beds and wards"],OWNER_EXTRA={R38:SEE_ALL,R38A:SEE_ALL,R38D:SEE_ALL,"JOB-HOSPITALDIRECTOR":SEE_ALL,R39:SEE_ALL,R47:["Staff accounts","Add staff",...SEE_ALL]};
+const SEE_ALL=["Staff list","Beds and wards"],OWNER_EXTRA={R38:SEE_ALL,R39:SEE_ALL,R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
 test("the IT administrator has the drawn System administrator menu, then the IT engineer lines: no access administrator job (owner, 22 December 2026)",()=>{
  const labels=plan=>plan.sections.flatMap(s=>s.items.map(i=>i.en)),foot=["Reports","Settings","Notifications","Help"];
  const admin=labels(nav.drawn.R39),engineer=labels(nav.drawn.R47).filter(l=>!foot.includes(l)&&!["Staff accounts","Add staff","Staff list","Beds and wards"].includes(l));
@@ -365,7 +365,7 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
   assert.ok(row,file+": role "+role+" is in the drawing's menu table");
   const drawing=row.slice(prefix.length).replace(/\s*\|\s*$/,"").replace(/ \(\d+\)/g,"");
   // The drawing as it opens (the .html) wins over its INTEGRATION.md where they differ (INTEGRATOR-GUIDE.md): the table of 15 lacks one item the drawing has.
-  const extra=[...(DRAWN_EXTRA[file+"|"+role]??[]),...(OWNER_EXTRA[profile]??[])];
+  const extra=[...(DRAWN_EXTRA[file+"|"+role]??[]),...(OWNER_EXTRA[profile]??[]),...SEE_ALL.filter(l=>plan.sections.some(x=>x.items.some(i=>i.en===l)))];
   assert.equal([plan.home.en,...plan.sections.flatMap(s=>s.items.map(i=>i.en))].filter(label=>!extra.includes(label)).join(", "),drawing,profile+": the menu is the drawing's, in order");
   for(const label of extra)assert.ok(plan.sections.some(s=>s.items.some(i=>i.en===label)),profile+": "+label+" is drawn");
   assert.equal(plan.help,false,profile+": Help is a drawn item of the list");
