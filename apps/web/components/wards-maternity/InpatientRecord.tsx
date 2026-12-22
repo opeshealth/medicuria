@@ -8,6 +8,7 @@
 import {useEffect,useState} from "react";
 import {ArrowLeft,ArrowLeftRight,BedDouble,Check,Lock,Settings,ShieldAlert,Users,X} from "lucide-react";
 import Link from "next/link";
+import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {useRouter} from "next/navigation";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -483,6 +484,7 @@ export function WardSettings(){
    <p className="cx-row"><button type="button" className="button-primary b" onClick={()=>void decide("APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button>
     <button type="button" className="button-secondary b" onClick={()=>void decide("DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></p>
   </Card>}
+  <FirstDayLink lang={l}/>
   <Stack><LeftListDaysCard l={l}/><TaskRulesCard l={l}/>{WARD_SETTINGS.map(sec=><Card key={sec.id} id={"ws-"+sec.id} title={tr(l,sec.name)}>
    {sec.desc&&<p className="fnote">{tr(l,sec.desc)}</p>}
    <Kv rows={rowsOf(sec)}/>

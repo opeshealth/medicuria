@@ -59,7 +59,7 @@ test("server error, enum and validation codes are translated", () => {
 
 test("proxy allow-list admits only documented browser routes", () => {
  for (const p of ["code-systems", `code-systems/${U}/versions`, "concepts", `code-system-versions/${U}/roots`, `code-system-versions/${U}/concepts/D1A`, "mappings", "formulary",
-  `formulary/${U}`, "packages", `packages/${U}`, "activations/active", "activations", "activations/impact"]) assert.ok(policy.isAllowed("GET", p), p);
+  `formulary/${U}`, "packages", "packages/approval-rule", `packages/${U}`, "activations/active", "activations", "activations/impact"]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of ["code-systems", `code-systems/${U}/imports`, "mappings", `mappings/${U}/decision`, "formulary", `formulary/${U}/update`, `formulary/${U}/submit`, `formulary/${U}/withdraw`,
   `formulary/${U}/decision`, "packages", `packages/${U}/validate`, `packages/${U}/submit`, `packages/${U}/review`, `packages/${U}/evaluate`, `approvals/${U}/revoke`, "activations", `activations/${U}/rollback`])
   assert.ok(policy.isAllowed("POST", p), p);

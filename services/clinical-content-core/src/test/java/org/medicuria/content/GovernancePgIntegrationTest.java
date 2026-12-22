@@ -37,7 +37,7 @@ class GovernancePgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime') THEN CREATE ROLE medicuria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'm30-ci-only'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V004__m30_clinical_governance.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
+   for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var rds=new DriverManagerDataSource(url,"medicuria_content_runtime","m30-ci-only");runtime=new JdbcTemplate(rds);
   svc=new GovernanceService(new Db(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime"));
@@ -105,15 +105,27 @@ class GovernancePgIntegrationTest {
  }
  @Test void theFacilityShortensTheValidityPeriodsWithinTheCeilings(){
   assertEquals(366,svc.settings(registrar).get("approvalMaxDays"));
-  assertEquals("invalid_validity",code(()->svc.putSettings(registrar,k(),new SettingsRequest(1097,366,0))));
-  assertEquals("permission_denied",code(()->svc.putSettings(new Actor(reviewerId,cell,facility,Set.of(Perm.GOV_READ)),k(),new SettingsRequest(365,10,0))));
-  svc.putSettings(registrar,k(),new SettingsRequest(365,10,0));
-  assertEquals("stale_version",code(()->svc.putSettings(registrar,k(),new SettingsRequest(365,20,0))));
+  assertEquals("invalid_validity",code(()->svc.putSettings(registrar,k(),new SettingsRequest(1097,366,0,null))));
+  assertEquals("permission_denied",code(()->svc.putSettings(new Actor(reviewerId,cell,facility,Set.of(Perm.GOV_READ)),k(),new SettingsRequest(365,10,0,null))));
+  svc.putSettings(registrar,k(),new SettingsRequest(365,10,0,null));
+  assertEquals("stale_version",code(()->svc.putSettings(registrar,k(),new SettingsRequest(365,20,0,null))));
   svc.confirmCompetency(registrar,k(),new CompetencyRequest(reviewerId,"M12","Synthetic qualification","SYN-1","ev",365));
   assertEquals("invalid_validity",code(()->svc.confirmCompetency(registrar,k(),new CompetencyRequest(reviewerId,"M12","Synthetic qualification","SYN-1","ev",366))));
   UUID s=id(svc.submit(author,k(),sub("1.0",digest)));
   assertEquals("invalid_validity",code(()->svc.decide(reviewer,k(),s,new DecisionRequest(digest,true,null,"x",List.of("e"),11))));
   svc.decide(reviewer,k(),s,new DecisionRequest(digest,true,null,"x",List.of("e"),10));
+ }
+ @Test void whoApprovesTheRulePackageIsSharedByDefaultAndEachChangeIsAudited(){
+  assertEquals("THREE_JOBS",svc.settings(registrar).get("rulePackageApproval"));
+  assertEquals("invalid_rule_package_approval",code(()->svc.putSettings(registrar,k(),new SettingsRequest(365,10,0,"NOBODY"))));
+  assertEquals("permission_denied",code(()->svc.putSettings(new Actor(reviewerId,cell,facility,Set.of(Perm.GOV_READ,Perm.PKG_READ,Perm.PKG_AUTHOR_SHARED,Perm.PKG_VALIDATE_SHARED,Perm.REVIEW_POLICY_SHARED)),
+   k(),new SettingsRequest(365,10,0,"MEDICAL_DIRECTORS"))),"a pharmacist never changes it");
+  svc.putSettings(registrar,k(),new SettingsRequest(365,10,0,"MEDICAL_DIRECTORS"));
+  svc.putSettings(registrar,k(),new SettingsRequest(365,20,1,null));
+  assertEquals("MEDICAL_DIRECTORS",svc.settings(registrar).get("rulePackageApproval"),"a caller that does not send it changes nothing");
+  svc.putSettings(registrar,k(),new SettingsRequest(365,20,2,"THREE_JOBS"));
+  assertEquals(List.of("MEDICAL_DIRECTORS","MEDICAL_DIRECTORS","THREE_JOBS"),admin.queryForList("SELECT rule_package_approval FROM medicuria_content.governance_settings ORDER BY revision",String.class));
+  assertEquals(3,admin.queryForObject("SELECT count(*) FROM medicuria_content.audit_events WHERE aggregate_type='GOVERNANCE_SETTINGS' AND action='CHANGE'",Integer.class));
  }
  @Test void theDatabaseItselfKeepsTheEvidenceAndTheScope(){
   UUID c=id(svc.confirmCompetency(registrar,k(),comp(reviewerId,"M12"))),own=id(svc.confirmCompetency(registrar,k(),comp(authorId,"M12")));

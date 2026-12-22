@@ -10,6 +10,7 @@ import {ArrivalQuestions} from "../consultation/ArrivalQuestions";
 import {HospitalAreasEditor} from "../hospital-areas/HospitalAreasEditor";
 import {Badge,Field,StateMessage} from "../dashboards/kit";
 import {AwaitingApproval,useApprovals} from "./AwaitingApproval";
+import {FirstDayLink} from "./FirstDayLink";
 import {HierarchySection} from "./HierarchySection";
 import {ProfileSection,profileDirty,useHospitalProfile} from "./ProfileSection";
 import {SettingGroups} from "./SettingsRegister";
@@ -71,6 +72,7 @@ export function SettingsArea({tree,locale,reloadKey}:{tree:Hierarchy;locale:Loca
       {waiting>0&&<Badge tone="info">{waiting} {t.waiting}</Badge>}</span>}
     </button></li>;
    })}</ul>
+   <FirstDayLink lang={locale}/>
   </nav>
   <section ref={pane} tabIndex={-1} className={styles.section} aria-labelledby="m29-section-title" data-section={q?"search":active}>
    {q?<>

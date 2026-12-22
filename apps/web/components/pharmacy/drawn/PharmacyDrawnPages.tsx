@@ -10,6 +10,7 @@ import {DateInput} from "../../ui/DateInput";
 import {SupplierProfilePage} from "./Pharmacy360";
 import {PharmacyMedicineRequests} from "../../stores/PharmacyMedicineRequests";
 import Link from "next/link";
+import {FirstDayLink} from "../../facility-configuration/FirstDayLink";
 import {createContext,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import type {PharmacyFocus} from "./route";
 import {allergyStateFrom,usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
@@ -396,7 +397,7 @@ function DrugInfoPage(){
  useOnce(!!medicine&&med.list.length>0,()=>show(medicine!));
  const classify=(id:string)=>drawer.open({title:say("Controlled medicine","Médicament contrôlé")+" · "+med(id),body:<ClassifyForm id={id} done={()=>{drawer.close();toast(say("Classification proposed. Another person approves.","Classement proposé. Une autre personne approuve."));setTick(n=>n+1);}}/>});
  return <><MedicineList med={med} tick={tick} classify={rights.classify?classify:undefined} open={go} dose={code=><DoseCell code={code}/>} caution={code=>{const c=med.detailOf(code)?.restrictions.map(r=>caution(lang,r)).filter(Boolean).join(", ");return c?<span>{c}</span>:<span title={say(...NOT_YET)}>—</span>;}}/>
-  <p className={css.g} style={{marginTop:10}}>{say("Doses and cautions come from the hospital's approved drug reference. A dash means that nothing is approved for that medicine yet.","Les doses et précautions viennent de la référence approuvée de l’hôpital. Un tiret indique que rien n’est encore approuvé pour ce médicament.")}</p>{drawer.node}</>;
+  <p className={css.g} style={{marginTop:10}}>{say("Doses and cautions come from the hospital's approved drug reference. A dash means that nothing is approved for that medicine yet.","Les doses et précautions viennent de la référence approuvée de l’hôpital. Un tiret indique que rien n’est encore approuvé pour ce médicament.")}</p>{rights.classify&&<FirstDayLink lang={lang}/>}{drawer.node}</>;
 }
 /**
  * Classify one medicine as controlled or not (its PRODUCT_CONTROL rule). The largest quantity and the unit are asked, never proposed; a controlled

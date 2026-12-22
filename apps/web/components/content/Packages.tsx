@@ -5,6 +5,8 @@ import {call,newKey,parseJsonObject} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,severityWord,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {FirstDayLink} from "../facility-configuration/FirstDayLink";
+import {ApprovalRuleNote,useApprovalRule} from "./approval-rule";
 import {FacilityDateTimeInput,StructuredInspector,facilityNowInput} from "../dashboards/kit";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;sourceAttribution:string;effectiveFrom:string;effectiveTo:string|null;
@@ -16,7 +18,7 @@ export const EXAMPLE_GOLDEN=JSON.stringify([{name:"older adult",facts:{patient:{
  {name:"younger adult",facts:{patient:{age_years:30}},expected:{}}],null,1);
 
 function Inner(){
- const {t,lang}=useContent();
+ const {t,lang}=useContent();const {rule,may}=useApprovalRule();
  const [status,setStatus]=useState("");const [keyQ,setKeyQ]=useState("");const [page,setPage]=useState(0);
  const [sel,setSel]=useState<string|null>(null);
  const [f,setF]=useState({key:"",source:"",from:facilityNowInput(),to:"",def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN,deps:""});
@@ -43,7 +45,7 @@ function Inner(){
 
  return <div className={styles.cols}>
   <section className={styles.panel} aria-label={t("pk.list")}>
-   <h2>{t("pk.list")}</h2>
+   <h2>{t("pk.list")}</h2><ApprovalRuleNote rule={rule}/><FirstDayLink lang={lang}/>
    <div className={styles.filters}>
     <Field id="pk-k" label={t("pk.key")}><input id="pk-k" className={styles.input} value={keyQ} maxLength={64} onChange={e=>{setKeyQ(e.target.value.trim());setPage(0);}}/></Field>
     <Field id="pk-s" label={t("tm.status")}><select id="pk-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
@@ -62,7 +64,7 @@ function Inner(){
       </button></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
    </div>
-   <h3>{t("pk.new")}</h3>
+   {may("mayWrite")&&<><h3>{t("pk.new")}</h3>
    <form onSubmit={e=>e.preventDefault()} noValidate>
     <div className={styles.formGrid}>
      <Field id="pn-k" label={t("pk.key")}><input id="pn-k" className={styles.input} maxLength={64} value={f.key} onChange={e=>edit({key:e.target.value.trim()})}/></Field>
@@ -78,7 +80,7 @@ function Inner(){
       dependsOn:deps.map(k=>({type:"CODE_SYSTEM",key:k})),effectiveFrom:new Date(f.from).toISOString(),effectiveTo:f.to?new Date(f.to).toISOString():null,goldenCases:goldenParsed}}),d=>{createKey.current=newKey();setSel(d.id);setDone(t("pk.create"));})}/>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit({def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN})}><FileText aria-hidden="true"/>{t("pk.template")}</button>
     </div>
-   </form>
+   </form></>}
   </section>
 
   <div>
@@ -95,17 +97,17 @@ function Inner(){
       <dt>{t("pk.from")}</dt><dd>{fmtTime(lang,p.effectiveFrom)} → {p.effectiveTo?fmtTime(lang,p.effectiveTo):"∞"}</dd>
       {p.previousId&&<><dt>{t("pk.previous")}</dt><dd className={styles.mono}>{p.previousId}</dd></>}<dt>{t("common.version")}</dt><dd>{p.version}</dd>
      </dl>
-     <div className={styles.actions}><ActionButton icon={ShieldCheck} label={t("pk.validate")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/validate`,{body:{expectedVersion:p.version}}),()=>setDone(t("pk.validate")))}/></div>
+     {may("mayValidate")&&<div className={styles.actions}><ActionButton icon={ShieldCheck} label={t("pk.validate")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/validate`,{body:{expectedVersion:p.version}}),()=>setDone(t("pk.validate")))}/></div>}
      <p className={styles.actionNote}>{t("ap.stepNote")}</p>
      <h3>{t("pk.definition")}</h3>
      <StructuredInspector data={p.definition} lang={lang} title={t("pk.definition")}/>
-     <h3>{t("pk.evaluate")}</h3>
+     {may("mayValidate")&&<><h3>{t("pk.evaluate")}</h3>
      <p className={styles.hint}>{t("pk.advisory")}</p>
      <Field id="ev-f" label={t("pk.facts")} wide><textarea id="ev-f" className={`${styles.input} ${styles.mono}`} rows={5} value={facts} onChange={e=>setFacts(e.target.value)}/></Field>
      <div className={styles.actions}><ActionButton icon={Play} label={t("pk.run")} tone="secondary" reason={factsParsed.value?null:t("pk.badJson")} busy={busy}
       onClick={()=>void run<any>(()=>call("POST",`packages/${p.id}/evaluate`,{body:{facts:factsParsed.value}}),d=>setEvalOut(d))}/></div>
      {evalOut&&<><h3>{t("pk.results")}</h3><ul className={styles.list}>{evalOut.results.map((r:any)=><li key={r.ruleId} className={styles.card}>
-      <strong>{humanize(r.ruleId)}</strong> <Badge tone={toneFor(r.verdict==="FIRED"?"FIRED":r.verdict==="INDETERMINATE"?"INDETERMINATE":"x")}>{enumLabel(lang,"verdict",r.verdict)}</Badge> {severityWord(lang,r.severity)} <span className={styles.hint}>· {r.code}</span></li>)}</ul></>}
+      <strong>{humanize(r.ruleId)}</strong> <Badge tone={toneFor(r.verdict==="FIRED"?"FIRED":r.verdict==="INDETERMINATE"?"INDETERMINATE":"x")}>{enumLabel(lang,"verdict",r.verdict)}</Badge> {severityWord(lang,r.severity)} <span className={styles.hint}>· {r.code}</span></li>)}</ul></>}</>}
     </>}
    </section>
   </div>

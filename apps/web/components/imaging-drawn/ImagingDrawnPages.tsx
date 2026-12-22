@@ -14,6 +14,7 @@
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import Link from "next/link";
+import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {Archive,TriangleAlert,BookOpen,Banknote,CalendarDays,CalendarPlus,ChartColumn,CheckCheck,CircleHelp,ClipboardCheck,DoorOpen,Droplet,Eye,FilePen,FilePlus,FileText,
  History,IdCard,Image as ImageIcon,Inbox,MessageSquare,Monitor,Phone,Play,Printer,Radiation,Repeat,RotateCcw,ScanLine,Search,Send,Settings,ShieldCheck,ShieldHalf,Signature,Tag,Users,Wrench} from "lucide-react";
@@ -884,6 +885,7 @@ function SettingsPage(){
   {settings===undefined?<Line>{t.loading}</Line>
    :settings===null?unreadLine(lang,t,()=>void load())
    :<>
+   <FirstDayLink lang={lang}/>
    <SettingsExtras lang={lang} values={settings}/>
    <Card id="set-workflow" icon={Settings} title={t.workflowRules}>
     <dl className={css.kv}>
@@ -1112,11 +1114,13 @@ function Reports(){
 }
 
 
-function Help(){
+function Help({role}:{role:ImagingRole}){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].help;
  return <ImagingShell>
   <Head variant="imaging" icon={CircleHelp} title={title} sub={sub}/>
   <Card id="help-chain" title={t.chain}><Table caption={t.chain} cols={[t.step,t.who,t.where]} rows={t.chainRows.map(r=>({key:r[0],cells:r}))}/></Card>
+  {/* The radiologist has no Settings page in the drawn menu: Help is their way to the first-day set-up. */}
+  {role==="radiologist"&&<FirstDayLink lang={lang}/>}
   <Card id="help-not" title={t.notBuiltYet}><p>{t.notBuiltList}</p></Card>
  </ImagingShell>;
 }
@@ -1142,7 +1146,7 @@ export function ImagingDrawnPage({page,profile}:{page:ImagingPage;profile?:strin
    case "approvals":return <ApprovalsPage/>;
    case "audit-trail":return <AuditPage/>;
    case "settings":return <SettingsPage/>;
-  case "help":return <Help/>;
+  case "help":return <Help role={role}/>;
   default:{
    const [title,sub]=TITLES[lang][page];const spec=SPEC_TEXT[lang][page]??{};
    const other=SPEC_TEXT[lang==="fr"?"en":"fr"][page]??{};

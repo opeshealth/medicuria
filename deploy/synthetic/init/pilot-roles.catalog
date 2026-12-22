@@ -32,7 +32,7 @@ clinician|pharmacy||pharmacy.question.reply
 # Pharmacist: keeps the hospital medicines list (owner decision, 11 December 2026). Adds and corrects medicines and their names, and
 # keeps the stock list. This is the maker half only: approving an entry and putting it in force stay with the medical director, and the
 # service refuses anyone approving an entry they wrote. Before this, only the medical director could add or correct a medicine.
-pharmacist|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage,m30:terminology_read,m30:terminology_import,m30:activation_read
+pharmacist|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage,m30:terminology_read,m30:terminology_import,m30:activation_read,m30:package_read,m30:package_author_shared,m30:package_validate_shared
 # Pharmacy technician: reads the approved medicines list (read only) so stock and dispensing screens show medicine names.
 pharmtech|content||m30:formulary_read
 # Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
@@ -383,6 +383,10 @@ selfcheckin|clinical|aggregate|patient:read
 midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
+# 22 Dec (owner): writing and approving the prescribing rule package is a hospital setting (m30.rulePackageApproval), shared by three jobs by default.
+# The pharmacist writes and validates (line of the pharmacist above), the head pharmacist does the policy review here, the medical director does the
+# clinical review and puts it in force. The shared rights stop counting when the hospital chooses the medical directors only; nobody reviews own work.
+medconfigchecker|content||m30:package_read,m30:review_policy_shared
 # 19 Dec (V613/V614): doctors give a task to a doctor or nurse colleague, follow what they gave, record what was given to them; reminders reach them in the M37 inbox.
 # Director overview (drawing 12-director, Quality and safety + Action follow-up): the director job reads the facility audit log (read only,
 # no export, review or hold) and runs the governance registers (complaints, follow-up actions, budgets). Acting director the same; the deputy

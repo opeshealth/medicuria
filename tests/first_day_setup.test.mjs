@@ -55,10 +55,12 @@ test("the state of the safety and dose rules is read through its own route, cont
  const J="services/clinical-core/src/main/java/org/medicuria/";
  assert.match(read(J+"allergy/AllergyHttpHandler.java"),/case "config-versions"->send/);assert.match(read(J+"doseadministration/DoseAdministrationHttpHandler.java"),/case "policy-versions"->send/);
 });
-test("the page has a plain address and is in the menus of the people who need it",()=>{
+test("the page has a plain address; the drawn menus stay as drawn and each job's settings page leads to it",()=>{
  assert.match(read("apps/web/app/workforce/clinical/[screenId]/page.tsx"),/screenId==="first-day-setup"/);
- const drawn=JSON.parse(read("apps/web/lib/app-shell/role-nav.json")).drawn;
- for(const menu of ["JOB-PHARMACIST","R19","JOB-RADIOLOGIST-2","R07","R38","R39","R40","JOB-ITADMINISTRATOR","R61"])assert.ok(JSON.stringify(drawn[menu]).includes("/workforce/clinical/first-day-setup"),menu);
- // The drawn pharmacist menu stays as drawn: the way in is the pharmacy settings page.
- for(const f of ["PharmacySettings.tsx","drawn/PharmacyDrawnPages.tsx"])assert.ok(read("apps/web/components/pharmacy/"+f).includes("/workforce/clinical/first-day-setup"),f);
+ assert.ok(!read("apps/web/lib/app-shell/role-nav.json").includes("first-day-setup"),"never a menu line");
+ const link=read("apps/web/components/facility-configuration/FirstDayLink.tsx");assert.ok(link.includes('href="/workforce/clinical/first-day-setup"'));
+ // Pharmacist: Drug Information; head pharmacist: pharmacy settings; radiologist: Help; head radiologist and settings approver: imaging settings;
+ // hospital settings: facility administrator, IT administrator, approver, director; maternity and ward manager: ward settings; director: own settings page.
+ for(const f of ["pharmacy/drawn/PharmacyDrawnPages","imaging-drawn/ImagingDrawnPages","facility-configuration/SettingsArea","wards-maternity/InpatientRecord","content/Packages","content/Approvals"])assert.match(read(`apps/web/components/${f}.tsx`),/<FirstDayLink lang=/,f);
+ for(const f of ["pharmacy/PharmacySettings","pharmacy/drawn/PharmacyDrawnPages","analytics/director/DirectorWorkspace"])assert.ok(read(`apps/web/components/${f}.tsx`).includes("/workforce/clinical/first-day-setup"),f);
 });
