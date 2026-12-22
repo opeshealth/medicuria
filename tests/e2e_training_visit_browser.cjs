@@ -238,7 +238,9 @@ async function registerAndSend(page, s, { document, consent }) {
   const service = fieldByLabel(walk, t.service).first();
   await service.locator(`option[value="${point.id}"]`).waitFor({ state: "attached", timeout: 15000 });
   await service.selectOption(point.id);
-  await fieldByLabel(walk, t.reason).first().fill("SYNTHETIC fever for two days");
+  // The reason is asked for only where the point has a written question to keep it in; otherwise the form says that triage asks.
+  await walk.locator(".cx-note").waitFor({ timeout: 4000 }).catch(() => {});
+  if (await fieldByLabel(walk, t.reason).count()) await fieldByLabel(walk, t.reason).first().fill("SYNTHETIC fever for two days");
   s.arrivalId = (await accepted(await press(page, walk.getByRole("button", { name: t.add, exact: true }), /\/api\/clinical\/triage\/arrivals$/), "the walk-in")).arrivalId;
   must(UUID.test(s.arrivalId || ""), "the walk-in answered without its number");
 
