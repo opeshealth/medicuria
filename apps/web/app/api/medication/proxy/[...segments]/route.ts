@@ -5,11 +5,11 @@ export const dynamic="force-dynamic";
 type Context={params:Promise<{segments:string[]}>};
 const headers={"Cache-Control":"no-store, private","Content-Type":"application/json; charset=utf-8","X-Content-Type-Options":"nosniff"};
 function fail(status:number,code:string):Response{return new Response(JSON.stringify({status,code}),{status,headers});}
-/** M08 medication BFF [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]: /api/medication/proxy/<verb>[/<uuid>]. Every route is 503 module_not_authorized until MEDICURIA_M08_ENABLED=true AND MEDICURIA_M08_AUTHORIZATION_REF are set. */
+/** M08 medication BFF [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]: /api/medication/proxy/<verb>[/<uuid>[-<version>]]. Every route is 503 module_not_authorized until MEDICURIA_M08_ENABLED=true AND MEDICURIA_M08_AUTHORIZATION_REF are set. */
 async function run(request:Request,context:Context,method:"GET"|"POST"):Promise<Response>{
  if(!moduleAuthorized())return fail(503,"module_not_authorized");
  const segments=(await context.params).segments;
- if(!Array.isArray(segments)||segments.length<1||segments.length>2||!segments.every(x=>typeof x==="string"&&/^[a-zA-Z0-9-]{1,40}$/.test(x)))return fail(404,"not_found");
+ if(!Array.isArray(segments)||segments.length<1||segments.length>2||!segments.every(x=>typeof x==="string"&&/^[a-zA-Z0-9-]{1,46}$/.test(x)))return fail(404,"not_found");
  let body:string|null=null;
  if(method==="POST"){
   const length=Number(request.headers.get("content-length")||"0");

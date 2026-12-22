@@ -16,7 +16,7 @@ const qty={value:"1.5",unitSystem:"urn:synthetic:units",unitCode:"U1"},coding={s
 const draft={commandId:cmd,patientId:patient,encounterId:patient,formularyEntryId:order,formularyVersion:1,priority:"routine",dose:qty,route:coding,frequency:coding,asNeeded:false,indicationText:"Synthetic indication"};
 const bodies={draft,revise:{...draft,ifVersion:1},assess:{commandId:cmd,ifVersion:1},check:{commandId:cmd,ifVersion:1},authorize:{commandId:cmd,ifVersion:1,basisRevision:2},reassess:{commandId:cmd},doses:{commandId:cmd,ifVersion:1,scheduledTimes:["2026-12-06T08:00:00.000Z","2026-12-06T16:00:00.000Z"]},transition:{commandId:cmd,ifVersion:1,action:"HOLD",reasonCode:"SYNTH_REASON",effectiveAt:"2026-11-09T10:00:00Z"},
  prepare:{commandId:cmd,encounterId:patient,lines:[{sourceType:"REPORTED",discrepancy:false,disposition:"CONTINUE",reportedText:"Synthetic item"}]},decide:{commandId:cmd,decision:"CONFIRM"}};
-const subject=s=>s==="none"?null:order;
+const subject=s=>s==="none"?null:s==="entryVersion"?order+"-1":order;
 const stamp=Date.now();
 const cookie=env=>STAFF_COOKIE+"="+sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:"VerifiedOpaqueToken1234567890",issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:["patient:view",...new Set(Object.values(VERBS).map(v=>v.cap))]},{env,now:stamp});
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -40,7 +40,7 @@ test("the proxy route refuses first, and release routes are not exposed",()=>{
 });
 test("every verb maps to a contract path with the same method and capability",()=>{
  for(const [verb,spec] of Object.entries(VERBS)){
-  const path=spec.subject==="configVersion"?spec.path("{kind}/{version}"):spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
+  const path=spec.subject==="configVersion"?spec.path("{kind}/{version}"):spec.subject==="entryVersion"?spec.path(order+"-7").replace(order,"{entryId}").replace("/7/","/{version}/"):spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
   const op=SPEC.paths[path]?.[spec.method.toLowerCase()];
   assert.ok(op,verb+" "+path);assert.equal(op["x-capability"],spec.cap,verb);
  }
@@ -61,6 +61,14 @@ test("closed bodies accept the valid shape and refuse extras and bad values",()=
  assert.equal(parseBody("doses",{...bodies.doses,scheduledTimes:["2026-12-06T08:00:00Z","2026-12-06T08:00:00.000Z"]}),null,"duplicate time");
  assert.equal(parseBody("doses",{...bodies.doses,scheduledTimes:["tomorrow"]}),null,"not an instant");
  assert.equal(parseBody("unknown",{}),null);
+});
+test("the routes of a medicine are asked by entry and version, and only a full digest confirms the allergies",async()=>{
+ const c=cookie(base);let seen;const fetcher=async url=>{if(url.endsWith("/api/v1/facility/context"))return json({facilityId:facility,revision:2});seen=url;return json({choices:[]});};
+ assert.equal((await handleMedicationRequest(req("GET",{cookie:c}),"entryRoutes",order+"-12",null,{env:base,fetcher})).status,200);
+ assert.equal(seen,CELL+"/api/v1/medication/formulary/"+order+"/versions/12/routes");
+ for(const bad of [order,order+"-0",order+"-","x-1",null])assert.equal((await handleMedicationRequest(req("GET",{cookie:c}),"entryRoutes",bad,null,{env:base,fetcher})).status,404,String(bad));
+ assert.ok(parseBody("authorize",{...bodies.authorize,allergiesReadDigest:"a".repeat(64)}));
+ for(const bad of ["yes","A".repeat(64),true])assert.equal(parseBody("authorize",{...bodies.authorize,allergiesReadDigest:bad}),null,String(bad));
 });
 test("post checks run in order, and no upstream call happens on refusal",async()=>{
  let calls=0;const fetcher=async()=>{calls++;throw new Error("unexpected");};
@@ -138,9 +146,21 @@ test("M08-S04 settings: governed rule package and ticket policy go through close
  for(const s of ["Medication content settings","Paramètres du contenu médicamenteux","configPropose","configApprove/","configRetire/"])assert.ok(ui.includes(s),s);
 });
 
+test("both prescribing screens let the prescriber choose the route and make them read the allergies before signing",()=>{
+ const route=read("apps/web/components/medication/RoutePicker.tsx"),allergy=read("apps/web/components/medication/AllergyReading.tsx");
+ for(const f of ["apps/web/components/medication/MedicationWorkbench.tsx","apps/web/components/consultation/ConsultationDrawers.tsx"]){
+  const ui=read(f);
+  assert.match(ui,/<RoutePicker /,f);assert.match(ui,/<AllergyReading /,f);assert.match(ui,/allergyRead\.ready/,f);assert.match(ui,/allergyRead\.digest/,f);
+  assert.match(ui,/routeSystem:"",routeCode:""/,f+": another medicine clears the route");
+ }
+ // Nothing is chosen for the prescriber: the only writer of the value is the select, and an empty choice stays first.
+ assert.equal((route.match(/onChange\(/g)??[]).length,1);assert.match(route,/<option value="">\{t\.pick\}/);
+ assert.match(allergy,/if\(!check\)onChoice\(\{ready:false\}\)/,"unread allergies never allow signing");
+ assert.doesNotMatch(read("apps/web/components/consultation/ConsultationDrawers.tsx"),/service checks allergies|system checks allergies|vérifie les allergies/);
+});
 test("the prescription editor picks unit, route and frequency from the published terminology lists instead of typing system and code",()=>{
  const editor=read("apps/web/components/medication/MedicationWorkbench.tsx"),picker=read("apps/web/components/medication/TerminologyPicker.tsx");
- assert.equal((editor.match(/<TerminologyPicker /g)??[]).length,6);
+ assert.equal((editor.match(/<TerminologyPicker /g)??[]).length,5);
  assert.doesNotMatch(editor,/id="e-(us|uc|rs|rc|fs|fc|dus|duc|qs|qc|ws|wu)"/);
  assert.match(picker,/\/api\/content\/proxy\/code-systems/);assert.match(picker,/\/api\/content\/proxy\/concepts/);
  assert.match(picker,/displayFr/);   // EN/FR label

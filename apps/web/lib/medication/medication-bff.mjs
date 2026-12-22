@@ -44,6 +44,9 @@ export const VERBS=Object.freeze({
  interactionScreen:{method:"GET",subject:"order",cap:"medication:read",path:id=>P+"/orders/"+id+"/interaction-screen"},
  // Display only: the ACTIVE approved interaction pairs (drawn pharmacy interaction list). Decisions repeat the screening server-side.
  interactionList:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/interaction-list"},
+ // The routes the prescriber may choose for one formulary entry (browser subject "<entry id>-<version>"), and the patient's allergies to read before signing.
+ entryRoutes:{method:"GET",subject:"entryVersion",cap:"medication:prescribe",path:id=>P+"/formulary/"+entryVersionPath(id)+"/routes"},
+ allergyCheck:{method:"GET",subject:"patient",cap:"medication:read",path:id=>P+"/patients/"+id+"/allergy-check"},
  // Pharmacy role (M13): the prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight). Published M08 read, release-read capability.
  prescription:{method:"GET",subject:"order",cap:"medication:release:read",path:id=>P+"/orders/"+id+"/prescription"},
  // Pharmacy verification before a release ticket: acknowledge "not configured" or record a reviewed override reason. Same capability M13 uses to ask for a ticket.
@@ -56,6 +59,9 @@ export const VERBS=Object.freeze({
 });
 /** Browser subject "rules-3", "policy-3" or "interactions-3" (segments allow only letters, digits and dashes) to the service path "M08_RULE_PACKAGE/3". */
 const CONFIG_SUBJECT=/^(rules|policy|interactions)-([1-9][0-9]{0,8})$/;
+const ENTRY_VERSION=/^([0-9a-fA-F-]{36})-([1-9][0-9]{0,8})$/;
+const entryVersion=x=>{const m=typeof x==="string"?ENTRY_VERSION.exec(x):null;return m&&validUuid(m[1])?m:null;};
+function entryVersionPath(id){const m=entryVersion(id);return m?m[1]+"/versions/"+m[2]:id;}
 const CONFIG_KINDS={rules:"M08_RULE_PACKAGE",policy:"M08_RELEASE_POLICY",interactions:"M08_INTERACTION_CONTENT"};
 function configVersionPath(id){const m=CONFIG_SUBJECT.exec(id);return m?CONFIG_KINDS[m[1]]+"/"+m[2]:id;}
 
@@ -102,7 +108,7 @@ export function parseBody(verb,v){
   case "draft":{const b=closed(v,ORDER_REQ,ORDER_OPT);return b&&order(b)?Object.freeze(clean(b)):null;}
   case "revise":{const b=closed(v,[...ORDER_REQ,"ifVersion"],ORDER_OPT);return b&&order(b)&&count(b.ifVersion)?Object.freeze(clean(b)):null;}
   case "assess":case "check":{const b=closed(v,["commandId","ifVersion"]);return b&&cmd(b.commandId)&&count(b.ifVersion)?Object.freeze(b):null;}
-  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)&&opt(b,"interactionAcknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"interactionOverrideReasonCode",reason)?Object.freeze(clean(b)):null;}
+  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode","allergiesReadDigest"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)&&opt(b,"interactionAcknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"interactionOverrideReasonCode",reason)&&opt(b,"allergiesReadDigest",x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x))?Object.freeze(clean(b)):null;}
   case "interactionReview":{const b=closed(v,["commandId","ifVersion"],["acknowledgement","overrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&opt(b,"acknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"overrideReasonCode",reason)?Object.freeze(clean(b)):null;}
   case "doses":{
    const b=closed(v,["commandId","ifVersion","scheduledTimes"]);
@@ -185,7 +191,7 @@ export async function handleMedicationRequest(request,verb,subjectId,bodyText,op
  if(!moduleAuthorized(env))return problem(503,"module_not_authorized");
  const spec=typeof verb==="string"&&Object.hasOwn(VERBS,verb)?VERBS[verb]:null;
  if(!spec)return problem(404,"not_found");
- if(spec.subject==="none"?subjectId!==null:spec.subject==="configVersion"?!(typeof subjectId==="string"&&CONFIG_SUBJECT.test(subjectId)):!validUuid(subjectId))return problem(404,"not_found");
+ if(spec.subject==="none"?subjectId!==null:spec.subject==="configVersion"?!(typeof subjectId==="string"&&CONFIG_SUBJECT.test(subjectId)):spec.subject==="entryVersion"?!entryVersion(subjectId):!validUuid(subjectId))return problem(404,"not_found");
  if(request.method!==spec.method)return problem(405,"method_not_allowed");
  const url=new URL(request.url);
  if(url.search!=="")return problem(400,"invalid_request");

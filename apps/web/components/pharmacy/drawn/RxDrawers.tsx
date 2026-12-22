@@ -72,7 +72,7 @@ function StockPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"receive"|"adju
   if(ask.kind==="register"){
    const own=x.med.list.filter(m=>codes.has(m.code.toUpperCase()));
    // Only this medicine in the list; the whole list when its code is not known to the formulary read.
-   const med=Object.assign((c:unknown)=>x.med(c),{list:own.length?own:x.med.list,detailOf:x.med.detailOf});
+   const med=Object.assign((c:unknown)=>x.med(c),{list:own.length?own:x.med.list,detailOf:x.med.detailOf,packs:x.med.packs});
    drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={med} stock={x.stock??null} done={done(say("Batch registered","Lot enregistré"))}/>});
    return;
   }

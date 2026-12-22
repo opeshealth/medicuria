@@ -120,6 +120,8 @@ export function Drawer({m,onClose,err}:{m:Modal|null;onClose:()=>void;err:string
 
 /** field()/check(): the drawer's labelled controls. */
 export function Field({label,children}:{label:string;children:ReactNode}){return <label className={css.f}>{label}{children}</label>;}
+/** What the quantity typed above means in packs of the medicine; nothing while there is nothing to say. */
+export function Packs({text}:{text:string}){return <p className={css.g} aria-live="polite">{text}</p>;}
 export function Check({label,checked,onChange}:{label:ReactNode;checked:boolean;onChange:(v:boolean)=>void}){return <label className={css.check}><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{label}</span></label>;}
 
 /** Pharmacy service reads and commands for the drawn pages, through /api/pharmacy/proxy; one Idempotency-Key per intent (a retry after a lost reply replays). */

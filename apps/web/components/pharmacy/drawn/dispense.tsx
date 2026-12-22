@@ -20,7 +20,7 @@ import {StaffPicker} from "../../dashboards/kit";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {facilityToday} from "../../../lib/facility-profile";
-import {B,Check,Field,Note,Ok,Tag,css,isId,s,monthYear,qty as num,useIo,useRead,useSay,type Row} from "./kit";
+import {B,Check,Field,Note,Ok,Packs,Tag,css,isId,s,monthYear,qty as num,useIo,useRead,useSay,type Row} from "./kit";
 import {DocPreview} from "./prints";
 import {priorityOf,stageOf,statusOf,word,type MedicineNames} from "./data";
 
@@ -197,8 +197,8 @@ export function DispenseDrawer({row,patient,med,onDone,onLabel,onCare}:{row:Row;
  const pri=priorityOf(row),st=statusOf(row);
  const working=say("Working…","En cours…");
  const asked=Number(s(row.quantity)||"0"),short=allergic||(inStock!==null&&inStock<asked);
- const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {num(row.quantity)}<br/><small>{!allergyOpen?say("Held: allergy","Retenu : allergie"):!batches?"…":!fefo?say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${monthYear(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${monthYear(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
-  {ready||second_?<b>{num(s(disp?.quantity)||row.quantity)}</b>:!allergyOpen||(!fefo&&batches)?<Tag tone="Held" text={word(lang,"Held")}/>:<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={inStock===null?asked||undefined:Math.min(asked||inStock,inStock)} value={qty} onChange={e=>setQty(e.target.value)}/></label>}</div>;
+ const line=<div className={css.line}><span><b>{med(product)}</b> · {say("asked","demandé")} {num(row.quantity)}{med.packs(product,row.quantity)&&<> · {med.packs(product,row.quantity)}</>}<br/><small>{!allergyOpen?say("Held: allergy","Retenu : allergie"):!batches?"…":!fefo?say("No usable batch in stock","Aucun lot utilisable en stock"):say(`Batch ${s(fefo.batchNo)} · expires ${monthYear(fefo.expiryDate)} · ${inStock} in stock (earliest expiry first)`,`Lot ${s(fefo.batchNo)} · expire ${monthYear(fefo.expiryDate)} · ${inStock} en stock (premier périmé, premier sorti)`)}</small></span>
+  {ready||second_?<b>{num(s(disp?.quantity)||row.quantity)}</b>:!allergyOpen||(!fefo&&batches)?<Tag tone="Held" text={word(lang,"Held")}/>:<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={inStock===null?asked||undefined:Math.min(asked||inStock,inStock)} value={qty} onChange={e=>setQty(e.target.value)}/></label>}{!second_&&!ready&&<Packs text={med.packs(product,qty)}/>}</div>;
  const careSubmit=async()=>{
   setErr("");
   if(careMsg.trim().length<3||careMsg.trim().length>200)return setErr(say("Write what to explain (3 to 200 letters).","Écrivez ce qu’il faut expliquer (3 à 200 lettres)."));

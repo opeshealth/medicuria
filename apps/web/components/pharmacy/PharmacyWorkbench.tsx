@@ -1,6 +1,6 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
-import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {quantityInPacks,sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -244,10 +244,12 @@ function readMedicines(){
  }catch{medicineRead=null;return null;}})();
  return medicineRead;
 }
-function useMedicineNames(t:T):((code:unknown)=>string)&{ids:string[]}{
+function useMedicineNames(t:T):((code:unknown)=>string)&{ids:string[];packs:(code:unknown,quantity:unknown)=>string}{
  const [names,setNames]=useState<Record<string,string>|null>(null);
  useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});const onReset=()=>{if(live)setNames(null);};window.addEventListener("medicuria:session-reset",onReset);return()=>{live=false;window.removeEventListener("medicuria:session-reset",onReset);};},[]);
- return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),langOfT(t));}return uuid.test(k)?(names===null?(langOfT(t)==="fr"?"Lecture du nom…":"Reading the name…"):t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase())});
+ return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),langOfT(t));}return uuid.test(k)?(names===null?(langOfT(t)==="fr"?"Lecture du nom…":"Reading the name…"):t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase()),
+  // The typed quantity in packs of this medicine; the pack note is what follows the first " · " of the name.
+  packs:(code:unknown,quantity:unknown)=>{const n=names?.[s(code).toLowerCase()]??"",i=n.indexOf(" · ");return i<0?"":quantityInPacks(quantity,n.slice(i+3),langOfT(t));}});
 }
 function useDispenseOptions(t:T,get:Props["get"]){
  const [rows,load]=useList(get,"dispenses");
@@ -618,7 +620,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
    <FormSection legend={t.orderSection} columns={2}>
     <Pick t={t} id="pw-order" label={t.order} required error={errors.order} value={f.order.toLowerCase()} onChange={choose} options={queue?.map(r=>({value:s(r.orderRef).toLowerCase(),label:orderName(r,patientName)+" · "+med(r.productCode)+" · "+s(r.quantity)+" "+s(r.unit)}))??null} hint={selected?t.prescribed+": "+s(selected.quantity)+" "+s(selected.unit):undefined}/>
     <Pick t={t} id="pw-product" label={t.product} required error={errors.product} value={f.product} onChange={set("product")} options={stock?unique([f.product,...stock.map(r=>s(r.productCode))]).map(c=>({value:c,label:med(c)})):null}/>
-    <Input t={t} id="pw-qty" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")}/>
+    <Input t={t} id="pw-qty" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={med.packs(f.product,f.quantity)||undefined}/>
     <Input t={t} id="pw-unit" label={t.unit} required error={errors.unit} value={f.unit} onChange={set("unit")}/>
     <Input t={t} id="pw-loc" label={t.location} required error={errors.location} value={f.location} onChange={set("location")} list={unique(stock?.filter(r=>s(r.productCode)===f.product).map(r=>s(r.locationCode))??[])}/>
     <Pick t={t} id="pw-sub" label={t.substitution} value={f.substitution} onChange={set("substitution")} options={subOptions("APPROVED")}/>
@@ -727,7 +729,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
    <FormSection legend={t.names["M13-S04"]} columns={2}>
     <Input t={t} id="ph-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
     <Pick t={t} id="ph-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={codes?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={codes&&!codes.length?t.noChecks:undefined}/>
-    <Input t={t} id="ph-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={t.prescribed+": "+s(d.quantity)+" "+s(d.unit)}/>
+    <Input t={t} id="ph-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={t.prescribed+": "+s(d.quantity)+" "+s(d.unit)+(med.packs(d.productCode,f.quantity)?" · "+med.packs(d.productCode,f.quantity):"")}/>
     <StaffPicker id="ph-w" label={t.witness} lang={lang} required={witnessRequired} error={errors.witness} value={f.witness} onChange={set("witness")}/>
     <FacilityDateTimeInput id="ph-o" label={t.occurred} lang={lang} required value={f.occurred} onChange={set("occurred")}/>
    </FormSection>
@@ -872,7 +874,7 @@ function Movements({t,get,post,busy,setNotice}:Props){
     <Field lang={lang} label={t.movementType} required><select id="pm-t" value={f.type} onChange={e=>set("type")(e.target.value)}>{Object.entries(t.types).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
     <Pick t={t} id="pm-b" label={t.batch} required error={errors.batch} value={f.batch} onChange={set("batch")} options={batches}/>
     <Input t={t} id="pm-l" label={t.location} required error={errors.location} value={f.location} onChange={set("location")} list={unique(stock?.map(r=>s(r.locationCode))??[])}/>
-    <Input t={t} id="pm-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")}/>
+    <Input t={t} id="pm-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={med.packs(stock?.find(r=>s(r.batchId).toLowerCase()===f.batch)?.productCode,f.quantity)||undefined}/>
     <Input t={t} id="pm-s" label={t.source} required error={errors.source} value={f.source} onChange={set("source")}/>
     <Pick t={t} id="pm-r" label={t.reasonCode} required error={errors.reason} value={f.reason} onChange={set("reason")} options={reasons?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={reasons&&!reasons.length?t.noChecks:undefined}/>
    </FormSection>

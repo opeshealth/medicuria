@@ -218,7 +218,9 @@ function useBatchCost(batchNo:string,productCode:string,tick:number):BatchCost|n
 type BatchTab="over"|"where"|"buy"|"moves"|"disp"|"price";
 /** The six drawn tabs of a batch (5-pharmacy.html, Batch detail). */
 const BATCH_TABS:[BatchTab,typeof MapPin][]=[["over",LayoutDashboard],["where",MapPin],["buy",FileText],["moves",ArrowLeftRight],["disp",Pill],["price",Coins]];
-export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:string;lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string;stateWord:(v:unknown)=>string}){
+/** The name of a medicine by its code, and a typed quantity of it in packs. */
+type MedicineWords=((code:unknown)=>string)&{packs:(code:unknown,quantity:unknown)=>string};
+export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:string;lang:Lang;get:PharmacyGet;medicine:MedicineWords;stateWord:(v:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
  const batch=useRead<Row>(get,"batches/"+batchId,tick),moves=useRead<Row[]>(get,"movements",tick),batchDisp=useRead<Row[]>(get,"batches/"+batchId+"/dispenses",tick),stockAll=useRead<Row[]>(get,"stock",tick);
@@ -299,7 +301,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
    </div>
   </SideDrawer>}
   {panel==="return"&&<SideDrawer y={y} title={y.rts} err={formErr} onClose={()=>setPanel("")}>
-   <div className={css.bar}><label className={css.g}>{y.quantity}<input className={css.q} inputMode="decimal" aria-label={y.quantity} value={supQty} placeholder={qty} onChange={e=>setSupQty(e.target.value)}/></label>
+   <div className={css.bar}><label className={css.g}>{y.quantity}<input className={css.q} inputMode="decimal" aria-label={y.quantity} value={supQty} placeholder={qty} onChange={e=>setSupQty(e.target.value)}/><span aria-live="polite">{medicine.packs(batch.productCode,supQty)}</span></label>
    <label className={css.g}>{y.location}<select className={css.q} aria-label={y.location} value={supLoc||s(balances[0]?.locationCode)} onChange={e=>setSupLoc(e.target.value)}>{balances.map(b=><option key={s(b.locationCode)} value={s(b.locationCode)}>{s(b.locationCode)}</option>)}</select></label>
    <label className={css.g}>{y.supplier}<input className={css.q} aria-label={y.supplier} value={supplier} onChange={e=>setSupplier(e.target.value)}/></label>
    <label className={css.g}>{y.reasonCodePh}<select className={css.q} aria-label={y.reasonCodePh} value={supCode} onChange={e=>setSupCode(e.target.value)}><option value="">{y.reasonCodePh}…</option>{(()=>{const active=list(adjOutCfg||[]).find(r=>s(r.status)==="ACTIVE"&&s(r.configKey)==="ADJUST_OUT");try{const b=active?(typeof active.body==="string"?JSON.parse(active.body):active.body) as Row:null;return Array.isArray(b?.codes)?(b.codes as unknown[]).map(c=>String(c)):[];}catch{return[];}})().map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></label></div>
@@ -364,7 +366,7 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 
 // ---------------- Stock count ----------------
 const COUNT_STATUS:Record<string,string>={COUNTING:"Counting",NEEDS_REASONS:"Needs reasons",WAITING_APPROVAL:"Waiting approval",APPROVED:"Approved",REJECTED:"Rejected"};
-export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string}){
+export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:MedicineWords}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];
  const [tick,setTick]=useState(0);
  const counts=useRead<Row[]>(get,"counts",tick);
@@ -445,7 +447,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
    {dstatus==="COUNTING"&&<Note tone="n" icon={EyeOff}>{y.countLead}</Note>}
    <Table caption={y.countTitle} head={dstatus==="COUNTING"?[y.medicine,y.batchLabel,y.location,y.expiry,y.counted]:[y.medicine,y.batchLabel,y.location,y.expiry,y.expected,y.counted,y.variance,y.reason]}
     none={x.none} rows={lines.map(l=>dstatus==="COUNTING"
-     ?[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),<input key="c" className={css.q} inputMode="decimal" aria-label={y.counted+" · "+medicine(l.productCode)+" "+s(l.batchNo)} value={values[lineKey(l)]??""} onChange={e=>setValues(v=>({...v,[lineKey(l)]:e.target.value}))}/>]
+     ?[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),<span key="c"><input className={css.q} inputMode="decimal" aria-label={y.counted+" · "+medicine(l.productCode)+" "+s(l.batchNo)} value={values[lineKey(l)]??""} onChange={e=>setValues(v=>({...v,[lineKey(l)]:e.target.value}))}/>{medicine.packs(l.productCode,values[lineKey(l)])&&<small className={css.g}> {medicine.packs(l.productCode,values[lineKey(l)])}</small>}</span>]
      :[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),s(l.expectedOnHand),s(l.countedOnHand),(Number(s(l.variance)||0)>0?"+":"")+s(l.variance),reasonWord(l.reasonCode)])}/>
    {dstatus!=="COUNTING"&&panel===""&&err&&<p className={css.err} role="alert">{err}</p>}
    {dstatus==="COUNTING"&&<div className={css.err} role="alert">{err}</div>}

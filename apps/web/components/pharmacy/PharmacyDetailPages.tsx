@@ -19,6 +19,7 @@ import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-prof
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {routeWords} from "../../lib/medication/route-words.mjs";
 import {addDecimals,showDay,stockForProduct,usableBatch} from "../record-detail/medicine-links.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {medicationCall} from "../../lib/medication/client";
@@ -274,7 +275,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  events.sort((a,b)=>a[0].localeCompare(b[0]));
  const priorityWord=x.priority[s(order?.priority).toUpperCase()]??s(order?.priority);
  const m8=m08&&m08!=="failed"?m08:null;
- const doseText=qtyText(m8?.dose)||s(rx?.dose),routeText=codeText(m8?.route)||s(rx?.route),freqText=codeText(m8?.frequency)||s(rx?.frequency),durationText=qtyText(m8?.duration)||s(rx?.duration);
+ const doseText=qtyText(m8?.dose)||s(rx?.dose),routeText=routeWords(s((m8?.route as Row|undefined)?.code)||s(rx?.route),lang),freqText=codeText(m8?.frequency)||s(rx?.frequency),durationText=qtyText(m8?.duration)||s(rx?.duration);
  const weightText=qtyText(m8?.weight)||s(rx?.weight);
  const prescriberId=s(m8?.prescriberId)||s(rx?.prescriberId);const prescriberText=prescriberId?staffName(staff,prescriberId,lang):"";
  const versions=list(m8?.versions);

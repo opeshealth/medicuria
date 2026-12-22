@@ -33,6 +33,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {routeWords} from "../../lib/medication/route-words.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -552,7 +553,7 @@ export function NurseMedicationRound(){
    {!mar?(marFail?<section className={css.card}><StateMessage kind="error" message={t("workFailed")} action={btn(t("retry"),()=>void loadMar(cur),{icon:<RefreshCw aria-hidden="true"/>})}/></section>:<section className={css.card}><StateMessage kind="loading" message={t("loading")}/></section>)
    :mine.map(d=>{const done=DONE.has(d.status),stop=!!stops[d.doseId]||phOf(d);
     return <section key={d.doseId} className={css.card} aria-labelledby={"mr-d-"+d.doseId} data-dose-status={d.status}>
-     <div className={css.top}><div><b id={"mr-d-"+d.doseId} className={css.title}>{d.medicationDisplay??codeOf(d.medication)}</b><div className={css.line}>{[d.doseValue&&`${d.doseValue} ${codeOf(d.unit)}`,codeOf(d.route)].filter(Boolean).join(" · ")}</div></div>{stateOf(d.doseId,d.late,d.status,phOf(d))}</div>
+     <div className={css.top}><div><b id={"mr-d-"+d.doseId} className={css.title}>{d.medicationDisplay??codeOf(d.medication)}</b><div className={css.line}>{[d.doseValue&&`${d.doseValue} ${codeOf(d.unit)}`,routeWords(codeOf(d.route),lang)].filter(Boolean).join(" · ")}</div></div>{stateOf(d.doseId,d.late,d.status,phOf(d))}</div>
      {facts([[t("due"),when(d.scheduledAt)],[t("lastGiven"),lastGiven(d.lastGivenAt)],[t("forWhat"),d.reason??dash],[t("orderedBy"),d.prescriberId?staffName(d.prescriberId):dash]])}
      {done?record(d):open===d.doseId?giveForm(d):<div className={css.row}>{btn(stop?t("seeWhy"):t("giveBtn"),()=>openDose(d),{primary:true})}</div>}
     </section>;})}
@@ -589,7 +590,7 @@ export function NurseMedicationRound(){
       return <tr key={d.doseId}>
        <td data-label={t("colWardBed")}><b className={css.n}>{d.ward??dash}</b><small className={css.small}>{d.bed??dash}</small></td>
        <td data-primary="" data-label={t("colPatient")}><b className={css.n}>{name(d.patientId)}</b><small className={css.small}>{d.recordNumber??dash}</small></td>
-       <td data-label={t("colMedicine")}><b className={css.n}>{d.medicationDisplay??"—"}</b><small className={css.small}>{codeOf(d.route)||"—"}</small></td>
+       <td data-label={t("colMedicine")}><b className={css.n}>{d.medicationDisplay??"—"}</b><small className={css.small}>{routeWords(codeOf(d.route),lang)||"—"}</small></td>
        <td data-label={t("colAmount")}>{d.doseValue?`${d.doseValue} ${codeOf(d.unit)}`:dash}</td>
        <td data-label={t("colDue")}>{when(d.scheduledAt)}</td>
        <td data-label={t("colState")}>{stateOf(d.doseId,d.overdue,undefined,phOf(d))}</td>

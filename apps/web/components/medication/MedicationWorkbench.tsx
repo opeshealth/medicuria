@@ -24,6 +24,10 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
 import {FormularyPicker} from "./FormularyPicker";
 import {TerminologyPicker} from "./TerminologyPicker";
+import {RoutePicker} from "./RoutePicker";
+import {AllergyReading,StoredAllergyReading,type AllergyChoice,type StoredReading} from "./AllergyReading";
+import {routeWords} from "../../lib/medication/route-words.mjs";
+import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
 import {Badge,CheckField,ConfirmDialog,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import type {Column} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -51,7 +55,7 @@ type Row={orderId:string;patientId:string;status:string;version:number;prescribe
 type Assessment={assessmentId:string;orderVersion:number;kind:string;safetyRevision:number;postRevision:number|null;rulePackageVersion:number;rulePackageHash:string;outcome:string;missingInputIds:string;staleInputIds:string;inputVersions:{inputId:string;entityVersion:number|null;state:string;missing:boolean;stale:boolean}[];findings:{code:string;severity:string;detailRef:string}[];overrideReasonCode:string|null;recordedAt:string};
 type Fulfil={ticketId:string;dispenseId:string;quantity:string;unitCode:string;expiresAt:string;decision:string|null;denialCode:string|null;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnitCode:string|null;stopReason:string|null;stopResolution:string|null};
 type Coding={system:string;code:string};type FhirQty={value:number;system:string;code:string};
-type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;
+type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;
  fhir:{medicationReference:{reference:string;display:string};priority:string;dosageInstruction:{asNeededBoolean:boolean;route:{coding:Coding[]};timing:{code:{coding:Coding[]}};doseAndRate:{doseQuantity:FhirQty}[]}[];dispenseRequest?:{quantity?:FhirQty;expectedSupplyDuration?:FhirQty}};
  versions:{version:number;status:string;reasonCode:string|null;effectiveAt:string|null;recordedBy:string;recordedAt:string}[];assessments:Assessment[];fulfilment:Fulfil[];administrations:null};
 type Line={sourceType:string;sourceRef:string;formularyEntryId:string;formularyVersion:string;reportedText:string;doseText:string;lastDoseAt:string;discrepancy:boolean;discrepancyNote:string;disposition:string};
@@ -129,8 +133,8 @@ function lineBody(l:Line):Record<string,unknown>|null{
  return {sourceType:l.sourceType,discrepancy:l.discrepancy,disposition:l.disposition,...(ref?{formularyEntryId:ref,formularyVersion:Number(l.formularyVersion)}:{reportedText:rep}),...(l.sourceRef.trim()?{sourceRef:l.sourceRef.trim()}:{}),...(l.doseText.trim()?{doseText:l.doseText.trim()}:{}),...(l.lastDoseAt?{lastDoseAt:new Date(l.lastDoseAt).toISOString()}:{}),...(l.discrepancyNote.trim()?{discrepancyNote:l.discrepancyNote.trim()}:{})};
 }
 const priorityTone=(priority:string)=>urgency(priority)<2?"urgent" as const:urgency(priority)===2?"warning" as const:undefined;
-function Field({id,label:text,value,onChange,type,lang,required,numeric,wide}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Lang;required?:boolean;numeric?:boolean;wide?:boolean}){
- return <KitField label={text} lang={lang} required={required} wide={wide}><DateInput id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
+function Field({id,label:text,value,onChange,type,lang,required,numeric,wide,hint}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Lang;required?:boolean;numeric?:boolean;wide?:boolean;hint?:string}){
+ return <KitField label={text} lang={lang} required={required} wide={wide} hint={hint}><DateInput id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 function Select({id,label:text,value,options,onChange,show,lang,required}:{id:string;label:string;value:string;options:string[];onChange:(v:string)=>void;show:(v:string)=>string;lang:Lang;required?:boolean}){
  return <KitField label={text} lang={lang} required={required}><select id={id} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o} value={o}>{show(o)}</option>)}</select></KitField>;
@@ -156,6 +160,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [query,setQuery]=useState("");const [listTab,setListTab]=useState<"all"|"review"|"stop">("all");
  const [s04Tab,setS04Tab]=useState<"review"|"settings">("review");
  const [pendingAuthorize,setPendingAuthorize]=useState(false);
+ const [allergyRead,setAllergyRead]=useState<AllergyChoice>({ready:false});const [allergyTurn,setAllergyTurn]=useState(0);const [formulation,setFormulation]=useState("");
  const [ixChoice,setIxChoice]=useState<InteractionChoice>({ready:false});const [ixScreen,setIxScreen]=useState<InteractionScreen|null>(null);
  const [dxRetry,setDxRetry]=useState(0);
  // A patient handed over from the screen before is not asked for again; the picker appears only when no patient came with the task.
@@ -268,7 +273,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   <div><dt>{t("patient")}</dt><dd style={wrap}>{name(detail.patientId)}</dd></div>
   <div><dt>{t("medication")}</dt><dd style={wrap}>{detail.fhir.medicationReference.display}</dd></div>
   <div><dt>{t("dose")}</dt><dd style={wrap}>{doseText(detail.fhir.dosageInstruction[0].doseAndRate[0].doseQuantity)}</dd></div>
-  <div><dt>{t("routeCode")}</dt><dd style={wrap}>{detail.fhir.dosageInstruction[0].route.coding[0].code}</dd></div>
+  <div><dt>{t("routeCode")}</dt><dd style={wrap}>{routeWords(detail.fhir.dosageInstruction[0].route.coding[0].code,lang)}</dd></div>
   <div><dt>{t("freqCode")}</dt><dd style={wrap}>{detail.fhir.dosageInstruction[0].timing.code.coding[0].code}</dd></div>
   <div><dt>{t("asNeeded")}</dt><dd>{detail.fhir.dosageInstruction[0].asNeededBoolean?t("yes"):t("no")}</dd></div>
   <div><dt>{t("dispenseQty")}</dt><dd style={wrap}>{doseText(detail.fhir.dispenseRequest?.quantity)}</dd></div>
@@ -280,7 +285,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   <div><dt>{t("prescriber")}</dt><dd style={wrap}>{who(detail.prescriberId)}</dd></div>
   <div><dt>{t("highAlert")}</dt><dd>{detail.highAlert?t("yes"):t("no")}</dd></div>
   {detail.independentCheck&&<div><dt>{t("checkDone")}</dt><dd style={wrap}>{who(detail.independentCheck)}</dd></div>}
- </dl></>;
+ </dl>{detail.allergiesRead&&<StoredAllergyReading reading={detail.allergiesRead} lang={lang} who={who}/>}</>;
  const fulfilTable=(items:Fulfil[])=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("ticket")}</th><th>{t("quantity")}</th><th>{t("decision")}</th><th>{t("dispensingStatus")}</th><th>{t("stopReason")}</th></tr></thead><tbody>{items.map((f,i)=><tr key={f.ticketId}><td>{i+1}</td><td>{f.quantity} {f.unitCode}</td><td>{f.decision?label(lang,"dec",f.decision):"-"}{f.denialCode?" ("+stateLabel(f.denialCode,lang)+")":""}</td><td style={wrap}>{f.handedOverAt?<>{t("handedOver")}: <time dateTime={f.handedOverAt}>{showTime(f.handedOverAt)}</time><br/>{f.handedOverQuantity} {f.handedOverUnitCode}</>:t("handoverNotConfirmed")}</td><td>{f.stopReason?stateLabel(f.stopReason,lang):"-"}{f.stopReason&&!f.stopResolution?" - "+t("openStop"):""}</td></tr>)}</tbody></table></div>;
  const orderPicker=<div className={styles.panel}><div className="form-stack">
   <FormSection legend={t("order")}><KitField label={t("order")} lang={lang} required><select id="md-order" value={order} onChange={e=>chooseOrder(e.target.value)}>
@@ -401,19 +406,19 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     details={[editor.weight?t("weight")+": "+editor.weight+" "+editor.weightUnit:"",stateLabel(editor.priority,lang)].filter(Boolean).join(" · ")}
     onChange={next=>{if(next.patient!==editor.patient){setCreated(null);setEditor({...blankEditor(),patient:next.patient,encounter:next.encounter});}else setEditor(x=>({...x,encounter:next.encounter}));}}/>}
    {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div className={styles.notice} role="status" aria-live="polite"><strong>{W.summary[lang]}</strong>
-    <p style={wrap}>{[editor.dose&&(editor.dose+" "+editor.unitCode).trim(),editor.routeCode&&t("routeCode")+": "+editor.routeCode,editor.freqCode&&t("freqCode")+": "+editor.freqCode,editor.asNeeded?t("asNeeded"):null,editor.duration&&(W.forDuration[lang]+" "+editor.duration+" "+editor.durationUnit).trim(),editor.indication].filter(Boolean).join(" · ")}</p></div>}
+    <p style={wrap}>{[editor.dose&&(editor.dose+" "+editor.unitCode).trim(),editor.routeCode&&t("routeCode")+": "+routeWords(editor.routeCode,lang),editor.freqCode&&t("freqCode")+": "+editor.freqCode,editor.asNeeded?t("asNeeded"):null,editor.duration&&(W.forDuration[lang]+" "+editor.duration+" "+editor.durationUnit).trim(),editor.indication].filter(Boolean).join(" · ")}</p></div>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
-    <FormSection legend={t("drug")} columns={2}><FormularyPicker id="e-f" lang={lang} required entry={editor.entry} version={editor.entryVersion} onChange={(entry,version)=>setEditor(x=>({...x,entry,entryVersion:version}))}/>
+    <FormSection legend={t("drug")} columns={2}><FormularyPicker id="e-f" lang={lang} required entry={editor.entry} version={editor.entryVersion} onChange={(entry,version,pack="")=>{setFormulation(pack);setEditor(x=>({...x,entry,entryVersion:version,routeSystem:"",routeCode:""}));}}/>
      <Select id="e-pr" lang={lang} required label={t("priority")} value={editor.priority} options={["routine","urgent","asap","stat"]} show={v=>stateLabel(v,lang)} onChange={set("priority")}/></FormSection>
     <FormSection legend={t("doseLegend")} columns={2} note={t("codedHint")}>
      <Field id="e-d" lang={lang} required numeric wide label={t("dose")} value={editor.dose} onChange={set("dose")}/>
      <TerminologyPicker id="e-u" lang={lang} required systemLabel={t("unitSystem")} codeLabel={t("unitCode")} system={editor.unitSystem} code={editor.unitCode} onChange={(sys,c)=>setEditor(x=>({...x,unitSystem:sys,unitCode:c}))}/>
-     <TerminologyPicker id="e-r" lang={lang} required systemLabel={t("routeSystem")} codeLabel={t("routeCode")} system={editor.routeSystem} code={editor.routeCode} onChange={(sys,c)=>setEditor(x=>({...x,routeSystem:sys,routeCode:c}))}/>
+     <RoutePicker id="e-r" lang={lang} entry={editor.entry} version={editor.entryVersion} system={editor.routeSystem} code={editor.routeCode} onChange={(sys,c)=>setEditor(x=>({...x,routeSystem:sys,routeCode:c}))}/>
      <TerminologyPicker id="e-f2" lang={lang} required systemLabel={t("freqSystem")} codeLabel={t("freqCode")} system={editor.freqSystem} code={editor.freqCode} onChange={(sys,c)=>setEditor(x=>({...x,freqSystem:sys,freqCode:c}))}/>
      <CheckField id="e-an" lang={lang} label={t("asNeeded")} checked={editor.asNeeded} onChange={v=>setEditor(x=>({...x,asNeeded:v}))}/></FormSection>
     <FormSection legend={t("supplyLegend")} columns={2} note={t("tripleHint")}>
      <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
-     <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker id="e-q2" lang={lang} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/></FormSection>
+     <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")} hint={quantityInPacks(editor.dispense,formulation,lang)||undefined}/><TerminologyPicker id="e-q2" lang={lang} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/></FormSection>
     <FormSection legend={t("indicationLegend")} columns={2} note={t("indicationHint")}>
      <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/>
      {encDx.state==="ok"&&encDx.rows.length>0
@@ -445,12 +450,13 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <p className={styles.muted}>{t("ruleVersion")}: {latest.rulePackageVersion}</p></>}
    <p>{t("reviewedRevision")}: {detail.currentRevision}</p>
    <InteractionPanel orderId={detail.orderId} orderVersion={detail.version} lang={lang} mode="prescribe" onChoice={setIxChoice} onScreen={setIxScreen}/>
+   {detail.status!=="AUTHORIZED"&&<AllergyReading id="md-al" patientId={detail.patientId} lang={lang} reloadKey={allergyTurn} onChoice={setAllergyRead}/>}
    {latest?.outcome==="REVIEW_REQUIRED"&&<div className="form-stack"><FormSection legend={t("overrideReason")}>{!ixScreen
      ?<StateMessage kind="loading" message={t("loading")}/>
      :(ixScreen.ruleOverrideReasonCodes??[]).length===0?<StateMessage kind="unavailable" message={t("overrideNone")}/>
      :<Select id="md-ov" lang={lang} label={t("overrideReason")} value={override} options={["",...(ixScreen.ruleOverrideReasonCodes??[])]} show={v=>v?stateLabel(v,lang):t("selectOne")} onChange={setOverride}/>}</FormSection></div>}
    <div className={styles.actions}>
-    <button className={detail.status==="AUTHORIZED"?actions.secondary:"button"} type="button" disabled={busy||!latest||(detail.status!=="AUTHORIZED"&&!ixChoice.ready)} onClick={()=>setPendingAuthorize(true)}><Check aria-hidden="true"/>{t("authorize")}</button>
+    <button className={detail.status==="AUTHORIZED"?actions.secondary:"button"} type="button" disabled={busy||!latest||(detail.status!=="AUTHORIZED"&&(!ixChoice.ready||!allergyRead.ready))} onClick={()=>setPendingAuthorize(true)}><Check aria-hidden="true"/>{t("authorize")}</button>
     {detail.highAlert&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
    </div></section>}
    {detail&&<section className={styles.panel} aria-labelledby="md-iss"><h2 id="md-iss">{t("issueDoses")}</h2>
@@ -504,7 +510,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    onConfirm={()=>{
     setPendingAuthorize(false);
     const d=detail;if(!d)return;
-    void run(async()=>{if(await send("auth-"+d.orderId+d.version+"-"+override+"-"+(ixChoice.acknowledgement??"")+"-"+(ixChoice.overrideReasonCode??""),"authorize/"+d.orderId,{ifVersion:d.version,basisRevision:d.currentRevision,...(override.trim()&&latest?.outcome==="REVIEW_REQUIRED"?{overrideReasonCode:override.trim()}:{}),...(ixChoice.acknowledgement?{interactionAcknowledgement:ixChoice.acknowledgement}:{}),...(ixChoice.overrideReasonCode?{interactionOverrideReasonCode:ixChoice.overrideReasonCode}:{})})){setStatus(t("saved"));await loadDetail(d.orderId);}});
+    void run(async()=>{if(await send("auth-"+d.orderId+d.version+"-"+override+"-"+(ixChoice.acknowledgement??"")+"-"+(ixChoice.overrideReasonCode??"")+"-"+(allergyRead.digest??""),"authorize/"+d.orderId,{ifVersion:d.version,basisRevision:d.currentRevision,...(override.trim()&&latest?.outcome==="REVIEW_REQUIRED"?{overrideReasonCode:override.trim()}:{}),...(ixChoice.acknowledgement?{interactionAcknowledgement:ixChoice.acknowledgement}:{}),...(ixChoice.overrideReasonCode?{interactionOverrideReasonCode:ixChoice.overrideReasonCode}:{}),...(allergyRead.digest?{allergiesReadDigest:allergyRead.digest}:{})})){setStatus(t("saved"));await loadDetail(d.orderId);}setAllergyTurn(n=>n+1);});
    }}
   />
   <ConfirmDialog open={Boolean(pendingLeave)} lang={lang} tone="danger" title={lang==="fr"?"Modifications non enregistrées":"Unsaved changes"} message={LEAVE[lang]} confirmLabel={lang==="fr"?"Quitter sans enregistrer":"Leave without saving"} cancelLabel={lang==="fr"?"Rester sur cet écran":"Stay on this screen"} onCancel={()=>setPendingLeave(null)} onConfirm={()=>{const next=pendingLeave;setPendingLeave(null);if(next){handOff(next.ctx);router.push(next.href);}}}/>

@@ -20,6 +20,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {dict,label} from "../medication/medication-i18n";
 import {recordPath} from "./detail-routes.mjs";
+import {routeWords} from "../../lib/medication/route-words.mjs";
 import {formularyEntryOf,prescriptionSteps,type PrescriptionStep} from "./medicine-links.mjs";
 import {Facts,RecordPage,RecordPatient,RecordRows,Timeline,detailCss as css,readJson,rows,s,useDetailText,useRecord,useWhen,useWho,type Row} from "./RecordDetail";
 
@@ -141,7 +142,7 @@ export function PrescriptionDetail({orderId}:{orderId:string}){
     <RecordRows caption={x.lines} rows={[o]} rowKey={()=>orderId} columns={[
      {key:"medicine",label:x.medicineCol,primary:true,render:()=>medicine||d.notRecorded},
      {key:"dose",label:m.dose,render:()=>amount(dose)||d.notRecorded},
-     {key:"route",label:m.routeCode,render:()=>route.code?word(route):d.notRecorded},
+     {key:"route",label:m.routeCode,render:()=>route.code?(word(route)===route.code?routeWords(route.code,lang):word(route)):d.notRecorded},
      {key:"frequency",label:m.freqCode,render:()=>frequency.code?word(frequency):d.notRecorded},
      {key:"asNeeded",label:m.asNeeded,render:()=>typeof dosage.asNeededBoolean==="boolean"?(dosage.asNeededBoolean?d.yes:d.no):d.notRecorded},
      {key:"duration",label:m.duration,render:()=>amount(duration)||d.notRecorded},

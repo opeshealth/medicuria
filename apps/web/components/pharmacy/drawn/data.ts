@@ -4,7 +4,7 @@ import {useEffect,useState} from "react";
 import {uuid} from "../../../lib/clinical-bff";
 import {readTwice} from "../../../lib/read-again.mjs";
 import {readAllPages} from "../../../lib/pharmacy/formulary-pages.mjs";
-import {sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
+import {quantityInPacks,sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {Lang,Row} from "./kit";
@@ -30,13 +30,15 @@ function readMedicines(){
  }catch{medicineRead=null;return null;}})();
  return medicineRead;
 }
-export type MedicineNames=((code:unknown)=>string)&{list:{code:string;name:string}[];detailOf:(code:unknown)=>MedicineDetailInfo|null};
+export type MedicineNames=((code:unknown)=>string)&{list:{code:string;name:string}[];detailOf:(code:unknown)=>MedicineDetailInfo|null;
+ /** A typed quantity in packs of this medicine ("2 × box of 14 (28 in all)"); empty when the medicine carries no pack note. */
+ packs:(code:unknown,quantity:unknown)=>string};
 export function useMedicineNames(lang:Lang):MedicineNames{
  const [names,setNames]=useState<Record<string,string>|null>(null);
  const [details,setDetails]=useState<Record<string,MedicineDetailInfo>|null>(null);
  useEffect(()=>{let live=true;void readMedicines().then(r=>{if(live){setNames(r?.names??{});setDetails(r?.details??{});}});return()=>{live=false;};},[]);
  const name=(code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);}return uuid.test(k)?(names===null?(lang==="fr"?"Lecture du nom…":"Reading the name…"):lang==="fr"?"Nom du médicament indisponible":"Medicine name unavailable"):k;};
- return Object.assign(name,{list:Object.entries(names??{}).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details?.[s(code).toLowerCase()]??null});
+ return Object.assign(name,{list:Object.entries(names??{}).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details?.[s(code).toLowerCase()]??null,packs:(code:unknown,quantity:unknown)=>quantityInPacks(quantity,details?.[s(code).toLowerCase()]?.formulation,lang)});
 }
 
 /** Where a prescription stands, in the drawing's status words (r.st), from the pharmacy service's dispense state. */

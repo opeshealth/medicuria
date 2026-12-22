@@ -1,0 +1,143 @@
+{
+ "about": "Routes of administration offered to the hospital as a draft. Nothing here is approved: medicine-routes.mjs imports the names and submits a new version of the prescribing rule package, and the hospital's clinical lead and a second reviewer decide.",
+ "systemUri": "urn:synthetic-demo:routes",
+ "systemNote": "The address of the route list already named by the prescribing rules and by the dose administration policy; it stays the same so orders and doses keep matching.",
+ "versionLabel": "ROUTES-2026-1",
+ "routes": [
+  {
+   "code": "ORAL",
+   "en": "By mouth",
+   "fr": "Par la bouche (orale)"
+  },
+  {
+   "code": "SUBLINGUAL",
+   "en": "Under the tongue (sublingual)",
+   "fr": "Sous la langue (sublinguale)"
+  },
+  {
+   "code": "BUCCAL",
+   "en": "Inside the cheek (buccal)",
+   "fr": "Dans la joue (buccale)"
+  },
+  {
+   "code": "OROMUCOSAL",
+   "en": "In the mouth, not swallowed (oromucosal)",
+   "fr": "Dans la bouche, sans avaler (oromuqueuse)"
+  },
+  {
+   "code": "GASTRIC_TUBE",
+   "en": "By feeding tube",
+   "fr": "Par sonde gastrique"
+  },
+  {
+   "code": "IV",
+   "en": "Into a vein (IV)",
+   "fr": "Dans une veine (IV)"
+  },
+  {
+   "code": "IM",
+   "en": "Into a muscle (IM)",
+   "fr": "Dans un muscle (IM)"
+  },
+  {
+   "code": "SC",
+   "en": "Under the skin (SC)",
+   "fr": "Sous la peau (SC)"
+  },
+  {
+   "code": "INTRADERMAL",
+   "en": "Into the skin (intradermal)",
+   "fr": "Dans la peau (intradermique)"
+  },
+  {
+   "code": "INTRAOSSEOUS",
+   "en": "Into the bone (intraosseous)",
+   "fr": "Dans l’os (intra-osseuse)"
+  },
+  {
+   "code": "INTRA_ARTICULAR",
+   "en": "Into a joint (intra-articular)",
+   "fr": "Dans une articulation (intra-articulaire)"
+  },
+  {
+   "code": "EPIDURAL",
+   "en": "Epidural",
+   "fr": "Péridurale"
+  },
+  {
+   "code": "INTRATHECAL",
+   "en": "Spinal (intrathecal)",
+   "fr": "Rachidienne (intrathécale)"
+  },
+  {
+   "code": "INFILTRATION",
+   "en": "Local infiltration",
+   "fr": "Infiltration locale"
+  },
+  {
+   "code": "INHALATION",
+   "en": "By inhalation",
+   "fr": "Par inhalation"
+  },
+  {
+   "code": "NASAL",
+   "en": "In the nose",
+   "fr": "Dans le nez (nasale)"
+  },
+  {
+   "code": "OPHTHALMIC",
+   "en": "In the eye",
+   "fr": "Dans l’œil (ophtalmique)"
+  },
+  {
+   "code": "OTIC",
+   "en": "In the ear",
+   "fr": "Dans l’oreille (auriculaire)"
+  },
+  {
+   "code": "TOPICAL",
+   "en": "On the skin (cream, ointment)",
+   "fr": "Sur la peau (crème, pommade)"
+  },
+  {
+   "code": "TRANSDERMAL",
+   "en": "Skin patch (transdermal)",
+   "fr": "Patch sur la peau (transdermique)"
+  },
+  {
+   "code": "RECTAL",
+   "en": "In the rectum (suppository, enema)",
+   "fr": "Dans le rectum (suppositoire, lavement)"
+  },
+  {
+   "code": "VAGINAL",
+   "en": "In the vagina (ovule, cream)",
+   "fr": "Dans le vagin (ovule, crème)"
+  },
+  {
+   "code": "URETHRAL",
+   "en": "In the urethra",
+   "fr": "Dans l’urètre"
+  }
+ ],
+ "routeGroups": {
+  "PARENTERAL": [
+   "IV",
+   "IM",
+   "SC"
+  ],
+  "SUBCUTANEOUS": [
+   "SC"
+  ],
+  "INTRAVENOUS": [
+   "IV"
+  ],
+  "INTRAMUSCULAR": [
+   "IM"
+  ],
+  "OPHTHALMIC_OTIC": [
+   "OPHTHALMIC",
+   "OTIC"
+  ]
+ }
+}

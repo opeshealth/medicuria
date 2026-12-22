@@ -29,6 +29,15 @@ test("a blocked interaction or one that needs a reason is never authorised from 
   }
 });
 
+test("the allergy list the prescriber read is named, and left out when there was none", async () => {
+  const digest = "a".repeat(64), f = fake({ detail: draft, interactionScreen: ok({}), authorize: ok({}) });
+  await sendToPharmacy(f.call, "o1", "c1", digest);
+  assert.equal(f.calls.at(-1).body.allergiesReadDigest, digest);
+  await sendToPharmacy(f.call, "o1", "c1");
+  assert.ok(!("allergiesReadDigest" in f.calls.at(-1).body), "nothing is confirmed on the prescriber's behalf");
+  for (const reason of ["allergies_not_acknowledged", "allergies_changed"]) assert.deepEqual(await sendToPharmacy(fake({ detail: draft, interactionScreen: ok({}), authorize: no(409, reason) }).call, "o1", "c1"), { sent: false, reason });
+});
+
 test("the service's refusal is passed on and the order stays a draft", async () => {
   for (const [answer, reason] of [[no(403, "forbidden"), "not_permitted"], [no(409, "independent_check_required"), "independent_check_required"], [no(409, "review_required"), "review_required"], [no(0, ""), "unavailable"]]) {
     const f = fake({ detail: draft, interactionScreen: ok({}), authorize: answer });
@@ -40,7 +49,7 @@ test("the service's refusal is passed on and the order stays a draft", async () 
 });
 
 test("every reason has plain words in both languages", () => {
-  for (const r of ["not_permitted", "interaction_blocked", "interaction_override", "independent_check_required", "review_required", "rule_rejected", "safety_inputs_incomplete", "anything_else"])
+  for (const r of ["not_permitted", "interaction_blocked", "interaction_override", "independent_check_required", "review_required", "rule_rejected", "allergies_not_acknowledged", "allergies_changed", "safety_inputs_incomplete", "anything_else"])
     for (const fr of [false, true]) { const t = notSentText(r, fr); assert.ok(t.length > 30 && !/[_{}]/.test(t), r); }
   assert.notEqual(notSentText("review_required", false), notSentText("review_required", true));
 });

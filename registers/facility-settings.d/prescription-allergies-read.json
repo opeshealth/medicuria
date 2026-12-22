@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.prescription.allergies_read_before_signing",
+  "module": "M08",
+  "labelEn": "The prescriber confirms having read the allergies before signing a prescription",
+  "labelFr": "Le prescripteur confirme avoir lu les allergies avant de signer une ordonnance",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/prescription.allergies_read_before_signing",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_prescription",
+  "basis": "Standard prescribing practice: the allergy status is checked before every prescription (WHO Medication Without Harm; Joint Commission NPSG). The hospital's medicine list has names but no active ingredients, so the system cannot compare a medicine with an allergy; the person reads the list and confirms. On by default. The rule in force is stamped by the database on each reading, so a change applies to the next prescription and never rewrites one. Every change keeps its author, time and reason.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): when an allergy is recorded, the prescriber sees the allergies in words and must confirm having read them before the prescription is signed. Off: the allergies are still shown, but nothing is asked. The system does not compare the medicine with the allergies.",
+  "helpFr": "Activé (défaut) : lorsqu'une allergie est enregistrée, le prescripteur voit les allergies en toutes lettres et doit confirmer les avoir lues avant de signer l'ordonnance. Désactivé : les allergies restent affichées, mais rien n'est demandé. Le système ne compare pas le médicament aux allergies.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "prescription_allergies_read_before_signing",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "prescription.allergies_read_before_signing"
+    }
+   }
+  }
+ }
+]

@@ -639,7 +639,8 @@ const STEPS = {
       const e = entryFor(it.medicine);
       if (!e) { ctx.count("prescriptions", "not on formulary"); ctx.log(`${label}: not on the approved formulary, skipped (no substitute strength is used)`); continue; }
       // The route is the formulary entry's own (an injection is never ordered by mouth); a route the hospital's route list lacks stops the item.
-      const route = {ORAL: "ORAL", PARENTERAL: "IV", INTRAVENOUS: "IV", IV: "IV", INTRAMUSCULAR: "IM", IM: "IM"}[String(e.route ?? "ORAL").toUpperCase()];
+      // An entry written PARENTERAL does not say which injection: only a prescriber chooses that, so the seed leaves the item out.
+      const route = {ORAL: "ORAL", INTRAVENOUS: "IV", IV: "IV", INTRAMUSCULAR: "IM", IM: "IM"}[String(e.route ?? "ORAL").toUpperCase()];
       if (!route) { ctx.count("prescriptions", "route not listed"); ctx.log(`${label}: route ${e.route} is not in the route list, skipped`); continue; }
       const orderBody = {patientId: id, encounterId: enc, formularyEntryId: e.id, formularyVersion: e.versionNo ?? e.version ?? 1, priority: rx.priority,
         dose: {value: it.dose, unitSystem: SYSTEMS.units, unitCode: "UNIT"}, route: {system: SYSTEMS.routes, code: route}, frequency: {system: SYSTEMS.frequencies, code: it.frequency}, asNeeded: false,
