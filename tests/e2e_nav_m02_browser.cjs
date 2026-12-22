@@ -419,13 +419,19 @@ async function unsavedGuard(page, lang, value) {
     if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
     if (!(await away.isVisible())) await shellControls.openPhoneMenu(page); // a phone keeps the menu closed
     let asked = null;
-    const onDialog = async d => { asked = { message: d.message(), hook: await page.evaluate(() => document.documentElement.hasAttribute("data-reception-unsaved-dialog")).catch(() => false) }; await d.dismiss(); };
+    // The page is frozen while the browser asks, so nothing can be read from it then: the mark is noted by the page itself as it asks.
+    await page.evaluate(() => {
+      const ask = window.confirm.bind(window);
+      window.__unsavedHook = null;
+      window.confirm = words => { window.__unsavedHook = document.documentElement.hasAttribute("data-reception-unsaved-dialog"); return ask(words); };
+    });
+    const onDialog = async d => { asked = { message: d.message() }; await d.dismiss(); };
     page.on("dialog", onDialog);
     try { await away.click(); await page.waitForTimeout(1500); } finally { page.off("dialog", onDialog); }
     const stayed = new URL(page.url()).searchParams.get("desk") === "appointments";
     if (value === "ON") {
       if (!asked) throw new Error("unsavedChangesWarning=ON: leaving the booking form with typed entries did not ask");
-      if (!asked.hook) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
+      if ((await page.evaluate(() => window.__unsavedHook)) !== true) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
       if (!stayed) throw new Error("unsavedChangesWarning=ON: answering stay still left the page");
     } else {
       if (asked) throw new Error(`unsavedChangesWarning=OFF: leaving asked "${asked.message}"`);

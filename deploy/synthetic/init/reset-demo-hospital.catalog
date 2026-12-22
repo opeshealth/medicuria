@@ -80,7 +80,8 @@ clinical|*|clear||patients, visits, orders, results, wards, beds, rooms and queu
 operations|facility_setting_history|where|x.setting_key='hospital_areas'|history of the one removed setting: its version numbers start again
 operations|audit_events blood_audit_events mortuary_audit_events stored_document_audit|orphans||audit history: only the lines about removed records go, all others stay
 operations|stock_item_profiles stock_item_costs stock_kit_lines facility_publications template_definitions document_retention_catalogue|orphans||details of the items that stay
-operations|*audit_events *_audit facility_setting_history notification_audit_chain|keep||audit history
+operations|notification_audit_chain|orphans||history of the messages: only the lines about removed messages go
+operations|*audit_events *_audit facility_setting_history|keep||audit history
 operations|workforce_grants|keep||permissions of the sign-in accounts
 operations|items|where|NOT (x.module_id='M22' AND x.record_type='STOCK_ITEM' AND coalesce(x.fields->>'title','') NOT LIKE 'SYNTHETIC-DEMO %' AND NOT EXISTS (SELECT 1 FROM medicuria_operations.audit_events e WHERE e.item_id=x.id AND e.event_id=md5(concat('SYNTHETIC-DEMO:event:',x.id))::uuid))|demo beds, departments and messages; the stock item list stays
 operations|facility_settings|where|setting_key='hospital_areas'|areas that point at removed wards, rooms and departments

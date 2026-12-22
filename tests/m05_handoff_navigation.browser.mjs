@@ -9,6 +9,7 @@ import {fileURLToPath} from "node:url";
 import {createServer} from "node:http";
 import {once} from "node:events";
 import {createHash} from "node:crypto";
+import {M05_ROUTE} from "../apps/web/lib/clinical-notes-and-diagnoses/task-context.ts";
 
 const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -83,6 +84,9 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();
  await context.route(origin+"/**",async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:transport+url.pathname+url.search});await route.fulfill({response});});
+ // The confirmed link leaves the page by its plain address. The answer 204 keeps this document open, so what was handed over can still be read.
+ const target=M05_ROUTE("M05-S02"),left=[];
+ await context.route(origin+target,route=>{left.push(route.request().url());return route.fulfill({status:204});});
  await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.message));
  await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor({state:"attached"});
@@ -93,19 +97,35 @@ try{
  assert.equal(await page.getByLabel("Title",{exact:true}).inputValue(),"Synthetic stored title");pass();
  assert.equal(await page.evaluate(()=>window.__taskContext.takeContext()),null,"actual takeContext consumed the handoff once under StrictMode");
  assert.equal(await page.evaluate(()=>sessionStorage.getItem(window.__taskContext.M05_CONTEXT_KEY)),null,"handoff never persists identifiers");pass();
- const outcome=await page.evaluate(({P,P2,E,N})=>{
-  const api=window.__taskContext,prior={patient:P2,encounter:E};let prompts=0,prevented=0;let permit=false;window.confirm=()=>{prompts++;return permit;};
+ const outcome=await page.evaluate(async({P,P2,E,N})=>{
+  const api=window.__taskContext,prior={patient:P2,encounter:E};let browserPrompts=0,prevented=0;window.confirm=()=>{browserPrompts++;return false;};
+  // The page asks in its own dialog (confirmAccessible): Keep editing first, Discard and continue second.
+  const asking=()=>[...document.querySelectorAll("dialog[open]")],settle=()=>new Promise(done=>setTimeout(done,0));
+  const same=()=>JSON.stringify(api.takeContext())===JSON.stringify(prior);
   const handler=window.__handoffHandlers["M05-S02"];
   const primary={button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,preventDefault(){prevented++;}};
   const unchanged=[];
-  for(const modifier of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}]){if(!api.handOff(prior))throw Error("Missing synthetic session");handler({...primary,...modifier});unchanged.push(JSON.stringify(api.takeContext())===JSON.stringify(prior));}
-  const modifiedPrompts=prompts,modifiedPrevented=prevented;
-  api.handOff(prior);handler(primary);const cancelledUnchanged=JSON.stringify(api.takeContext())===JSON.stringify(prior);
-  permit=true;handler(primary);const value=api.takeContext();const consumedAgain=api.takeContext();
-  return {unchanged,modifiedPrompts,modifiedPrevented,cancelledUnchanged,prompts,prevented,value,consumedAgain};
+  for(const modifier of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}]){if(!api.handOff(prior))throw Error("Missing synthetic session");handler({...primary,...modifier});await settle();unchanged.push(same());}
+  const modifiedPrompts=asking().length,modifiedPrevented=prevented;
+  const answer=async word=>{
+   const open=asking();if(open.length!==1)throw Error("Expected one question, found "+open.length);
+   const words=open[0].textContent,button=[...open[0].querySelectorAll("button")].find(b=>b.textContent===word);
+   if(!button)throw Error("No button "+word);
+   button.click();await settle();return words;
+  };
+  // While the question is open, and after Keep editing, the earlier handoff stands.
+  api.handOff(prior);handler(primary);await settle();const askedUnchanged=same();
+  api.handOff(prior);const words=await answer("Keep editing");const cancelledUnchanged=same(),closedAfterCancel=asking().length===0;
+  // Discard and continue replaces it with the patient, visit and note of this screen.
+  api.handOff(prior);handler(primary);await settle();await answer("Discard and continue");const closedAfterConfirm=asking().length===0;
+  const value=api.takeContext();const consumedAgain=api.takeContext();
+  return {unchanged,modifiedPrompts,modifiedPrevented,askedUnchanged,cancelledUnchanged,closedAfterCancel,closedAfterConfirm,words,browserPrompts,prevented,value,consumedAgain};
  },{P,P2,E,N});
  assert.ok(outcome.unchanged.every(Boolean));assert.equal(outcome.modifiedPrompts,0);assert.equal(outcome.modifiedPrevented,0);pass();
- assert.equal(outcome.cancelledUnchanged,true);assert.equal(outcome.prompts,2);assert.equal(outcome.prevented,1);pass();
+ assert.equal(outcome.askedUnchanged,true);assert.equal(outcome.cancelledUnchanged,true);assert.equal(outcome.closedAfterCancel,true);assert.equal(outcome.closedAfterConfirm,true);
+ assert.ok(outcome.words.includes("You have unsaved changes."),"the question says what would be lost");assert.equal(outcome.browserPrompts,0);
+ // The link never moves by itself while there are changes; only the confirmed answer leaves, once, to the address without identifiers.
+ assert.equal(outcome.prevented,2);for(let i=0;i<40&&!left.length;i++)await page.waitForTimeout(50);assert.deepEqual(left,[origin+target]);pass();
  assert.deepEqual(outcome.value,{patient:P,encounter:E,note:N});assert.equal(outcome.consumedAgain,null);pass();
  assert.equal(new URL(page.url()).search,"");assert.equal(new URL(page.url()).hash,"");assert.equal(fixture.commands.length,0);assert.deepEqual(clientErrors,[]);pass();
  console.log(JSON.stringify({qualification:"actual_React_development_StrictMode_real_Chrome_actual_M05_context_functions_controlled_HTTP",assertionGroups:assertions,modifiedClickCases:7,liveClinicalIntegration:false,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex")}));

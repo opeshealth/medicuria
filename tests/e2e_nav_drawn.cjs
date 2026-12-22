@@ -33,7 +33,14 @@ async function run(cfg) {
   const uniqueId = (id, item) => { const out = seenIds.has(id) ? `${id} ${item.en}` : id; seenIds.add(id); return out; };
   const pages = nav.sections.flatMap(s => s.items).map(item => ({ id: uniqueId(item.ids?.[0] || item.href, item), en: item.en, fr: item.fr,
     route: (item.href || screenPath(item.ids[0])).split("#")[0] })).filter(p => p.route && p.route.startsWith("/workforce/"));
-  const atRoute = (u, route) => { const want = new URL(route, WEB); return u.pathname === want.pathname && (!want.search || u.search === want.search); };
+  // Two drawn items may share one address and differ only in the query (Reports is ?view=reports on the address of Medication Review). An item without
+  // a query is reached only when the address does not ask for one of those other views; otherwise a click between the two counts as done before it is.
+  const atRoute = (u, route) => {
+    const want = new URL(route, WEB);
+    if (u.pathname !== want.pathname) return false;
+    if (want.search) return u.search === want.search;
+    return !pages.some(p => { const other = new URL(p.route, WEB); return other.search && other.pathname === u.pathname && other.search === u.search; });
+  };
   const fileSafe = s => s.replace(/[^A-Za-z0-9._-]+/g, "-");
   const OUT = process.env.E2E_OUT || path.join(process.cwd(), cfg.out);
   const results = [];
