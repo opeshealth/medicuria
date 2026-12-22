@@ -9845,7 +9845,244 @@
    ]
   },
   "R45": "@R44",
-  "R47": "@R44",
+  "R47": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Staff accounts",
+     "fr": "Comptes du personnel",
+     "items": [
+      {
+       "en": "Staff accounts",
+       "fr": "Comptes du personnel",
+       "icon": "Users",
+       "ids": [
+        "M33-S01"
+       ]
+      },
+      {
+       "en": "Add staff",
+       "fr": "Ajouter du personnel",
+       "icon": "UserCheck",
+       "ids": [
+        "M33-S02"
+       ]
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Devices and gateways",
+       "fr": "Appareils et passerelles",
+       "icon": "HeartPulse",
+       "ids": [
+        "M36-S01",
+        "M36-S05"
+       ]
+      },
+      {
+       "en": "Device enrolment and mapping",
+       "fr": "Enrôlement des appareils",
+       "icon": "Plug",
+       "ids": [
+        "M36-S02"
+       ]
+      },
+      {
+       "en": "Patient and device links",
+       "fr": "Patient et appareil",
+       "icon": "Link",
+       "ids": [
+        "M36-S03"
+       ]
+      },
+      {
+       "en": "Device data held back",
+       "fr": "Données retenues",
+       "icon": "DatabaseZap",
+       "ids": [
+        "M36-S04"
+       ]
+      },
+      {
+       "en": "Partner integrations",
+       "fr": "Partenaires",
+       "icon": "Network",
+       "ids": [
+        "M35-S01"
+       ]
+      },
+      {
+       "en": "Developer applications",
+       "fr": "Applications externes",
+       "icon": "KeyRound",
+       "ids": [
+        "M35-S03",
+        "M35-S02"
+       ]
+      },
+      {
+       "en": "Message monitor",
+       "fr": "Messages échangés",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M35-S04"
+       ]
+      },
+      {
+       "en": "Mapping and contract checks",
+       "fr": "Correspondances",
+       "icon": "Merge",
+       "ids": [
+        "M35-S05"
+       ]
+      },
+      {
+       "en": "Held messages and replay",
+       "fr": "Rejeu des messages",
+       "icon": "Repeat",
+       "ids": [
+        "M35-S06"
+       ]
+      },
+      {
+       "en": "Offline and pending changes",
+       "fr": "Hors ligne et file d’envoi",
+       "icon": "RefreshCw",
+       "ids": [
+        "M38-S02",
+        "M38-S01"
+       ]
+      },
+      {
+       "en": "Sync conflicts",
+       "fr": "Conflits",
+       "icon": "GitMerge",
+       "ids": [
+        "M38-S03"
+       ]
+      },
+      {
+       "en": "Ownership transfer and history",
+       "fr": "Transfert de site",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M38-S04"
+       ]
+      },
+      {
+       "en": "Service interruptions",
+       "fr": "Interruptions",
+       "icon": "WifiOff",
+       "ids": [
+        "M38-S05"
+       ]
+      },
+      {
+       "en": "Service health",
+       "fr": "Santé des services",
+       "icon": "HeartPulse",
+       "ids": [
+        "M40-S01"
+       ]
+      },
+      {
+       "en": "IT incidents",
+       "fr": "Incidents",
+       "icon": "Siren",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Backups",
+       "fr": "Sauvegardes",
+       "icon": "Database",
+       "ids": [
+        "M40-S03",
+        "M40-S07"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Restauration",
+       "icon": "LifeBuoy",
+       "ids": [
+        "M40-S04",
+        "M40-S05"
+       ]
+      },
+      {
+       "en": "Delivery failures",
+       "fr": "Échecs d’envoi",
+       "icon": "MailWarning",
+       "ids": [
+        "M37-S04"
+       ]
+      },
+      {
+       "en": "Sites and cells",
+       "fr": "Sites et cellules",
+       "icon": "Server",
+       "ids": [
+        "M39-S01"
+       ]
+      },
+      {
+       "en": "New hospital set-up",
+       "fr": "Installation d’un hôpital",
+       "icon": "SquarePlus",
+       "ids": [
+        "M39-S02"
+       ]
+      },
+      {
+       "en": "Version rollout",
+       "fr": "Déploiement des versions",
+       "icon": "CloudUpload",
+       "ids": [
+        "M39-S04"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
   "R48": "@R44",
   "R60": "@R44",
   "R23": {

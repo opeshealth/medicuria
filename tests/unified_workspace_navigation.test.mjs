@@ -340,6 +340,8 @@ const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a
  "17-insurance-referrals-transport|Transport dispatcher":["Trip costs"],"17-insurance-referrals-transport|Ambulance crew":["Trip costs"],
  "18-support-services-clinics|Dietitian":["Meal substitutions","Kitchen incidents"],"18-support-services-clinics|Kitchen lead":["Meal substitutions","Kitchen incidents"],
  "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
+// Not in the drawing: the owner decided on 22 December 2026 that the administrator adds staff and Human Resources approve.
+const OWNER_EXTRA={R47:["Staff accounts","Add staff"],"JOB-ITADMINISTRATOR":["Staff accounts","Add staff"]};
 test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",()=>{
  const screenIds=new Set([...catalog.shared.screens.map(s=>s.id),...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>s.id)))]);
  const shown=item=>!!item.href||(item.ids??[]).some(id=>screenIds.has(id));
@@ -353,7 +355,7 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
   assert.ok(row,file+": role "+role+" is in the drawing's menu table");
   const drawing=row.slice(prefix.length).replace(/\s*\|\s*$/,"").replace(/ \(\d+\)/g,"");
   // The drawing as it opens (the .html) wins over its INTEGRATION.md where they differ (INTEGRATOR-GUIDE.md): the table of 15 lacks one item the drawing has.
-  const extra=DRAWN_EXTRA[file+"|"+role]??[];
+  const extra=[...(DRAWN_EXTRA[file+"|"+role]??[]),...(OWNER_EXTRA[profile]??[])];
   assert.equal([plan.home.en,...plan.sections.flatMap(s=>s.items.map(i=>i.en))].filter(label=>!extra.includes(label)).join(", "),drawing,profile+": the menu is the drawing's, in order");
   for(const label of extra)assert.ok(plan.sections.some(s=>s.items.some(i=>i.en===label)),profile+": "+label+" is drawn");
   assert.equal(plan.help,false,profile+": Help is a drawn item of the list");

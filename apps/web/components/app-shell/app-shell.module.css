@@ -313,7 +313,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 .shell:not([data-drawn-bar]) .barSearch{flex-basis:472px;height:44px;margin-left:30px;padding:0 9px 0 13px;background:transparent}
 .shell:not([data-drawn-bar]) .barSearchOpen{font-size:14.5px}
 /* A long department name gives way before the search does: its words stay readable. */
-@media(min-width:1024px){.shell:not([data-drawn-bar]) .barSearch{min-width:320px}.shell:not([data-drawn-bar]) .place>span>*{text-overflow:ellipsis}}
+@media(min-width:1024px){.shell:not([data-drawn-bar]) .barSearch{min-width:320px}}
 .barSearchOpen{flex:1;min-width:0;display:flex;align-items:center;gap:16px;align-self:stretch;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:16px;text-align:start;cursor:text}
 .barSearchOpen svg{flex:none;width:24px;height:24px;fill:none;color:var(--link)}
 .barSearchOpen span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}

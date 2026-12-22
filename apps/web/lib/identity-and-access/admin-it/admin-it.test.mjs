@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SPEC} from "./spec.ts";
-import {ADMIN_IT_SCREEN_IDS,actsFor,canCreate,checkForm,csvCell,csvText,isRegister,L2,menuFor,optionCode,pageFor,registersFor,roleForProfile,stateLook} from "./model.ts";
+import {canOpen,ADMIN_IT_SCREEN_IDS,actsFor,canCreate,checkForm,csvCell,csvText,isRegister,L2,menuFor,optionCode,pageFor,registersFor,roleForProfile,stateLook} from "./model.ts";
 import {TEXT} from "./text.ts";
 
 test("five roles, each with the drawing's menu order and its own registers", () => {
@@ -93,4 +93,10 @@ test("the drawn forms: one per create, per step with input, plus the shared thre
   for (const t of s.tools) if (t.fields.length) forms++;
  }
  assert.ok(forms >= 85, "forms " + forms);
+});
+
+test("the IT administrator opens the two staff pages, and no other page of the system administrator",()=>{
+ assert.ok(canOpen("it","accounts")&&canOpen("it","onboarding"));
+ for(const page of ["roles","privileges","reviews","emergency","settings"])assert.ok(!canOpen("it",page),page);
+ for(const role of ["content","director","security"])assert.ok(!canOpen(role,"accounts"),role);
 });
