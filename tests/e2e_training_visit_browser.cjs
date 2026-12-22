@@ -586,6 +586,7 @@ async function receiveAndEnter(at, s) {
   need(s.collected, "the sample was not collected");
   const page = at(await as(WHO.technician));
   let box = await openOrder(page, ROUTES.labOrders, s, "Receive");
+  await box.locator("#lr-read").waitFor({ timeout: 20000 });   // the panel reads the sample first; the boxes come with it
   for (const check of await box.locator('input[type="checkbox"]').all()) await check.check();
   await box.locator("#lr-read").fill(s.accession);
   await accepted(await press(page, box.getByRole("button", { name: "Record receipt", exact: true }), /\/specimens\/[^/]+\/receive$/), "the receipt");
