@@ -597,7 +597,7 @@ paths:
                 rev: {type: string, description: 'Access review every this many months, 1 to 24'}
                 bk: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Nightly backup time}
                 keep: {type: string, description: 'Backup days kept, 1 to 3650'}
-                off: {type: string, description: 'Longest offline work in hours, 1 to 720'}
+                'off': {type: string, description: 'Longest offline work in hours, 1 to 720'}
                 lang: {type: string, enum: [fr, en]}
                 tz: {type: string, description: IANA time zone}
                 otp: {type: string, description: 'Hours a one-time password for the first sign-in works, 1 to 336 (m33.staff.oneTimePasswordHours)'}
@@ -670,7 +670,6 @@ paths:
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-  /internal/workforce/staff-accounts:
     post:
       operationId: createStaffAccount
       summary: 'Prepare a staff account. The server gives the staff ID (or takes the one HR gave this person). Nobody can sign in with it until the person the hospital setting names approves (Human Resources by default, or a second administrator); that person is told in the same transaction (notification service M37). Account, jobs, audit and outbox commit together; the same command_id never makes a second person or staff ID.'

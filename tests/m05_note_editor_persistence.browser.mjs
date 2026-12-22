@@ -102,10 +102,10 @@ try{
  // The status holder is empty (so hidden) once the note is ready: wait for it to exist, not to be visible.
  const ready=()=>page.locator('[data-clinical-status="ready"]').waitFor({state:"attached"});
  const phase=name=>page.locator(`[data-clinical-status="${name}"]`).waitFor({state:"attached"});
- // One toggle button: it reads "Français" in English and "English" in French.
+ // One toggle button named after the language it changes to: "Français" on the English page, "English" on the French page.
  const selectLanguage=async language=>{
   const editor=page.locator("section.syn-note");await editor.waitFor();
-  if(await editor.getAttribute("lang")!==language)await editor.getByRole("button",{name:language==="en"?"Français":"English",exact:true}).click();
+  if(await editor.getAttribute("lang")!==language)await editor.getByRole("button",{name:language==="en"?"English":"Français",exact:true}).click();
   await page.locator(`section.syn-note[lang="${language}"]`).waitFor();
  };
  const navigate=async(screen="M05-S02")=>{await page.goto(origin+"/?screen="+screen);await ready();};

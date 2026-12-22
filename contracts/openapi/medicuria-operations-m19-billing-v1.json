@@ -7211,7 +7211,6 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Recorded advance deposits, newest first, with the patient's name (disclosure recorded).",
     "x-required-permission": "m19:read"
    }
   },
