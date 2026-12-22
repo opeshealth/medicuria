@@ -22,6 +22,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {facilityCurrencyCode,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {imaging} from "../../lib/imaging/client";
+import {api as scheduling,serviceName,type Row as SchedulingRow} from "../../lib/scheduling/client";
 import {recordPath} from "../record-detail/detail-routes.mjs";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {usePatientIdentities,type PatientIdentity} from "../shared-pickers/pickers";
@@ -318,12 +319,16 @@ function Schedule(){
  const [grid,setGrid]=useState<ScheduleGrid|null|undefined>(undefined);
  const loadGrid=useCallback(async()=>{const r=await imaging<ScheduleGrid>("GET","schedule?day="+day);setGrid(r.ok?r.data:null);},[day]);
  useEffect(()=>{void loadGrid();},[loadGrid]);
+ const [places,setPlaces]=useState<SchedulingRow[]|null>(null);
+ useEffect(()=>{let live=true;void scheduling<SchedulingRow[]>("GET","resources",{query:{limit:100}}).then(r=>{if(live&&r.ok&&Array.isArray(r.data))setPlaces(r.data);});return()=>{live=false;};},[]);
  const waiting=lists.requests?byPriority(lists.requests.map(fromRow).filter(o=>o.st==="To schedule"||o.st==="New"||o.st==="No show")):null;
  const gridIds=[...(grid?.rooms??[]).flatMap(r=>r.bookings.flatMap(b=>b.patientId?[b.patientId]:[])),...((grid?.unbooked??[]) as Row[]).map(b=>b.patientId)];
  const identities=usePatientIdentities([...new Set([...(waiting??[]).map(o=>o.patientId),...gridIds])]);
  if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={CalendarDays} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const rooms=grid?.rooms??[];
  const hours=[...new Set(rooms.flatMap(r=>r.bookings.flatMap(b=>b.startsAt?[b.startsAt.slice(11,16)]:[])))].sort();
+ // The grid names a room by its scheduling id. Its name is in the scheduling list; a room that list does not give keeps a plain word and a number, never the id.
+ const roomName=(r:{resourceRef:string})=>{const found=places?.find(x=>x.id===r.resourceRef);return found?serviceName(found,lang):/^[0-9a-f]{8}-/i.test(r.resourceRef)?(lang==="fr"?"Salle ":"Room ")+(rooms.findIndex(x=>x.resourceRef===r.resourceRef)+1):r.resourceRef;};
  const atHour=(room:ScheduleGrid["rooms"][number],h:string)=>room.bookings.filter(b=>b.startsAt?.slice(11,16)===h);
  return <ImagingShell>
   <Head variant="imaging" icon={CalendarDays} title={title} sub={sub}/>
@@ -332,14 +337,14 @@ function Schedule(){
    {grid===undefined?<Line>{t.loading}</Line>
     :grid===null?<StateMessage kind="unavailable" lang={lang} message={t.retryList} onRetry={()=>void loadGrid()}/>
     :rooms.length===0?<><Table caption={title} cols={[t.time]} rows={[]}/><Empty>{lang==="fr"?"Aucune salle n'est encore configurée pour ce jour.":"No room is configured for this day yet."}</Empty></>
-    :hours.length===0?<><Table caption={title} cols={[t.time,...rooms.map(r=>r.resourceRef)]} rows={[]}/><Empty>{t.nothingWaiting}</Empty></>
-    :<Table caption={title} cols={[t.time,...rooms.map(r=>r.resourceRef)]} rows={hours.map(h=>({key:h,cells:[h,...rooms.map(room=>{const bs=atHour(room,h);return bs.length?<span key={room.resourceRef}>{bs.map(b=><span key={b.bookingId??b.accessionNumber}><b>{b.accessionNumber??""}</b> {b.procedureDisplay??""}<small className={css.sub}>{b.patientId?(identities[b.patientId]?.name??recordNumber(b.patientId)):""}</small></span>)}</span>:"—";})]}))}/>}
+    :hours.length===0?<><Table caption={title} cols={[t.time,...rooms.map(roomName)]} rows={[]}/><Empty>{t.nothingWaiting}</Empty></>
+    :<Table caption={title} cols={[t.time,...rooms.map(roomName)]} rows={hours.map(h=>({key:h,cells:[h,...rooms.map(room=>{const bs=atHour(room,h);return bs.length?<span key={room.resourceRef}>{bs.map(b=><span key={b.bookingId??b.accessionNumber}><b>{b.accessionNumber??""}</b> {b.procedureDisplay??""}<small className={css.sub}>{b.patientId?(identities[b.patientId]?.name??recordNumber(b.patientId)):""}</small></span>)}</span>:"—";})]}))}/>}
   </div>
   <div className={css.grid2}>
    <Card id="sched-wait" title={t.waitingToSchedule}>{waiting===null?<Line>{reading?t.loading:lang==="fr"?"Cette liste n'a pas pu être lue.":"This list could not be read."}</Line>:waiting.length===0?<Line>{t.nothingWaiting}</Line>:
     <Table caption={t.waitingToSchedule} cols={[t.patient,t.exam,t.priority,""]} rows={waiting.map(o=>({key:o.id,cells:[<Who key="w" o={o} who={identities[o.patientId]} lang={lang}/>,o.exam,
      <Pill key="p" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,<GoButton key="s" row href={screenPath("M12-S03")} onClick={()=>carry(o.id)} icon={CalendarPlus} label={t.schedule}/>]}))}/>}</Card>
-   <Card id="sched-booked" title={t.bookedByMachine}>{grid===undefined?<Line>{t.loading}</Line>:grid===null?<Line>{t.retryList}</Line>:rooms.length===0?<Line>{t.nothingWaiting}</Line>:<Bars label={t.bookedByMachine} data={rooms.map(r=>[r.resourceRef,r.bookings.length])}/>}</Card>
+   <Card id="sched-booked" title={t.bookedByMachine}>{grid===undefined?<Line>{t.loading}</Line>:grid===null?<Line>{t.retryList}</Line>:rooms.length===0?<Line>{t.nothingWaiting}</Line>:<Bars label={t.bookedByMachine} data={rooms.map(r=>[roomName(r),r.bookings.length])}/>}</Card>
   </div>
  </ImagingShell>;
 }

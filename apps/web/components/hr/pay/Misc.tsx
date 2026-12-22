@@ -8,6 +8,7 @@ import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
 import {uuidV4} from "../../../lib/uuid";
+import {StateMessage} from "../../dashboards/kit";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {DwCard,DwKv,DwPill,DwWho} from "../dw/Dw";
 import {fmtTime} from "../ui";
@@ -205,13 +206,14 @@ function parseInbox(body:unknown):Note[]|null{
 }
 export function Notifications(){
  const {t,lang}=usePay();
- const [state,setState]=useState<{phase:"loading"|"ready"|"failed";items:Note[]}>({phase:"loading",items:[]});
+ const [state,setState]=useState<{phase:"loading"|"ready"|"failed"|"denied";items:Note[]}>({phase:"loading",items:[]});
  const [again,setAgain]=useState(0);const [problem,setProblem]=useState("");
  const keys=useRef(new Map<string,string>());
  useEffect(()=>{
   const ctl=new AbortController();
   void fetch("/api/operations/proxy/connectors/M37/inbox",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:ctl.signal})
-   .then(async r=>{const items=r.ok?parseInbox(await r.json().catch(()=>null)):null;if(!ctl.signal.aborted)setState(items?{phase:"ready",items}:{phase:"failed",items:[]});})
+   // 403: this job has no inbox of its own. That is a right, not a failed read, and trying again would not help.
+   .then(async r=>{if(r.status===403){if(!ctl.signal.aborted)setState({phase:"denied",items:[]});return;}const items=r.ok?parseInbox(await r.json().catch(()=>null)):null;if(!ctl.signal.aborted)setState(items?{phase:"ready",items}:{phase:"failed",items:[]});})
    .catch(()=>{if(!ctl.signal.aborted)setState({phase:"failed",items:[]});});
   return()=>ctl.abort();
  },[again]);
@@ -238,8 +240,8 @@ export function Notifications(){
    <PayBtn label={t("notes.settings")} icon={Settings} href={payHref("notifications","settings")}/>
    <PayBtn label={t("notes.markAll")} icon={CheckCheck} reason={state.items.some(x=>!x.read)?null:t("c.nothingWaiting")} onClick={()=>void markAll()}/></>}/>
   {problem&&<div className="crit" role="alert"><b>{problem}</b></div>}
-  <PayList title={t("notes.title")} exportName="notifications" cols={[t("c.when"),t("notes.message"),t("notes.priority"),""]} rows={rows}
-   loading={state.phase==="loading"} failure={state.phase==="failed"?{ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]}:null} onRetry={()=>setAgain(x=>x+1)}/>
+  {state.phase==="denied"?<StateMessage kind="denied" title={t("notes.noInbox")} message={t("notes.noInboxHint")}/>:<PayList title={t("notes.title")} exportName="notifications" cols={[t("c.when"),t("notes.message"),t("notes.priority"),""]} rows={rows}
+   loading={state.phase==="loading"} failure={state.phase==="failed"?{ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]}:null} onRetry={()=>setAgain(x=>x+1)}/>}
  </>;
 }
 export function NotificationSettings(){

@@ -384,7 +384,9 @@ export async function readFacilityTriageQueue(request,options={}){
  // Whether this session may send a patient on to a consultation point (triage:queue or triage:handover): the triage screens then offer
  // "Sign and send to the doctor". A display hint only; the command route and clinical-core check the right itself on every request.
  const canSendToConsultation=["triage:queue","triage:handover"].some(x=>scope.staff.capabilities.includes(x));
- return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view,canSendToConsultation});
+ // Whether the priority names may be read (triage:prioritize): without it the screens do not ask for them (lib/triage/priority-names.ts).
+ const canReadPriorityNames=scope.staff.capabilities.includes("triage:prioritize");
+ return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view,canSendToConsultation,canReadPriorityNames});
 }
 /**
  * 19 Dec, My profile > Privileges: the signed-in person's OWN capabilities, as clinical-core resolved them for this bearer

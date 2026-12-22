@@ -141,7 +141,7 @@ export function SettingsPage({role,known,sectionId}:{role:RoleId;known:boolean;s
    <nav className={css.secNav} aria-label={w.settings}>{SPEC.settings.map(s=>{const I=iconOf(s.icon);return <Link key={s.id} className="button-secondary b" href={hrefOf("settings")+(s.id===SPEC.settings[0].id?"":"?section="+s.id)} aria-current={s.id===sec.id?"true":undefined}><I aria-hidden="true"/><span>{l2(s.name)}</span></Link>;})}</nav>
    <section className="cx-card"><div className="ch"><h2>{l2(sec.name)}</h2></div>{sec.desc&&<p className="fnote">{l2(sec.desc)}</p>}
     {!can&&<p className="fnote">{w.settingsRead}</p>}
-    {sec.rows.map(r=><div key={r.k} className={css.settingsRow}><div><b>{l2(r.label)}</b></div><span className={css.settingsVal}>{/* A safety rule the drawing marks as a lock is never a setting: it always reads Always on. */}{r.type==="lock"?(lang==="en"?"Always on":"Toujours actif"):w.notRead}</span></div>)}</section>
+    {sec.rows.map(r=><div key={r.k} className={css.settingsRow}><div><b>{l2(r.label)}</b></div><span className={css.settingsVal}>{/* A safety rule the drawing marks as a lock is never a setting: it always reads Always on. */}{r.type==="lock"?(lang==="en"?"Always on":"Toujours actif"):/* Nothing is read here: the values are changed in the hospital settings (the line above says so). */w.notConnected}</span></div>)}</section>
   </div>
  </Frame>;
 }

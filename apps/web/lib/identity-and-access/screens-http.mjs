@@ -64,7 +64,8 @@ const READS={
  roles:{list:"listRoles",ask:"screensAuthority",any:["ONBOARD","VERIFY"]},
  privileges:{list:"listPrivileges",ask:"screensAuthority",any:["PRIV_REQUEST","PRIV_APPROVE"]},
  procedures:{list:"listProcedures",ask:"screensAuthority",any:["PRIV_REQUEST","PRIV_APPROVE"]},
- sessions:{list:"listSessions",ask:"screensAuthority",any:["SESSION_REVOKE"]},
+ // SESSION_VIEW: the privacy and audit officer sees the list and can end no session.
+ sessions:{list:"listSessions",ask:"screensAuthority",any:["SESSION_REVOKE","SESSION_VIEW"]},
  audit:{list:"listAudit",ask:"screensAuthority",any:SCREENS_ANY},
  "break-glass":{list:"listBreakGlass",ask:"breakGlassAuthority",any:["REQUEST","REVIEW"]},
  "break-glass-eligible":{list:"listBgEligible",ask:"breakGlassAuthority",any:["REQUEST","REVIEW"]},

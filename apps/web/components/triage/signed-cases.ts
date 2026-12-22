@@ -1,3 +1,4 @@
+import {notePriorityRight} from "../../lib/triage/priority-names.ts";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {readHandoffState,signedPlacement,signedStanding,type HandoffState,type RecordedObservation,type SignedPlacement,type SignedStanding} from "../../lib/triage-handoff.mjs";
 
@@ -81,6 +82,7 @@ export async function loadSignedCases(listsOnly=false):Promise<SignedCases>{
    if(both.some(r=>[401,403,404].includes(r.status)))return {state:"hidden"};
    if(both.some(r=>r.status!==200))return {state:"failed"};
    const lists=await Promise.all(both.map(r=>r.json() as Promise<{items?:SignedRow[];truncated?:boolean}>));
+   notePriorityRight(lists[0]);
    if(lists.some(l=>!Array.isArray(l.items)))return {state:"failed"};
    const rows=[...new Map(lists.flatMap(l=>l.items as SignedRow[]).map(r=>[r.caseId,r] as const)).values()];
    return {state:"ready",rows,points:[],places:{},standings:{},truncated:lists.some(l=>l.truncated===true)};
@@ -91,6 +93,7 @@ export async function loadSignedCases(listsOnly=false):Promise<SignedCases>{
   const v=q.status===200?await q.json() as {items?:SignedRow[];truncated?:boolean}:null;
   const x=u.status===200?await u.json() as {items?:SignedRow[];truncated?:boolean}:null;
   if(!v||!Array.isArray(v.items)||!x||!Array.isArray(x.items)||!p.points)return {state:"failed"};
+  notePriorityRight(v);
   const points=p.points.filter(y=>y.active);
   const seen=new Set<string>(),rows=[...v.items,...x.items].filter(r=>!seen.has(r.caseId)&&!!seen.add(r.caseId));
   const places:Partial<Record<string,SignedPlacement>>={},standings:Partial<Record<string,SignedStanding>>={};

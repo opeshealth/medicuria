@@ -47,7 +47,7 @@ $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_id
 # It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
 $D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
 for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
-         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1; do
+         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1; do
   $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
 done
 $D <<SQL
@@ -137,8 +137,11 @@ V="now()+interval '1 year'"
    INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,true,$V) ON CONFLICT DO NOTHING;"
   [ -n "$PRIVACY" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$PRIVACY',false,true,true,$V) ON CONFLICT DO NOTHING;"
   # The privacy and audit officer reviews emergency access afterwards, as their drawn page says. Review only: they cannot ask for it.
+  # Their menu also has "Access reviews" and "Sessions and devices signed in": see only, no step (access_review_viewer_v1.sql).
   for k in jobprivacyandauditofficer jobprivacyandauditofficer2; do
-    a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',false,true,true,$V) ON CONFLICT DO NOTHING;"
+    a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',false,true,true,$V) ON CONFLICT DO NOTHING;
+   INSERT INTO medicuria_identity.admin_authorities(cell_id,facility_id,admin_id,active,valid_until,can_view_grants) VALUES('$CELL','$FAC','$a',true,$V,true) ON CONFLICT (cell_id,facility_id,admin_id) DO UPDATE SET can_view_grants=true;
+   INSERT INTO medicuria_identity.m33_authorities(cell_id,facility_id,admin_id,active,valid_until,can_view_sessions) VALUES('$CELL','$FAC','$a',true,$V,true) ON CONFLICT (cell_id,facility_id,admin_id) DO UPDATE SET can_view_sessions=true;"
   done
   for k in clinician prescriber surgeon specialtyclinician wardnurse triagenurse marnurse theatrenurse; do
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',true,false,true,$V) ON CONFLICT DO NOTHING;"

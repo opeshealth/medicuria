@@ -45,7 +45,7 @@ const URGENCY=["EMERGENCY","URGENT","ELECTIVE"];
 const WORDS={
  en:{signIn:"Sign in to continue.",signInLink:"Sign in",denied:"You do not have access to this screen. Ask your administrator.",
   unavailable:"The theatre list could not be loaded. Nothing was changed.",notAllowed:"You are not allowed to do this step.",
-  setup:"This screen is not ready yet. An administrator must set up and approve:",all:"All",nameMissing:"Name not available",
+  setup:"This screen is not ready yet. Under Theatre settings below, one person proposes each entry (for example the theatre nurse) and another approves it (for example the surgeon). Still missing:",all:"All",nameMissing:"Name not available",
   surgeon:"Surgeon",staffMember:"Staff member",receiverOn:"Receiver on shift",close:"Close case",phases:"Safety checks",
   countBad:"The count does not match",countBadBody:"Check swabs, needles and instruments, then record a matching count before you close the case.",
   countOk:"Counts match. Items checked: ",idUnavailable:"Patient details unavailable — cannot confirm identity. Ask for access to the patient record, or check the patient's identity another way before going on.",
@@ -57,7 +57,7 @@ const WORDS={
   noConsent:"No consent proof on file.",teamNote:"The team is named on the operation record.",docPreview:"Print preview",none:"—"},
  fr:{signIn:"Connectez-vous pour continuer.",signInLink:"Se connecter",denied:"Vous n’avez pas accès à cet écran. Adressez-vous à votre administrateur.",
   unavailable:"La liste du bloc opératoire n’a pas pu être chargée. Rien n’a été modifié.",notAllowed:"Vous n’êtes pas autorisé à effectuer cette étape.",
-  setup:"Cet écran n’est pas encore prêt. Un administrateur doit définir et faire approuver :",all:"Tous",nameMissing:"Nom non disponible",
+  setup:"Cet écran n’est pas encore prêt. Dans les paramètres du bloc ci-dessous, une personne propose chaque élément (par exemple l’infirmier du bloc) et une autre l’approuve (par exemple le chirurgien). Il manque encore :",all:"Tous",nameMissing:"Nom non disponible",
   surgeon:"Chirurgien",staffMember:"Membre du personnel",receiverOn:"Destinataire en poste",close:"Fermer le dossier",phases:"Contrôles de sécurité",
   countBad:"Le comptage ne concorde pas",countBadBody:"Vérifiez les compresses, les aiguilles et les instruments, puis enregistrez un comptage concordant avant de clôturer le dossier.",
   countOk:"Comptages concordants. Éléments vérifiés : ",idUnavailable:"Coordonnées du patient indisponibles — identité impossible à confirmer. Demandez l’accès au dossier du patient, ou vérifiez son identité autrement avant de continuer.",

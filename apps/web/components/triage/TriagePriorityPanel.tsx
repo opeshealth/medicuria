@@ -1,4 +1,5 @@
 "use client";
+import {notePriorityRight,priorityRight,usePriorityRight} from "../../lib/triage/priority-names";
 import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CircleAlert,CircleCheck,RefreshCw,ShieldCheck} from "lucide-react";
@@ -37,23 +38,27 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
  const commands=useRef(new Map<string,string>());
  const {ask,dialog}=useConfirmDialog(lang);
 
- useEffect(()=>{let live=true;void (async()=>{
+ const may=usePriorityRight();
+ useEffect(()=>{let live=true;if(may)void (async()=>{
   try{
    const r=await get("/api/clinical/triage/acuity-labels");
    if(r.status!==200)return;
    const v=await r.json() as {active?:{labels?:Label[]}|null};
    if(live)setLabels(v.active&&Array.isArray(v.active.labels)?v.active.labels:null);
   }catch{/* panel stays hidden */}
- })();return()=>{live=false;};},[]);
+ })();return()=>{live=false;};},[may]);
  const load=useCallback(async()=>{
   try{
    const r=await get("/api/clinical/triage/facility-queue?view=AWAITING_PRIORITY");
    const v=r.status===200?await r.json() as {items?:Row[];truncated?:boolean}:null;
    if(!v||!Array.isArray(v.items)){setState("failed");return;}
+   notePriorityRight(v);
    setRows(v.items.filter(x=>x.stage==="ASSESSED"));setTruncated(v.truncated===true);setState("ready");
   }catch{setState("failed");}
  },[]);
  const allowed=labels!==undefined;
+ // No list of the page has said yet whether this job may read the names: this panel's own list is read for the answer.
+ useEffect(()=>{if(priorityRight()===undefined)void load();},[load]);
  useEffect(()=>{if(allowed)void load();},[allowed,load,refreshKey]);
  useAutoRefresh(load,allowed);
  const who=usePatientIdentities(rows.map(r=>r.patientId));

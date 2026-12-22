@@ -82,6 +82,8 @@ const D = {
  "c.signIn": ["Sign in", "Se connecter"],
  "c.notAllowed": ["Not allowed", "Non autorisé"],
  "c.notAllowedHint": ["Your job cannot open this page.", "Votre poste ne permet pas d’ouvrir cette page."],
+ "notes.noInbox": ["Your job has no notification inbox", "Votre poste n’a pas de boîte de notifications"],
+ "notes.noInboxHint": ["Your job does not hold the right to receive notifications here. Ask the system administrator to add it.", "Votre poste n’a pas le droit de recevoir des notifications ici. Demandez à l’administrateur système de l’ajouter."],
  "c.error": ["This could not be read", "Lecture impossible"],
  "c.errorHint": ["It is not shown as empty. Try again.", "La liste n’est pas présentée comme vide. Réessayez."],
  "c.notFound": ["Not found", "Introuvable"],

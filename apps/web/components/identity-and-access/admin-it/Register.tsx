@@ -14,7 +14,7 @@ import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
 import {showTime} from "../../../lib/facility-profile";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,readerWords,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {pageHref} from "./nav";
@@ -153,7 +153,7 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
        {first&&<Btn primary label={actLabel(first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup
         disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
-    :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} onRetry={()=>void data.reloadAll()}/>
+    :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} holder={readerWords(page,lang)} onRetry={()=>void data.reloadAll()}/>
     :<Empty text={ready?t.nothing:t.notConnectedList}/>}
   </div>
   <div className="listtools">

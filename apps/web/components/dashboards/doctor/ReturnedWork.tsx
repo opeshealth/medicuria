@@ -105,7 +105,9 @@ export function useReturnedWork(rx:readonly MedicationOrder[]|null|undefined,on=
   const blood=[...new Map([...(asked.data??[]),...(refused.data??[])].map(b=>[b.key,b])).values()];
   return returnedWork({imaging:img.data,lab:lab.data,ordered:ordered.data,blood,questions:questions.rows.map(q=>({...q,what:names.get(q.order??"")??null}))},me);
  },[rx,img.data,lab.data,ordered.data,asked.data,refused.data,questions.rows,me]);
- const phases:Record<Source,ReadPhase>={rx:open.phase==="ready"?questions.phase:open.phase,lab:lab.phase,img:img.phase,blood:refused.phase};
+ // A doctor whose prescriptions were read and are none has no pharmacist question to read: nothing was asked, so nothing failed.
+ const noRx=on&&rx!==null&&rx!==undefined&&rx.length===0;
+ const phases:Record<Source,ReadPhase>={rx:noRx?"ready":open.phase==="ready"?questions.phase:open.phase,lab:lab.phase,img:img.phase,blood:refused.phase};
  return {items,phases,failed:Object.values(phases).includes("failed"),
   reading:!on||[img,lab,refused,open].some(r=>r.phase==="reading"&&r.data===null),refresh:()=>setAgain(n=>n+1)};
 }

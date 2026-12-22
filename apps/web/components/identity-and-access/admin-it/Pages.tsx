@@ -7,7 +7,7 @@ import {usePreview} from "../../drawn-support/DualPreview";
 import {showDate,useFacilityProfile} from "../../../lib/facility-profile";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actsFor,bi,fieldLabel,isDone,registersFor,roleWords,type LogLine,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {actsFor,bi,fieldLabel,isDone,notYoursList,registersFor,roleWords,type LogLine,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText} from "./ui";
 import {pageHref} from "./nav";
 import {useAdminData} from "./useAdminData";
@@ -24,7 +24,9 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
  const fp=useFacilityProfile() as {values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
  const readable=regs.filter(p=>data.reads[p]?.phase==="ready");
- const unread=regs.filter(p=>{const ph=data.reads[p]?.phase;return ph&&ph!=="ready"&&ph!=="loading"&&ph!=="none";});
+ // A list the service refuses to this job is not a failed read: it is named with who holds it. Every other failure stays "could not be read".
+ const refused=regs.filter(p=>data.reads[p]?.phase==="forbidden");
+ const unread=regs.filter(p=>{const ph=data.reads[p]?.phase;return ph&&ph!=="ready"&&ph!=="loading"&&ph!=="none"&&ph!=="forbidden";});
  const unconnected=regs.filter(p=>data.reads[p]?.phase==="none");
  const todo=readable.flatMap(p=>(data.rows[p]??[]).filter(r=>actsFor(SPEC.screens[p],r,role).length&&!isDone(r.st)).map(r=>[p,r] as [string,Row]));
  const first=todo.find(([,r])=>r.urgent)??todo[0];
@@ -46,12 +48,13 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
     {first?<Btn primary label={t.nextItem} icon="player-play" onClick={()=>go(first[0],first[1])}/>:mine[0]&&<Btn primary label={bi(SPEC.screens[mine[0]].n,lang)} icon="player-play" onClick={()=>go(mine[0])}/>}
     {mine.map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}
    </div>
+   {refused.length>0&&<p className="note" role="status" data-not-yours="">{t.notYoursLine(notYoursList(refused,lang))}</p>}
    {(unread.length>0||unconnected.length>0)&&<p className="note" role="status">
     {unread.length>0&&t.someNotRead(unread.length)}{unread.length>0&&unconnected.length>0&&" "}
     {unconnected.length>0&&(lang==="fr"?unconnected.length+" liste(s) ne sont pas encore connectées et ne sont pas comptées.":unconnected.length+" list(s) are not connected yet and are not counted.")}</p>}
    <div className="cx-kpis">
     <button type="button" className="cx-kpi warn" onClick={()=>first?go(first[0],first[1]):regs[0]&&go(regs[0])}><span><Ico name="clock"/></span><div><small>{t.waitingForMe}</small><b>{loading?"…":atLeast(todo.length,waitingCut)}</b></div></button>
-    {regs.slice(0,3).map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":t.notRead}</b></div></button>;})}
+    {regs.slice(0,3).map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":ph==="forbidden"?t.notYours:t.notRead}</b></div></button>;})}
    </div>
    <div className="stack">
     <Card title={t.workWaiting}>
@@ -87,7 +90,7 @@ export function ReportsPage({role}:{role:RoleKey}){
    const cols=s.f.slice(0,3);
    return <Card key={p} title={name} extra={undefined}>
     {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingYet}/>
-     :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:t.notRead} icon="alert-circle"/>}
+     :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
     <div className="cx-row"><Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
      onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/></div>
    </Card>;})}</div>

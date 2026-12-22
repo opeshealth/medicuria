@@ -6,6 +6,7 @@ import http from "node:http";
 import http2 from "node:http2";
 import { WEB_HOST, writeAuthNavigationError } from "./auth-navigation.mjs";
 import { edgeRoutes } from "./edge-routes.mjs";
+import { writeUpdatingPage } from "./updating-page.mjs";
 
 const dir = "/run/medicuria/";
 const PUBLIC_PORT = /^[0-9]{2,5}$/.test(process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "") ? process.env.MEDICURIA_SYNTHETIC_WEB_PORT : "13443";
@@ -68,6 +69,8 @@ const handler = (req, res) => {
       if (gone()) return;
       try {
         if (!res.headersSent && writeAuthNavigationError(view, res, 502)) return;
+        // The web app or the sign-in does not answer: a release is restarting it.
+        if (!res.headersSent && writeUpdatingPage({ method: req.method, url: req.url, headers: inbound }, res)) return;
         if (!res.headersSent) res.writeHead(502);
         res.end();
       } catch { /* the client already left */ }

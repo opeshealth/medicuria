@@ -13,6 +13,7 @@
  * and emergencies are put on top, even though the drawn sub-line says "longest wait first".
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {notePriorityRight,usePriorityRight} from "../../lib/triage/priority-names";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -156,16 +157,20 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",READ);
    if(r.status===401||r.status===403||r.status===404){setRows([]);setPhase("denied");return null;}
    if(r.status!==200){setPhase(p=>p==="ready"?p:"failed");return null;}
-   const v=await r.json() as {items?:Row[];canSendToConsultation?:boolean};
+   const v=await r.json() as {items?:Row[];canSendToConsultation?:boolean};notePriorityRight(v);
    const list=Array.isArray(v.items)?v.items.filter(x=>UUID.test(x.caseId)&&UUID.test(x.patientId)&&Number.isInteger(x.revision)):[];
    setRows(list);setCanSend(v.canSendToConsultation===true);setPhase("ready");return list;
   }catch{setPhase(p=>p==="ready"?p:"failed");return null;}
  },[]);
+ // The priority names, only for a job that may read them; the others see the recorded codes.
+ const may=usePriorityRight();
+ useEffect(()=>{
+  if(may)void fetch("/api/clinical/triage/acuity-labels",READ).then(async r=>{if(r.status===200){const v=await r.json() as {active?:{labels?:Label[]}|null};setLabels(v.active&&Array.isArray(v.active.labels)?v.active.labels:null);}}).catch(()=>{});
+ },[may]);
  useEffect(()=>{
   void load();
   const tick=setInterval(()=>{setNow(Date.now());if(document.visibilityState==="visible")void load();},30_000);
   void readConsultationPoints().then(r=>{if(r.points)setPoints(r.points.filter(p=>p.active&&UUID.test(p.pointId)));}).catch(()=>{});
-  void fetch("/api/clinical/triage/acuity-labels",READ).then(async r=>{if(r.status===200){const v=await r.json() as {active?:{labels?:Label[]}|null};setLabels(v.active&&Array.isArray(v.active.labels)?v.active.labels:null);}}).catch(()=>{});
   void fetch("/api/clinical/triage/stations",READ).then(async r=>{if(r.status===200){const v=await r.json() as {stations?:Station[]};setStations((v.stations??[]).filter(x=>x.active&&UUID.test(x.id)));}}).catch(()=>{});
   // A case named in the address (from the home, a deep link or a reload) opens its triage card.
   const q=new URLSearchParams(window.location.search).get("case")??"";if(UUID.test(q))setSel(q.toLowerCase());

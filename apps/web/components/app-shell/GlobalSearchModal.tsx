@@ -35,6 +35,8 @@ const T = {
   ownEmpty: "Type at least 2 characters to search, or choose a page below.",
   ownNone: "Nobody on your lists and no page matches.",
   ownPart: "One of your lists could not be read in full, so a patient may be missing here.",
+  nobody: "No patient matched.",
+  nobodyOwn: "No patient on your own lists matched. Your job searches only its own patients.",
   noScreen: "No page has this name.",
   close: "Close search",
   searching: "Searching patients…",
@@ -63,6 +65,8 @@ const T = {
   ownEmpty: "Saisissez au moins 2 caractères pour chercher, ou choisissez une page ci-dessous.",
   ownNone: "Personne sur vos listes et aucune page ne correspond.",
   ownPart: "Une de vos listes n’a pas pu être lue en entier : un patient peut manquer ici.",
+  nobody: "Aucun patient ne correspond.",
+  nobodyOwn: "Aucun patient de vos listes ne correspond. Votre poste ne cherche que ses propres patients.",
   noScreen: "Aucune page ne porte ce nom.",
   close: "Fermer la recherche",
   searching: "Recherche de patients…",
@@ -135,6 +139,8 @@ export function GlobalSearchModal({
  /** Why no patients are shown, when the search was not simply answered: never told as "nobody found". */
  const [problem, setProblem] = useState<Exclude<PatientSearch["state"], "ready"> | null>(null);
  const [loading, setLoading] = useState(false);
+ /** The words the patient search has answered: "nobody matched" is said for these words only, never while a search is still running. */
+ const [answered, setAnswered] = useState("");
  /** The patients of the job's own lists, read once each time the box is opened. */
  const [own, setOwn] = useState<OwnPatients | null>(null);
  useEffect(() => {
@@ -164,10 +170,11 @@ export function GlobalSearchModal({
   const q = query.trim();
   setProblem(null);
   setPatients([]);
+  setAnswered("");
   if (ownPatients) {
    setLoading(q.length >= 2 && !own);
    if (q.length < 2 || !own) return;
-   if (own.state === "ready") setPatients(matchOwn(own.patients, q, 6)); else setProblem(own.state);
+   if (own.state === "ready") { setPatients(matchOwn(own.patients, q, 6)); setAnswered(q); } else setProblem(own.state);
    return;
   }
   if (q.length < 2) {
@@ -181,6 +188,7 @@ export function GlobalSearchModal({
     if (ctrl.signal.aborted) return;
     setPatients(found.patients);
     setProblem(found.state === "ready" ? null : found.state);
+    if (found.state === "ready") setAnswered(q);
     setLoading(false);
    });
   }, 350);
@@ -189,6 +197,9 @@ export function GlobalSearchModal({
    ctrl.abort();
   };
  }, [open, query, canSearchPatients, ownPatients, own]);
+
+ /** This job has neither the registry nor lists of its own to look in: the box finds pages only. */
+ const limitedToPages = !canSearchPatients && !ownPatients;
 
  const matchingScreens = useMemo(() => {
   const q = query.trim().toLowerCase();
@@ -255,6 +266,10 @@ export function GlobalSearchModal({
   }
  };
 
+ /** The list of pages can match while no patient does: that is said on its own line, so pages alone never read as "the patient is missing". */
+ const nobody = !allPages && !loading && !problem && answered !== "" && answered === query.trim() && patients.length === 0;
+ // A job that may search no patient at all is told so, instead of being shown pages as the answer to a name.
+ const mayNot = !allPages && limitedToPages && query.trim().length >= 2;
  const patientResults = allResults.filter((r) => r.kind === "patient");
  const screenResults = allResults.filter((r) => r.kind === "screen");
  // The quick search shows one list of screens; "All my pages" one list for each work area, in the order of the menu.
@@ -307,6 +322,8 @@ export function GlobalSearchModal({
     {drawnFind && !limited && <p className={styles.searchDialogMeta} data-order-search={orders === "off" ? "not-connected" : "connected"}><strong>{t.ordersLabel}:</strong> {orders === null ? t.ordersHint : orders === "denied" ? t.ordersDenied : orders === "off" ? t.ordersNotConnected : t.ordersFound(orders)}</p>}
     {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
     {!loading && problem && <p className={styles.searchDialogMeta} role="status" data-patient-search={problem}>{t.problem[problem]}</p>}
+    {nobody && !ownPart && <p className={styles.searchDialogMeta} role="status" data-patient-search="none">{ownPatients ? t.nobodyOwn : t.nobody}</p>}
+    {mayNot && <p className={styles.searchDialogMeta} role="status" data-patient-search="pages-only">{t.problem.denied}</p>}
     {!loading && ownPart && <p className={styles.searchDialogMeta} role="status" data-patient-search="part">{t.ownPart}</p>}
     {allResults.length > 0 && (
      <div id={listId} role="listbox" aria-label={title}>
@@ -370,7 +387,7 @@ export function GlobalSearchModal({
       ))}
      </div>
     )}
-    {!loading && !problem && allResults.length === 0 && (
+    {!loading && !problem && allResults.length === 0 && !mayNot && (!nobody || ownPart) && (
      <p className={styles.searchDialogMeta}>{allPages ? t.noPage : limited ? (query.trim() ? (ownPatients ? t.ownNone : t.noScreen) : t.ownEmpty) : query.trim() ? t.noMatch : t.empty}</p>
     )}
    </div>

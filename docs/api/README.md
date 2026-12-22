@@ -44,7 +44,7 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-121 other contract files are in `contracts/openapi`: 121 written as OpenAPI 3.1.0.
+122 other contract files are in `contracts/openapi`: 122 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
@@ -142,6 +142,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-operations-document-store-v1.yaml`](../../contracts/openapi/medicuria-operations-document-store-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-evidence-issuance-v1.json`](../../contracts/openapi/medicuria-operations-evidence-issuance-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-facility-settings-v1.json`](../../contracts/openapi/medicuria-operations-facility-settings-v1.json) | 3.1.0 | 1.1.0 |
+| [`medicuria-operations-former-records-v1.json`](../../contracts/openapi/medicuria-operations-former-records-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m15-blood-donors-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-donors-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-operations-m15-blood-requests-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-requests-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-operations-m15-blood-units-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-units-v1.yaml) | 3.1.0 | 1.2.0 |

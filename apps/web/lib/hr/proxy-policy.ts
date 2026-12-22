@@ -91,6 +91,12 @@ export function safeQuery(search: URLSearchParams, path?: string): URLSearchPara
    out.append(k,v);
    continue;
   }
+  // The payroll report covers a number of months (the service accepts 1 to 36).
+  if(path==="payroll-reports/summary"){
+   if(k!=="months"||out.has(k)||!/^(?:[1-9]|[12]\d|3[0-6])$/.test(v))return null;
+   out.append(k,v);
+   continue;
+  }
   if (!QUERY_KEYS.has(k) || v.length > 80 || /[\u0000-\u001f]/.test(v)) return null;
   out.append(k, v);
  }

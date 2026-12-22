@@ -23,6 +23,8 @@ const fieldsOf=(section:ProfileSectionKey)=>PROFILE_FIELDS[section] as Name[];
 
 export type ProfileStore=ReturnType<typeof useHospitalProfile>;
 /** One read of the hospital profile for the three sections that save parts of it. A section saves only its own fields. */
+/** The reason the installation script stored with the first version. The record itself is never changed; only its words on screen are. */
+const FIRST_SETUP=new Set(["Hospital profile for the demonstration stack"]);
 export function useHospitalProfile(){
  const [profile,setProfile]=useState<Profile|null>(null);
  const [draft,setDraft]=useState<ProfileValues|null>(null);
@@ -169,6 +171,6 @@ function ProfileHistory({locale,history}:{locale:Locale;history:ProfileChange[]|
     <tbody>{history.map(h=><tr key={h.version}>
      <td data-label={t.hWhen}>{/^\d{4}-\d{2}-\d{2}T/.test(h.changedAt)?showTime(h.changedAt):h.changedAt}</td>
      <td data-label={t.hWhat}>{[...new Set(h.changedFields.map(name=>fieldWord(name,locale)))].join(", ")}</td>
-     <td data-label={t.hReason}>{h.reason}</td><td data-label={t.hWho}>{person(h.changedBy,t)||t.staff}</td></tr>)}</tbody></table></div>}
+     <td data-label={t.hReason}>{FIRST_SETUP.has(h.reason)?(locale==="fr"?"Première mise en place du profil de l’hôpital":"First set-up of the hospital profile"):h.reason}</td><td data-label={t.hWho}>{person(h.changedBy,t)||t.staff}</td></tr>)}</tbody></table></div>}
  </Panel>;
 }

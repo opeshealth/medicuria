@@ -1,4 +1,5 @@
 "use client";
+import {notePriorityRight,usePriorityRight} from "../../../lib/triage/priority-names";
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -32,6 +33,7 @@ async function readQueue(url:string,signal:AbortSignal):Promise<Read>{
  try{
   const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
+  if(res.status===200)notePriorityRight(body);
   return readPhase(res.status,body);
  }catch{return {phase:"unavailable"};}
 }
@@ -89,10 +91,11 @@ export function useTriageHome(state:ShellState,enabled:boolean){
 /** The hospital's own priority names, read once per session. Unavailable (including a role that may not read them) stays null: the board then shows the codes. */
 function useAcuityLabels(state:ShellState,enabled:boolean):AcuityLabel[]|null|undefined{
  const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
- const session=[state.scopeKey,state.user,state.facility].join("|");
+ const session=[state.scopeKey,state.user,state.facility].join("|"),may=usePriorityRight();
  useEffect(()=>{
   setLabels(undefined);
-  if(!enabled)return;
+  if(!enabled||may===undefined)return;// the queue read says whether this job may read the names
+  if(!may){setLabels(null);return;}
   const c=new AbortController();
   void (async()=>{
    try{
@@ -102,7 +105,7 @@ function useAcuityLabels(state:ShellState,enabled:boolean):AcuityLabel[]|null|un
    }catch{if(!c.signal.aborted)setLabels(null);}
   })();
   return ()=>c.abort();
- },[session,enabled]);
+ },[session,enabled,may]);
  return labels;
 }
 

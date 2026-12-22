@@ -1,4 +1,5 @@
 "use client";
+import {notePriorityRight,usePriorityRight} from "../../../../lib/triage/priority-names";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {REFRESH_MS,SOURCES,SOURCE_KEYS,hasRows,mergeDepartment,parseAcuityLabels,readPhase,type AcuityLabel,type Phase,type Read,type SourceKey} from "../../../../lib/dashboards/triage.mjs";
 
@@ -14,6 +15,7 @@ async function readQueue(url:string,signal:AbortSignal):Promise<Read>{
  try{
   const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:own.signal});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
+  if(res.status===200)notePriorityRight(body);
   return readPhase(res.status,body);
  }catch{return {phase:"unavailable"};}
  finally{window.clearTimeout(timer);signal.removeEventListener("abort",stop);}
@@ -64,7 +66,10 @@ export function useEmergencyReads(){
   return ()=>{c.abort();busy.current=false;};
  },[tick]);
 
+ const may=usePriorityRight();
  useEffect(()=>{
+  if(may===undefined)return;// the queue read says whether this job may read the names
+  if(!may){setLabels(null);return;}
   const c=new AbortController();
   void (async()=>{
    try{
@@ -74,7 +79,7 @@ export function useEmergencyReads(){
    }catch{if(!c.signal.aborted)setLabels(null);}
   })();
   return ()=>c.abort();
- },[]);
+ },[may]);
 
  useEffect(()=>{
   setOnline(typeof navigator==="undefined"||navigator.onLine!==false);

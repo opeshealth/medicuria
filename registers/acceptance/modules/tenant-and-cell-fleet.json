@@ -515,7 +515,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: panels asking for the same list in the same instant share one read. No production approval.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/tenant-and-cell-fleet.json",
     "extractedItems": 25,

@@ -66,12 +66,14 @@ export function createScreensService({pool}){
    * active, unexpired m33_authorities row the write functions check. No row: no authority.
    */
   screensAuthority:identity=>S(identity,async c=>names((await c.query(
-   `SELECT a.can_onboard,a.can_verify,a.can_request_privilege,a.can_approve_privilege,a.can_revoke_session
+   // The see-only flag (access_review_viewer_v1.sql) is read by name, so a database that does not have it yet answers "no" instead of failing.
+   `SELECT a.can_onboard,a.can_verify,a.can_request_privilege,a.can_approve_privilege,a.can_revoke_session,
+     COALESCE((to_jsonb(a)->>'can_view_sessions')::boolean,false) AS can_view_sessions
      FROM medicuria_identity.m33_authorities a
      WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.admin_id=$3 AND a.active AND a.valid_until>clock_timestamp() LIMIT 1`,
    [identity.cell,identity.facility,identity.adminId])).rows[0],
    [["ONBOARD","can_onboard"],["VERIFY","can_verify"],["PRIV_REQUEST","can_request_privilege"],
-    ["PRIV_APPROVE","can_approve_privilege"],["SESSION_REVOKE","can_revoke_session"]])),
+    ["PRIV_APPROVE","can_approve_privilege"],["SESSION_REVOKE","can_revoke_session"],["SESSION_VIEW","can_view_sessions"]])),
   /** Which emergency access authorities this person holds now, by the names bg_assert_authority checks (same bg_authorities row). */
   breakGlassAuthority:identity=>B(identity,async c=>names((await c.query(
    `SELECT a.can_request,a.can_review FROM medicuria_identity.bg_authorities a
@@ -117,7 +119,12 @@ export function createScreensService({pool}){
    return {status:r.rows[0].s};
   }),
   listSessions:identity=>S(identity,async c=>{
-   await c.query("SELECT medicuria_identity.m33s_authority($1,$2,$3,'SESSION_REVOKE'),set_config('medicuria.actor',$3::uuid::text,true)",
+   // A person who may only see the sessions holds the see-only flag; everyone else must hold the right to end them. The row policy checks both again.
+   const viewer=await c.query(`SELECT true AS ok FROM medicuria_identity.m33_authorities a WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.admin_id=$3
+     AND a.active AND a.valid_until>clock_timestamp() AND (to_jsonb(a)->>'can_view_sessions')::boolean LIMIT 1`,
+    [identity.cell,identity.facility,identity.adminId]);
+   if(viewer.rows[0]?.ok===true)await c.query("SELECT set_config('medicuria.actor',$1::uuid::text,true)",[identity.adminId]);
+   else await c.query("SELECT medicuria_identity.m33s_authority($1,$2,$3,'SESSION_REVOKE'),set_config('medicuria.actor',$3::uuid::text,true)",
     [identity.cell,identity.facility,identity.adminId]);
    return (await c.query(
    `SELECT session_ref,actor_id,authenticator,created_at,last_activity_at,expires_at,revoked_at,revoked_by,revoke_reason,

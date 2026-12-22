@@ -391,7 +391,7 @@ function DrugInfoPage(){
  const {medicine}=useFocus();
  useOnce(!!medicine&&med.list.length>0,()=>show(medicine!));
  return <><MedicineList med={med} open={go} dose={code=><DoseCell code={code}/>} caution={code=>{const c=med.detailOf(code)?.restrictions.map(r=>caution(lang,r)).filter(Boolean).join(", ");return c?<span>{c}</span>:<span title={say(...NOT_YET)}>—</span>;}}/>
-  <p className={css.g} style={{marginTop:10}}>{say("Example text. The hospital's approved drug reference must supply it.","Texte d’exemple. La référence approuvée de l’hôpital doit le fournir.")}</p>{drawer.node}</>;
+  <p className={css.g} style={{marginTop:10}}>{say("Doses and cautions come from the hospital's approved drug reference. A dash means that nothing is approved for that medicine yet.","Les doses et précautions viennent de la référence approuvée de l’hôpital. Un tiret indique que rien n’est encore approuvé pour ce médicament.")}</p>{drawer.node}</>;
 }
 /** The usual adult dose of the hospital's approved reference for one row shown (at most one page of rows is read). No reference: a dash, never a guess. */
 function DoseCell({code}:{code:string}){

@@ -1,4 +1,5 @@
 "use client";
+import {priorityRight} from "../../lib/triage/priority-names";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -192,6 +193,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  }
  async function loadLabels(){
   if(labels!==undefined)return;
+  if(priorityRight()===false){setLabels(null);return;}// not this job's: the route would refuse
   try{
    const res=await fetch("/api/clinical/triage/acuity-labels",{cache:"no-store",credentials:"same-origin",redirect:"error",headers:{Accept:"application/json"}});
    const v=res.status===200?await res.json():null;

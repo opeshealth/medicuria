@@ -6,6 +6,7 @@
  * export is a spreadsheet file of the same figures the dashboard already counted — nothing is fetched for the export
  * that is not already on the page, and a figure with no read behind it stays "—".
  */
+import {usePriorityRight} from "../../../lib/triage/priority-names";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useState} from "react";
 import {FileSpreadsheet} from "lucide-react";
@@ -39,17 +40,20 @@ export function PriorityGivenChart({lang}:{lang:Lang}){
  const signed=useSignedCases(true,true);
  const [labels,setLabels]=useState<Label[]|null>(null);
  const [labelsFailed,setLabelsFailed]=useState(false);
+ const may=usePriorityRight();// known once the signed cases were read; without the right the recorded codes are shown
  useEffect(()=>{let live=true;
+  if(may===undefined)return;
+  if(!may){setLabelsFailed(true);return;}
   void fetch("/api/clinical/triage/acuity-labels",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}})
    .then(async r=>{if(!live)return;if(r.status!==200){setLabelsFailed(true);return;}const v=await r.json() as {active?:{labels?:Label[]}|null};setLabels(Array.isArray(v.active?.labels)?v.active.labels:null);if(!Array.isArray(v.active?.labels))setLabelsFailed(true);})
    .catch(()=>{if(live)setLabelsFailed(true);});
-  return()=>{live=false;};},[]);
+  return()=>{live=false;};},[may]);
  const rows:ChartRow[]=useMemo(()=>{
   if(signed.read?.state!=="ready")return [];
   return priorityCounts(signed.read.rows,labels??[],lang) as ChartRow[];
  },[signed.read,labels,lang]);
  // The counts come from the signed cases. A hospital without approved priority names (or a failed read of them) sees the recorded codes, not an empty card.
- if(signed.read===null||labels===null&&!labelsFailed)return <p role="status">{d.reading}</p>;
+ if(signed.read===null||signed.read.state==="ready"&&labels===null&&!labelsFailed)return <p role="status">{d.reading}</p>;
  if(signed.read.state!=="ready")return <p role="status">{signed.read.state==="hidden"?d.signedDenied:d.signedUnread}</p>;
  return <Bars rows={rows} empty={d.noPriority}/>;
 }

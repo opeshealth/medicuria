@@ -93,10 +93,10 @@ export function StockScan(){
      rows={(rows??[]).map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:[<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>,str(r.lot),str(r.bin),typeof r.available==="number"?r.available:"—",str(r.expiryDate)||"—",
       <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/items/"+str(r.itemId)} onClick={()=>rememberStockRecord("/workforce/stores/items/"+str(r.itemId),str(r.title))}>{fr?"Ouvrir":"Open"}</Link>]}))}/>}
   </section>}
-  <Card id="stock-scan-samples" title={fr?"Exemples de codes-barres":"Sample barcodes"}>{codes===undefined?<Line>{fr?"Chargement…":"Loading…"}</Line>
+  <Card id="stock-scan-samples" title={fr?"Articles avec code-barres":"Items with a barcode"}>{codes===undefined?<Line>{fr?"Chargement…":"Loading…"}</Line>
    :codes===null?<Line>{fr?"La liste des codes des articles n’a pas pu être lue. Utilisez « Saisir un code-barres ».":"The item code list could not be read. Use \"Enter a barcode\"."}</Line>
    :withCode.length===0?<Line>{fr?"Aucun article n’a encore de code.":"No item has a code yet."}</Line>
-   :<><Table caption={fr?"Exemples de codes-barres":"Sample barcodes"} cols={[fr?"Article":"Item",fr?"Code-barres":"Barcode",""]} rows={withCode.slice(0,6).map(r=>({key:str(r.itemId),cells:[
+   :<><Table caption={fr?"Articles avec code-barres":"Items with a barcode"} cols={[fr?"Article":"Item",fr?"Code-barres":"Barcode",""]} rows={withCode.slice(0,6).map(r=>({key:str(r.itemId),cells:[
      <b key="t">{str(r.title)||str(r.sku)}</b>,<span key="c" className="cx-code">{str(r.sku)}</span>,
      <button key="o" type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>{setCode(str(r.sku));void go(str(r.sku));}}><ArrowRight aria-hidden="true"/>{fr?"Ouvrir":"Open"}</button>]}))}/>
     {/* The first 6 codes, as drawn; the line says there are more, so nothing is cut silently. */}

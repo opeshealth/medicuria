@@ -2,7 +2,7 @@
 import {useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
 import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
 import jobCards from "../../lib/job-cards.json";
@@ -127,6 +127,11 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  setViewerAccess(state.signedIn?state.statuses:null); // before the page inside runs its reads
  const pathname=usePathname()||"/";
  const router=useRouter();
+ /** Fetches the page of the menu line the person is on, so the click still answers quickly. The router keeps one answer per address. */
+ const fetchAhead=useCallback((event:{target:EventTarget})=>{
+  const link=(event.target as Element).closest?.("a[href]"),href=link?.getAttribute("href");
+  if(href?.startsWith("/"))router.prefetch(href);
+ },[router]);
  const facility=useFacilityProfile().values;
  const [lang,change]=useShellLanguage();
  // In French the hospital's own French name (setting m31.branding.nameFr) when it has given one.
@@ -712,15 +717,17 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    <aside id="app-sidebar" data-shell-sidebar className={styles.sidebar} data-open={open||undefined} aria-label={t.sidebar}>
     {/* The pharmacy drawing: the same logo, white, at the top of its full-height sidebar. */}
     {ownBar&&<div className={styles.sideBrand} aria-hidden="true" data-drawn-logo="">{/* eslint-disable-next-line @next/next/no-img-element -- a data image, nothing to optimise */}<img src={DRAWN_LOGO} alt="" width={200} height={44}/></div>}
-    {state.signedIn&&<nav aria-label={t.nav}>
+    {/* A menu of 30 pages prefetched itself on every page: about 25 requests in front of the page's own reads. A page is now fetched ahead only when
+       the pointer or the keyboard reaches its line. */}
+    {state.signedIn&&<nav aria-label={t.nav} onPointerOver={fetchAhead} onFocus={fetchAhead}>
      {drawn?.role==="laboratory"&&<button type="button" className={styles.miniToggle} aria-expanded={!iconsOnly} aria-label={iconsOnly?t.showWords:t.iconsOnly} title={iconsOnly?t.showWords:t.iconsOnly} data-shell-mini onClick={()=>setIconsOnly(v=>!v)}><Menu size={25} aria-hidden="true"/></button>}
      <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={(onHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnActiveLabel?"page":undefined}><HomeIcon size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
      {/* The menu of this person: the drawn sections, items and order of their job, or the areas their permissions open. */}
      {drawnSections.length>0&&<div data-role-menu={effectiveRoleKey??"own"} data-drawn-menu>{drawnSections.map(section=><div key={section.key} data-menu-section={section.key} style={gapStyle("--section-gap",section.gap)}>{section.label&&<p className={styles.sideLabel}>{section.label}</p>}
-      <ul>{section.items.map(item=>{const count=item.count&&criticalCount?criticalCount:item.queue&&queueCount?queueCount:0;const shown=item.queue&&count>=PHARMACY_QUEUE_CAP?PHARMACY_QUEUE_CAP+"+":String(count);return <li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span data-text={item.label}>{item.label}{count>0&&<span className="visually-hidden">, {shown} {item.queue?t.queueWaiting:t.criticalWaiting}</span>}</span>{count>0&&<b className={item.queue?styles.navBadge+" "+styles.navBadgePill:styles.navBadge} aria-hidden="true" data-nav-count>{shown}</b>}</Link></li>;})}</ul></div>)}</div>}
+      <ul>{section.items.map(item=>{const count=item.count&&criticalCount?criticalCount:item.queue&&queueCount?queueCount:0;const shown=item.queue&&count>=PHARMACY_QUEUE_CAP?PHARMACY_QUEUE_CAP+"+":String(count);return <li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link prefetch={false} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span data-text={item.label}>{item.label}{count>0&&<span className="visually-hidden">, {shown} {item.queue?t.queueWaiting:t.criticalWaiting}</span>}</span>{count>0&&<b className={item.queue?styles.navBadge+" "+styles.navBadgePill:styles.navBadge} aria-hidden="true" data-nav-count>{shown}</b>}</Link></li>;})}</ul></div>)}</div>}
      {drawnSections.length===0&&<p className={styles.navEmpty}>{t.noAreas}</p>}
      {helpHref&&(!drawn||drawn.help)&&<div className={styles.sideFoot} data-drawn-foot style={gapStyle("--item-gap",drawn?.helpGap)}><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)} title={t.help} aria-current={activeScreenId==="G-S11"?"page":undefined} data-shell-help><CircleHelp size={20} aria-hidden="true"/><span>{t.help}</span></Link></div>}
-     {drawn&&drawnAfter.length>0&&<div data-menu-section="after" data-drawn-after><ul>{drawnAfter.map(item=><li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul></div>}
+     {drawn&&drawnAfter.length>0&&<div data-menu-section="after" data-drawn-after><ul>{drawnAfter.map(item=><li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link prefetch={false} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul></div>}
     </nav>}
     {/* Drawings 1 to 4 on a phone: the drawn navy bar holds only Menu, the logo and the bell, so everything else of the top bar is here, in the opened menu. */}
     {state.signedIn&&phoneTop&&<div className={styles.phoneTools} data-phone-tools>

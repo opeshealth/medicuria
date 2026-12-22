@@ -21,6 +21,14 @@ export function menuFor(role:RoleKey):string[]{
  return ["home",...p.menu,"reports",...(SPEC.setters.includes(role)?["settings"]:[]),"notices","help"];
 }
 export const registersFor=(role:RoleKey)=>menuFor(role).filter(isRegister);
+/** Who holds the right to read a register the drawing also puts in another job's menu, in words: a person refused by the service is told whom to ask. */
+const READERS:Record<string,[string,string]>={
+ emergency:["the privacy and audit officer","l’agent de confidentialité et d’audit"],
+ competency:["the clinical reviewer of the hospital's medical content","le relecteur clinique des contenus médicaux de l’hôpital"],
+ reviews:["the system administrator","l’administrateur système"],sessions:["the system administrator","l’administrateur système"]};
+export const readerWords=(page:string,lang:Lang)=>READERS[page]?.[lang==="fr"?1:0]??null;
+/** The registers a home or a report names as not this job's: "Module competency (the clinical reviewer ...)". */
+export const notYoursList=(pages:readonly string[],lang:Lang)=>pages.map(p=>{const s=screenOf(p),who=readerWords(p,lang),name=s?s.n[lang==="fr"?1:0]:p;return who?name+" ("+who+")":name;}).join(", ");
 export const roleWords=(role:RoleKey,lang:Lang)=>{const p=SPEC.people.find(x=>x.id===role);return p?(lang==="fr"?p.fr:p.en):role;};
 /** The IT administrator prepares staff accounts and Human Resources approve them (owner, 22 December 2026), so these two pages open for that job too.
  * The server still decides what each person may do there. */

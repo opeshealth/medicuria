@@ -420,7 +420,7 @@
   }
  ],
  "missingFullSpecExtraction": true,
- "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+ "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: the first version of the hospital profile shows plain words for its reason; the stored record is unchanged. No production approval.",
  "extractedSpecCrosswalk": {
   "specification": "registers/acceptance/specifications/facility-configuration.json",
   "extractedItems": 21,

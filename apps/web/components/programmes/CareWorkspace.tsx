@@ -127,7 +127,7 @@ function CaseOutcome({c,id}:{c:Ctx;id:string}){
 // ---- MAL-F-P10 and P12
 function Deliveries({c,kind}:{c:Ctx;kind:"ANTENATAL"|"CAMPAIGN"}){
  const {r,reload}=useData<{items:Row[]}>("mal/interventions?kind="+kind);
- const [patient,setPatient]=useState("");const [f,setF]=useState<Record<string,string>>({status:"DELIVERED"});const [synthetic,setSynthetic]=useState(true);const cmd=useCommand(c,reload);
+ const [patient,setPatient]=useState("");const [f,setF]=useState<Record<string,string>>({status:"DELIVERED"});const [synthetic,setSynthetic]=useState(false);const cmd=useCommand(c,reload);
  const anc=kind==="ANTENATAL";
  return <>
   <CodeLists c={c} programme="MAL" purpose="PRODUCT"/>
