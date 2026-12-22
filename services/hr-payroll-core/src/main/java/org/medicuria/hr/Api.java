@@ -57,6 +57,8 @@ public class Api {
  @PostMapping("/account-links/{id}/decision") public ResponseEntity<Object> decideLink(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.LinkDecision b,@AuthenticationPrincipal Jwt j){return out(profile.decideLink(actor(j),key(k),id,req(b)));}
  @GetMapping("/staff/{id}/profile") public ResponseEntity<Map<String,Object>> staffProfile(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(profile.staffProfile(actor(j),id));}
  /** HR edits another person's contact details (never their own: they use /me/profile). */
+ @GetMapping("/staff/{id}/work") public ResponseEntity<Map<String,Object>> staffWork(@PathVariable UUID id,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,
+   @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,@AuthenticationPrincipal Jwt j){return ok(time.staffWork(actor(j),id,from,to));}
  @PostMapping("/staff/{id}/profile") public ResponseEntity<Object> staffProfileSave(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ProfileService.ProfileRequest b,@AuthenticationPrincipal Jwt j){return out(profile.saveStaffProfile(actor(j),key(k),id,req(b)));}
  @GetMapping("/staff-directory") public ResponseEntity<Map<String,Object>> directory(@AuthenticationPrincipal Jwt j){return ok(profile.directory(actor(j)));}
 
@@ -104,6 +106,7 @@ public class Api {
  @GetMapping("/payment-account-changes") public ResponseEntity<Map<String,Object>> accountChanges(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(staff.listAccountChanges(actor(j),staffId,status,page,size));}
  @PostMapping("/payment-account-changes/{id}/decision") public ResponseEntity<Object> accountDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.Decision b,@AuthenticationPrincipal Jwt j){return out(staff.decideAccountChange(actor(j),key(k),id,req(b)));}
  @PostMapping("/staff/{id}/details") public ResponseEntity<Object> staffDetails(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.DetailsRequest b,@AuthenticationPrincipal Jwt j){return out(staff.editDetails(actor(j),key(k),id,req(b)));}
+ @PostMapping("/staff/{id}/hire-date") public ResponseEntity<Object> staffHireDate(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.HireDateRequest b,@AuthenticationPrincipal Jwt j){return out(staff.setHireDate(actor(j),key(k),id,req(b)));}
  @PostMapping("/staff/{id}/payment-account") public ResponseEntity<Object> account(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.AccountRequest b,@AuthenticationPrincipal Jwt j){return out(staff.setPaymentAccount(actor(j),key(k),id,req(b)));}
 
  @PostMapping("/staff/{id}/badge")

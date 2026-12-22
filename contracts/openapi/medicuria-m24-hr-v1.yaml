@@ -133,7 +133,8 @@ paths:
     get:
       operationId: myProfile
       summary: My profile
-      description: Requires `staff:self_profile`. `identity` is the caller's own birth date, nationality, identity card and marital status.
+      description: Requires `staff:self_profile`. `employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not
+        be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -504,6 +505,47 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProfileRequest'
+  /staff/{id}/work:
+    get:
+      operationId: staffWork
+      summary: Staff work
+      description: 'Requires a read permission checked in the service. One person''s work from `from` to `to` (both required, at most 45 days):
+        published `shifts` (each with `arrivedAt`, `minutesLate` and `withoutClockRecord`), `attendance`, `absences`, `leave` and `totals` counted
+        from exactly those rows. Open to the person, to `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`; the head and the
+        assistant of the person''s department read shifts and leave only (`attendance`, `absences` and `accountRef` null). Needs no linked sign-in
+        account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer
+        period.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /staff-directory:
     get:
       operationId: directory
@@ -1938,6 +1980,43 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DetailsRequest'
+  /staff/{id}/hire-date:
+    post:
+      operationId: staffHireDate
+      summary: Staff hire date
+      description: Requires `m24:staff_manage`. The true `hireDate` with `known` true, or `known` false without a date when it is not known yet.
+        Kept in the edit history and audited; never the caller's own file (`editor_must_be_independent`). `409 effective_date_conflict` when it
+        is later than the last employment change. Until it is known, paid leave is refused with `409 hire_date_to_confirm`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HireDateRequest'
   /staff/{id}/payment-account:
     post:
       operationId: account
@@ -2413,7 +2492,7 @@ paths:
     get:
       operationId: myLeave
       summary: My leave
-      description: Requires `staff:self_profile`.
+      description: Requires `staff:self_profile`. `balance` is null while the hire date is not known yet.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -3425,7 +3504,8 @@ paths:
       operationId: leaves
       summary: Leaves
       description: Requires `m24:leave_read`. The head and the assistant of a department may read the own department without that permission;
-        lists then contain only that department. Deciding a request still needs `m24:leave_decide`.
+        lists then contain only that department. Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve`
+        or `m24:staff_private_read` reads that one person's leave.
       parameters:
       - name: staffId
         in: query
@@ -3531,7 +3611,8 @@ paths:
     get:
       operationId: balances
       summary: Balances
-      description: Requires `m24:leave_read`.
+      description: 'Requires `m24:leave_read`. `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read` read it too. While the hire
+        date is not known yet (`hireDateKnown` false) `balance` and `earned` are null: nothing is counted from it.'
       parameters:
       - name: staffId
         in: path
@@ -7838,6 +7919,19 @@ components:
           type: string
         maritalStatus:
           type: string
+      required:
+      - expectedVersion
+    HireDateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        hireDate:
+          type: string
+          format: date
+        known:
+          type: boolean
       required:
       - expectedVersion
     HeadcountProposal:

@@ -32,6 +32,9 @@ public class StaffService {
  /** HR "Edit details" of someone else's file (V536): names and the identity card. Blank means unchanged; sex is MALE or FEMALE only. */
  public record DetailsRequest(long expectedVersion,String givenName,String familyName,String sex,LocalDate birthDate,String nationality,String idCard,String maritalStatus){}
 
+ /** The true hire date, or known=false when it is not known yet (V1542). */
+ public record HireDateRequest(long expectedVersion,LocalDate hireDate,Boolean known){}
+
  LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone());}
 
  public Reply createDepartment(Actor a,UUID cmd,DeptRequest r){
@@ -187,7 +190,7 @@ public class StaffService {
  /** Minimised projection: never includes compensation. Confidential rows are filtered by row-level security. */
  private Map<String,Object> staff(Actor a,UUID id){
   return db.one("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,s.department_id,d.code AS department_code,s.position_id,p.title AS position_title,"+
-   "s.hire_date,s.termination_date,s.last_effective_date,s.version,s.updated_at FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id "+
+   "s.hire_date,s.hire_date_known,s.termination_date,s.last_effective_date,s.version,s.updated_at FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id "+
    "JOIN medicuria_hr.positions p ON p.id=s.position_id WHERE s.id=?",id);
  }
  public Map<String,Object> list(Actor a,String q,UUID department,String status,int page,int size){
@@ -204,7 +207,7 @@ public class StaffService {
    String from=" FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.version"+from+w+
+   return db.pageOf(db.rows("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.hire_date_known,s.version"+from+w+
     " ORDER BY s.family_name,s.given_name,s.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
@@ -254,6 +257,28 @@ public class StaffService {
    db.audit(a,cmd,"STAFF",staffId,"EDIT_DETAILS",String.valueOf(x.get("status")),String.valueOf(x.get("status")),v+1,m("fields",String.join(",",after.keySet())));
    Map<String,Object> out=new LinkedHashMap<>(staff(a,staffId));out.put("identity",forReader(a,identity(staffId)));
    return new Reply(200,out);
+  });
+ }
+ /** HR corrects another person's hire date, or says it is not known yet. A date given is a known date. Same rules as editDetails: versioned, kept in
+  *  staff_detail_edits, audited in the same transaction, never the own file. Not later than the last employment change (also a database check). */
+ public Reply setHireDate(Actor a,UUID cmd,UUID staffId,HireDateRequest r){
+  a.require(Perm.STAFF_MANAGE);
+  if(r==null||r.known()==null||r.known()!=(r.hireDate()!=null))throw new Violation("invalid_field",List.of("hireDate"));
+  return db.command(a,cmd,"STAFF_HIRE_DATE|"+staffId,r,()->{
+   Map<String,Object> x=lockStaff(staffId,r.expectedVersion());
+   if(a.id().equals(x.get("userRef")))throw new Violation("editor_must_be_independent");
+   String was=(String)x.get("hireDate"),now=r.known()?r.hireDate().toString():was;
+   if(r.known()){
+    if(r.hireDate().isBefore(LocalDate.of(1900,1,1)))throw new Violation("invalid_field",List.of("hireDate"));
+    if(r.hireDate().isAfter(LocalDate.parse((String)x.get("lastEffectiveDate"))))throw new Violation("effective_date_conflict",List.of("AFTER_LAST_CHANGE"));
+   }
+   if(r.known().equals(x.get("hireDateKnown"))&&now.equals(was))throw new Violation("invalid_field",List.of("nothing_changed"));
+   long v=r.expectedVersion()+1;String status=(String)x.get("status");
+   db.jdbc.update("UPDATE medicuria_hr.staff SET hire_date=?,hire_date_known=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",Date.valueOf(now),r.known(),staffId);
+   db.jdbc.update("INSERT INTO medicuria_hr.staff_detail_edits(id,cell_id,facility_id,staff_id,edited_by,before,after,staff_version) VALUES (?,?,?,?,?,?::jsonb,?::jsonb,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),staffId,a.id(),db.encode(m("hireDate",was,"hireDateKnown",x.get("hireDateKnown"))),db.encode(m("hireDate",now,"hireDateKnown",r.known())),v);
+   db.audit(a,cmd,"STAFF",staffId,"HIRE_DATE",status,status,v,m("known",r.known()));
+   return new Reply(200,staff(a,staffId));
   });
  }
  private static Map<String,Object> forReader(Actor a,Map<String,Object> idn){

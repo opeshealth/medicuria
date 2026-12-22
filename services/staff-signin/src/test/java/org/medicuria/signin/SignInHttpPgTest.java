@@ -269,6 +269,16 @@ class SignInHttpPgTest {
     assertEquals(303, signIn(begin(), id, "PIN", "583012").status());
   }
 
+  /** A page left open too long, or a link that is not ours, answers in the person's language with the way to start again. */
+  @Test void anExpiredPageSpeaksThePersonsLanguageAndLeadsBack() throws Exception {
+    Page late = post("/signin/first", null, Map.of("csrf", "gone", "lang", "fr", "current", "x"));
+    assertEquals(403, late.status());
+    assertTrue(late.body().contains("lang=\"fr\"") && late.body().contains("href=\"/login?lang=fr\""), late.body());
+    Page bad = get("/start?state=x&lang=fr", null);
+    assertEquals(400, bad.status());
+    assertTrue(bad.body().contains("href=\"/login?lang=fr\""), bad.body());
+  }
+
   /** PIN is lit first: a one-time password typed under it still opens the first sign-in, and digits stay a PIN. */
   @Test void aPasswordTypedWhilePinIsChosenIsCheckedAsAPassword() throws Exception {
     assertEquals(CredentialStore.Method.PASSWORD, SignInServer.method("PIN", "ABCD-2345"));

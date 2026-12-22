@@ -58,7 +58,7 @@ paths:
     parameters: [{$ref: '#/components/parameters/Register'}]
     get:
       operationId: listAdminRegisterSteps
-      description: Every drawn step recorded on this register, newest first (at most 500). Registers - reviews, emergency, devices, fleet, integration.
+      description: Every drawn step recorded on this register, newest first (at most 500). Registers - reviews, emergency, devices, fleet, integration. m31:read; the reviews register also with m33:read.
       responses:
         '200': {description: Steps, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Step'}}}}}
         '404': {description: not_found (no drawn step of this register is recorded here)}

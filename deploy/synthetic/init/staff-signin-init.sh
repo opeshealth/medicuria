@@ -38,18 +38,9 @@ mkdir -p "$S/web"
 printf '%s' "$UNLOCK" > "$S/web/staff_signin_unlock_secret"
 chown 1000:1000 "$S/web/staff_signin_unlock_secret"
 chmod 400 "$S/web/staff_signin_unlock_secret"
-# People who leave: the HR service orders the end of a sign-in with its own secret, never the unlock or redeem secret. Generated once; an
-# existing stack gets it on its next run. Recreate staff-signin and hr-payroll-core after the first run.
-grep -q '^export MEDICURIA_SIGNIN_LEAVING_SECRET=' "$S/staff-signin/service.env" || echo "export MEDICURIA_SIGNIN_LEAVING_SECRET='$(hex)'" >> "$S/staff-signin/service.env"
-if [ -f "$S/hr-payroll-core/service.env" ]; then
-  LEAVING=$(sed -n "s/^export MEDICURIA_SIGNIN_LEAVING_SECRET='\(.*\)'$/\1/p" "$S/staff-signin/service.env")
-  f="$S/hr-payroll-core/service.env"; t=$(mktemp)
-  grep -v 'MEDICURIA_HR_SIGNIN_' "$f" > "$t" || true
-  echo "export MEDICURIA_HR_SIGNIN_ORIGIN='http://staff-signin:8095' MEDICURIA_HR_SIGNIN_LEAVING_SECRET='$LEAVING'" >> "$t"
-  cat "$t" > "$f"; rm -f "$t"   # written in place: owner and mode stay as they were
-else
-  echo "no settings of hr-payroll-core: the sign-in of a person who leaves must be closed by hand" >&2
-fi
+# People who leave and new employees: the HR service's own secret, never the unlock or redeem secret. hr-signin-link.sh also runs alone (live).
+# Recreate staff-signin and hr-payroll-core when it says "changed".
+sh /init/hr-signin-link.sh "$S"
 # clinical-core gets only the derived key that verifies a dose witness's proof (WitnessPinProof): with it, it can neither unlock a screen nor
 # sign another kind of proof. Without the key the witness confirms from their own sign-in. Recreate clinical-core after the first run.
 if [ -f "$S/clinical-core/service.env" ] && command -v openssl >/dev/null 2>&1; then

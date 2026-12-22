@@ -79,6 +79,7 @@ PERM_OVERRIDES = {
     **{("TimeService", _m): (PERM_CONST["ROSTER_MANAGE"], None) for _m in ("createRoster", "revise", "addShift", "copyLastWeek", "removeShift", "submit")},
     **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("templates", "check", "getRoster", "listRosters", "listSwaps")},
     ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
+    ("TimeService", "balances"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "review"): (PERM_CONST["DEPARTMENT_HEAD_MANAGE"], None),
     ("TimeService", "decideSwap"): (PERM_CONST["ROSTER_REVIEW"], None),
 }
@@ -198,7 +199,14 @@ READ_NOTES = {
                 "`m24:staff_private_read` alone and `m24:staff_manage` alone read the identity card number with only its last three characters. Anybody else gets `identity` null and `privateShown` false. Each reading of another person's private part writes an audit record.",
     "changes": "`reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.",
     "staffProfile": "Contacts, next of kin and credentials: `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`. Each reading of another person writes an audit record.",
-    "myProfile": "`identity` is the caller's own birth date, nationality, identity card and marital status.",
+    "balances": "`m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read` read it too. While the hire date is not known yet (`hireDateKnown` false) `balance` and `earned` are null: nothing is counted from it.",
+    "staffHireDate": "The true `hireDate` with `known` true, or `known` false without a date when it is not known yet. Kept in the edit history and audited; never the caller's own file (`editor_must_be_independent`). "
+                     "`409 effective_date_conflict` when it is later than the last employment change. Until it is known, paid leave is refused with `409 hire_date_to_confirm`.",
+    "myLeave": "`balance` is null while the hire date is not known yet.",
+    "staffWork": "One person's work from `from` to `to` (both required, at most 45 days): published `shifts` (each with `arrivedAt`, `minutesLate` and `withoutClockRecord`), `attendance`, `absences`, `leave` and `totals` counted from exactly those rows. "
+                 "Open to the person, to `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`; the head and the assistant of the person's department read shifts and leave only (`attendance`, `absences` and `accountRef` null). "
+                 "Needs no linked sign-in account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer period.",
+    "myProfile": "`employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.",
     "staffRecords": "Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a list that names no kind. "
                     "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.",
     "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
@@ -210,7 +218,7 @@ READ_NOTES = {
                     "Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated by the database). Returning it needs a note (`422 reason_required`).",
     "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
     "rosters": _LEAD_READ, "swaps": _LEAD_READ,
-    "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`.", "templates": "The head and the assistant of any department may read it too.",
+    "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave.", "templates": "The head and the assistant of any department may read it too.",
     "swapDecision": "Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`) or a person taking part in the swap (`403 decider_is_subject`).",
     "myWorkday": "Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.",
     "rosterCheck": "Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with day, templateCode, onDuty and minimum). " + _LEAD_READ,

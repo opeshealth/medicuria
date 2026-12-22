@@ -189,6 +189,10 @@ for line in "${DBS[@]}"; do
 done
 # The identity database has its own idempotent init (compose.identity.yaml).
 "${DC[@]}" run --rm --no-deps identity-init
+# The secret with which HR closes and links sign-ins (leaving, new employee). Only this step of the sign-in set-up: staff-signin-init.sh as a whole
+# would also rewrite the persona buttons. Without it hr-payroll-core reports sign_in_not_configured.
+HRLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/hr-signin-link.sh)
+echo "$HRLINK"
 
 # ---------------------------------------------------------------- 5. swap changed services
 step "5/8 swap services whose image changed"
@@ -204,6 +208,13 @@ for s in "${SWAPPABLE[@]}"; do
   cur=$(docker inspect -f '{{.Image}}' "$id")
   [ "$cur" = "$new" ] && echo "unchanged $s" || CHANGED+=("$s")
 done
+# Both read the link secret at start, so a new one swaps them even when their image did not change; the sign-in service first.
+case "$HRLINK" in *"link: changed"*)
+  REST=()
+  for s in ${CHANGED[@]+"${CHANGED[@]}"}; do case "$s" in staff-signin|hr-payroll-core) ;; *) REST+=("$s") ;; esac; done
+  CHANGED=(${REST[@]+"${REST[@]}"})
+  for s in hr-payroll-core staff-signin; do case "$running" in *" $s "*) CHANGED=("$s" ${CHANGED[@]+"${CHANGED[@]}"}) ;; esac; done ;;
+esac
 echo "to swap: ${CHANGED[*]:-none}"
 # Swap mode (MEDICURIA_SWAP_MODE): "overlap" (default) starts the new container NEXT TO the old one, waits until the new one is
 # healthy, takes the old one off the network, lets in-flight requests drain, then stops it, so callers never see the service gone.

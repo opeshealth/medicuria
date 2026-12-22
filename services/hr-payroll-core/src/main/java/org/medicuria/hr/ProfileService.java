@@ -103,7 +103,9 @@ public class ProfileService {
    Object id=s.get("id");
    List<Map<String,Object>> contract=db.rows("SELECT employer_code,currency,pay_basis,base_amount::text AS base_amount,effective_from,effective_to FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE'",id);
    List<Map<String,Object>> account=db.rows("SELECT account_mask FROM medicuria_hr.payment_accounts WHERE staff_id=?",id);
-   return m("linked",true,"employment",employment(s),"profile",contacts(id),"credentials",credentials(id),"identity",identity(id),
+   // V1542: the person is told when the date is not known yet, instead of reading the loading day as their own.
+   Map<String,Object> job=employment(s);job.put("hireDateKnown",db.one("SELECT medicuria_hr.self_hire_date_known() AS known").get("known"));
+   return m("linked",true,"employment",job,"profile",contacts(id),"credentials",credentials(id),"identity",identity(id),
     "pay",m("contract",contract.isEmpty()?null:contract.getFirst(),"accountMask",account.isEmpty()?null:account.getFirst().get("accountMask")));
   });
  }
@@ -347,7 +349,7 @@ public class ProfileService {
  public Map<String,Object> staffProfile(Actor a,UUID staffId){
   if(!a.readsPrivate())throw new Violation("permission_denied");
   return db.scoped(a,()->{
-   Map<String,Object> s=db.one("SELECT id,staff_id,staff_number,given_name,family_name,status,department_id,position_id,hire_date,termination_date FROM medicuria_hr.staff WHERE id=?",staffId);
+   Map<String,Object> s=db.one("SELECT id,staff_id,staff_number,given_name,family_name,status,department_id,position_id,hire_date,hire_date_known,termination_date FROM medicuria_hr.staff WHERE id=?",staffId);
    if(!db.ownRecord(staffId))db.auditPrivateRead(a,staffId,"contacts");
    return m("employment",employment(s),"profile",contacts(staffId),"credentials",credentials(staffId));
   });

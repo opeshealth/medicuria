@@ -300,7 +300,11 @@ test("grant sync worker: rows M33 does not know are deactivated only when switch
  assert.equal(opsRow(stray),"3:false");
  assert.equal(opsRow(person),"1:true");
  assert.equal(run(`SELECT active::text FROM medicuria_operations.workforce_grants WHERE actor_id='${elsewhere}';`),"true","a facility without any feed row is left alone");
- assert.equal((await worker("once",on)).lines.length,1,"nothing left to do");
+ // This database has no job tables (job_roles_v1.sql, operations V1323), so each process says once that job holders are skipped. Nothing else is
+ // reported: no row is deactivated or applied again.
+ const idle=await worker("once",on);
+ assert.deepEqual(idle.lines.map(({event,code,applied})=>({event,code,applied})),
+  [{event:"grant_sync_job_holders_skipped",code:"42P01",applied:undefined},{event:"grant_sync_pass",code:undefined,applied:0}],"nothing left to do");
  assert.equal((await worker("once",syncEnv({MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED:"yes"}))).last.code,"invalid_setting:MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED");
 });
 

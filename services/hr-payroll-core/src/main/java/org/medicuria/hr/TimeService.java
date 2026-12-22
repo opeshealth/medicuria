@@ -807,6 +807,72 @@ public class TimeService {
   });
  }
 
+ /** The longest period one reading of a person's work may cover: a month shown with its whole weeks. */
+ private static final int MAX_WORK_DAYS=45;
+ /**
+  * One person's work in a period, for the staff file and its weekly summary: published shifts with the arrival, clock records, absences on file and
+  * leave, and the totals of exactly those rows. Whoever reads the private part of a staff file reads all of it; the head or assistant of the
+  * person's department reads shifts and leave only (attendance null). It needs no sign-in account: rosters name the staff file. Another person's is audited.
+  */
+ public Map<String,Object> staffWork(Actor a,UUID staffId,LocalDate from,LocalDate to){
+  if(from==null||to==null||to.isBefore(from)||java.time.temporal.ChronoUnit.DAYS.between(from,to)>=MAX_WORK_DAYS)throw new Violation("invalid_range",List.of("from","to"));
+  return db.scoped(a,()->{
+   boolean own=db.ownRecord(staffId),full=own||a.readsPrivate();
+   List<Map<String,Object>> found=db.rows("SELECT id,user_ref,department_id FROM medicuria_hr.staff WHERE id=?",staffId);
+   // For anybody who may not read this person, a file that does not exist answers like one that does.
+   if(!full&&(found.isEmpty()||!DepartmentService.led(db,a).contains((UUID)found.getFirst().get("departmentId"))))throw new Violation("permission_denied");
+   if(found.isEmpty())throw new Violation("not_found");
+   ZoneId zone=db.zone();Instant now=db.clock.instant();
+   Timestamp lo=Timestamp.from(from.atStartOfDay(zone).toInstant()),hi=Timestamp.from(to.plusDays(1).atStartOfDay(zone).toInstant());
+   List<Map<String,Object>> shifts=db.rows("SELECT s.id,s.starts_at,s.ends_at,s.overtime,t.code AS shift_code,d.name AS department_name FROM medicuria_hr.roster_shifts s "+
+    "JOIN medicuria_hr.rosters r ON r.id=s.roster_id JOIN medicuria_hr.shift_templates t ON t.id=s.template_id JOIN medicuria_hr.departments d ON d.id=r.department_id "+
+    "WHERE r.status='PUBLISHED' AND s.staff_id=? AND s.starts_at>=? AND s.starts_at<? ORDER BY s.starts_at,s.id",staffId,lo,hi);
+   List<Map<String,Object>> leave=db.rows("SELECT l.id,t.code AS leave_type,t.paid,l.from_date,l.to_date,l.days,l.status FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id "+
+    "WHERE l.staff_id=? AND l.status IN ('SUBMITTED','APPROVED') AND l.from_date<=? AND l.to_date>=? ORDER BY l.from_date,l.id",staffId,Date.valueOf(to),Date.valueOf(from));
+   long planned=0,leaveDays=0;
+   for(var s:shifts)planned+=minutes(s,"startsAt","endsAt");
+   for(LocalDate day=from;!day.isAfter(to);day=day.plusDays(1)){
+    LocalDate d=day;
+    if(leave.stream().anyMatch(l->"APPROVED".equals(l.get("status"))&&!LocalDate.parse((String)l.get("fromDate")).isAfter(d)&&!LocalDate.parse((String)l.get("toDate")).isBefore(d)))leaveDays++;
+   }
+   Map<String,Object> totals=m("shiftsPlanned",shifts.size(),"minutesPlanned",planned,"leaveDays",leaveDays);
+   List<Map<String,Object>> attendance=null,absences=null;
+   if(full){
+    // A record that was corrected is replaced by its correction. One day more is read: a night shift may be clocked after midnight.
+    List<Map<String,Object>> clocked=db.rows("SELECT r.id,r.work_date,r.clock_in,r.clock_out,r.source,r.status FROM medicuria_hr.attendance_records r WHERE r.staff_id=? AND r.work_date>=? AND r.work_date<=? "+
+     "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.attendance_records c WHERE c.corrects_id=r.id) "+
+     "UNION ALL SELECT v.id,(v.entered_at AT TIME ZONE ?)::date,v.entered_at,NULL,'DEVICE','ON_SITE' FROM medicuria_hr.gate_visits v WHERE v.staff_id=? AND v.exited_at IS NULL AND v.entered_at>=? AND v.entered_at<? "+
+     "ORDER BY 3,1",staffId,Date.valueOf(from),Date.valueOf(to.plusDays(1)),zone.getId(),staffId,lo,hi);
+    long worked=0,open=0,late=0,missing=0;
+    for(var s:shifts){
+     Instant start=Instant.parse((String)s.get("startsAt")),end=Instant.parse((String)s.get("endsAt"));
+     String day=LocalDate.ofInstant(start,zone).toString();
+     Instant arrived=clocked.stream().filter(c->{
+      Instant in=Instant.parse((String)c.get("clockIn"));
+      return in.isBefore(end)&&(c.get("clockOut")==null?day.equals(c.get("workDate")):Instant.parse((String)c.get("clockOut")).isAfter(start));
+     }).map(c->Instant.parse((String)c.get("clockIn"))).findFirst().orElse(null);
+     long after=arrived==null?0:Math.max(0,Duration.between(start,arrived).toMinutes());
+     s.put("arrivedAt",arrived==null?null:arrived.toString());s.put("minutesLate",arrived==null?null:after);
+     // Ended without any clock record: said as such, never called an absence. Human Resources decides what it was.
+     boolean none=arrived==null&&!end.isAfter(now);
+     s.put("withoutClockRecord",none);
+     if(after>0)late++;
+     if(none)missing++;
+    }
+    attendance=clocked.stream().filter(c->((String)c.get("workDate")).compareTo(to.toString())<=0).toList();
+    for(var c:attendance)if(c.get("clockOut")==null)open++;else worked+=minutes(c,"clockIn","clockOut");
+    absences=db.rows("SELECT id,fields->>'date' AS date,fields->>'kind' AS kind,status FROM medicuria_hr.staff_records WHERE staff_id=? AND kind='absences' AND fields->>'date'>=? AND fields->>'date'<=? ORDER BY fields->>'date',id",
+     staffId,from.toString(),to.toString());
+    totals.putAll(m("minutesWorked",worked,"clockRecordsOpen",open,"lateArrivals",late,"shiftsWithoutClockRecord",missing,"absencesRecorded",absences.size()));
+   }
+   if(!own)db.auditPrivateRead(a,staffId,full?"work":"roster,leave");
+   Object account=found.getFirst().get("userRef");
+   return m("staffId",staffId,"from",from.toString(),"to",to.toString(),"timeZone",zone.getId(),"asOf",now.toString(),"accountLinked",account!=null,"accountRef",full?account:null,
+    "shifts",shifts,"leave",leave,"attendance",attendance,"absences",absences,"totals",totals);
+  });
+ }
+ private static long minutes(Map<String,Object> row,String from,String to){return Duration.between(Instant.parse((String)row.get(from)),Instant.parse((String)row.get(to))).toMinutes();}
+
  // ---------------------------------------------------------------- leave
  public Reply createLeaveType(Actor a,UUID cmd,LeaveTypeRequest r){
   a.require(Perm.LEAVE_DECIDE);
@@ -834,12 +900,15 @@ public class TimeService {
   return s;
  }
  /** accrued (whole months since hire x rate, capped) minus approved paid days; unpaid types have no balance limit. */
+ /** Null when the hire date is not known yet (V1542): nothing is counted from a date nobody confirmed. */
  BigDecimal balance(UUID staff,Map<String,Object> type,LocalDate asOf){
-  Map<String,Object> s=db.one("SELECT hire_date FROM medicuria_hr.staff WHERE id=?",staff);
+  Map<String,Object> s=db.one("SELECT hire_date,hire_date_known FROM medicuria_hr.staff WHERE id=?",staff);
+  if(!Boolean.TRUE.equals(s.get("hireDateKnown")))return null;
   BigDecimal acc=Domain.accrued(LocalDate.parse((String)s.get("hireDate")),asOf,(BigDecimal)type.get("accrualPerMonth"),(BigDecimal)type.get("maxBalance"));
   BigDecimal used=db.jdbc.queryForObject("SELECT coalesce(sum(days),0) FROM medicuria_hr.leave_requests WHERE staff_id=? AND leave_type_id=? AND status IN ('APPROVED','SUBMITTED')",BigDecimal.class,staff,type.get("id"));
   return acc.subtract(used);
  }
+ private static String plain(BigDecimal v){return v==null?null:v.toPlainString();}
  public Reply requestLeave(Actor a,UUID cmd,LeaveRequestIn r){
   a.require(Perm.LEAVE_REQUEST);
   return db.command(a,cmd,"LEAVE_REQUEST",r,()->insertLeave(a,cmd,r));
@@ -882,7 +951,7 @@ public class TimeService {
    UUID staff=UUID.fromString(String.valueOf(sid));
    List<Map<String,Object>> bal=new ArrayList<>();
    for(Map<String,Object> t:db.rows("SELECT * FROM medicuria_hr.leave_types ORDER BY code"))
-    bal.add(m("leaveType",t.get("code"),"paid",t.get("paid"),"balance",balance(staff,t,today()).toPlainString()));
+    bal.add(m("leaveType",t.get("code"),"paid",t.get("paid"),"balance",plain(balance(staff,t,today()))));
    return m("linked",true,
     "leaveTypes",db.rows("SELECT id,code,paid FROM medicuria_hr.leave_types ORDER BY code"),
     "balances",bal,
@@ -900,7 +969,11 @@ public class TimeService {
    if(!db.rows("SELECT 1 FROM medicuria_hr.leave_requests WHERE staff_id=? AND status IN ('SUBMITTED','APPROVED') AND from_date<=? AND to_date>=?",r.staffId(),Date.valueOf(r.toDate()),Date.valueOf(r.fromDate())).isEmpty())throw new Violation("duplicate_record");
    int days=Domain.workingDays(r.fromDate(),r.toDate(),holidays(r.fromDate(),r.toDate()));
    if(days<1)throw new Violation("invalid_leave",List.of("NO_WORKING_DAYS"));
-   if(Boolean.TRUE.equals(lt.getFirst().get("paid"))&&balance(r.staffId(),lt.getFirst(),r.fromDate()).compareTo(BigDecimal.valueOf(days))<0)throw new Violation("insufficient_leave");
+   if(Boolean.TRUE.equals(lt.getFirst().get("paid"))){
+    BigDecimal left=balance(r.staffId(),lt.getFirst(),r.fromDate());
+    if(left==null)throw new Violation("hire_date_to_confirm");
+    if(left.compareTo(BigDecimal.valueOf(days))<0)throw new Violation("insufficient_leave");
+   }
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.leave_requests(id,cell_id,facility_id,staff_id,leave_type_id,from_date,to_date,days,status,requested_by,version) VALUES (?,?,?,?,?,?,?,?,'SUBMITTED',?,1)",
     id,a.cell(),a.facility(),r.staffId(),r.leaveTypeId(),Date.valueOf(r.fromDate()),Date.valueOf(r.toDate()),BigDecimal.valueOf(days),a.id());
@@ -929,7 +1002,8 @@ public class TimeService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    // V1538: the head and the assistant see the leave of the own department, to plan the roster; deciding still needs m24:leave_decide.
-   if(!a.has(Perm.LEAVE_READ))ledDepartmentsOnly(a,w,args,"s.department_id");
+   // 22 December 2026: whoever may read the private part of a staff file also reads the leave of that one person (administrator).
+   if(!a.has(Perm.LEAVE_READ)&&!(staff!=null&&a.readsPrivate()))ledDepartmentsOnly(a,w,args,"s.department_id");
    if(staff!=null){w.append(" AND l.staff_id=?");args.add(staff);}
    if(status!=null){w.append(" AND l.status=?");args.add(status);}
    String f=" FROM medicuria_hr.leave_requests l JOIN medicuria_hr.staff s ON s.id=l.staff_id JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id";
@@ -940,20 +1014,21 @@ public class TimeService {
   });
  }
  public List<Map<String,Object>> balances(Actor a,UUID staff){
-  a.require(Perm.LEAVE_READ);
+  if(!a.readsPrivate())a.require(Perm.LEAVE_READ);
   return db.scoped(a,()->{
    db.one("SELECT id FROM medicuria_hr.staff WHERE id=?",staff);
    List<Map<String,Object>> out=new ArrayList<>();
    LocalDate asOf=today();
-   Map<String,Object> st=db.one("SELECT hire_date FROM medicuria_hr.staff WHERE id=?",staff);
+   Map<String,Object> st=db.one("SELECT hire_date,hire_date_known FROM medicuria_hr.staff WHERE id=?",staff);
+   boolean known=Boolean.TRUE.equals(st.get("hireDateKnown"));
    for(Map<String,Object> t:db.rows("SELECT * FROM medicuria_hr.leave_types ORDER BY code")){
     // Drawn leave balance (9-hr.html): Earned, Taken or approved, Waiting, Available. Same arithmetic as balance(): earned since hire
     // less approved and waiting days; the parts are sent so the screen never adds them up itself.
-    BigDecimal earned=Domain.accrued(LocalDate.parse((String)st.get("hireDate")),asOf,(BigDecimal)t.get("accrualPerMonth"),(BigDecimal)t.get("maxBalance"));
+    BigDecimal earned=!known?null:Domain.accrued(LocalDate.parse((String)st.get("hireDate")),asOf,(BigDecimal)t.get("accrualPerMonth"),(BigDecimal)t.get("maxBalance"));
     BigDecimal taken=db.jdbc.queryForObject("SELECT coalesce(sum(days),0) FROM medicuria_hr.leave_requests WHERE staff_id=? AND leave_type_id=? AND status='APPROVED'",BigDecimal.class,staff,t.get("id"));
     BigDecimal waiting=db.jdbc.queryForObject("SELECT coalesce(sum(days),0) FROM medicuria_hr.leave_requests WHERE staff_id=? AND leave_type_id=? AND status='SUBMITTED'",BigDecimal.class,staff,t.get("id"));
-    out.add(m("leaveType",t.get("code"),"paid",t.get("paid"),"balance",balance(staff,t,asOf).toPlainString(),
-     "earned",earned.toPlainString(),"takenOrApproved",taken.toPlainString(),"waiting",waiting.toPlainString()));
+    out.add(m("leaveType",t.get("code"),"paid",t.get("paid"),"hireDateKnown",known,"balance",plain(balance(staff,t,asOf)),
+     "earned",plain(earned),"takenOrApproved",taken.toPlainString(),"waiting",waiting.toPlainString()));
    }
    return out;
   });

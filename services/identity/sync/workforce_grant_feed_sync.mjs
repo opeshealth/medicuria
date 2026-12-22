@@ -117,10 +117,13 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalCl
     });
     if(unfed.length)onUnfed(fac,unfed.length,deactivate);
    }catch(e){failures.add("operations_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
-   try{onJobHolders(fac,{changed:await syncJobHolders(feedClient,writerClient,cell,fac)});}
-   catch(e){if(NOT_INSTALLED.includes(e?.code))onJobHolders(fac,{skipped:e.code});else failures.add("job_holders_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
    if(clinicalClient)try{total.clinicalClosed+=await closeClinical(clinicalClient,fac,list,now());}
    catch(e){failures.add("clinical_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
+  }
+  // After the grants and revocations of every facility: who may do what always goes first.
+  for(const fac of byFac.keys()){
+   try{onJobHolders(fac,{changed:await syncJobHolders(feedClient,writerClient,cell,fac)});}
+   catch(e){if(NOT_INSTALLED.includes(e?.code))onJobHolders(fac,{skipped:e.code});else failures.add("job_holders_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
   }
  }
  if(failures.size)throw new Error([...failures].sort().join(","));

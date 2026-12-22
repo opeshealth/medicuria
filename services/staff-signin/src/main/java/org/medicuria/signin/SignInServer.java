@@ -77,6 +77,11 @@ public final class SignInServer {
 
   private record Code(String staffId, UUID userRef, Instant expires) {}
 
+  private static final String SCRIPT_HASH = scriptHash();
+  private static String scriptHash() {
+    try { return "sha256-" + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(Pages.SCRIPT.getBytes(StandardCharsets.UTF_8))); }
+    catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+  }
   private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_-]{16,128}");
   private static final String COOKIE = "medicuria_signin";
   /** V431: a random id for this browser or phone, kept for five years; only its SHA-256 is stored (sign-in history and device blocks). */
@@ -148,7 +153,7 @@ public final class SignInServer {
     } catch (Exception e) {
       // Never include the request in the log: it may hold a secret.
       System.err.println("staff-signin: request failed: " + e.getClass().getSimpleName());
-      if (!response.isCommitted()) { response.reset(); send(x, 500, "text/plain; charset=utf-8", "Sign-in is not available right now. Try again in a moment."); }
+      if (!response.isCommitted()) { response.reset(); message(x, 500, lang(null, x.header("Accept-Language")), "down"); }
     }
   }
 
@@ -164,7 +169,7 @@ public final class SignInServer {
   private void limited(Exchange x, Step step) throws Exception {
     if (!allow(address(x))) {
       Flow f = flow(x);
-      String lang = f == null ? "en" : f.lang;
+      String lang = f == null ? lang(null, x.header("Accept-Language")) : f.lang;
       html(x, 429, Pages.message(lang, Text.t(lang, "slow.title"), Text.t(lang, "slow.body")));
       return;
     }
@@ -177,7 +182,7 @@ public final class SignInServer {
     Map<String, String> q = form(x.rawQuery());
     String state = q.get("state");
     if (state == null || !STATE.matcher(state).matches()) {
-      send(x, 400, "text/plain; charset=utf-8", "This sign-in link is not valid. Go back to Medicuria and start again.");
+      message(x, 400, lang(q.get("lang"), x.header("Accept-Language")), "link");
       return;
     }
     String lang = lang(q.get("lang"), x.header("Accept-Language"));
@@ -233,7 +238,7 @@ public final class SignInServer {
     if (errors.isEmpty()) {
       var r = store.completeFirstSignIn(config.cell(), f.staffId, p.getOrDefault("current", "").toCharArray(), pw.toCharArray(), pin.toCharArray(), clock.instant());
       if (r == CredentialStore.SetResult.OK) { finish(x, f, f.staffId, f.userRef); return; }
-      if (r == CredentialStore.SetResult.NOT_EXPECTED) { forbidden(x); return; }
+      if (r == CredentialStore.SetResult.NOT_EXPECTED) { forbidden(x, p); return; }
       errors.put(field(r), Text.t(f.lang, r.name()).replace("{n}", String.valueOf(pinLength())));
     }
     html(x, 422, Pages.first(f.lang, f.csrf, pinLength(), errors));
@@ -249,7 +254,7 @@ public final class SignInServer {
     if (errors.isEmpty()) {
       var r = store.setPinAfterReset(config.cell(), f.staffId, p.getOrDefault("current", "").toCharArray(), pin.toCharArray(), clock.instant());
       if (r == CredentialStore.SetResult.OK) { finish(x, f, f.staffId, f.userRef); return; }
-      if (r == CredentialStore.SetResult.NOT_EXPECTED) { forbidden(x); return; }
+      if (r == CredentialStore.SetResult.NOT_EXPECTED) { forbidden(x, p); return; }
       errors.put(field(r), Text.t(f.lang, r.name()).replace("{n}", String.valueOf(pinLength())));
     }
     html(x, 422, Pages.newPin(f.lang, f.csrf, pinLength(), errors));
@@ -556,7 +561,7 @@ public final class SignInServer {
     Flow f = flow(x);
     String csrf = p.get("csrf");
     if (f == null || f.stage != stage || csrf == null || !MessageDigest.isEqual(csrf.getBytes(StandardCharsets.UTF_8), f.csrf.getBytes(StandardCharsets.UTF_8))) {
-      forbidden(x);
+      forbidden(x, p);
       return null;
     }
     return f;
@@ -567,8 +572,11 @@ public final class SignInServer {
     send(x, status, "text/html; charset=utf-8", page.replaceAll(" action=\"/(?!login)", java.util.regex.Matcher.quoteReplacement(" action=\"" + config.basePath() + "/")).replace(" href=\"/recover", " href=\"" + config.basePath() + "/recover"));
   }
 
-  private void forbidden(Exchange x) throws IOException {
-    html(x, 403, Pages.message("en", "This sign-in page has expired", "Go back to Medicuria and start the sign-in again."));
+  /** The page was open too long (or its form code is not ours): said in the language of the page, with the way to start again. */
+  private void forbidden(Exchange x, Map<String, String> p) throws IOException { message(x, 403, lang(p.get("lang"), x.header("Accept-Language")), "expired"); }
+
+  private void message(Exchange x, int status, String lang, String key) throws IOException {
+    html(x, status, Pages.message(lang, Text.t(lang, key + ".title"), Text.t(lang, key + ".body")));
   }
 
   private Flow flow(Exchange x) {
@@ -658,7 +666,8 @@ public final class SignInServer {
    * do nothing whenever that address is on another origin than these pages.
    */
   static String contentSecurityPolicy(Config config) {
-    return "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self' " + config.returnOrigin() + "; base-uri 'none'; frame-ancestors 'none'";
+    // The one script the pages carry (Pages.SCRIPT) is allowed by its hash; no other script, inline or from a file, can run.
+    return "default-src 'none'; script-src '" + SCRIPT_HASH + "'; style-src 'unsafe-inline'; img-src data:; form-action 'self' " + config.returnOrigin() + "; base-uri 'none'; frame-ancestors 'none'";
   }
 
   private void send(Exchange x, int status, String type, String body) throws IOException {

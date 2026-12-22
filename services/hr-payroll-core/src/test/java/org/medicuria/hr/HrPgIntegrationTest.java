@@ -1955,6 +1955,39 @@ class HrPgIntegrationTest {
   assertEquals("editor_must_be_independent",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,null,null,"Chadian",null,null))));
  }
 
+ /** V1542: a hire date that is not known yet is never counted from; HR enters the true one, never on their own file. */
+ @Test void aHireDateNotKnownYetGivesNoLeaveFigureUntilHumanResourcesEnterIt(){
+  UUID s=activeStaff("HIRE01","1000");
+  Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),leave=a(k(),Perm.LEAVE_DECIDE,Perm.LEAVE_READ,Perm.LEAVE_REQUEST);
+  UUID annual=id(body(ok(time.createLeaveType(leave,k(),new LeaveTypeRequest("HIREDATE",true,"2.0","30")))));
+  assertEquals(true,staff.get(hr,s).get("hireDateKnown"));
+  long v=ver(staff.get(hr,s));String first=(String)staff.get(hr,s).get("hireDate");
+  assertEquals("permission_denied",code(()->staff.setHireDate(reader,k(),s,new StaffService.HireDateRequest(v,null,false))));
+  assertEquals("invalid_field",code(()->staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v,null,true))),"a known date is a date");
+  UUID key=k();var unknown=new StaffService.HireDateRequest(v,null,false);
+  assertEquals(false,body(ok(staff.setHireDate(hr,key,s,unknown))).get("hireDateKnown"));
+  assertEquals(v+1,ver(body(ok(staff.setHireDate(hr,key,s,unknown)))),"a retry replays");
+  assertEquals("stale_version",code(()->staff.setHireDate(hr,k(),s,unknown)));
+  var row=time.balances(leave,s).stream().filter(x->"HIREDATE".equals(x.get("leaveType"))).findFirst().orElseThrow();
+  assertEquals(false,row.get("hireDateKnown"));assertNull(row.get("balance"));assertNull(row.get("earned"));
+  LocalDate day=LocalDate.parse("2026-12-01");
+  assertEquals("hire_date_to_confirm",code(()->time.requestLeave(leave,k(),new LeaveRequestIn(s,annual,day,day))));
+  assertEquals("effective_date_conflict",code(()->staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v+1,LocalDate.parse("2099-01-01"),true))));
+  Map<String,Object> done=body(ok(staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v+1,LocalDate.parse("2015-03-02"),true))));
+  assertEquals("2015-03-02",done.get("hireDate"));assertEquals(true,done.get("hireDateKnown"));assertNotEquals(first,done.get("hireDate"));
+  assertEquals("30",new java.math.BigDecimal((String)time.balances(leave,s).stream().filter(x->"HIREDATE".equals(x.get("leaveType"))).findFirst().orElseThrow().get("earned")).stripTrailingZeros().toPlainString());
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='HIRE_DATE' AND aggregate_id=?",s));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_hr.staff_detail_edits WHERE staff_id=?",s));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",officerId,s);
+  assertEquals("editor_must_be_independent",code(()->staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v+2,null,false))));
+  // the person's own profile, and the profile human resources read, say whether the date is known
+  ProfileService prof=new ProfileService(db);Actor self=a(officerId,Perm.SELF_PROFILE);
+  assertEquals(true,((Map<?,?>)prof.myProfile(self).get("employment")).get("hireDateKnown"));
+  ok(staff.setHireDate(a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ),k(),s,new StaffService.HireDateRequest(v+2,null,false)));
+  assertEquals(false,((Map<?,?>)prof.myProfile(self).get("employment")).get("hireDateKnown"));
+  assertEquals(false,((Map<?,?>)prof.staffProfile(a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),s).get("employment")).get("hireDateKnown"));
+ }
+
  /** 22 December 2026: a colleague's staff_read gives name, number, department and job. Birth date, address, telephone, next of kin and notes are for
   *  Human Resources, for m24:staff_private_read (hospital director, identity number masked) and for the person; each reading of someone else is audited. */
  @Test void privateStaffFieldsAreForHumanResourcesTheDirectorAndThePerson(){
@@ -1999,6 +2032,46 @@ class HrPgIntegrationTest {
   assertEquals(0L,((Number)records.list(self,"dependants",s,null,0,25).get("total")).longValue(),"their own records stay open to them");
   assertEquals("permission_denied",code(()->records.list(self,"note",s,null,0,25)),"the notes of Human Resources do not");
   assertEquals(own,reads.getAsLong());
+ }
+
+ /** 22 December 2026, staff file: one person's shifts, clock records, absences and leave with totals of exactly those rows; without a sign-in account too. */
+ @Test void staffWorkIsForHumanResourcesTheDirectorTheAdministratorAndThePerson(){
+  UUID s=activeStaff("WRK01","1000"),colleague=activeStaff("WRK02","1000");
+  Actor itAdmin=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ),director=a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),nurse=a(k(),Perm.STAFF_READ,Perm.ROSTER_READ,Perm.LEAVE_READ,Perm.SELF_PROFILE);
+  LocalDate mon=LocalDate.parse("2026-11-09"),sun=mon.plusDays(6);
+  UUID template=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("WDAY","08:00",480)))));
+  UUID roster=id(body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon.plusDays(1))))));
+  for(int i=0;i<2;i++)ok(time.addShift(rosterMgr,k(),roster,new ShiftRequest(template,s,mon.plusDays(i),false)));
+  assertEquals(List.of(),time.staffWork(director,s,mon,sun).get("shifts"),"a roster that is not published shows nothing");
+  var submitted=body(ok(time.submit(rosterMgr,k(),roster,new TimeService.Transition(1))));
+  ok(time.review(rosterRev,k(),roster,new TimeService.Decision(ver(submitted),true,null)));
+  clock.now=Instant.parse("2026-11-12T09:00:00Z");
+  ok(time.capture(attendance,k(),new AttendanceRequest(s,mon,Instant.parse("2026-11-09T08:12:00Z"),Instant.parse("2026-11-09T16:00:00Z"),"MANUAL",null)));
+  ok(new StaffRecordService(db).create(officer,k(),new StaffRecordService.RecordRequest("absences",s,Map.of("date","2026-11-10","kind","ABS"))));
+
+  long before=count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s);
+  for(Actor viewer:List.of(director,itAdmin,officer)){
+   Map<String,Object> w=time.staffWork(viewer,s,mon,sun);Map<?,?> totals=(Map<?,?>)w.get("totals");
+   assertEquals(false,w.get("accountLinked"));assertNull(w.get("accountRef"));
+   assertEquals(2,((List<?>)w.get("shifts")).size());
+   assertEquals(12L,((Map<?,?>)((List<?>)w.get("shifts")).getFirst()).get("minutesLate"));
+   assertEquals(960L,totals.get("minutesPlanned"));assertEquals(468L,totals.get("minutesWorked"));
+   assertEquals(1L,totals.get("lateArrivals"));assertEquals(1L,totals.get("shiftsWithoutClockRecord"));assertEquals(1,totals.get("absencesRecorded"));
+  }
+  assertEquals(before+3,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s),"each reading is audited");
+  assertEquals("permission_denied",code(()->time.staffWork(nurse,s,mon,sun)),"a colleague reads nothing");
+  assertEquals("permission_denied",code(()->time.staffWork(nurse,k(),mon,sun)),"and cannot tell a file that does not exist");
+  assertEquals("not_found",code(()->time.staffWork(director,k(),mon,sun)));
+  assertEquals("invalid_range",code(()->time.staffWork(director,s,mon,mon.plusDays(45))));
+  assertEquals("invalid_range",code(()->time.staffWork(director,s,null,mon)));
+  assertEquals("NO_ERROR",code(()->time.balances(itAdmin,s)));
+  assertEquals("NO_ERROR",code(()->time.listLeave(itAdmin,s,null,0,25)));
+  assertEquals("permission_denied",code(()->time.listLeave(itAdmin,null,null,0,25)),"one person, not the whole list");
+  // the person reads their own, not a colleague's, and that is not audited as reading somebody else
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",nurse.id(),s);
+  assertEquals(true,time.staffWork(nurse,s,mon,sun).get("accountLinked"));
+  assertEquals("permission_denied",code(()->time.staffWork(nurse,colleague,mon,sun)));
+  assertEquals(before+3,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s));
  }
 
  /** 22 December 2026: m24:payroll_read alone (the nurse job) reads the own pay; colleagues' pay needs a payroll, HR or director right. */
