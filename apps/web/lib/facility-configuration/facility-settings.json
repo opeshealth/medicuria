@@ -1839,6 +1839,59 @@
   }
  },
  {
+  "key": "workflowRules.admission.consent_required",
+  "module": "M04",
+  "labelEn": "A bed is given only once consent to admission is recorded",
+  "labelFr": "Un lit n'est attribué qu'après l'enregistrement du consentement à l'hospitalisation",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/admission.consent_required",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 22 December 2026: consent is optional and never holds up care. Off by default; a hospital may switch it on. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): a bed is given and a patient moved without a recorded consent; the consent can still be recorded. On: the consent is recorded first.",
+  "helpFr": "Désactivé (défaut) : un lit est attribué et un patient déplacé sans consentement enregistré ; le consentement peut toujours être enregistré. Activé : le consentement est d'abord enregistré.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "admission_consent_required",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "admission.consent_required"
+    }
+   }
+  }
+ },
+ {
   "key": "m04.wards.roundHours",
   "labelEn": "Hours between nursing rounds",
   "labelFr": "Heures entre les tournées",
@@ -14525,6 +14578,40 @@
   "clinical": false,
   "web": {
    "read": "/api/privacy/proxy/retention-policies"
+  }
+ },
+ {
+  "key": "privacy.careConsentRequired",
+  "module": "M32",
+  "labelEn": "A patient's record opens only once consent for care is recorded",
+  "labelFr": "Le dossier d'un patient ne s'ouvre qu'après l'enregistrement du consentement aux soins",
+  "type": "boolean",
+  "default": false,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision, 22 December 2026: consent is optional and off by default; a missing consent never keeps a doctor or nurse out of a record. Consents and refusals can still be recorded and are shown. On: the record stays closed without consent, except during the emergency period.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "required",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     }
+    ]
+   }
   }
  },
  {

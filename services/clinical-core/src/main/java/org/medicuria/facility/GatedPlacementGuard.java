@@ -35,7 +35,13 @@ public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuar
    s.setQueryTimeout(5);s.setObject(1,wardId);s.setObject(2,a.actorId());s.setString(3,privilege);s.setTimestamp(4,Timestamp.from(clock.instant()));
    try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("ward_privilege_required");}
   }
-  try(PreparedStatement s=c.prepareStatement("SELECT decision,patient_id FROM admission_consents WHERE encounter_id=? ORDER BY seq DESC LIMIT 1")){
+  // Consent to admission holds the bed only where the hospital asks for it (workflow rule admission.consent_required, off by default, V1216).
+  boolean consentRequired;
+  try(PreparedStatement s=c.prepareStatement("SELECT clinical_workflow_rule_on(?,?,'admission.consent_required')")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+   try(ResultSet r=s.executeQuery()){r.next();consentRequired=r.getBoolean(1);}
+  }
+  if(consentRequired)try(PreparedStatement s=c.prepareStatement("SELECT decision,patient_id FROM admission_consents WHERE encounter_id=? ORDER BY seq DESC LIMIT 1")){
    s.setQueryTimeout(5);s.setObject(1,encounter);
    try(ResultSet r=s.executeQuery()){
     if(!r.next()||!"GRANTED".equals(r.getString(1)))throw new BedOccupancyJdbc.Refused("consent_required");

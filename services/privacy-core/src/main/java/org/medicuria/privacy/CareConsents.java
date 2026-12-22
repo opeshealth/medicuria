@@ -13,8 +13,11 @@ import static org.medicuria.privacy.Rules.*;
  * setting AT_DESK (default) that consent is in force at once; with SECOND_PERSON it waits as a draft for the verify and activate steps of every other
  * directive. A refusal, or a consent taken back, stops care reads immediately and outranks the emergency period: only a later consent lifts it.
  *
- * <p>Care without a consent is possible only under an open follow-up ("Not possible now", see {@link ConsentFollowups}) and only until its care_until.
- * With nothing recorded the answer stays no.
+ * <p>All of this closes the record only while the facility setting "required" is on. It is off by default (owner, 22 December 2026): consent is recorded
+ * and shown, and care goes on whatever was recorded, so a doctor or nurse is never kept out for want of a consent.
+ *
+ * <p>While it is on, care without a consent is possible only under an open follow-up ("Not possible now", see {@link ConsentFollowups}) and only until its care_until.
+ * With nothing recorded the answer is then no.
  */
 @Component
 public class CareConsents {
@@ -34,15 +37,15 @@ public class CareConsents {
   }
  }
  /** A change of the settings; a field left out keeps its value. */
- public record Setting(String approval,Integer validDays,Integer emergencyHours){
+ public record Setting(String approval,Integer validDays,Integer emergencyHours,Boolean required){
   public Setting{
-   if(approval==null&&validDays==null&&emergencyHours==null)throw new Problem("invalid_setting");
+   if(approval==null&&validDays==null&&emergencyHours==null&&required==null)throw new Problem("invalid_setting");
    if(approval!=null&&!Set.of(AT_DESK,SECOND_PERSON).contains(approval))throw new Problem("invalid_setting");
    if(validDays!=null&&(validDays<1||validDays>3650))throw new Problem("invalid_setting");
    if(emergencyHours!=null&&(emergencyHours<1||emergencyHours>720))throw new Problem("invalid_setting");
   }
  }
- record InForce(String approval,int validDays,int emergencyHours,long version,Object changedBy,Object changedAt){}
+ record InForce(boolean required,String approval,int validDays,int emergencyHours,long version,Object changedBy,Object changedAt){}
 
  private final PrivacyStore store;
  public CareConsents(PrivacyStore store){this.store=store;}
@@ -61,15 +64,15 @@ public class CareConsents {
  static InForce inForce(PrivacyStore store,Actor actor){
   var rows=store.jdbc().queryForList("SELECT * FROM medicuria_privacy.care_consent_settings WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",
    actor.cell(),actor.facility());
-  // The install defaults of the three facility settings (registers/facility-settings.d/care-consent.json), the same the database assumes (V009).
-  if(rows.isEmpty())return new InForce(AT_DESK,365,72,0,null,null);
+  // The install defaults of the four facility settings (registers/facility-settings.d/care-consent.json), the same the database assumes (V009, V010).
+  if(rows.isEmpty())return new InForce(false,AT_DESK,365,72,0,null,null);
   var r=rows.get(0);
-  return new InForce((String)r.get("approval_mode"),((Number)r.get("valid_days")).intValue(),((Number)r.get("emergency_hours")).intValue(),
+  return new InForce(Boolean.TRUE.equals(r.get("required")),(String)r.get("approval_mode"),((Number)r.get("valid_days")).intValue(),((Number)r.get("emergency_hours")).intValue(),
    ((Number)r.get("version")).longValue(),r.get("changed_by"),r.get("changed_at"));
  }
  private static Map<String,Object> view(InForce s){
   var out=new LinkedHashMap<String,Object>();
-  out.put("approval",s.approval());out.put("validDays",s.validDays());out.put("emergencyHours",s.emergencyHours());out.put("version",s.version());
+  out.put("required",s.required());out.put("approval",s.approval());out.put("validDays",s.validDays());out.put("emergencyHours",s.emergencyHours());out.put("version",s.version());
   out.put("source",s.version()==0?"INSTALL_DEFAULT":"FACILITY");
   out.put("changedBy",s.changedBy()==null?null:s.changedBy().toString());
   out.put("changedAt",s.changedAt()==null?null:((Timestamp)s.changedAt()).toInstant().toString());
@@ -86,9 +89,10 @@ public class CareConsents {
   return store.command(actor,key,"SET_CARE_CONSENT",change,()->{
    store.jdbc().queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text","m32|care-consent-setting|"+actor.cell()+"|"+actor.facility());
    var now=inForce(store,actor);long next=now.version()+1;
-   store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_settings(cell_id,facility_id,version,approval_mode,valid_days,emergency_hours,changed_by) VALUES(?,?,?,?,?,?,?)",
+   store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_settings(cell_id,facility_id,version,approval_mode,valid_days,emergency_hours,changed_by,required) VALUES(?,?,?,?,?,?,?,?)",
     actor.cell(),actor.facility(),next,change.approval()==null?now.approval():change.approval(),change.validDays()==null?now.validDays():change.validDays(),
-    change.emergencyHours()==null?now.emergencyHours():change.emergencyHours(),actor.id());
+    change.emergencyHours()==null?now.emergencyHours():change.emergencyHours(),actor.id(),
+    change.required()==null?now.required():change.required());
    store.event(actor,key,"care_consent_setting",actor.facility(),"SET",next);
    return new PrivacyStore.Reply(200,view(inForce(store,actor)));
   });
@@ -133,10 +137,19 @@ public class CareConsents {
  }
 
  /**
-  * RECORDED and EMERGENCY allow care; REFUSED, WAITING_APPROVAL, EMERGENCY_ENDED and NOT_RECORDED do not. Runs inside a scope.
-  * A refusal or a withdrawal counts until a consent given after it: both times are compared with when the consent was given, not when it was approved.
+  * What was recorded, and whether care may go on. "required" says whether this hospital closes the record without a consent; when it does not, "allowed"
+  * is always true and the state is information only.
   */
  static Map<String,Object> state(PrivacyStore store,Actor actor,UUID subject){
+  var out=recorded(store,actor,subject);boolean required=inForce(store,actor).required();
+  out.put("required",required);if(!required)out.put("allowed",true);
+  return out;
+ }
+ /**
+  * With consent required: RECORDED and EMERGENCY allow care; REFUSED, WAITING_APPROVAL, EMERGENCY_ENDED and NOT_RECORDED do not. Runs inside a scope.
+  * A refusal or a withdrawal counts until a consent given after it: both times are compared with when the consent was given, not when it was approved.
+  */
+ private static Map<String,Object> recorded(PrivacyStore store,Actor actor,UUID subject){
   var jdbc=store.jdbc();
   var directives=jdbc.queryForList("SELECT * FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
    "AND purpose='CARE' AND recipient='CARE_TEAM' AND operation='READ' ORDER BY created_at DESC,id LIMIT 100",actor.cell(),actor.facility(),subject);

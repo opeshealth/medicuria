@@ -1,5 +1,39 @@
 [
  {
+  "key": "privacy.careConsentRequired",
+  "module": "M32",
+  "labelEn": "A patient's record opens only once consent for care is recorded",
+  "labelFr": "Le dossier d'un patient ne s'ouvre qu'après l'enregistrement du consentement aux soins",
+  "type": "boolean",
+  "default": false,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision, 22 December 2026: consent is optional and off by default; a missing consent never keeps a doctor or nurse out of a record. Consents and refusals can still be recorded and are shown. On: the record stays closed without consent, except during the emergency period.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "required",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     }
+    ]
+   }
+  }
+ },
+ {
   "key": "privacy.careConsentApproval",
   "module": "M32",
   "labelEn": "How consent for care counts: at the desk at once (AT_DESK), or after a second and a third person approve it (SECOND_PERSON)",

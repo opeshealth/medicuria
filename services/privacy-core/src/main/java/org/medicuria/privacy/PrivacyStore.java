@@ -215,9 +215,9 @@ public class PrivacyStore {
   code(purpose);code(recipient);code(operation);
   return scoped(actor,()->{
    if(CareConsents.isCare(purpose,recipient,operation)){
-    // Care has more answers than yes: "blocked" tells the caller that the patient said no, so no other basis may be tried.
+    // Care has more answers than yes: "blocked" tells the caller that the patient said no, so no other basis may be tried. Only where consent is required.
     var care=CareConsents.state(this,actor,subject);
-    return Map.of("allowed",care.get("allowed"),"blocked","REFUSED".equals(care.get("state")),"evaluatedAt",clock.instant().toString());
+    return Map.of("allowed",care.get("allowed"),"blocked","REFUSED".equals(care.get("state"))&&Boolean.TRUE.equals(care.get("required")),"evaluatedAt",clock.instant().toString());
    }
    var items=jdbc.queryForList("SELECT * FROM medicuria_privacy.directives "+
     "WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose=? AND recipient=? AND operation=? "+

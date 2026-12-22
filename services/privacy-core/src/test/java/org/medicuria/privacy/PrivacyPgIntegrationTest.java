@@ -56,6 +56,7 @@ class PrivacyPgIntegrationTest {
    // Consent follow-ups: PrivacyStore.create closes an open one in the same transaction, so the table must exist.
    s.execute(Files.readString(Path.of("db","migration","V008__m32_consent_followups.sql")));
    s.execute(Files.readString(Path.of("db","migration","V009__m32_care_consent_at_desk.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V010__m32_care_consent_optional.sql")));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),

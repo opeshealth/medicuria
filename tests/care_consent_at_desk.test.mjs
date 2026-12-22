@@ -25,6 +25,20 @@ test("a closed record says why, in English and French, and offers the button onl
  assert.equal(e.stops,false);assert.match(e.text,/still to be collected.*2026-12-25/);
  assert.equal(consentNotice(answer("RECORDED"),P,"en"),null);
 });
+test("where consent is optional nothing is closed; a refusal is still said",()=>{
+ const none=consentNotice(answer("NOT_RECORDED",{allowed:true,required:false,mayRecord:true}),P,"en");
+ assert.equal(none.stops,false);assert.equal(none.quiet,true);assert.equal(none.mayRecord,true);assert.match(none.text,/Care goes on/);
+ const no=consentNotice(answer("REFUSED",{allowed:true,required:false}),P,"fr");
+ assert.equal(no.stops,false);assert.equal(no.quiet,false);assert.match(no.text,/refusé/);
+});
+test("consent is off by default in the service, the database, the register and the form",()=>{
+ assert.match(read("services/privacy-core/db/migration/V010__m32_care_consent_optional.sql"),/required boolean NOT NULL DEFAULT false/);
+ assert.match(read("services/privacy-core/src/main/java/org/medicuria/privacy/CareConsents.java"),/new InForce\(false,AT_DESK/);
+ const rows=JSON.parse(read("registers/facility-settings.d/care-consent.json"));
+ assert.equal(rows.find(r=>r.key==="privacy.careConsentRequired").default,false);
+ assert.match(read("services/clinical-core/db/migration/V1216__m04_admission_consent_optional.sql"),/'admission\.consent_required', false/);
+ assert.match(read("apps/web/components/dashboards/office/ReceptionPages.tsx"),/if\(!v\.cs&&consentRequired\)/);
+});
 test("an unread answer, or one about another patient, never says that consent is recorded",()=>{
  for(const r of [null,{ok:false,status:503,code:"x"},{ok:true,status:200,data:null},{ok:true,status:200,data:{subjectRef:Q,state:"RECORDED",allowed:true}},answer("SOMETHING_NEW")])
   assert.equal(consentNotice(r,P,"en").state,"UNKNOWN");
@@ -32,7 +46,7 @@ test("an unread answer, or one about another patient, never says that consent is
 test("both languages carry the same words, and a failure is said loudly",()=>{
  assert.deepEqual(Object.keys(careConsentText("en")).sort(),Object.keys(careConsentText("fr")).sort());
  for(const c of CHOICES)assert.ok(careConsentText("fr")[c]);
- assert.match(consentFailure({status:0},"en"),/cannot be treated/);assert.match(consentFailure({status:403},"fr"),/réception/);
+ assert.match(consentFailure({status:0},"en"),/not saved/);assert.match(consentFailure({status:403},"fr"),/réception/);
 });
 test("the browser reaches the consent routes for one patient only",()=>{
  assert.ok(isAllowed("GET","care-consents"));assert.ok(isAllowed("POST","care-consents"));assert.ok(isAllowed("POST","care-consents/settings"));

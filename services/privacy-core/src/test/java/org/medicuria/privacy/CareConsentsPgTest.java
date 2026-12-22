@@ -61,12 +61,14 @@ class CareConsentsPgTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_privacy CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:List.of("V001__m32_consent_privacy_governance.sql","V002__m32_evidence_revocation_advisory_fence.sql","V003__m32_retention_erasure_legal_hold.sql",
-     "V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql","V009__m32_care_consent_at_desk.sql"))
+     "V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql","V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=new DriverManagerDataSource(url,"medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_privacy_runtime");
   consents=new CareConsents(store);followups=new ConsentFollowups(store,24);
+  // These tests are about a hospital that requires consent; the default (not required) has its own test below.
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,true));
  }
 
  @Test void consentAtTheDeskOpensTheRecordAtOnceAndOnlyHere(){
@@ -86,7 +88,6 @@ class CareConsentsPgTest {
   assertEquals(200,consents.record(NURSE,key(),given(patient)).status());
   assertEquals(1,count("SELECT count(*) FROM medicuria_privacy.directives"));
   // Another facility neither sees it nor is opened by it, and another purpose is not covered.
-  assertEquals(false,chart(person("d7",OTHER_FAC,"m32:policy_evaluate"),patient).get("allowed"));
   assertEquals("NOT_RECORDED",consents.stateOf(person("d4",OTHER_FAC,"m32:read"),patient).get("state"));
   assertEquals(false,store.evaluate(CHART,patient,"RESEARCH","CARE_TEAM","READ").get("allowed"));
   // The wrong right is refused.
@@ -111,9 +112,27 @@ class CareConsentsPgTest {
   UUID never=UUID.randomUUID();consents.record(DESK,key(),refused(never));closed(never,"REFUSED");
  }
 
+ /** The install default: consent is recorded and shown, and never keeps the care team out of a record. */
+ @Test void consentIsOptionalUnlessTheHospitalRequiresIt(){
+  var other=person("dc",OTHER_FAC,"m32:policy_evaluate");var desk=person("dd",OTHER_FAC,"m32:care_consent_record");
+  assertEquals(false,consents.setting(desk).get("required"));
+  UUID patient=UUID.randomUUID();
+  assertEquals(true,chart(other,patient).get("allowed"));
+  var nothing=consents.stateOf(desk,patient);
+  assertEquals("NOT_RECORDED",nothing.get("state"));assertEquals(true,nothing.get("allowed"));assertEquals(false,nothing.get("required"));
+  // A refusal is kept and shown; the record stays open to the doctor.
+  assertEquals("REFUSED",body(consents.record(desk,key(),refused(patient))).get("state"));
+  assertEquals(true,chart(other,patient).get("allowed"));assertEquals(false,chart(other,patient).get("blocked"));
+  // Only care by the hospital's own team: any other purpose still needs its consent.
+  assertEquals(false,store.evaluate(other,patient,"RESEARCH","CARE_TEAM","READ").get("allowed"));
+  // The rule switched off again opens a closed record at once.
+  UUID here=UUID.randomUUID();closed(here,"NOT_RECORDED");
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,false));opens(here);
+ }
+
  @Test void secondPersonModeWaitsForTheOthers(){
-  assertThrows(Problem.class,()->consents.saveSetting(DESK,key(),new CareConsents.Setting("SECOND_PERSON",null,null)));
-  var saved=body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting("SECOND_PERSON",null,null)));
+  assertThrows(Problem.class,()->consents.saveSetting(DESK,key(),new CareConsents.Setting("SECOND_PERSON",null,null,null)));
+  var saved=body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting("SECOND_PERSON",null,null,null)));
   assertEquals("SECOND_PERSON",saved.get("approval"));assertEquals(365,saved.get("validDays"));assertEquals("FACILITY",saved.get("source"));
   UUID patient=UUID.randomUUID();
   var draft=consents.record(DESK,key(),given(patient));
@@ -140,7 +159,7 @@ class CareConsentsPgTest {
   assertThrows(DataAccessException.class,()->deskRow(UUID.randomUUID(),"RESEARCH"));
   consents.record(DESK,key(),refused(UUID.randomUUID()));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_privacy.care_consent_refusals"));
-  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,30,null));
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,30,null,null));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.care_consent_settings SET valid_days=1"));
   UUID patient=UUID.randomUUID();consents.record(DESK,key(),given(patient));
   var s=consents.stateOf(DESK,patient);
@@ -148,7 +167,7 @@ class CareConsentsPgTest {
  }
 
  @Test void anEmergencyAllowsCareForALimitedTime(){
-  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,10));
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,10,null));
   UUID patient=UUID.randomUUID(),event=key();
   var opened=followups.open(INTAKE,event,emergency(patient));
   assertEquals(201,opened.status());opens(patient);

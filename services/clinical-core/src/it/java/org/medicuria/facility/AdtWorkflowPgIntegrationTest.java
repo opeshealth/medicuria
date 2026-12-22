@@ -71,6 +71,11 @@ final class AdtWorkflowPgIntegrationTest {
   g.set(enc,p,Stage.ACTIVE,false,null,false,false);
   refused("ward_privilege_required",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
   UUID admit=admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now);
+  // Consent to admission is off by default (V1216): without it the next check speaks. A hospital that switches the rule on is refused first.
+  refused("admission_not_approved",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  try(Connection c=admin();PreparedStatement on=c.prepareStatement("INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'admission.consent_required',1,?,true,'HOSPITAL_POLICY',?,?)")){
+   on.setObject(1,nurse.tenantId());on.setObject(2,nurse.facilityId());on.setObject(3,UUID.randomUUID());on.setObject(4,UUID.randomUUID());on.setTimestamp(5,Timestamp.from(now));on.executeUpdate();
+  }
   refused("consent_required",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
   assertFalse(nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #A-100",now));
   refused("admission_not_approved",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));

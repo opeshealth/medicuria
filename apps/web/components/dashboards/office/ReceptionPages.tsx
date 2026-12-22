@@ -87,7 +87,7 @@ const P={
   register:"Register patient",registerSub:"One record for one person. Fields marked * are needed.",who:"Who is the patient?",family:"Family name *",given:"Given names *",aka:"Also known as",
   dobIs:"Date of birth is *",known:"Known",ageOnly:"Age only",unknownB:"Unknown",dob:"Date of birth (day/month/year)",age:"Age in years, if the date is not known",sex:"Sex *",female:"Female",male:"Male",language:"Language *",consentShort:"Consent",languageShort:"Language",
   contact:"Contact and next of kin",town:"Town and quarter",kin:"Next of kin",kinPhone:"Next of kin phone",idAndConsent:"Identity document and consent",idDoc:"ID document",noneShown:"None shown",
-  docNumber:"Document number",issuedBy:"Issued by",consent:"Consent to keep this record *",consents:["Given","Given by a relative","Not possible now (emergency)","Refused"],ohnNote:"The Health ID comes from OHN. Medicuria links it later and never invents one.",
+  docNumber:"Document number",issuedBy:"Issued by",consent:"Consent to keep this record",consents:["Given","Given by a relative","Not possible now (emergency)","Refused"],ohnNote:"The Health ID comes from OHN. Medicuria links it later and never invents one.",
   clear:"Clear",savePatient:"Save patient",needSex:"Choose the sex",needLg:"Choose the language",needBk:"Say how the date of birth is known",english:"English",estAge:"{n} years (estimated)",cardTitle:"Patient identity card",notSame:"I have asked the patient: this is a different person",
   dupFound:"A record with this name or phone exists: {n}, {m}, born {d}. Check before saving.",needNames:"Enter the family and given names",
   badDob:"Write the date of birth as day/month/year",badAge:"Enter an age from 0 to 130",saved:"Patient saved: {m}",partial:"Saved, but not all details were kept: ",
@@ -154,7 +154,7 @@ const P={
   register:"Enregistrer un patient",registerSub:"Un dossier par personne. Les champs * sont requis.",who:"Qui est le patient ?",family:"Nom de famille *",given:"Prénoms *",aka:"Aussi connu sous",
   dobIs:"La date de naissance est *",known:"Connue",ageOnly:"Âge seul",unknownB:"Inconnue",dob:"Date de naissance (jour/mois/année)",age:"Âge en années, si la date est inconnue",sex:"Sexe *",female:"Féminin",male:"Masculin",language:"Langue *",consentShort:"Consentement",languageShort:"Langue",
   contact:"Contact et proche",town:"Ville et quartier",kin:"Proche à prévenir",kinPhone:"Téléphone du proche",idAndConsent:"Pièce d’identité et consentement",idDoc:"Pièce d’identité",noneShown:"Aucun affiché",
-  docNumber:"Numéro du document",issuedBy:"Délivré par",consent:"Consentement à la tenue de ce dossier *",consents:["Donné","Donné par un proche","Impossible maintenant (urgence)","Refusé"],ohnNote:"L’identifiant santé vient de l’OHN. Medicuria le lie et n’en invente jamais.",
+  docNumber:"Numéro du document",issuedBy:"Délivré par",consent:"Consentement à la tenue de ce dossier",consents:["Donné","Donné par un proche","Impossible maintenant (urgence)","Refusé"],ohnNote:"L’identifiant santé vient de l’OHN. Medicuria le lie et n’en invente jamais.",
   clear:"Effacer",savePatient:"Enregistrer le patient",needSex:"Choisissez le sexe",needLg:"Choisissez la langue",needBk:"Indiquez comment la date de naissance est connue",english:"Anglais",estAge:"{n} ans (estimé)",cardTitle:"Carte d’identité patient",notSame:"J’ai demandé au patient : c’est une autre personne",
   dupFound:"Un dossier avec ce nom ou ce téléphone existe : {n}, {m}, né(e) le {d}. Vérifiez avant d’enregistrer.",needNames:"Saisissez le nom de famille et les prénoms",
   badDob:"Écrivez la date de naissance sous la forme jour/mois/année",badAge:"Saisissez un âge de 0 à 130",saved:"Patient enregistré : {m}",partial:"Enregistré, mais tous les détails n’ont pas été gardés : ",
@@ -751,6 +751,9 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const readIdCodes=activeCodes(codes??[],"IDENTIFIER"),idCodes=readIdCodes.length?readIdCodes:STANDARD_DOCUMENT_TYPES,useCodes=activeCodes(codes??[],"CONTACT");
  // An emergency is never held up by papers: the document is completed later.
  const docLater=from?.visitType==="EMERGENCY"||v.cs==="notpossible"?"EMERGENCY" as const:null;
+ // Consent is asked but only required where the hospital says so (privacy.careConsentRequired, off by default). Unread: not required, so the desk never stops.
+ const [consentRequired,setConsentRequired]=useState(false);
+ useEffect(()=>{let live=true;void privacyCall<{required?:boolean}>("GET","care-consents/settings").then(r=>{if(live&&r.ok)setConsentRequired(r.data?.required===true);});return()=>{live=false;};},[]);
  const docForm={type:v.idt,number:v.idn,issuer:v.iss},docRequired=regSettings.identityDocumentRequired&&!docLater;
  const own=useCodes.find(c=>PHONE.test(c.code+" "+c.labelEn)&&!KIN.test(c.code+" "+c.labelEn))??useCodes.find(c=>!KIN.test(c.code+" "+c.labelEn));
  const kinCode=useCodes.find(c=>KIN.test(c.code+" "+c.labelEn));
@@ -785,7 +788,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(v.bk==="KNOWN"&&!dob){setError(t.badDob);return;}
   if(v.bk==="ESTIMATED_AGE"&&!(/^\d{1,3}$/.test(v.age.trim())&&Number(v.age)<=130)){setError(t.badAge);return;}
   if(!v.bk){setError(t.needBk);return;}
-  if(!v.cs){setError(t.consentNeeded);return;}
+  if(!v.cs&&consentRequired){setError(t.consentNeeded);return;}
   const missing=documentProblem(docForm,{required:docRequired,later:docLater,issuerRequired:!!idCodes.find(c=>c.code===v.idt)?.issuerRequired});
   if(missing){setError(problemText(missing,lang));document.getElementById(missing==="type"?"rx-reg-idt":missing==="number"?"rx-reg-idn":"rx-reg-iss")?.focus();return;}
   setBusy(true);
@@ -847,7 +850,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">
    <Field label={t.idDoc+(docRequired?" *":"")}><select id="rx-reg-idt" className="in" value={v.idt} aria-required={docRequired} onChange={e=>set("idt")(e.target.value)} data-reception-id-type><option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{idCodes.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
    {v.idt!==NO_DOCUMENT&&<>{text("idn",t.docNumber+(isDocument(v.idt)?" *":""))}{text("iss",t.issuedBy)}</>}
-   <Field label={t.consent}><select className="in" value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option><option value="refused">{t.consents[3]}</option></select></Field>
+   <Field label={t.consent+(consentRequired?" *":"")}><select className="in" value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option><option value="refused">{t.consents[3]}</option></select></Field>
   </div></Card>
   <Note icon={IdCard}>{t.ohnNote}</Note>
   {msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>

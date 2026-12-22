@@ -32,7 +32,7 @@ export function CareConsentNotice({patientId,lang,source="RECEPTION",onSaved,onS
   if(!r.ok){setError(consentFailure(r,lang));return;}
   sent.current=null;setOpen(false);setChoice("");setDone(choice==="given"||choice==="relative"?t.collected:"");setTick(n=>n+1);onSaved?.();
  }
- if(!notice)return done?<p role="status" className={styles.note}><Check aria-hidden="true"/><span>{done}</span></p>:null;
+ if(!notice||notice.quiet&&source!=="RECEPTION")return done?<p role="status" className={styles.note}><Check aria-hidden="true"/><span>{done}</span></p>:null;
  const Icon=notice.stops?TriangleAlert:Clock;
  return <section className={styles.box} data-stops={notice.stops||undefined} data-care-consent={notice.state} aria-label={t.record}>
   <p className={styles.note} role={notice.stops?"alert":"status"}><Icon aria-hidden="true"/><span>{notice.text}</span></p>

@@ -147,11 +147,12 @@ components:
         givenBy: {type: string, enum: [PATIENT, RELATIVE]}
     CareConsent:
       type: object
-      required: [subjectRef, state, allowed]
+      required: [subjectRef, state, allowed, required]
       properties:
         subjectRef: {type: string, format: uuid}
-        state: {type: string, enum: [RECORDED, EMERGENCY, REFUSED, WAITING_APPROVAL, EMERGENCY_ENDED, NOT_RECORDED], description: Only RECORDED and EMERGENCY allow care.}
-        allowed: {type: boolean}
+        state: {type: string, enum: [RECORDED, EMERGENCY, REFUSED, WAITING_APPROVAL, EMERGENCY_ENDED, NOT_RECORDED], description: What was recorded. Only RECORDED and EMERGENCY allow care while consent is required.}
+        allowed: {type: boolean, description: Always true while consent is not required.}
+        required: {type: boolean, description: Whether this hospital closes the record without consent (setting privacy.careConsentRequired).}
         mayRecord: {type: boolean, description: Whether the caller may record a consent. On GET only.}
         directiveId: {type: string, format: uuid}
         waitingDirectiveId: {type: string, format: uuid, description: A draft that still waits for the second and third person.}
@@ -162,8 +163,9 @@ components:
         careUntil: {type: string, format: date-time, description: End of the emergency period.}
     CareConsentSetting:
       type: object
-      required: [approval, validDays, emergencyHours, version, source]
+      required: [required, approval, validDays, emergencyHours, version, source]
       properties:
+        required: {type: boolean, description: 'true: the care team opens a record only with consent or in the emergency period. false (install default): consent is recorded and shown but never stops care.'}
         approval: {type: string, enum: [AT_DESK, SECOND_PERSON]}
         validDays: {type: integer, minimum: 1, maximum: 3650}
         emergencyHours: {type: integer, minimum: 1, maximum: 720}
@@ -176,6 +178,7 @@ components:
       minProperties: 1
       additionalProperties: false
       properties:
+        required: {type: boolean}
         approval: {type: string, enum: [AT_DESK, SECOND_PERSON]}
         validDays: {type: integer, minimum: 1, maximum: 3650}
         emergencyHours: {type: integer, minimum: 1, maximum: 720}

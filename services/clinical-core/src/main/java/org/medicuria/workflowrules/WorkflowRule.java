@@ -29,7 +29,9 @@ public enum WorkflowRule {
  RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",false),
  /** A prescriber confirms having read the patient's recorded allergies before signing a prescription (V1211). Asked only when an allergy is recorded.
   *  The database stamps the rule on the reading, so a later change never rewrites it. */
- PRESCRIPTION_ALLERGIES_READ_BEFORE_SIGNING("prescription.allergies_read_before_signing",true);
+ PRESCRIPTION_ALLERGIES_READ_BEFORE_SIGNING("prescription.allergies_read_before_signing",true),
+ /** A bed is given, and a patient moved to another bed, only once consent to admission is recorded (V1216). Off by default (owner, 22 December 2026). */
+ ADMISSION_CONSENT_REQUIRED("admission.consent_required",false);
 
  private final String key;private final boolean defaultOn;
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}

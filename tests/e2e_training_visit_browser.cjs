@@ -283,8 +283,13 @@ async function registerAndSend(page, s, { document, consent }) {
   else { must(first === "sent", "saving the patient sent nothing"); registration = await answer; }
   s.patientId = (await accepted(registration, "the registration")).patientId;
   must(UUID.test(s.patientId || ""), "the registration answered without the patient's number");
-  const consentBody = await accepted(await consentAnswer.catch(() => { throw new Error("the patient is registered but no consent was sent"); }), "the consent");
-  if (consent !== "notpossible") must(consentBody.state === "RECORDED", `the consent given at the desk does not count at once: its state is ${consentBody.state}`);
+  // Consent is optional (privacy.careConsentRequired is off by default): left empty, nothing is sent and the visit goes on.
+  if (consent) {
+    const consentBody = await accepted(await consentAnswer.catch(() => { throw new Error("the patient is registered but no consent was sent"); }), "the consent");
+    const wanted = { given: "RECORDED", relative: "RECORDED", refused: "REFUSED" }[consent];
+    if (wanted) must(consentBody.state === wanted, `the consent said at the desk is ${consentBody.state}, not ${wanted}`);
+    must(consentBody.allowed === true, "the record is closed although this hospital does not require consent");
+  }
 
   await page.waitForURL(u => u.searchParams.get("desk") === "identify" && u.searchParams.get("patient") === s.patientId, { timeout: 20000 });
   const identify = page.locator("[data-reception-identify-page]");
@@ -612,25 +617,21 @@ async function doctorSeesResult(at, s) {
 /* ---------------- 04c, 09, 10 ---------------- */
 async function refuseConsent(at, s) {
   const page = at(await as(WHO.reception));
-  await registerAndSend(page, s, { document: true, consent: "notpossible" });
+  await registerAndSend(page, s, { document: true, consent: "refused" });
   await patientPanel(page, s);
-  await page.locator("[data-record-consent]").first().click({ timeout: 20000 });
-  const notice = page.locator("section[data-care-consent]").first();
-  await notice.locator("select").selectOption("refused");
-  await accepted(await press(page, notice.locator("[data-save-consent]"), /\/api\/privacy\/proxy\/care-consents$/), "the refusal");
-  await page.locator('section[data-care-consent="REFUSED"][data-stops]').waitFor({ timeout: 20000 });
+  await page.locator('section[data-care-consent="REFUSED"]:not([data-stops])').waitFor({ timeout: 20000 });
   s.refusedConsent = true;
-  return "the registration form offers no \"refused\": the patient was registered with \"Not possible now\" and the refusal recorded in the patient's panel";
+  return "the refusal is recorded on the registration form and shown in the patient's panel; the visit goes on";
 }
-async function doctorIsStopped(at, s) {
+async function doctorOpensAnyway(at, s) {
   need(s.refusedConsent, "the refusal was not recorded");
   const page = await startConsultation(at, s);
-  const stop = page.locator('section[data-care-consent="REFUSED"][data-stops]').first();
-  await stop.waitFor({ timeout: 45000 }).catch(() => { throw new Error("the doctor is not told that the patient refused consent"); });
-  must(!(await chartShown(page).isVisible().catch(() => false)), "the chart of a patient who refused consent is open");
-  const answer = (refused.get(page) || []).filter(r => r.path.includes(s.patientId)).map(r => r.status);
-  must(answer.length > 0, "the screen hides the chart, but the service refused no request for it");
-  return `the chart stays closed (${[...new Set(answer)].join(", ")}); the screen says: "${(await stop.innerText()).replace(/\s+/g, " ").trim().slice(0, 200)}"`;
+  // The doctor has the last word: the record opens, and the refusal is said on it.
+  await chartShown(page).waitFor({ timeout: 45000 }).catch(() => { throw new Error("the doctor cannot open the record of a patient who refused consent"); });
+  const said = page.locator('section[data-care-consent="REFUSED"]').first();
+  await said.waitFor({ timeout: 20000 }).catch(() => { throw new Error("the doctor is not told that the patient refused consent"); });
+  must(await page.locator("section[data-care-consent][data-stops]").count() === 0, "the notice still says that the record is closed");
+  return `the record opens and says: "${(await said.innerText()).replace(/\s+/g, " ").trim().slice(0, 200)}"`;
 }
 const emergency = { patientId: "" };
 async function emergencyArrival(at) {
@@ -658,7 +659,7 @@ async function emergencyConsent(at) {
   need(emergency.patientId, "no emergency arrival was registered");
   // What the emergency nurse is told on the assessment that is open since step 09a: reported, whatever it is.
   const nurse = await as(WHO.emergency);
-  const toldNurse = /consent is still to be collected/i.test(await nurse.locator("main").innerText().catch(() => ""));
+  const toldNurse = /consent for care is not recorded/i.test(await nurse.locator("main").innerText().catch(() => ""));
   // The follow-up is opened by a hand-off between two services, so the patient's panel at reception is asked again for a while.
   const desk = at(await as(WHO.reception)), pending = desk.locator('section[data-care-consent="EMERGENCY"]').first();
   await until("\"consent still to be collected\" in the patient's panel at reception", async () => {
@@ -666,7 +667,7 @@ async function emergencyConsent(at) {
     return pending.waitFor({ timeout: 7000 }).then(() => true, () => false);
   }, 90000, 1000);
   const told = (await pending.innerText()).replace(/\s+/g, " ").trim();
-  must(/Consent is still to be collected\. Care without it is allowed until/.test(told), `the notice says "${told.slice(0, 200)}"`);
+  must(/Consent for care is not recorded\. Care goes on/.test(told), `the notice says "${told.slice(0, 200)}"`);
   return `at reception: "${told.slice(0, 160)}"; on the emergency nurse's assessment the notice is ${toldNurse ? "shown too" : "NOT shown"}`;
 }
 async function cashierIsRefused(at, s) {
@@ -694,10 +695,10 @@ async function main() {
     if (!await step("01-consultation-point", "Administrator creates a consultation point and assigns the doctor", pointThroughTheScreen)) await preparePoint().catch(e => console.log("    set-up route failed: " + e.message));
     await step("02-consultation-fee", "The consultation fee of the point is proposed and approved in Billing setup", feeThroughTheScreen);
     await step("03-register-consent-send", "Reception registers patient 1: compulsory document type, consent that counts at once, sent to triage", at => fullRegistration(at, P1));
-    await step("04a-no-document", "Reception registers patient 2 with \"No document presented\"", async at => {
+    await step("04a-no-document", "Reception registers patient 2 with \"No document presented\" and no consent", async at => {
       const page = at(await as(WHO.reception));
-      await registerAndSend(page, P2, { document: false, consent: "given" });
-      return "registered without a document number, consent recorded, sent to the queue";
+      await registerAndSend(page, P2, { document: false, consent: "" });
+      return "registered without a document number and without any consent, sent to the queue";
     });
     await step("04b-consent-refused", "Reception records that patient 3 refuses consent", at => refuseConsent(at, P3));
     if (FRENCH) await step("03-fr-register-consent-send", "French, 375 px: reception registers a patient, consent counts at once", at => fullRegistration(at, PF, PHONE));
@@ -717,7 +718,7 @@ async function main() {
     await step("07c-sign-alone", "Doctor signs the own note alone (the default of the hospital setting)", at => signAlone(at, P1));
     await step("07d-sign-with-colleague", "Doctor's note is signed after a colleague's review", at => signWithColleague(at, P1));
     await step("07e-laboratory-order", "Doctor orders one laboratory test; it survives a reload", at => orderTest(at, P1));
-    await step("04c-doctor-stopped", "Doctor cannot open the record of patient 3, who refused consent, and is told why", at => doctorIsStopped(at, P3));
+    await step("04c-doctor-not-stopped", "Doctor opens the record of patient 3, who refused consent, and is told so", at => doctorOpensAnyway(at, P3));
     if (FRENCH) {
       await step("07a-fr-consultation", "French, 375 px: the doctor starts the consultation", at => consultation(at, PF, PHONE));
       await step("07b-fr-note", "French, 375 px: the doctor writes a note; it survives a reload", at => writeNote(at, PF, PHONE));
