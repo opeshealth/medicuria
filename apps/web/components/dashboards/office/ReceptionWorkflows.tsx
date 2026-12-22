@@ -13,7 +13,7 @@ import {activeCodes,attributeBody,EMPTY_FORM,type GovernedCode} from "../../../l
 import {POINTS_BASE,STAFF_PATH,request,type Point,type Practitioner} from "../../../lib/consultation/admin";
 import {proofBody} from "../../registry/IdentityProofIssue";
 import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSettings";
-import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
+import {doorRefusal,readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientCombobox} from "../../shared-pickers/pickers";
 import {showTime,facilityZone} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
@@ -510,6 +510,8 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  function check(k:number){
   if(k===0&&(!d.n.trim()||!d.fr.trim()||!d.dept))return t.needNames;
   if(k===1){if(!d.block||!d.floor||!d.dn.trim())return t.needPlace;
+   // Said here: the point is created before its door is sent, so a door refused by the service would leave a point without a place.
+   const bad=doorRefusal(d.dn,lang);if(bad)return bad;
    for(const [id,p] of doors??new Map())if(id!==point?.pointId&&p?.block===d.block&&p?.floor===d.floor&&p?.door===d.dn.trim())return t.doorUsed;}
   if(k===2&&!d.doc)return t.needDoctor;
   if(k===2){const o=points.find(p=>p.pointId!==point?.pointId&&p.active&&(p.staff??[]).some(s=>s.role==="DOCTOR"&&s.staffId===d.doc));

@@ -86,7 +86,10 @@ try{
  await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.message));
  await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor({state:"attached"});
- assert.equal(await page.locator("#note-patient").inputValue(),P);assert.equal(await page.locator("#note-encounter").inputValue(),E);assert.equal(await page.locator("#note-id").inputValue(),N);
+ // A patient handed over is shown at once in the banner, with the record number and the visit; the two lists appear only after Change patient.
+ const banner=(await page.locator('[data-patient-context="note"]').innerText()).toLowerCase();
+ assert.ok(banner.includes(P.slice(0,8)),"the banner names the handed-over patient");assert.ok(banner.includes(E.slice(0,8)),"the banner names the handed-over visit");
+ assert.equal(await page.locator("#note-id").inputValue(),N);
  assert.equal(await page.getByLabel("Title",{exact:true}).inputValue(),"Synthetic stored title");pass();
  assert.equal(await page.evaluate(()=>window.__taskContext.takeContext()),null,"actual takeContext consumed the handoff once under StrictMode");
  assert.equal(await page.evaluate(()=>sessionStorage.getItem(window.__taskContext.M05_CONTEXT_KEY)),null,"handoff never persists identifiers");pass();

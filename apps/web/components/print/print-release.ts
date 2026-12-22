@@ -8,6 +8,7 @@
 import {uuidV4} from "../../lib/uuid.ts";
 import {LETTERHEAD_TEXT,qrDataUrl} from "./letterhead-model.ts";
 import {readPrintBranding} from "./print-branding.ts";
+import {printAndReturn} from "./print-frame.ts";
 
 export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
 export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null;
@@ -90,7 +91,7 @@ export async function printFrameWithRelease(win:Window|null|undefined,req:PrintR
  const kind=KIND.test(req.documentKind)?req.documentKind:"DOCUMENT";
  const rel=await recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)});
  if(rel)stampFooter(win.document,rel);
- win.focus();win.print();
+ printAndReturn(win);
  return rel;
 }
 /** Writes the release into every lettered footer of a document. Text only, never markup from the service. */

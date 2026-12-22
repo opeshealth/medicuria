@@ -58,6 +58,19 @@ test("reception and nursing sheets print from a frame, never from a pop-up a bro
  assert.match(read("apps/web/components/print/print-frame.ts"),/setAttribute\("sandbox",PRINT_FRAME_SANDBOX\)/);
 });
 
+test("after printing from a frame the keyboard goes back to the page, so Escape still closes the preview",async()=>{
+ const {printAndReturn}=await import("../apps/web/components/print/print-frame.ts");
+ const keep={window:globalThis.window,document:globalThis.document},log=[];
+ const button={isConnected:true,focus(){log.push("button");}},frame={blur(){log.push("frame blur");}};
+ const win={frameElement:frame,focus(){log.push("frame");globalThis.document.activeElement=frame;},print(){log.push("print");}};
+ globalThis.window={focus(){log.push("page");}};globalThis.document={activeElement:button};
+ try{
+  printAndReturn(win);assert.deepEqual(log,["frame","print","frame blur","page","button"]);
+  log.length=0;printAndReturn({...win,frameElement:null});assert.deepEqual(log,["frame","print"],"a window of its own keeps its focus");
+ }finally{globalThis.window=keep.window;globalThis.document=keep.document;}
+ for(const f of ["dashboards/office/ReceptionOutputs.tsx","print/print-release.ts"])assert.match(read("apps/web/components/"+f),/printAndReturn\(/,f);
+});
+
 test("the reception sheet footer follows the letterhead drawing: words beside the code, confidentiality line, page number, Medicuria",()=>{
  const m=L.letterheadModel({values:{hospitalName:"Synthetic General Hospital"}},{},"en");
  const words={code:"Verification code",printedBy:"Printed by",copy:"Copy",scan:"Scan to verify",confidential:"Confidential: protected medical information."};

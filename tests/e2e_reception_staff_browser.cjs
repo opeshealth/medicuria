@@ -193,6 +193,8 @@ async function tasks(page, lang, s) {
   const submit = await need(page.locator("[data-reception-add-task-submit]"), "add task submit [data-reception-add-task-submit]");
   const form = page.locator("[data-reception-form]").filter({ has: submit }).first();
   const scope = (await form.count()) ? form : page.locator("main");
+  // The list of kinds is read after the form opens: until then it is a disabled select, and it becomes a sentence when the hospital has none.
+  await scope.locator("[data-reception-task-kind][disabled]").waitFor({ state: "detached", timeout: 15000 });
   for (const sel of await scope.locator("select").all()) {
     const v = await sel.evaluate(e => [...e.options].map(o => o.value).find(x => x)); if (v) await sel.selectOption(v);
   }

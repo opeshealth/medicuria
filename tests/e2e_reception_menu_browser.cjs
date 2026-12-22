@@ -176,7 +176,7 @@ async function printOptions(page, lang) {
   await page.evaluate(() => { window.print = () => {}; document.querySelectorAll("iframe").forEach(f => { try { f.contentWindow.print = () => {}; } catch {} }); });
   // Print once per language: the chosen single language, then FR + EN, which V1274 records as "both" (not as its first language).
   for (const v of [chosen, "both"]) {
-    if (v !== chosen) { await langSel.selectOption(v); await page.waitForTimeout(800); }
+    await langSel.selectOption(v); await page.waitForTimeout(800); // the walk above ended on "both"
     const t0 = sql(OPS, "SELECT clock_timestamp()");
     await dlg.locator("[data-reception-print-confirm]").click();
     await dlg.locator("[role=status]").first().waitFor({ timeout: 15000 }).catch(() => {});

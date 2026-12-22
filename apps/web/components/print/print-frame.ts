@@ -19,3 +19,16 @@ export function openPrintFrame(title:string,lang:"en"|"fr",width=820):{win:Windo
  doc.title=title;doc.documentElement.lang=lang;
  return {win,doc};
 }
+/**
+ * Prints a frame, then gives the keyboard back to the page. Printing needs the focus inside the frame; left there, the page no longer hears
+ * a key, so Escape did not close the print preview and Tab moved inside a sheet nobody sees.
+ */
+export function printAndReturn(win:Window){
+ const own=typeof document!=="undefined"&&win!==window,before=own?document.activeElement as HTMLElement|null:null;
+ win.focus();win.print();
+ if(!own)return;
+ const frame=win.frameElement as HTMLElement|null;
+ if(!frame)return;   // a window of its own keeps its focus
+ frame.blur();window.focus();
+ if(before&&before!==frame&&before.isConnected)before.focus({preventScroll:true});
+}

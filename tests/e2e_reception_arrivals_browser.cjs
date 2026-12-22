@@ -30,6 +30,7 @@ const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone: { width: 375, 
 const desk = (v, extra = "") => `/workforce?desk=${v}${extra ? "&" + extra : ""}`;
 const { releaseArrival } = require("./helpers/release-arrival.cjs");
 const settingsKit = require("./helpers/reception-settings.cjs");
+const shellControls = require("./helpers/shell-controls.cjs");
 const CLIN = "clinical_synthetic_test", PRIV = "privacy_synthetic_test", OPS = "operations_synthetic_test";
 
 function sql(db, query) {
@@ -53,7 +54,7 @@ const T = {
     remove: "Remove", reason: "Reason", printRegister: "Print arrivals register", printTicket: "Print queue ticket", print: "Print", close: "Close" },
   fr: { walkIn: "Ajouter sans rendez-vous", fullName: "Nom complet", phoneOpt: "Téléphone (facultatif)", service: "Service", visitReason: "Motif de la visite", add: "Ajouter",
     family: "Nom de famille *", given: "Prénoms *", aka: "Aussi connu sous", dobIs: "La date de naissance est *", dob: "Date de naissance (jour/mois/année)",
-    age: "Âge en années, si la date n’est pas connue", sex: "Sexe *", language: "Langue *", phone: "Téléphone", town: "Ville et quartier", kin: "Proche à prévenir",
+    age: "Âge en années, si la date est inconnue", sex: "Sexe *", language: "Langue *", phone: "Téléphone", town: "Ville et quartier", kin: "Proche à prévenir",
     kinPhone: "Téléphone du proche", idDoc: "Pièce d’identité", docNumber: "Numéro du document", issuedBy: "Délivré par", consent: "Consentement à la tenue de ce dossier *",
     visitType: "Type de visite", payment: "Paiement", joined: "Dans la file du triage.", saved: "Patient enregistré",
     chips: ["Tout", "À confirmer", "À la caisse", "En attente", "Appelé", "Vu", "Retiré"], call: "Appeler", callAgain: "Rappeler", goneIn: "Entré",
@@ -248,18 +249,19 @@ async function register(page, lang, s) {
   const ids = await f(t.idDoc).locator("option").evaluateAll(o => o.map(x => x.value).filter(Boolean));
   if (ids.length) { await f(t.idDoc).selectOption(ids[0]); await f(t.docNumber).fill(`SYN${uniq}`.toUpperCase()); await f(t.issuedBy).fill("SYNTHETIC"); }
   await reg.locator("[data-reception-consent]").selectOption("notpossible");
-  const saved = awaitResponse(page, r => isPost(r, /\/api\/registry\/proxy\/register$/));
-  const follow = awaitResponse(page, r => isPost(r, /consent-followups$/));
+  const watch = () => [awaitResponse(page, r => isPost(r, /\/api\/registry\/proxy\/register$/)), awaitResponse(page, r => isPost(r, /consent-followups$/))];
+  let [saved, follow] = watch();
   await reg.locator("[data-reception-save-patient]").click();
-  let sr = await saved;
-  if (!sr) {
-    // A same-name record found: the desk asks to rule it out.
-    const tick = pref(reg.locator("[data-reception-not-same]"), reg.locator('[role=alert] input[type="checkbox"]'));
-    if (!(await tick.count())) throw new Error("registration was not sent and no duplicate question was shown");
+  // A record with the same name or phone (every run registers the same synthetic number): the desk sends nothing and asks to rule it out first.
+  const tick = pref(reg.locator("[data-reception-not-same]"), reg.locator('[role=alert] input[type="checkbox"]')).first();
+  const asked = tick.waitFor({ state: "visible", timeout: 20000 }).then(() => null, () => undefined);
+  let sr = await Promise.race([saved, asked]);
+  if (sr === undefined) throw new Error("registration was not sent and no duplicate question was shown");
+  if (sr === null) {
     await tick.check();
-    const again = awaitResponse(page, r => isPost(r, /\/api\/registry\/proxy\/register$/));
+    [saved, follow] = watch();
     await reg.locator("[data-reception-save-patient]").click();
-    sr = await again;
+    sr = await saved;
   }
   if (!okStatus(sr?.status())) throw new Error(`register ${sr?.status()}`);
   s.patientId = (await sr.json()).patientId; s.regCap = await capture(sr);
@@ -449,7 +451,8 @@ async function wrongRole(page, lang, s) {
     const res = await fetch("/api/clinical/triage/arrivals", { method: "POST", cache: "no-store", body: JSON.stringify(b), headers: { "Content-Type": "application/json", "x-synq-ops-csrf": csrf } });
     return res.status;
   }, body);
-  if (![401, 403].includes(r)) throw new Error(`arrivals answered ${r} to a lab technician`);
+  // The arrivals proxy answers a refusal of the service as 404 not_found (lib/clinical-cell.mjs), so an outsider cannot tell what exists.
+  if (![401, 403, 404].includes(r)) throw new Error(`arrivals answered ${r} to a lab technician`);
   if (sql(CLIN, `SELECT count(*) FROM consultation_arrivals WHERE command_id='${cmd}'`) !== "0") throw new Error("arrival written for a refused role");
   const reg = await page.evaluate(async () => (await fetch("/api/registry/proxy/page?order=recent&limit=1", { cache: "no-store" })).status);
   if (![401, 403].includes(reg)) throw new NotVerified(`registry page read answered ${reg} to a lab technician (lab may hold patient:read)`);
@@ -468,8 +471,9 @@ async function unsavedGuard(page, lang, value) {
     await reg.waitFor({ timeout: 15000 });
     await page.waitForTimeout(1000); // settings read
     await pref(reg.locator('[data-reception-field="fn"]'), fieldByLabel(reg, t.family)).fill("SYNTHETIC unsaved");
-    const away = page.locator('nav a[href^="/workforce"]:not([href*="desk=register"])').first();
+    const away = page.locator('#app-sidebar nav a[href^="/workforce"]:not([href*="desk=register"])').first(); // the closed profile menu has links too
     if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
+    if (!(await away.isVisible())) await shellControls.openPhoneMenu(page); // a phone keeps the menu closed
     let asked = null;
     const onDialog = async d => { asked = { message: d.message(), hook: await page.evaluate(() => document.documentElement.hasAttribute("data-reception-unsaved-dialog")).catch(() => false) }; await d.dismiss(); };
     page.on("dialog", onDialog);
@@ -505,16 +509,17 @@ async function offlineChip(page, lang) {
   const word = { en: ["Online", "Offline"], fr: ["En ligne", "Hors ligne"] }[lang];
   await openArrivals(page, lang);
   const chip = page.locator("[data-online]").first();
+  const says = (text, w) => text.toLowerCase().includes(w.toLowerCase()); // the French drawing writes "Serveur : en ligne (local)"
   await chip.waitFor({ state: "attached", timeout: 15000 });
   await page.context().setOffline(true);
   try {
     await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "false", null, 10000);
     const off = (await chip.textContent()) || "";
-    if (!off.includes(word[1])) throw new Error(`connection chip did not say ${word[1]} while offline: ${off.trim()}`);
+    if (!says(off, word[1])) throw new Error(`connection chip did not say ${word[1]} while offline: ${off.trim()}`);
   } finally { await page.context().setOffline(false); }
   await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "true", null, 10000);
   const back = (await chip.textContent()) || "";
-  if (!back.includes(word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${back.trim()}`);
+  if (!says(back, word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${back.trim()}`);
 }
 
 /* ---------------- Both-ways settings that need a fresh identified arrival (CI and demo synthetic data only) ---------------- */

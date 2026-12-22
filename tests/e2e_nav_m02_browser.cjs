@@ -210,7 +210,7 @@ async function receptionMayPublishBothWays(page, lang, s) {
 // and each entry is [role=option][data-patient-id]. Chosen by keyboard alone; an entry stays aria-disabled until its name has been read.
 async function pickPatient(form, id, s) {
   const box = form.locator(`#${id}-name`);
-  await box.fill(s.legalName);
+  await box.fill(s.patient.slice(0, 8)); // the record number: the search does not take a name with digits, as this synthetic one has
   await box.press("Enter");
   const option = form.locator(`[role=option][data-patient-id="${s.patient}"]:not([aria-disabled])`);
   await option.waitFor({ timeout: 15000 });
@@ -415,8 +415,9 @@ async function unsavedGuard(page, lang, value) {
     await page.waitForTimeout(1000); // settings read
     await page.locator('[data-reception-form-open="book"]').click();
     await page.locator('[data-reception-form="book"]').getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E unsaved entry");
-    const away = page.locator('nav a[href^="/workforce"]:not([href*="desk=appointments"])').first();
+    const away = page.locator('#app-sidebar nav a[href^="/workforce"]:not([href*="desk=appointments"])').first(); // the closed profile menu has links too
     if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
+    if (!(await away.isVisible())) await shellControls.openPhoneMenu(page); // a phone keeps the menu closed
     let asked = null;
     const onDialog = async d => { asked = { message: d.message(), hook: await page.evaluate(() => document.documentElement.hasAttribute("data-reception-unsaved-dialog")).catch(() => false) }; await d.dismiss(); };
     page.on("dialog", onDialog);
@@ -438,17 +439,18 @@ async function offlineChip(page, lang) {
   const word = { en: ["Online", "Offline"], fr: ["En ligne", "Hors ligne"] }[lang];
   await openDesk(page, lang);
   const chip = page.locator("[data-online]").first();
+  const says = (text, w) => text.toLowerCase().includes(w.toLowerCase()); // the French drawing writes "Serveur : en ligne (local)"
   await chip.waitFor({ state: "attached", timeout: 15000 });
   const state = async () => ({ on: await chip.getAttribute("data-online"), text: (await chip.textContent()) || "" });
   await page.context().setOffline(true);
   try {
     await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "false", null, 10000);
     const off = await state();
-    if (!off.text.includes(word[1])) throw new Error(`connection chip did not say ${word[1]} while offline: ${off.text.trim()}`);
+    if (!says(off.text, word[1])) throw new Error(`connection chip did not say ${word[1]} while offline: ${off.text.trim()}`);
   } finally { await page.context().setOffline(false); }
   await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "true", null, 10000);
   const on = await state();
-  if (!on.text.includes(word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${on.text.trim()}`);
+  if (!says(on.text, word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${on.text.trim()}`);
 }
 
 drawnNav.run({

@@ -14,10 +14,11 @@ const rows = readFileSync(`${init}/job-accounts.catalog`, "utf8").split("\n").fi
 });
 const catalogKeys = readFileSync(`${init}/personas.catalog`, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split("|")[1]);
 // Not staff jobs: a patient, a wall display and the test-only account (SPEC-job-roles, "Accounts that are not jobs").
-const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied"];
+// The access administrator job was retired on 22 December 2026 (0ddaa5e5a): its approver account stays for the browser checks, in no job.
+const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied", "identityreviewer"];
 
 test("37 jobs, each with a unique key and at least one member", () => {
-  assert.equal(rows.length, 38);
+  assert.equal(rows.length, 37);
   assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
   for (const r of rows) { assert.match(r.key, /^job[a-z]+$/); assert.ok(r.own.length > 0, r.key); assert.ok(r.label.length > 2); }
 });
@@ -60,6 +61,8 @@ test("a job account holds what its members hold together, is a new person, and a
     persona("maker", 2, "medicuria-synthetic-operations=m22:create,m22:count;medicuria-synthetic-hr=staff:self_profile"),
     persona("checker", 3, "medicuria-synthetic-operations=m22:approve,m22:count"),
     persona("other", 4, "medicuria-synthetic-operations=m19:refund_approve"),
+    // The script always builds the two reviewer accounts (the hospital administrator and the hospital director), from these.
+    persona("orgeditor", 5, "medicuria-synthetic-scheduling=m02:read"),
   ].join("\n") + "\n");
   const grant = (n, actor, caps, patients) => [`grant.${n}.actor=${actor}`, `grant.${n}.tenant=${T}`, `grant.${n}.facility=${F}`, `grant.${n}.capabilities=${caps}`,
     `grant.${n}.patients=${patients}`, `grant.${n}.facilityActive=true`, `grant.${n}.shiftActive=true`, `grant.${n}.revoked=false`].join("\n");
@@ -67,12 +70,13 @@ test("a job account holds what its members hold together, is a new person, and a
   writeFileSync(join(dir, "clinical-core/roster.txt"), ["schema=medicuria.synthetic-roster.v1", "synthetic=true", "patientScope=listed",
     grant(1, `${P}1`, "encounter:read,medication:prescribe", patient), grant(2, `${P}3`, "lab:verify", "")].join("\n") + "\n");
   writeFileSync(join(dir, "seed/ops_grants.txt"), "");
-  writeFileSync(join(dir, "cat"), "jobstore|Storekeeper|maker;checker\njobdoc|Doctor|clinician;\n");
+  writeFileSync(join(dir, "cat"), "jobstore|Storekeeper|maker;checker\njobdoc|Doctor|clinician;\njobhospitaldirector|Director|orgeditor;\n");
   const run = () => execFileSync("sh", [`${init}/job-accounts.sh`, dir, join(dir, "cat")], { encoding: "utf8" });
   run();
   const personas = () => Object.fromEntries(readFileSync(join(dir, "issuer/personas.txt"), "utf8").trim().split("\n").map((l) => { const f = l.split("|"); return [f[0], f]; }));
   let p = personas();
-  assert.equal(Object.keys(p).length, 8);
+  assert.equal(Object.keys(p).length, 13);
+  for (const reviewer of ["hospitalreviewer", "hospitalreviewer2"]) assert.equal(p[reviewer][6], "medicuria-synthetic-scheduling=m02:read", reviewer);
   assert.equal(p.jobstore[6], "medicuria-synthetic-operations=m22:create,m22:count;medicuria-synthetic-hr=staff:self_profile");
   assert.equal(p.jobstore2[1], "SYNTHETIC Storekeeper, department head");
   // The head holds both halves and the checker's clinical capability; the other account's refund approval never leaks in.

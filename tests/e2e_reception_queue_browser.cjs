@@ -276,7 +276,8 @@ async function displayLocaleSetting(page, lang) {
 async function fillStep(card, label) {
   for (const inp of await card.locator('input[type="text"], input:not([type])').all()) {
     if (!(await inp.isVisible()) || (await inp.inputValue())) continue;
-    await inp.fill(`SYN ${label}`.slice(0, 60));
+    // A door holds 24 characters at most (QueueCalls.door), a name 60.
+    await inp.fill(`SYN ${label}`.slice(0, (await inp.getAttribute("data-point-field")) === "door" ? 24 : 60).trim());
   }
   for (const s of await card.locator("select").all()) {
     if (!(await s.isVisible()) || (await s.inputValue())) continue;
@@ -294,6 +295,15 @@ async function newPoint(page, lang, s) {
   // Step 2 (place): block and floor options must come from the reception settings, not from code.
   const before = Number(sql(CLIN, "SELECT count(*) FROM consultation_points"));
   for (let k = 0; k < 4; k++) {
+    if (k === 1) {
+      // A door longer than the service accepts is refused here in words, before anything is saved.
+      const door = card.locator('[data-point-field="door"]');
+      await door.fill("X".repeat(25));
+      await fillStep(card, `${s.label} ${k}`);
+      await card.locator("button.button-primary").last().click();
+      await page.locator("[data-reception-point-wizard] [role=alert]").first().waitFor({ timeout: 5000 }).catch(() => { throw new Error("the wizard accepted a door of 25 characters"); });
+      await door.fill("");
+    }
     await fillStep(card, `${s.label} ${k}`);
     if (k === 1) {
       const opts = await card.locator("select").first().locator("option").count();
@@ -306,6 +316,10 @@ async function newPoint(page, lang, s) {
   const saved = awaitResponse(page, r => r.request().method() === "POST" && /points/.test(new URL(r.url()).pathname));
   await (await need(page, "[data-reception-save-point]")).click();
   const r = await saved; if (!r || ![200, 201].includes(r.status())) throw new Error(`point save ${r?.status()}`);
+  // The place, the staff and the question are saved after the point itself; the wizard closes only when all of them are kept.
+  await page.locator("[data-reception-point-wizard]").waitFor({ state: "detached", timeout: 20000 }).catch(async () => {
+    throw new Error("the new point was not saved whole: " + ((await page.locator("[data-reception-point-wizard] [role=alert]").allTextContents()).join(" ").trim() || "the wizard stayed open"));
+  });
   const after = Number(sql(CLIN, "SELECT count(*) FROM consultation_points"));
   if (after !== before + 1) throw new Error(`consultation_points ${before} -> ${after}, expected +1`);
   const row = sql(CLIN, "SELECT point_id||'|'||qr_token||'|'||name_en FROM consultation_points ORDER BY created_at DESC LIMIT 1").split("|");

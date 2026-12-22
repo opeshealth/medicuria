@@ -6,6 +6,7 @@ import {Seal} from "../brand/Brand";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {bilingual,placeCells,pointTeam,sheetColours,sheetCss,type PosterLang,type PosterPoint} from "./point-posters";
 import {PRINT_FRAME_SANDBOX} from "./print-document";
+import {printAndReturn} from "../print/print-frame";
 import styles from "./consultation.module.css";
 
 const TEXT={
@@ -68,7 +69,7 @@ export function PointPosters({point,door,qrImage,lang:screen,drawn=false,only,on
   const copy=el.cloneNode(true) as HTMLElement;copy.removeAttribute("class");copy.querySelectorAll("[class]").forEach(n=>n.removeAttribute("class"));
   doc.body.appendChild(doc.importNode(copy,true));
   const images=Array.from(doc.images);
-  void Promise.all(images.map(i=>i.decode().catch(()=>undefined))).then(()=>{if(f.isConnected){win.focus();win.print();}}).catch(()=>setFailed(true));
+  void Promise.all(images.map(i=>i.decode().catch(()=>undefined))).then(()=>{if(f.isConnected)printAndReturn(win);}).catch(()=>setFailed(true));
  }
  // The page's Print button runs this component's own print of the latest sheet; the page forgets it when the sheet closes.
  useEffect(()=>{onPrintReady?.(kind=>print(kind==="poster"?poster.current:card.current,kind));});

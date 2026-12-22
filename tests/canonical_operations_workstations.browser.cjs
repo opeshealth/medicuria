@@ -79,7 +79,7 @@ async function run() {
           assert.ok([401, 403, 503].includes(status) && typeof error === "string", path + " must refuse the unsigned request");
         }
         await page.goto(origin.origin + "/workforce/workspace/session-locked");
-        await page.getByText(language === "fr" ? "Aucune session du personnel n’a été trouvée dans ce navigateur." : "No staff session was found in this browser.").waitFor();
+        await page.getByText(language === "fr" ? "Vous n’êtes pas connecté dans ce navigateur." : "You are not signed in on this browser.").waitFor();
         assert.deepEqual(writes, []);
         assert.deepEqual(errors, []);
         console.log(language + " passed: 34 workstations open, 11 switched-off ones refused, 45 single redirects with query, unknown screens refused, a refused old episode link leaves no episode in the address, eight service refusals, unsigned session lock");

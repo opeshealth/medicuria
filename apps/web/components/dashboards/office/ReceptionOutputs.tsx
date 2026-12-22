@@ -6,7 +6,7 @@ import {LetterheadStyles,PrintDeskFooter,PrintLetterhead,PrintTitle,PrintWaterma
 import {paperOf} from "../../print/letterhead-model";
 import {showTime} from "../../../lib/facility-profile";
 import {stampFooter,type PrintRelease} from "../../print/print-release";
-import {openPrintFrame} from "../../print/print-frame";
+import {openPrintFrame,printAndReturn} from "../../print/print-frame";
 import {PrintPreview,workflowText,type PrintLang,type PrintRecord} from "./ReceptionWorkflows";
 
 /**
@@ -97,7 +97,7 @@ async function printSheetOnly(node:HTMLElement|null,title:string,release:Promise
  const page=d.createElement("style");
  page.textContent=roll?"@page{size:80mm "+(Math.ceil(copy.getBoundingClientRect().height*25.4/96)+8)+"mm;margin:3mm;@bottom-right{content:none}}":"@page{size:"+paper+";margin:10mm}";
  d.body.appendChild(page);
- w.focus();w.print();
+ printAndReturn(w);
 }
 /**
  * The preview of one sheet. FR + EN is one sheet with every label "French / English" and the title "FRENCH · ENGLISH", as drawn.

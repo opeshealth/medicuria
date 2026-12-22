@@ -37,7 +37,8 @@ test("nothing is lost: every entry of every member's menu is in the job's menu",
 });
 
 test("every screen a staff sign-in could reach from its menu before is on some job's menu", () => {
-  const NOT_STAFF = new Set(["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied"]);
+  // identityreviewer: the approver of the access administrator job, retired on 22 December 2026 (0ddaa5e5a); kept for the browser checks only.
+  const NOT_STAFF = new Set(["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied", "identityreviewer"]);
   const before = new Set(oldCards.filter((c) => !c.portal && !NOT_STAFF.has(c.persona)).flatMap((c) => [...entries(c.menu)]));
   const after = new Set(jobCards.flatMap((c) => [...entries(c.menu)]));
   const members = new Set(rows.flatMap((r) => [...r.own, ...r.head]));

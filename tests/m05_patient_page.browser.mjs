@@ -27,7 +27,11 @@ module.exports=function(text){
  const file=this.resourcePath;
  const inline=(source,from)=>source.replace(/@import\\s+"([^"]+)";/g,(m,rel)=>{const p=path.resolve(path.dirname(from),rel);return inline(fs.readFileSync(p,"utf8"),p);});
  let sheet=inline(text,file);const names={};
- if(/\\.module\\.css$/.test(file)){const prefix="m"+(++n)+"_";sheet=sheet.replace(/(^|[^0-9A-Za-z_-])\\.([A-Za-z_][A-Za-z0-9_-]*)/g,(m,before,name)=>{names[name]=prefix+name;return before+"."+prefix+name;});}
+ if(/\\.module\\.css$/.test(file)){const prefix="m"+(++n)+"_";const kept=[];
+  // :global(...) is taken out as Next does; left in, the browser drops the whole rule.
+  sheet=sheet.replace(/:global\\(((?:[^()]|\\([^()]*\\))*)\\)/g,(_,inner)=>"\\u0000"+(kept.push(inner)-1)+"\\u0000");
+  sheet=sheet.replace(/(^|[^0-9A-Za-z_-])\\.([A-Za-z_][A-Za-z0-9_-]*)/g,(m,before,name)=>{names[name]=prefix+name;return before+"."+prefix+name;});
+  sheet=sheet.replace(/\\u0000(\\d+)\\u0000/g,(_,i)=>kept[i]);}
  return "const s=document.createElement('style');s.textContent="+JSON.stringify(sheet)+";document.head.appendChild(s);export default "+JSON.stringify(names)+";";
 };`);
  const web=p=>JSON.stringify(path.join(root,"apps/web",p));
@@ -111,6 +115,13 @@ try{
   try{
    await page.goto(origin+"/?lang="+lang,{waitUntil:"domcontentloaded"});
    const card=page.locator("[data-patient-summary-card]");
+   // The drawn band (owner's final drawings, 13 Dec) keeps the name and the allergy in sight; every other fact opens under it with "Full record".
+   await card.getByRole("heading",{name:"Hervé Fotsing"}).waitFor({timeout:15000});
+   await card.getByText(/Penicillin/).first().waitFor();
+   const more=card.getByRole("button",{name:lang==="fr"?"Dossier complet":"Full record",exact:true});
+   assert.equal(await more.getAttribute("aria-expanded"),"false","the other facts start folded");
+   await more.click();
+   assert.equal(await more.getAttribute("aria-expanded"),"true","Full record says it is open");
    await card.getByText(lang==="fr"?"Salle de consultation générale 1":"General consultation room 1").waitFor({timeout:15000});
    await page.getByText(lang==="fr"?"Dernières consultations":"Last visits").waitFor();
    const t=await card.innerText();
