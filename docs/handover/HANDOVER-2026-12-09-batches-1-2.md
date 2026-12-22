@@ -65,7 +65,7 @@ Written at the weekly-limit cut-off. Repository: https://github.com/opeshealth/m
   - `C="docker compose -p medicuria-synthetic -f compose.yaml -f compose.e2e.yaml -f compose.ha.yaml"`
   - `$C run --rm --no-deps --entrypoint sh secrets-init /init/refresh-personas.sh`
   - `$C --profile tools run --rm --no-deps --entrypoint sh seed /init/refresh-ops-grants.sh` (`--entrypoint sh` is required, or seed.sh runs instead)
-- **Live:** `ssh root@77.216.223.153` with `~/.ssh/id_ed25519`.
+- **Live:** by SSH key; address and key are held by the owner, not written here.
   1. Create `/opt/medicuria/releases/<sha>`: copy the previous release, then extract a `git diff --name-only` delta.
   2. Point `/opt/medicuria/current` at it.
   3. Run `set -a; . /opt/medicuria/live.env; set +a; bash deploy/synthetic/upgrade.sh <services>`.

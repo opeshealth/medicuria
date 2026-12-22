@@ -67,7 +67,7 @@ test("demo sign-in is one labelled drop-down of the drawn roles, grouped by draw
   // Two forms: the patient portal button of the sign-in panel and the demo drop-down, both to the same demo route.
   assert.equal((html.match(/<form /g)||[]).length,2);
   assert.equal((html.match(/action="\/api\/operations\/auth\/demo-start"/g)||[]).length,2);
-  assert.ok(html.includes(language==="fr"?"Se connecter avec ce rôle":"Sign in as this role"));
+  assert.ok(html.includes(language==="fr"?"Se connecter avec ce poste":"Sign in with this job"));
   for(const id of shown){const role=PICKER_ROLES.find(r=>r.id===id);assert.ok(html.includes(role[language].replaceAll("&","&amp;").replaceAll("'","&#x27;")),id);}
   assert.doesNotMatch(html,/\uFFFD|\u00c3/);
  }

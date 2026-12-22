@@ -88,7 +88,6 @@
 .dw-2 #gate.gx .gtop .dot[data-off]{background:var(--sidebar-muted)}
 .dw-2 #gate.gx .gform a.sm.gx-forgot{background:transparent;color:var(--sidebar-fg);font-size:var(--type-helper);font-weight:600;height:auto;min-height:var(--control-height)}
 .dw-2 #gate.gx .gform a.sm.gx-forgot:hover{background:var(--nav-hover);filter:none}
-.dw-2 #gate.gx .gform .gx-lockout{display:block;margin-top:var(--space-2);color:var(--sidebar-muted)}
 /* The tagline is longer than the drawing's two-line hospital name: keep it left of, and above, the anatomy figure. */
 .dw-2 #gate.gx .gbrand>div:not(.ganat){position:relative;z-index:1}
 @media(min-width:901px){.dw-2 #gate.gx .gbrand h1{max-width:9.5em}
@@ -102,7 +101,10 @@
 /* Sign-in page: quiet links that are buttons, and the drawing's one-line footer across the whole brand panel, under the figure. */
 .dw-2 #gate.gx button.gx-link{padding:0;border:0;background:transparent;font-family:inherit;text-decoration:underline;cursor:pointer}
 .dw-2 #gate.gx .gx-links form{margin:0}
-.dw-2 #gate.gx .gx-method{margin-top:var(--space-1)}
+.dw-2 #gate.gx .gx-show{margin:var(--space-1) 0 var(--space-2)}
+.dw-2 #gate.gx .gx-choice{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);margin:0 0 var(--space-3)}
+.dw-2 #gate.gx .gx-choice>span{grid-column:1/-1;font-size:var(--type-helper);font-weight:600}
+.dw-2 #gate.gx .gx-choice>button.sm{width:100%;margin:0;justify-content:center}
 .dw-2 #gate.gx .gfoot2{position:relative;width:100%}
 @media(max-width:600px){.dw-2 #gate.gx button.gx-link{min-height:var(--control-height-bedside)}}
 /* Lock screen: "Not me: sign out" is a quiet line, as drawn, and the job stands under the name. */

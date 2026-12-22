@@ -79,7 +79,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
      ):(
       <>
        {params.error&&<p id="gmsg" className="gx-msg" role="alert">{t.error}</p>}
-       {fieldsHere?<StaffSignInForm locale={locale} words={{staffId:t.staffId,pin:t.pin,password:t.password,usePassword:t.usePassword,usePin:t.usePin,signIn:t.heading,working:t.working,needBoth:t.needBoth}}/>
+       {fieldsHere?<StaffSignInForm locale={locale} words={{staffId:t.staffId,pin:t.pin,password:t.password,signInWith:t.signInWith,show:t.show,hide:t.hide,signIn:t.heading,working:t.working,needBoth:t.needBoth}}/>
        :<div className="gx-actions">
         <a className="sm p" data-login-primary href={verifiedStaff?screenPath("G-S01"):"/api/operations/auth/start"}>
          {t.signIn}<ArrowRight aria-hidden="true"/>
@@ -88,7 +88,6 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
       </>
      )}
      <a className="sm gx-forgot" href={screenPath("G-S02")+"?lang="+locale}><CircleHelp aria-hidden="true"/>{t.forgot}</a>
-     <small className="gx-lockout">{t.lockout}</small>
      <ul className="gx-links">
       {available&&<li>{demo?(
        <form method="post" action="/api/operations/auth/demo-start">
@@ -99,7 +98,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
        <Link className="gx-link" data-login-patient href={"/portal/patient?lang="+locale}><UserRound aria-hidden="true"/>{t.patientSignIn}</Link>
       )}</li>}
       <li><Link className="gx-link" href={"/portal?lang="+locale}><FileText aria-hidden="true"/>{t.patientInfo}</Link></li>
-      {demo&&<li><a className="gx-link" href="#demo-h"><ChevronDown aria-hidden="true"/>{t.demo}</a></li>}
+      {demo&&<li><a className="gx-link" href="#choose-job"><ChevronDown aria-hidden="true"/>{t.demo}</a></li>}
      </ul>
      <div className="glang" role="group" aria-label={t.language}>
       <Languages aria-hidden="true"/>
@@ -115,9 +114,9 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
    </section>
   </Dw2>
 
-  {demo&&<section className={styles.panel} aria-labelledby="demo-h" data-testid="demo-panel">
+  {demo&&<section className={styles.panel} aria-labelledby="choose-job" data-testid="demo-panel">
    <div className={styles.panelHead}>
-    <h2 id="demo-h">{t.demo}</h2>
+    <h2 id="choose-job">{t.demo}</h2>
     <p>{t.demoIntro}</p>
    </div>
    <LoginRolePicker groups={roleGroups} locale={locale} available={available} labels={{select:t.demoSelect,hint:t.demoHint,submit:t.demoSubmit}}/>

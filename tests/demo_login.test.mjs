@@ -7,7 +7,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const enabled={MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER};
 // Every persona line of the synthetic seed: key -> {label, entitlements by audience}.
 const seed=read("deploy/synthetic/init/secrets.sh");
-const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|SYNTHETIC [^|]*\|(?:\$[A-Z]+|\$\(cat \/proc\/sys\/kernel\/random\/uuid\))\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
+const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|[^|]+\|(?:\$[A-Z]+|\$\(cat \/proc\/sys\/kernel\/random\/uuid\))\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
  const f=l.trim().split("|");return [f[0],{label:f[1],ents:f[6].split(";")}];
 }));
 // Catalogue personas are written to the issuer by secrets.sh at seed time, with the same fields.
@@ -86,10 +86,10 @@ test("the requested role cards exist, each mapped to one distinct seeded persona
  for(const [persona,cards] of byPersona)if(cards.length>1)assert.deepEqual([persona,cards.map(r=>r.id)],["clinician",["doctor","emergency-physician","specialty-physician"]]);
  // Every seeded persona has a card, or is named as one without (a test account with no everyday job).
  for(const key of personas.keys())assert.ok(byPersona.has(key)||Object.hasOwn(NO_SIGN_IN,key),key+" has no sign-in card");
- for(const key of Object.keys(NO_SIGN_IN))assert.ok((personas.has(key)||seed.includes("'"+key+"|SYNTHETIC "))&&!byPersona.has(key),key);
+ for(const key of Object.keys(NO_SIGN_IN))assert.ok((personas.has(key)||seed.includes("'"+key+"|"))&&!byPersona.has(key),key);
  for(const r of DEMO_ROLES){
   assert.ok(personas.has(r.persona),r.persona);
-  assert.match(personas.get(r.persona).label,/^SYNTHETIC /);
+  assert.doesNotMatch(personas.get(r.persona).label,/SYNTHETIC|DEMO|TEST/i);
   assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\/[a-z][a-z-]*$/);
  }
  assert.equal(demoRole("nobody"),null);assert.equal(demoRole(undefined),null);
@@ -152,7 +152,13 @@ test("issuer honours login_hint only for a known persona, on the same code path,
  assert.match(page,/fieldsHere=!operations&&new URL\(found\.authorization_endpoint\)\.origin===new URL\(config\.webOrigin\)\.origin/);
  assert.match(form,/form\.method="post";form\.action=SERVICE\+"\/signin"/);assert.match(form,/const SERVICE="\/staff-signin"/);
  assert.doesNotMatch(form,/localStorage|sessionStorage|document\.cookie|console\./);
- assert.equal((form.match(/typed/g)||[]).length,3,"the typed secret is read once, checked for being empty and posted, nothing else");
+ const send=form.slice(form.indexOf("const submit=async"),form.indexOf(" return <form"));
+ assert.equal((send.match(/typed/g)||[]).length,4,"the typed secret is read once, checked for being empty, told apart as password or PIN and posted, nothing else");
+ assert.match(form,/useState<"PIN"\|"PASSWORD">\("PASSWORD"\)/,"the password choice is lit first");
+ const words=read("apps/web/app/login/login-text.ts");
+ assert.match(words,/staffId:"Staff ID or email"/);assert.match(words,/staffId:"Matricule ou e-mail"/);assert.doesNotMatch(words,/lock the account|verrouillent/);
+ const methodOf=new Function("typed","chosen","return "+form.match(/=>(\/\^.*?:chosen);/)[1]);
+ assert.equal(methodOf("482913","PASSWORD"),"PIN");assert.equal(methodOf("a long password","PIN"),"PASSWORD");assert.equal(methodOf("48291375","PIN"),"PIN");
 });
 test("triage officer is least privilege, scoped to care patients, and clinician owns priority and receipt",()=>{
  const lines=seed.split("\n");

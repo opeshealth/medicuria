@@ -681,7 +681,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
          <li><button type="button" className={styles.profileMenuAction} onClick={()=>{setProfileOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button></li>
          {DARK_THEME_PREVIEW&&<li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>}
          {ownBar&&offlineHref&&<li><Link href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} data-shell-offline-menu>{connectionIcon}{t.offlineWork}</Link></li>}
-         {state.reviewer&&<li><a href={"/login?switch=1&lang="+lang+"#demo-h"} data-shell-switch-account><ArrowLeftRight size={20} aria-hidden="true"/>{lang==="fr"?"Changer de compte":"Switch account"}</a></li>}
+         {state.reviewer&&<li><a href={"/login?switch=1&lang="+lang+"#choose-job"} data-shell-switch-account><ArrowLeftRight size={20} aria-hidden="true"/>{lang==="fr"?"Changer de compte":"Switch account"}</a></li>}
          <li><button type="button" className={styles.profileMenuAction} data-shell-signout-menu onClick={()=>{setProfileOpen(false);void signOut();}}><LogOut size={20} aria-hidden="true"/>{t.signOut}</button></li>
         </ul>
         {/* Phones: below 768 px the connection state is said here in words; below 480 px the lock moves here, below 360 px language too. */}

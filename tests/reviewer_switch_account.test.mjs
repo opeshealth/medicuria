@@ -23,6 +23,12 @@ test("every job has one login name of its own, and no address ending is written 
  for(const [,name] of names)assert.match(name,/^[a-z]+$/);
  assert.match(read("deploy/synthetic/compose.staff-signin.yaml"),/MEDICURIA_SYNTHETIC_LOGIN_DOMAIN:-\}/);
 });
+test("every installed account has department letters for its staff ID, and none says demo",()=>{
+ const rows=f=>read("deploy/synthetic/init/"+f).split(/\r?\n/).filter(l=>l&&!l.startsWith("#")).map(l=>l.split("|"));
+ const letters=new Map(rows("staff-id-prefixes.catalog"));
+ for(const [job] of rows("job-accounts.catalog"))assert.ok(letters.has(job),job+" has department letters");
+ for(const [who,l] of letters){assert.match(l,/^[A-Z]{2,6}$/,who);assert.notEqual(l,"DEMO");}
+});
 test("the reviewer account is built on the installation and holds no name; the retired job is gone",()=>{
  assert.match(read("deploy/synthetic/init/job-accounts.sh"),/^account hospitalreviewer "Hospital administrator" orgeditor$/m);
  assert.match(read("deploy/synthetic/init/job-accounts.sh"),/^account hospitalreviewer2 "Hospital director" jobhospitaldirector$/m);

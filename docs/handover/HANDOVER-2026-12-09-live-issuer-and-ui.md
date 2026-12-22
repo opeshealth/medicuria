@@ -11,7 +11,7 @@ Written by the "Platform audit and UI/UX cleanup" Claude session before an accou
 | Live, app.medicuria.com | `bfce3612c` web rebuild started; all other services on `785f4cd16` | Check: `readlink /opt/medicuria/current`, `docker inspect medicuria-synthetic-web-1 --format '{{.Created}}'` |
 | Local demo, medicuria.hospital | was being rebuilt to `93e6cdde7` by the deployment session from `D:\medicuria-export-93e6cdde7` | Not yet on `bfce3612c`. Local and live must run the same SHA (owner request). |
 
-Live server: Contabo 77.216.223.153, `ssh root@... -i ~/.ssh/id_ed25519`. Releases in `/opt/medicuria/releases/<sha>`, symlink
+Live server: reached by SSH key (address and key are held by the owner, not written here). Releases in `/opt/medicuria/releases/<sha>`, symlink
 `/opt/medicuria/current`, settings `/opt/medicuria/live.env` (now also `MEDICURIA_SYNTHETIC_ISSUER=https://app.medicuria.com/oidc`).
 Deploy: new release folder = copy previous + `git diff --name-only` delta tarball, move the symlink, then from `deploy/synthetic`:
 `set -a; . /opt/medicuria/live.env; set +a; bash ./upgrade.sh <services>`. Never `down -v`.
