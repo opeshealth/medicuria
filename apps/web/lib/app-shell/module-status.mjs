@@ -74,6 +74,7 @@ const READS=Object.freeze({
  "read.theatreReceivers":["operations",["m14:handover"]],
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
  "read.billing":["operations",["m19:read"]],
+ "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
  "read.stockRequests":["operations",["m22:request"]],
  "read.adminSteps":["operations",["m31:read"]],
  "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
@@ -85,6 +86,7 @@ const READS=Object.freeze({
  "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
  "read.hrProfileReviews":["hr",["m24:staff_approve"]],
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
+ "read.operationsList":["content",["m30:catalogue_read","m30:stocklist_manage"]],
 });
 /**
  * Rights another job holds for one task of its own (the desk's notes and tasks, a consent follow-up, a request for help). They open that task, not

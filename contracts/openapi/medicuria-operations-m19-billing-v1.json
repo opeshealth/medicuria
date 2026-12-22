@@ -11094,6 +11094,75 @@
     ]
    }
   },
+  "/api/v1/operations/M19/billing/medicine-prices": {
+   "get": {
+    "operationId": "listMedicinePrices",
+    "summary": "Selling price of each medicine: ACTIVE DISPENSE service tariff joined to its ACTIVE, currently effective tariff price. No cost, margin or other billing data. Read-only; m19:medicine_price_read or m19:read (pharmacy medicine list).",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Prices",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "productCode": {
+            "type": "string"
+           },
+           "amountMinor": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+           },
+           "chargeCode": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.medicinePrices",
+    "x-required-permission-any": [
+     "m19:medicine_price_read",
+     "m19:read"
+    ]
+   }
+  },
   "/api/v1/operations/M19/billing/lab-payment": {
    "get": {
     "operationId": "getLabTestPayment",

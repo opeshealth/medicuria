@@ -149,6 +149,16 @@ export function requestsWaiting(accounts:readonly StaffAccount[]):Request[]{
 }
 export const canDecide=(r:Request)=>r.job?r.job.can_be_decided_by_you===true:r.account.can_be_decided_by_you;
 export const blockOf=(r:Request)=>(r.job?r.job.decision_block:r.account.decision_block)??null;
+/** A job that may prescribe or that runs accounts: its request is opened and decided on its own, never in a group. A job whose rights were not read counts as one. */
+export function openedAlone(r:Request,jobs:readonly StaffJob[]):boolean{
+ return (r.job?[r.job]:r.account.jobs.filter(j=>j.status==="PENDING")).some(j=>{
+  const job=jobs.find(x=>x.code===j.code);
+  return !job?.permissions||job.password_only||jobRights(job,j.department_head===true).some(p=>/(^|[:_])prescribe$/.test(p)||p==="m33:account_onboard"||p==="m33:staff_account_approve");
+ });
+}
+export const alone=(l:Lang)=>say(["May prescribe or manage accounts: open it and decide it on its own.","Peut prescrire ou gérer les comptes : ouvrez la demande et décidez-la séparément."],l);
+/** Approved, and nobody has handed over a password that still works: the administrator's next step. */
+export const waitsForPassword=(a:Pick<StaffAccount,"state"|"one_time_password">)=>["ready_for_first_sign_in","not_started"].includes(a.state)&&(a.one_time_password==="none"||a.one_time_password==="expired");
 /** One request after the other, each its own audited command. Nothing stops at a refusal; every refusal is reported by person. */
 export async function oneByOne<T,R>(items:readonly T[],step:(x:T)=>Promise<Result<R>>,progress?:(done:number)=>void):Promise<{item:T;result:Result<R>}[]>{
  const out:{item:T;result:Result<R>}[]=[];

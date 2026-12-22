@@ -2,8 +2,9 @@
 export const PHARMACY_SETTING_KINDS=["PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING","COUNT_REASONS","STATISTICS","DISPENSING"] as const;
 /** Keys of kind DISPENSING: the give-less rules, and which medicines need a second, different person (controlled ones, or all; never none);
  * who is put on the Counselling page when stock is reserved, whether counselling must be done before the hand-over (default no), and how many minutes
- * apart the medicines of one patient may arrive and still share a prescription number (default 60; 0 gives each its own). */
-export const DISPENSING_KEYS=["SECOND_CHECK_SCOPE","PARTIAL_REASON_REQUIRED","PARTIAL_REASONS","COUNSELLING_REQUIRED_FOR","COUNSELLING_BLOCKS_HANDOVER","PRESCRIPTION_GROUP_MINUTES"] as const;
+ * apart the medicines of one patient may arrive and still share a prescription number (default 60; 0 gives each its own), and whether pharmacy
+ * technicians may dispense (default yes; a pharmacist still decides on allergies, controlled medicines and changes of medicine). */
+export const DISPENSING_KEYS=["SECOND_CHECK_SCOPE","PARTIAL_REASON_REQUIRED","PARTIAL_REASONS","COUNSELLING_REQUIRED_FOR","COUNSELLING_BLOCKS_HANDOVER","PRESCRIPTION_GROUP_MINUTES","TECHNICIAN_MAY_DISPENSE"] as const;
 /** Values of COUNSELLING_REQUIRED_FOR; NONE stands alone. */
 export const COUNSELLING_CASES=["NEW_MEDICINE","CONTROLLED","NONE"] as const;
 /** The drawing's count reason codes (5-pharmacy.html REASONS), shown on the count screen until the hospital sets its own COUNT_REASONS list under pharmacy settings. Labels in English and French. */
@@ -28,7 +29,7 @@ export function pharmacySettingBody(kind:PharmacySettingKind,f:Record<string,str
   return list.length>=1&&list.length<=200&&new Set(list).size===list.length&&list.every(c=>CODE.test(c))?{codes:list}:null;
  }
  if(kind==="DISPENSING"&&(f.key||"SECOND_CHECK_SCOPE")==="SECOND_CHECK_SCOPE")return {codes:[f.scope==="ALL"?"ALL":"CONTROLLED"]};
- if(kind==="DISPENSING"&&f.key==="PARTIAL_REASON_REQUIRED")return {required:f.required!=="false"};
+ if(kind==="DISPENSING"&&(f.key==="PARTIAL_REASON_REQUIRED"||f.key==="TECHNICIAN_MAY_DISPENSE"))return {required:f.required!=="false"};
  if(kind==="DISPENSING"&&f.key==="COUNSELLING_BLOCKS_HANDOVER")return {required:f.required==="true"};
  if(kind==="DISPENSING"&&f.key==="COUNSELLING_REQUIRED_FOR"){
   const list=[...new Set((f.codes??"NEW_MEDICINE,CONTROLLED").split(",").map(x=>x.trim()).filter(Boolean))];

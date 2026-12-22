@@ -30,6 +30,16 @@ class StaffNoticeSenderTest {
     assertTrue(StaffNoticeSender.text(notice("DECISION", 1, "HUMAN_RESOURCES", "ACCOUNT", "REFUSED", "Contrat non signé"), true).body().endsWith("Motif : Contrat non signé"));
   }
 
+  @Test void humanResourcesReadWhoEndedWhichJobAndWhy() {
+    var en = StaffNoticeSender.text(notice("ENDED", 1, "HUMAN_RESOURCES", "JOB", "ENDED", "Moved to another ward"), false);
+    assertEquals("Job ended: Awa Essai", en.title());
+    assertEquals("Paul Test ended a job of Awa Essai.\nJob: Nurse\nDepartment: Maternité\nReason: Moved to another ward", en.body());
+    assertEquals("/workforce/hr/accounts/" + ACCOUNT, en.link());
+    var fr = StaffNoticeSender.text(notice("ENDED", 1, "HUMAN_RESOURCES", "JOB", "ENDED", "Mutation"), true);
+    assertEquals("Fonction terminée : Awa Essai", fr.title());
+    assertTrue(fr.body().startsWith("Paul Test a mis fin à une fonction de Awa Essai.") && fr.body().endsWith("Motif : Mutation"));
+  }
+
   @Test void oneMessageIsSentWithItsOwnIdAndEveryFailureIsTriedAgain() throws Exception {
     var status = new AtomicInteger(201); var tokens = new AtomicInteger(); List<String> bodies = Collections.synchronizedList(new ArrayList<>());
     var web = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

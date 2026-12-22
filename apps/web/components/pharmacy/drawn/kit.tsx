@@ -74,7 +74,7 @@ export function Tabs<K extends string>({tabs,active,onChange,label}:{tabs:{key:K
 
 /** list(): search, chips with counts, sortable columns and pages, in the drawing's own table. A null `rows` has not been read; "failed" could not be read. */
 export type Col<R>={head:string;cell:(r:R)=>ReactNode;sort?:(r:R)=>string|number};
-export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,open,label,urgent}:{rows:Rows<R>;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string;urgent?:(r:R)=>boolean}){
+export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,open,label,urgent,onShown}:{rows:Rows<R>;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string;urgent?:(r:R)=>boolean;/** Told which rows the search and the chip leave, with the search and the chip, for a print of just those. `rows` must keep its identity between draws. */onShown?:(rows:R[],search:string,chip:string)=>void}){
  const {say}=useSay();const io=useContext(IoContext);const rows=Array.isArray(given)?given:null;
  // The drawing says which way the list was sorted (a list outside the pharmacy frame has no message area and stays silent).
  const sortBy=(k:number)=>{const next=sort===k+1?-(k+1):k+1;setSort(next);io?.toast(next>0?say("Sorted A to Z","Trié de A à Z"):say("Sorted Z to A","Trié de Z à A"));};
@@ -85,6 +85,8 @@ export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,o
  const chipRow=chips?[{key:"All",text:say("All","Tous")},...chips]:[];
  if(chips&&chip!=="All")shown=shown.filter(r=>[chipOf?.(r)??[]].flat().includes(chip));
  if(sort&&cols[Math.abs(sort)-1]?.sort){const g=cols[Math.abs(sort)-1].sort!,d=Math.sign(sort);shown=[...shown].sort((a,b)=>g(a)>g(b)?d:g(a)<g(b)?-d:0);}
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ useEffect(()=>{onShown?.(shown,q.trim(),chip);},[given,q,chip,sort]);
  const pages=Math.max(1,Math.ceil(shown.length/per)),at=Math.min(page,pages-1);
  const offId=useId();
  return <>

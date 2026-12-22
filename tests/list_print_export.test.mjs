@@ -5,13 +5,14 @@ import {readFileSync} from "node:fs";
 import {allPages} from "../apps/web/lib/all-pages.ts";
 import {amountOf,csvOf,pageOf,separatorFor} from "../apps/web/lib/list-output.ts";
 import {dispensePrices,genericOf,inPick,medicineRows,medicineTable,quantityText,searchText} from "../apps/web/lib/pharmacy/medicine-list.ts";
+import {isAllowed} from "../apps/web/lib/billing-and-cashier/proxy-policy.ts";
 import {atReorder,inItemPick,itemTable} from "../apps/web/lib/stock-requests/item-list.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",C="33333333-3333-4333-8333-333333333333",D="44444444-4444-4444-8444-444444444444";
 const entries=[{id:A,code:"MED-1",name:"Alpha 500mg",form:"B/10"},{id:B,code:"SHARED",name:"Beta",form:"TAB/1"},{id:C,code:"SHARED",name:"Gamma",form:"AMP/1"},{id:D,code:"MED-4",name:"Délta",form:""}];
 const batch=(productCode,onHand,o={})=>({batchId:"b"+Math.random(),productCode,unit:"box",status:"ACTIVE",expiryDate:"2028-01-01",onHand:String(onHand),reserved:"0",...o});
-const rows=(batches,o={})=>medicineRows({entries,batches,references:[],prices:null,today:"2026-12-22",expiringDays:90,nameOf:c=>"Code "+c,...o});
+const rows=(batches,o={})=>medicineRows({entries,batches,references:[],prices:null,today:"2026-12-22",expiresSoon:d=>d<="2027-03-22",nameOf:c=>"Code "+c,...o});
 const one=(list,name)=>list.find(r=>r.name===name);
 
 test("a list longer than one answer is read to its end, and an older service that repeats a page ends it",async()=>{
@@ -42,8 +43,8 @@ test("the choices of the print: in stock, expired or expiring, at or below the r
  assert.deepEqual(names("reorder"),["Alpha 500mg","Délta"],"a medicine with a level and no batch is short too");
  assert.equal(one(list,"Alpha 500mg").medicineClass,"Class one");assert.match(searchText(one(list,"Délta")),/delta/);assert.equal(genericOf("Alpha 500mg"),"Alpha");
 });
-test("a price column only when asked, from the active lines of billing, by code or entry id",()=>{
- const money=(m,c)=>amountOf(m,c),prices=dispensePrices([{sourceCodes:["med-1"],unitPriceMinor:1500,currency:"XAF",status:"ACTIVE"},{sourceCodes:[C,"SHARED"],unitPriceMinor:200,currency:"XAF",status:"ACTIVE"},{sourceCodes:["MED-4"],unitPriceMinor:9,currency:"XAF",status:"DRAFT"}],money);
+test("a price column only when asked, from billing's prices in force, by code or entry id",()=>{
+ const money=(m,c)=>amountOf(m,c),prices=dispensePrices([{productCode:"med-1",amountMinor:1500,currency:"XAF"},{productCode:"MED-1",amountMinor:1400,currency:"XAF"},{productCode:C,amountMinor:200,currency:"XAF"},{productCode:"SHARED",amountMinor:300,currency:"XAF"}],money);
  const list=rows([],{prices});
  assert.equal(one(list,"Alpha 500mg").price.amount,"1500");assert.equal(one(list,"Gamma").price.amount,"200");assert.equal(one(list,"Beta").price,null);assert.equal(one(list,"Délta").price,null);
  const table=o=>medicineTable({rows:list,lang:"en",word:x=>x,form:x=>x,day:x=>x,...o});
@@ -66,7 +67,10 @@ test("the pages offer the print and the export, with one shared panel and the le
  for(const [f,kind] of [["lab/LabTestListOutput.tsx","LAB_TEST_LIST"],["pharmacy/drawn/MedicineList.tsx","MEDICINE_LIST"],["stock-office/StockItemsOutput.tsx","STOCK_ITEM_LIST"]]){
   const src=read("apps/web/components/"+f);assert.match(src,/<ListOutput/,f);assert.ok(src.includes('documentKind="'+kind+'"'),f);}
  const list=read("apps/web/components/pharmacy/drawn/MedicineList.tsx");
- assert.match(list,/useMayRead\("billing"\)/,"prices are asked only with the right to read billing");
+ assert.match(list,/useMayRead\("medicinePrices"\)/,"prices are asked only with the right to read them");
+ assert.equal(isAllowed("GET","medicine-prices"),true);assert.equal(isAllowed("POST","medicine-prices"),false);
+ const grants=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>/^(?:pharmacist|pharmtech)\|operations\|/.test(l));
+ assert.equal(grants.length,2,"one row for each persona");for(const g of grants)assert.deepEqual(g.split("|")[3].split(",").filter(p=>p.startsWith("m19:")),["m19:medicine_price_read"],"medicine prices and nothing else of billing");
  assert.match(read("apps/web/components/billing-and-cashier/PriceListPrint.tsx"),/csvOf\(/);
  const api=read("apps/web/lib/stock-requests/api.ts");assert.doesNotMatch(api,/LIST_LIMIT/);assert.equal((api.match(/whole</g)||[]).length,4);
 });

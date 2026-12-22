@@ -12,6 +12,7 @@ import {createPortal} from "react-dom";
 import {Download,Printer,X} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {showTime} from "../../lib/facility-profile";
+import {csvOf,separatorFor} from "../../lib/list-output";
 import {cx} from "./cx/Kit";
 import {Dw1} from "../drawn/Dw1";
 import {usePrint} from "./cx/Preview";
@@ -37,10 +38,8 @@ export function PriceListPrint({lang,label,title,head,load,empty}:{lang:"en"|"fr
  const box=useRef<HTMLDivElement>(null);
  const close=()=>{setOpenedAt("");setView("paper");setPaper("A4");setDocLang(lang);};
  // Excel: the list as read, as a CSV file Excel opens (UTF-8 with BOM, quoted cells). Nothing is sent anywhere.
- const excel=()=>{
-  const q=(v:string)=>'"'+v.replace(/"/g,'""')+'"';
-  const csv="\uFEFF"+[head.map(q).join(","),...lines.map(l=>l.cells.map(q).join(","))].join("\r\n");
-  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+ const excel=(rows:PriceLine[]=lines)=>{
+  const url=URL.createObjectURL(new Blob([csvOf(head,rows.map(l=>l.cells),separatorFor(docLang))],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=title.replace(/[^\p{L}\p{N}]+/gu,"-")+".csv";a.click();URL.revokeObjectURL(url);
  };
  useEffect(()=>{
@@ -63,6 +62,8 @@ export function PriceListPrint({lang,label,title,head,load,empty}:{lang:"en"|"fr
   setReading(true);const all=await load().catch(()=>null);setReading(false);
   // A list that stopped part-way is not printed as if it were the whole price list.
   if(!all){setCut(true);return;}setLines(all);setOpenedAt(new Date().toISOString());};
+ /** The same list straight to a file: the numbered copy the billing service keeps has no Excel button. */
+ const exportAll=async()=>{setCut(false);setReading(true);const all=await load().catch(()=>null);setReading(false);if(!all){setCut(true);return;}excel(all);};
  const date=openedAt?showTime(openedAt):"";
  const table=<table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
   <tbody>{lines.map(l=><tr key={l.key}>{l.cells.map((cell,i)=><td key={i}>{cell}</td>)}</tr>)}</tbody></table>;
@@ -73,13 +74,14 @@ export function PriceListPrint({lang,label,title,head,load,empty}:{lang:"en"|"fr
  </article>;
  return <>
   <button type="button" className="button-secondary" disabled={empty||reading||!!openedAt||pr.busy} onClick={()=>void open()}><Printer aria-hidden="true"/>{label}</button>
+  <button type="button" className="button-secondary" disabled={empty||reading||!!openedAt||pr.busy} onClick={()=>void exportAll()}><Download aria-hidden="true"/>{lang==="fr"?"Exporter":"Export"}</button>
   {cut&&<span role="alert">{w("The whole price list could not be read. Try again.")}</span>}
   {openedAt&&typeof document!=="undefined"&&createPortal(<Dw1><div id="cx-preview" role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box} lang={docLang}>
    <div className="pv-bar"><b>{title}</b><span className="pv-tag">{w("Price list")} · {w("in platform")}</span>
     <label>{w("Paper")}<select value={paper} onChange={e=>setPaper(e.target.value as Paper)}>{PAPERS.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
     <label>{w("Language")}<select value={docLang} onChange={e=>setDocLang(e.target.value==="fr"?"fr":"en")}><option value="fr">FR</option><option value="en">EN</option></select></label>
     <button type="button" className="button-primary" onClick={()=>setPrinting(true)}><Printer aria-hidden="true"/>{w("Print")}</button>
-    <button type="button" onClick={excel}><Download aria-hidden="true"/>Excel</button>
+    <button type="button" onClick={()=>excel()}><Download aria-hidden="true"/>Excel</button>
     <button type="button" onClick={close}><X aria-hidden="true"/>{w("Close")}</button></div>
    <div className="pv-stage">
     <div className="mcv-bar" role="group" aria-label={w("Print preview")}>

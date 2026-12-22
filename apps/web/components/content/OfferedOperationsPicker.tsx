@@ -4,6 +4,7 @@
 // code; everything stays editable and the receiving form keeps its own validation and approval.
 import {useEffect,useState} from "react";
 import {call} from "../../lib/content/client";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 
 export type OperationsKind="SERVICE"|"FEE_LABEL"|"STAFF_TITLE";
 export type OfferedItem={refCode:string;refKind:OperationsKind;labelEn:string;labelFr:string|null;category:string|null};
@@ -17,11 +18,13 @@ export const offeredName=(x:OfferedItem,lang:"en"|"fr")=>lang==="fr"&&x.labelFr?
 export const suggestCode=(x:OfferedItem,max=32)=>x.labelEn.normalize("NFD").replace(/\p{M}+/gu,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,max).replace(/_+$/,"");
 
 export function OfferedOperationsPicker({kind,lang,id,onPick}:{kind:OperationsKind;lang:"en"|"fr";id:string;onPick:(x:OfferedItem,name:string,code:string)=>void}){
- const t=T[lang];
+ const t=T[lang],may=useMayRead("operationsList");
  const [items,setItems]=useState<OfferedItem[]|null>(null);const [failed,setFailed]=useState(false);const [value,setValue]=useState("");
- useEffect(()=>{const c=new AbortController();
+ // Not asked for a job that may not read the list: the form below works without it.
+ useEffect(()=>{if(!may)return;const c=new AbortController();
   void call<{items:OfferedItem[]}>("GET","stock-list/operations/offered",{signal:c.signal,query:{kind}}).then(r=>{if(c.signal.aborted)return;if(r.ok)setItems(r.data.items);else setFailed(true);});
-  return()=>c.abort();},[kind]);
+  return()=>c.abort();},[kind,may]);
+ if(!may)return null;
  if(failed)return <p role="status" style={{gridColumn:"1 / -1"}}>{t.unavailable}</p>;
  if(!items)return null;
  if(!items.length)return <p role="status" style={{gridColumn:"1 / -1"}}>{t.none}</p>;

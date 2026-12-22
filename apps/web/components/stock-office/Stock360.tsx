@@ -39,7 +39,11 @@ const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
 function useStockCard(itemId:string|undefined){
  const [card,setCard]=useState<Row|null|undefined>(undefined);
  useEffect(()=>{if(!itemId)return;let live=true;setCard(undefined);(async()=>{try{const {call}=await import("../../lib/facility-configuration/api");
-  const r=await call<Row>("M22/stores/office/items/"+encodeURIComponent(itemId)+"/stock-card?limit=100");if(live)setCard(r);}catch{if(live)setCard(null);}})();return ()=>{live=false;};},[itemId]);
+  const {allPages}=await import("../../lib/all-pages");let first:Row|null=null;
+  // Every movement, page after page; the other parts of the card come with the first page.
+  const movements=await allPages<Row>(async(offset,limit)=>{const r=await call<Row>("M22/stores/office/items/"+encodeURIComponent(itemId)+"/stock-card?limit="+limit+(offset?"&offset="+offset:""));
+   first??=r;return Array.isArray(r.movements)?r.movements as Row[]:[];},m=>str(m.movementId));
+  if(live)setCard({...(first??{}),movements});}catch{if(live)setCard(null);}})();return ()=>{live=false;};},[itemId]);
  return card;
 }
 /** Item tabs the stock card fills: batches, stock by location, movements, issued to services. */

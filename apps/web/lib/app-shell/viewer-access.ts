@@ -7,7 +7,7 @@
 import {createContext,useContext} from "react";
 
 export type ReadName="staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"maternity"|"imagingAudit"|"specialty"|"theatre"|"theatreIncoming"|"theatreReceivers"
- |"bloodRequests"|"billing"|"stockRequests"|"accessRequests"|"adminSteps"|"inbox"|"programmeCoverage"|"programmeFinance"|"hrStaff"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors";
+ |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"accessRequests"|"adminSteps"|"inbox"|"programmeCoverage"|"programmeFinance"|"hrStaff"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList";
 type Statuses=Readonly<Record<string,string>>;
 
 const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=="role";

@@ -623,6 +623,8 @@ function allow(path:string,method:"GET"|"POST"|"PUT"){
 const MAX_PATH_SEGMENTS=9;
 // Stock and buying lists that answer page by page (ListPage in operations-core): a hospital has about 850 items and one call gives at most 200.
 const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
+// Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi) and the movements of a stock card.
+const offsetLists=(path:string)=>/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests)$/.test(path)||m22StockCard.test(path);
 // Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use).
 const wideLists=new RegExp("^(?:M27/registers|M22/stores/reports/returns-review|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
@@ -645,18 +647,22 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>(pagedLists.test(path)||wideLists.test(path)?200:100)||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>(pagedLists.test(path)||offsetLists(path)||wideLists.test(path)?200:100)||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
   const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:m37Inbox.test(path)?["beforeAt","beforeId","itemId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
-  const paged=pagedLists.test(path);
+  const paged=pagedLists.test(path),stepped=offsetLists(path);
+  if(stepped){
+   const offset=request.nextUrl.searchParams.get("offset");
+   if(offset!==null){if(!/^\d{1,6}$/.test(offset)||Number(offset)>100000)return send("invalid_range",400);url.searchParams.set("offset",offset);}
+  }
   if(paged){
    const offset=request.nextUrl.searchParams.get("offset"),q=request.nextUrl.searchParams.get("q");
    if(offset!==null){if(!/^\d{1,6}$/.test(offset)||Number(offset)>100000)return send("invalid_range",400);url.searchParams.set("offset",offset);}
    if(q!==null){if(q.length>80)return send("invalid_filter",400);url.searchParams.set("q",q);}
   }
-  if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)&&!(paged&&(k==="offset"||k==="q"))))
+  if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)&&!(stepped&&k==="offset")&&!(paged&&(k==="offset"||k==="q"))))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
    const from=request.nextUrl.searchParams.get("from"),to=request.nextUrl.searchParams.get("to");

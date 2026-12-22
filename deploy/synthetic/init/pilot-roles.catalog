@@ -68,7 +68,7 @@ clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel,m16:es
 # Whoever drafts or approves a contract or pay account has to see it (m24:comp_read, read only); the roster planner has to pick staff by name.
 hrmanager|hr||m24:staff_approve,m24:contract_approve,m24:attendance_review,m24:comp_read
 # Payroll: the HR officer prepares (pay rules, runs, payment instructions, export, reconciliation); the HR approver approves rules and runs and confirms payments. The service also refuses the same person on both halves of one record.
-hrofficer|hr||m24:comp_read,m24:payroll_read,m24:payroll_prepare,m24:rules_manage,m24:payment_instruct,m24:reconcile,m24:export,m24:visitor_read
+hrofficer|hr||m24:comp_read,m24:payroll_read,m24:payroll_prepare,m24:rules_manage,m24:payment_instruct,m24:reconcile,m24:export,m24:visitor_read,m24:staff_private_read
 hrapprover|hr||m24:comp_read,m24:payroll_read,m24:payroll_approve,m24:rules_approve,m24:payment_confirm
 rosterplanner|hr||m24:staff_read
 # Auditor: reads manifests and holds and asks for exports and retention reviews. Reviewing them stays with the audit reviewer.
@@ -272,7 +272,8 @@ triagenurse|clinical||observation.read,observation.write
 wardnurse|hr||m24:roster_read
 wardmanager|hr||m24:roster_read,m24:leave_read,m24:attendance_review
 # Pharmacy technician: sees stores stock, requests stock and raises requisitions; approvals stay with the stores and procurement approvers.
-pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create,m22:request,m37:inbox
+# m19:medicine_price_read (here and on pharmacist): selling prices of medicines only, for the medicine list; no other billing read.
+pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create,m22:request,m37:inbox,m19:medicine_price_read
 # Pharmacy technicians dispense at the counter (22 December 2026: in this hospital technicians and assistants dispense, two people are pharmacists).
 # Pharmacy setting TECHNICIAN_MAY_DISPENSE (shipped yes) switches it off. The service knows a technician by the missing pharmacy.exception.resolve and
 # keeps for the pharmacist: an allergy on record, the release of a controlled medicine, another person's hold, the review approval and counselling.
@@ -301,7 +302,7 @@ dietitian|clinical|care|patient:read,allergy:read,encounter.read
 # Medical records officer: finds the patient a document is for (identity changes and merges stay with reception and the identity verifier).
 docauthor|clinical|care|patient:read,patient:search
 # Hospital director: reads staff rosters.
-hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage
+hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read
 # Privacy reviewer: reads family and carer access grants; verifying them stays with the portal verifier.
 privacyreviewer|portal||m18:read
 # Deployment operator: reads service health.
@@ -338,7 +339,7 @@ cashier|operations||m22:request,m37:inbox
 gateattendant|operations||m37:inbox
 # Laboratory staff ask the stores for reagents (drawn Stock requests, owner decision 2026-12-21); approving and issuing stay with the stores.
 labtech|operations||m37:inbox,m22:read,m22:request,m19:lab_price_read
-pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request
+pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request,m19:medicine_price_read
 # The pharmacist read allergies as "not known": the right was only on the pharmacy service, and the clinical service answers for a patient in scope
 # (care) only (22 December 2026).
 pharmacist|clinical|care|m22:request,allergy:read

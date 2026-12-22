@@ -239,8 +239,8 @@ public final class StockOfficeApi {
     new StockOfficeService.IntakeDecisionRequest(note, command(body)));
  }
  @GetMapping("/items/{itemId}/stock-card")
- public Map<String, Object> stockCard(@PathVariable UUID itemId, @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.stockCard(actor(jwt), itemId, limit);
+ public Map<String, Object> stockCard(@PathVariable UUID itemId, @RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.stockCard(actor(jwt), itemId, new ListPage(limit, offset, null));
  }
  @GetMapping("/count-plan")
  public List<Map<String, Object>> countPlan(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {

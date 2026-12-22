@@ -23,7 +23,8 @@ import javax.net.ssl.TrustManagerFactory;
 
 /**
  * Hands the notices about staff accounts (identity database, staff_notices; staff_account_approval_v1.sql) to the notification service: the
- * person who approves hears that a request waits, the administrator who prepared it hears the answer with its reason.
+ * person who approves hears that a request waits, the administrator who prepared it hears the answer with its reason, and Human Resources hear
+ * that a job was ended (staff_administrator_authority_v1.sql).
  *
  * <p>The notice is written in the transaction of the request or decision. Here it is leased, sent outside any transaction and marked; the
  * message id is the command id at M37, so a repeat after a lost answer makes no second message. Nothing depends on the delivery: the waiting
@@ -64,6 +65,10 @@ final class StaffNoticeSender {
       return new Text(fr ? (job ? "Fonction à approuver : " : "Compte du personnel à approuver : ") + n.person() : (job ? "Job to approve: " : "Staff account to approve: ") + n.person(),
           (fr ? by + " demande votre approbation pour " + n.person() + ".\nFonction : " + jobs : by + " asks for your approval for " + n.person() + ".\nJob: " + jobs) + where, link);
     }
+    // A job was ended: Human Resources open the person's account and read who did it and why.
+    if ("ENDED".equals(n.kind())) return new Text((fr ? "Fonction terminée : " : "Job ended: ") + n.person(),
+        (fr ? by + " a mis fin à une fonction de " + n.person() + ".\nFonction : " + jobs : by + " ended a job of " + n.person() + ".\nJob: " + jobs) + where
+            + (n.reason() == null ? "" : (fr ? "\nMotif : " : "\nReason: ") + n.reason()), "/workforce/hr/accounts/" + n.account());
     String link = "/workforce/access/workforce-accounts";
     boolean yes = "APPROVED".equals(n.outcome());
     if (many) return new Text(fr ? n.count() + (job ? " fonctions approuvées" : " comptes du personnel approuvés") : n.count() + (job ? " jobs approved" : " staff accounts approved"),

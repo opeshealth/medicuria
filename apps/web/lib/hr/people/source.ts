@@ -1,5 +1,6 @@
 // What the HR service (M24) serves today for the drawn lists. A list that is not here is drawn in full but shows "Not connected":
 // nothing is made up. Responses are read defensively: a missing field is shown as a dash, never replaced by a guess.
+import {allPages} from "../all-pages";
 import {call,type Failure,type Page,type Result} from "../client";
 import {mayRead,type ReadName} from "../../app-shell/viewer-access";
 import {readKinds,shareReads} from "./batches";
@@ -191,6 +192,8 @@ export const loadOrg=async(signal?:AbortSignal):Promise<Result<Org>>=>mayRead("h
 export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
 export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number},signal?:AbortSignal):Promise<Result<Page<StaffRow>>>=>
  mayRead("hrStaff")?call<Page<StaffRow>>("GET","staff",{signal,query:{q:q.q?.trim()||undefined,departmentId:q.departmentId||undefined,status:q.status||undefined,page:q.page,size:q.size}}):Promise.resolve(NOT_ALLOWED);
+/** Every person who fits, for a select, a print or an export. */
+export const loadAllStaff=(q:{q?:string;departmentId?:string;status?:string}={},signal?:AbortSignal):Promise<Result<StaffRow[]>>=>allPages((page,size)=>loadStaffPage({...q,page,size},signal));
 export type Failed=Failure;
 
 /** A person's shifts in the most recent rosters (the service serves shifts per roster only). Read-only, newest rosters first. */

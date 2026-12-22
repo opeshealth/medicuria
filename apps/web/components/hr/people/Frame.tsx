@@ -16,7 +16,7 @@ import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead
 import {printElement} from "../../consultation/print-document";
 import {errorKey,safetyLabel,translate} from "../../../lib/hr/i18n";
 import {newKey,type Failure,type Result} from "../../../lib/hr/client";
-import {loadOrg,loadStaffPage,type Org,type StaffRow} from "../../../lib/hr/people/source";
+import {loadOrg,loadAllStaff,type Org,type StaffRow} from "../../../lib/hr/people/source";
 import {personaOf} from "../../../lib/hr/people/routes";
 import type {Role} from "../../../lib/hr/people/catalogue";
 import type {Lang} from "../../../lib/hr/people/model";
@@ -78,7 +78,7 @@ function useChoices(need:{staff:boolean;dept:boolean}){
  const [staff,setStaff]=useState<StaffRow[]>([]);const [org,setOrg]=useState<Org|null>(null);
  useEffect(()=>{
   const c=new AbortController();
-  if(need.staff)void loadStaffPage({page:0,size:100},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data.items);});
+  if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data);});
   if(need.dept)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
   return()=>c.abort();
  },[need.staff,need.dept]);
@@ -115,7 +115,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
      f.type==="select"||f.type==="staff"||f.type==="dept"?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
       <option value="">—</option>
       {f.type==="select"&&f.opts?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}
-      {f.type==="staff"&&staff.map(s=><option key={s.id} value={s.staffId??s.id}>{s.givenName} {s.familyName} · {s.staffNumber}</option>)}
+      {f.type==="staff"&&staff.map(s=><option key={s.id} value={s.id}>{s.givenName} {s.familyName} · {s.staffNumber}</option>)}
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:

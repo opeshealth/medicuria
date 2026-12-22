@@ -83,6 +83,10 @@ public class ProfileService {
    "emergency_relationship,emergency_phone,languages,consultation_points,updated_at,version FROM medicuria_hr.staff_profiles WHERE staff_id=?",staffId);
   return r.isEmpty()?null:r.getFirst();
  }
+ private Map<String,Object> identity(Object staffId){
+  List<Map<String,Object>> r=db.rows("SELECT sex,birth_date,nationality,id_card,marital_status FROM medicuria_hr.staff_identity WHERE staff_id=?",staffId);
+  return r.isEmpty()?null:r.getFirst();
+ }
  private List<Map<String,Object>> credentials(Object staffId){
   return db.rows("SELECT "+CREDENTIAL_COLUMNS+" FROM medicuria_hr.staff_credentials WHERE staff_id=? ORDER BY kind,entered_at DESC,id LIMIT 200",staffId);
  }
@@ -99,7 +103,7 @@ public class ProfileService {
    Object id=s.get("id");
    List<Map<String,Object>> contract=db.rows("SELECT employer_code,currency,pay_basis,base_amount::text AS base_amount,effective_from,effective_to FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE'",id);
    List<Map<String,Object>> account=db.rows("SELECT account_mask FROM medicuria_hr.payment_accounts WHERE staff_id=?",id);
-   return m("linked",true,"employment",employment(s),"profile",contacts(id),"credentials",credentials(id),
+   return m("linked",true,"employment",employment(s),"profile",contacts(id),"credentials",credentials(id),"identity",identity(id),
     "pay",m("contract",contract.isEmpty()?null:contract.getFirst(),"accountMask",account.isEmpty()?null:account.getFirst().get("accountMask")));
   });
  }
@@ -289,11 +293,12 @@ public class ProfileService {
    return new Reply(200,m("id",id,"status",to));
   });
  }
- /** HR view of one person: employment, contacts and credentials. Never salary (that stays behind m24:comp_read on the employment record). */
+ /** HR and hospital director (m24:staff_private_read) view of one person, each reading audited: employment, contacts and credentials. Never salary (that stays behind m24:comp_read on the employment record). */
  public Map<String,Object> staffProfile(Actor a,UUID staffId){
-  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
+  if(!a.readsPrivate())throw new Violation("permission_denied");
   return db.scoped(a,()->{
    Map<String,Object> s=db.one("SELECT id,staff_number,given_name,family_name,status,department_id,position_id,hire_date,termination_date FROM medicuria_hr.staff WHERE id=?",staffId);
+   if(!db.ownRecord(staffId))db.auditPrivateRead(a,staffId,"contacts");
    return m("employment",employment(s),"profile",contacts(staffId),"credentials",credentials(staffId));
   });
  }

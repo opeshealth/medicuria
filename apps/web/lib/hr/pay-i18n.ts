@@ -119,7 +119,6 @@ const D = {
  "nc.doc": ["Not connected: this document has no service yet.", "Non relié : ce document n’a pas encore de service."],
  "nc.mePayslips": ["A staff member cannot read their own payslips yet: no service answers “my payslips”.", "Un employé ne peut pas encore lire ses bulletins : aucun service ne répond à « mes bulletins »."],
  "nc.recordSub": ["Layout of the record page. Nothing is shown as data.", "Mise en page de la fiche. Aucune donnée n’est présentée."],
- "forms.moreStaff": ["Only the first 100 active staff are listed.", "Seuls les 100 premiers employés actifs sont listés."],
  "forms.ratesIntro": ["Every rate, band and ceiling is confirmed by the accountant against current law before it is used.", "Chaque taux, tranche et plafond est confirmé par le comptable selon la loi en vigueur avant usage."],
  "c.notPending": ["This is not waiting for a decision.", "Ceci n’attend pas de décision."],
  // ---- home

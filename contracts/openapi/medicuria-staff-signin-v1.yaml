@@ -911,6 +911,7 @@ paths:
     post:
       operationId: endStaffJob
       summary: 'End one job now, with a reason. The rights go at once and the open sessions end.'
+      description: 'For whoever may prepare staff accounts (ONBOARD, also through a running approved job) or holds REVOKE. Never for one''s own job. Human Resources are told who ended it and why.'
       security:
       - unlockSecret: []
       parameters:
@@ -931,7 +932,7 @@ paths:
         '200': {description: 'Done', content: {application/json: {schema: {type: object, required: [status, sessions_ended], properties: {status: {type: string, enum: [ACTIVE, REJECTED, ENDED]}, sessions_ended: {type: boolean, description: 'false: the open sessions could not be ended; send the same command again'}}}}}}
         '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '403': {description: 'authority_denied (needs REVOKE) or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied (needs ONBOARD or REVOKE) or maker_checker_required (your own job)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '409': {description: 'invalid_transition or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

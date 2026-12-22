@@ -1503,8 +1503,10 @@ public final class StockOfficeService {
 
  // ---------------------------------------------------------------- stock card, count plan, sign-off, freezes
  /** Per-item stock card: every movement with running balance, reference and person (append-only ledger). */
- public Map<String,Object> stockCard(OperationWorkflow.Actor a,UUID itemId,int limit){
-  a.require("m22:read"); bounded(limit);
+ public Map<String,Object> stockCard(OperationWorkflow.Actor a,UUID itemId,int limit){return stockCard(a,itemId,ListPage.first(limit));}
+ /** The page counts the movements; everything else on the card is the same on every page. */
+ public Map<String,Object> stockCard(OperationWorkflow.Actor a,UUID itemId,ListPage page){
+  a.require("m22:read");
   if(itemId==null)throw new WorkflowViolation("not_found");
   return store.scoped(a,()->{
    var itemRows=jdbc.queryForList("SELECT id::text AS \"itemId\",fields->>'sku' AS sku,fields->>'title' AS title,"
@@ -1512,7 +1514,7 @@ public final class StockOfficeService {
     +"AND module_id='M22' AND record_type='STOCK_ITEM'",a.cell(),a.facility(),itemId);
    if(itemRows.size()!=1)throw new WorkflowViolation("not_found");
    Map<String,Object> out=new LinkedHashMap<>(itemRows.getFirst());
-   out.put("movements",ledger(a,limit,itemId,null));
+   out.put("movements",ledger(a,page,itemId,null));
    out.put("balances",jdbc.queryForList("SELECT lot_code AS lot,bin_code AS bin,on_hand AS \"onHand\",reserved,held,"
     +"on_hand-reserved-held AS available,version FROM medicuria_operations.stock_balances "
     +"WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY lot_code,bin_code",a.cell(),a.facility(),itemId));

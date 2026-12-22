@@ -133,7 +133,7 @@ paths:
     get:
       operationId: myProfile
       summary: My profile
-      description: Requires `staff:self_profile`.
+      description: Requires `staff:self_profile`. `identity` is the caller's own birth date, nationality, identity card and marital status.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -449,7 +449,8 @@ paths:
     get:
       operationId: staffProfile
       summary: Staff profile
-      description: Requires a read permission checked in the service.
+      description: 'Requires a read permission checked in the service. Contacts, next of kin and credentials: `m24:staff_manage`, `m24:staff_approve`
+        or `m24:staff_private_read`. Each reading of another person writes an audit record.'
       parameters:
       - name: id
         in: path
@@ -756,7 +757,10 @@ paths:
     get:
       operationId: staffGet
       summary: Staff get
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. `identity` (sex, birth date, nationality, identity card, marital status) and the `reason` of a change
+        are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; the last reads the identity
+        card number with only its last three characters. Anybody else gets `identity` null and `privateShown` false. Each reading of another person's
+        private part writes an audit record.
       parameters:
       - name: id
         in: path
@@ -815,7 +819,7 @@ paths:
     get:
       operationId: changes
       summary: Changes
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. `reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.
       parameters:
       - name: status
         in: query
@@ -4864,7 +4868,10 @@ paths:
       operationId: staffRecords
       summary: Staff records
       description: 'Requires `m24:staff_read`. Kinds medical, exposures and dosimetry are occupational-health records: they also require `m24:confidential_read`
-        and are left out of a list that names no kind.'
+        and are left out of a list that names no kind. Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the
+        like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a
+        list that names no kind. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health
+        kinds to `m24:staff_manage` and `m24:staff_approve`.'
       parameters:
       - name: kind
         in: query
@@ -8972,6 +8979,7 @@ x-permissions:
   - m24:shift_authority_read
   - m24:staff_approve
   - m24:staff_manage
+  - m24:staff_private_read
   - m24:staff_read
   - m24:visitor_block
   - m24:visitor_issue

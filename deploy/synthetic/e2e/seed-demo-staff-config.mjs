@@ -1,13 +1,13 @@
 // SYNTHETIC DEMO ONLY. Loads the small governed configuration the daily staff workflows need, through the app's own BFF routes, each item proposed
 // by a maker persona and approved by a different checker persona: M07 allergy terminology bindings, M10 nursing task policies, and the M02 facility
 // time zone, one clinic resource and bookable appointment slots (published by the scheduler). No database writes (read-only SELECT only, to know what is in force).
-// Every value says SYNTHETIC and none is clinically approved: the hospital's own clinical owners must replace them. Re-runnable.
+// None is clinically approved, and the source of each says so in plain words: the hospital's own clinical owners must replace them. Re-runnable.
 // Run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs
 import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
-const SOURCE = "Not clinically approved";
+const SOURCE = "Standard default, to be confirmed by the hospital";
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }
@@ -40,7 +40,7 @@ async function allergy() {
 }
 
 // ---- M10 nursing task policies (maker nurseplanner, a different checker nursechecker)
-const CATEGORY_SYSTEM = "urn:medicuria:synthetic:nursing-task-category";
+const CATEGORY_SYSTEM = "urn:medicuria:nursing-task-category";
 const nursingPolicies = [
   {categoryCode: "OBSERVATION_ROUND", graceSeconds: 1800, critical: false, requiresVerification: false},
   {categoryCode: "MEDICATION_SUPPORT", graceSeconds: 900, critical: true, escalateAfterSeconds: 1800, requiresVerification: true},
@@ -114,7 +114,7 @@ async function printing() {
       if (active && !old(active)) return "already in force";
       const draft = same.find(x => x.status === "DRAFT" && !old(x));
       let id = draft?.templateId ?? draft?.template_id;
-      id ??= must(await maker.post(base, {docCode, locale, issuerName: "Padre Pio Hospital", issuerTaxId: null, issuerAddress: null, seriesLabel: "SYN",
+      id ??= must(await maker.post(base, {docCode, locale, issuerName: "Padre Pio Hospital", issuerTaxId: null, issuerAddress: null, seriesLabel: null,
         footerText: null, legalNoticeText: locale === "fr" ? "Document non fiscal" : "Not a fiscal document"}), "create").templateId;
       // The words of an approved template never change, so one with the old marker is retired and the new one approved by the other person. Papers already issued keep theirs.
       if (active) must(await maker.post(`${base}/${active.templateId ?? active.template_id}/retire`, {}), "retire the old wording");
@@ -125,10 +125,10 @@ async function printing() {
 }
 
 // ---- M03 triage acuity policy (maker medconfigmaker holds triage:policy_propose, a different checker medconfigchecker holds triage:policy_review).
-// SYNTHETIC labels only: they stand in until the hospital's clinical owners approve their own. Rank 1 is the most urgent (it bypasses the payment wait).
+// Standard labels: they stand in until the hospital's clinical owners approve their own. Rank 1 is the most urgent (it bypasses the payment wait).
 const acuityLabels = [
-  ["SYN_P1", 1, "Immediate", "Immédiat"], ["SYN_P2", 2, "Urgent", "Urgent"],
-  ["SYN_P3", 3, "Standard", "Standard"], ["SYN_P4", 4, "Non-urgent", "Non urgent"],
+  ["P1", 1, "Immediate", "Immédiat"], ["P2", 2, "Urgent", "Urgent"],
+  ["P3", 3, "Standard", "Standard"], ["P4", 4, "Non-urgent", "Non urgent"],
 ].map(([code, rank, labelEn, labelFr]) => ({code, rank, labelEn, labelFr}));
 async function triage() {
   await step("M03 triage acuity policy", async () => {

@@ -192,6 +192,13 @@ _LEAD_WRITE = ("The head of the department may do this for the own department wi
                "(setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403 permission_denied`.")
 _LEAD_READ = "The head and the assistant of a department may read the own department without that permission; lists then contain only that department."
 READ_NOTES = {
+    "staffGet": "`identity` (sex, birth date, nationality, identity card, marital status) and the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; "
+                "the last reads the identity card number with only its last three characters. Anybody else gets `identity` null and `privateShown` false. Each reading of another person's private part writes an audit record.",
+    "changes": "`reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.",
+    "staffProfile": "Contacts, next of kin and credentials: `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`. Each reading of another person writes an audit record.",
+    "myProfile": "`identity` is the caller's own birth date, nationality, identity card and marital status.",
+    "staffRecords": "Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a list that names no kind. "
+                    "Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.",
     "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
     "shift": _LEAD_WRITE + " A head or assistant plans only staff of the own department (`409 roster_conflict`, detail `STAFF_NOT_IN_DEPARTMENT`).",
     "rosterCopyWeek": _LEAD_WRITE,

@@ -24,6 +24,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {readList} from "./stock-lists";
 import {StockPager} from "./StockOfficeShared";
+import {StockItemsOutput} from "./StockItemsOutput";
 import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
 import {Bars,Chips,Cols,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
@@ -579,7 +580,9 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  // S289/S290: the drawn head buttons are real buttons; on pages with a create form they open it in the drawn pop-up
  // (same request as before). Pages without a form keep the words as plain text rather than a dead button.
  const actionButtons = page === "items" ? <><StockFormButton page="items" id="newitem" lang={lang} label={lang === "fr" ? "Nouvel article" : "New item"} primary onSaved={() => setTick(t => t + 1)}/>
-  <button type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}><SlidersHorizontal aria-hidden="true"/>{lang === "fr" ? "Réglages d’un article" : "Item settings"}</button></>
+  <button type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}><SlidersHorizontal aria-hidden="true"/>{lang === "fr" ? "Réglages d’un article" : "Item settings"}</button>
+  <StockItemsOutput lang={lang} all={rows} shown={shown} ready={data.state === "ok"} more={more}
+   filter={shown.length === rows.length && !n ? "" : [q.trim(), chip ? chips[chip]?.label ?? "" : ""].filter(Boolean).join(" · ") || (lang === "fr" ? "filtres de la page" : "page filters")}/></>
   : spec.actions?.length ? spec.actions.map(a => FORMS[page]
   ? <button key={a} type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}>{a}</button>
   : <span key={a} className={css.line}>{a}</span>) : undefined;

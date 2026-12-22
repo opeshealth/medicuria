@@ -1920,6 +1920,49 @@ class HrPgIntegrationTest {
   assertEquals("editor_must_be_independent",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,null,null,"Chadian",null,null))));
  }
 
+ /** 22 December 2026: a colleague's staff_read gives name, number, department and job. Birth date, address, telephone, next of kin and notes are for
+  *  Human Resources, for m24:staff_private_read (hospital director, identity number masked) and for the person; each reading of someone else is audited. */
+ @Test void privateStaffFieldsAreForHumanResourcesTheDirectorAndThePerson(){
+  ProfileService prof=new ProfileService(db);StaffRecordService records=new StaffRecordService(db);
+  UUID s=activeStaff("PRV01","1000");
+  Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),director=a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ),self=a(k(),Perm.STAFF_READ,Perm.SELF_PROFILE);
+  ok(staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,"FEMALE",LocalDate.parse("1990-04-02"),"Cameroonian","CNI-7654321",null)));
+  ok(prof.saveStaffProfile(hr,k(),s,new ProfileService.ProfileRequest(0,null,null,"+237 699 000 333",null,null,"Rue 9",null,null,null,"Next of kin",null,null,List.of(),List.of())));
+  ok(records.create(hr,k(),new StaffRecordService.RecordRequest("note",s,Map.of("note","Confirm the licence"))));
+  ok(records.create(hr,k(),new StaffRecordService.RecordRequest("leave-plan",s,Map.of("from","2026-07-01","to","2026-07-10"))));
+  java.util.function.LongSupplier reads=()->admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",Long.class,s);
+
+  long before=reads.getAsLong();
+  Map<String,Object> seen=staff.get(nurse,s);
+  assertEquals("PRV01",seen.get("staffNumber"));assertNotNull(seen.get("positionTitle"));
+  assertNull(seen.get("identity"));assertEquals(false,seen.get("privateShown"));
+  assertTrue(((List<?>)seen.get("changes")).stream().allMatch(c->((Map<?,?>)c).get("reason")==null),"the reason of a change is not for a colleague");
+  assertTrue(((List<?>)staff.listChanges(nurse,null,0,100).get("items")).stream().allMatch(c->((Map<?,?>)c).get("reason")==null));
+  assertEquals("permission_denied",code(()->prof.staffProfile(nurse,s)));
+  assertEquals("permission_denied",code(()->records.list(nurse,"note",s,null,0,25)));
+  assertEquals("permission_denied",code(()->records.list(nurse,"leave-plan,note",s,null,0,25)));
+  assertEquals(1L,((Number)records.list(nurse,null,s,null,0,25).get("total")).longValue(),"the general list leaves the note out");
+  assertEquals(before,reads.getAsLong(),"nothing private was read");
+
+  Map<?,?> idn=(Map<?,?>)staff.get(director,s).get("identity");
+  assertEquals("1990-04-02",idn.get("birthDate"));
+  assertEquals("••••••••321",idn.get("idCard"),"the director sees the last three characters");
+  assertEquals("+237 699 000 333",((Map<?,?>)prof.staffProfile(director,s).get("profile")).get("personalPhone"));
+  assertEquals(1L,((Number)records.list(director,"note",s,null,0,25).get("total")).longValue());
+  assertEquals(before+3,reads.getAsLong(),"each reading of another person is audited");
+  assertEquals("permission_denied",code(()->staff.editDetails(director,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),"Other",null,null,null,null,null,null))),"reading is not changing");
+  assertEquals("CNI-7654321",((Map<?,?>)staff.get(hr,s).get("identity")).get("idCard"));
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE details::text LIKE '%7654321%' OR details::text LIKE '%000 333%'",Long.class),"no value in the audit");
+
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",self.id(),s);
+  long own=reads.getAsLong();
+  assertEquals("CNI-7654321",((Map<?,?>)staff.get(self,s).get("identity")).get("idCard"),"the person sees their own");
+  assertEquals("1990-04-02",((Map<?,?>)prof.myProfile(self).get("identity")).get("birthDate"));
+  assertEquals(0L,((Number)records.list(self,"dependants",s,null,0,25).get("total")).longValue(),"their own records stay open to them");
+  assertEquals("permission_denied",code(()->records.list(self,"note",s,null,0,25)),"the notes of Human Resources do not");
+  assertEquals(own,reads.getAsLong());
+ }
+
  /** Owner decision 2026-12-19: with hr_occupational_health_visible_to_hr at its default (1), staff_read sees occupational-health
   *  entries and each read is audited; writing them still needs confidential_read; at 0 the old rule applies. */
  @Test void hrSeesOccupationalHealthByDefaultAndEveryReadIsAudited(){
@@ -1930,13 +1973,15 @@ class HrPgIntegrationTest {
   Actor health=a(k(),Perm.STAFF_MANAGE,Perm.CONFIDENTIAL_READ,Perm.STAFF_READ);
   ok(records.create(health,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-03","what","Needlestick"))));
   long before=admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_CONFIDENTIAL'",Long.class);
-  assertEquals(1L,((Number)records.list(reader,"exposures",s,null,0,25).get("total")).longValue(),"HR's staff_read sees it");
+  Actor hrReader=a(k(),Perm.STAFF_APPROVE,Perm.STAFF_READ);
+  assertEquals("permission_denied",code(()->records.list(reader,"exposures",s,null,0,25)),"a colleague's staff_read is not Human Resources");
+  assertEquals(1L,((Number)records.list(hrReader,"exposures",s,null,0,25).get("total")).longValue(),"Human Resources sees it");
   assertEquals(before+1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_CONFIDENTIAL'",Long.class),"the read is audited");
   Actor hrClerk=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ);
   assertEquals("permission_denied",code(()->records.create(hrClerk,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-04","what","Splash")))),"seeing is not recording");
   Actor admin2=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
   ok(fs.change(admin2,k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Health service keeps its notes")));
-  assertEquals("permission_denied",code(()->records.list(reader,"exposures",s,null,0,25)));
+  assertEquals("permission_denied",code(()->records.list(hrReader,"exposures",s,null,0,25)));
  }
 
  /** V736: a printed card's signed token verifies while the card is current; reissue and revoke stop old cards; nothing leaks. */

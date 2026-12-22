@@ -397,7 +397,7 @@ class StaffAccountController {
     });
   }
 
-  /** One person with the authority to revoke takes a job away, with a reason; it is effective at once. */
+  /** Whoever prepares staff accounts (or may revoke) takes a job away, with a reason, never their own; effective at once, and Human Resources are told. */
   @PostMapping("/internal/workforce/staff-job-assignments/{assignmentId}/end")
   ResponseEntity<String> endJob(HttpServletRequest q, @PathVariable String assignmentId) { return endJob(Form.of(q), assignmentId); }
   ResponseEntity<String> endJob(Form f, String assignmentId) {

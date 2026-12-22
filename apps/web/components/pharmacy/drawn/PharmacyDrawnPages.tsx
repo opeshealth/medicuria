@@ -24,8 +24,9 @@ import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "../detail-l
 import {Dw5} from "../../drawn/Dw5";
 import {B,Bar,Card,Check,Field,Lead,Line,List,Note,Ok,Packs,PharmacyFrame,Table2,Tabs,Tag,Todo,css,drawnOverrides,isId,rowsOf,s,qty,monthYear,useDrawer,useIo,useRead,useSay,useUnread,fromRead,NOT_READ,NOT_YET,type Col,type Row,type Rows} from "./kit";
 import {actWord,daysTo,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
-import {refusalWords,DispenseDrawer,codesOf,drawerTitle,type CareKind} from "./dispense";
+import {refusalWords,DispenseDrawer,PharmacyTechnician,codesOf,drawerTitle,type CareKind} from "./dispense";
 import {DocPreview} from "./prints";
+import {MedicineList} from "./MedicineList";
 import {DOCLIST,type DocData,type DocId} from "./prints-data";
 import {usePrintLetterhead} from "../../print/Letterhead";
 import {medicationCall} from "../../../lib/medication/client";
@@ -50,10 +51,10 @@ const FocusContext=createContext<PharmacyFocus>({});
 const useFocus=()=>useContext(FocusContext);
 /** Runs `act` once, the first time `ready` is true. */
 function useOnce(ready:boolean,act:()=>void){const done=useRef(false);useEffect(()=>{if(ready&&!done.current){done.current=true;act();}});}
-export function PharmacyDrawnPage({page,focus={},accounts=false}:{page:PharmacyPage;focus?:PharmacyFocus;accounts?:boolean}){
+export function PharmacyDrawnPage({page,focus={},accounts=false,technician=false}:{page:PharmacyPage;focus?:PharmacyFocus;accounts?:boolean;technician?:boolean}){
  const P={queue:QueuePage,dispensing:DispensingPage,patients:PatientsPage,druginfo:DrugInfoPage,inventory:InventoryPage,procurement:PharmacyMedicineRequests,reports:ReportsPage,review:ReviewPage,counselling:CounsellingPage,interactions:InteractionsPage,stock:StockPage,returns:ReturnsPage,users:UsersPage,settings:SettingsPage,count:CountPage}[page];
  const titlePair:[string,string]=page==="count"?["Stock count","Inventaire"]:PHARMACY_PAGE_TITLE[page];
- return <PharmacyFrame title={titlePair} page={page}><FocusContext.Provider value={focus}>{focus.supplier?<SupplierPage supplier={focus.supplier} accounts={accounts}/>:<P/>}</FocusContext.Provider></PharmacyFrame>;
+ return <PharmacyFrame title={titlePair} page={page}><PharmacyTechnician.Provider value={technician}><FocusContext.Provider value={focus}>{focus.supplier?<SupplierPage supplier={focus.supplier} accounts={accounts}/>:<P/>}</FocusContext.Provider></PharmacyTechnician.Provider></PharmacyFrame>;
 }
 /** The drawn supplier profile (5-pharmacy.html, Supplier profile), opened on the inventory page with ?supplier=. */
 function SupplierPage({supplier,accounts}:{supplier:string;accounts:boolean}){
@@ -389,8 +390,7 @@ function DrugInfoPage(){
  const go=(code:string)=>{const to=medicineHref(code.toUpperCase());if(to)location.assign(to);else show(code);};
  const {medicine}=useFocus();
  useOnce(!!medicine&&med.list.length>0,()=>show(medicine!));
- return <><List rows={med.list.length||med.state==="ready"?med.list:med.state==="reading"?null:"failed"} per={10} keyOf={m=>m.code} label={say("Drug Information","Information sur les médicaments")} search={m=>m.name+" "+m.code} empty={say("Nothing matches.","Rien ne correspond.")} open={m=>go(m.code)}
-  cols={[{head:say("Medicine","Médicament"),cell:m=><button type="button" className={css.blue} style={{fontWeight:700,textDecoration:"underline"}} onClick={()=>go(m.code)}>{m.name}</button>,sort:m=>m.name},{head:say("Usual adult dose","Dose adulte habituelle"),cell:m=><DoseCell code={m.code}/>},{head:say("Caution","Précaution"),cell:m=>{const c=med.detailOf(m.code)?.restrictions.map(r=>caution(lang,r)).filter(Boolean).join(", ");return c?<span>{c}</span>:<span title={say(...NOT_YET)}>—</span>;}}]}/>
+ return <><MedicineList med={med} open={go} dose={code=><DoseCell code={code}/>} caution={code=>{const c=med.detailOf(code)?.restrictions.map(r=>caution(lang,r)).filter(Boolean).join(", ");return c?<span>{c}</span>:<span title={say(...NOT_YET)}>—</span>;}}/>
   <p className={css.g} style={{marginTop:10}}>{say("Example text. The hospital's approved drug reference must supply it.","Texte d’exemple. La référence approuvée de l’hôpital doit le fournir.")}</p>{drawer.node}</>;
 }
 /** The usual adult dose of the hospital's approved reference for one row shown (at most one page of rows is read). No reference: a dash, never a guess. */
@@ -912,7 +912,7 @@ function UsersPage(){
  </>;
 }
 const RULE_KINDS:[string,string,string][]=[["PRODUCT_CONTROL","Controlled medicines and limits","Médicaments contrôlés et limites"],["MOVEMENT_REASONS","Stock movement reasons","Motifs de mouvement de stock"],["RECIPIENT_CHECKS","Recipient checks","Contrôles du destinataire"],["PREPARATION_CHECKS","Preparation checks","Contrôles de préparation"],["RELEASE_TIMING","Release timing","Délai de libération"],["COUNT_REASONS","Count reasons","Motifs d’inventaire"],["STATISTICS","Statistics","Statistiques"],["DISPENSING","Second check and giving less","Second contrôle et remise partielle"]];
-const DISPENSING_WORDS:Record<string,[string,string]>={SECOND_CHECK_SCOPE:["Medicines that need a second person","Médicaments qui exigent une seconde personne"],PARTIAL_REASON_REQUIRED:["Giving less needs a reason","Remettre moins exige un motif"],PARTIAL_REASONS:["Reasons for giving less","Motifs de remise partielle"],ALLERGY_HOLD:["Hold a medicine when the patient has an allergy","Retenir un médicament quand le patient a une allergie"]};
+const DISPENSING_WORDS:Record<string,[string,string]>={SECOND_CHECK_SCOPE:["Medicines that need a second person","Médicaments qui exigent une seconde personne"],PARTIAL_REASON_REQUIRED:["Giving less needs a reason","Remettre moins exige un motif"],PARTIAL_REASONS:["Reasons for giving less","Motifs de remise partielle"],ALLERGY_HOLD:["Hold a medicine when the patient has an allergy","Retenir un médicament quand le patient a une allergie"],TECHNICIAN_MAY_DISPENSE:["Pharmacy technicians may dispense","Les préparateurs en pharmacie peuvent dispenser"]};
 function ConfigReviewForm({r,done}:{r:{configId:string;status:string};done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [dec,setDec]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
  return <>{r.status==="PROPOSED"?<><Field label={say("Decision","Décision")}><select value={dec} onChange={e=>setDec(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option><option value="1">{say("Approve","Approuver")}</option><option value="0">{say("Reject","Rejeter")}</option></select></Field>
@@ -935,7 +935,7 @@ function SettingsProposeForm({done}:{done:(m:string)=>void}){
   {kind==="STATISTICS"&&<Field label={say("Definition","Définition")}><select value={f.key||"TRACER_MEDICINES"} onChange={set("key")}>{[["TRACER_MEDICINES","Tracer medicines (medicine codes)","Médicaments traceurs (codes)"],["LOSS_REASONS","Adjustment reasons that are losses","Motifs d’ajustement qui sont des pertes"],["RELEASE_WAIT_HOURS","Hours before a dispense counts as stuck in release","Heures avant qu’une délivrance soit comptée bloquée"],["MOVEMENT_WAIT_HOURS","Hours before a movement request counts as waiting too long","Heures avant qu’une demande de mouvement soit comptée en attente"]].map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>}
   {kind==="DISPENSING"&&<Field label={say("Rule","Règle")}><select value={f.key||"SECOND_CHECK_SCOPE"} onChange={set("key")}>{Object.entries(DISPENSING_WORDS).map(([v,[en,fr]])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>}
   {kind==="DISPENSING"&&(f.key||"SECOND_CHECK_SCOPE")==="SECOND_CHECK_SCOPE"?<Field label={say("Applies to","S’applique à")}><select value={f.scope??"CONTROLLED"} onChange={set("scope")}><option value="CONTROLLED">{say("Controlled medicines","Médicaments contrôlés")}</option><option value="ALL">{say("Every medicine","Tous les médicaments")}</option></select></Field>
-   :kind==="DISPENSING"&&(f.key==="PARTIAL_REASON_REQUIRED"||f.key==="ALLERGY_HOLD")?<Field label={f.key==="ALLERGY_HOLD"?say("Hold until a reason is written","Retenir jusqu’à ce qu’un motif soit écrit"):say("Reason needed","Motif exigé")}><select value={f.required??"true"} onChange={set("required")}><option value="true">{say("Yes","Oui")}</option><option value="false">{say("No","Non")}</option></select></Field>
+   :kind==="DISPENSING"&&(f.key==="PARTIAL_REASON_REQUIRED"||f.key==="ALLERGY_HOLD"||f.key==="TECHNICIAN_MAY_DISPENSE")?<Field label={f.key==="TECHNICIAN_MAY_DISPENSE"?say("Technicians dispense ordinary medicines","Les préparateurs dispensent les médicaments ordinaires"):f.key==="ALLERGY_HOLD"?say("Hold until a reason is written","Retenir jusqu’à ce qu’un motif soit écrit"):say("Reason needed","Motif exigé")}><select value={f.required??"true"} onChange={set("required")}><option value="true">{say("Yes","Oui")}</option><option value="false">{say("No","Non")}</option></select></Field>
    :kind==="STATISTICS"&&(f.key==="RELEASE_WAIT_HOURS"||f.key==="MOVEMENT_WAIT_HOURS")?field("hours",say("Hours","Heures"),"number")
    :kind==="RELEASE_TIMING"?<>{field("unconfirmed",say("Seconds before an unconfirmed release becomes an exception","Secondes avant qu’une libération non confirmée devienne une exception"),"number")}{field("escalation",say("Seconds before the exception is escalated","Secondes avant l’escalade de l’exception"),"number")}</>
    :kind==="PRODUCT_CONTROL"?<>{yesNo("controlled",say("Controlled medicine","Médicament contrôlé"))}{yesNo("witness",say("Witness required","Témoin requis"))}{field("maxQty",say("Largest quantity per dispense","Quantité maximale par dispensation"))}{field("unit",say("Unit","Unité"))}</>

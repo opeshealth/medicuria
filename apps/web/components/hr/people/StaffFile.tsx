@@ -21,7 +21,7 @@ import {cellValue,fmtDate,useOrg,useRows} from "./lists";
 import {STAFF_STATUS} from "./StaffRegister";
 import {rememberResume} from "./Home";
 
-type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;terminationDate:string|null;version:number;identity?:Record<string,any>|null;grade?:{grade:string;since:string}|null;contracts?:any[];history?:any[];changes?:any[]};
+type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;terminationDate:string|null;version:number;privateShown?:boolean;identity?:Record<string,any>|null;grade?:{grade:string;since:string}|null;contracts?:any[];history?:any[];changes?:any[]};
 type Profile={profile:Record<string,any>|null;credentials:any[]};
 export const TABS:[string,string,string,string][]=[["overview","LayoutDashboard","Overview","Vue d’ensemble"],["personal","User","Personal and family","Personnel et famille"],["education","School","Education and skills","Études et compétences"],["work","Briefcase","Work and career","Poste et carrière"],["time","CalendarClock","Timetable and shifts","Horaires et gardes"],["attendance","Clock","Attendance","Présences"],["leave","Umbrella","Leave","Congés"],["pay","Banknote","Pay and benefits","Paie et avantages"],["training","Award","Training and appraisal","Formation et évaluation"],["conduct","Gavel","Conduct","Discipline"],["health","HeartPulse","Health and safety","Santé et sécurité"],["documents","Folder","Documents","Documents"],["access","KeyRound","Access and assets","Accès et matériel"],["history","History","Timeline","Chronologie"]];
 export function tabsFor(role:Role,own:boolean):string[]{
@@ -32,6 +32,9 @@ export function tabsFor(role:Role,own:boolean):string[]{
  if(role==="health")return ["overview","health"];
  return [];
 }
+
+/** The hospital director reads the whole file and changes nothing in it, except in their own. The service refuses on its own rules as well. */
+export const mayAdd=(role:Role,own:boolean)=>own||role!=="director";
 
 function useLoaded<T>(path:string|null,deps:unknown[]){
  const [st,setSt]=useState<{phase:"loading"|"ready"|"failed";data?:T;failure?:Failure}>({phase:"loading"});
@@ -87,7 +90,7 @@ function RecCard({title,keys,staffId,own}:{title:string;keys:string[];staffId:st
  const cs=keys.map(col).filter((c):c is Collection=>!!c&&(listed(c,role)||own));
  const connected=cs.filter(c=>isConnected(c.key)),missing=cs.filter(c=>!isConnected(c.key));
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
- const add=cs.filter(c=>c.create.includes(role)&&hasStaff(c)&&(own||role!=="self"));
+ const add=mayAdd(role,own)?cs.filter(c=>c.create.includes(role)&&hasStaff(c)&&(own||role!=="self")):[];
  return <DwCard title={title}>
   {connected.map(c=><RecRows key={c.key} c={c} staffId={staffId}/>)}
   {connected.length===0&&<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
@@ -95,26 +98,29 @@ function RecCard({title,keys,staffId,own}:{title:string;keys:string[];staffId:st
   {add.length>0&&<Row>{add.map(c=><Btn key={c.key} label={pick(c.createLabel??c.one,lang)} icon={Plus} onClick={()=>p.openForm(createSpec(c,env,{staffId}))}/>)}</Row>}
  </DwCard>;
 }
-function RecRows({c,staffId}:{c:Collection;staffId:string}){
+function RecRows({c,staffId,empty}:{c:Collection;staffId:string;empty?:boolean}){
  const {t,lang}=usePeople();const org=useOrg();
  const opts=useMemo(()=>({staffId}),[staffId]);
  const d=useRows(c.key,opts);
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <p className="fnote" role="alert">{pick(c.title,lang)}: {t("the HR service did not answer.","le service RH n’a pas répondu.")}</p>;
- if(!d.rows.length)return null;
+ if(!d.rows.length)return empty?<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>:null;
  const cols=c.fields.filter(f=>f.col&&f.k!=="staff").slice(0,3);
  return <DwTable cols={[t("What","Objet"),t("Details","Détails"),t("Status","Statut"),""]} keys={d.rows.map(r=>r.id)} label={pick(c.title,lang)}
   rows={d.rows.map(r=>{const st=statusOf(c,r.status);return [<span key="a"><b>{pick(c.one,lang)}</b><small>{r.ref}</small></span>,cols.map(f=>`${pick(f.l,lang)}: ${cellValue(f,r.f[f.k],lang,org)}`).join(" · "),<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>,<Btn key="o" label={t("Open","Ouvrir")} icon={icon("Eye")} href={HR_PATH.record(c.key,r.id)}/>];})}/>;
 }
 
-function ExtraButtons({tab,env,p,staffId,only}:{tab:string;env:Env;p:ReturnType<typeof usePeople>;staffId:string;only?:string[];buttons?:boolean}){
+function ExtraButtons({tab,env,p,staffId,own,only}:{tab:string;env:Env;p:ReturnType<typeof usePeople>;staffId:string;own:boolean;only?:string[];buttons?:boolean}){
  const kinds=EXTRA_KINDS[tab];
- const [tick,setTick]=useState(0);
+ const [tick,setTick]=useState(0),{role}=env;
  if(!kinds)return null;
  const shown=kinds.filter(x=>!only||only.includes(x.k));
  return <><Entries kinds={shown.map(x=>x.k)} staffId={staffId} tick={tick} labels={Object.fromEntries(shown.map(x=>[x.k,pick(x.title,env.lang)]))}/>
-  <Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env,staffId,()=>setTick(n=>n+1)))}/>)}</Row></>;
+  {mayAdd(role,own)&&<Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env,staffId,()=>setTick(n=>n+1)))}/>)}</Row>}</>;
 }
+
+/** Said instead of "not recorded" when the service keeps these fields from this job. */
+const PRIVATE=(t:(en:string,fr:string)=>string)=>t("Kept by Human Resources: your job does not show it.","Gardé par les ressources humaines : votre poste ne l’affiche pas.");
 
 export function StaffFile({id}:{id:string}){
  const p=usePeople();const {t,lang,role}=p;
@@ -211,7 +217,7 @@ function Attendance({id,name,staffNo}:{id:string;name:string;staffNo:string}){
  return <>
   <Kpis><Kpi icon="Clock" label={t("Hours, last records","Heures, derniers relevés")} value={d.phase==="ready"?Math.round(hrs*10)/10:"—"}/><Kpi icon="UserCheck" label={t("Records","Relevés")} value={d.phase==="ready"?sorted.length:"—"} tone="ok"/></Kpis>
   <DwCard title={t("Daily record","Relevé journalier")}>
-   {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:sorted.length?
+   {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:d.phase==="failed"?<NotConnected reason={t("Attendance records are not shown: not allowed for your role or not answered.","Relevés de présence non affichés : non autorisé pour votre rôle ou sans réponse.")}/>:sorted.length?
     <DwTable cols={[t("Date","Date"),t("In","Arrivée"),t("Out","Départ"),t("Hours","Heures"),t("Status","Statut")]} keys={sorted.map(r=>r.id)}
      rows={sorted.map(r=>{const st=statusOf(c,r.status);return [fmtDate(r.f.date,lang),r.f.in||"—",r.f.out||"—",r.f.hours||"—",<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
    <Btn label={t("Print timesheet","Imprimer la feuille")} icon={Printer} onClick={print} disabled={!sorted.length} title={t("No record to print","Aucun relevé à imprimer")}/>
@@ -242,28 +248,31 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <Kpis><Kpi icon="Award" label={t("Years of service","Ancienneté (ans)")} value={years}/><Kpi icon="Briefcase" label={t("Status","Statut")} value={(STAFF_STATUS[s.status]?.l[lang==="fr"?1:0])??s.status} tone={s.status==="ACTIVE"?"ok":"warn"}/></Kpis>
    <Two a={<DwCard title={t("Job now","Poste actuel")}><DwKv rows={[[t("Job","Poste"),s.positionTitle],[t("Department","Service"),deptName],[t("Classification","Classification"),s.classification],[t("Hired","Embauché le"),fmtDate(s.hireDate,lang)],
      [t("Professional licence","Autorisation d’exercer"),credentials.find(c=>c.kind==="LICENCE")?`${credentials.find(c=>c.kind==="LICENCE").status} · ${fmtDate(credentials.find(c=>c.kind==="LICENCE").expiresOn,lang)}`:"—"]]}/></DwCard>}
-    b={<DwCard title={t("Contact","Contact")}>{contacts?<DwKv rows={[[t("Telephone","Téléphone"),join(contacts.workPhone,contacts.personalPhone)],["Email",join(contacts.workEmail,contacts.personalEmail)],[t("Address","Adresse"),join(contacts.addressLine,contacts.city,contacts.region,contacts.country)],[t("Emergency contact","Personne à prévenir"),join(contacts.emergencyName,contacts.emergencyRelationship,contacts.emergencyPhone)]]}/>:<p className="fnote">{t("No contact details recorded.","Aucun contact enregistré.")}</p>}</DwCard>}/>
-   <DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard></>;
+    b={<DwCard title={t("Contact","Contact")}>{contacts?<DwKv rows={[[t("Telephone","Téléphone"),join(contacts.workPhone,contacts.personalPhone)],["Email",join(contacts.workEmail,contacts.personalEmail)],[t("Address","Adresse"),join(contacts.addressLine,contacts.city,contacts.region,contacts.country)],[t("Emergency contact","Personne à prévenir"),join(contacts.emergencyName,contacts.emergencyRelationship,contacts.emergencyPhone)]]}/>:<p className="fnote">{s.privateShown===false&&!own?PRIVATE(t):t("No contact details recorded.","Aucun contact enregistré.")}</p>}</DwCard>}/>
+   <DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard>
+   {(role==="officer"||role==="manager"||role==="director")&&!own&&<DwCard title={t("Notes of Human Resources","Notes des ressources humaines")}><Entries kinds={["note"]} staffId={s.id} on={s.id} labels={{note:t("Note","Note")}}/></DwCard>}</>;
   case "personal":return <>
    <Two a={<DwCard title={t("Identity","Identité")}><DwKv rows={[[t("Family name","Nom"),s.familyName],[t("Given name","Prénom"),s.givenName],[t("Languages","Langues"),join(...(contacts?.languages??[]))]]}/>
-     <DwKv rows={[[t("Sex","Sexe"),s.identity?.sex==="MALE"?t("Male","Masculin"):s.identity?.sex==="FEMALE"?t("Female","Féminin"):t("Not recorded","Non renseigné")],
+     {s.privateShown===false?<p className="fnote">{PRIVATE(t)}</p>:<DwKv rows={[[t("Sex","Sexe"),s.identity?.sex==="MALE"?t("Male","Masculin"):s.identity?.sex==="FEMALE"?t("Female","Féminin"):t("Not recorded","Non renseigné")],
       [t("Born","Né(e) le"),s.identity?.birthDate?fmtDate(String(s.identity.birthDate),lang):"—"],[t("Nationality","Nationalité"),s.identity?.nationality||"—"],
-      [t("Identity card","Carte d’identité"),s.identity?.idCard||"—"],[t("Marital status","Situation familiale"),({SINGLE:t("Single","Célibataire"),MARRIED:t("Married","Marié(e)"),DIVORCED:t("Divorced","Divorcé(e)"),WIDOWED:t("Widowed","Veuf, veuve"),SEPARATED:t("Separated","Séparé(e)")} as Record<string,string>)[String(s.identity?.maritalStatus??"")]??"—"]]}/></DwCard>}
+      [t("Identity card","Carte d’identité"),s.identity?.idCard||"—"],[t("Marital status","Situation familiale"),({SINGLE:t("Single","Célibataire"),MARRIED:t("Married","Marié(e)"),DIVORCED:t("Divorced","Divorcé(e)"),WIDOWED:t("Widowed","Veuf, veuve"),SEPARATED:t("Separated","Séparé(e)")} as Record<string,string>)[String(s.identity?.maritalStatus??"")]??"—"]]}/>}</DwCard>}
     b={<DwCard title={t("Family and next of kin","Famille et proches")}><DwKv rows={[[t("Emergency contact","Personne à prévenir"),join(contacts?.emergencyName,contacts?.emergencyRelationship,contacts?.emergencyPhone)]]}/>
-     <ExtraButtons tab="personal" env={env} p={p} staffId={s.id}/></DwCard>}/>
+     <ExtraButtons tab="personal" env={env} p={p} staffId={s.id} own={own}/></DwCard>}/>
    {rc(t("Changes and dependants","Modifications et personnes à charge"),["profile","civil-changes","dependants"])}</>;
   case "education":return <>
    {/* 9-hr drawn order: Education, Skills, Work before this hospital, then Licences (18 Dec 2026 guide audit). */}
    <DwCard title={t("Education","Études")}><Entries kinds={["edu"]} staffId={s.id} labels={{edu:t("Qualification","Diplôme")}}/></DwCard>
    <DwCard title={t("Skills","Compétences")}><Entries kinds={["skill"]} staffId={s.id} labels={{skill:t("Skill","Compétence")}}/></DwCard>
-   <DwCard title={t("Work before this hospital","Expérience avant cet hôpital")}><ExtraButtons tab="education" env={env} p={p} staffId={s.id} only={["past"]} buttons/></DwCard>
+   <DwCard title={t("Work before this hospital","Expérience avant cet hôpital")}><ExtraButtons tab="education" env={env} p={p} staffId={s.id} own={own} only={["past"]} buttons/></DwCard>
    <DwCard title={t("Licences, qualifications and competence","Autorisations, diplômes et compétences")}>{credentials.length?<DwTable cols={[t("Kind","Nature"),t("Title","Intitulé"),t("Number","Numéro"),t("Valid until","Valable jusqu’au"),t("Status","Statut")]} keys={credentials.map(c=>c.id)}
      rows={credentials.map(c=>[c.kind,<b key="t">{c.title}</b>,c.number||"—",fmtDate(c.expiresOn,lang),c.status])}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
    {rc(t("Licences, qualifications and competence","Autorisations, diplômes et compétences"),["licences","qualifications","competencies","privileges","temporary-privileges","permits"])}</>;
   case "work":return <>
    <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...(s.history??[]).map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})),{title:`${s.positionTitle}, ${deptName}`,sub:`${fmtDate(s.hireDate,lang)} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
    <DwCard title={t("Contracts and probation","Contrats et essai")}>{(s.contracts??[]).length?<DwTable cols={[t("What","Objet"),t("Details","Détails"),t("Status","Statut")]} keys={(s.contracts??[]).map((c:any,i:number)=>String(c.id??i))}
-     rows={(s.contracts??[]).map((c:any)=>{const st=statusOf(contracts,String(c.status??""));return [<b key="a">{pick(contracts.one,lang)}</b>,`${fmtDate(String(c.startDate??c.effectiveFrom??"").slice(0,10),lang)} → ${c.endDate??c.effectiveTo?fmtDate(String(c.endDate??c.effectiveTo).slice(0,10),lang):"—"}`,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
+     rows={(s.contracts??[]).map((c:any)=>{const st=statusOf(contracts,String(c.status??""));return [<b key="a">{pick(contracts.one,lang)}</b>,`${fmtDate(String(c.startDate??c.effectiveFrom??"").slice(0,10),lang)} → ${c.endDate??c.effectiveTo?fmtDate(String(c.endDate??c.effectiveTo).slice(0,10),lang):"—"}`,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>
+    /* The file carries the contracts only for a person with the pay right; the contract list, without amounts, is for everyone who reads staff files. */
+    :<RecRows c={contracts} staffId={s.id} empty/>}
     {["renewals","probation"].map(col).filter((c):c is Collection=>!!c).map(c=><RecRows key={c.key} c={c} staffId={s.id}/>)}</DwCard>
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
    <StaffLeaving key={left} staffId={s.id} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
@@ -271,7 +280,7 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <Row>{(role==="officer"||role==="manager"||own)&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id}))}/>}
     {(role==="officer"||role==="manager")&&!own&&s.status!=="TERMINATED"&&<DepartmentRoleButton s={s} onSaved={reload}/>}
     {(role==="officer"||role==="manager")&&<Btn label={t("Request a transfer","Demander un transfert")} icon={Plus} onClick={transfer}/>}
-    <Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/></Row></>;
+    {mayAdd(role,own)&&<Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/>}</Row></>;
   case "time":return <>
    <Two a={<DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard>}
     b={<DwCard title={t("Month","Mois")}><PersonShifts staffId={s.id} span="month"/><Balances id={s.id}/></DwCard>}/>
@@ -283,7 +292,7 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
     b={<DwCard title={t("Payment and registration","Paiement et immatriculation")}><PersonAccountCard staffId={s.id}/></DwCard>}/>
    <DwCard title={t("Payslips","Bulletins")}><NotConnected reason={t("Payslips are not served as a list yet.","Les bulletins ne sont pas encore servis en liste.")}/></DwCard>
    {rc(t("Advances, items and benefits","Avances, éléments et avantages"),["advances","adjustments","accounts","bonuses","claims","attachments","medical-cover","housing","transport","meals","payment-issues","cnps-registration"])}</>;
-  case "training":return <><DwCard title={t("Training completed","Formations suivies")}><ExtraButtons tab="training" env={env} p={p} staffId={s.id}/></DwCard>
+  case "training":return <><DwCard title={t("Training completed","Formations suivies")}><ExtraButtons tab="training" env={env} p={p} staffId={s.id} own={own}/></DwCard>
    {rc(t("Training and bonds","Formations et engagements"),["training","mandatory","training-plan","bonds"])}{rc(t("Appraisal and objectives","Évaluation et objectifs"),["appraisals","improvement-plans"])}</>;
   case "conduct":return <>{rc(t("Discipline and suspension","Discipline et suspension"),["discipline","suspensions"])}{rc(t("Grievances","Réclamations"),["grievances"])}</>;
   case "health":return <>

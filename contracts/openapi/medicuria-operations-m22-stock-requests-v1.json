@@ -2016,6 +2016,18 @@
        "maximum": 200,
        "default": 100
       }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "description": "Rows to skip: the next page starts after the rows already read",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
      }
     ],
     "responses": {
@@ -2130,6 +2142,18 @@
        "minimum": 1,
        "maximum": 200,
        "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "description": "Rows to skip: the next page starts after the rows already read",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
       }
      }
     ],
@@ -3890,6 +3914,18 @@
        "maximum": 200,
        "default": 100
       }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "description": "Rows to skip: the next page starts after the rows already read",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
      }
     ],
     "responses": {
@@ -4088,6 +4124,18 @@
        "minimum": 1,
        "maximum": 200,
        "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "description": "Rows to skip: the next page starts after the rows already read",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
       }
      }
     ],

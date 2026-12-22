@@ -641,6 +641,11 @@
    "imaging:request"
   ],
   [
+   "R12",
+   "pharmacy.dispense",
+   "!pharmacy.exception.resolve"
+  ],
+  [
    "R11",
    "pharmacy.dispense"
   ],
@@ -5007,6 +5012,142 @@
     }
    ],
    "phone": "top"
+  },
+  "JOB-PHARMACYTECHNICIAN": {
+   "role": "pharmacy",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "LayoutDashboard"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, prescription, medicine, or scan barcode...",
+     "fr": "Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner un code-barres"
+    },
+    "hospitalPicker": true,
+    "sideLogo": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Prescription Queue",
+       "fr": "File des ordonnances",
+       "icon": "FileText",
+       "ids": [
+        "M13-S01"
+       ],
+       "count": "pharmacyQueue"
+      },
+      {
+       "en": "Dispensing",
+       "fr": "Dispensation",
+       "icon": "Pill",
+       "ids": [
+        "M13-S02",
+        "M13-S05"
+       ]
+      },
+      {
+       "en": "Patient Medications",
+       "fr": "Médicaments du patient",
+       "icon": "User",
+       "ids": [
+        "M08-S01",
+        "M09-S01"
+       ]
+      },
+      {
+       "en": "Drug Information",
+       "fr": "Information sur les médicaments",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02",
+        "M30-S01"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Stock",
+     "fr": "Stock",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Stock & Expiry",
+       "fr": "Stock et péremption",
+       "icon": "Clock",
+       "ids": [
+        "M13-S06"
+       ]
+      },
+      {
+       "en": "Returns & Waste",
+       "fr": "Retours et pertes",
+       "icon": "Undo2",
+       "ids": [
+        "M13-S07"
+       ]
+      },
+      {
+       "en": "Stores",
+       "fr": "Magasin",
+       "icon": "Warehouse",
+       "ids": [
+        "M22-S01"
+       ]
+      },
+      {
+       "en": "Procurement",
+       "fr": "Achats",
+       "icon": "ShoppingCart",
+       "ids": [
+        "M21-S01"
+       ]
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "ids": [
+        "M22-S03"
+       ]
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "gap": 21,
+     "items": [
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
   },
   "JOB-PHARMACIST": {
    "allAreas": false,

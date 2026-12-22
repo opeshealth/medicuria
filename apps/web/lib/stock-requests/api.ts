@@ -5,6 +5,7 @@
  * Every write carries a commandId (one per intent, kept for a retry after a lost reply) and the expectedVersion last read.
  */
 import {OperationsError,call} from "../facility-configuration/api";
+import {allPages} from "../all-pages";
 
 export {OperationsError};
 
@@ -57,8 +58,9 @@ export type MedicineRequest={requestNo:string;unitCode:string;medicineCode:strin
 export type PickInput={lineNo:number;lot:string;bin:string;quantity:number;expiryDate?:string|null};
 export type RequestLineInput={stockItemId:string;quantity:number};
 
-/** The proxy caps list reads at 100 (the contract allows 200). */
-export const LIST_LIMIT=100;
+/** A list of the stores is read to its last page: a hospital has more items and requests than one answer holds. */
+const whole=<T,>(path:string,o:Record<string,string|number|null|undefined>,keyOf:(row:T)=>string)=>
+ allPages<T>((offset,limit)=>call<T[]>(BASE+path+query({...o,limit,offset:offset||undefined})),keyOf);
 const BASE="M22/stores/";
 export const REQUEST_NO=/^REQ-[0-9]{4,9}$/;
 const no=(requestNo:string)=>{if(!REQUEST_NO.test(requestNo))throw new OperationsError("invalid_reference",400);return requestNo;};
@@ -80,9 +82,9 @@ export type HelperItem={stockItemId:string;sku:string;title:string;unit:string|n
 export type UnitHelpers={unitCode:string;cupboard:(HelperItem&{parQuantity:number;cupboardQuantity:number;belowPar:number})[];
  kits:{kitId:string;nameEn:string;nameFr:string;lines:(HelperItem&{quantity:number})[]}[]};
 export const getUnitHelpers=(unitCode:string)=>call<UnitHelpers>(BASE+"request-units/"+encodeURIComponent(unitCode)+"/helpers");
-export const getCatalogue=(q?:string)=>call<CatalogueEntry[]>(BASE+"request-catalogue"+query({q:q?.trim().slice(0,80),limit:LIST_LIMIT}));
+export const getCatalogue=(q?:string)=>whole<CatalogueEntry>("request-catalogue",{q:q?.trim().slice(0,80)},r=>r.stockItemId);
 export const listRequests=(o:{scope:"mine"|"queue";unit?:string|null;status?:RequestStatus|null;q?:string|null})=>
- call<StockRequestSummary[]>(BASE+"requests"+query({scope:o.scope,unit:o.unit,status:o.status,q:o.q?.trim().slice(0,80),limit:LIST_LIMIT}));
+ whole<StockRequestSummary>("requests",{scope:o.scope,unit:o.unit,status:o.status,q:o.q?.trim().slice(0,80)},r=>r.requestNo);
 export const getRequest=(requestNo:string)=>call<StockRequest>(BASE+"requests/"+no(requestNo));
 export const getPickSuggestion=(requestNo:string)=>call<PickInput[]>(BASE+"requests/"+no(requestNo)+"/pick-suggestion");
 
@@ -112,14 +114,14 @@ export const createBackOrder=(requestNo:string,b:{expectedVersion:number;command
 export const getUnitDirectory=()=>call<UnitDirectoryEntry[]>(BASE+"request-unit-directory");
 export const addUnitMember=(unitCode:string,b:{actorId:string;role:UnitRole;commandId:string})=>
  post<UnitMember[]>("request-units/"+encodeURIComponent(unitCode)+"/members",b);
-export const listShortDeliveries=()=>call<ShortDelivery[]>(BASE+"short-deliveries"+query({limit:LIST_LIMIT}));
+export const listShortDeliveries=()=>whole<ShortDelivery>("short-deliveries",{},r=>r.enquiryId);
 export const closeShortDelivery=(enquiryId:string,b:{finding:string;commandId:string})=>
  post<ShortDelivery>("short-deliveries/"+encodeURIComponent(enquiryId)+"/close",b);
 
 // ---------- medicines the pharmacy asks the stores for (its own register, never a stock office item) ----------
 /** Units allowed to ask are the setting M22 medicine_request_units; the pharmacy is the shipped one. */
 export const PHARMACY_UNIT="PHARMACY";
-export const listMedicineRequests=(scope:"mine"|"queue")=>call<MedicineRequest[]>(BASE+"medicine-requests"+query({scope,limit:LIST_LIMIT}));
+export const listMedicineRequests=(scope:"mine"|"queue")=>whole<MedicineRequest>("medicine-requests",{scope},r=>r.requestNo);
 export const createMedicineRequest=(b:{unitCode:string;medicineCode:string|null;medicineName:string;quantity:number;unit:string|null;commandId:string})=>
  post<MedicineRequest>("medicine-requests",b);
 export const decideMedicineRequest=(requestNo:string,b:{decision:"APPROVE"|"REJECT";note:string|null;expectedVersion:number;commandId:string})=>

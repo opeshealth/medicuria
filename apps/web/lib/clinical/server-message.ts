@@ -50,6 +50,10 @@ const KNOWN:Record<string,Pair>={
  custody_receiver_ambiguous:p("Several people on shift match this name. Write the full name.","Plusieurs personnes en service correspondent à ce nom. Écrivez le nom complet."),
  custody_receiver_must_be_independent:p("Another person than the one who issued the bag must do this.","Une autre personne que celle qui a délivré la poche doit le faire."),
  ward_receipt_already_recorded:p("This bag has already been received on the ward.","Cette poche a déjà été réceptionnée dans le service."),
+ pharmacist_required:p("A pharmacist must do this step. Nothing was saved.","Un pharmacien doit faire cette étape. Rien n’a été enregistré."),
+ technician_dispensing_off:p("In this hospital a pharmacist gives the medicines. Ask a pharmacist to continue. Nothing was saved.","Dans cet hôpital, un pharmacien remet les médicaments. Demandez à un pharmacien de continuer. Rien n’a été enregistré."),
+ allergy_needs_pharmacist:p("This patient has an allergy on record. A pharmacist must decide, or ask the doctor. Nothing was released.","Une allergie est enregistrée pour ce patient. Un pharmacien doit décider, ou demandez au médecin. Rien n’a été libéré."),
+ allergy_status_unread:p("The patient’s allergies could not be read, so nothing was released. Try again, or ask a pharmacist.","Les allergies du patient n’ont pas pu être lues : rien n’a été libéré. Réessayez, ou demandez à un pharmacien."),
  maker_checker_denied:p("Another person must do this.","Une autre personne doit le faire."),
  second_person_required:p("Another person must do this.","Une autre personne doit le faire."),
  donor_not_eligible:p("This donor is outside the hospital’s age or haemoglobin limits.","Ce donneur est hors des limites d’âge ou d’hémoglobine de l’hôpital."),
@@ -165,6 +169,18 @@ const STATES:Record<string,Pair>={
  RECOVERY:p("Recovery","Salle de réveil"),ELECTIVE:p("Elective","Programmé"),
  LEFT:p("Left","Gauche"),RIGHT:p("Right","Droite"),BILATERAL:p("Bilateral","Bilatéral"),MIDLINE:p("Midline","Médian"),
  SENDER:p("Sender","Expéditeur"),RECIPIENT:p("Recipient","Destinataire"),
+ // Reasons and checks of the pharmacy, reasons for prescribing despite a warning, and the kinds of nursing task.
+ COUNT_GAIN:p("More found when counting","Excédent constaté au comptage"),COUNT_LOSS:p("Less found when counting","Manquant constaté au comptage"),
+ EMR_FILE_CORRECTION:p("Corrected from the hospital’s own file","Corrigé d’après le fichier de l’hôpital"),
+ OPENING_STOCK:p("Opening stock","Stock d’ouverture"),RETURN:p("Return","Retour"),
+ PRODUCT_CHECKED:p("Product checked","Produit vérifié"),LABEL_CHECKED:p("Label checked","Étiquette vérifiée"),
+ NAME_CHECKED:p("Name checked","Nom vérifié"),BIRTH_DATE_CHECKED:p("Date of birth checked","Date de naissance vérifiée"),
+ BENEFIT_OUTWEIGHS_RISK:p("The benefit outweighs the risk","Le bénéfice l’emporte sur le risque"),
+ NO_SUITABLE_ALTERNATIVE:p("No suitable alternative","Pas d’alternative adaptée"),TOLERATED_BEFORE:p("Tolerated before","Déjà bien toléré"),
+ OBSERVATION_ROUND:p("Observation round","Tour de surveillance"),MEDICATION_SUPPORT:p("Medication support","Aide à la prise des médicaments"),
+ WOUND_CARE:p("Wound care","Soin de plaie"),MOBILISATION:p("Mobilisation","Mobilisation"),HYGIENE_AND_COMFORT:p("Hygiene and comfort","Hygiène et confort"),
+ // The code of the one rule of the first rule package, which stays in force until two reviewers approve another.
+ SYNTHETIC_HIGH_ALERT_NOTE:p("High-alert medicine","Médicament à haute surveillance"),
  LOADING:p("Loading","Chargement"),REFRESH_REQUIRED:p("Refresh required","Actualisation requise"),UNAVAILABLE:p("Unavailable","Indisponible"),
 };
 

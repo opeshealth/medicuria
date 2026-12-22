@@ -74,7 +74,11 @@ public final class StockRequestService {
   if (v == null || !v.matches("REQ-[0-9]{4,9}")) throw new WorkflowViolation("invalid_reference");
   return v;
  }
- private static void bounded(int limit) { if (limit < 1 || limit > 200) throw new WorkflowViolation("invalid_limit"); }
+ /** The size and the start of one page: a reader takes page after page until one comes back short, so no list is cut in silence. */
+ static void paged(int limit, int offset) {
+  if (limit < 1 || limit > 200) throw new WorkflowViolation("invalid_limit");
+  if (offset < 0 || offset > 100_000) throw new WorkflowViolation("invalid_range");
+ }
  static String sha(String t) {
   try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(t.getBytes(StandardCharsets.UTF_8))); }
   catch (NoSuchAlgorithmException e) { throw new IllegalStateException("sha256_unavailable", e); }
@@ -586,9 +590,10 @@ public final class StockRequestService {
    return Map.<String, Object>of("unitCode", codes.isEmpty() ? "RECEPTION" : codes.iterator().next());
   });
  }
- public List<Map<String, Object>> catalogue(OperationWorkflow.Actor a, String q, int limit) {
+ public List<Map<String, Object>> catalogue(OperationWorkflow.Actor a, String q, int limit) { return catalogue(a, q, limit, 0); }
+ public List<Map<String, Object>> catalogue(OperationWorkflow.Actor a, String q, int limit, int offset) {
   a.require("m22:request");
-  bounded(limit);
+  paged(limit, offset);
   String pattern = q == null || q.isBlank() ? null : like(q.strip());
   return store.scoped(a, () -> jdbc.queryForList(
     "SELECT i.id::text AS \"stockItemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.fields->>'unit' AS unit,"
@@ -603,13 +608,14 @@ public final class StockRequestService {
     // An item out of use (V1316) is not offered for a new request.
     + "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL) "
     + "AND (?::text IS NULL OR i.fields->>'sku' ILIKE ? OR i.fields->>'title' ILIKE ?) "
-    + "ORDER BY i.fields->>'sku',i.fields->>'title',i.id LIMIT ?",
-    a.cell(), a.facility(), pattern, pattern, pattern, limit));
+    + "ORDER BY i.fields->>'sku',i.fields->>'title',i.id LIMIT ? OFFSET ?",
+    a.cell(), a.facility(), pattern, pattern, pattern, limit, offset));
  }
- public List<Map<String, Object>> listRequests(OperationWorkflow.Actor a, String scope, String unit, String status, String q, int limit) {
+ public List<Map<String, Object>> listRequests(OperationWorkflow.Actor a, String scope, String unit, String status, String q, int limit) { return listRequests(a, scope, unit, status, q, limit, 0); }
+ public List<Map<String, Object>> listRequests(OperationWorkflow.Actor a, String scope, String unit, String status, String q, int limit, int offset) {
   if (!"mine".equals(scope) && !"queue".equals(scope)) throw new WorkflowViolation("invalid_stock_request");
   if ("queue".equals(scope)) requireOffice(a); else a.require("m22:request");
-  bounded(limit);
+  paged(limit, offset);
   if (status != null && !STATUSES.contains(status)) throw new WorkflowViolation("invalid_stock_request");
   String unitFilter = unit == null || unit.isBlank() ? null : unitCode(unit);
   String pattern = q == null || q.isBlank() ? null : like(q.strip());
@@ -648,8 +654,8 @@ public final class StockRequestService {
       + "WHERE l.request_id=r.request_id AND (l.title ILIKE ? OR l.sku ILIKE ?)))");
     for (int i = 0; i < 5; i++) params.add(pattern);
    }
-   sql.append(" ORDER BY r.created_at DESC,r.request_no DESC LIMIT ?");
-   params.add(limit);
+   sql.append(" ORDER BY r.created_at DESC,r.request_no DESC LIMIT ? OFFSET ?");
+   params.add(limit); params.add(offset);
    List<Map<String, Object>> out = new ArrayList<>();
    for (var r : jdbc.queryForList(sql.toString(), params.toArray())) {
     Map<String, Object> m = new LinkedHashMap<>();
@@ -967,11 +973,11 @@ public final class StockRequestService {
    + "JOIN medicuria_operations.stock_request_lines l ON l.request_id=s.request_id AND l.line_no=s.line_no "
    + "WHERE s.cell_id=? AND s.facility_id=? ";
  /** Short deliveries, the open ones first (drawn Adjustments page, state Open). */
- public List<Map<String, Object>> shortDeliveries(OperationWorkflow.Actor a, int limit) {
+ public List<Map<String, Object>> shortDeliveries(OperationWorkflow.Actor a, int limit, int offset) {
   requireOffice(a);
-  bounded(limit);
-  return store.scoped(a, () -> jdbc.queryForList(SHORT_SQL + "ORDER BY (s.state='CLOSED'),s.reported_at DESC,s.enquiry_id LIMIT ?",
-    a.cell(), a.facility(), limit));
+  paged(limit, offset);
+  return store.scoped(a, () -> jdbc.queryForList(SHORT_SQL + "ORDER BY (s.state='CLOSED'),s.reported_at DESC,s.enquiry_id LIMIT ? OFFSET ?",
+    a.cell(), a.facility(), limit, offset));
  }
  public record CloseEnquiryRequest(String finding, UUID commandId) {}
  /** Drawn "Close enquiry": what was found, by a person other than the one who reported it. Same permission as deciding an adjustment. */

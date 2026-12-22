@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CLINICAL_STEPS,REFUSAL_CODES,canDecide,oneByOne,proposedJob,refusalText,requestsWaiting,rightsInWords,withoutAccount} from "./staff-accounts.ts";
+import {CLINICAL_STEPS,REFUSAL_CODES,canDecide,oneByOne,openedAlone,proposedJob,refusalText,requestsWaiting,rightsInWords,waitsForPassword,withoutAccount} from "./staff-accounts.ts";
 import {readFileSync} from "node:fs";
 
 const job=(code,name_en,name_fr)=>({code,name_en,name_fr,category:"CLINICAL",has_head_rights:false,password_only:false,clinical_steps:[]});
@@ -37,6 +37,28 @@ test("a waiting account is one request; an added job is its own request; decided
  const list=requestsWaiting([account({account_id:"w",state:"waiting_for_approval",account_status:"PENDING_VERIFICATION",created_at:"2026-12-22T11:00:00Z",jobs:[pending]}),account({jobs:[pending]}),account({state:"refused",account_status:"REJECTED",jobs:[pending]})]);
  assert.deepEqual(list.map(r=>r.key),["j","w"]);
  assert.deepEqual(list.map(canDecide),[true,false]);
+});
+test("a job that may prescribe or runs accounts, or whose rights were not read, is never decided in a group",()=>{
+ const with_=(code,permissions,more)=>({...job(code,code,code),...(permissions?{permissions}:{}),...more});
+ const jobs=[with_("JOB_DOCTOR",["patient:read","medication:prescribe"]),with_("JOB_CASHIER",["m19:read"]),with_("JOB_DIET",["m26:order_prescribe"]),with_("JOB_IT",["m33:read"],{password_only:true}),with_("JOB_HR",["m33:staff_account_approve"]),
+  with_("JOB_NURSE",["triage:sign"],{head_permissions:["medication:prescribe"]}),with_("JOB_UNREAD")];
+ const ask=(code,head=false,status="PENDING")=>({key:"k",at:"",job:null,account:account({jobs:[{code,status,department_head:head},{code:"JOB_CASHIER",status:"PENDING"}]})});
+ for(const c of ["JOB_DOCTOR","JOB_DIET","JOB_IT","JOB_HR","JOB_UNREAD","JOB_NOT_LISTED"])assert.equal(openedAlone(ask(c),jobs),true,c);
+ for(const c of ["JOB_CASHIER","JOB_NURSE"])assert.equal(openedAlone(ask(c),jobs),false,c);
+ assert.equal(openedAlone(ask("JOB_NURSE",true),jobs),true,"the rights of the head count");
+ assert.equal(openedAlone(ask("JOB_DOCTOR",false,"REJECTED"),jobs),false,"a refused job asks for nothing");
+ assert.equal(openedAlone({key:"j",at:"",account:account({}),job:{code:"JOB_DOCTOR",status:"PENDING"}},jobs),true,"another job for an open account");
+ assert.equal(openedAlone(ask("JOB_CASHIER"),[]),true,"no rights read yet: nothing in a group");
+});
+test("who waits for a one-time password: approved, and none given or it ended unused",()=>{
+ const w=(state,one_time_password)=>waitsForPassword(account({state,one_time_password}));
+ assert.deepEqual([w("ready_for_first_sign_in","none"),w("not_started","none"),w("ready_for_first_sign_in","expired"),w("ready_for_first_sign_in","issued"),w("active","used"),w("waiting_for_approval","none"),w("suspended","none")],[true,true,true,false,false,false,false]);
+});
+test("both request lists keep such requests out of the group, and the administrator sees who waits for a password",()=>{
+ const src=p=>readFileSync(new URL("../../components/"+p,import.meta.url),"utf8"),hr=src("hr/people/AccountRequests.tsx"),it=src("identity-and-access/admin-it/StaffAccounts.tsx");
+ assert.match(hr,/group=mine\.filter\(r=>!openedAlone\(r,jobs\)\)/);assert.match(hr,/chosen=group\.filter/);
+ assert.match(hr,/kinds=\{\["note"\]\}/,"the request shows what HR has to confirm");
+ assert.match(it,/canDecide\(r\)&&!openedAlone\(r,st\.jobs\)/);assert.match(it,/Waiting for a one-time password/);assert.match(it,/En attente d’un mot de passe à usage unique/);
 });
 test("a group is sent one by one and goes on after a refusal",async()=>{
  const seen=[];const r=await oneByOne([1,2,3],async x=>{seen.push(x);return x===2?{ok:false,status:409,code:"staff_id_taken"}:{ok:true,status:200,data:x};});

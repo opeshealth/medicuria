@@ -20,7 +20,7 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions}:{kind:NcK
  // 11-payroll draws money fields with the currency, e.g. "Monthly salary (XAF)": the facility currency setting, never a fixed XAF.
  const hospital=useFacilityProfile();const cur=(text:string)=>localiseCurrency(text+" ({currency})",hospital.values.defaultCurrency);
  const who:FieldSpec={name:"staff",label:l("Employee","Employé"),type:"select",required:true,value:staffId,
-  options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`})),hint:staff.more?t("forms.moreStaff"):undefined};
+  options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))};
  const why:FieldSpec={name:"why",label:l("Why","Motif"),type:"area",required:true};
  const months:FieldSpec={name:"month",label:l("Month","Mois"),type:"select",required:true,options:[]};
  const n=(name:string,label:string,more?:Partial<FieldSpec>):FieldSpec=>({name,label,type:"number",required:true,...more});

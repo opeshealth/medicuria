@@ -316,6 +316,42 @@ class StaffAccountPgTest {
     refusal(404, "no_access", entitlements(n[1]));
   }
 
+  /** staff_administrator_authority_v1.sql: the authority of a real IT administrator comes with the approved job and ends with it. */
+  @Test void anApprovedItAdministratorAddsStaffAndEndsJobsButNeverTheirOwn() throws Exception {
+    owner("UPDATE medicuria_identity.role_profiles SET permissions=ARRAY['m33:account_onboard','m33:grant_request','m33:read'] WHERE cell_id=? AND profile_code='JOB_IT'", cell);
+    UUID hr = humanResources();
+    var made = ok(create(maker, UUID.randomUUID(), "job", "JOB_IT"));
+    UUID it = UUID.fromString(field(made, "user_ref"));
+    refusal(403, "authority_denied", create(it, UUID.randomUUID()));
+    ok(decide(field(made, "account_id"), hr, true));
+    // Adds a person and proposes a job; approves neither.
+    var added = ok(create(it, UUID.randomUUID()));
+    String account = field(added, "account_id"), person = field(added, "user_ref");
+    refusal(403, "maker_checker_required", decide(account, it, true));
+    ok(decide(account, hr, true));
+    ok(api.oneTimePassword(form(it, UUID.randomUUID()), account));
+    UUID job = UUID.randomUUID();
+    ok(api.addJob(form(it, job, "job", "JOB_CASHIER", "department_id", department.toString()), account));
+    ok(api.decideJob(form(hr, UUID.randomUUID(), "approve", "true"), job.toString()));
+    // Ends it once, with a reason; Human Resources are told once.
+    UUID end = UUID.randomUUID();
+    refusal(422, "reason_required", api.endJob(form(it, end), job.toString()));
+    for (int i = 0; i < 2; i++) ok(api.endJob(form(it, end, "reason", "Moved back to the ward"), job.toString()));
+    assertFalse(entitlements(person).getBody().contains("m19:read"));
+    assertEquals(1, count("staff_notices", "kind='ENDED' AND recipient='" + hr + "' AND facts->>'reason'='Moved back to the ward'"));
+    assertEquals(1, count("staff_notices", "kind='ENDED'"));
+    // Never their own job, and nobody else gained the step.
+    String own = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=?", cell, it);
+    refusal(403, "maker_checker_required", api.endJob(form(it, UUID.randomUUID(), "reason", "I am leaving"), own));
+    String nurse = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=? AND status='ACTIVE'", cell, UUID.fromString(person));
+    refusal(403, "authority_denied", api.endJob(form(UUID.fromString(person), UUID.randomUUID(), "reason", "Not a colleague's step"), own));
+    refusal(403, "authority_denied", api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), nurse));
+    // The job ends: so does the authority.
+    ok(api.endJob(form(maker, UUID.randomUUID(), "reason", "Contract ended"), own));
+    refusal(403, "authority_denied", create(it, UUID.randomUUID()));
+    refusal(403, "authority_denied", api.endJob(form(it, UUID.randomUUID(), "reason", "Too late for this"), nurse));
+  }
+
   @Test void humanResourcesApproveAndASecondAdministratorDoesNot() throws Exception {
     UUID hr = humanResources();
     var made = ok(create(maker, UUID.randomUUID(), "department_name", "Maternité"));

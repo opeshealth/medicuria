@@ -15,7 +15,7 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
 import {preparesAccounts,csvText,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,requestsWaiting,unlockAccount,
- type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
+ alone,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
 import {JobRights,StaffRequestDecision} from "../StaffRequestDecision";
@@ -29,7 +29,8 @@ import css from "./admin-it.module.css";
 
 const day=(iso:string|null|undefined,l:Lang)=>iso?showDate(iso,l):"";
 const jobsText=(a:StaffAccount,l:Lang)=>a.jobs.filter(j=>a.state==="refused"||!["REJECTED","ENDED","EXPIRED"].includes(j.status)).map(j=>jobName(j,l)).join(", ");
-const canIssue=(a:StaffAccount)=>["ready_for_first_sign_in","not_started"].includes(a.state)&&(a.one_time_password==="none"||a.one_time_password==="expired");
+/** The tab of the people to whom the administrator still has to hand a password; every other tab is an account state. */
+const TO_GIVE="_password";
 type Refused={name:string;code:string}[];
 /** One password after the other; a refusal is told by person and never stops the rest. */
 async function givePasswords(list:readonly StaffAccount[],progress?:(n:number)=>void):Promise<{slips:Slip[];refused:Refused}>{
@@ -59,11 +60,12 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const [q,setQ]=useState(""),[tab,setTab]=useState(""),[picked,setPicked]=useState<ReadonlySet<string>>(new Set());
  const [busy,setBusy]=useState<number|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
  const all=useMemo(()=>st.list?.accounts??[],[st.list]);
- const states=[...new Set(all.map(a=>a.state))],active=states.includes(tab)?tab:"",term=q.trim().toLowerCase();
- const shown=all.filter(a=>(!active||a.state===active)&&(!term||[personOf(a),a.staff_id,jobsText(a,lang)].join(" ").toLowerCase().includes(term)));
+ const states=[...new Set(all.map(a=>a.state))],toGive=all.filter(waitsForPassword),active=tab===TO_GIVE?(toGive.length?tab:""):states.includes(tab)?tab:"",term=q.trim().toLowerCase();
+ const shown=all.filter(a=>(!active||(active===TO_GIVE?waitsForPassword(a):a.state===active))&&(!term||[personOf(a),a.staff_id,jobsText(a,lang)].join(" ").toLowerCase().includes(term)));
  const requests=useMemo(()=>requestsWaiting(all),[all]);
- const decidable=requests.filter(r=>canDecide(r)&&picked.has(r.account.account_id)),issue=all.filter(a=>picked.has(a.account_id)&&canIssue(a));
- const useful=(a:StaffAccount)=>canIssue(a)||requests.some(r=>r.account.account_id===a.account_id&&canDecide(r));
+ const decidable=requests.filter(r=>canDecide(r)&&!openedAlone(r,st.jobs)&&picked.has(r.account.account_id)),issue=all.filter(a=>picked.has(a.account_id)&&waitsForPassword(a));
+ const useful=(a:StaffAccount)=>waitsForPassword(a)||requests.some(r=>r.account.account_id===a.account_id&&canDecide(r)&&!openedAlone(r,st.jobs));
+ const single=(a:StaffAccount)=>requests.some(r=>r.account.account_id===a.account_id&&canDecide(r)&&openedAlone(r,st.jobs));
  const pickable=shown.filter(useful),allPicked=pickable.length>0&&pickable.every(a=>picked.has(a.account_id));
  const toggle=(ids:string[],on:boolean)=>setPicked(old=>{const x=new Set(old);for(const i of ids)if(on)x.add(i);else x.delete(i);return x;});
  const give=async()=>{setBusy(0);try{setGiven(await givePasswords(issue,setBusy));}finally{setBusy(null);}setPicked(new Set());void st.reload();};
@@ -77,7 +79,8 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   <div className="cx-card">
    {st.phase!=="ready"?<PhaseMessage bare phase={st.phase} lang={lang} onRetry={()=>void st.retry()}/>:<>
-    {states.length>1&&<div className="cx-chips" role="group" aria-label={title}>{[["",t("All","Tous"),all.length] as const,...states.map(s=>[s,accountState(lang,s).text,all.filter(a=>a.state===s).length] as const)].map(([k,l,n])=>
+    {toGive.length>0&&<Warn title={t(`Waiting for a one-time password: ${toGive.length}`,`En attente d’un mot de passe à usage unique : ${toGive.length}`)}>{t("They are approved and cannot sign in yet. Select them, then give the passwords.","Ces personnes sont approuvées et ne peuvent pas encore se connecter. Sélectionnez-les, puis donnez les mots de passe.")} {active!==TO_GIVE&&<Btn label={t("Show them","Les afficher")} icon="key" onClick={()=>setTab(TO_GIVE)}/>}</Warn>}
+    {(states.length>1||toGive.length>0)&&<div className="cx-chips" role="group" aria-label={title}>{[["",t("All","Tous"),all.length] as const,...(toGive.length?[[TO_GIVE,t("Waiting for a one-time password","En attente d’un mot de passe à usage unique"),toGive.length] as const]:[]),...states.map(s=>[s,accountState(lang,s).text,all.filter(a=>a.state===s).length] as const)].map(([k,l,n])=>
      <button key={k||"all"} type="button" aria-pressed={active===k} onClick={()=>setTab(k)}>{l}<em>{n}</em></button>)}</div>}
     <div className="cx-bar fil"><label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t("Name, staff ID or job","Nom, matricule ou poste")} aria-label={t("Search accounts","Rechercher un compte")} onChange={e=>setQ(e.target.value)}/></label>
      <span className="cx-count">{shown.length} / {all.length}</span></div>
@@ -87,7 +90,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
     {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{title}</caption>
      <thead><tr><th scope="col"><span className="visually-hidden">{t("Select","Sélectionner")}</span></th>{cols.map(c=><th key={c} scope="col">{c}</th>)}<th scope="col"><span className="visually-hidden">{t("Open","Ouvrir")}</span></th></tr></thead>
      <tbody>{shown.map(a=><tr key={a.account_id}>
-      <td data-l={t("Select","Sélectionner")}><div>{useful(a)&&<input type="checkbox" aria-label={t("Select ","Sélectionner ")+personOf(a)} checked={picked.has(a.account_id)} onChange={e=>toggle([a.account_id],e.target.checked)}/>}</div></td>
+      <td data-l={t("Select","Sélectionner")}><div>{useful(a)&&<input type="checkbox" aria-label={t("Select ","Sélectionner ")+personOf(a)} checked={picked.has(a.account_id)} onChange={e=>toggle([a.account_id],e.target.checked)}/>}{single(a)&&<small>{alone(lang)}</small>}</div></td>
       <td data-l={cols[0]}><div><b>{personOf(a)}</b></div></td><td data-l={cols[1]}><div>{a.staff_id}</div></td><td data-l={cols[2]}><div>{jobsText(a,lang)||"—"}</div></td>
       <td data-l={cols[3]}><div>{a.created_by_name??"—"} · {day(a.created_at,lang)}</div></td><td data-l={cols[4]}><div>{passwordState(lang,a.one_time_password)}</div></td>
       <td data-l={cols[5]}><div><StatePill s={accountState(lang,a.state)}/></div></td>

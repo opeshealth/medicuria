@@ -4,20 +4,17 @@
  */
 import {call as hr,newKey,type Result} from "../hr/client";
 import {mayRead} from "../app-shell/viewer-access";
-import {loadOrg,loadStaffPage,type Org} from "../hr/people/source";
+import {loadAllStaff,loadOrg,loadStaffPage,type Org} from "../hr/people/source";
 import {decideAccount,decideJob,oneByOne,type HrPerson,type Request,type StaffAccount} from "./staff-accounts";
 
 export type HrStaff={people:HrPerson[];linked:Set<string>;org:Org};
-const PAGE=100;
 export async function loadHrStaff():Promise<Result<HrStaff>>{
  if(!mayRead("hrStaff"))return {ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
- const [org,first,directory]=await Promise.all([loadOrg(),loadStaffPage({page:0,size:PAGE}),hr<{items:{id:string;userRef:string|null}[]}>("GET","staff-directory")]);
+ const [org,staff,directory]=await Promise.all([loadOrg(),loadAllStaff(),hr<{items:{id:string;userRef:string|null}[]}>("GET","staff-directory")]);
  if(!org.ok)return org;
- if(!first.ok)return first;
+ if(!staff.ok)return staff;
  if(!directory.ok)return directory;
- const people:HrPerson[]=[...first.data.items];
- for(let page=1;page*PAGE<first.data.total;page++){const next=await loadStaffPage({page,size:PAGE});if(!next.ok)return next;people.push(...next.data.items);}
- return {ok:true,status:200,data:{people,linked:new Set(directory.data.items.filter(x=>x.userRef).map(x=>x.id)),org:org.data}};
+ return {ok:true,status:200,data:{people:staff.data,linked:new Set(directory.data.items.filter(x=>x.userRef).map(x=>x.id)),org:org.data}};
 }
 /** The staff file that carries this sign-in staff ID, or null. */
 export async function staffFileOf(staffId:string):Promise<Result<HrPerson|null>>{

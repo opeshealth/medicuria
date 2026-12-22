@@ -90,6 +90,7 @@ jobs:
             tests/department_tasks.test.mjs \
             tests/plain_words_and_reasons.test.mjs \
             tests/price_list_paging.test.mjs \
+            tests/list_print_export.test.mjs \
             tests/shell_person.test.mjs \
             tests/training_blockers_reads.test.mjs \
             tests/director_home_opens.test.mjs \

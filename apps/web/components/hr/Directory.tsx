@@ -3,6 +3,8 @@ import {DateInput} from "../ui/DateInput";
 import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {HR_PATH} from "../../lib/hr/people/routes";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {StateMessage} from "../dashboards/kit";
 import {useRef,useState} from "react";
@@ -26,7 +28,7 @@ function StaffIdCell({r}:{r:Row}){
 }
 
 function Inner(){
- const {t,lang}=useHr();
+ const {t,lang}=useHr(),router=useRouter();
  const [q,setQ]=useState("");const [dept,setDept]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);
  const [f,setF]=useState({number:"",given:"",family:"",dept:"",pos:"",hire:new Date().toISOString().slice(0,10),cls:"STANDARD"});
  const [nd,setNd]=useState({code:"",name:""});const [np,setNp]=useState({code:"",title:"",dept:""});
@@ -67,7 +69,7 @@ function Inner(){
     {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
      <DwTable label={t("dir.title")} keys={list.data.items.map(r=>r.id)} cols={[t("dir.col.name"),t("dir.col.number"),t("dir.col.dept"),t("dir.col.status"),t("dir.col.hire"),t("common.actions")]}
       rows={list.data.items.map(r=>[
-       <><DwWho name={`${r.familyName}, ${r.givenName}`}/>{r.classification==="CONFIDENTIAL"&&<DwPill tone="warn">{enumLabel(lang,"class",r.classification)}</DwPill>}</>,
+       <><DwWho name={`${r.familyName}, ${r.givenName}`} onOpen={()=>router.push(HR_PATH.file(r.id))}/>{r.classification==="CONFIDENTIAL"&&<DwPill tone="warn">{enumLabel(lang,"class",r.classification)}</DwPill>}</>,
        <span className={styles.mono}><StaffIdCell r={r}/></span>,
        `${deptName(r.departmentCode)} · ${r.positionTitle}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,

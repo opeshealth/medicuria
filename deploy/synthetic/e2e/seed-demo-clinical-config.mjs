@@ -1,10 +1,10 @@
 // SYNTHETIC DEMO ONLY. Loads a small laboratory, imaging, formulary and pharmacy-stock configuration through the app's own BFF routes,
 // each proposed by a maker persona and approved by a different checker persona. No database writes. Re-runnable: what is already in force is skipped.
-// Every name and source says SYNTHETIC: none of these values is clinically approved. Run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
+// None of these values is clinically approved; the source of each says that the hospital must confirm it. Run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
 import {randomUUID, createHash} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
-const SOURCE = "Not clinically approved";
+const SOURCE = "Standard default, to be confirmed by the hospital";
 let failed = 0;
 function must(r, what) {
   if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`);
@@ -52,7 +52,7 @@ const imagingItems = [
   ["SCREENING_PROTOCOL", "screening-protocols", "US", {title: "Ultrasound screening", source: SOURCE, questions: [{code: "PREPARATION", en: "Preparation instructions followed?", fr: "Consignes de préparation suivies ?"}]}],
   ["REPORT_TEMPLATE", "report-templates", "DX", {title: "X-ray report", sections: "Findings, Impression, Comparison", source: SOURCE}],
   ["REPORT_TEMPLATE", "report-templates", "US", {title: "Ultrasound report", sections: "Findings, Impression, Comparison", source: SOURCE}],
-  ["CRITICAL_FINDING_DEFINITION", "critical-finding-definitions", "SYNTHETIC-PNEUMOTHORAX", {title: "Pneumothorax", source: SOURCE}],
+  ["CRITICAL_FINDING_DEFINITION", "critical-finding-definitions", "PNEUMOTHORAX", {title: "Pneumothorax", source: SOURCE}],
 ];
 async function imaging() {
   const maker = await signIn("imagingconfigmaker"), checker = await signIn("imagingconfigchecker");
@@ -112,7 +112,7 @@ async function formulary() {
       const entryKey = p.code.replaceAll("_", "-");
       let entry = must(await author.get("/api/content/proxy/formulary?size=100&q=" + p.code), "list").items.find(x => x.entryKey === entryKey && ["DRAFT", "SUBMITTED", "APPROVED"].includes(x.status));
       entry ??= must(await author.post("/api/content/proxy/formulary", {entryKey, productVersionId: versionId, productCode: p.code, formulation: p.formulation, route: "ORAL",
-        permittedUse: "Not clinically approved", restrictions: ["NOT_HIGH_ALERT"]}), "create");
+        permittedUse: SOURCE, restrictions: ["NOT_HIGH_ALERT"]}), "create");
       orderProductCode.set(p.code, entry.id.toUpperCase());
       if (entry.status === "DRAFT") entry = must(await author.post(`/api/content/proxy/formulary/${entry.id}/submit`, {expectedVersion: entry.version}), "submit");
       if (entry.status === "SUBMITTED") entry = must(await clinical.post(`/api/content/proxy/formulary/${entry.id}/decision`, {expectedVersion: entry.version, approve: true, note: SOURCE}), "approve");
@@ -154,7 +154,7 @@ async function medicationReference() {
   add("DOSE_UNIT", units, "MG", "G", "ML", "UNIT"); add("ROUTE", routes, "ORAL", "IV", "IM"); add("FREQUENCY", frequencies, "ONCE_DAILY", "TWICE_DAILY", "THREE_TIMES_DAILY", "EVERY_8_HOURS");
   add("DURATION_UNIT", units, "DAY"); add("DISPENSE_UNIT", units, "UNIT", "ML", "MG"); add("WEIGHT_UNIT", units, "KG");
   const definition = {schemaVersion: 1, codeRefs, rules: [{id: "SYNTH-HIGH-ALERT-NOTE", when: {all: [{field: "order.high_alert", op: "eq", value: true}]},
-    advise: {code: "SYNTHETIC_HIGH_ALERT_NOTE", severity: "INFO", text: {en: "Note: this is a high-alert medicine. Not clinically approved.", fr: "Note : ce médicament est à haute surveillance. Non approuvé cliniquement."}}}]};
+    advise: {code: "SYNTHETIC_HIGH_ALERT_NOTE", severity: "INFO", text: {en: "Note: this is a high-alert medicine.", fr: "Note : ce médicament est à haute surveillance."}}}]};
   const goldenCases = [
     {name: "high alert", facts: {order: {high_alert: true}}, expected: {FIRED: ["SYNTH-HIGH-ALERT-NOTE"], INDETERMINATE: []}},
     {name: "not high alert", facts: {order: {high_alert: false}}, expected: {FIRED: [], INDETERMINATE: []}},
@@ -184,8 +184,8 @@ async function medicationReference() {
   // The two governed M08 settings: proposed by the configuration maker, approved by a different person. No database writes.
   const maker = await signIn("medconfigmaker"), checker = await signIn("medconfigchecker");
   const governed = [
-    ["M08_RULE_PACKAGE", "rules", {requiredInputIds: ["m07.allergy_status"], rules: [{m30PackageKey: RULES_KEY}], overrideReasonCodes: ["SYNTHETIC_DEMO_OVERRIDE"]}, "SYNTHETIC-DEMO-NOT-A-CLINICAL-POLICY-0002"],
-    ["M08_RELEASE_POLICY", "policy", {ticketTtlSeconds: 3600}, "SYNTHETIC-DEMO-NOT-A-CLINICAL-POLICY-0003"],
+    ["M08_RULE_PACKAGE", "rules", {requiredInputIds: ["m07.allergy_status"], rules: [{m30PackageKey: RULES_KEY}], overrideReasonCodes: ["BENEFIT_OUTWEIGHS_RISK", "NO_SUITABLE_ALTERNATIVE", "TOLERATED_BEFORE"]}, "STANDARD-DEFAULT-TO-BE-CONFIRMED-BY-THE-HOSPITAL"],
+    ["M08_RELEASE_POLICY", "policy", {ticketTtlSeconds: 3600}, "STANDARD-DEFAULT-TO-BE-CONFIRMED-BY-THE-HOSPITAL"],
   ];
   for (const [kind, subject, payload, evidenceRef] of governed) {
     await step("M08 governed setting " + kind, async () => {
@@ -201,12 +201,12 @@ async function medicationReference() {
 
 // ---- M13 pharmacy configuration and opening stock
 const pharmacyItems = [
-  ["MOVEMENT_REASONS", "RECEIPT", {codes: ["SYNTHETIC_OPENING_STOCK"]}],
-  ["MOVEMENT_REASONS", "RETURN", {codes: ["SYNTHETIC_RETURN"]}],
-  ["MOVEMENT_REASONS", "ADJUST_IN", {codes: ["SYNTHETIC_COUNT_GAIN"]}],
-  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["SYNTHETIC_COUNT_LOSS"]}],
-  ["RECIPIENT_CHECKS", "DEFAULT", {codes: ["SYNTHETIC_NAME_CHECKED", "SYNTHETIC_BIRTH_DATE_CHECKED"]}],
-  ["PREPARATION_CHECKS", "DEFAULT", {codes: ["SYNTHETIC_PRODUCT_CHECKED", "SYNTHETIC_LABEL_CHECKED"]}],
+  ["MOVEMENT_REASONS", "RECEIPT", {codes: ["OPENING_STOCK"]}],
+  ["MOVEMENT_REASONS", "RETURN", {codes: ["RETURN"]}],
+  ["MOVEMENT_REASONS", "ADJUST_IN", {codes: ["COUNT_GAIN"]}],
+  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["COUNT_LOSS"]}],
+  ["RECIPIENT_CHECKS", "DEFAULT", {codes: ["NAME_CHECKED", "BIRTH_DATE_CHECKED"]}],
+  ["PREPARATION_CHECKS", "DEFAULT", {codes: ["PRODUCT_CHECKED", "LABEL_CHECKED"]}],
   ["RELEASE_TIMING", "DEFAULT", {unconfirmedExceptionSeconds: 3600, escalationSeconds: 7200}],
 ];
 const productControl = body => ({controlled: false, witnessRequired: false, maxDispenseQuantity: "100", unit: "UNIT", ...body});
@@ -233,7 +233,7 @@ async function pharmacy() {
       if (row && Number(row.onHand) > 0) return "already in stock";
       const batchId = row?.batchId ?? must(await maker.post(base + "batches", {productCode: p.code, batchNo, expiryDate: "2028-12-31", unit: "UNIT"}), "batch").batchId;
       let movement = must(await maker.get(base + "movements"), "movements").find(x => x.batchId === batchId && x.status === "PROPOSED")?.movementId;
-      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode: "SYNTHETIC_OPENING_STOCK"}), "movement").movementId;
+      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode: "OPENING_STOCK"}), "movement").movementId;
       must(await checker.post(`${base}movements/${movement}/decision`, {approve: true, note: null}), "decision");
       return "received 500";
     });

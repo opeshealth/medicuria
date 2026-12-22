@@ -7,12 +7,13 @@
 import {ArrowLeft,RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {accountState,blockOf,canDecide,jobName,jobState,readAccount,readAccounts,readJobs,refusalText,requestsWaiting,type AccountList,type Request,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
+import {accountState,alone,blockOf,canDecide,jobName,jobState,openedAlone,readAccount,readAccounts,readJobs,refusalText,requestsWaiting,type AccountList,type Request,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {JobRights,StaffRequestDecision} from "../../identity-and-access/StaffRequestDecision";
 import {DwCard,DwEmpty,DwHead,DwKv,DwNote,DwPill,DwTable,DwWho} from "../dw/Dw";
 import {Btn,Crumb} from "./blocks";
+import {Entries} from "./entries";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {fmtDate,useOrg} from "./lists";
@@ -46,7 +47,7 @@ export function AccountRequestsCard(){
 export function AccountRequests(){
  const {t,lang}=usePeople(),st=useRequests(),org=useOrg(),jobs=useJobs();
  const [picked,setPicked]=useState<ReadonlySet<string>>(new Set());
- const waiting=st.list?requestsWaiting(st.list.accounts):[],mine=waiting.filter(canDecide),chosen=mine.filter(r=>picked.has(r.key));
+ const waiting=st.list?requestsWaiting(st.list.accounts):[],mine=waiting.filter(canDecide),group=mine.filter(r=>!openedAlone(r,jobs)),chosen=group.filter(r=>picked.has(r.key));
  const decided=(st.list?.accounts??[]).filter(a=>a.decided_at).sort((a,b)=>(b.decided_at??"").localeCompare(a.decided_at??"")).slice(0,20);
  const dept=(id?:string|null)=>org?.departments.find(d=>d.id===id)?.name??"—";
  const set=(keys:string[],on:boolean)=>setPicked(old=>{const x=new Set(old);for(const k of keys)if(on)x.add(k);else x.delete(k);return x;});
@@ -60,10 +61,11 @@ export function AccountRequests(){
   {st.list&&<>
    {st.list.approver==="SECOND_ADMINISTRATOR"&&<DwNote>{t("New requests are approved by a second administrator in this hospital (a setting). Requests made before that change stay here.","Dans cet hôpital, un second administrateur approuve les nouvelles demandes (paramètre). Celles faites avant ce changement restent ici.")}</DwNote>}
    <DwCard title={t(`Waiting (${waiting.length})`,`En attente (${waiting.length})`)}>
-    {mine.length>1&&<div className="cx-form"><label className="chk"><input type="checkbox" checked={mine.every(r=>picked.has(r.key))} onChange={e=>set(mine.map(r=>r.key),e.target.checked)}/> {t(`Select all ${mine.length}`,`Tout sélectionner (${mine.length})`)}</label></div>}
+    {group.length>1&&<div className="cx-form"><label className="chk"><input type="checkbox" checked={group.every(r=>picked.has(r.key))} onChange={e=>set(group.map(r=>r.key),e.target.checked)}/> {t(`Select ${group.length} requests that can be decided together`,`Sélectionner ${group.length} demandes qui peuvent être décidées ensemble`)}</label></div>}
+    {mine.length>group.length&&<p className="fnote">{t(`${mine.length-group.length} to open one by one: these jobs may prescribe or manage accounts, or their rights could not be read.`,`${mine.length-group.length} à ouvrir une par une : ces postes peuvent prescrire ou gérer les comptes, ou leurs droits n’ont pas pu être lus.`)}</p>}
     <StaffRequestDecision requests={chosen} lang={lang} onDone={()=>{setPicked(new Set());void st.load();}}/>
     {waiting.length?<DwTable cols={cols} keys={waiting.map(r=>r.key)} label={t("Waiting requests","Demandes en attente")} rows={waiting.map(r=>{const js=jobsOf(r),name=personOf(r.account);return [
-      canDecide(r)?<input key="c" type="checkbox" aria-label={t("Select ","Sélectionner ")+name} checked={picked.has(r.key)} onChange={e=>set([r.key],e.target.checked)}/>:<small key="c">{refusalText(lang,blockOf(r)??"authority_denied")}</small>,
+      canDecide(r)?openedAlone(r,jobs)?<small key="c">{alone(lang)}</small>:<input key="c" type="checkbox" aria-label={t("Select ","Sélectionner ")+name} checked={picked.has(r.key)} onChange={e=>set([r.key],e.target.checked)}/>:<small key="c">{refusalText(lang,blockOf(r)??"authority_denied")}</small>,
       <DwWho key="w" name={name} sub={r.account.staff_id+(r.job?" · "+t("another job","un autre poste"):"")}/>,<span key="d">{[...new Set(js.map(j=>dept(j.department_id)))].join(", ")}</span>,
       <span key="j">{js.map(j=><JobRights key={j.assignment_id} job={jobs.find(x=>x.code===j.code)} held={j} lang={lang}/>)}</span>,<span key="p">{(r.job?r.job.requested_by_name:r.account.created_by_name)??"—"}<small>{fmtDate(r.at,lang)}</small></span>,
       <Btn key="b" label={t("Open","Ouvrir")} icon={icon("Eye")} href={HR_PATH.account(r.account.account_id)}/>];})}/>
@@ -77,7 +79,7 @@ export function AccountRequests(){
 
 export function AccountRequest({id}:{id:string}){
  const {t,lang}=usePeople(),org=useOrg(),jobs=useJobs();
- const [st,setSt]=useState<{phase:Read["phase"]|"gone";a:StaffAccount|null}>({phase:"loading",a:null}),[file,setFile]=useState<string|null>(null);
+ const [st,setSt]=useState<{phase:Read["phase"]|"gone";a:StaffAccount|null}>({phase:"loading",a:null}),[file,setFile]=useState<string|null|undefined>(undefined);
  const load=useCallback(async()=>{const r=await readAccount(id);setSt(r.ok?{phase:"ready",a:r.data.account}:{phase:r.status===401||r.status===403?"forbidden":r.status===404?"gone":"failed",a:null});},[id]);
  useEffect(()=>{void load();},[load]);
  const a=st.a,sid=a?.staff_id;
@@ -89,6 +91,10 @@ export function AccountRequest({id}:{id:string}){
  const dept=(x?:string|null)=>org?.departments.find(d=>d.id===x)?.name??"—";
  return <>{back}
   <DwHead title={personOf(a)} sub={a.staff_id} icon={icon("UserCheck")} acts={<><DwPill tone={s.tone}>{s.text}</DwPill>{file&&<Btn label={t("Open the staff file","Ouvrir le dossier")} icon={icon("Folder")} href={HR_PATH.file(file)}/>}</>}/>
+  {/* Read before deciding: what whoever prepared the request wrote on the person's staff file. */}
+  {requests.length>0&&<DwCard title={t("What to confirm","À confirmer")}>{file?<Entries kinds={["note"]} staffId={file} on={file} labels={{note:t("Note on the staff file","Note du dossier")}}/>
+   :<p className="fnote">{file===null?t("No staff file could be read for this staff ID. Check the person, the department and the job yourself.","Aucun dossier n’a pu être lu pour ce matricule. Vérifiez vous-même la personne, le service et le poste."):t("Loading…","Chargement…")}</p>}
+   {mine.some(r=>openedAlone(r,jobs))&&<DwNote tone="warn">{t("This job may prescribe or manage accounts, or its rights could not be read. Check the person’s licence and contract before you approve.","Ce poste peut prescrire ou gérer les comptes, ou ses droits n’ont pas pu être lus. Vérifiez l’autorisation d’exercer et le contrat avant d’approuver.")}</DwNote>}</DwCard>}
   <DwCard title={t("Your decision","Votre décision")}>
    <StaffRequestDecision requests={mine} lang={lang} onDone={()=>void load()}/>
    {!mine.length&&<p>{requests.length?refusalText(lang,block??"authority_denied"):t("Nothing waits for a decision.","Rien n’attend une décision.")}</p>}

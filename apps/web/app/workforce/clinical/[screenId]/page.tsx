@@ -170,7 +170,11 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  const drawnRole=dashboardProfile(shellState.roleProfile);
   // Drawn Notifications (the shared layer of drawings 1 to 8: bell page, preview, settings) for every role, before the total-replacement branches below refuse it: the pharmacist's and laboratory's drawn menus refuse M37 on their own routes, and the bell must open the drawn page. The older inbox workbench stays for M37-S03/S04 and detail links.
   if(screenId==="M37-S01"||screenId==="M37-S02"){const m37=shellState.statuses.M37;if(m37==="role"||m37==="off")redirect("/workforce?refused=1");return <DoctorNotifications/>;}
- if(drawnRole==="R11"){
+ // A pharmacy technician who dispenses (their menu is R12) works on the pharmacist's drawn pages. Their stores and
+ // procurement pages (M21, M22-S01) stay the ones they had, stock requests open the department page, and a page the drawing does not have (Help) opens below.
+ const pharmacyTechnician=drawnRole==="R12"&&shellState.pharmacyDispenser==="technician";
+ const pharmacyDrawn=drawnRole==="R11"||(pharmacyTechnician&&!/^(M21-|M22-S01$)/.test(screenId)&&!("none" in pharmacyRoute(screenId,searchParams?await searchParams:{})));
+ if(pharmacyDrawn){
   const m13=shellState.statuses.M13;
   if(m13==="role"||m13==="off")redirect("/workforce?refused=1");
   const route=pharmacyRoute(screenId,searchParams?await searchParams:{});
@@ -183,7 +187,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   if(route.page==="stockreq"){if(shellState.statuses.M22==="role"||shellState.statuses.M22==="off")redirect("/workforce?refused=1");return <DepartmentStockRequests/>;}
   // Head-of-pharmacy money tabs of the supplier profile: only for the server-side pharmacy.stock.approve grant. The shell state carries it as the
   // boolean pharmacyAccounts (no grant list reaches the browser).
-  return <PharmacyDrawnPage page={route.page} focus={route.focus} accounts={shellState.pharmacyAccounts===true}/>;
+  return <PharmacyDrawnPage page={route.page} focus={route.focus} accounts={shellState.pharmacyAccounts===true} technician={pharmacyTechnician}/>;
  }
  if(drawnRole==="R15"){
   const m11=shellState.statuses.M11;

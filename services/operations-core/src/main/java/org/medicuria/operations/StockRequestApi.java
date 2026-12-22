@@ -63,15 +63,15 @@ public final class StockRequestApi {
  }
  @GetMapping("/request-catalogue")
  public List<Map<String, Object>> catalogue(@RequestParam(required = false) String q,
-   @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.catalogue(actor(jwt), q, limit);
+   @RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.catalogue(actor(jwt), q, limit, offset);
  }
  @GetMapping("/requests")
  public List<Map<String, Object>> requests(@RequestParam String scope,
    @RequestParam(required = false) String unit, @RequestParam(required = false) String status,
    @RequestParam(required = false) String q, @RequestParam(defaultValue = "100") int limit,
-   @AuthenticationPrincipal Jwt jwt) {
-  return service.listRequests(actor(jwt), scope, unit, status, q, limit);
+   @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.listRequests(actor(jwt), scope, unit, status, q, limit, offset);
  }
  @GetMapping("/requests/{requestNo}")
  public Map<String, Object> request(@PathVariable String requestNo, @AuthenticationPrincipal Jwt jwt) {
@@ -149,8 +149,8 @@ public final class StockRequestApi {
  }
  /** Enquiries opened by a short receipt (drawn under Adjustments). */
  @GetMapping("/short-deliveries")
- public List<Map<String, Object>> shortDeliveries(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.shortDeliveries(actor(jwt), limit);
+ public List<Map<String, Object>> shortDeliveries(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.shortDeliveries(actor(jwt), limit, offset);
  }
  @PostMapping("/short-deliveries/{enquiryId}/close")
  public Map<String, Object> closeShortDelivery(@PathVariable UUID enquiryId,

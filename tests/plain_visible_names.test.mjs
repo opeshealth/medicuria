@@ -68,9 +68,9 @@ test("the texts of the web are plain", () => {
 test("approved names stored earlier are read without the marker; patients' names and saved values are left alone", () => {
   assert.equal(plainLabel("SYNTHETIC Paracetamol"), "Paracetamol");
   assert.equal(plainLabel("SYNTHETIC 500 mg tablet"), "500 mg tablet");
-  assert.equal(plainLabel("SYNTHETIC demo use only - not clinically approved"), "Not clinically approved");
+  assert.equal(plainLabel("SYNTHETIC demo use only - not clinically approved"), "Standard default, to be confirmed by the hospital");
   assert.equal(plainLabel("Registration (SYNTHETIC-DEMO tariff)"), "Registration");
-  assert.equal(plainLabel("Demo use only - not clinically approved. Cameroon reference 12"), "Not clinically approved. Cameroon reference 12");
+  assert.equal(plainLabel("Demo use only - not clinically approved. Cameroon reference 12"), "Standard default, to be confirmed by the hospital. Cameroon reference 12");
   assert.equal(plainLabel("Amoxicillin"), "Amoxicillin");
   assert.deepEqual(plainFields({items: [{displayEn: "SYNTHETIC gram", code: "SYNTHETIC_X", patientName: "SYNTHETIC Patient", n: null}]}, CONTENT_FIELDS), {items: [{displayEn: "Gram", code: "SYNTHETIC_X", patientName: "SYNTHETIC Patient", n: null}]});
 });

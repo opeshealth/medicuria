@@ -255,6 +255,8 @@ public class StaffService {
    return new Reply(200,out);
   });
  }
+ /** Only the last three characters. */
+ static String masked(String v){return v.length()<=3?"•".repeat(v.length()):"•".repeat(Math.min(v.length()-3,8))+v.substring(v.length()-3);}
  private Map<String,Object> identity(UUID staffId){
   List<Map<String,Object>> r=db.rows("SELECT sex,birth_date,nationality,id_card,marital_status,version,updated_at FROM medicuria_hr.staff_identity WHERE staff_id=?",staffId);
   return r.isEmpty()?null:r.getFirst();
@@ -265,13 +267,19 @@ public class StaffService {
   return db.scoped(a,()->{
    Map<String,Object> s=new LinkedHashMap<>(staff(a,id));
    s.put("canManageBadge",a.has(Perm.STAFF_MANAGE));
-   s.put("identity",identity(id));   // V536 identity card: staff_read only (this method requires it)
+   // V536 identity: the person, Human Resources and m24:staff_private_read; the identity card number in full only for the first two.
+   boolean own=db.ownRecord(id),shown=own||a.readsPrivate();
+   Map<String,Object> idn=shown?identity(id):null;
+   if(idn!=null&&!own&&!a.humanResources())idn.computeIfPresent("idCard",(k,v)->masked((String)v));
+   s.put("privateShown",shown);s.put("identity",idn);
+   if(shown&&!own)db.auditPrivateRead(a,id,"identity");
    // current grade: the latest approved promotion in the staff records register (read-only here; changed only by a promotion)
    List<Map<String,Object>> g=db.rows("SELECT fields->>'grade' AS grade,last_at AS since FROM medicuria_hr.staff_records WHERE staff_id=? AND kind='promotions' AND status='APPROVED' ORDER BY last_at DESC NULLS LAST LIMIT 1",id);
    s.put("grade",g.isEmpty()?null:g.getFirst());
    // Whether a current badge exists; the badge value itself is never returned.
    s.put("badgeActive",!db.rows("SELECT 1 FROM medicuria_hr.staff_badges WHERE staff_id=? AND badge_hash IS NOT NULL",id).isEmpty());
    s.put("changes",db.rows("SELECT id,kind,effective_date,status,reason,requested_by,decided_by,applied_at FROM medicuria_hr.staff_changes WHERE staff_id=? ORDER BY created_at DESC LIMIT 50",id));
+   if(!shown)for(Object c:(List<?>)s.get("changes")){@SuppressWarnings("unchecked") Map<String,Object> x=(Map<String,Object>)c;x.put("reason",null);}
    s.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
    if(a.has(Perm.COMP_READ))
     s.put("contracts",db.rows("SELECT id,contract_version,employer_code,country_code,currency,pay_basis,base_amount,effective_from,effective_to,status,created_by,approved_by,version FROM medicuria_hr.contracts WHERE staff_id=? ORDER BY contract_version DESC",id));
@@ -382,7 +390,7 @@ public class StaffService {
     +" LEFT JOIN medicuria_hr.positions p ON p.id=coalesce(c.to_position_id,s.position_id)";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,base.toArray());
    List<Object> args=new ArrayList<>(base);args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,c.reason,c.requested_by,c.decided_by,c.version,s.version AS staff_version,"
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,"+(a.readsPrivate()?"c.reason":"NULL::text AS reason")+",c.requested_by,c.decided_by,c.version,s.version AS staff_version,"
     +"d.code AS department_code,p.title AS position_title,c.created_at"+from+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }

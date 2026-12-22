@@ -84,7 +84,7 @@ async function main() {
   // 5. Clinical release: M13 asks M08 as the pharmacist. This is the step that returned 503 release_authority_unavailable.
   need(await pharmacist.post(rx + `dispenses/${dispenseId}/release-request`, {}), "pharmacist requests the clinical release (M13 -> M08 ticket)");
   pass("release requested: M08 issued a one-use ticket");
-  need(await pharmacist.post(rx + `dispenses/${dispenseId}/preparation`, {checks: ["SYNTHETIC_PRODUCT_CHECKED", "SYNTHETIC_LABEL_CHECKED"]}), "pharmacist records preparation checks");
+  need(await pharmacist.post(rx + `dispenses/${dispenseId}/preparation`, {checks: ["PRODUCT_CHECKED", "LABEL_CHECKED"]}), "pharmacist records preparation checks");
   pass("preparation checks recorded");
   const decision = need(await pharmacist.post(rx + `dispenses/${dispenseId}/release-consumption`, {}), "pharmacist consumes the release (M08 decides)");
   const text = JSON.stringify(decision);
@@ -92,7 +92,7 @@ async function main() {
   pass("M08 authorized the release for handover");
 
   // 6. Handover, then stock.
-  need(await pharmacist.post(rx + `dispenses/${dispenseId}/handover`, {recipientRef: "SYNTHETIC Journey recipient", recipientCheckCode: "SYNTHETIC_NAME_CHECKED", quantity: QTY,
+  need(await pharmacist.post(rx + `dispenses/${dispenseId}/handover`, {recipientRef: "SYNTHETIC Journey recipient", recipientCheckCode: "NAME_CHECKED", quantity: QTY,
     instructionsAcknowledged: true, witnessId: null, occurredAt: new Date().toISOString()}), "pharmacist hands over");
   const detail = need(await pharmacist.get(rx + "dispenses/" + dispenseId), "dispense detail");
   pass("handed over", `status ${detail.status}`);
