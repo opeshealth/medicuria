@@ -32,6 +32,11 @@ final class FacilitySettingsAdmissionTest {
   for(String m:List.of("M21","M22","M23","M25","M27","m19",""))FacilitySettingsApi.admit(m,jwt,staff,billing);
   assertEquals(List.of("billing","staff","staff","staff","staff","staff","staff","staff"),used);
  }
+ @Test void theDirectorsRightsAndTheRightsToStoredFilesAreKept(){
+  Set<String> rights=Set.of("gov:read","gov:actions_manage","gov:complaints_manage","gov:budget_manage","documents:read","documents:attach");
+  var a=OperationsActor.fromVerifiedJwt(token(rights.toArray(String[]::new)));
+  assertEquals(rights,a.permissions());for(String r:rights)assertDoesNotThrow(()->a.require(r));
+ }
  @Test void everyModuleWithSettingsIsAdmittedByAnAdmissionThatKeepsItsPermissions(){
   for(String module:FacilitySettings.SPECS.keySet()){
    if("M19".equals(module))continue;
