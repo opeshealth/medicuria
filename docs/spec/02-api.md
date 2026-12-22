@@ -93,7 +93,7 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a roug
 | `medicuria-m30-content-v1.yaml` | Terminology and clinical content | 56 | 56 |
 | `medicuria-m32-privacy-v1.yaml` | Consent and privacy | 32 | 7 |
 | `medicuria-m34-audit-v1.yaml` | Audit and provenance | 16 | 3 |
-| `medicuria-m35-integrations-v1.yaml` | Interoperability | 21 | 8 |
+| `medicuria-m35-integrations-v1.yaml` | Interoperability | 22 | 8 |
 | `medicuria-m37-notification-delivery-v1.json` | Notifications | 24 | 24 |
 | `medicuria-m38-offline-v1.yaml` | Offline synchronization | 36 | 36 |
 | `medicuria-m39-fleet-v1.yaml` | Tenant and cell fleet | 40 | 40 |

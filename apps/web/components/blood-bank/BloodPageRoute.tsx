@@ -8,7 +8,7 @@ const TITLES:Record<BloodPage,{en:string;fr:string}>={
  "donors-and-collection":{en:"Donors and collection",fr:"Donneurs et prélèvements"},"blood-requests":{en:"Blood requests",fr:"Demandes de sang"}};
 export async function bloodPageTitle(page:BloodPage){
  const lang=await requestLanguage();
- return {title:TITLES[page][lang==="fr"?"fr":"en"]+" — Medicuria"};
+ return {title:TITLES[page][lang==="fr"?"fr":"en"]+" · Medicuria"};
 }
 /**
  * Server frame of a drawn blood bank page (/workforce/blood-bank/<words>): a session that cannot open the blood bank goes back to its own

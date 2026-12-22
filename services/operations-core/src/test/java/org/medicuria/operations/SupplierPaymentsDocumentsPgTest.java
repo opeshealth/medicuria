@@ -33,8 +33,9 @@ final class SupplierPaymentsDocumentsPgTest {
    "VALUES(?,?,?,'M21',?,?,1,?,?,?::jsonb)",id,cell,facility,type,status,recorder,recorder,fields);
   return id;
  }
- /** A supplier with one order and a 1000 XAF invoice recorded by {@code recorder}. Returns {supplierId, invoiceRef}. */
- String[] invoice(){
+ /** A supplier with one received order and a matched 1000 XAF invoice recorded by {@code recorder}. Returns {supplierId, invoiceRef}. */
+ String[] invoice(){return invoice(true);}
+ String[] invoice(boolean matched){
   UUID sup=item("SUPPLIER","QUALIFIED","{\"title\":\"synthetic supplier\"}");
   UUID req=item("REQUISITION","RECEIVED","{}");
   String n=UUID.randomUUID().toString().substring(0,8);
@@ -42,6 +43,8 @@ final class SupplierPaymentsDocumentsPgTest {
    "VALUES(?,?,?,?,?,1000,'XAF','RECEIVED')",cell,facility,req,sup.toString(),"PO-"+n);
   admin().update("INSERT INTO medicuria_operations.procurement_invoices(invoice_id,cell_id,facility_id,item_id,invoice_ref,amount_minor,currency,recorded_by) "+
    "VALUES(?,?,?,?,?,1000,'XAF',?)",UUID.randomUUID(),cell,facility,req,"INV-"+n,recorder);
+  if(matched)admin().update("INSERT INTO medicuria_operations.procurement_matches(match_id,cell_id,facility_id,item_id,ordered_minor,accepted_minor,invoice_minor,currency,matched_by) VALUES(?,?,?,?,1000,1000,1000,'XAF',?)",
+   UUID.randomUUID(),cell,facility,req,UUID.randomUUID());
   return new String[]{sup.toString(),"INV-"+n};
  }
  ProcurementOfficeService.SupplierPaymentRequest pay(String inv,String ref,long amt,UUID reverses,UUID cmd){
@@ -70,6 +73,15 @@ final class SupplierPaymentsDocumentsPgTest {
   assertEquals(3,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE facility_id=? AND action LIKE 'SUPPLIER_PAYMENT_%'",Integer.class,facility));
   // Another facility sees nothing.
   assertTrue(s.supplierPayments(new OperationWorkflow.Actor(payer,cell,UUID.randomUUID(),Set.of("m21:read")),f[0],50).isEmpty());
+ }
+
+ /** Order, delivery and invoice are matched before a supplier is paid, and the person who asked for the goods does not pay; both are hospital settings. */
+ @Test void anUnmatchedInvoiceIsPaidOnlyWhenTheHospitalAllowsIt(){
+  ready();var s=svc();var f=invoice(false);var w=actor(payer,"m21:match","m21:read");
+  var ex=assertThrows(WorkflowViolation.class,()->s.recordSupplierPayment(w,pay(f[1],"U1",100,null,UUID.randomUUID())));
+  assertTrue(ex.getMessage().contains("supplier_payment_needs_match"),ex.getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_payment_needs_match','0'::jsonb,?)",cell,facility,payer);
+  assertNotNull(s.recordSupplierPayment(w,pay(f[1],"U1",100,null,UUID.randomUUID())).get("paymentId"));
  }
 
  @Test void paymentAndDocumentRowsAreAppendOnlyEvenForTheAdmin(){

@@ -139,7 +139,7 @@ test("other tabs follow the lock and open again only for the same sign-in",()=>{
 test("a refresh while locked shows the lock page alone and keeps the session; without the marker it is the sign-in page",async()=>{
  const file=path.join(root,"apps/web/proxy.ts");
  const js=ts.transpileModule(readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const mod={exports:{}};
+ const mod={exports:{}};let refused=false,secret="s";
  class Reply{constructor(body,init){this.kind="reply";this.status=init.status;this.headers=new Headers(init.headers);}
   static make(kind,to){return {kind,to:String(to??""),headers:new Headers()};}
   static rewrite(to){return Reply.make("rewrite",to);} static next(){return Reply.make("next");} static redirect(to){return Reply.make("redirect",to);}}
@@ -148,10 +148,11 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
   if(name.endsWith("workforce-routes.mjs"))return {canonicalRedirect:()=>null};
   if(name.endsWith("public-page-routes.mjs"))return {publicPageRedirect:()=>null};
   if(name.endsWith("display-language"))return {queryLanguage:()=>null,LANGUAGE_HEADER:"x"};
-  if(name.endsWith("operations-auth"))return {OPS_COOKIE:{token:"token"},opsConfig:()=>({issuer:"i",clientId:"c",clientSecret:"s"})};
+  if(name.endsWith("operations-auth"))return {OPS_COOKIE:{token:"token"},opsConfig:()=>({issuer:"i",clientId:"c",clientSecret:secret})};
   if(name.endsWith("verified-oidc-session.mjs"))return {fetchIssuerJwks:async()=>({})};
   if(name.endsWith("verified-claims.mjs"))return {verifiedClaims:token=>token==="good"?{}:null};
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER};
+  if(name.endsWith("session-renewal.mjs"))return {sessionRefused:async token=>token==="good"&&refused};
   if(name.endsWith("return-page.mjs"))return {LAST_PERSON_COOKIE:"person",RETURN_PAGE_COOKIE:"return",RETURN_PAGE_SECONDS:3600,returnAddress:()=>null};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
@@ -163,6 +164,8 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
  const out=await ask("/workforce",{});assert.equal(out.status,307);assert.match(out.headers.get("Location"),/\/login$/);
  assert.equal((await ask("/workforce",{token:"good"})).kind,"next");
  assert.equal((await ask("/workforce",{token:"bad",[LOCKED_MARKER]:"1"})).kind,"rewrite","a refused token never opens a page");
+ refused=true;assert.equal((await ask("/workforce",{token:"good"})).status,307,"an ended session opens no page, although its token has not run out");
+ refused=false;secret=undefined;assert.equal((await ask("/workforce",{token:"good"})).status,307,"without the server's own secret nobody is signed in");
  const page=read("apps/web/app/locked/page.tsx")+read("apps/web/app/locked/LockedPage.tsx");
  assert.doesNotMatch(page,/AppShell|loadShellState/,"nothing of a work page is rendered");
  assert.match(page,/res\.status===401/,"without a held session the marker alone leads to the sign-in page");

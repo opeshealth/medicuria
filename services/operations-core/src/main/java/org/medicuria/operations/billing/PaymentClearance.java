@@ -37,7 +37,7 @@ public class PaymentClearance {
   return confirmed+insured>0?"PARTIAL":"UNPAID";
  }
  /** One account has one currency and every amount below is in it, so nothing is ever converted. */
- private Decision derive(OperationWorkflow.Actor a,UUID account){
+ Decision derive(OperationWorkflow.Actor a,UUID account){
   Map<String,Object> m;
   try{m=core.jdbc.queryForMap("SELECT a.currency,"+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('CALCULATED','POSTED','INVOICED'))-(SELECT COALESCE(sum(i.credited_minor),0) FROM "+T+"m19_invoices i WHERE i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id AND i.status IN('ISSUED','SETTLED')) AS obligation,"+

@@ -1132,7 +1132,8 @@ paths:
     get:
       operationId: serverHealth
       summary: Server health
-      description: Requires `m40:server_health_read`.
+      description: Requires `m40:server_health_read`. `certificate` holds `expiresAt` and `daysLeft` of the certificate the server answers with,
+        both null when it cannot be read; `host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`).
       x-permission: m40:server_health_read
       responses:
         '401':

@@ -671,10 +671,31 @@
           "enum": [
            "DISCHARGED",
            "TRANSFERRED",
-           "BED_CHANGE",
            "ASSIGNED_IN_ERROR",
            "DECEASED"
           ]
+         },
+         "withoutPayment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "basis",
+           "reason"
+          ],
+          "description": "Lets the bed be freed without the cashier, with a recorded reason. URGENT_TRANSFER: the patient leaves for care elsewhere and never waits. BILLING_SILENT: accepted only while billing really does not answer.",
+          "properties": {
+           "basis": {
+            "enum": [
+             "URGENT_TRANSFER",
+             "BILLING_SILENT"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+           }
+          }
          }
         }
        }
@@ -701,12 +722,13 @@
       "description": "Released or replayed"
      },
      "409": {
-      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient"
+      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only with the reason TRANSFERRED. death_not_recorded: record the death first, then the bed is freed without waiting. ASSIGNED_IN_ERROR waits like a discharge once care was recorded on the ward. A change of bed is a move (bed-transfer), not a release."
      },
      "422": {
       "description": "Invalid reason"
      }
-    }
+    },
+    "description": "DISCHARGED and TRANSFERRED (the patient leaves the hospital's beds) wait for billing; the other reasons never do."
    }
   },
   "/api/v1/clinical/encounters/{encounterId}/bed-transfer": {

@@ -51,7 +51,8 @@ export function upstreamRoute(route:string){
  m=route.match(new RegExp("^action/("+uuid+")/([a-z]+)$"));
  return m?base+"/"+m[1]+"/"+m[2]:null;
 }
-const ALLOWED_GET=new Set(["limit","status","after"]);
+// patient: one patient's referrals, for the page read only.
+const ALLOWED_GET=new Set(["limit","status","after","patient"]);
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  if(route===evidenceSettings)return search.size===0?new URLSearchParams():null;
@@ -80,6 +81,11 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:st
   const v=search.get("status")!;
   if(!STATUSES.includes(v))return null;
   out.set("status",v);
+ }
+ if(search.has("patient")){
+  const v=search.get("patient")!;
+  if(route!=="page"||!new RegExp("^"+uuid+"$","i").test(v))return null;
+  out.set("patient",v.toLowerCase());
  }
  if(search.has("after")){
   const v=search.get("after")!;

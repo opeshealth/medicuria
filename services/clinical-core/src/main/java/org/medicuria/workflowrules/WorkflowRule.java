@@ -16,6 +16,8 @@ public enum WorkflowRule {
  TRIAGE_TRIAGE_BEFORE_CONSULTATION("triage.triage_before_consultation",true),
  /** A routine patient reaches the doctor's queue only once the nurse has signed the triage assessment. */
  TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION("triage.signed_assessment_before_consultation",true),
+ /** The person who sent an emergency handover may also accept it (V1231). On by default (owner, 22 December 2026): one person may be alone on duty. Off: somebody else accepts it. */
+ TRIAGE_EMERGENCY_HANDOVER_SAME_PERSON("triage.emergency_handover_same_person",true),
  /** Standard M01 registration records the patient's sex (male or female) (V505). Off: it may be left not recorded and completed later. Emergency intake
   *  never needs it, whatever this says. */
  REGISTRATION_SEX_REQUIRED("registration.sex_required",true),
@@ -24,9 +26,9 @@ public enum WorkflowRule {
   *  do not hold it, still need a senior. The decision is stamped on the note at creation, so a later change never rewrites a note. */
  NOTE_SECOND_REVIEW_REQUIRED("note.second_review_required",false),
  /** An emergency visit confirmed at reception (visit type EMERGENCY or payment intent EMERGENCY_PAY_LATER) does not wait for the cashier (V1152).
-  *  Off by default. Triage is never bypassed by this rule. The database stamps the rule on the arrival when identity is confirmed, so a later
+  *  On by default since V1231 (owner, 22 December 2026: an emergency never waits for payment). Triage is never bypassed by this rule. The database stamps the rule on the arrival when identity is confirmed, so a later
   *  change never rewrites a visit; the gate reads the stamp, not this enum. */
- RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",false),
+ RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",true),
  /** A prescriber confirms having read the patient's recorded allergies before signing a prescription (V1211). Asked when an allergy is recorded, or when the allergies were never assessed (V1217).
   *  The database stamps the rule on the reading, so a later change never rewrites it. */
  PRESCRIPTION_ALLERGIES_READ_BEFORE_SIGNING("prescription.allergies_read_before_signing",true),
@@ -38,6 +40,10 @@ public enum WorkflowRule {
  /** A patient is placed in a ward only by a person named for that ward (V1222). Off by default: any holder of bed:assign places in every ward of the facility,
   *  so a new ward is usable at once; a revoked grant still refuses. The database stamps the rule on the placement. */
  ADMISSION_WARD_GRANT_REQUIRED("admission.ward_grant_required",false),
+ /** The bed of an inpatient who leaves is freed only once billing is settled (V1231). On by default (owner, 22 December 2026). Off: it is freed at once.
+  *  The doctor's discharge, a death and an urgent transfer never wait. A release in error waits once care was recorded. When billing does not answer the ward goes on with a recorded reason. The database
+  *  stamps the rule on the stay it ends. */
+ DISCHARGE_PAYMENT_BEFORE_BED_RELEASE("discharge.payment_before_bed_release",true),
  // The doctor finishes alone (V1219; owner, 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment).
  // Each rule below asks for a second person at one step, and is off until a hospital switches it on. The step still needs its own right, and the
  // record always names who did it. The database reads the same rule and stamps it on the row.

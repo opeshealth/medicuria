@@ -10,6 +10,7 @@ import {TaskScreen} from "./PageMore";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {cachedGetJson} from "../../../lib/request-cache.mjs";
 import {readTwice} from "../../../lib/read-again.mjs";
+import {readWorklistPages} from "../../../lib/beds/worklist-pages.mjs";
 import {handOffActivePatient,takeActivePatient} from "../../../lib/patient-context/active-patient";
 import s from "./drawn-more.module.css";
 
@@ -52,6 +53,8 @@ export function CountRing({rows,label,total:totalWord}:{rows:readonly Count[];la
  </table>;
 }
 
+/** While a list reads itself again its last answer stays on screen: it is still "ready", not a blank "reading". */
+export const shownPhase=(r:{phase:ReadPhase;data:unknown}):ReadPhase=>r.phase==="reading"&&r.data!==null?"ready":r.phase;
 export type ReadPhase="off"|"reading"|"ready"|"denied"|"login"|"failed";
 /** One GET of a same-origin list. A refusal or a failure is said as such, never as an empty list. Panels that ask for the same list in the same
  * instant share one request; nothing is kept, and a later `again` always reads again. */
@@ -66,7 +69,7 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
   void (async()=>{
    try{
     // Ten seconds for one answer, and one more try: a page opened while the server was busy used to say "could not be read" until it was opened again.
-    const r=await readTwice(()=>cachedGetJson(url,{signal:AbortSignal.any([left.signal,AbortSignal.timeout(10000)]),ttlMs:0,sameMoment:true}),{stopped:()=>!live});
+    const r=await readTwice(()=>readWorklistPages(url,u=>cachedGetJson(u,{signal:AbortSignal.any([left.signal,AbortSignal.timeout(10000)]),ttlMs:0,sameMoment:true})),{stopped:()=>!live});
     if(!live)return;
     if(r.status===401){setState({phase:"login",data:null});return;}
     if(r.status===403||r.status===404){setState({phase:"denied",data:null});return;}

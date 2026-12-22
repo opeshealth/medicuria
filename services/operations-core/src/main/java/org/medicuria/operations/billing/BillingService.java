@@ -762,7 +762,8 @@ public class BillingService implements BillingLedgerPort {
  }
  /**
   * Credit note (V517, fault 11): reduces what the patient owes on an ISSUED invoice by a reversing journal. The amount is
-  * credited over the invoice's lines in order; each line's tax share is its pro-rata tax, so debits mirror the original
+  * credited over the invoice's lines in order, going on where the credit notes before it stopped; each line's tax share is
+  * its pro-rata tax in whole minor units (half up on the running total, so a line fully credited gives back exactly its tax), and debits mirror the original
   * postings (Dr each line's revenue account and Dr TAX_PAYABLE / Cr PATIENT_RECEIVABLE). The invoice totals never change;
   * {@code credited_minor} only grows, and the note keeps its own gap-free number.
   */
@@ -779,14 +780,14 @@ public class BillingService implements BillingLedgerPort {
    List<Map<String,Object>> lines=core.jdbc.queryForList("SELECT l.*,c.charge_code FROM medicuria_operations.m19_invoice_lines l "+
     "JOIN medicuria_operations.m19_charges c ON c.cell_id=l.cell_id AND c.facility_id=l.facility_id AND c.charge_id=l.charge_id "+
     "WHERE l.cell_id=? AND l.facility_id=? AND l.invoice_id=? ORDER BY l.line_no",a.cell(),a.facility(),invoiceId);
-   Map<String,Long> byRevenue=new TreeMap<>();long netTotal=0,taxTotal=0,left=amount;
+   Map<String,Long> byRevenue=new TreeMap<>();long netTotal=0,taxTotal=0,left=amount,before=((Number)inv.get("credited_minor")).longValue();
    for(Map<String,Object> l:lines){
     if(left<=0)break;
     long lineGross=((Number)l.get("net_minor")).longValue()+((Number)l.get("tax_minor")).longValue();
-    long take=Math.min(left,lineGross);if(take<=0)continue;
-    long tax=lineGross==0?0:Math.round(((Number)l.get("tax_minor")).longValue()*(double)take/lineGross);
-    if(tax>take)tax=take;
-    long net=take-tax;
+    long already=Math.min(before,lineGross);before-=already;
+    long take=Math.min(left,lineGross-already);if(take<=0)continue;
+    long lineTax=((Number)l.get("tax_minor")).longValue();
+    long tax=taxShare(lineTax,already+take,lineGross)-taxShare(lineTax,already,lineGross),net=take-tax;
     String rev=core.jdbc.queryForObject("SELECT revenue_account_code FROM medicuria_operations.m19_charge_codes WHERE cell_id=? AND facility_id=? AND code=?",String.class,a.cell(),a.facility(),l.get("charge_code"));
     if(rev==null)throw BillingException.notConfigured("charge_code_not_configured");
     byRevenue.merge(rev,net,Long::sum);netTotal+=net;taxTotal+=tax;left-=take;
@@ -807,6 +808,12 @@ public class BillingService implements BillingLedgerPort {
    reconcile(c,invoiceId);clearance.recalculateInvoice(c,invoiceId);
    return Map.of("creditNoteId",noteId.toString(),"creditNoteNumber",number,"invoiceId",invoiceId.toString(),"amountMinor",amount,"netMinor",netTotal,"taxMinor",taxTotal,"journalId",journalId.toString());
   });
+ }
+ /** The tax in {@code part} of a line of {@code gross} (tax included), rounded half up, in whole minor units without floating point. */
+ static long taxShare(long tax,long part,long gross){
+  if(gross<=0||tax<=0||part<=0)return 0;
+  var two=java.math.BigInteger.TWO;var g=java.math.BigInteger.valueOf(gross);
+  return java.math.BigInteger.valueOf(tax).multiply(java.math.BigInteger.valueOf(part)).multiply(two).add(g).divide(g.multiply(two)).longValueExact();
  }
  /** Credit notes of one invoice, newest first. */
  public List<Map<String,Object>> creditNotes(OperationWorkflow.Actor a,UUID invoiceId){

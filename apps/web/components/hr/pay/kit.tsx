@@ -169,6 +169,8 @@ const ERR:Record<string,[string,string]>={
  decider_is_subject:["Nobody approves their own request.","Personne n’approuve sa propre demande."],
  reviewer_must_be_independent:["Another person must review: nobody reviews their own work.","Une autre personne doit vérifier : personne ne vérifie son propre travail."],
  attachment_too_large:["The file is larger than the hospital allows.","Le fichier dépasse la taille admise par l’hôpital."],
+ attachment_type_refused:["The hospital does not accept this kind of file here.","L’hôpital n’accepte pas ce type de fichier ici."],
+ attachment_type_mismatch:["The content of this file is not what its name says. Save it again and attach the new copy.","Le contenu de ce fichier ne correspond pas à son type. Enregistrez-le à nouveau et joignez la nouvelle copie."],
  content_digest_mismatch:["The file changed while it was being sent. Attach it again.","Le fichier a changé pendant l’envoi. Joignez-le à nouveau."],
  contract_missing:["No active contract was found. Record it in the staff file with the same employer and country codes, and have it approved.","Aucun contrat actif trouvé. Enregistrez-le dans le dossier du personnel avec les mêmes codes employeur et pays, puis faites-le approuver."],
  rules_not_approved:["No approved pay rates cover this whole month. In Statutory deductions, propose rates that start on or before its first day; another person approves them.","Aucun taux de paie approuvé ne couvre tout ce mois. Dans Retenues légales, proposez des taux qui commencent au plus tard le premier jour ; une autre personne les approuve."],

@@ -42,7 +42,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {facilityDayOf,facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {CriticalAlert,CriticalAlerts,StateMessage,facilityInputToIso,type AllergyState} from "../dashboards/kit";
+import {CriticalAlert,CriticalAlerts,StateMessage,confirmAccessible,facilityInputToIso,type AllergyState} from "../dashboards/kit";
 import {SubstancePicker,type Substance} from "../allergies/SubstancePicker";
 import {errorText} from "../dose-administration/dose-administration-i18n";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,headAction,listClass,listIn,usePages} from "./NurseKit";
@@ -364,7 +364,7 @@ export function NurseMedicationRound(){
   finally{setBusy(false);}
  };
  const witnessFromQueue=async(w:WitnessRequest)=>{
-  if(!window.confirm(`${name(w.patientId)} · ${w.medicationDisplay??""}. ${t("wqConfirm")}`))return;
+  if(!await confirmAccessible(`${name(w.patientId)} · ${w.medicationDisplay??""}. ${t("wqConfirm")}`,lang as Lang,{title:t("wqWitness"),confirmLabel:t("wqWitness"),cancelLabel:lang==="fr"?"Annuler":"Cancel",tone:"primary"}))return;
   const r=await send("witness",w.doseId,{doseId:w.doseId.toLowerCase(),patientId:w.patientId.toLowerCase(),purpose:"ADMINISTRATION",checkId:w.checkId.toLowerCase()});
   if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.code));
   saved(t("tRecorded"));void loadWitnessQueue();

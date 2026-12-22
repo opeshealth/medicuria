@@ -1,0 +1,148 @@
+package org.medicuria.operations.billing;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.billing.BillingCore.Cmd;
+import org.medicuria.operations.domain.OperationWorkflow;
+
+/**
+ * An unpaid inpatient's discharge waits for the cashier (owner decision, 22 December 2026; V1325). The ward service asks {@link #encounter} before it
+ * frees the bed; the cashier's and the finance manager's "Discharge clearance" cards read the same answer, so both always say the same thing.
+ * Whether the wait applies at all is the ward's rule (clinical-core, discharge.payment_before_bed_release); a death and an urgent transfer never ask.
+ *
+ * Finished: nothing owed, paid, covered by an insurer's claim, approved credit or exemption, or released by hospital management. A release never
+ * touches the ledger: the debt stays owed. Services of the stay without a price are never "nothing owed": the answer is CHARGES_TO_BE_PRICED, and the
+ * bed waits for them unless the setting {@value #UNPRICED_SETTING} is 0. A release needs one of the jobs of the M19 setting {@value #JOBS_SETTING}.
+ */
+@Service
+public class DischargeClearance {
+ private static final String T="medicuria_operations.";
+ static final String JOBS_SETTING="discharge_release_jobs",TRANSFER_SETTING="discharge_accepts_unverified_transfer",UNPRICED_SETTING="discharge_waits_for_unpriced_services";
+ private final BillingCore core;
+ private final PaymentClearance clearance;
+ public DischargeClearance(BillingCore core,PaymentClearance clearance){this.core=core;this.clearance=clearance;}
+
+ /** {@code owedMinor} is what is left to pay, in {@code currency}; null when the open accounts are in several currencies (nothing is converted). */
+ record Answer(String state,boolean cleared,String reference,Long owedMinor,String currency){}
+
+ /** The answer for one admission: every OPEN account of the patient that belongs to it or to no admission, the same accounts the card lists. Call inside the scoped transaction. */
+ Answer answer(OperationWorkflow.Actor a,UUID encounter,UUID patient){
+  List<UUID> accounts=core.jdbc.queryForList("SELECT account_id FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND status='OPEN' AND (encounter_ref IS NULL OR encounter_ref=?) ORDER BY created_at,account_id",
+   UUID.class,a.cell(),a.facility(),patient,encounter);
+  String state="NO_CHARGE",reference="nothing-owed:"+encounter;boolean cleared=true,exempt=false;
+  long owed=0;Set<String> currencies=new TreeSet<>();
+  for(UUID account:accounts){
+   PaymentClearance.Decision d=clearance.derive(a,account);
+   exempt|="EXEMPT".equals(d.state());
+   boolean disputed="DISPUTED".equals(d.state());
+   if(d.obligation()==0&&!disputed)continue;
+   owed+=Math.max(0,d.obligation()-d.confirmed()-d.insured());currencies.add(d.currency().trim());
+   boolean ok=d.cleared()||transferCounts(a,account,d);
+   // The first account that is not settled gives the reason of the wait.
+   if(cleared){state=d.state();reference="account:"+account;cleared=ok;}
+  }
+  // Nothing else is owed, but services of the stay have no price: say so. An exempted patient owes nothing for them either.
+  if(cleared&&!exempt&&unpriced(a,encounter,patient)){state="CHARGES_TO_BE_PRICED";reference="to-be-priced:"+encounter;cleared=FolioService.numberSetting(core,a,UNPRICED_SETTING)!=1;}
+  Long amount=currencies.size()>1?null:Long.valueOf(owed);String currency=currencies.size()==1?currencies.iterator().next():null;
+  if(!cleared){
+   List<UUID> released=core.jdbc.queryForList("SELECT release_id FROM "+T+"m19_discharge_releases WHERE cell_id=? AND facility_id=? AND encounter_ref=? AND patient_ref=?",UUID.class,a.cell(),a.facility(),encounter,patient);
+   if(!released.isEmpty())return new Answer("RELEASED",true,"release:"+released.getFirst(),amount,currency);
+  }
+  return new Answer(state,cleared,reference,amount,currency);
+ }
+ /** A captured service that no price covers yet: of this admission, or given during it without naming a visit. Another visit's services never hold this bed. */
+ private boolean unpriced(OperationWorkflow.Actor a,UUID encounter,UUID patient){
+  return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+T+"m19_billable_items i WHERE i.cell_id=? AND i.facility_id=? AND i.patient_ref=? AND i.status='UNPRICED' AND (i.encounter_ref=? OR (i.encounter_ref IS NULL AND "+
+   "i.occurred_at>=(SELECT min(s.admitted_at) FROM "+T+"m19_inpatient_stays s WHERE s.cell_id=i.cell_id AND s.facility_id=i.facility_id AND s.encounter_ref=? AND s.patient_ref=i.patient_ref))))",
+   Boolean.class,a.cell(),a.facility(),patient,encounter,encounter));
+ }
+ /** Setting on (shipped): a transfer or mobile payment the cashier recorded ends the wait at once and is checked by a second person afterwards. Money an operator has not confirmed yet never counts. */
+ private boolean transferCounts(OperationWorkflow.Actor a,UUID account,PaymentClearance.Decision d){
+  if(!"UNVERIFIED_ELECTRONIC".equals(d.state())||d.confirmed()+d.unverified()+d.insured()<d.obligation())return false;
+  if(FolioService.numberSetting(core,a,TRANSFER_SETTING)!=1)return false;
+  Long open=core.jdbc.queryForObject("SELECT count(*) FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
+   "WHERE p.cell_id=? AND p.facility_id=? AND i.account_id=? AND p.status NOT IN('CONFIRMED','FAILED')",Long.class,a.cell(),a.facility(),account);
+  return open!=null&&open==0;
+ }
+
+ /** For the ward service only: a state and a reference, no amount and no name. */
+ public Map<String,Object> encounter(OperationWorkflow.Actor a,UUID encounter,UUID patient){
+  a.require("m19:clearance_read");
+  return core.scoped(a,()->{
+   Answer x=answer(a,encounter,patient);
+   return Map.of("encounterRef",encounter.toString(),"state",x.state(),"cleared",x.cleared(),"decisionRef",x.reference());
+  });
+ }
+
+ /** The caller's job that may release a patient who cannot pay, if there is one. Call inside the scoped transaction. */
+ private Optional<String> releaseJob(OperationWorkflow.Actor a){
+  for(String job:new TreeSet<>(FolioService.codesSetting(core,a,JOBS_SETTING)))
+   if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT "+T+"m19_holds_job(?,?,?,?)",Boolean.class,a.cell(),a.facility(),a.actor(),job)))return Optional.of(job);
+  return Optional.empty();
+ }
+ /** Hospital management lets a patient who cannot pay leave. One release per admission; the reason, the person and the job are kept, the debt stays. */
+ public Map<String,Object> release(Cmd c,UUID encounter,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();
+  Body b=Body.of(raw,"patientRef","reason");
+  UUID patient=b.uuid("patientRef");String reason=b.text("reason",500);
+  if(reason.length()<3)throw BillingException.bad("invalid_reason");
+  return core.command(c,BillingCore.fingerprint("discharge.release","encounter",encounter,"patient",patient,"reason",reason),()->{
+   String job=releaseJob(a).orElseThrow(()->BillingException.denied("discharge_release_not_allowed"));
+   if(core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND encounter_ref=? AND patient_ref=? AND released_at IS NULL",Integer.class,a.cell(),a.facility(),encounter,patient).isEmpty())
+    throw BillingException.conflict("patient_not_in_a_bed");
+   Answer now=answer(a,encounter,patient);
+   if(now.cleared())throw BillingException.conflict("discharge_already_cleared");
+   UUID id=UUID.randomUUID();
+   try{core.jdbc.update("INSERT INTO "+T+"m19_discharge_releases(cell_id,facility_id,release_id,encounter_ref,patient_ref,reason,billing_state,released_by,released_job,command_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,encounter,patient,reason,now.state(),a.actor(),job,c.id());}
+   catch(DuplicateKeyException e){throw BillingException.conflict("discharge_already_cleared");}
+   core.event(c,"DISCHARGE_RELEASE",id,"RELEASED",now.state(),"RELEASED","m19.discharge.released",Map.of("encounterRef",encounter.toString(),"patientRef",patient.toString(),"job",job));
+   return Map.of("releaseId",id.toString(),"encounterRef",encounter.toString(),"state","RELEASED","cleared",true);
+  });
+ }
+
+ /**
+  * The admitted patients whose bed cannot be freed yet, those with a signed discharge first (at most 200), and whether the caller may release one.
+  * Open to the billing readers and to the jobs that may release: the hospital director has no other billing right.
+  */
+ public Map<String,Object> waiting(OperationWorkflow.Actor a){
+  return core.scoped(a,()->{
+   boolean may=releaseJob(a).isPresent();
+   if(!may)a.require("m19:read");
+   List<Map<String,Object>> stays=core.jdbc.queryForList("SELECT s.encounter_ref,s.patient_ref,s.ward_code,s.ward_name,s.bed_code,s.discharge_signed_at,l.display_name FROM "+T+"m19_inpatient_stays s "+
+    "LEFT JOIN "+T+"m19_patient_labels l ON l.cell_id=s.cell_id AND l.facility_id=s.facility_id AND l.patient_ref=s.patient_ref "+
+    "WHERE s.cell_id=? AND s.facility_id=? AND s.released_at IS NULL ORDER BY s.discharge_signed_at NULLS LAST,s.admitted_at,s.stay_ref LIMIT 200",a.cell(),a.facility());
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(Map<String,Object> s:stays){
+    UUID encounter=(UUID)s.get("encounter_ref"),patient=(UUID)s.get("patient_ref");
+    Answer x=answer(a,encounter,patient);
+    if(x.cleared())continue;
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("encounterRef",encounter.toString());m.put("patientRef",patient.toString());m.put("patientName",s.get("display_name"));
+    m.put("wardCode",s.get("ward_code"));m.put("wardName",s.get("ward_name"));m.put("bedCode",s.get("bed_code"));
+    m.put("dischargeSignedAt",s.get("discharge_signed_at") instanceof Timestamp t?t.toInstant().toString():null);
+    m.put("state",x.state());m.put("owedMinor",x.owedMinor());m.put("currency",x.currency());
+    items.add(m);
+   }
+   // Reading patient names is a disclosure: recorded with who read the list and the patients shown (same rule as the other cashier lists).
+   List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).sorted().toList();
+   if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","DISCHARGES_WAITING","patients",named));
+   Map<String,Object> out=new LinkedHashMap<>();out.put("mayRelease",may);out.put("items",items);return out;
+  });
+ }
+
+ /** The discharges the ward has signed and not finished (admission and time). An open stay that is not in the list is no longer signed. */
+ void markSigned(UUID cell,UUID facility,Map<UUID,Instant> signed){
+  OperationWorkflow.Actor a=ChargeCaptureService.principal(cell,facility);
+  core.scoped(a,()->{
+   for(UUID gone:core.jdbc.queryForList("SELECT encounter_ref FROM "+T+"m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND released_at IS NULL AND discharge_signed_at IS NOT NULL",UUID.class,cell,facility))
+    if(!signed.containsKey(gone))core.jdbc.update("UPDATE "+T+"m19_inpatient_stays SET discharge_signed_at=NULL WHERE cell_id=? AND facility_id=? AND encounter_ref=? AND released_at IS NULL",cell,facility,gone);
+   signed.forEach((encounter,at)->core.jdbc.update("UPDATE "+T+"m19_inpatient_stays SET discharge_signed_at=? WHERE cell_id=? AND facility_id=? AND encounter_ref=? AND released_at IS NULL AND discharge_signed_at IS DISTINCT FROM ?",
+    Timestamp.from(at),cell,facility,encounter,Timestamp.from(at)));
+   return Boolean.TRUE;
+  });
+ }
+}

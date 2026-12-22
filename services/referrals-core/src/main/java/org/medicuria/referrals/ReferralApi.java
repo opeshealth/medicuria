@@ -42,10 +42,11 @@ public class ReferralApi{
  }
  @GetMapping("/page")
  public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,
-     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after,@RequestParam(required=false)String status){
+     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after,@RequestParam(required=false)String status,
+     @RequestParam(required=false)String patient){
   Actor actor=a(jwt);
   return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Referral-Scope",commandScope(actor))
-   .body(store.page(actor,limit,after,status));
+   .body(store.page(actor,limit,after,status,patient));
  }
  @PostMapping("/commands/{commandId}/reconcile")
  public ResponseEntity<Map<String,String>> reconcile(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID commandId,

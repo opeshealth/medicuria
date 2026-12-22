@@ -158,6 +158,15 @@ public class PrivacyApi {
        @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Fulfilment req){
   return reply(store.fulfilErasure(actor(jwt),key(key),id,req));
  }
+ @GetMapping("/cases/{id}/breach")
+ public ResponseEntity<List<Map<String,Object>>> breaches(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ok(store.breaches(actor(jwt),id));
+ }
+ @PostMapping("/cases/{id}/breach")
+ public ResponseEntity<Object> recordBreach(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Breach req){
+  return reply(store.recordBreach(actor(jwt),key(key),id,req));
+ }
  @PostMapping("/cases/{id}/close")
  public ResponseEntity<Object> closeCase(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
        @RequestHeader(value="Idempotency-Key",required=false)String key,

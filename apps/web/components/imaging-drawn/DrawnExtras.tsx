@@ -117,7 +117,7 @@ export {BookOpen,ClipboardCheck,FilePen,Pencil,Printer,Settings,Users};
 
 /** Settings: the four drawn workflow rules, registered as facility settings (registers/facility-settings.d/imaging-workflow.json). */
 export const WORKFLOW_RULES:{key:string;label:W;def:boolean}[]=[
- {key:"m12.workflow.riskyScreeningSecondPerson",label:["A risky screening is reviewed by someone other than the requester","Un dépistage à risque est revu par une autre personne que le demandeur"],def:true},
+ {key:"m12.workflow.riskyScreeningSecondPerson",label:["A risky screening is reviewed by someone other than the requester","Un dépistage à risque est revu par une autre personne que le demandeur"],def:false},
  {key:"m12.workflow.onlyOrderingDoctorAcknowledges",label:["Only the ordering doctor may acknowledge","Seul le médecin demandeur peut accuser réception"],def:false},
  {key:"m12.workflow.paymentBeforeScan",label:["Payment before the scan (never for emergencies)","Paiement avant l’examen (jamais pour les urgences)"],def:false},
  {key:"m12.workflow.sonographerPreliminaryReports",label:["Sonographer writes preliminary echography reports","Le sonographe rédige les comptes rendus échographiques préliminaires"],def:true},

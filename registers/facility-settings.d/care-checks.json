@@ -1,0 +1,110 @@
+[
+ {
+  "key": "theatre_readiness_check",
+  "module": "M14",
+  "labelEn": "The readiness check must be done before a patient goes to theatre (1 = yes, 0 = no)",
+  "labelFr": "Le contrôle de préparation doit être fait avant l'entrée au bloc (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the check is the hospital's choice. WHO Surgical Safety Checklist, sign-in: identity, site and consent are confirmed before anaesthesia, so it is on by default, as before. 0: the theatre nurse or the surgeon marks a booked case ready alone, recorded with their name. Stamped on the case (readiness_required) and checked by the database against this setting (V1328). The time-out, the team, the counts and the sign-out do not change.",
+  "table": "facility_settings",
+  "state": "working",
+  "helpEn": "On: the theatre nurse confirms the identity, the site, the consent and the sign-in list. Off: the theatre nurse or the surgeon marks the case ready alone, and their name is recorded.",
+  "helpFr": "Activé : l’infirmier du bloc confirme l’identité, le site, le consentement et la liste d’entrée. Désactivé : l’infirmier du bloc ou le chirurgien marque seul le dossier prêt, et son nom est enregistré.",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings",
+   "valuePath": "settings.key=theatre_readiness_check.value",
+   "write": {
+    "path": "/api/operations/proxy/M14/facility-settings/theatre_readiness_check",
+    "command": true,
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Readiness check needed (1 = yes, 0 = no)",
+      "labelFr": "Contrôle de préparation exigé (1 = oui, 0 = non)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ],
+    "versionFrom": "settings.key=theatre_readiness_check.version",
+    "mayPath": "canEdit",
+    "whoEn": "Changed by the theatre nurse who keeps the theatre settings.",
+    "whoFr": "Modifié par l’infirmier du bloc chargé des paramètres du bloc."
+   }
+  }
+ },
+ {
+  "key": "transport_handover_check",
+  "module": "M25",
+  "labelEn": "A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no)",
+  "labelFr": "Un patient n'est remis qu'avec son consentement et l'acceptation de l'hôpital receveur (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key}",
+  "screenId": "M25-S01",
+  "permission": "m25:configure",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the check is the hospital's choice. The default is 0. The two proofs (the patient's consent to the transfer and the receiving hospital's acceptance, V035) can only come from an outside system; staff cannot enter them in Medicuria. With 1 and no such system, nobody can hand a patient over. Switch it on only once an outside system sends both proofs. 0: the crew hands the patient over without the two references; the handover is recorded with their name. Stamped on the trip (handover_check_required) and checked by the database against this setting (V1329). Applies to trips on the dispatch screens; the drawn Trips and handover register has never asked for these references.",
+  "table": "facility_settings",
+  "state": "working",
+  "helpEn": "Off: the crew hands over alone, and their name is recorded. On: a patient trip is handed over only with two confirmed references. Both can only come from an outside system; without one, nobody can hand a patient over.",
+  "helpFr": "Désactivé : l’équipe remet seule le patient, et son nom est enregistré. Activé : un patient n’est remis qu’avec deux références confirmées. Elles ne peuvent venir que d’un système externe ; sans lui, personne ne peut remettre un patient.",
+  "web": {
+   "read": "/api/operations/proxy/M25/facility-settings",
+   "valuePath": "settings.key=transport_handover_check.value",
+   "write": {
+    "path": "/api/operations/proxy/M25/facility-settings/transport_handover_check",
+    "command": true,
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Consent and acceptance needed (1 = yes, 0 = no)",
+      "labelFr": "Consentement et acceptation exigés (1 = oui, 0 = non)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ],
+    "versionFrom": "settings.key=transport_handover_check.version",
+    "mayPath": "canEdit",
+    "whoEn": "Changed by the transport supervisor.",
+    "whoFr": "Modifié par le responsable du transport."
+   }
+  }
+ }
+]

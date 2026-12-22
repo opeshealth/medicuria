@@ -163,8 +163,22 @@ public final class TriageAuthenticatedCommandGateway {
   }
   // The alert event of an escalation is written in the escalation's own transaction: both are recorded, or neither; a repeat writes nothing.
   var alert=escalationAlert;
-  if(alert!=null&&input.action().equals("ESCALATION_RAISED"))
-   return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action,(transaction,after)->alert.raise(transaction,actor,after,command.commandId()));
+  if(input.action().equals("ESCALATION_RAISED")){
+   var raised=new TriageCase[1];
+   UnaryOperator<TriageCase> raise=action;
+   TriageCommandCoordinator.Joined joined=alert==null?null:(transaction,after)->alert.raise(transaction,actor,after,command.commandId());
+   var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->raised[0]=raise.apply(c),joined);
+   // An escalated patient is an emergency: the doctor's queue shows it at once, and a patient held for payment is let through.
+   // A failure here never undoes the escalation; the eligibility relay re-checks the hold.
+   if(raised[0]!=null){
+    var queueFollower=follower;var release=signedFollower;
+    if(queueFollower!=null)try{queueFollower.follow(actor,raised[0],false,command.trustedNow());}
+    catch(RuntimeException e){System.err.println("consultation queue did not follow an escalation: "+e.getClass().getSimpleName());}
+    if(release!=null)try{release.signed(actor,raised[0],command.trustedNow());}
+    catch(RuntimeException e){System.err.println("held consultation request was not checked after an escalation: "+e.getClass().getSimpleName());}
+   }
+   return result;
+  }
   boolean destination=input.action().equals("HANDOVER_DESTINATION");
   if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action);
   var changed=new TriageCase[1];

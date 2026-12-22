@@ -1,7 +1,8 @@
 "use client";
 /**
  * My shift, as drawn (PAGES["My shift"] + EXTRA["My shift"] + INSIGHT["My shift"]): open a shift (currency, start amount), the open shift's
- * figures, Hand over for count (the cashier), Count and close by notes and coins (a different person: the service refuses the cashier),
+ * figures, Hand over for count (the cashier), Count and close by notes and coins (a different person, or the cashier when the hospital asks for no
+ * second person: setting shift_close_second_person; the service says which in canClose),
  * print the shift report and the daily cashier report, earlier shifts, reprints, and the two drawn charts. Counted cash is only added.
  */
 import {useState} from "react";
@@ -14,7 +15,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import {Actions,Badge,Btn,Card,Chart,Cols,Grid2,Head,Line,List,Note,Page,Row,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
+import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {Preview} from "./Preview";
@@ -30,11 +31,12 @@ export function MyShift(){
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [doc,setDoc]=useState<{d:PrintedDoc;title:string}|null>(null);const [err,setErr]=useState("");
  const shifts=useGet<R[]>("shifts",undefined,[tick]);
  const ledgers=useGet<R[]>("config/ledger-accounts",undefined,[tick]);
- const acctOpts=listOf(ledgers.data).filter(x=>str(x.status)==="ACTIVE").map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.name)}));
+ const tenders=useTenders();
+ const acctOpts=moneyAccounts(listOf(ledgers.data),tenders.active).map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.name)}));
  const currencies=useGet<R[]>("config/currencies");
  const settings=useGet<{settings?:R[]}>("settings");
  const all=listOf(shifts.data);
- useFacilityProfile();const dir=useStaffDirectory();const tenders=useTenders();
+ useFacilityProfile();const dir=useStaffDirectory();
  const who=(s:R)=>dir.find(str(s.cashierId))?.displayName?.trim()||str(s.cashierLabel)||(s.mine?w("You"):"—");
  const closer=(s:R)=>dir.find(str(s.closedBy))?.displayName?.trim()||str(s.closedByLabel)||"—";
  const myOpen=all.find(s=>s.mine===true&&str(s.status)==="OPEN");const mine=myOpen??all.find(s=>s.mine===true&&str(s.status)==="SUBMITTED");
@@ -53,13 +55,15 @@ export function MyShift(){
     const r=await call("POST","shifts",{body:{currency:v.cur,openingFloatMinor:m.minor}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const cur=str(current?.currency);const dec=decimalsFor(digits,cur);const exp=numv(current?.expectedCashMinor);
  const counted=(v:Record<string,string>)=>den?den.reduce((s,d)=>s+d*(Number.parseInt(v["d"+d]||"0",10)||0),0):(()=>{const m=toMinor(v.total??"",dec);return m.ok?m.minor:null;})();
- const hand:Act={id:"hand",label:w("Hand over for count"),icon:<Send aria-hidden="true"/>,kind:"p",
-  form:{title:w("Hand over the drawer for counting"),ok:w("Hand over"),icon:<Send aria-hidden="true"/>,info:w("Another person counts the money and closes the shift."),
+ // The cashier may count and close the own shift: the hospital asks for no second person.
+ const alone=current?.mine===true&&current.canClose===true;
+ const hand:Act={id:"hand",label:w("Hand over for count"),icon:<Send aria-hidden="true"/>,kind:alone?undefined:"p",
+  form:{title:w("Hand over the drawer for counting"),ok:w("Hand over"),icon:<Send aria-hidden="true"/>,info:w(alone?"The drawer takes no more money. Then count it and close the shift.":"Another person counts the money and closes the shift."),
    fields:[{k:"c",label:w("The drawer is ready to be counted"),type:"check"}],
    run:async()=>{const r=await call("POST","shifts/"+str(current?.shiftId)+"/submit",{body:{expectedVersion:numv(current?.version)}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
- const close:Act={id:"closecount",label:w("Count and close"),icon:<Calculator aria-hidden="true"/>,kind:current?.mine?undefined:"p",
+ const close:Act={id:"closecount",label:w("Count and close"),icon:<Calculator aria-hidden="true"/>,kind:current?.mine&&!alone?undefined:"p",
   disabled:current?.canClose===true?undefined:w("A different person counts and closes the shift."),
-  form:{title:w("Count and close (not the cashier)"),ok:w("Close shift"),icon:<Checks aria-hidden="true"/>,
+  form:{title:w(alone?"Count and close":"Count and close (not the cashier)"),ok:w("Close shift"),icon:<Checks aria-hidden="true"/>,
    fields:[...(den&&dec!==null?den.map(d=>({k:"d"+d,label:f.money(d,cur)+" × "+w("how many"),type:"text" as const,optional:true})):[{k:"total",label:w("Counted"),type:"money" as const}]),{k:"why",label:w("Variance reason, if different"),type:"area",optional:true}],
    live:v=>{const t=counted(v);return <p className="cx-big" aria-live="polite">{w("Counted:")} {t===null?"—":f.money(t,cur)}</p>;},
    run:async v=>{const t=counted(v);if(t===null||(den&&t===0))return w("Count the drawer first");const diff=t-exp;
@@ -73,9 +77,10 @@ export function MyShift(){
     {k:"amt",label:w("Amount"),type:"money" as const},{k:"ref",label:w("Reference"),type:"text" as const}],
    run:async(o:Record<string,string>)=>{const kind=o.kind||kindDef;const m=toMinor(o.amt,decimalsFor(digits,o.cur));
     if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(o.from===o.to)return w("The two accounts must be different");
-    const shiftId=kind==="BANK_DEPOSIT"&&current?.mine===true&&str(current.status)==="OPEN"?str(current.shiftId):undefined;
-    const r=await call("POST","ledger/transfers",{body:{kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:m.minor,currency:o.cur,reference:o.ref.trim(),...(shiftId?{shiftId}:{})}});
-    if(!r.ok)return refusal(w,r.code);done(w("Saved"));
+    const shiftId=isCashAccount(tenders.active,o.from)&&current?.mine===true&&str(current.status)==="OPEN"?str(current.shiftId):undefined;
+    const r=await call<R>("POST","ledger/transfers",{body:{kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:m.minor,currency:o.cur,reference:o.ref.trim(),...(shiftId?{shiftId}:{})}});
+    if(!r.ok)return refusal(w,r.code);done(sentOrSaved(w,r.data));
+    if(isRequest(r.data))return "";
     if(kind==="BANK_DEPOSIT"&&shiftId)await print("print/deposit-slips/"+shiftId,{},w("Bank or mobile money deposit slip"));
     return "";}});
  const depositBank:Act={id:"depbank",label:w("Deposit to bank"),icon:<Landmark aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),form:transferForm("BANK_DEPOSIT")};
@@ -92,7 +97,7 @@ export function MyShift(){
  const otherWays=tenders.active.filter(x=>str(x.kind)!=="CASH");
  const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
  return <Page>
-  <Head icon={<Clock/>} title={w("My shift")} sub={w("Open, take payments, count, submit. A supervisor closes.")}/>
+  <Head icon={<Clock/>} title={w("My shift")} sub={w(alone?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
   {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
@@ -103,13 +108,13 @@ export function MyShift(){
    <Line a={w("Receipts")} b={current.receiptsCount==null?"—":String(numv(current.receiptsCount))}/>
    {str(current.status)==="SUBMITTED"?<>
     <Line a={w("Expected in the drawer")} b={f.money(exp,cur)} t/>
-    <Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("Handed over. A different person counts and closes it.")}</Note>
+    <Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w(alone?"Handed over. Count the money and close the shift.":"Handed over. A different person counts and closes it.")}</Note>
     <Actions items={[close]} open={open} setOpen={setOpen} onDone={done}/>
     <Row><Btn label={w("Print shift report")} icon={<Printer aria-hidden="true"/>} onClick={()=>void print("print/shifts/"+str(current.shiftId),{},w("Shift reconciliation"))}/></Row>
    </>:<>
     <Line a={w("Expected in the drawer")} b={f.money(exp,cur)} t/>
     {!current.mine&&<><Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("The cashier has not handed over. A supervisor may count and close.")}</Note><Actions items={[close]} open={open} setOpen={setOpen} onDone={done}/></>}
-    {current.mine&&<Actions items={[current.canSubmit!==false&&hand]} open={open} setOpen={setOpen} onDone={done}/>}
+    {current.mine&&<Actions items={[alone&&close,current.canSubmit!==false&&hand]} open={open} setOpen={setOpen} onDone={done}/>}
     <Actions items={[daily,depositBank,showMove&&moveMoney]} open={open} setOpen={setOpen} onDone={done}/>
    </>}
   </Card>}

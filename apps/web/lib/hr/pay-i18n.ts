@@ -149,7 +149,7 @@ const D = {
  "home.changeAccount": ["Change my payment account", "Changer mon compte"],
  // ---- runs
  "runs.title": ["Monthly payroll", "Paie mensuelle"],
- "runs.sub": ["Prepared by payroll, approved by another person, then paid and reconciled.", "Préparée par la paie, approuvée par une autre personne, puis payée et rapprochée."],
+ "runs.sub": ["Calculate, check, approve, pay, reconcile.", "Calculer, contrôler, approuver, payer, rapprocher."],
  "runs.calculate": ["Calculate a month", "Calculer un mois"],
  "runs.calcSubmit": ["Calculate", "Calculer"],
  "runs.newPeriod": ["Open a pay period", "Ouvrir une période de paie"],
@@ -288,7 +288,7 @@ const D = {
  "bank.title": ["Bank file layouts", "Formats des fichiers bancaires"],
  "questions.title": ["Pay questions", "Questions de paie"],
  "changes.title": ["Changes this month", "Éléments du mois"],
- "changes.sub": ["Bonuses, arrears and corrections, paid with the month.", "Primes, rappels et corrections, payés avec le mois."],
+ "changes.sub": ["Bonuses, arrears and unpaid days.", "Primes, rappels et jours non payés."],
  "changes.add": ["Add a change", "Ajouter"],
  "changes.formTitle": ["Change of the month", "Élément du mois"],
  "changes.amountOrDays": ["Amount or days", "Montant ou jours"],

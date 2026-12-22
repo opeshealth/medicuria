@@ -6,7 +6,7 @@
  * the four counts, the head's More button and the two charts; the drawers: the patient's bed (Item/Detail, Ward round note, Save ward
  * round, Order or prescribe, Give a task, Transfer, Discharge, Full record), a free or reserved bed, Admit a patient, Transfer, Discharge.
  *
- * Reads (beds service, M04): the stays the doctor is responsible for (/api/beds/proxy/encounter-worklist-mine), each stay's bed
+ * Reads (beds service, M04): the stays the doctor is responsible for (/api/beds/proxy/encounter-worklist-my-stays), each stay's bed
  * (/placement/<stay>), the wards and free beds (/occupancy) and each ward's beds (/board/<ward>). V1176: "Still to see today" and "Seen today"
  * come from /doctor-rounds (a saved ward round note, or a doctor's round recorded at the bed, on the hospital's day); a reserved bed carries the
  * visit it is held for, and Release ends that reservation (encounter.release_bed_proposal). Discharge keeps asking who authorises it: a rule.
@@ -32,6 +32,8 @@ import {sameNames} from "../../../../lib/registry/same-name";
 import {uuidV4} from "../../../../lib/uuid";
 import {EncounterPicker,PatientPicker} from "../../../shared-pickers/pickers";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords} from "./encounter-commands";
+import {isDischargeWait,type DischargeWaitCode,type WithoutPayment} from "../../../../lib/beds/discharge-payment.mjs";
+import {PaymentWait} from "../../../beds/PaymentWait";
 import {askFollowUp,confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
 import {useJsonRead} from "../DrawnMore";
 import {PageMore} from "../PageMore";
@@ -156,7 +158,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const lang=useLang(asked),t=TEXT[lang];
  const facility=useFacilityProfile();
  const [now]=useState(()=>Date.now());
- const mine=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
+ const mine=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-my-stays",parseVisits);
  const occupancy=useJsonRead<Ward[]>("/api/beds/proxy/occupancy",parseWards);
  const visits=useMemo(()=>mine.data??[],[mine.data]);
  const [places,setPlaces]=useState<Record<string,Placement>>({});
@@ -296,7 +298,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    followsBooked.add(v.encounterId);
   }
   setDrawerBusy(false);
-  setDrawerMsg((end.ok?t.dischargedDone:t.discharged)+(disFollow?" "+t.dischargedFollow:""));};
+  setDrawerMsg((end.ok?t.dischargedDone:t.discharged)+(!end.ok&&isDischargeWait(end.code)?" "+serverMessage(end.code,lang):"")+(disFollow?" "+t.dischargedFollow:""));};
  const bedBusyRef=useRef(false);
  const bedAssign=async(b:BedRow)=>{
   if(!bedPatient||!bedEncounter){setDrawerError(t.needPatientStay);return;}
@@ -326,12 +328,13 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   setDrawerBusy(false);
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
   freshBoards();setDrawer(null);say(t.reservationEnded);};
- const bedRelease=async(b:BedRow)=>{
+ const [bedWait,setBedWait]=useState<{assignment:string;code:DischargeWaitCode}|null>(null);
+ const bedRelease=async(b:BedRow,ground?:WithoutPayment)=>{
   if(!b.assignmentId){setDrawerError(t.unknown);return;}
   if(!(await confirmAccessible(t.release+": "+t.bedWord.replace("{b}",b.bed)+"?",lang,{title:t.release,tone:"danger"})))return;
   if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
-  const r=await bff("beds","POST","release/"+b.assignmentId,{body:{commandId:uuidV4(),reason:bedReleaseReason}});
-  bedBusyRef.current=false;setDrawerBusy(false);
+  const r=await bff("beds","POST","release/"+b.assignmentId,{body:{commandId:uuidV4(),reason:bedReleaseReason,...(ground?{withoutPayment:ground}:{})}});
+  bedBusyRef.current=false;setDrawerBusy(false);setBedWait(!r.ok&&isDischargeWait(r.error)?{assignment:b.assignmentId,code:r.error}:null);
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
   setDrawerMsg(t.bedReleased);setDrawer({kind:"bed",ward:drawer?.kind==="bed"?(drawer as {ward:string}).ward:"",b});};
  const bedNeedsCleaning=async(b:BedRow,evs:"DIRTY"|"CLEAN"="DIRTY")=>{
@@ -454,9 +457,10 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    <Pill tone={kind(drawer.b)==="reserved"?"warn":kind(drawer.b)==="occupied"?"rou":"ok"}>{BEDWORD[kind(drawer.b)]}</Pill><div className={cx.gap10}/>
    {kind(drawer.b)==="occupied"&&drawer.b.patientId&&drawer.b.assignmentId?<><PatientWho who={who[drawer.b.patientId.toLowerCase()]} lang={lang}/><div className={cx.gap10}/>
     <Field id="ip-brel" label={t.releaseReason}><select id="ip-brel" className={cx.in} value={bedReleaseReason} onChange={e=>setBedReleaseReason(e.target.value)}>
-     <option value="DISCHARGED">{t.relDischarge}</option><option value="TRANSFERRED">{t.relTransfer}</option><option value="BED_CHANGE">{t.relBedChange}</option>
+     <option value="DISCHARGED">{t.relDischarge}</option><option value="TRANSFERRED">{t.relTransfer}</option>
      <option value="ASSIGNED_IN_ERROR">{t.relError}</option><option value="DECEASED">{t.relDeceased}</option></select></Field>
     {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
+    {bedWait?.assignment===drawer.b.assignmentId&&<PaymentWait lang={lang} code={bedWait.code} busy={drawerBusy} transfer={bedReleaseReason==="TRANSFERRED"} onGoOn={g=>void bedRelease(drawer.b,g)}/>}
     <Acts><Btn red icon={LogOut} busy={drawerBusy} onClick={()=>void bedRelease(drawer.b)}>{t.release}</Btn>
      <Btn icon={SprayCan} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b)}>{t.needsCleaning}</Btn></Acts></>
    :kind(drawer.b)==="occupied"?<PatientWho who={drawer.b.patientId?who[drawer.b.patientId.toLowerCase()]:undefined} lang={lang}/>

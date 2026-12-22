@@ -16,7 +16,7 @@ import {useSearchParams} from "next/navigation";
 import {DrugDetailPage,PrescriptionDetailPage} from "./PharmacyDetailPages";
 import {BatchExpiryPage,ExpiryListPage,InteractionListPage,OutOfStockPage,StockCountPage} from "./PharmacyStockPages";
 import {batchHref,interactionListHref,medicineHref,prescriptionHref,stockViewHref,validBatchRef,validMedicineRef,validOrderRef,validStockView} from "./detail-links";
-import type {ReactNode} from "react";
+import type {ReactNode,RefObject} from "react";
 import {Barcode,BookOpen,CalendarClock,ClipboardList,PackageX,ShieldAlert,MessageCircleQuestion,PauseCircle,Play,RefreshCw,Repeat,SlidersHorizontal,Truck,Plus,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -27,8 +27,9 @@ import {PharmacySettings} from "./PharmacySettings";
 import {DrawnHost} from "./drawn/dw-classes";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {dispenseInOne} from "../../lib/pharmacy/dispense-in-one.mjs";
+import {WITNESS_WORDS} from "../../lib/pharmacy/witness-words.mjs";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {Badge,FacilityDateTimeInput,InFrontDialog,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,useConfirmDialog,useInFrontAwareConfirm} from "../dashboards/kit";
+import {Badge,InFrontDialog,PatientBanner,StateMessage,TabList,TabPanel,useConfirmDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {InteractionPanel,type InteractionChoice,type InteractionScreen} from "../medication/InteractionPanel";
 import {medicationCall} from "../../lib/medication/client";
@@ -96,7 +97,7 @@ const dict={
   invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Enregistré."},
 };
 type T=(typeof dict)["en"];
-type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void;notice?:string};
+type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>,secret?:Record<string,string>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void;notice?:string};
 const s=(v:unknown)=>v==null?"":String(v);
 const qty=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
 // The queue's "not set up" state opens the release screen on its settings tab: one read, in memory only.
@@ -106,7 +107,6 @@ function takeSettingsTab(){const value=settingsTabHandoff;settingsTabHandoff=fal
 const langOfT=(t:unknown):Locale=>t===(dict.fr as unknown)?"fr":"en";
 const label=(t:T,v:unknown)=>t.states[s(v)]??stateLabel(s(v),langOfT(t));
 /** Now as a datetime-local value, so the time field shows the browser clock instead of a raw ISO string. */
-const localNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 type Err=Record<string,string>;
 type Option={value:string;label:string};
 type InputProps={t:T;id:string;label:string;value:string;onChange:(v:string)=>void;required?:boolean;error?:string;hint?:string;type?:string;list?:string[]};
@@ -155,7 +155,7 @@ function useMissingSetup():string[]|null{
 }
 const codeText=(t:T,code:unknown)=>stateLabel(s(code),langOfT(t));
 /** Plain sentences for the refusals the pharmacy service gives. Wording only: the code and the server's decision are never changed. Any other code keeps the general sentence. */
-const REFUSALS:Record<string,[string,string]>={
+const REFUSALS:Record<string,[string,string]>={...WITNESS_WORDS,
  batch_recalled:["This batch was recalled. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot a été rappelé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
  batch_quarantined:["This batch is on hold. Do not hand it over until the hold is lifted, or prepare another batch.","Ce lot est mis en attente. Ne le remettez pas avant la levée de l’attente, ou préparez un autre lot."],
  batch_expired:["This batch has expired. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot est périmé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
@@ -183,9 +183,7 @@ const REFUSALS:Record<string,[string,string]>={
  reviewer_must_be_independent:["The person who proposed this cannot review it. Ask a different authorised person.","La personne qui l’a proposé ne peut pas le revoir. Demandez à une autre personne autorisée."],
  resolver_must_be_independent:["The person who proposed this outcome cannot confirm it. Ask a different authorised person.","La personne qui a proposé ce résultat ne peut pas le confirmer. Demandez à une autre personne autorisée."],
  reconciler_must_be_independent:["The person who handed this over cannot reconcile it. Ask a different authorised person.","La personne qui a effectué la remise ne peut pas la rapprocher. Demandez à une autre personne autorisée."],
- witness_must_be_independent:["The witness must be a different person from the one handing over.","Le témoin doit être une autre personne que celle qui effectue la remise."],
  release_approver_must_be_independent:["The person who prepared this medicine cannot check it. Ask a different authorised person.","La personne qui a préparé ce médicament ne peut pas le contrôler. Demandez à une autre personne autorisée."],
- witness_required:["This product needs a witness. Enter the witness before handing over.","Ce produit exige un témoin. Indiquez le témoin avant la remise."],
  already_handed_over:["This dispense was already handed over.","Cette dispensation a déjà été remise."],
  unresolved_exception:["There is an open exception on this dispense. Resolve it first.","Une exception est ouverte pour cette dispensation. Résolvez-la d’abord."],
  outcome_not_applicable:["That outcome does not fit this dispense's state.","Ce résultat ne correspond pas à l’état de la dispensation."],
@@ -285,12 +283,12 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
  // One command id (Idempotency-Key) per intent: the same route with the same values reuses it after a lost or unanswered reply, so a retry replays instead of acting twice.
  // Success or a definite answer retires it; changed values are a new intent and get a new id.
  const intents=useRef<Record<string,string>>({});
- const post=async(route:string,body:Record<string,unknown>):Promise<boolean>=>{
+ const post=async(route:string,body:Record<string,unknown>,secret?:Record<string,string>):Promise<boolean>=>{
   if(pending.current||admissionDenied.current)return false;pending.current=true;setBusy(true);setNotice("");
   const intent=route+" "+JSON.stringify(body);
   const idempotencyKey=intents.current[intent]??(intents.current[intent]=uuidV4());
   try{
-   const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey});
+   const r=await bff<Row>("pharmacy","POST",route,{body:secret?{...body,...secret}:body,idempotencyKey});
    if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
    if(!r.ok){explain(r.status,r.error,true);return false;}
    if(!r.data||typeof r.data!=="object"){setNotice(t.denied+serverMessage("invalid_response",lang));return false;}
@@ -358,7 +356,7 @@ const ONE={
  en:{action:"Dispense",title:"Dispense this prescription",lead:"One form: stock is reserved, the release is requested from the medication service, your checks are recorded and the medicine is handed over. If the service refuses a step, the dispense stops there and you can continue it from this queue.",
   location:"Take stock from",noStock:"No stock of this medicine is available. Open the record to propose a substitution.",checks:"Preparation checks: tick each one you have done",done:"Dispensed and handed over.",
   stopped:"Stopped at",reviewFirst:"Answer the drug interaction check above before dispensing.",steps:{dispenses:"reserving stock","interaction-review":"the drug interaction review",read:"reading the dispense","release-request":"requesting the release",preparation:"recording the preparation checks","release-consumption":"the release decision",handover:"the handover"},
-  reasons:{blocked:"An interaction on the hospital's list stops this prescription. It cannot be dispensed.",refused:"The pharmacy service refused this step.",unavailable:"The dispense could not be read. Refresh the queue and try again.",witness_required:"This medicine needs a witness. Choose the witness and dispense again.",stop_requested:"The prescriber asked to stop this dispense. Open Dispensing exceptions.",DENIED:"The medication service denied the release. Open Dispensing exceptions.",CONSUME_PENDING:"The release decision is not known yet. Open Dispensing exceptions."}},
+  reasons:{blocked:"An interaction on the hospital's list stops this prescription. It cannot be dispensed.",refused:"The pharmacy service refused this step.",unavailable:"The dispense could not be read. Refresh the queue and try again.",witness_required:"This medicine needs a witness. The witness types their staff ID and PIN; then dispense again.",stop_requested:"The prescriber asked to stop this dispense. Open Dispensing exceptions.",DENIED:"The medication service denied the release. Open Dispensing exceptions.",CONSUME_PENDING:"The release decision is not known yet. Open Dispensing exceptions."}},
  fr:{action:"Dispenser",title:"Dispenser cette prescription",lead:"Un seul formulaire : le stock est réservé, la libération est demandée au service des médicaments, vos contrôles sont enregistrés et le médicament est remis. Si le service refuse une étape, la dispensation s'arrête là et vous pouvez la reprendre depuis cette file.",
   location:"Prendre le stock de",noStock:"Aucun stock de ce médicament n'est disponible. Ouvrez le dossier pour proposer une substitution.",checks:"Contrôles de préparation : cochez chacun de ceux que vous avez faits",done:"Dispensé et remis.",
   stopped:"Arrêt à l'étape",reviewFirst:"Répondez au contrôle des interactions ci-dessus avant de dispenser.",steps:{dispenses:"réservation du stock","interaction-review":"revue des interactions médicamenteuses",read:"lecture de la dispensation","release-request":"demande de libération",preparation:"enregistrement des contrôles de préparation","release-consumption":"décision de libération",handover:"remise"},
@@ -371,7 +369,7 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
  const prep=useCodes(get,"PREPARATION_CHECKS","DEFAULT"),recipientChecks=useCodes(get,"RECIPIENT_CHECKS","DEFAULT");
  const product=s(row.productCode),started=uuid.test(s(row.latestDispenseId))&&["RESERVED","RELEASE_REQUESTED","PREPARED","AUTHORIZED"].includes(s(row.latestDispenseStatus));
  const places=stock?unique(stock.filter(r=>s(r.productCode)===product&&Number(s(r.available)||"0")>0).map(r=>s(r.locationCode))):null;
- const [f,setF]=useState({location:"",recipient:patient,check:"",witness:""});
+ const [f,setF]=useState({location:"",recipient:patient,check:"",witness:""});const pin=useRef<HTMLInputElement>(null);
  const [picked,setPicked]=useState<string[]>([]),[ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({}),[stoppedAt,setStoppedAt]=useState("");
  const [dispenseId,setDispenseId]=useState(started?s(row.latestDispenseId):"");
  // The interaction screening of this prescription and what the pharmacist decided about it; recorded with the dispense, before the release is requested.
@@ -401,7 +399,8 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
   setErrors(found);setStoppedAt("");setReviewError("");
   if(Object.keys(found).length)return;
   const r=await dispenseInOne({get,post,...(needsReview?{review}:{})},{dispenseId,orderRef:s(row.orderRef).toLowerCase(),productCode:product,quantity:s(row.quantity),unit:s(row.unit),locationCode:location,checks:picked,
-   recipientRef:f.recipient.trim(),recipientCheckCode:f.check,instructionsAcknowledged:ack,witnessId:f.witness,occurredAt:new Date().toISOString()});
+   recipientRef:f.recipient.trim(),recipientCheckCode:f.check,instructionsAcknowledged:ack,...(f.witness.trim()?{witness:{witnessStaffId:f.witness.trim(),witnessPin:pin.current?.value??""}}:{})});
+  if(pin.current)pin.current.value="";
   if(r.dispenseId)setDispenseId(r.dispenseId);
   if(r.done){onDone();return;}
   if(r.reason==="witness_required")setErrors({witness:t.witnessNeeded});
@@ -423,7 +422,7 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
    <FormSection legend={t.names["M13-S04"]} columns={2}>
     <Input t={t} id="pd-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
     <Pick t={t} id="pd-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={recipientChecks?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={recipientChecks&&!recipientChecks.length?t.noChecks:undefined}/>
-    <StaffPicker id="pd-w" label={t.witness} lang={lang} error={errors.witness} value={f.witness} onChange={set("witness")}/>
+    <WitnessFields t={t} id="pd-w" lang={lang} error={errors.witness} value={f.witness} onChange={set("witness")} pin={pin}/>
    </FormSection>
    <CheckField id="pd-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
    <div aria-live="polite">{stoppedAt&&<p role="alert">{stoppedAt}{reviewError?" "+reviewError:notice?" "+notice:""}</p>}</div>
@@ -664,6 +663,12 @@ function Release({t,get,post,busy,setNotice}:Props){
      :<button className={PRIMARY} type="button" disabled={busy||d.status!=="PREPARED"} onClick={()=>act("release-consumption")}><KeyRound {...I}/>{t.consume}</button>}</div></div>}
  </>;
 }
+/** The second person: their own staff ID and PIN. The PIN field is read once and cleared, never kept in state. */
+function WitnessFields({t,id,lang,required,error,value,onChange,pin}:{t:T;id:string;lang:string;required?:boolean;error?:string;value:string;onChange:(v:string)=>void;pin:RefObject<HTMLInputElement|null>}){
+ const fr=lang==="fr";
+ return <><Input t={t} id={id} label={t.witness} required={required} error={error} value={value} onChange={onChange} hint={fr?"Identifiant du personnel : un second infirmier, pharmacien ou médecin.":"Staff ID: a second nurse, pharmacist or doctor."}/>
+  <label htmlFor={id+"-pin"}>{fr?"PIN du témoin":"Witness PIN"}<input id={id+"-pin"} ref={pin} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={256} defaultValue=""/></label></>;
+}
 function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const lang=langOfT(t);
  const {ask,dialog}=useConfirmDialog(lang);
@@ -671,11 +676,11 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const [options,reload]=useDispenseOptions(t,get);
  const codes=useCodes(get,"RECIPIENT_CHECKS","DEFAULT");
  const patientName=usePatientNames([d?s(d.patientRef):""]);const med=useMedicineNames(t);
- const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});const [ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({});
+ const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:""});const pin=useRef<HTMLInputElement>(null);const [ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({});
  const set=(k:keyof typeof f)=>(v:string)=>{setErrors(x=>({...x,[k]:""}));setF(x=>({...x,[k]:v}));};
  const [labelOpen,setLabelOpen]=useState(false);
  const allergyStatus=usePatientAllergyStatus(s(d?.patientRef)||null,lang);
- useEffect(()=>{setF({recipient:"",check:"",quantity:s(d?.quantity)||"",witness:"",occurred:localNow()});setAck(false);setErrors({});setLabelOpen(false);},[id,d?.quantity]);
+ useEffect(()=>{setF({recipient:"",check:"",quantity:s(d?.quantity)||"",witness:""});setAck(false);setErrors({});setLabelOpen(false);},[id,d?.quantity]);
  const decision=((d?.decision as Row[]|undefined)??[])[0];
  const witnessRequired=Boolean(d?.witnessRequired);
  const refresh=()=>{void load();void reload();};
@@ -684,14 +689,14 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
   if(!f.recipient.trim())found.recipient=t.fieldRequired;
   if(!f.check.trim())found.check=t.fieldRequired;
   if(!qty.test(f.quantity))found.quantity=t.badQty;
-  if(witnessRequired&&!f.witness)found.witness=t.witnessNeeded;else if(f.witness&&!uuid.test(f.witness))found.witness=t.invalid;
-  if(Number.isNaN(Date.parse(f.occurred)))found.occurred=t.fieldRequired;
+  if(witnessRequired&&(!f.witness.trim()||!pin.current?.value))found.witness=t.witnessNeeded;
   if(!ack)found.ack=t.fieldRequired;
   setErrors(found);
   if(!uuid.test(id)||Object.keys(found).length){setNotice(t.invalid);return;}
   const ok=await ask({title:t.handover,message:`${patientName(d?.patientRef)} · ${med(d?.productCode)} · ${f.quantity} ${s(d?.unit)}`,confirmLabel:t.handover,tone:"primary"});
   if(!ok)return;
-  void post("dispenses/"+id+"/handover",{recipientRef:f.recipient.trim(),recipientCheckCode:f.check.trim(),quantity:f.quantity,instructionsAcknowledged:ack,witnessId:f.witness?f.witness.toLowerCase():null,occurredAt:new Date(f.occurred).toISOString()}).then(refresh);
+  void post("dispenses/"+id+"/handover",{recipientRef:f.recipient.trim(),recipientCheckCode:f.check.trim(),quantity:f.quantity,instructionsAcknowledged:ack,witnessId:null},witnessRequired?{witnessStaffId:f.witness.trim(),witnessPin:pin.current?.value??""}:undefined).then(refresh);
+  if(pin.current)pin.current.value="";
  };
  const switchDispense=async(value:string)=>{
   if(f.recipient||f.check||f.quantity||f.witness||ack){
@@ -702,6 +707,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  };
  return <>
   <div className={"form-stack "+PANEL}><Pick t={t} id="ph-id" label={t.dispense} value={id} options={options} onChange={value=>void switchDispense(value)}/></div>
+  {!d&&options&&!options.length&&<StateMessage kind="empty" message={t.stageEmpty.handover+(lang==="fr"?" Ici vous remettez au patient un médicament déjà préparé et contrôlé. Il apparaît dès que la préparation est terminée.":" Here you hand a medicine that is prepared and checked to the patient. It appears as soon as its preparation is finished.")}/>}
   {d&&<PatientBanner name={patientName(d.patientRef)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)+" · "+t.batch+" "+(s(d.batchNo)||"—")} location={label(t,d.status)} allergy={allergyStatus} lang={lang}/>}
   {d&&<form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();void confirm();}}>
    <div className={BAR}><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
@@ -712,8 +718,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
     <Input t={t} id="ph-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
     <Pick t={t} id="ph-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={codes?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={codes&&!codes.length?t.noChecks:undefined}/>
     <Input t={t} id="ph-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={t.prescribed+": "+s(d.quantity)+" "+s(d.unit)+(med.packs(d.productCode,f.quantity)?" · "+med.packs(d.productCode,f.quantity):"")}/>
-    <StaffPicker id="ph-w" label={t.witness} lang={lang} required={witnessRequired} error={errors.witness} value={f.witness} onChange={set("witness")}/>
-    <FacilityDateTimeInput id="ph-o" label={t.occurred} lang={lang} required value={f.occurred} onChange={set("occurred")}/>
+    {witnessRequired&&<WitnessFields t={t} id="ph-w" lang={lang} required error={errors.witness} value={f.witness} onChange={set("witness")} pin={pin}/>}
    </FormSection>
    <CheckField id="ph-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
    <FormActions primary={t.handover} icon={<HandHelping {...I}/>} primaryClassName={PRIMARY} disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)}

@@ -58,7 +58,7 @@ public final class DiagnosisJdbc {
    return s.executeUpdate();
   }
  }
- private static void notFuture(Entry e,Instant now){if(e.onsetOn()!=null&&e.onsetOn().isAfter(now.atZone(java.time.ZoneOffset.UTC).toLocalDate()))throw new Refused("invalid_diagnosis");}
+ private static void notFuture(TrustedAccessContext a,Entry e,Instant now){if(e.onsetOn()!=null&&e.onsetOn().isAfter(org.medicuria.safety.HospitalDay.of(a,now)))throw new Refused("invalid_diagnosis");}
  private static void validate(Entry e){
   if(e==null||!SYSTEMS.contains(e.codeSystem())||e.code()==null||!CODE.matcher(e.code()).matches()||e.display()==null||e.display().isBlank()||e.display().length()>200
      ||!CERTAINTY.contains(e.certainty())||!ROLES.contains(e.role()))throw new Refused("invalid_diagnosis");
@@ -100,19 +100,20 @@ public final class DiagnosisJdbc {
  }
 
  public Result record(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,Entry e,Instant now){
-  need(a,"diagnosis:record");validate(e);notFuture(e,now);
+  need(a,"diagnosis:record");validate(e);notFuture(a,e,now);
   return tx(c->{
    UUID done=replay(c,command,encounter,patient,e);if(done!=null)return new Result(done,true);
    checkPatient(c,patient);
    UUID id=UUID.randomUUID();insert(c,a,id,command,encounter,patient,e,null,now);
    outbox(c,a,id,"diagnosis.recorded",command);
+   FacilityAudit.done(c,a,patient,"M05","diagnosis.recorded",command);
    return new Result(id,false);
   });
  }
 
  /** Correction: the old diagnosis is closed as SUPERSEDED and a new row (pointing back at it) becomes the live one, atomically. */
  public Result supersede(TrustedAccessContext a,UUID command,UUID oldId,Entry e,Instant now){
-  need(a,"diagnosis:correct");validate(e);notFuture(e,now);
+  need(a,"diagnosis:correct");validate(e);notFuture(a,e,now);
   return tx(c->{
    UUID encounter,patient;String status;
    try(PreparedStatement s=c.prepareStatement("SELECT encounter_id,patient_id,status FROM encounter_diagnoses WHERE diagnosis_id=?")){
@@ -125,6 +126,7 @@ public final class DiagnosisJdbc {
    if(exec(c,"UPDATE encounter_diagnoses SET status='SUPERSEDED',closed_by=?,closed_at=? WHERE diagnosis_id=? AND status='ACTIVE'",a.actorId(),now,oldId)!=1)throw new Refused("diagnosis_closed");
    UUID id=UUID.randomUUID();insert(c,a,id,command,encounter,patient,e,oldId,now);
    outbox(c,a,oldId,"diagnosis.superseded",command);outbox(c,a,id,"diagnosis.recorded",command);
+   FacilityAudit.done(c,a,patient,"M05","diagnosis.corrected",command);
    return new Result(id,false);
   });
  }
@@ -133,13 +135,36 @@ public final class DiagnosisJdbc {
   need(a,"diagnosis:correct");
   if(reasonCode==null||!REASON.matcher(reasonCode).matches())throw new Refused("invalid_reason");
   tx(c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT status FROM encounter_diagnoses WHERE diagnosis_id=?")){
+   UUID patient;
+   try(PreparedStatement s=c.prepareStatement("SELECT status,patient_id FROM encounter_diagnoses WHERE diagnosis_id=?")){
     s.setQueryTimeout(5);s.setObject(1,diagnosisId);
-    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");if(!"ACTIVE".equals(r.getString(1)))throw new Refused("diagnosis_closed");}
+    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");if(!"ACTIVE".equals(r.getString(1)))throw new Refused("diagnosis_closed");patient=r.getObject(2,UUID.class);}
    }
    if(exec(c,"UPDATE encounter_diagnoses SET status='ENTERED_IN_ERROR',error_reason=?,closed_by=?,closed_at=? WHERE diagnosis_id=? AND status='ACTIVE'",reasonCode,a.actorId(),now,diagnosisId)!=1)throw new Refused("diagnosis_closed");
    outbox(c,a,diagnosisId,"diagnosis.entered_in_error",UUID.randomUUID());
+   FacilityAudit.done(c,a,patient,"M05","diagnosis.entered_in_error",diagnosisId);
    return null;
+  });
+ }
+
+ /**
+  * The diagnoses in force of one patient over every visit, newest first; a record merged into this one counts (V1236). Ruled-out ones are left out.
+  * Each row names its visit. Only for a patient in the caller's care scope. At most 500 rows.
+  */
+ public List<Map<String,Object>> activeOfPatient(TrustedAccessContext a,UUID patient){
+  need(a,"diagnosis:read");
+  if(!a.permittedPatientIds().contains(patient))throw new Refused("not_found");
+  return tx(c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,encounter_id,code_system,code,display,certainty,diagnosis_role,status,recorded_by,recorded_at,onset_on FROM encounter_diagnoses WHERE patient_id IN (SELECT patient_chart_records(?)) AND status='ACTIVE' AND certainty<>'RULED_OUT' ORDER BY recorded_at DESC,diagnosis_id LIMIT 500")){
+    s.setQueryTimeout(5);s.setObject(1,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("diagnosisId",r.getString(1));m.put("encounterId",r.getString(2));m.put("codeSystem",r.getString(3));m.put("code",r.getString(4));m.put("display",r.getString(5));m.put("certainty",r.getString(6));m.put("role",r.getString(7));
+     m.put("status",r.getString(8));m.put("recordedBy",r.getString(9));m.put("recordedAt",r.getTimestamp(10).toInstant().toString());m.put("onsetOn",r.getString(11));out.add(m);
+    }}
+   }
+   if(!out.isEmpty())org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"diagnosis:read");
+   return out;
   });
  }
 
@@ -147,14 +172,15 @@ public final class DiagnosisJdbc {
  public List<Map<String,Object>> lineage(TrustedAccessContext a,UUID encounter){
   need(a,"diagnosis:read");
   return tx(c->{
-   List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at,onset_on FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
+   List<Map<String,Object>> out=new ArrayList<>();Set<UUID> read=new LinkedHashSet<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at,onset_on,patient_id FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
     s.setQueryTimeout(5);s.setObject(1,encounter);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();m.put("diagnosisId",r.getString(1));m.put("codeSystem",r.getString(2));m.put("code",r.getString(3));m.put("display",r.getString(4));m.put("certainty",r.getString(5));m.put("role",r.getString(6));
-     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());m.put("onsetOn",r.getString(13));out.add(m);
+     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());m.put("onsetOn",r.getString(13));out.add(m);read.add(r.getObject(14,UUID.class));
     }}
    }
+   for(UUID patient:read)org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"diagnosis:read");
    return out;
   });
  }

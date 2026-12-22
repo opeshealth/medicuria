@@ -26,6 +26,11 @@
 .in.in{box-sizing:border-box;display:block;width:100%;height:var(--control-height);min-height:var(--control-height);margin:0;padding:0 12px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--text);font:400 14px var(--font-ui)}
 .in.in:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .in.in[aria-invalid="true"]{border-color:var(--danger)}
+/* Under a vital sign: "Not measurable" and "Confirm this value" (not drawn; a sign without a value needs a reason). */
+.under{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:4px 12px 0 0;padding:0 2px;border:0;background:none;color:var(--link-strong);font:600 13px var(--font-ui);text-align:left;cursor:pointer}
+.under svg{width:14px;height:14px;flex:none}
+.under:disabled{color:var(--success);cursor:default}
+.under:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .end{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
 .btn.btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;height:auto;padding:0 16px;border-radius:5px;font:600 15px var(--font-ui);white-space:nowrap}
 .btn svg{width:15px;height:15px;flex:none}
@@ -55,6 +60,7 @@
 @media(max-width:767px){
  .in.in{height:var(--control-height-bedside);min-height:var(--control-height-bedside)}
  .card{padding:18px}
+ .under{min-height:48px}
  .end .btn.btn{flex:0 1 auto}
 }
 @media(forced-colors:active){.pill{border:1px solid CanvasText}}

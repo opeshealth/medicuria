@@ -160,6 +160,36 @@ final class AllergyPgIntegrationTest {
   assertEquals(List.of("m07.allergy_status"),fx.inTx(a,c->PatientSafetyState.lockAndRead(c,a,q,List.of("m07.allergy_status"),fx.now)).missingInputIds());
  }
 
+ /** V1236: a merge moves no row, so the kept record's reads, its state and its safety revision have to follow the pointer, and go back with a reversal. */
+ @Test void theAllergiesOfAMergedRecordCountForTheKeptRecordAndLeaveWithAReversal()throws Exception{
+  ready();setup();var a=clinician();UUID closed=fx.patient(),kept=fx.patient();
+  var entry=svc(a).record(a,UUID.randomUUID(),closed,e("S1"),fx.now);
+  svc(a).assess(a,UUID.randomUUID(),kept,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,fx.now);long before=rev(kept);
+  var caps=Set.of("patient:merge-request","patient:merge-decide");var maker=fx.who(caps);var checker=fx.who(caps);
+  var follow=new org.medicuria.registration.api.MergedRecords(){
+   @Override public void changed(Connection c,TrustedAccessContext x,UUID command,UUID patient,UUID other,java.time.Instant now)throws SQLException{new AllergyJdbc(fx.scoped(x),new ModuleGate("M07",Map.of("MEDICURIA_M07_ENABLED","true","MEDICURIA_M07_AUTHORIZATION_REF",AUTH)::get)).recordsChanged(c,x,command,patient,other,now);}
+   @Override public void committed(TrustedAccessContext x,UUID command,UUID patient,java.time.Instant now){}
+  };
+  UUID request=UUID.randomUUID();var t1=fx.now.truncatedTo(java.time.temporal.ChronoUnit.MICROS).plusSeconds(1);
+  new org.medicuria.registration.PatientIdentityJdbc(fx.scoped(maker)::open).requestMerge(maker,UUID.randomUUID(),request,closed,kept,"evidence-ref-merge",t1);
+  new org.medicuria.registration.PatientIdentityJdbc(fx.scoped(checker)::open,follow).decideMerge(checker,UUID.randomUUID(),request,true,"CONFIRMED_SAME",t1);
+  assertEquals("HAS_ALLERGIES",summary(a,kept).get("assessmentState"));assertEquals(1,l(summary(a,kept).get("entries")).size());
+  assertEquals("HAS_ALLERGIES",str("SELECT medication_allergy_status(?,?)",fx.tenant,kept));
+  assertEquals("HAS_ALLERGIES",str("SELECT state FROM safety_input_state WHERE patient_id=? AND input_id='m07.allergy_status'",kept));
+  assertEquals(before+1,rev(kept),"prescriptions already signed are assessed again");
+  refused("active_entries_exist",()->svc(a).assess(a,UUID.randomUUID(),kept,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,fx.now));
+  // Corrected from the kept record's chart; the entry stays with the record it was filed under.
+  svc(a).correct(a,UUID.randomUUID(),entry.allergyId(),1,withStatus(e("S1"),"confirmed","active","SYNTHETIC_REASON"),fx.now.plusSeconds(2));
+  assertEquals(1L,count("SELECT count(DISTINCT patient_id) FROM allergy_intolerance_versions WHERE allergy_id=?",entry.allergyId()));
+  var t2=t1.plusSeconds(60);
+  var preview=new org.medicuria.registration.PatientMergeReversal(fx.scoped(maker)::open);UUID undo=UUID.randomUUID();
+  preview.request(maker,UUID.randomUUID(),undo,closed,"evidence-ref-unmerge",(String)preview.preview(maker,closed).get("impactDigest"),t2);
+  var decide=new org.medicuria.registration.PatientMergeReversal(fx.scoped(checker)::open,follow);
+  decide.decide(checker,UUID.randomUUID(),undo,true,"WRONG_PERSON",(String)decide.preview(checker,closed).get("impactDigest"),t2);
+  assertEquals("UNKNOWN",summary(a,kept).get("assessmentState"),"somebody asks this patient again");assertTrue(l(summary(a,kept).get("entries")).isEmpty());
+  assertEquals("HAS_ALLERGIES",summary(a,closed).get("assessmentState"));assertEquals(1,l(summary(a,closed).get("entries")).size());
+ }
+
  @Test void entryShapeAndTerminologyReferencesAreValidatedAndDuplicatesUseSystemCodeAndVersionNotCodeAlone()throws Exception{
   ready();setup();var a=clinician();UUID p=fx.patient();var s=svc(a);
   Entry base=e("S1");

@@ -6,6 +6,7 @@ import {Baby,Bandage,Bed,Ellipsis,FlaskConical,Pill,Radiation,Scissors,Siren,Ste
 import {call} from "../../../lib/billing-and-cashier/client";
 import type {Failure} from "../../../lib/billing-and-cashier/client";
 import type {Page} from "../../../lib/billing-and-cashier/price-list";
+import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useBilling,useOptionLabel} from "../ui";
@@ -122,4 +123,16 @@ export function useTenders(){
  const name=useCallback((code:unknown)=>opt(str(code)),[opt]);
  return {active,name,failure:t.failure};
 }
+/** The accounts money can be moved between, as the service accepts them: assets of class 5, or the account of a way of paying. */
+export function moneyAccounts(accounts:Row[],tenders:Row[]):Row[]{
+ const paid=new Set(tenders.map(accountOf));
+ return accounts.filter(x=>str(x.status)==="ACTIVE"&&str(x.account_type??x.accountType)==="ASSET"&&(str(x.code).startsWith("5")||paid.has(str(x.code))));
+}
+const accountOf=(t:Row)=>str(t.ledger_account_code??t.ledgerAccountCode);
+/** True when the hospital's cash is kept in this account: money leaving it comes from a drawer or from cash already counted. */
+export const isCashAccount=(tenders:Row[],code:unknown)=>tenders.some(t=>str(t.kind)==="CASH"&&accountOf(t)===str(code));
+/** The hospital may want a second person for a correction: the service then answers with a request instead of doing it. */
+export const isRequest=(d:unknown)=>str((d as Row|null|undefined)?.status)==="REQUESTED"&&!!(d as Row).requestId;
+export const sentOrSaved=(w:(s:string)=>string,d:unknown)=>w(isRequest(d)?"Sent. Another person approves it under Approvals.":"Saved");
+export {receiptNo};
 export type Fail={failure?:Failure};

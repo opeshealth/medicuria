@@ -31,7 +31,8 @@ const REQ={
 
 export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:Lang;onClose:()=>void;patients:{id:string;label:string}[];onSent?:()=>void}){
  const t=REQ[lang];
- const [patient,setPatient]=useState(""),[product,setProduct]=useState<string>(PRODUCTS[0]),[units,setUnits]=useState("1"),[urgency,setUrgency]=useState<string>(URGENCY[0]);
+ // Opened from one patient's chart, the form already names that patient.
+ const [patient,setPatient]=useState(patients.length===1?patients[0].id:""),[product,setProduct]=useState<string>(PRODUCTS[0]),[units,setUnits]=useState("1"),[urgency,setUrgency]=useState<string>(URGENCY[0]);
  const [hb,setHb]=useState(""),[why,setWhy]=useState(""),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[msg,setMsg]=useState<string|null>(null);
  const pending=useRef<Record<string,string>>({});
  // Open reactions: null = could not be read (said on the form); a person without the right to read them (403) simply sees none here.

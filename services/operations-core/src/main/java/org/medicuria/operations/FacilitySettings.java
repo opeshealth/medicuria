@@ -82,6 +82,17 @@ public final class FacilitySettings {
    SettingSpec.codes("insurance_code_systems","Code systems offered for an insurer's rule","Systèmes de codes proposés pour une règle d'assureur",40,Set.of(),
     "ICD_10","ICD-10","CIM-10","TARIFF","Tariff","Tarif","NONE","None","Aucun"),
    // Drawn "Cancel" acts at once; 1 replaces it by a request that a second person decides on Approvals.
+   // Money rules (V1326): each ships so that one person can finish the work; a hospital with more staff switches the second person on.
+   SettingSpec.number("shift_close_second_person","Another person than the cashier counts and closes the shift (1 = yes, 0 = no: the cashier may close the own shift)",
+    "Une autre personne que le caissier compte et clôture le poste (1 = oui, 0 = non : le caissier peut clôturer son propre poste)",0,0,1),
+   SettingSpec.number("credit_note_needs_second_person","A credit note waits for a second person (1 = yes, 0 = no)",
+    "Un avoir attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("charge_reversal_needs_second_person","Reversing a charge waits for a second person (1 = yes, 0 = no)",
+    "L'annulation d'un acte facturé attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("money_transfer_needs_second_person","Moving money between accounts waits for a second person (1 = yes, 0 = no)",
+    "Un transfert d'argent entre comptes attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("payer_share_needs_second_person","A payer's share typed on the invoice waits for a second person (1 = yes, 0 = no)",
+    "La part d'un payeur saisie sur la facture attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
    SettingSpec.number("invoice_cancellation_needs_request","Cancelling an invoice is a request that a second person decides (1 = yes, 0 = no)",
     "L'annulation d'une facture est une demande qu'une seconde personne décide (1 = oui, 0 = non)",0,0,1),
    SettingSpec.number("ledger_show_official_layout","Ledger statements also show the official SYSCOHADA lines and the VAT position (1 = yes, 0 = no)",
@@ -138,6 +149,14 @@ public final class FacilitySettings {
     "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer) (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("finance_manager_may_change_settings","The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no)",
     "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres) (1 = oui, 0 = non)",1,0,1),
+   // An unpaid inpatient's discharge waits for the cashier (DischargeClearance, V1325; owner decision, 22 December 2026). Whether it waits at all is the
+   // ward's rule discharge.payment_before_bed_release (clinical-core V1231).
+   SettingSpec.codes("discharge_release_jobs","Jobs that may let a patient who cannot pay leave","Postes pouvant laisser sortir un patient qui ne peut pas payer",48,Set.of(),
+    "JOB_HOSPITAL_DIRECTOR","Hospital director","Directeur de l'hôpital","JOB_FINANCE_MANAGER","Finance manager","Responsable financier"),
+   SettingSpec.number("discharge_waits_for_unpriced_services","The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no)",
+    "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("discharge_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no)",
+    "Un virement ou paiement mobile enregistré par le caissier met fin à l'attente de sortie avant le contrôle d'une seconde personne (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
     "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
    // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
@@ -211,6 +230,11 @@ public final class FacilitySettings {
     "RQ","Workers' profit share [87]","Participation des travailleurs [87]",
     "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
+   // Supplier payments (V1327): the usual three-way match before a payment is recorded, by someone who neither asked for nor received the goods.
+   SettingSpec.number("supplier_payment_needs_match","A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no)",
+    "Un fournisseur n'est payé qu'après le rapprochement de la commande, de la livraison et de la facture (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("supplier_payment_separate_people","The person who asked for or received the goods does not record the payment (1 = yes, 0 = no)",
+    "La personne qui a demandé ou reçu les marchandises n'enregistre pas le paiement (1 = oui, 0 = non)",1,0,1),
    SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
    SettingSpec.codes("supplier_document_kinds","Supplier document types","Types de documents fournisseur",24,Set.of(),
@@ -324,7 +348,11 @@ public final class FacilitySettings {
    SettingSpec.number("refuse_unfit_vehicle","Refuse to dispatch a vehicle out of service or with an unfixed fault (1 = yes, 0 = no)",
     "Refuser le départ d'un véhicule hors service ou avec une panne non réparée (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("vehicle_check_valid_hours","Hours a signed vehicle check stays valid for dispatch",
-    "Heures de validité d'un contrôle du véhicule signé pour le départ",24,1,168)));
+    "Heures de validité d'un contrôle du véhicule signé pour le départ",24,1,168),
+   // Patient consent and acceptance of the receiving hospital before a patient is handed over. Off by default: both proofs
+   // can only come from an outside system, so without one nobody could hand over. Stamped on the trip and read by the database (V1329).
+   SettingSpec.number("transport_handover_check","A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no)",
+    "Un patient n'est remis qu'avec son consentement et l'acceptation de l'hôpital receveur (1 = oui, 0 = non)",0,0,1)));
   // M14 theatre sterilisation (M14CssdService, V538). Programmes of the hospital's sterilisers, the shelf life it gives a wrapped set after a
   // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
   // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
@@ -358,6 +386,9 @@ public final class FacilitySettings {
     "L'équipe doit être nommée avant le début de l'intervention (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("theatre_first_count_before_incision","Every count item must have a first count before the incision (1 = yes, 0 = no)",
     "Chaque élément compté doit avoir un premier comptage avant l'incision (1 = oui, 0 = non)",1,0,1),
+   // Readiness check before theatre (identity, site, consent, sign-in list). On by default; stamped on the case and read by the database (V1328).
+   SettingSpec.number("theatre_readiness_check","The readiness check must be done before a patient goes to theatre (1 = yes, 0 = no)",
+    "Le contrôle de préparation doit être fait avant l'entrée au bloc (1 = oui, 0 = non)",1,0,1),
    // Drawing 13 gives the ward manager a theatre menu (Theatre schedule, Book a procedure, Readiness). Shown by default as drawn; a hospital
    // whose ward managers do not book theatre hides it. It only hides menu items; what the job may do is still its M14 rights.
    // Drawing 13 "Allergies checked" before a medicine is given in theatre or recovery (V1315). A safety check: on by default, stamped on the row.

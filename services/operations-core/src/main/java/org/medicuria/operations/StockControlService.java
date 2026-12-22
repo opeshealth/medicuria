@@ -75,7 +75,7 @@ public final class StockControlService {
  }
  private void rejectExpired(UUID item,String lot){
   Long expired=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_lots "+
-   "WHERE item_id=? AND lot_code=? AND expiry_date<current_date",Long.class,item,lot);
+   "WHERE item_id=? AND lot_code=? AND expiry_date<medicuria_operations.hospital_today()",Long.class,item,lot);
   if(expired!=null&&expired>0)throw new WorkflowViolation("lot_expired");
  }
 
@@ -142,7 +142,7 @@ public final class StockControlService {
    " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id "+
    "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code "+
    " WHERE b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.item_id=r.item_id "+
-   "  AND (l.expiry_date IS NULL OR l.expiry_date>=current_date)),0) AS \"usableAvailable\" "+
+   "  AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today())),0) AS \"usableAvailable\" "+
    "FROM medicuria_operations.stock_reorder_levels r JOIN medicuria_operations.items i "+
    " ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id "+
    "WHERE r.cell_id=? AND r.facility_id=?) q "+
@@ -159,8 +159,8 @@ public final class StockControlService {
   return store.scoped(actor,()->jdbc.queryForList(
    page.sql("sku,title,lot,bin","SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.lot_code AS lot,"+
    "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,l.expiry_date::text AS \"expiryDate\","+
-   "CASE WHEN l.expiry_date<current_date THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
-   "(l.expiry_date-current_date) AS \"daysToExpiry\",l.use_first AS \"useFirst\",p.ven_class AS \"venClass\","+
+   "CASE WHEN l.expiry_date<medicuria_operations.hospital_today() THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
+   "(l.expiry_date-medicuria_operations.hospital_today()) AS \"daysToExpiry\",l.use_first AS \"useFirst\",p.ven_class AS \"venClass\","+
    "COALESCE(l.unit_cost_minor::numeric,c.weighted_avg_minor) AS \"unitCostMinor\",c.currency AS \"costCurrency\" "+
    "FROM medicuria_operations.stock_balances b JOIN medicuria_operations.stock_lots l "+
    " ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code "+
@@ -168,7 +168,7 @@ public final class StockControlService {
    "LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=b.cell_id AND p.facility_id=b.facility_id AND p.item_id=b.item_id "+
    "LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.item_id=b.item_id "+
    "WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0 AND l.expiry_date IS NOT NULL "+
-   "AND l.expiry_date<=current_date+?::int ORDER BY l.expiry_date,b.item_id,b.lot_code,b.bin_code"),page.args(actor.cell(),actor.facility(),withinDays)));
+   "AND l.expiry_date<=medicuria_operations.hospital_today()+?::int ORDER BY l.expiry_date,b.item_id,b.lot_code,b.bin_code"),page.args(actor.cell(),actor.facility(),withinDays)));
  }
 
  // ---------------------------------------------------------------- adjustments (maker-checker)

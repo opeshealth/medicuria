@@ -41,7 +41,7 @@ public final class CredentialStore {
 
   public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED }
 
-  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
+  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
 
   public record Result(Outcome outcome, String staffId, UUID userRef) {}
 
@@ -295,6 +295,7 @@ public final class CredentialStore {
           return SetResult.WRONG_CURRENT_SECRET;
         }
         if (newPassword == null || newPassword.length < MIN_PASSWORD || Arrays.equals(newPassword, oneTimePassword)) return SetResult.PASSWORD_TOO_SHORT;
+        if (CommonPasswords.refuses(newPassword, staffId)) return SetResult.PASSWORD_TOO_COMMON;
         SetResult pinCheck = pinCheck(s, newPin, staffId);
         if (pinCheck != SetResult.OK) return pinCheck;
         update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,pin_hash=?,must_set_pin=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
@@ -490,7 +491,7 @@ public final class CredentialStore {
   public enum RecoveryIssuer { SUPERVISOR, IT_DESK }
 
   /** What a recovery answers. Everything a stranger could probe (unknown ID, wrong or expired code) is the same {@link #REFUSED}. */
-  public enum RecoverResult { OK, REFUSED, ACCOUNT_LOCKED, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY }
+  public enum RecoverResult { OK, REFUSED, ACCOUNT_LOCKED, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY }
 
   /**
    * Hospital settings (registers/facility-settings.d/account-recovery.json, V005 column defaults): how long a code works, and whether a
@@ -600,6 +601,7 @@ public final class CredentialStore {
               hasher.hash(newSecret), cell, row.staffId);
         } else {
           if (newSecret.length < MIN_PASSWORD) return RecoverResult.PASSWORD_TOO_SHORT;
+          if (CommonPasswords.refuses(newSecret, row.staffId)) return RecoverResult.PASSWORD_TOO_COMMON;
           update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
               hasher.hash(newSecret), cell, row.staffId);
         }

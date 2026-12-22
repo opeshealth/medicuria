@@ -31,6 +31,8 @@ public class ConfigService {
       ||!(body.get("controlled") instanceof Boolean)||!(body.get("witnessRequired") instanceof Boolean)
       ||!(body.get("maxDispenseQuantity") instanceof String q)||!(body.get("unit") instanceof String u)||u.isBlank())throw new Violation("invalid_configuration");
     try{Domain.qty(q);}catch(Violation e){throw new Violation("invalid_configuration");}
+    // A controlled medicine always has a witness: never a setting. The database refuses the same (V568).
+    if(Boolean.TRUE.equals(body.get("controlled"))&&!Boolean.TRUE.equals(body.get("witnessRequired")))throw new Violation("controlled_needs_witness");
    }
    case "STATISTICS"->{
     // RELEASE_WAIT_HOURS and MOVEMENT_WAIT_HOURS (body {"hours":1..720}) is the hospital's own "stuck in release" time for the data-quality count; the lists carry codes.
@@ -97,9 +99,11 @@ public class ConfigService {
  public Reply review(Actor a,UUID key,UUID id,Review b){
   a.require(Perm.CONFIG_REVIEW);
   return db.command(a,key,"config.review",b,()->{
-   Map<String,Object> c=db.one("SELECT proposed_by,status FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
+   Map<String,Object> c=db.one("SELECT kind,body,proposed_by,status FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
    if(a.id().equals(c.get("proposedBy")))throw new Violation("reviewer_must_be_independent");
    if(!"PROPOSED".equals(c.get("status")))throw new Violation("invalid_transition");
+   // A rule proposed before the witness was fixed for controlled medicines: it can be refused, never put into use.
+   if(b.approve()&&"PRODUCT_CONTROL".equals(c.get("kind")))validate("PRODUCT_CONTROL",db.map(c.get("body")));
    String to=b.approve()?"ACTIVE":"REJECTED";
    if(!b.approve())Domain.text(b.note(),3,400,"invalid_text");
    if(b.approve())db.jdbc.update("UPDATE "+S+"governed_config_versions o SET status='RETIRED',retired_by=?,retired_at=?,row_version=o.row_version+1 FROM "+S+"governed_config_versions n "+

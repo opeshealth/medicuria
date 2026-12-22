@@ -12,7 +12,7 @@ import type {Result} from "../../lib/hr/client";
 import {hireDateText} from "../../lib/hr/hire-date";
 import {facilityToday} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {COPY,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,NotYet,StatusBadge} from "./profile-ui";
+import {COPY,CredentialBadge,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,NotYet,StatusBadge} from "./profile-ui";
 import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
 import {MyLeaveRecord} from "./MyLeaveRecord";
 import {MyPay} from "./MyPay";
@@ -238,7 +238,7 @@ export function Credentials({lang,items,onDone}:{lang:Lang;items:Credential[];on
  return <>
   <Panel title={t.credentials} description={t.credentialsNote}>
    {items.length===0?<p>{t.noCredentials}</p>:<ul className={styles.list}>{items.map(c=><li key={c.id} className={styles.item}>
-    <div className={styles.head}><strong>{c.title}</strong><StatusBadge status={c.status} lang={lang}/>{expired(c)&&<StatusBadge status={t.expired} lang={lang}/>}</div>
+    <div className={styles.head}><strong>{c.title}</strong><CredentialBadge c={c} lang={lang}/>{expired(c)&&<StatusBadge status={t.expired} lang={lang}/>}</div>
     <Facts rows={[[t.kind,KIND_LABEL[c.kind]?.[lang]],[t.number,c.number],[t.issuer,c.issuer],[t.issuedOn,day(c.issuedOn)],[t.expiresOn,day(c.expiresOn)],[t.documentRef,c.documentRef]]}/>
     {c.decisionNote&&<p>{t.note}: {c.decisionNote}</p>}
     {c.status!=="WITHDRAWN"&&<div className={styles.actions}><button type="button" className={styles.secondary} disabled={withdraw.busy}

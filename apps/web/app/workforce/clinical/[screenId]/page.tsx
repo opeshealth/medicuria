@@ -14,7 +14,7 @@ import {
  InboxNotificationDetail,NotificationWorkbench,SchedulingWorkbench,ReferralWorkbench,GovernedConfigPanel,ProxyAccessWorkbench,M14Workbench,
  SpecialtyPackageScreen,DrawnInsurance,BloodBankWorkbench,SpecialtyWorkbench,BillingWorkbench,M36Workbench,RegistryWorkbench,
  PatientIdentityPanel,BedBoard,EncounterOverview,EncounterWorklist,AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,
- DiagnosisWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardRoundPage,
+ DiagnosisWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardNurses,WardRoundPage,
  ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
  TriageAssessmentWorkspace,NoteWorkbench,ObservationCapture,AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue,ObservationWorkspace,
  IntegrationWorkbench,OperationsWorkbench,TransportBoardPanel,MaintenancePanel,MortuaryWorkbench,TemplateDesigner,TemplatePreview,DocumentArchive,
@@ -353,6 +353,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
  if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>;
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
+ // "Nurse assignments" of the wards menu opens M10-S01: who looks after whom and the load per nurse stand first, for whoever may read them.
+ if(screenId==="M10-S01")return <>{!nurse&&<WardNurses/>}<NursingWorkbench screen="M10-S01"/></>;
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M07")return screenId==="M07-S05"?<TabbedScreenStack tabs={[

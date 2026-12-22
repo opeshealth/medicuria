@@ -34,11 +34,23 @@ public final class OperationsStore {
    throw new IllegalStateException("operations_db_role_must_be_least_privileged");
   this.expectedRole=expectedRole;
  }
+ /** The hospital's own calendar day (V1327): the facility time zone goes with each transaction and hospital_today() reads it. Empty while no zone is known. */
+ private java.util.function.BiFunction<UUID,UUID,Optional<java.time.ZoneId>> zones=(cell,facility)->Optional.empty();
+ @org.springframework.beans.factory.annotation.Autowired
+ public void installZone(@Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  zones=FacilityZones.operations(facilityZone)::read;
+ }
+ /** Today in the hospital's time zone. Call inside {@link #scoped}. */
+ java.time.LocalDate hospitalToday(){
+  return java.time.LocalDate.parse(jdbc.queryForObject("SELECT medicuria_operations.hospital_today()::text",String.class));
+ }
  <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> operation) {
+  // Read before the transaction starts: the answer may come from another service.
+  String zone=zones.apply(actor.cell(),actor.facility()).map(java.time.ZoneId::getId).orElse("");
   return Objects.requireNonNull(tx.execute(t ->{
    // One round trip: the role check and the transaction-local scope together (they were 4 separate queries per transaction).
    java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname = current_user) AS safe,current_user::text AS principal,"+
-    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true)",actor.cell().toString(),actor.facility().toString());
+    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.zone',?,true)",actor.cell().toString(),actor.facility().toString(),zone);
    Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))
     throw new WorkflowViolation("database_role_denied");
@@ -424,7 +436,7 @@ public final class OperationsStore {
     if(!Set.of("AVAILABLE","RESERVED").contains(item.status()))
      throw new WorkflowViolation("stock_not_released");
     Long expired=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_lots "+
-     "WHERE item_id=? AND lot_code=? AND expiry_date<current_date",Long.class,stockItem,lot);
+     "WHERE item_id=? AND lot_code=? AND expiry_date<medicuria_operations.hospital_today()",Long.class,stockItem,lot);
     if(expired!=null&&expired>0)throw new WorkflowViolation("lot_expired");
    }
    boolean trustedReceipt=receiptProof(actor,item,StockLedger.Movement.RECEIVE,reference);

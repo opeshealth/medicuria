@@ -109,11 +109,17 @@ public final class ClinicalOutboxRunner {
     wait=worked||woken?policy.idleMin():policy.next(wait);
    }
   },"clinical-outbox");
-  AutoCloseable stop=()->{running.set(false);startedAt=null;loop.interrupt();try{subscription.close();}catch(Exception ignored){/* stopping */}};
-  LOOPS.add(stop);
+  AutoCloseable stop=()->{running.set(false);startedAt=null;STARTED.remove(this);loop.interrupt();try{subscription.close();}catch(Exception ignored){/* stopping */}};
+  LOOPS.add(stop);STARTED.add(this);
   loop.setDaemon(true);loop.start();
   return ()->{LOOPS.remove(stop);stop.close();};
  }
+ /** The runners of this process, for the administrator's list of links between services (HandoffStatus). */
+ private static final Set<ClinicalOutboxRunner> STARTED=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ static List<ClinicalOutboxRunner> started(){return List.copyOf(STARTED);}
+ Set<String> aggregateTypes(){return aggregateTypes;}
+ /** Null: every event type of the aggregates. */
+ Set<String> eventTypes(){return eventTypes;}
  /** Every loop this process started and has not stopped. */
  private static final Set<AutoCloseable> LOOPS=java.util.concurrent.ConcurrentHashMap.newKeySet();
  /** Stops every loop of this process. Called when its web server closes, so a stopped host claims no more events. */

@@ -30,6 +30,9 @@ public class PatientScopePolicyTest {
         check(!PatientScopePolicy.canReadPatient(allowed,null,facility,patient),"missing tenant denied");
         check(!PatientScopePolicy.canReadPatient(allowed,tenant,null,patient),"missing facility denied");
         check(!PatientScopePolicy.canReadPatient(allowed,tenant,facility,null),"missing patient denied");
+        check(PatientScopePolicy.outsideOwnPatients(allowed,otherPatient),"a caller with a list is held to it");
+        check(!PatientScopePolicy.outsideOwnPatients(allowed,patient),"a patient on the list");
+        check(!PatientScopePolicy.outsideOwnPatients(noPatientScope,patient),"a job without a list is decided by its right");
         boolean rejected = false;
         try {new TrustedAccessContext(null,facility,actor,Set.of(),Set.of());} catch (IllegalArgumentException e) {rejected=true;}
         check(rejected,"invalid context rejected");

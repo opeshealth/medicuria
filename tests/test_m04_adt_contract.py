@@ -47,7 +47,7 @@ WARD_FIELDS = {
     'recordDischargePlan': ('DischargePlan', {'commandId', 'expectedRevision', 'plannedDate', 'goingTo', 'medicines', 'followUp', 'awaitedResults'}),
 }
 FIELDS = {
-    'proposeEncounterOutcome': {'commandId', 'patientId', 'outcome', 'reason'}, 'confirmEncounterOutcome': {'commandId'},
+    'proposeEncounterOutcome': {'commandId', 'patientId', 'outcome', 'reason'}, 'confirmEncounterOutcome': {'commandId', 'withoutPayment'},
     'withdrawEncounterOutcome': set(), 'recordAdmissionConsent': {'commandId', 'patientId', 'decision', 'basis', 'evidenceRef'},
     'recordAdmissionRequestDetails': {'commandId', 'patientId', 'reason', 'wardId'},
     'recordDoctorRound': {'commandId', 'patientId', 'noteId'},
@@ -56,7 +56,10 @@ FIELDS = {
 FIELDS = FIELDS | {k: v for k, (_, v) in WARD_FIELDS.items()}
 
 def allow_lists(src):
-    return [frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) or '')) for m in re.finditer(r'allow\(body(?:,([^)]*))?\)', src)]
+    exact = [frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) or '')) for m in re.finditer(r'allow\(body(?:,([^)]*))?\)', src)]
+    # allowSome(body,Set.of(required...),Set.of(optional...)): the accepted fields are both sets together
+    return exact + [frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) + m.group(2)))
+                    for m in re.finditer(r'allowSome\(body,Set\.of\(([^)]*)\),Set\.of\(([^)]*)\)\)', src)]
 
 class Parity(unittest.TestCase):
     def test_contract_routes_equal_handler_routes(self):
@@ -91,7 +94,7 @@ class Parity(unittest.TestCase):
                     self.assertFalse(schema['additionalProperties'])
                     self.assertFalse({'tenantId', 'facilityId', 'actorId', 'role'} & set(schema['properties']))
     def test_handler_drift_is_detected(self):
-        mutated = JAVA.replace('allow(body,"commandId")', 'allow(body,"commandId","extra")', 1)
+        mutated = JAVA.replace('allow(body,"commandId","patientId","noteId")', 'allow(body,"commandId","extra")', 1)
         self.assertNotEqual(mutated, JAVA)
         self.assertIn(frozenset({'commandId', 'extra'}), allow_lists(mutated))
 

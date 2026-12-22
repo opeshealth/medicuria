@@ -1369,7 +1369,36 @@
       "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
      },
      "200": {
-      "description": "OK"
+      "description": "The record as an HL7 FHIR R4 MedicationAdministration resource (http://hl7.org/fhir/R4/medicationadministration.html). Sent as application/json.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "FHIR R4 MedicationAdministration. No property is null; every coding.system is a URI.",
+         "required": [
+          "resourceType",
+          "id",
+          "status",
+          "subject"
+         ],
+         "properties": {
+          "resourceType": {
+           "const": "MedicationAdministration"
+          },
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "status": {
+           "type": "string"
+          },
+          "subject": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
      }
     }
    }

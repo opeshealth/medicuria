@@ -411,6 +411,7 @@ public final class LabResultService {
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("results", rows);
    out.put("deltaCheck", "NOT_CONFIGURED");
+   if (!rows.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
    // Quality control is recorded since V512: say so when this facility has runs, rather than the old NOT_CONFIGURED.
    out.put("qualityControl", one(c, "SELECT 1 FROM lab_qc_runs LIMIT 1", r -> 1) == null ? "NOT_CONFIGURED" : "RECORDED");
    return out;

@@ -153,5 +153,44 @@
     ]
    }
   }
+ },
+ {
+  "key": "privacy.caseDueDays",
+  "module": "M32",
+  "labelEn": "Days to answer a patient's privacy request",
+  "labelFr": "Délai de réponse à une demande de confidentialité (jours)",
+  "type": "integer",
+  "default": 30,
+  "min": 1,
+  "max": 365,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S05",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "One month is the usual period; the hospital sets the period its lawyer confirms. A late answer is shown and stops nothing. A data breach is due at once.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "caseDueDays",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "caseDueDays",
+      "labelEn": "Days (1 to 365)",
+      "labelFr": "Jours (1 à 365)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 365
+     }
+    ]
+   }
+  }
  }
 ]

@@ -373,7 +373,7 @@ function parseWardList(body:unknown):{wardId:string;name:string}[]|null{
 }
 function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m:string)=>void}){
  const t=TEXT[lang];
- const visits=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
+ const visits=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-my-stays",parseVisits);
  const stays=useMemo(()=>visits.data??[],[visits.data]);
  const who=usePatientIdentities(stays.map(v=>v.patientId));
  const staff=useStaffDirectory();

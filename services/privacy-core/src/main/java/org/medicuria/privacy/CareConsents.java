@@ -28,24 +28,35 @@ public class CareConsents {
  private static final Set<String> RECORDERS=Set.of("m32:care_consent_record","m32:directive_create");
  private static final Set<String> READERS=Set.of("m32:care_consent_record","m32:directive_create","m32:read");
 
- /** decision GIVEN or REFUSED (a refusal also takes back a consent in force); givenBy PATIENT or RELATIVE. */
- public record Statement(UUID subjectRef,String decision,String givenBy){
+ /**
+  * decision GIVEN or REFUSED (a refusal also takes back a consent in force); givenBy PATIENT or RELATIVE. The name and relationship of the relative or
+  * guardian, the language spoken and the notice shown are kept when they are known; they are never asked for before a patient can be registered.
+  */
+ public record Statement(UUID subjectRef,String decision,String givenBy,String giverName,String giverRelationship,String language,String noticeVersion){
   public Statement{
+   giverName=optional(giverName,160);giverRelationship=optional(giverRelationship,80);language=optional(language,8);noticeVersion=optional(noticeVersion,40);
    if(subjectRef==null)throw new Problem("invalid_subject");
    if(!Set.of("GIVEN","REFUSED").contains(Objects.toString(decision,"")))throw new Problem("invalid_decision");
    if(!Set.of("PATIENT","RELATIVE").contains(Objects.toString(givenBy,"")))throw new Problem("invalid_given_by");
   }
  }
- /** A change of the settings; a field left out keeps its value. */
- public record Setting(String approval,Integer validDays,Integer emergencyHours,Boolean required){
+ private static String optional(String v,int max){
+  if(v==null||v.isBlank())return null;
+  String s=v.strip();
+  if(s.length()>max||s.chars().anyMatch(c->c<32))throw new Problem("invalid_given_by");
+  return s;
+ }
+ /** A change of the settings; a field left out keeps its value. caseDueDays: days to answer a patient's request (PrivacyStore.openCase, V011). */
+ public record Setting(String approval,Integer validDays,Integer emergencyHours,Boolean required,Integer caseDueDays){
   public Setting{
-   if(approval==null&&validDays==null&&emergencyHours==null&&required==null)throw new Problem("invalid_setting");
+   if(approval==null&&validDays==null&&emergencyHours==null&&required==null&&caseDueDays==null)throw new Problem("invalid_setting");
    if(approval!=null&&!Set.of(AT_DESK,SECOND_PERSON).contains(approval))throw new Problem("invalid_setting");
    if(validDays!=null&&(validDays<1||validDays>3650))throw new Problem("invalid_setting");
    if(emergencyHours!=null&&(emergencyHours<1||emergencyHours>720))throw new Problem("invalid_setting");
+   if(caseDueDays!=null&&(caseDueDays<1||caseDueDays>365))throw new Problem("invalid_setting");
   }
  }
- record InForce(boolean required,String approval,int validDays,int emergencyHours,long version,Object changedBy,Object changedAt){}
+ record InForce(boolean required,String approval,int validDays,int emergencyHours,int caseDueDays,long version,Object changedBy,Object changedAt){}
 
  private final PrivacyStore store;
  public CareConsents(PrivacyStore store){this.store=store;}
@@ -65,14 +76,15 @@ public class CareConsents {
   var rows=store.jdbc().queryForList("SELECT * FROM medicuria_privacy.care_consent_settings WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",
    actor.cell(),actor.facility());
   // The install defaults of the four facility settings (registers/facility-settings.d/care-consent.json), the same the database assumes (V009, V010).
-  if(rows.isEmpty())return new InForce(false,AT_DESK,365,72,0,null,null);
+  if(rows.isEmpty())return new InForce(false,AT_DESK,365,72,30,0,null,null);
   var r=rows.get(0);
   return new InForce(Boolean.TRUE.equals(r.get("required")),(String)r.get("approval_mode"),((Number)r.get("valid_days")).intValue(),((Number)r.get("emergency_hours")).intValue(),
+   ((Number)r.get("case_due_days")).intValue(),
    ((Number)r.get("version")).longValue(),r.get("changed_by"),r.get("changed_at"));
  }
  private static Map<String,Object> view(InForce s){
   var out=new LinkedHashMap<String,Object>();
-  out.put("required",s.required());out.put("approval",s.approval());out.put("validDays",s.validDays());out.put("emergencyHours",s.emergencyHours());out.put("version",s.version());
+  out.put("required",s.required());out.put("approval",s.approval());out.put("validDays",s.validDays());out.put("emergencyHours",s.emergencyHours());out.put("caseDueDays",s.caseDueDays());out.put("version",s.version());
   out.put("source",s.version()==0?"INSTALL_DEFAULT":"FACILITY");
   out.put("changedBy",s.changedBy()==null?null:s.changedBy().toString());
   out.put("changedAt",s.changedAt()==null?null:((Timestamp)s.changedAt()).toInstant().toString());
@@ -89,10 +101,10 @@ public class CareConsents {
   return store.command(actor,key,"SET_CARE_CONSENT",change,()->{
    store.jdbc().queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text","m32|care-consent-setting|"+actor.cell()+"|"+actor.facility());
    var now=inForce(store,actor);long next=now.version()+1;
-   store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_settings(cell_id,facility_id,version,approval_mode,valid_days,emergency_hours,changed_by,required) VALUES(?,?,?,?,?,?,?,?)",
+   store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_settings(cell_id,facility_id,version,approval_mode,valid_days,emergency_hours,changed_by,required,case_due_days) VALUES(?,?,?,?,?,?,?,?,?)",
     actor.cell(),actor.facility(),next,change.approval()==null?now.approval():change.approval(),change.validDays()==null?now.validDays():change.validDays(),
     change.emergencyHours()==null?now.emergencyHours():change.emergencyHours(),actor.id(),
-    change.required()==null?now.required():change.required());
+    change.required()==null?now.required():change.required(),change.caseDueDays()==null?now.caseDueDays():change.caseDueDays());
    store.event(actor,key,"care_consent_setting",actor.facility(),"SET",next);
    return new PrivacyStore.Reply(200,view(inForce(store,actor)));
   });
@@ -107,8 +119,8 @@ public class CareConsents {
    lock(store,actor,subject);
    if("REFUSED".equals(said.decision())){
     UUID id=UUID.randomUUID();
-    store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_refusals(id,cell_id,facility_id,subject_ref,given_by,recorded_by) VALUES(?,?,?,?,?,?)",
-     id,actor.cell(),actor.facility(),subject,said.givenBy(),actor.id());
+    store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_refusals(id,cell_id,facility_id,subject_ref,given_by,recorded_by,giver_name,giver_relationship,consent_language,notice_version) VALUES(?,?,?,?,?,?,?,?,?,?)",
+     id,actor.cell(),actor.facility(),subject,said.givenBy(),actor.id(),said.giverName(),said.giverRelationship(),said.language(),said.noticeVersion());
     store.event(actor,key,"care_consent_refusal",id,"REFUSE",1);
     store.endCareConsents(actor,key,subject);
     return new PrivacyStore.Reply(201,state(store,actor,subject));
@@ -119,8 +131,10 @@ public class CareConsents {
    if("RECORDED".equals(before.get("state"))||(!atOnce&&before.containsKey("waitingDirectiveId")))return new PrivacyStore.Reply(200,before);
    UUID id=UUID.randomUUID();
    store.jdbc().update("INSERT INTO medicuria_privacy.directives(id,cell_id,facility_id,subject_ref,purpose,recipient,operation,effective_at,expires_at,creator_id,"+
-     "status,activated_by,approval_mode,given_by) SELECT ?::uuid,?::uuid,?::uuid,?::uuid,?,?,?,t,t+make_interval(days=>?),?::uuid,?,?::uuid,?,? FROM (SELECT clock_timestamp() AS t) moment",
-    id,actor.cell(),actor.facility(),subject,PURPOSE,RECIPIENT,OPERATION,s.validDays(),actor.id(),atOnce?"ACTIVE":"DRAFT",atOnce?actor.id():null,s.approval(),said.givenBy());
+     "status,activated_by,approval_mode,given_by,giver_name,giver_relationship,consent_language,notice_version) "+
+     "SELECT ?::uuid,?::uuid,?::uuid,?::uuid,?,?,?,t,t+make_interval(days=>?),?::uuid,?,?::uuid,?,?,?,?,?,? FROM (SELECT clock_timestamp() AS t) moment",
+    id,actor.cell(),actor.facility(),subject,PURPOSE,RECIPIENT,OPERATION,s.validDays(),actor.id(),atOnce?"ACTIVE":"DRAFT",atOnce?actor.id():null,s.approval(),said.givenBy(),
+    said.giverName(),said.giverRelationship(),said.language(),said.noticeVersion());
    store.event(actor,key,"directive",id,atOnce?"RECORD_AT_DESK":"CREATE",1);
    if(atOnce){
     store.supersedeCare(actor,key,id,subject);

@@ -41,9 +41,9 @@ fi
 # (issuer client plus operations workforce grant). portal-core checks the thread is the patient's own before every call.
 if ! grep -q '^medicuria-synthetic-m18-documents|' "$OUT/issuer/service_clients"; then
   S=$(hex); A=$(uuid)
-  printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach,documents:kind_portal_message|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
   printf '[ -z "${MEDICURIA_PORTAL_DOCUMENTS_BASE_URL:-}" ] || export MEDICURIA_PORTAL_DOCUMENTS_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
-  printf '%s|documents:read,documents:attach\n' "$A" >> "$OUT/seed/ops_grants.txt"
+  printf '%s|documents:read,documents:attach,documents:kind_portal_message\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
 
 # Opt-in (owner rule 2026-12-20, only with MEDICURIA_TZ_FROM_M02=1, the demo; never live until the owner says yes).

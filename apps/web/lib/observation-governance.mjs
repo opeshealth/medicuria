@@ -139,6 +139,17 @@ export async function listCorrections(request,options={}){
  if(!b||Object.keys(b).join(",")!=="items"||!Array.isArray(b.items)||b.items.length>200||!b.items.every(verifyCorrection))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,items:b.items});
 }
+/** The hospital's critical limits in force, read by the triage screens. An empty list means the hospital entered none. */
+export async function listCriticalLimits(request,options={}){
+ if([...new URL(request.url).searchParams.keys()].length)return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation.read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-critical-limits",scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(r.status!==200)return mapRefusal(r.status);
+ const b=r.body,bound=v=>v===null||(typeof v==="string"&&/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(v));
+ if(!b||Object.keys(b).join(",")!=="limits"||!Array.isArray(b.limits)||b.limits.length>200||!b.limits.every(l=>l&&Object.keys(l).sort().join(",")==="code,lower,unit,upper"&&CODE.test(l.code)&&typeof l.unit==="string"&&bound(l.lower)&&bound(l.upper)))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,limits:b.limits});
+}
 /** Re-enters a RELEASED quarantine once: only the case revision comes from the browser; the backend reads the reviewed sealed payload under its original command id. */
 export async function reenterQuarantine(request,quarantineId,options={}){
  if(!validUuid(quarantineId))return reject(400,"invalid_request");

@@ -468,7 +468,10 @@ extraPost.push(m14Writes,new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summ
 extraGet.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary$"));
 extraLimited.push(/^M14\/cases$/);
 // Patients sent to theatre by the ward or the emergency department (M14WardLinkApi, contract medicuria-m14-ward-links-v1): the waiting
-// requests, and closing one. Sending a request and the ward's preparation are not called through this proxy, so they are not open here.
+// requests, and closing one; for the ward, the theatre cases of one patient (medicines given, orders) and its "Before theatre" form.
+// Sending a request is done by the services themselves, so it is not open here.
+extraGet.push(new RegExp("^M14/patients/"+uuid+"/cases$"));
+extraPost.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/ward-preparation$"));
 extraGet.push(/^M14\/theatre-requests$/);
 extraPost.push(new RegExp("^M14/theatre-requests/"+uuid+"/close$"));
 // M14 theatre sterilisation (contracts/openapi/medicuria-m14-cssd-v1.json): sets, cycles, sterilisers, biological tests, the sets of a case, and the M14 facility settings.

@@ -27,3 +27,5 @@ export function mainTotals(all: CurrencyTotals[]): CurrencyTotals | undefined {
 }
 /** Receipts of today, all currencies: a count, so it may be added up. */
 export const receiptsToday = (all: CurrencyTotals[]): number => all.reduce((s, c) => s + c.todayReceipts, 0);
+/** A receipt or deposit number as printed and as typed in Check a document: RC- for a receipt, DEP- for a deposit. */
+export const receiptNo=(n:unknown,deposit=false):string=>{const s=n==null?"":String(n);return !s?"":/^[A-Z]+-/.test(s)?s:(deposit?"DEP-":"RC-")+s;};

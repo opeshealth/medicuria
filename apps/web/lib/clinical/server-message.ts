@@ -89,6 +89,10 @@ const KNOWN:Record<string,Pair>={
  module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
  cell_not_integrated:NOT_SET_UP,
  stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,conflict:CHANGED,concurrent_modification:CHANGED,expected_version_mismatch:CHANGED,
+ not_an_urgent_transfer:p("Only a transfer goes without the cashier: choose the reason Transferred.","Seul un transfert se fait sans la caisse : choisissez le motif Transféré."),
+ death_not_recorded:p("Record the death first. The bed is then freed without waiting for the cashier.","Enregistrez d’abord le décès. Le lit est alors libéré sans attendre la caisse."),
+ waiting_for_cashier:p("Waiting for the cashier: the bill is not settled. The bed is freed once the patient has paid, or once hospital management releases them.","En attente de la caisse : la facture n’est pas réglée. Le lit est libéré quand le patient a payé, ou quand la direction accorde la sortie."),
+ billing_not_answering:p("Billing is not answering, so nobody can tell whether the patient has paid. The ward can go on by writing the reason.","La facturation ne répond pas : on ne sait pas si le patient a payé. Le service peut continuer en écrivant le motif."),
  financial_clearance_required:p("Discharge blocked: settle the patient's outstanding hospital balance or obtain an approved credit or exemption first.","Sortie bloquée : réglez d’abord le solde hospitalier du patient ou obtenez un crédit ou une exonération approuvé."),
 };
 

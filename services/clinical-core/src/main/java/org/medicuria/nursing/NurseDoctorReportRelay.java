@@ -55,11 +55,13 @@ public final class NurseDoctorReportRelay implements ClinicalOutboxDispatcher.Si
    case "CAESAREAN_CALLED"->"Emergency caesarean requested / Césarienne demandée";
    case "LABOUR_ALERT"->"Labour reading outside the limits / Mesure du travail hors limites";
    case "MOTHER_ALERT"->"Check the mother now / Voir la mère maintenant";
+   case "ANTENATAL_ALERT"->"Pregnant woman: warning at the visit / Femme enceinte : alerte à la consultation";
+   case "POSTNATAL_ALERT"->"After birth: check the mother now / Après l’accouchement : voir la mère maintenant";
    case "ORDER_NOT_DONE"->"Medicine order not carried out / Prescription de médicament non exécutée";
    default->throw new IllegalStateException("unmapped report kind");
   };
   String severity=switch(to.kind()){
-   case "DEATH","CAESAREAN_CALLED","LABOUR_ALERT","MOTHER_ALERT"->"CRITICAL";
+   case "DEATH","CAESAREAN_CALLED","LABOUR_ALERT","MOTHER_ALERT","ANTENATAL_ALERT","POSTNATAL_ALERT"->"CRITICAL";
    case "DOSE_NOT_GIVEN"->held?"HIGH":"MEDIUM";
    case "ORDER_NOT_DONE"->"MEDIUM";
    default->"HIGH";

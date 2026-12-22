@@ -98,7 +98,7 @@ export function WorkHome(){
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
     {mine?<MyRequestsCard/>:<DecisionsCard/>}
-    <DwCard title={t("Latest activity","Activité récente")}><NotConnected reason={t("The HR service has no activity feed yet (see contracts-needed/9-hr.yaml).","Le service RH n’a pas encore de fil d’activité (voir contracts-needed/9-hr.yaml).")}/></DwCard>
+    <DwCard title={t("Latest activity","Activité récente")}><NotConnected reason={t("The latest activity of human resources cannot be shown here yet.","L’activité récente des ressources humaines ne peut pas encore être affichée ici.")}/></DwCard>
    </div>
    <div>
     <ExpiringCard t={t}/>

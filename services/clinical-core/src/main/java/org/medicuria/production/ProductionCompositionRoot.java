@@ -101,12 +101,12 @@ public final class ProductionCompositionRoot {
  }
 
  /** AES-256-GCM sealing for quarantined measurements. Format: key-id length, key id, 12-byte nonce, ciphertext, so a sealed value stays openable after rotation. */
- static final class QuarantineSeal {
+ public static final class QuarantineSeal {
   private static final byte[] AAD="medicuria-observation-quarantine-v1".getBytes(StandardCharsets.UTF_8);
   private static final SecureRandom RAND=new SecureRandom();
-  private final KmsKeyResolver keys;
-  QuarantineSeal(KmsKeyResolver keys){this.keys=keys;}
-  byte[] seal(byte[] clear){
+  private final org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver keys;
+  public QuarantineSeal(org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver keys){this.keys=Objects.requireNonNull(keys);}
+  public byte[] seal(byte[] clear){
    try{
     byte[] id=keys.activeId().getBytes(StandardCharsets.UTF_8),nonce=new byte[12];
     RAND.nextBytes(nonce);
@@ -117,7 +117,7 @@ public final class ProductionCompositionRoot {
     return ByteBuffer.allocate(1+id.length+12+sealed.length).put((byte)id.length).put(id).put(nonce).put(sealed).array();
    }catch(GeneralSecurityException e){throw new IllegalStateException("quarantine sealing unavailable",e);}
   }
-  byte[] open(byte[] input){
+  public byte[] open(byte[] input){
    try{
     ByteBuffer b=ByteBuffer.wrap(input);
     byte[] id=new byte[Byte.toUnsignedInt(b.get())],nonce=new byte[12];
@@ -220,8 +220,10 @@ public final class ProductionCompositionRoot {
   GatedPlacementGuard.PatientGate patientGate=(a,p)->new PatientExistence(()->scoped.open(a)).requireActive(a,p);
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),patientGate,clock);
   var projection=new BedProjectionStatus(clock);
-  var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection);
-  var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
+  // V1231: an unpaid inpatient's bed is freed only once billing is settled; asked of M19 with the clearance identity.
+  var dischargePayment=DischargePaymentClearance.configured(env,cfg.cell(),cfg.tenant(),clock);
+  var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection).withDischargePayment(dischargePayment);
+  var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate).withDischargePayment(dischargePayment);
   var deathConfirmations=new DeathConfirmationHttpHandler(bearer,beds,clock,encounters,patientGate);
   // V494: nurse shift assignments (the ward manager assigns; "my patients" reads the current occupant of each assigned bed).
   var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,beds,clock);
@@ -277,8 +279,9 @@ public final class ProductionCompositionRoot {
     org.medicuria.triage.ConsultationEligibility.holdPeriod(env.get("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
   // The hospital's workflow rules (V504): which triage blockers apply at this facility, read in the caller's facility scope at every decision.
   var workflowRules=org.medicuria.workflowrules.WorkflowRules.reader(beds);
+  var handOffLate=org.medicuria.events.HandoffStatus.lateAfter(env.get(org.medicuria.events.HandoffStatus.LATE_ENV));
   // V513: the note second-review rule (off by default) stamps new drafts at creation in the longitudinal gateway.
-  longitudinal.workflowRules(workflowRules);
+  longitudinal.workflowRules(workflowRules).readAudit(org.medicuria.persistence.RecordReadAudit::writeForChart);
   eligibility.workflowRules(workflowRules);
   var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
     .workflowRules(workflowRules)
@@ -308,6 +311,8 @@ public final class ProductionCompositionRoot {
   catch(IllegalArgumentException invalid){System.getLogger("org.medicuria.production").log(System.Logger.Level.ERROR,invalid.getMessage());throw no("facility_time_zone");}
   // The waiting-room display counts its "Earlier · Déjà appelés" numbers (V1154) from midnight in the hospital's zone.
   queueCalls.inZone(facilityZone::of);
+  // "Not in the future" for a birth date, an allergy or a diagnosis means the day in the hospital, not the UTC day.
+  org.medicuria.safety.HospitalDay.in(facilityZone::of);
   // My workday at reception (V1156): the day plan's "Mark done" belongs to the hospital's calendar day.
   registry.hospitalDay(facilityZone::today);
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
@@ -388,6 +393,15 @@ public final class ProductionCompositionRoot {
   // An allergy change moves the patient's safety revision on: M08 assesses the prescriptions in force again right after it.
   var allergies=new AllergyHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M07",env::get),
     (a,command,patient,now)->medicationServices.orders(()->scoped.open(a)).recheckOthers(a,command,patient,null,now));
+  // A merge, its reversal, or an allergy given to the other patient changes the allergies of the record in use: the same two steps follow.
+  registry.mergedRecords(new org.medicuria.registration.api.MergedRecords(){
+   @Override public void changed(java.sql.Connection c,org.medicuria.security.TrustedAccessContext a,java.util.UUID command,java.util.UUID patient,java.util.UUID other,java.time.Instant now) throws java.sql.SQLException {
+    new org.medicuria.allergy.AllergyJdbc(()->scoped.open(a),new ModuleGate("M07",env::get)).recordsChanged(c,a,command,patient,other,now);
+   }
+   @Override public void committed(org.medicuria.security.TrustedAccessContext a,java.util.UUID command,java.util.UUID patient,java.time.Instant now){
+    medicationServices.orders(()->scoped.open(a)).recheckOthers(a,command,patient,null,now);
+   }
+  });
 
   // M09 reads doses from M08 through the adapter, so it needs both gates. M30 content and M36 bedside verification (MEDICURIA_M09_DEVICES_*) are used only when both are configured; otherwise check and administer refuse, DOWNTIME entry included (downtime_entry_unavailable).
   var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(medicationGate),medicationContent,env,cfg.cell(),cfg.tenant(),clock),
@@ -456,6 +470,7 @@ public final class ProductionCompositionRoot {
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("nurse-assignments",u->org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(u.getRawPath()),nurseAssignments),
     route("workflow-rules",u->org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(u.getRawPath()),new org.medicuria.workflowrules.WorkflowRulesHttpHandler(bearer,beds,clock)),
+    route("hand-offs",u->org.medicuria.events.HandoffHttpHandler.handles(u.getRawPath()),new org.medicuria.events.HandoffHttpHandler(bearer,a->scoped.open(a),clock,handOffLate)),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
     route("attachments",u->AttachmentAuthorityHttpHandler.handles(u.getRawPath()),attachments),
     route("practitioners",u->PractitionerRegistryHttpHandler.handles(u.getRawPath()),practitioners),
@@ -509,6 +524,9 @@ public final class ProductionCompositionRoot {
    identityProofs=org.medicuria.registration.PatientProofRevocationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    // Off unless MEDICURIA_M01_PROGRAMMES_* is configured: merges and reversals then stay pending and OHN is not told.
    ohnMerges=org.medicuria.registration.PatientOhnMergeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   // The administrator hears of a hand-off that was refused or is late (the same facts stand on the hand-offs list).
+   var handOffWatch=org.medicuria.events.HandoffWatch.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,handOffLate,warnings);
+   if(handOffWatch!=null)handOffWatch.start();
   }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending, critical observation alerts stay on the local worklist without an M37 message, and the bed-state projection is not updated.");
   projection.worker(outbox);
   return new Assembly(new ProductionRouter(routes,ROUTE_PROBES),mvc,verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
@@ -538,6 +556,7 @@ public final class ProductionCompositionRoot {
   "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/health-id-link",
   "/api/v1/clinical/cross-facility/patient-lookups",
   "/api/v1/clinical/wards",
+  "/api/v1/clinical/hand-offs",
   "/api/v1/clinical/wards/occupancy",
   "/api/v1/clinical/encounters/00000000-0000-4000-8000-000000000001/bed",
   "/api/v1/clinical/encounters/00000000-0000-4000-8000-000000000001/diagnoses",

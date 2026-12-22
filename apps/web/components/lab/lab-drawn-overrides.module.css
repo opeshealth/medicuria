@@ -11,6 +11,8 @@
 .host:global(.dw-6){background:none;overflow:visible;min-width:0}
 .host:global(.dw-6) :global(.page){position:static;width:auto;height:auto;overflow:visible;padding-right:0;font-size:13px;min-width:0}
 .host :global(.page) h2{line-height:normal}
+/* The page title is the page's first-level heading, drawn at the size of the drawing's title. */
+.host:global(.dw-6) .title{font:inherit;font-size:22px;font-weight:700;line-height:normal;letter-spacing:normal;color:inherit;margin:0 0 4px}
 .host:global(.dw-6) svg{width:16px;height:16px;flex:none}
 .pg{display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0;color:var(--text);font-size:13px}
 

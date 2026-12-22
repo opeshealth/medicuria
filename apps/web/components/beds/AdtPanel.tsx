@@ -17,6 +17,8 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {bff,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
+import {PaymentWait} from "./PaymentWait";
+import {isDischargeWait,stayPaymentWords,type DischargeWaitCode,type StayPayment} from "../../lib/beds/discharge-payment.mjs";
 import {DetailPanel} from "../ui/DetailPanel";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 type Locale="en"|"fr";
@@ -24,7 +26,7 @@ type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfS
 type Census={asOf:string;wards:Ward[];facility:{bedsInService:number;occupied:number;free:number;occupancyPercent:number}};
 type Throughput={facility:{admissions:number;discharged:number;deceased:number;transfersOut:number;releasedInError:number}};
 type Los={facility:{encounters:number;meanHours?:number;medianHours?:number;minHours?:number;maxHours?:number}};
-type Outcome={outcomeId:string;outcome:string;status:string;reason:string;proposedAt:string;confirmedAt:string|null;clearance?:{cleared:boolean;netPayableMinor:number;unbilledWipMinor:number;billedDueMinor:number;depositsHeldMinor:number;accountId?:string|null;currency:string}};
+type Outcome={outcomeId:string;outcome:string;status:string;reason:string;proposedAt:string;confirmedAt:string|null;payment?:StayPayment;clearance?:{cleared:boolean;netPayableMinor:number;unbilledWipMinor:number;billedDueMinor:number;depositsHeldMinor:number;accountId?:string|null;currency:string}};
 type Pending=Outcome&{encounterId:string;patientId:string;ownProposal:boolean};
 type Consent={decision:string;basis:string;recordedAt:string};
 const OUTCOMES=["DISCHARGED","LEFT_AGAINST_ADVICE","DECEASED","ADMISSION_CANCELLED"] as const;
@@ -39,7 +41,7 @@ const dict={
   makerChecker:"An outcome is recorded, then confirmed. The same person may do both, unless your hospital asks for a second person; a death needs its own confirmation right. Confirmation ends the bed stay.",
   consentDecision:"Consent decision",consentBasis:"Consent basis",evidence:"Consent record reference",recordConsent:"Record consent evidence",
   denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",current:"Current outcome",noOutcome:"No outcome recorded for this stay.",loading:"Loading…",confirmFor:"for",yes:"Confirm",
-  openFolio:"Open patient folio",overrideDischarge:"Emergency override confirm",clearanceBlocked:"Discharge blocked pending financial clearance.",cleared:"Financially cleared",folioDue:"Outstanding balance",printDischarge:"Print discharge summary"},
+  openFolio:"Open patient folio",cleared:"Financially cleared",folioDue:"Outstanding balance",printDischarge:"Print discharge summary"},
  fr:{census:"Recensement et débit",readAt:"Chiffres enregistrés à",window:"Fenêtre (jours)",ward:"Service",inService:"En service",occupied:"Occupés",free:"Libres",rate:"Occupation %",longest:"Séjour le plus long (h)",average:"Séjour moyen (h)",
   facility:"Total de l'établissement",admissions:"Admissions",discharged:"Sorties",deceased:"Décès",transfers:"Transferts sortants",inError:"Libérés par erreur",los:"Durée de séjour des séjours clos (heures)",
   encounters:"Séjours",mean:"Moyenne",median:"Médiane",min:"Min",max:"Max",none:"Aucun séjour clos dans la fenêtre.",
@@ -50,7 +52,7 @@ const dict={
   makerChecker:"Une issue est enregistrée, puis confirmée. La même personne peut faire les deux, sauf si votre hôpital demande une seconde personne ; un décès exige un droit de confirmation distinct. La confirmation met fin au séjour en lit.",
   consentDecision:"Décision de consentement",consentBasis:"Fondement du consentement",evidence:"Référence du dossier de consentement",recordConsent:"Enregistrer la preuve de consentement",
   denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",current:"Issue actuelle",noOutcome:"Aucune issue enregistrée pour ce séjour.",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",
-  openFolio:"Ouvrir le folio patient",overrideDischarge:"Confirmer par dérogation d’urgence",clearanceBlocked:"Sortie bloquée en attente du quitus financier.",cleared:"Quitus financier valide",folioDue:"Solde dû",printDischarge:"Imprimer le résumé de sortie"}
+  openFolio:"Ouvrir le folio patient",cleared:"Quitus financier valide",folioDue:"Solde dû",printDischarge:"Imprimer le résumé de sortie"}
 } as const;
 const n=(v:number|undefined)=>v===undefined||v===null?"—":String(v);
 
@@ -125,7 +127,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
  const currencyName=useCurrencyName(lang);
  const [f,setF]=useState({encounter:"",patient:"",outcome:"DISCHARGED" as typeof OUTCOMES[number],reason:"",decision:"GRANTED",basis:"PATIENT",evidence:""});
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[current,setCurrent]=useState<Outcome|null>(null);
- const [clearanceBlockedOutcome,setClearanceBlockedOutcome]=useState<string | null>(null);
+ const [clearanceBlockedOutcome,setClearanceBlockedOutcome]=useState<{route:string;code:DischargeWaitCode}|null>(null);
  const [pending,setPending]=useState<{items:Pending[];truncated:boolean}|null>(null),[failed,setFailed]=useState<ReadFailure|null>(null),[reading,setReading]=useState(true);
  const [consentNow,setConsentNow]=useState("");
  // The outcome and consent forms open in the detail panel, from a pending row ("Review") or from "Record an outcome", never under the list.
@@ -167,7 +169,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    const r=await bff<Record<string,unknown>>("beds","POST",route,{body:withCommand?{commandId,...body}:body,idempotencyKey:commandId});
    clientIntents.settle(intent,r.status);
    if(!r.ok){
-    if(r.error==="financial_clearance_required"&&route.startsWith("outcome-confirm/"))setClearanceBlockedOutcome(route);
+    if(isDischargeWait(r.error)&&route.startsWith("outcome-confirm/"))setClearanceBlockedOutcome({route,code:r.error});
     setNotice(t.denied+serverMessage(r.error,lang));
     return false;
    }
@@ -199,7 +201,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
   <h3>{t.pending}</h3>
   {!pending?<UnreadList failure={failed} reading={reading}/>:!pending.items.length?<p role="status">{t.noPending}</p>:<div className="list-rows-wrap"><table className="list-rows">
    <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.outcome}</th><th scope="col">{t.reason}</th><th scope="col">{t.proposedAt}</th><th scope="col">{t.action}</th></tr></thead>
-   <tbody>{pending.items.map(p=><tr key={p.outcomeId} data-handed={f.encounter===p.encounterId||undefined}><td data-label={t.patient} data-primary="">{patientLabel(who[p.patientId],lang)}</td><td data-label={t.outcome}>{stateLabel(p.outcome,lang)}</td><td data-label={t.reason}>{p.reason}</td><td data-label={t.proposedAt} data-time="">{showTime(p.proposedAt)}{p.ownProposal&&<><br/><small>{t.yours}</small></>}</td>
+   <tbody>{pending.items.map(p=><tr key={p.outcomeId} data-handed={f.encounter===p.encounterId||undefined}><td data-label={t.patient} data-primary="">{patientLabel(who[p.patientId],lang)}</td><td data-label={t.outcome}>{stateLabel(p.outcome,lang)}{stayPaymentWords(p.payment,lang)&&<><br/><small>{stayPaymentWords(p.payment,lang)}</small></>}</td><td data-label={t.reason}>{p.reason}</td><td data-label={t.proposedAt} data-time="">{showTime(p.proposedAt)}{p.ownProposal&&<><br/><small>{t.yours}</small></>}</td>
     <td data-action=""><button className="button-open" type="button" aria-pressed={f.encounter===p.encounterId} aria-label={t.review+": "+patientLabel(who[p.patientId],lang)} disabled={busy} aria-haspopup="dialog" onClick={()=>{setF(s=>({...s,patient:p.patientId,encounter:p.encounterId}));setFormOpen(true);}}><Search aria-hidden="true"/>{t.review}</button></td></tr>)}</tbody></table></div>}
   {pending?.truncated&&<p role="note">{t.more}</p>}
   <div aria-live="polite">{notice&&<p className="cx-note" role="status">{notice}</p>}</div>
@@ -213,6 +215,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    </FormSection>
    {current&&<p role="status">{t.current}: <strong>{stateLabel(current.outcome,lang)}</strong> · {stateLabel(current.status,lang)} · {current.reason} · {showTime(current.confirmedAt??current.proposedAt)}</p>}
    {(()=>{const href=current?dischargeSummaryPrintPath(f.encounter,current.status,current.outcome):"";return href?<p><a className={act.secondary+" button"} href={href}><Printer aria-hidden="true"/>{t.printDischarge}</a></p>:null;})()}
+   {current&&stayPaymentWords(current.payment,lang)&&!clearanceBlockedOutcome&&<p className="cx-note warn" role="status">{stayPaymentWords(current.payment,lang)}</p>}
    {current?.clearance&&uuid.test(f.patient)&&<div className={"cx-note "+(current.clearance.cleared?"ok":"warn")+" "+bb.clearanceBox} data-cleared={current.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
      {current.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
@@ -220,13 +223,8 @@ export function DispositionPanel({lang}:{lang:Locale}){
     </div>
     <Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>
    </div>}
-   {clearanceBlockedOutcome&&<div className={"cx-note urg "+bb.clearanceAlert} role="alert">
-    <strong>{t.clearanceBlocked}</strong>
-    <div className="cx-row">
-     {uuid.test(f.patient)&&<Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current?.clearance?.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
-     <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{void run(clearanceBlockedOutcome,{forceEmergencyOverride:true}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
-    </div>
-   </div>}
+   {clearanceBlockedOutcome&&<PaymentWait lang={lang} code={clearanceBlockedOutcome.code} busy={busy} patientId={uuid.test(f.patient)?f.patient:null} transfer={!current||current.outcome==="DISCHARGED"}
+    onRetry={()=>{void run(clearanceBlockedOutcome.route,{}).then(ok=>{if(ok)void readOutcome(f.encounter);});}} onGoOn={g=>{void run(clearanceBlockedOutcome.route,{withoutPayment:g}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}/>}
    <FormSection legend={t.propose} columns={2}>
     <Field label={t.outcome} lang={lang} required><select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     <Field label={t.reason} lang={lang} required wide><textarea id="dp-reason" rows={3} maxLength={500} value={f.reason} onChange={e=>setF(s=>({...s,reason:e.target.value}))}/></Field>

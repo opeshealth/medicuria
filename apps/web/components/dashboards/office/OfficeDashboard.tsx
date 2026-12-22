@@ -3,6 +3,8 @@ import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,BellRing,Check,CircleCheck,ClipboardList,FileCheck,FileText,Filter,Printer,QrCode,Search,ShieldCheck,X} from "lucide-react";
+import {DischargesWaiting} from "../../billing-and-cashier/DischargesWaiting";
+import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -537,7 +539,9 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
         const adv=Number(r.depositsHeldMinor??0);
         const net=Number(r.netPayableMinor??0);
         // Only the billing service decides that an account is settled; a missing figure is never read as "cleared".
-        const cleared=r.cleared===true;
+        // The state is the answer the ward gets before it frees the bed (paid, insured, credit, exemption or released by management).
+        const status=dischargeStatus(r,ctx.lang);
+        const cleared=status?status.done:r.cleared===true;
         const bd=(r.chargeBreakdown&&typeof r.chargeBreakdown==="object")?(r.chargeBreakdown as Record<string,number>):{};
         return <tr key={aid} style={{borderBottom:"1px solid var(--border-subtle, #f1f5f9)"}}>
          <td style={{padding:"0.55rem 0.5rem"}}><strong>{pname}</strong></td>
@@ -554,7 +558,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
          <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}><strong>{fmt(net,r.currency)}</strong></td>
          <td style={{padding:"0.55rem 0.5rem"}}>
           <Badge tone={cleared?"good":"warning"}>
-           {cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
+           {status?status.text:cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
           </Badge>
          </td>
          <td style={{padding:"0.55rem 0.5rem"}}>
@@ -729,6 +733,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    </div>}
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
+   {board.id==="finance"&&<DischargesWaiting lang={ctx.lang} digitsOf={c=>ctx.digits[c]} onReleased={refresh}/>}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
    {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench style={{marginBlockEnd:"var(--space-5)"}}>
     <BillingWorkbench initial="S04" embed/>

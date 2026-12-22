@@ -322,13 +322,15 @@ function Identity({c}:{c:Ctx}){
  return <>
   <section className={styles.panel}><PatientPicker id="x-patient" value={patient} onChange={setPatient} lang={c.lang} label={c.w("patient")}/></section>
   <HealthIdPanel c={c} patient={patient} after={reload}/>
-  <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["issuer","Issuer","Émetteur"],["externalIdentifier","Identifier","Identifiant"],["assurance","Assurance","Assurance"],["status","Status","Statut"],["reason","Reason","Motif"],["createdAt","Created","Créé"]]}
+  <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["issuer","Issuer","Émetteur"],["externalIdentifier","Identifier","Identifiant"],["assurance","Assurance","Niveau de preuve"],["status","Status","Statut"],["reason","Reason","Motif"],["createdAt","Created","Créé"]]}
    action={x=>x.status==="PROPOSED"||x.status==="UNLINK_PROPOSED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{decision:"APPROVE"}},{label:c.w("reject"),body:{decision:"REJECT"},danger:true}]}/>
     :x.status==="LINKED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("unlink"),body:{decision:"PROPOSE_UNLINK"},danger:true}]}/>:null}/>}</Loaded></section>
-  <section className={styles.panel}><h2>{c.w("propose")}</h2><div className={styles.formGrid}>
+  <section className={styles.panel}><h2>{c.w("propose")}</h2>
+   <p className={styles.hint}>{c.lang==="fr"?"Pour un autre émetteur seulement (document national, par exemple). L’identifiant de santé vient d’OHN : utilisez la recherche ci-dessus.":"For another issuer only (a national document, for example). The Health ID comes from OHN: use the search above."}</p>
+   <div className={styles.formGrid}>
    {([["issuer","Issuer code","Code émetteur"],["externalIdentifier","External identifier","Identifiant externe"],["candidateRef","Candidate reference (optional)","Référence du candidat (facultatif)"],["evidence","Evidence references, one per line","Références des preuves, une par ligne"]] as const)
     .map(([k,en,fr])=><Text key={k} id={"l-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="evidence"}/>)}
-   <Pick id="l-as" label="Assurance" value={f.assurance} set={v=>setF({...f,assurance:v})} options={["ISSUER_CONFIRMED","DOCUMENT_VERIFIED","DEMOGRAPHIC_ONLY"]}/>
+   <Pick id="l-as" label={c.lang==="fr"?"Niveau de preuve":"Assurance"} value={f.assurance} set={v=>setF({...f,assurance:v})} options={["ISSUER_CONFIRMED","DOCUMENT_VERIFIED","DEMOGRAPHIC_ONLY"]}/>
    <Text id="l-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient} onClick={()=>void cmd.run("identity-links",{patientRef:patient,issuer:f.issuer,externalIdentifier:f.externalIdentifier,assurance:f.assurance,candidateRef:f.candidateRef||null,evidenceRefs:lines(f.evidence??""),reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</section></>;
 }

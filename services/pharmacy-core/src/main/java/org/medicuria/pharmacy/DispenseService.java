@@ -44,7 +44,15 @@ public class DispenseService {
   * substituteCheckDigest: the result of the changed medicine's check that they read ({@link #substituteCheck}).
   */
  public record ReleaseRequest(Boolean allergyUnreadAcknowledged,String substituteCheckDigest,String substituteOverrideReasonCode,String allergyReason){}
- public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt){}
+ /**
+  * witnessId and witnessProof: the second person and the sign-in service's proof that they typed their own staff ID and PIN for this hand-over ({@link WitnessPin}).
+  * occurredAt is the time of the workstation and is only noted in the audit record: the hand-over carries the time of this server.
+  */
+ public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt,String witnessProof){
+  public Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt){this(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,occurredAt,null);}
+  /** The request a retry is compared with: after a lost reply the witness types the PIN again, and the new proof is still the same request. */
+  Handover request(){return new Handover(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,null,null);}
+ }
  public record StopEvent(UUID sourceEventId,UUID dispenseId){}
 
   private static final Set<String> RELEASABLE=Set.of("RESERVED","RELEASE_REQUESTED","PREPARED","DENIED");
@@ -152,6 +160,8 @@ public class DispenseService {
  static final String RECEIVED_AT="coalesce(o.received_at,(SELECT min(ev.recorded_at) FROM "+S+"audit_events ev WHERE ev.cell_id=o.cell_id AND ev.facility_id=o.facility_id AND ev.aggregate_id=o.order_ref AND ev.aggregate_type='ORDER_FEED' AND ev.action='RECEIVED'))";
  /** Read of the rule on a dispense "d": the stamp, or a controlled medicine reserved before the stamp existed. */
  private static final String SECOND_PERSON="(d.second_person_required OR d.witness_required OR EXISTS(SELECT 1 FROM "+S+"governed_config_versions pc WHERE pc.cell_id=d.cell_id AND pc.facility_id=d.facility_id AND pc.config_id=d.control_config_id AND pc.body->>'controlled'='true'))";
+ /** Read of the witness rule on a dispense "d": a controlled medicine always needs one, also when it was reserved under a rule that did not say so (V568). */
+ private static final String WITNESS="(d.witness_required OR EXISTS(SELECT 1 FROM "+S+"governed_config_versions wc WHERE wc.cell_id=d.cell_id AND wc.facility_id=d.facility_id AND wc.config_id=d.control_config_id AND wc.body->>'controlled'='true'))";
  private Map<String,Object> dispensingSetting(String key){
   var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",DISPENSING_KIND,key);
   return found.size()==1?db.map(found.getFirst().get("body")):null;
@@ -178,7 +188,10 @@ public class DispenseService {
  private final Db db;
  private final ReleaseAuthority authority;
  private final MedicineList medicines;
- public DispenseService(Db db,ReleaseAuthority authority,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.authority=authority;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
+ private final WitnessPin witnesses;
+ public DispenseService(Db db,ReleaseAuthority authority,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,org.springframework.beans.factory.ObjectProvider<WitnessPin> witnesses){
+  this.db=db;this.authority=authority;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);this.witnesses=witnesses.getIfAvailable(()->WitnessPin.NONE);
+ }
 
  private Map<String,Object> lock(UUID id){return db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=? FOR UPDATE",id);}
  private void move(UUID id,String to){db.jdbc.update("UPDATE "+S+"dispenses SET status=?,row_version=row_version+1 WHERE dispense_id=?",to,id);}
@@ -384,7 +397,7 @@ public class DispenseService {
    boolean twoPeople=Boolean.TRUE.equals(rule.get("controlled"))||Boolean.TRUE.equals(rule.get("witnessRequired"))||secondPersonForAll();
    String digest=Db.sha(String.join("|",id.toString(),b.orderRef().toString(),Long.toString(orderVersion),patient.toString(),product,batch.toString(),q.toPlainString(),b.unit()));
    db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,unit_system,unit_code,substitution_id,control_config_id,witness_required,second_person_required,reservation_digest,status,reserved_by,partial_reason_code,counselling_blocks_handover) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?,?,?)",
-    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("witnessRequired")),twoPeople,digest,a.id(),partial?partialReason:null,counsellingBlocksHandover());
+    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("controlled"))||Boolean.TRUE.equals(rule.get("witnessRequired")),twoPeople,digest,a.id(),partial?partialReason:null,counsellingBlocksHandover());
    ledger(a,batch,location,"RESERVE",BigDecimal.ZERO,q,id);
    UUID counselling=needCounselling(a,id,b.orderRef(),patient,product,Boolean.TRUE.equals(rule.get("controlled")));
    Object saved=fefo.getFirst().get("productCode");
@@ -628,9 +641,9 @@ public class DispenseService {
   Domain.code(b.recipientCheckCode(),"invalid_code");
   BigDecimal q=Domain.qty(b.quantity());
   if(!b.instructionsAcknowledged())throw new Violation("instructions_acknowledgement_required");
-  Instant occurred;
-  try{occurred=Instant.parse(b.occurredAt());}catch(RuntimeException e){throw new Violation("invalid_text");}
-  Reply reply=db.command(a,key,"handover",List.of(id,b),()->{
+  if(b.occurredAt()!=null)try{Instant.parse(b.occurredAt());}catch(RuntimeException e){throw new Violation("invalid_text");}
+  Reply reply=db.command(a,key,"handover",List.of(id,b.request()),()->{
+   Instant occurred=db.now();
    Map<String,Object> d=lock(id);
    if("HANDED_OVER".equals(d.get("status"))||"RECONCILED".equals(d.get("status")))throw new Violation("already_handed_over");
    if(!"AUTHORIZED".equals(d.get("status")))throw new Violation("release_authorization_required");
@@ -645,16 +658,26 @@ public class DispenseService {
    if(!Boolean.TRUE.equals(batch.get("inDate")))throw new Violation("batch_expired");
    if(new BigDecimal(d.get("quantity").toString()).compareTo(q)!=0)throw new Violation("handover_quantity_mismatch");
    if(!db.activeCodes("RECIPIENT_CHECKS","DEFAULT","recipient_checks_not_configured").contains(b.recipientCheckCode()))throw new Violation("recipient_check_not_configured");
-   if(Boolean.TRUE.equals(d.get("witnessRequired"))&&b.witnessId()==null)throw new Violation("witness_required");
+   if(b.witnessId()==null&&Boolean.TRUE.equals(db.one("SELECT "+WITNESS+" AS needed FROM "+S+"dispenses d WHERE d.dispense_id=?",id).get("needed")))throw new Violation("witness_required");
    if(b.witnessId()!=null&&a.id().equals(b.witnessId()))throw new Violation("witness_must_be_independent");
-   db.jdbc.update("INSERT INTO "+S+"handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,witness_id,actor_id,occurred_at) VALUES (?,?,?,'NORMAL',?,?,?,true,?,?,?)",
-    a.cell(),a.facility(),id,b.recipientRef(),b.recipientCheckCode(),q,b.witnessId(),a.id(),db.ts(occurred));
+   // A witness is never only a name in the request: they confirmed this hand-over themselves. The database asks for the same (V568).
+   if(b.witnessId()!=null&&b.witnessProof()==null)throw new Violation("witness_not_confirmed");
+   String proof=b.witnessId()==null?null:witnesses.verify(b.witnessProof(),b.witnessId(),WitnessPin.requestHash(id,a.id()),occurred);
+   db.jdbc.update("INSERT INTO "+S+"handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,witness_id,witness_proof_hash,actor_id,occurred_at) VALUES (?,?,?,'NORMAL',?,?,?,true,?,?,?,?)",
+    a.cell(),a.facility(),id,b.recipientRef(),b.recipientCheckCode(),q,b.witnessId(),proof,a.id(),db.ts(occurred));
    ledger(a,Db.uuid(d.get("batchId")),(String)d.get("locationCode"),"DISPENSE",q.negate(),q.negate(),id);
    db.jdbc.update("UPDATE "+S+"dispenses SET status='HANDED_OVER',handed_over_by=?,row_version=row_version+1 WHERE dispense_id=?",a.id(),id);
-   db.audit(a,key,"DISPENSE",id,"HANDED_OVER","AUTHORIZED","HANDED_OVER",m());
+   db.audit(a,key,"DISPENSE",id,"HANDED_OVER","AUTHORIZED","HANDED_OVER",handoverNotes(b));
    return new Reply(200,m("dispenseId",id,"status","HANDED_OVER"));
   });
   return new Reply(reply.status(),withConfirmation(a,key,id,reply));
+ }
+ /** For the audit record: who confirmed as witness and how, and the workstation's own time. */
+ private static Map<String,Object> handoverNotes(Handover b){
+  Map<String,Object> out=new LinkedHashMap<>();
+  if(b.witnessId()!=null){out.put("witnessId",b.witnessId().toString());out.put("witnessConfirmedBy","PIN");}
+  if(b.occurredAt()!=null)out.put("workstationTime",b.occurredAt());
+  return out;
  }
  private Map<String,Object> withConfirmation(Actor a,UUID key,UUID id,Reply reply){
   Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
@@ -949,7 +972,7 @@ public class DispenseService {
  }
  public List<Map<String,Object>> dispensesOf(Actor a,UUID order){
   requireOrderRead(a,order);
-  return db.scoped(a,()->db.rows("SELECT d.dispense_id,d.order_ref,d.order_version,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.status,d.stop_requested,d.witness_required,d.reserved_by,d.reserved_at FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.order_ref=? ORDER BY d.reserved_at DESC LIMIT 100",order));
+  return db.scoped(a,()->db.rows("SELECT d.dispense_id,d.order_ref,d.order_version,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.status,d.stop_requested,"+WITNESS+" AS witness_required,d.reserved_by,d.reserved_at FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.order_ref=? ORDER BY d.reserved_at DESC LIMIT 100",order));
  }
  /** The dispenses of this facility, unfinished ones first, so release, handover and exception screens pick from a list. */
  public List<Map<String,Object>> dispenseList(Actor a){
@@ -979,7 +1002,7 @@ public class DispenseService {
  public Map<String,Object> detail(Actor a,UUID id){
   a.require(Perm.READ);
   return db.scoped(a,()->{
-   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,d.witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at,d.partial_reason_code,d.reservation_release_reason,d.counselling_blocks_handover,d.release_checked_by,"+SECOND_PERSON+" AS second_person_required,"+PRESCRIPTION_NUMBER+" AS prescription_number,o.quantity AS ordered_quantity FROM "+S+"dispenses d JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
+   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,"+WITNESS+" AS witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at,d.partial_reason_code,d.reservation_release_reason,d.counselling_blocks_handover,d.release_checked_by,"+SECOND_PERSON+" AS second_person_required,"+PRESCRIPTION_NUMBER+" AS prescription_number,o.quantity AS ordered_quantity FROM "+S+"dispenses d JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
    out.put("tickets",db.rows("SELECT ticket_id,safety_revision,order_version,expires_at,status,issued_at FROM "+S+"release_tickets WHERE dispense_id=? ORDER BY issued_at DESC",id));
    out.put("decision",db.rows("SELECT outcome,safety_revision,denial_code,recorded_by,recorded_at FROM "+S+"release_decisions WHERE dispense_id=?",id));
    out.put("handover",db.rows("SELECT source,recipient_ref,recipient_check_code,quantity,witness_id,actor_id,occurred_at FROM "+S+"handovers WHERE dispense_id=?",id));
@@ -1000,17 +1023,25 @@ public class DispenseService {
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("resourceType","MedicationDispense");
    out.put("id",id.toString());
-   out.put("contained",List.of(m("resourceType","Medication","id","med","code",m("text",d.get("productCode")),"batch",m("lotNumber",d.get("batchNo"),"expirationDate",d.get("expiryDate")))));
+   out.put("identifier",List.of(m("system","urn:medicuria:pharmacy:dispense","value",id.toString())));
+   out.put("contained",List.of(m("resourceType","Medication","id","med","code",m("coding",List.of(m("system","urn:medicuria:pharmacy:product-code","code",d.get("productCode"))),"text",d.get("productCode")),"batch",m("lotNumber",d.get("batchNo"),"expirationDate",d.get("expiryDate")))));
    out.put("status",fhirStatus((String)d.get("status"),Boolean.TRUE.equals(d.get("stopRequested")),d.get("occurredAt")!=null));
    out.put("medicationReference",m("reference","#med"));
    out.put("subject",m("reference","Patient/"+d.get("patientRef")));
    out.put("authorizingPrescription",List.of(m("reference","MedicationRequest/"+d.get("orderRef"))));
-   out.put("quantity",m("value",new BigDecimal(d.get("quantity").toString()),"unit",d.get("unit"),"system",d.get("unitSystem"),"code",d.get("unitCode")));
+   // A code needs its system and a property is never null (FHIR R4 Quantity qty-3, JSON format): without the pair only the printed unit is sent.
+   Map<String,Object> quantity=m("value",new BigDecimal(d.get("quantity").toString()),"unit",d.get("unit"));
+   if(d.get("unitSystem")!=null&&d.get("unitCode")!=null){
+    String system=d.get("unitSystem").toString();
+    quantity.put("system",system.matches("[A-Za-z][A-Za-z0-9+.\\-]*:.+")?system:"urn:medicuria:code-system:"+system);
+    quantity.put("code",d.get("unitCode"));
+   }
+   out.put("quantity",quantity);
    if(d.get("preparedAt")!=null)out.put("whenPrepared",d.get("preparedAt"));
    if(d.get("occurredAt")!=null){
     out.put("whenHandedOver",d.get("occurredAt"));
     out.put("performer",List.of(m("actor",m("reference","Practitioner/"+d.get("actorId")))));
-    out.put("receiver",List.of(m("display",d.get("recipientRef"))));
+    if(d.get("recipientRef")!=null)out.put("receiver",List.of(m("display",d.get("recipientRef"))));
    }
    return out;
   });

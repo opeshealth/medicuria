@@ -318,7 +318,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
    if(r.ok||(r.status>0&&r.status<500))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current)return;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error,lang));return;}
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error==="separation_of_duties"&&route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return;}
    baseline.current=reportKey(current.current);setTried("");setNotice(t.ok);if(after)await after();
    await loadAll(true);
    if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);

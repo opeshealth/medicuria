@@ -125,6 +125,7 @@ public final class MaternityJdbc {
   +"LEFT JOIN LATERAL (SELECT x.hiv_status,x.risk,x.version FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id ORDER BY x.version DESC LIMIT 1) b ON true ";
  public Map<String,Object> pregnancies(TrustedAccessContext a,UUID patient){
   read(a);
+  NursingDb.ownPatient(a,patient);
   return NursingDb.tx(connections.forActor(a),c->Map.of("items",patient==null
    ?rows(c,PREG+"ORDER BY p.registered_at DESC LIMIT 200")
    :rows(c,PREG+"WHERE p.patient_id=? ORDER BY p.registered_at DESC LIMIT 200",patient)));
@@ -138,7 +139,7 @@ public final class MaternityJdbc {
   return NursingDb.tx(connections.forActor(a),c->{
    UUID prior=existing(c,"maternity_pregnancies","pregnancy_id",command);
    if(prior!=null)return new Result(one(c,PREG+"WHERE p.pregnancy_id=?",prior),true);
-   NursingDb.checkPatient(c,patient);
+   NursingDb.checkPatient(c,a,patient);
    var demographics=PatientSexReads.administrativeSex(c,patient);
    if(demographics.isPresent())MaternityRules.motherSex(demographics.get().administrativeSex());
    UUID id=UUID.randomUUID();
@@ -179,14 +180,14 @@ public final class MaternityJdbc {
   if(weightKg==null||weightKg.compareTo(BigDecimal.valueOf(20))<0||weightKg.compareTo(BigDecimal.valueOf(300))>0||weightKg.scale()>1)throw new Refused("invalid_visit");
   int f=MaternityRules.range(fundal,0,60,"invalid_visit"),h=MaternityRules.range(fhr,0,260,"invalid_visit");
   String n=MaternityRules.note(note,2000);
-  if(next==null||next.isBefore(now.atZone(ZoneOffset.UTC).toLocalDate()))throw new Refused("invalid_visit");
+  if(next==null||next.isBefore(org.medicuria.safety.HospitalDay.of(a,now)))throw new Refused("invalid_visit");
   return NursingDb.tx(connections.forActor(a),c->{
    UUID prior=existing(c,"maternity_antenatal_visits","visit_id",command);
    if(prior!=null)return new Result(one(c,VISIT+"WHERE visit_id=?",prior),true);
    Map<String,Object> preg=one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);
    // Gestation from the due date (Naegele: the due date is 280 days after the last period): computed, never typed.
    LocalDate due=LocalDate.parse((String)preg.get("dueDate"));
-   long days=GESTATION_DAYS-java.time.temporal.ChronoUnit.DAYS.between(now.atZone(ZoneOffset.UTC).toLocalDate(),due);
+   long days=GESTATION_DAYS-java.time.temporal.ChronoUnit.DAYS.between(org.medicuria.safety.HospitalDay.of(a,now),due);
    Integer weeks=days<0||days>45*7?null:(int)(days/7);
    UUID id=UUID.randomUUID();
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_antenatal_visits (tenant_id,facility_id,visit_id,command_id,pregnancy_id,visited_at,gestation_weeks,systolic,diastolic,weight_kg,fundal_height_cm,fetal_heart_rate,note,next_visit_on,recorded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -288,7 +289,7 @@ public final class MaternityJdbc {
      a.tenantId(),a.facilityId(),id,command,labour,mother,now,mode,outcome,sex,w,a1,a5,loss,in.placentaComplete(),per,a.actorId())){s.executeUpdate();}
    try(PreparedStatement s=ps(c,"UPDATE maternity_labours SET state='DELIVERED',closed_at=? WHERE labour_id=? AND state='ACTIVE'",now,labour)){if(s.executeUpdate()!=1)throw new Refused("conflict");}
    if("LIVE_BIRTH".equals(outcome)){
-    int year=now.atZone(ZoneOffset.UTC).getYear();
+    int year=org.medicuria.safety.HospitalDay.of(a,now).getYear();
     try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","maternity_record_no:"+a.tenantId()+":"+a.facilityId()+":"+year)){s.execute();}
     long seq;
     try(PreparedStatement s=ps(c,"SELECT count(*)+1 FROM maternity_newborns WHERE record_no LIKE ?","MAT-"+year+"-%");ResultSet r=s.executeQuery()){r.next();seq=r.getLong(1);}

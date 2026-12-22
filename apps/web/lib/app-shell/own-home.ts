@@ -12,7 +12,7 @@ type Statuses=Record<string,string|undefined>;
 /** Profiles whose "My work" is a drawn page of its own (9-hr, 10-emergency, 11-payroll, 19-health-programmes, 21-records-corrections). */
 const OWN_HOME_PAGES:Record<string,string>={R04:"/workforce/emergency",R05:"/workforce/emergency",R31:"/workforce/hr/work",R31R:"/workforce/hr/work",R58:"/workforce/hr/work",R32:"/workforce/hr/payroll",R37:"/workforce/records?role=records",
  // Profiles added 18 December 2026 from drawings 9, 11 and 19 (occupational health, payroll roles, programme roles): their drawn homes are role-aware pages.
- R31OH:"/workforce/hr/work",R32A:"/workforce/hr/payroll",R32D:"/workforce/hr/payroll",R32H:"/workforce/hr/payroll",R32S:"/workforce/hr/payroll",R51:"/workforce/programmes",R52:"/workforce/programmes",R55:"/workforce/programmes",R55L:"/workforce/programmes",R51C:"/workforce/programmes",
+ R31OH:"/workforce/hr/work",R32A:"/workforce/hr/payroll",R32D:"/workforce/hr/payroll",R32H:"/workforce/hr/payroll",R32S:"/workforce/hr/payroll",R51:"/workforce/programmes",R52:"/workforce/programmes",R53:"/workforce/programmes",R54:"/workforce/programmes",R55:"/workforce/programmes",R55L:"/workforce/programmes",R51C:"/workforce/programmes",
  // The gate attendant works with visitors, not with the human resources desk (its area).
  R50:"/workforce/gate"};
 

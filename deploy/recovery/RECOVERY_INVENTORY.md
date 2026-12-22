@@ -63,7 +63,7 @@ Since 12 December 2026 `backup-nightly.sh` puts the **whole secrets volume** int
 
 | Item | Status |
 |---|---|
-| Object and document stores (attachments, imaging, printables) | **gap**: no inventory row recorded yet; each owner adds theirs. |
+| Object and document stores (attachments, imaging, printables) | One folder on the server (`MEDICURIA_DOCUMENT_STORE_HOST_DIR`). In the nightly set as `medicuria-<stamp>-documents.tar.gz.enc` when that setting is given to `backup-nightly.sh` or `backup-schedule.sh`. Restore: open it like the secrets archive and unpack it into the same folder, keeping the numeric owners. Restore not witnessed. |
 | Chart values and image digests of the running release | Images carry `org.opencontainers.image.revision` only once PR G lands; record the deployed digests with each backup set. |
 
 ## 6. What can delete the stack, and what stops it

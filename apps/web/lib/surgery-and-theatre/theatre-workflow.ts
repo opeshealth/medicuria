@@ -13,7 +13,9 @@ export type CaseRow={caseId:string;patientRef:string;procedureCode:string;latera
 export type ConfigRow={kind:string;code:string;phase:string|null;labelEn:string;labelFr:string;requiresLaterality:boolean;status:string};
 export type Row=Record<string,unknown>;
 export type Details={case:Row;checklist:Row[];phaseStatus:Record<string,string>;consentProofs:Row[];exceptions:Row[];readiness:Row[];
- anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handoverHistory:Row[];handover:Row|null;audit:Row[]};
+ anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handoverHistory:Row[];handover:Row|null;audit:Row[];
+ /** Setting theatre_readiness_check in force; absent from an older service, where the check is always asked. */
+ readinessCheckRequired?:boolean};
 
 /** The SBAR parts of a recovery handover, in the order they are given. */
 export const SBAR=["situation","background","assessment","recommendation"] as const;
@@ -67,6 +69,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_consent_exception_not_approved:"The emergency exception has not been independently approved.",e_consent_basis_required:"Choose either a consent proof or an approved exception.",
   e_identity_confirmation_required:"Identity confirmation is required.",e_m14_counts_not_configured:"Counts are not configured, so the outcome cannot be recorded.",
   e_m14_counts_incomplete:"The counts are missing or wrong.",
+  e_m14_readiness_check_required:"This hospital asks for the readiness check before theatre. The theatre nurse confirms the identity, the site, the consent and the sign-in list. The case did not change.",e_m14_gate_readiness_review_missing:"The readiness check is not done. The theatre nurse confirms it before the patient goes to theatre.",
   e_m14_team_missing:"Name the team before the operation starts.",e_m14_first_count_missing:"Do the first count of every item before the incision.",e_invalid_consent_giver:"Say who gave consent. For the next of kin, write their name and relationship.",e_count_discrepancy_note_required:"A count discrepancy needs a note.",
   e_m14_recovery_criteria_not_configured:"Recovery criteria are not configured.",e_m14_recovery_criteria_not_met:"Not every configured recovery criterion is met.",
   e_m14_destination_not_configured:"This destination is not configured or not approved.",e_m14_monitoring_field_not_configured:"This field is not configured or not approved.",e_m14_anaesthesia_chart_already_signed:"This anaesthesia chart is already signed.",
@@ -135,6 +138,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_consent_exception_not_approved:"L'exception d'urgence n'a pas été approuvée de manière indépendante.",e_consent_basis_required:"Choisissez une preuve de consentement ou une exception approuvée.",
   e_identity_confirmation_required:"La confirmation d'identité est requise.",e_m14_counts_not_configured:"Les comptages ne sont pas configurés : le résultat ne peut pas être enregistré.",
   e_m14_counts_incomplete:"Les comptes manquent ou sont faux.",
+  e_m14_readiness_check_required:"Cet hôpital demande le contrôle de préparation avant le bloc. L’infirmier du bloc confirme l’identité, le site, le consentement et la liste d’entrée. Le dossier n’a pas changé.",e_m14_gate_readiness_review_missing:"Le contrôle de préparation n’est pas fait. L’infirmier du bloc le confirme avant l’entrée du patient au bloc.",
   e_m14_team_missing:"Nommez l’équipe avant le début de l’intervention.",e_m14_first_count_missing:"Faites le premier comptage de chaque élément avant l’incision.",e_invalid_consent_giver:"Indiquez qui a donné le consentement. Pour un proche, écrivez son nom et son lien de parenté.",e_count_discrepancy_note_required:"Un écart de comptage exige une note.",
   e_m14_recovery_criteria_not_configured:"Les critères de réveil ne sont pas configurés.",e_m14_recovery_criteria_not_met:"Tous les critères de réveil configurés ne sont pas atteints.",
   e_m14_destination_not_configured:"Cette destination n'est pas configurée ou approuvée.",e_m14_monitoring_field_not_configured:"Ce champ n'est pas configuré ou approuvé.",e_m14_anaesthesia_chart_already_signed:"Cette feuille d'anesthésie est déjà signée.",

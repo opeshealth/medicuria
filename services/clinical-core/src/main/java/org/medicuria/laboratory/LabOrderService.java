@@ -463,6 +463,8 @@ public final class LabOrderService {
     // A value no range was set up for says so, as on the results themselves.
     if (row.get("mainResultStatus") != null && row.get("mainResultInterpretation") == null) row.put("mainResultInterpretation", "NOT_EVALUATED");
    }
+   // One patient's orders carry the main result of each: that is a read of the patient's results.
+   if (patientId != null && rows.stream().anyMatch(r -> r.get("mainResultStatus") != null)) org.medicuria.persistence.RecordReadAudit.write(c, a, patientId, "lab_result:read");
    return rows;
  }
 

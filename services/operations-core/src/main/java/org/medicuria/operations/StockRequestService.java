@@ -111,7 +111,7 @@ public final class StockRequestService {
   if (v == null || !PRIORITIES.contains(v)) throw new WorkflowViolation("invalid_stock_request");
   return v;
  }
- private LocalDate today() { return LocalDate.parse(jdbc.queryForObject("SELECT current_date::text", String.class)); }
+ private LocalDate today() { return LocalDate.parse(jdbc.queryForObject("SELECT medicuria_operations.hospital_today()::text", String.class)); }
  private LocalDate neededBy(String v) {
   final LocalDate d;
   try { d = LocalDate.parse(v); } catch (DateTimeParseException | NullPointerException e) { throw new WorkflowViolation("invalid_stock_request"); }
@@ -287,7 +287,7 @@ public final class StockRequestService {
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "
     + "LEFT JOIN medicuria_operations.stock_lots x ON x.cell_id=b.cell_id AND x.facility_id=b.facility_id AND x.item_id=b.item_id AND x.lot_code=b.lot_code "
     + "WHERE b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.item_id=l.stock_item_id "
-    + "AND (x.expiry_date IS NULL OR x.expiry_date>=current_date)),0) AS available "
+    + "AND (x.expiry_date IS NULL OR x.expiry_date>=medicuria_operations.hospital_today())),0) AS available "
     + "FROM medicuria_operations.stock_request_lines l WHERE l.request_id=? ORDER BY l.line_no", requestId);
   List<Map<String, Object>> lineViews = new ArrayList<>();
   for (var l : lines) {
@@ -600,7 +600,7 @@ public final class StockRequestService {
     + "COALESCE(i.fields->>'stockClass','GENERAL_SUPPLIES') AS \"stockClass\","
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "
     + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code "
-    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND (l.expiry_date IS NULL OR l.expiry_date>=current_date)),0) AS available "
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today())),0) AS available "
     + "FROM medicuria_operations.items i "
     + "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' "
     + "AND (i.fields->>'medication' IS NULL OR i.fields->>'medication'='false') "
@@ -1040,7 +1040,7 @@ public final class StockRequestService {
    // Asked by, approved by and the stamped rules come from the first request: the approver already allowed this quantity.
    jdbc.update("INSERT INTO medicuria_operations.stock_requests (request_id,cell_id,facility_id,request_no,unit_code,status,priority,needed_by,reason,"
      + "approval_required,head_approval_required,receipt_by_other_required,requested_by,submitted_at,head_approved_by,head_approved_at,approved_by,"
-     + "approved_at,back_order_of,version) SELECT ?::uuid,cell_id,facility_id,?::varchar,unit_code,'APPROVED',priority,current_date,?::varchar,"
+     + "approved_at,back_order_of,version) SELECT ?::uuid,cell_id,facility_id,?::varchar,unit_code,'APPROVED',priority,medicuria_operations.hospital_today(),?::varchar,"
      + "approval_required,head_approval_required,receipt_by_other_required,requested_by,clock_timestamp(),head_approved_by,head_approved_at,"
      + "approved_by,approved_at,request_no,1 FROM medicuria_operations.stock_requests WHERE request_id=?", id, next, "Back-order of " + no, first);
    int n = 1;
@@ -1157,7 +1157,7 @@ public final class StockRequestService {
       + "l.expiry_date::text AS \"expiryDate\" FROM medicuria_operations.stock_balances b "
       + "LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code "
       + "WHERE b.cell_id=? AND b.facility_id=? AND b.item_id=? AND b.on_hand-b.reserved-b.held>0 "
-      + "AND (l.expiry_date IS NULL OR l.expiry_date>=current_date) "
+      + "AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today()) "
       + "ORDER BY COALESCE(l.use_first,false) DESC,l.expiry_date ASC NULLS LAST,b.lot_code,b.bin_code",
       a.cell(), a.facility(), itemId);
     for (var b : lots) {

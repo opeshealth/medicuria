@@ -89,10 +89,10 @@ final class M14CssdRulesTest {
   assertEquals(List.of("cssd_programmes","cssd_sterile_shelf_life_days","cssd_daily_test_required","theatre_list_start_minutes",
    "cssd_set_max_pieces","settings_second_person","theatre_turnover_minutes","theatre_recovery_score_to_leave",
    "theatre_consent_exception_confirm_hours","theatre_team_roles","m14_consent_valid_days",
-   "theatre_team_before_entry","theatre_first_count_before_incision","theatre_medicine_allergy_tick","theatre_ward_manager_menu",
+   "theatre_team_before_entry","theatre_first_count_before_incision","theatre_readiness_check","theatre_medicine_allergy_tick","theatre_ward_manager_menu",
    "theatre_incident_kinds"),keys);
-  // The three patient-safety checks ship switched on; only an administrator can turn one off.
-  for(String check:List.of("theatre_team_before_entry","theatre_first_count_before_incision","theatre_medicine_allergy_tick"))
+  // The four patient-safety checks ship switched on; only an administrator can turn one off.
+  for(String check:List.of("theatre_team_before_entry","theatre_first_count_before_incision","theatre_readiness_check","theatre_medicine_allergy_tick"))
    assertEquals(1L,((Number)specs.get(keys.indexOf(check)).fallback()).longValue(),check);
   assertTrue(specs.get(keys.indexOf("theatre_incident_kinds")).locked().contains("OTHER"));
   assertEquals(30L,((Number)specs.get(1).fallback()).longValue());

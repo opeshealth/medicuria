@@ -399,7 +399,9 @@ public final class M14Service {
    Object[] k={a.cell(),a.facility(),caseId};
    String w=" WHERE cell_id=? AND facility_id=? AND case_id=? ";
    // Same field names as listCases: the workbench and the P13 print read this row.
-   m.put("case",rows("SELECT case_id AS \"caseId\",patient_ref AS \"patientRef\",procedure_code AS \"procedureCode\",laterality,surgeon_id AS \"surgeonId\",priority,room_code AS \"roomCode\",scheduled_start AS \"scheduledStart\",scheduled_end AS \"scheduledEnd\",state,version,resource_needs AS \"resourceNeeds\",cancel_reason AS \"cancelReason\" FROM medicuria_operations.m14_cases"+w,k).stream().findFirst().orElseThrow(()->new WorkflowViolation("not_found")));
+   m.put("case",rows("SELECT case_id AS \"caseId\",patient_ref AS \"patientRef\",procedure_code AS \"procedureCode\",laterality,surgeon_id AS \"surgeonId\",priority,room_code AS \"roomCode\",scheduled_start AS \"scheduledStart\",scheduled_end AS \"scheduledEnd\",state,version,resource_needs AS \"resourceNeeds\",cancel_reason AS \"cancelReason\",readiness_required AS \"readinessRequired\" FROM medicuria_operations.m14_cases"+w,k).stream().findFirst().orElseThrow(()->new WorkflowViolation("not_found")));
+   // Whether the hospital asks for the readiness check now (setting theatre_readiness_check); the case carries its own stamp once it is ready.
+   m.put("readinessCheckRequired",setting(a,"theatre_readiness_check")==1);
    m.put("checklist",rows("SELECT phase,item_code AS \"itemCode\",result,note,recorded_by AS \"recordedBy\",recorded_at AS \"recordedAt\" FROM medicuria_operations.m14_checklist_responses"+w+"ORDER BY recorded_at",k));
    Map<String,Object> ph=new LinkedHashMap<>();
    for(String p:new String[]{"SIGN_IN","TIME_OUT","SIGN_OUT"})ph.put(p,jdbc.queryForObject("SELECT medicuria_operations.m14_phase_status(?,?,?,?)",String.class,a.cell(),a.facility(),caseId,p));
@@ -475,6 +477,7 @@ public final class M14Service {
   });
  }
  public Map<String,Object> confirmReadiness(Actor a,UUID caseId,Map<String,Object> b){
+  if(Boolean.TRUE.equals(b.get("withoutCheck")))return readyWithoutCheck(a,caseId,b);
   a.require("m14:readiness");
   if(!Boolean.TRUE.equals(b.get("identityConfirmed")))throw new WorkflowViolation("identity_confirmation_required");
   String lat=oneOf(b.get("confirmedLaterality"),LATERALITY,"invalid_laterality");
@@ -488,8 +491,29 @@ public final class M14Service {
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"BOOKED");
    jdbc.update("INSERT INTO medicuria_operations.m14_readiness_reviews(review_id,cell_id,facility_id,case_id,reviewer_id,identity_confirmed,confirmed_laterality,consent_proof_id,consent_exception_id,investigations_note,equipment_note) VALUES(?,?,?,?,?,true,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),caseId,a.actor(),lat,proof,exc,inv,eq);
-   return moved(a,b.get("commandId"),caseId,c,"PRE_OP_VERIFIED","READINESS_CONFIRMED",req);
+   return ready(a,b.get("commandId"),caseId,c,setting(a,"theatre_readiness_check")==1,"READINESS_CONFIRMED",req);
   });
+ }
+ /**
+  * The hospital switched the readiness check off (theatre_readiness_check = 0): the theatre nurse or the surgeon marks the case ready alone.
+  * It is audited with their name, and the database accepts it only while the stored setting is 0 (V1328). While the check is on this is refused.
+  */
+ private Map<String,Object> readyWithoutCheck(Actor a,UUID caseId,Map<String,Object> b){
+  if(!a.permissions().contains("m14:readiness"))a.require("m14:perform");
+  Map<String,Object> req=Map.of("case",caseId.toString(),"withoutCheck",true,"v",version(b.get("expectedVersion")));
+  return cmd(a,b.get("commandId"),"READINESS",req,()->{
+   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"BOOKED");
+   if(setting(a,"theatre_readiness_check")==1)throw new WorkflowViolation("m14_readiness_check_required");
+   return ready(a,b.get("commandId"),caseId,c,false,"READINESS_NOT_REQUIRED",req);
+  });
+ }
+ /** Moves a booked case to ready and stamps whether the hospital asked for the readiness check, in one update. */
+ private Map<String,Object> ready(Actor a,Object cmdId,UUID caseId,Map<String,Object> c,boolean required,String action,Map<String,Object> detail){
+  long v=((Number)c.get("version")).longValue();
+  if(jdbc.update("UPDATE medicuria_operations.m14_cases SET state='PRE_OP_VERIFIED',version=version+1,readiness_required=? WHERE cell_id=? AND facility_id=? AND case_id=? AND version=?",
+    required,a.cell(),a.facility(),caseId,v)!=1)throw new WorkflowViolation("stale_version");
+  audit(a,cmdId,caseId,null,action,(String)c.get("state"),"PRE_OP_VERIFIED",v+1,detail);
+  return Map.of("caseId",caseId.toString(),"state","PRE_OP_VERIFIED","version",v+1);
  }
  public Map<String,Object> startProcedure(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:perform");

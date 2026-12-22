@@ -133,6 +133,7 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
    exec(c,"INSERT INTO professional_authority_grants (tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,valid_until,granted_by,granted_at,credential_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,g.practitionerId(),g.privilegeCode(),g.evidenceRef(),g.validFrom(),g.validUntil(),a.actorId(),now,g.credentialId());
    outbox(c,a,id,"authority.granted",command);
+   FacilityAudit.done(c,a,null,"M04","authority.granted",command);
    return new Result(id,false);
   });
  }
@@ -152,6 +153,7 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
    // Stamped after the row lock: a signature this revocation had to wait for is never dated later than the revocation.
    if(exec(c,"UPDATE professional_authority_grants SET revoked_by=?,revoked_at=GREATEST(?,clock_timestamp()),revoke_reason=? WHERE grant_id=? AND revoked_at IS NULL",a.actorId(),now,reasonCode,grantId)!=1)throw new Refused("already_revoked");
    outbox(c,a,grantId,"authority.revoked",UUID.randomUUID());
+   FacilityAudit.done(c,a,null,"M04","authority.revoked",grantId);
    return null;
   });
  }

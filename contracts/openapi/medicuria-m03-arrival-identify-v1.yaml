@@ -183,7 +183,7 @@ paths:
                             counts.byStage applies the same rule. null otherwise.
                         paymentDeferred:
                           type: boolean
-                          description: V1152. Payment was deferred as an emergency (setting reception.emergency_visit_bypasses_payment, default off,
+                          description: V1152. Payment was deferred as an emergency (setting reception.emergency_visit_bypasses_payment, default on since V1231,
                             stamped by the database at identification). Triage is never bypassed.
                         removalReasonCode:
                           type: [string, 'null']

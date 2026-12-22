@@ -157,7 +157,7 @@ public final class StockOfficeService {
  List<Taken> takeFirstExpiring(OperationWorkflow.Actor a, UUID item, long qty, String kind, UUID command, String ref) {
   var lots = jdbc.queryForList("SELECT b.lot_code,b.bin_code,b.on_hand-b.reserved-b.held AS free,l.expiry_date FROM medicuria_operations.stock_balances b"
     + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
-    + " WHERE b.cell_id=? AND b.facility_id=? AND b.item_id=? AND b.on_hand-b.reserved-b.held>0 AND (l.expiry_date IS NULL OR l.expiry_date>=current_date)"
+    + " WHERE b.cell_id=? AND b.facility_id=? AND b.item_id=? AND b.on_hand-b.reserved-b.held>0 AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today())"
     + " ORDER BY COALESCE(l.use_first,false) DESC,l.expiry_date NULLS LAST,b.lot_code,b.bin_code FOR UPDATE OF b", a.cell(), a.facility(), item);
   List<Taken> out = new ArrayList<>();
   long left = qty;
@@ -657,9 +657,9 @@ public final class StockOfficeService {
    UUID item = r.itemId() != null ? r.itemId() : itemByName(a, title);
    if (item != null) stockItemForMove(a, item);
    if (expiry != null) {
-    if (!expiry.isAfter(LocalDate.now())) throw new WorkflowViolation("lot_expired");
+    if (!expiry.isAfter(store.hospitalToday())) throw new WorkflowViolation("lot_expired");
     long days = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "donation_min_shelf_life_days");
-    if (expiry.isBefore(LocalDate.now().plusDays(days)) && restriction == null)
+    if (expiry.isBefore(store.hospitalToday().plusDays(days)) && restriction == null)
      throw new WorkflowViolation("donation_short_dated");
    }
    var prev = jdbc.queryForList("SELECT donation_id FROM medicuria_operations.stock_donations WHERE received_by=? AND command_id=?", a.actor(), r.commandId());
@@ -710,7 +710,7 @@ public final class StockOfficeService {
     UUID item = d.get("item_id") != null ? (UUID) d.get("item_id") : itemByName(a, String.valueOf(d.get("item_title")));
     stockItemForMove(a, item);
     LocalDate expiry = d.get("expiry_date") == null ? null : ((java.sql.Date) d.get("expiry_date")).toLocalDate();
-    if (expiry != null && !expiry.isAfter(LocalDate.now())) throw new WorkflowViolation("lot_expired");
+    if (expiry != null && !expiry.isAfter(store.hospitalToday())) throw new WorkflowViolation("lot_expired");
     String no = numberOf(id);
     String lot = d.get("lot_code") == null ? no : (String) d.get("lot_code"), bin = binFor(a, item, (String) d.get("bin_code"));
     bringIn(a, item, lot, bin, num(d.get("quantity")), expiry, "RECEIVE", commandId, no);
@@ -786,7 +786,7 @@ public final class StockOfficeService {
     jdbc.update("UPDATE medicuria_operations.stock_loans SET status='OPEN',approved_by=?,item_id=? WHERE loan_id=?", a.actor(), item, id);
    } else {
     LocalDate expiry = l.get("expiry_date") == null ? null : ((java.sql.Date) l.get("expiry_date")).toLocalDate();
-    if (expiry != null && !expiry.isAfter(LocalDate.now())) throw new WorkflowViolation("lot_expired");
+    if (expiry != null && !expiry.isAfter(store.hospitalToday())) throw new WorkflowViolation("lot_expired");
     // The partner's goods keep their own batch so that exactly what came in can be handed back.
     String lot = l.get("lot_code") == null ? no : (String) l.get("lot_code"), bin = binFor(a, item, (String) l.get("bin_code"));
     bringIn(a, item, lot, bin, num(l.get("quantity")), expiry, "TRANSFER_IN", commandId, no);
@@ -1256,7 +1256,7 @@ public final class StockOfficeService {
      + " FROM medicuria_operations.stock_periods WHERE cell_id=? AND facility_id=? ORDER BY period_month DESC LIMIT 36",
      a.cell(), a.facility());
    List<Map<String, Object>> out = new ArrayList<>(rows);
-   String current = LocalDate.now().withDayOfMonth(1).toString();
+   String current = store.hospitalToday().withDayOfMonth(1).toString();
    if (out.stream().noneMatch(r -> current.equals(r.get("month")))) {
     Map<String, Object> cur = new LinkedHashMap<>();
     cur.put("month", current); cur.put("state", "OPEN");
@@ -1566,7 +1566,7 @@ public final class StockOfficeService {
    long freqA=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_a_days");
    long freqB=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_b_days");
    long freqC=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_c_days");
-   java.time.LocalDate today=java.time.LocalDate.now();
+   java.time.LocalDate today=store.hospitalToday();
    for(var row:rows){
     long freq="A".equals(row.get("abcClass"))?freqA:"B".equals(row.get("abcClass"))?freqB:freqC;
     row.put("frequencyDays",freq);

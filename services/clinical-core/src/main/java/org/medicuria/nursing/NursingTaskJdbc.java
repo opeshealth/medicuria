@@ -168,7 +168,7 @@ public final class NursingTaskJdbc {
    }
    else{
     context.requireInpatient(a,in.encounter(),in.patient());
-    NursingDb.checkPatient(c,in.patient());
+    NursingDb.checkPatient(c,a,in.patient());
    }
    NursingPolicyJdbc.Active pol=NursingPolicyJdbc.active(c,in.category().system(),in.category().code()).orElseThrow(()->new Refused("no_active_policy"));
    if(desk&&(pol.critical()||pol.requiresVerification()))throw new Refused("not_desk_task");

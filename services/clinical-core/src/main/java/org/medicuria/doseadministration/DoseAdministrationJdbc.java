@@ -860,7 +860,9 @@ public final class DoseAdministrationJdbc {
   });
  }
 
- private static Map<String,Object> concept(String system,String code){Map<String,Object> g=new LinkedHashMap<>();g.put("system",system);g.put("code",code);return Map.of("coding",List.of(g));}
+ private static Map<String,Object> concept(String system,String code){return MedicationModel.fhirConcept(system,code,null);}
+ /** medication[x] is required (1..1): the coded medicine with its name as recorded; a dose not given and written without a code says so in words. */
+ private static Map<String,Object> medicine(String system,String code,String name){return code==null&&name==null?Map.of("text","Medicine not recorded; see the request"):MedicationModel.fhirConcept(system,code,name);}
  private static Map<String,Object> ref(String ref){return Map.of("reference",ref);}
  private static Map<String,Object> performer(String function,String actor){
   Map<String,Object> g=new LinkedHashMap<>();g.put("system","http://terminology.hl7.org/CodeSystem/med-admin-perform-function");g.put("code",function);
@@ -886,13 +888,13 @@ public final class DoseAdministrationJdbc {
    Map<String,Object> id=new LinkedHashMap<>();id.put("system","urn:medicuria:dose-id");id.put("value",dose.toString());f.put("identifier",List.of(id));
    f.put("status",status);
    if(r.get("reasonCode")!=null)f.put("statusReason",List.of(Map.of("text",r.get("reasonCode"))));
-   f.put("medicationCodeableConcept",concept((String)r.get("medicationSystem"),(String)r.get("medicationCode")));
+   f.put("medicationCodeableConcept",medicine((String)r.get("medicationSystem"),(String)r.get("medicationCode"),(String)r.get("medicationDisplay")));
    f.put("subject",ref("Patient/"+r.get("patientId")));f.put("effectiveDateTime",when);
    List<Object> perf=new ArrayList<>();perf.add(performer("performer",(String)r.get("actorId")));if(witness!=null)perf.add(performer("witness",witness));f.put("performer",perf);
    f.put("request",ref("MedicationRequest/"+r.get("orderId")));
    if(doseValue!=null){
-    Map<String,Object> q=new LinkedHashMap<>();q.put("value",new BigDecimal(doseValue));q.put("system",unitS);q.put("code",unitC);
-    Map<String,Object> d=new LinkedHashMap<>();if(siteS!=null)d.put("site",concept(siteS,siteC));d.put("route",concept(routeS,routeC));d.put("dose",q);f.put("dosage",d);
+    Map<String,Object> q=new LinkedHashMap<>();q.put("value",new BigDecimal(doseValue));q.put("system",MedicationModel.fhirSystem(unitS));q.put("code",unitC);
+    Map<String,Object> d=new LinkedHashMap<>();if(siteS!=null)d.put("site",concept(siteS,siteC));if(routeC!=null)d.put("route",concept(routeS,routeC));d.put("dose",q);f.put("dosage",d);
    }
    SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.read.fhir",null,auth,"OK",null);
    return f;

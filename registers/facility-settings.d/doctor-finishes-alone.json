@@ -594,6 +594,7 @@
   "scope": "facility",
   "ownerService": "referrals-core",
   "readApi": "GET /api/v1/referrals/registers/settings",
+  "web": {"read": "/api/referrals/proxy/register-settings", "valuePath": "settings.key=referral_second_person.value"},
   "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_second_person, value} (decision: POST .../proposals/{id}/decision)",
   "screenId": "M16-S01",
   "permission": "m16:evidence_configure",
@@ -624,6 +625,10 @@
   "basis": "Owner decision of 22 December 2026: a missing consent never stops the doctor, so the default is 0. A proof that is given is still checked and kept. The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer can never approve their own change.",
   "table": "register_setting_changes",
   "state": "working",
-  "clinical": true
+  "clinical": true,
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_consent_required.value"
+  }
  }
 ]

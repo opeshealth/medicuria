@@ -850,7 +850,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      ?<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={worseWords} href={screenRoute(top.screen)} actionLabel={h.seeReadings}/></CriticalAlerts>
      :<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={<><b>{(top.more?t.more:"")+top.count+" "+lower(t["u_"+top.key])}.</b> <span>{t.attention}</span></>} href={screenRoute(top.screen)} actionLabel={t.open}/></CriticalAlerts>)
     :<p className="cx-note warn" role="status" data-kind={failed[0].phase}><CloudOff aria-hidden="true"/><span><b>{failed.map(f=>t["u_"+f.key]).join(", ")}</b> · {stateOf(failed[0].phase,t).message}</span><HomeRetry lang={lang} onRetry={home.refresh}/></p>)
-   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?null
+   /* The bar always ends with one line (an alert, or nothing to attend to): it keeps that line from the start, so the list under it does not move. */
+   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<p className="cx-note" role="status" aria-busy="true"><Clock aria-hidden="true"/><span>{t.loading}</span></p>
    :<p className="cx-note ok" role="status"><CircleCheck aria-hidden="true"/><span>{t.clear}</span></p>}
   </section>
  );

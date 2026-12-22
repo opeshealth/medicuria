@@ -70,7 +70,8 @@ done < /run/medicuria/role_passwords
 if [ -f /run/medicuria/backup_roles ]; then
   while read -r role pw; do
     case "$role" in
-      medicuria_backup_reader) $PSQL -d postgres -c "CREATE ROLE $role LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS PASSWORD '$pw'" -c "GRANT pg_read_all_data TO $role" || rc=1 ;;
+      medicuria_backup_reader) $PSQL -d postgres -c "CREATE ROLE $role LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS CONNECTION LIMIT 40 PASSWORD '$pw'" -c "GRANT pg_read_all_data TO $role" \
+        -c "ALTER ROLE $role SET default_transaction_read_only=on" || rc=1 ;;
       medicuria_backup_restore) $PSQL -d postgres -c "CREATE ROLE $role $ATTRS PASSWORD '$pw'" || rc=1 ;;
     esac
   done < /run/medicuria/backup_roles

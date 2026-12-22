@@ -33,10 +33,12 @@ export const CHOICES=Object.freeze(["given","relative","notpossible","refused"])
 export const careConsentText=lang=>TEXT[lang==="fr"?"fr":"en"];
 
 /** The call for one answer. "Not possible now" opens the follow-up that allows care for a limited time; every other answer is a consent or a refusal. */
-export function consentRequest(choice,patientId,{emergency=false,source="RECEPTION"}={}){
+export function consentRequest(choice,patientId,{emergency=false,source="RECEPTION",relativeName="",language=""}={}){
  if(choice==="notpossible")return {route:"consent-followups",body:{subjectRef:patientId,reason:emergency?"EMERGENCY":"PATIENT_UNABLE",source}};
  if(choice==="given"||choice==="relative"||choice==="refused")
-  return {route:"care-consents",body:{subjectRef:patientId,decision:choice==="refused"?"REFUSED":"GIVEN",givenBy:choice==="relative"?"RELATIVE":"PATIENT"}};
+  return {route:"care-consents",body:{subjectRef:patientId,decision:choice==="refused"?"REFUSED":"GIVEN",givenBy:choice==="relative"?"RELATIVE":"PATIENT",
+   // Who the relative is and the language spoken are kept when the form already has them; nothing is asked for.
+   ...(choice==="relative"&&relativeName.trim()?{giverName:relativeName.trim().slice(0,160)}:{}),...(language?{language}:{})}};
  return null;
 }
 /** The words for an answer that was not kept: the desk must read them before the patient leaves it. */

@@ -11,6 +11,7 @@
   "scope": "facility",
   "ownerService": "referrals-core",
   "readApi": "GET /api/v1/referrals/registers/settings",
+  "web": {"read": "/api/referrals/proxy/register-settings"},
   "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: m16.doctor.mayEscalateAnswerClose, value} (decision: POST .../proposals/{id}/decision)",
   "screenId": "M16-S01",
   "permission": "m16:evidence_configure",

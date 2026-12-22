@@ -4,6 +4,7 @@ import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart
 import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
+import {confirmAccessible} from "../kit";
 import "./reception-overrides.css";
 import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
@@ -303,20 +304,30 @@ export function useDisplayLocale(lang:"en"|"fr"):string{
 export const UNSAVED_WORDS={en:"You have unsaved changes. Leave anyway?",fr:"Des modifications ne sont pas enregistrées. Quitter quand même ?"} as const;
 /**
  * Leave-with-unsaved-changes warning (m01.reception.unsavedChangesWarning, default OFF). When ON and `dirty`, the browser asks on
- * reload/close (beforeunload), and an in-app link click (shell links included) asks with the browser confirm first. OFF: nothing changes.
+ * reload/close (beforeunload), and an in-app link click (shell links included) asks in the shared dialog first. OFF: nothing changes.
  */
 export function useUnsavedWarning(dirty:boolean,lang?:"en"|"fr"){
  const {unsavedChangesWarning:on}=useReceptionSettings();
  useEffect(()=>{
   if(!on||!dirty)return;
-  const unload=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
+  let leaving=false,asking=false;
+  const unload=(e:BeforeUnloadEvent)=>{if(leaving)return;e.preventDefault();e.returnValue="";};
   const click=(e:MouseEvent)=>{
    const a=(e.target as HTMLElement|null)?.closest?.("a[href]") as HTMLAnchorElement|null;
-   if(!a||a.target==="_blank"||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return;
+   if(leaving||!a||a.target==="_blank"||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return;
+   e.preventDefault();e.stopPropagation();
+   if(asking)return;
+   asking=true;
+   const l=lang??(document.documentElement.lang.startsWith("fr")?"fr":"en"),leaveWords=l==="fr"?"Quitter la page":"Leave the page";
    document.documentElement.dataset.receptionUnsavedDialog="open";   // data-reception-unsaved-dialog hook while the question is shown
-   const leave=window.confirm(UNSAVED_WORDS[lang??(document.documentElement.lang.startsWith("fr")?"fr":"en")]);
-   delete document.documentElement.dataset.receptionUnsavedDialog;
-   if(!leave){e.preventDefault();e.stopPropagation();}
+   void confirmAccessible(UNSAVED_WORDS[l],l,{title:leaveWords,confirmLabel:leaveWords,tone:"danger"}).then(leave=>{
+    asking=false;delete document.documentElement.dataset.receptionUnsavedDialog;
+    if(!leave)return;
+    // The same link is followed again, so the app's own navigation runs; a link that is no longer on the page is opened by its address.
+    leaving=true;
+    if(a.isConnected)a.click();else window.location.assign(a.href);
+    window.setTimeout(()=>{leaving=false;},1000);
+   });
   };
   addEventListener("beforeunload",unload);document.addEventListener("click",click,true);
   return()=>{removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};

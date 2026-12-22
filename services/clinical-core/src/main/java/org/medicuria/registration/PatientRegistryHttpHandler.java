@@ -108,6 +108,13 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   for(var m:items)m.put("phone",found.get(UUID.fromString((String)m.get("patientId"))));
   return page;
  }
+ private volatile org.medicuria.registration.api.MergedRecords mergedRecords=org.medicuria.registration.api.MergedRecords.NONE;
+ /** Wires who is told of a merge, its reversal and a record given to the other patient. */
+ public PatientRegistryHttpHandler mergedRecords(org.medicuria.registration.api.MergedRecords m){this.mergedRecords=Objects.requireNonNull(m);return this;}
+ /** After the commit: prescriptions in force are assessed again with the allergies the record now holds. */
+ private void committed(TrustedAccessContext a,UUID command,Instant now,Collection<UUID> patients){
+  for(UUID p:patients)try{mergedRecords.committed(a,command,p,now);}catch(RuntimeException later){/* the prescriptions stay in the reassessment list */}
+ }
  private volatile PatientLookupAutoIndex autoIndex;
  /** Keeps name search current: told of every admitted request, after it has been answered. Null leaves indexing to the manual route. */
  public PatientRegistryHttpHandler autoIndexing(PatientLookupAutoIndex index){this.autoIndex=index;return this;}
@@ -225,10 +232,10 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     // The reception settings are one form of more than 16 fields with lists of up to 4000 characters; every other body keeps the shared bounds.
     try{body=reception?org.medicuria.http.StrictJson.parse(raw,40,4000):parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new PatientIdentityJdbc(connections.forActor(a));
+   var svc=new PatientIdentityJdbc(connections.forActor(a),mergedRecords);
    try{
     if(isRead&&(queue||lineage)){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(queue?svc.mergeQueue(a):svc.lineage(a,patient)),rid);return;}
-    var reversal=new PatientMergeReversal(connections.forActor(a));var proofs=new PatientIdentityProofService(connections.forActor(a),proofSigner,identifiers);
+    var reversal=new PatientMergeReversal(connections.forActor(a),mergedRecords);var proofs=new PatientIdentityProofService(connections.forActor(a),proofSigner,identifiers);
     if(isRead&&"provisional-worklist".equals(m.group(9))){
      // Keyset paging: limit 1..200 (default 200, as before paging), after = the previous page's nextCursor. Any other key is refused; a bad value is 422.
      int limit=PatientIdentityProofService.DEFAULT_PROVISIONAL;String after=null;String q=uri.getRawQuery();
@@ -290,6 +297,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      allow(body,"commandId","approve","reasonCode","impactDigest");
      if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
      var d=reversal.decide(a,uuid(body.get("commandId")),UUID.fromString(m.group(7)),ap,text(body,"reasonCode",true),text(body,"impactDigest",ap),now);
+     if(ap)committed(a,uuid(body.get("commandId")),now,svc.pairOf(uuid(body.get("commandId"))));
      send(x,200,"{\"status\":"+json(ap?"APPROVED":"REJECTED")+",\"revision\":"+d.revision()+",\"replay\":"+d.replayed()+"}",rid);return;
     }
     if(item){
@@ -301,6 +309,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
       allow(body,"commandId","expectedVersion","approve","reasonCode");
       if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
       o=reversal.confirm(a,uuid(body.get("commandId")),id,number(body,"expectedVersion"),ap,text(body,"reasonCode",true),now);
+      if(ap)committed(a,uuid(body.get("commandId")),now,svc.pairOf(uuid(body.get("commandId"))));
      }
      send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
@@ -360,6 +369,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      allow(body,"commandId","approve","reasonCode");
      if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
      out=svc.decideMerge(a,uuid(body.get("commandId")),UUID.fromString(m.group(2)),ap,text(body,"reasonCode",true),now);
+     if(ap)committed(a,uuid(body.get("commandId")),now,svc.pairOf(uuid(body.get("commandId"))));
      send(x,200,"{\"status\":"+json(ap?"APPROVED":"REJECTED")+",\"revision\":"+out.revision()+",\"replay\":"+out.replayed()+"}",rid);return;
     }
     if("demographics".equals(sub)){

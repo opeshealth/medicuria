@@ -1,4 +1,5 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {safeSegments,isAllowed,safeQuery,patientCookieName,sameOrigin,threadFileUpload,threadFileDownload}
  from "../../../../../lib/patient-portal/patient-policy";
@@ -44,8 +45,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   const bound=threadFileUpload(path)?20*1048576:32768;
   const len=Number(request.headers.get("content-length")||"0");
   if(!Number.isFinite(len)||len>bound)return send("payload_too_large",413);
-  body=await request.text();
-  if(body.length>bound)return send("payload_too_large",413);
+  const read=await readBoundedBody(request,bound);
+  if(!read.ok)return send(read.status===413?"payload_too_large":"invalid_json",read.status);
+  body=read.text;
   try{
    const data=JSON.parse(body);
    if(data===null||Array.isArray(data)||typeof data!=="object")throw Error();

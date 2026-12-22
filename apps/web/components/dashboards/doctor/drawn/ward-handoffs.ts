@@ -8,6 +8,7 @@
  * Nothing is decided here. One command id per intent: it is kept until the service answers, so a retry after a lost reply makes no duplicate.
  */
 import {bff} from "../../../../lib/clinical-bff";
+import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
 import {api as schedulingApi} from "../../../../lib/scheduling/client";
 import type {CommandLedger} from "./encounter-commands";
 
@@ -41,7 +42,7 @@ export async function proposeStayOutcome(stay:Stay,outcome:"DISCHARGED"|"LEFT_AG
 }
 
 /** Confirms the outcome proposed for a stay, which frees the bed. Already confirmed counts as done. waiting: this hospital, or this person's
- *  rights, leave the confirmation to somebody else; the proposal stays on the ward's list. */
+ *  rights, leave the confirmation to somebody else, or the bed waits for the cashier; the discharge is signed and the proposal stays on the ward's list. */
 export async function confirmStayOutcome(stay:Stay,ledger:CommandLedger):Promise<{ok:true}|{ok:false;code:string;waiting:boolean}>{
  const known=await bff<{outcomeId?:string;status?:string}>("beds","GET","outcome/"+stay.encounterId.toLowerCase());
  if(!known.ok)return {ok:false,code:known.error??"unavailable",waiting:false};
@@ -50,7 +51,7 @@ export async function confirmStayOutcome(stay:Stay,ledger:CommandLedger):Promise
  if(!outcome)return {ok:false,code:"unavailable",waiting:false};
  const key="outcome-confirm|"+outcome,id=ledger.id(key);
  const done=settle(ledger,key,await bff("beds","POST","outcome-confirm/"+outcome,{body:{commandId:id},idempotencyKey:id}));
- return done.ok?done:{...done,waiting:done.code==="maker_checker_required"||done.code==="permission_denied"};
+ return done.ok?done:{...done,waiting:done.code==="maker_checker_required"||done.code==="permission_denied"||isDischargeWait(done.code)};
 }
 
 /** The follow-up the doctor asked for at discharge: due on that day, with why. No phone is asked on the discharge form. */

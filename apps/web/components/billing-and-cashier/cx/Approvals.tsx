@@ -16,7 +16,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
 import {SETUP_TABS} from "./Setup";
 import type {Act,Col} from "./Kit";
-import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
+import {listOf,numv,receiptNo,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {WrittenOff,useIns} from "./Insurance";
@@ -24,13 +24,16 @@ import {api as insApi} from "../../../lib/insurance/client";
 import {insuranceRefusal} from "../../../lib/insurance/settings";
 import {useW} from "./words";
 
-type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"Exemption"|"Write-off";path:string};
+/** The corrections a hospital may want a second person for, by the service's kind. */
+const CORRECTIONS:Record<string,Req["kind"]>={CREDIT_NOTE:"Credit note",CHARGE_REVERSAL:"Charge reversal",TREASURY_TRANSFER:"Money transfer",PAYER_SHARE:"Payer share"};
+type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"Exemption"|"Write-off"|"Credit note"|"Charge reversal"|"Money transfer"|"Payer share";path:string};
 export function Approvals(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const {lang}=useBilling();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
  const a=useGet<R[]>("refunds",undefined,[tick]);const b=useGet<R[]>("deposit-refunds",undefined,[tick]);
  const d=useGet<R[]>(flow.can("m19:discount_approve")?"worklists/discount-requests":null,undefined,[tick]);
  const cxReq=useGet<R[]>("worklists/cancellation-requests",undefined,[tick]);
+ const corr=useGet<R[]>("worklists/correction-requests",undefined,[tick]);
  const covR=useGet<R[]>(flow.can("m19:coverage_approve")?"worklists/coverage-requests":null,undefined,[tick]);
  // A person with no insurance grant is refused this read: then there is no write-off for them to decide, and nothing is said. Any other failure is shown.
  const wo=useIns("claim-writeoffs",{limit:100},[tick]);const woFailed=!!wo.failure&&!["permission_denied","grant_denied","identity_denied","module_not_authorized","insurance_not_configured"].includes(wo.failure);
@@ -41,11 +44,12 @@ export function Approvals(){
   const tp=useGet<{total?:number}>("config/tariff-prices/page",{status:"DRAFT",limit:1},[tick]);const sv=useGet<{total?:number}>("config/service-tariffs/page",{status:"DRAFT",limit:1},[tick]);
   const [setupN,setSetupN]=useState<number|null>(null);
   useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>k==="print-templates"?call<unknown>("GET","print/templates"):call<unknown>("GET","config/"+k+"/page",{query:{status:"DRAFT",limit:1}})));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;const page=r.value.data as {total?:number}|R[];n+=Array.isArray(page)?page.filter(x=>str(x.status)==="DRAFT").length:numv(page.total);}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
- const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data)].filter(x=>!x.patientName).map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
+ const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data),...listOf(corr.data)].filter(x=>!x.patientName).map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
  const rows:Req[]=[...listOf(a.data).map(r=>({...r,kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
   ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
   ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
   ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
+  ...listOf(corr.data).filter(x=>!!CORRECTIONS[str(x.kind)]).map(x=>({...x,refundId:x.requestId,patientName:str(x.patientName)||(()=>{const n=x.patientRef?names(x.patientRef):"";return n&&n!=="—"?n:"";})(),kind:CORRECTIONS[str(x.kind)],path:"correction-requests/"+str(x.requestId)})),
   ...wo.rows.map(x=>({...x,refundId:x.claim_id,amountMinor:x.amount_minor,patientName:(()=>{const n=names(x.patient_ref);return n&&n!=="—"?n:"";})(),requestedBy:x.requested_by,requestedByMe:x.requested_by_me===true,decisionNote:x.decision_note,kind:"Write-off" as const,path:"claim-writeoff-decision/"+str(x.id)}))];
  const st=(r:R)=>stateWord(r.status);const dir=useStaffDirectory();
  const asker=(r:R)=>r.requestedByMe===true||r.capturedByMe===true?w("You"):dir.find(str(r.requestedBy))?.displayName?.trim()||"—";
@@ -88,7 +92,7 @@ export function Approvals(){
     <Btn label={withN(w("Price changes"),prN)} icon={<Tags aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/billing-account?tab=prices";}}/>
     <Btn label={withN(w("Setup proposals"),setupN)} icon={<Settings aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/prices-and-billing-setup";}}/>
    </Row>
-  {(a.failure||b.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {(a.failure||b.failure||corr.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {woFailed&&<Note tone="warn">{w("The write-offs of refused claims could not be read.")}</Note>}
   <List label={w("Approvals")} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
    chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>
@@ -118,7 +122,7 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
    :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
    :<table className="list-rows cx-tb"><caption className="sr">{w("Mobile money, card and bank payments to check")}</caption>
     <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Reference")}</th><th scope="col">{w("Amount")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
-    <tbody>{rows.map(p=><tr key={str(p.checkId)}><td data-l={w("Receipt")}>{str(p.receiptNumber)||"—"}{p.deposit===true&&<small>{w("Deposit")}</small>}</td><td data-l={w("Patient")}>{p.patientRef?<Who n={str(p.patientName)||names(p.patientRef)}/>:"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
+    <tbody>{rows.map(p=><tr key={str(p.checkId)}><td data-l={w("Receipt")}>{receiptNo(p.receiptNumber,p.deposit===true)||"—"}{p.deposit===true&&<small>{w("Deposit")}</small>}</td><td data-l={w("Patient")}>{p.patientRef?<Who n={str(p.patientName)||names(p.patientRef)}/>:"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
      <td data-l={w("Reference")}>{str(p.externalRef)||"—"}</td><td data-l={w("Amount")}>{f.money(p.amountMinor,p.currency)}</td>
      <td><Btn label={w("Checked on the statement")} kind="p" icon={<ShieldCheck aria-hidden="true"/>} disabled={!flow.can("m19:payment_verify")} reason={w("Your job does not check payments.")} onClick={()=>void check(p)}/></td></tr>)}</tbody></table>}
  </Card>;

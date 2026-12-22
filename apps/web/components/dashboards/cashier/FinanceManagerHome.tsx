@@ -6,7 +6,7 @@ import {AlertTriangle,Banknote,Building2,CheckCheck,Clock,Coins,FileSearch,Histo
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {mainTotals,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
+import {mainTotals,receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {TEXT,billingHref,dayWords,fill,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
@@ -42,6 +42,8 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const claims=(rows(src.claims)??[]).filter(c=>c.status==="SUBMITTED").length,auths=(rows(src.auths)??[]).filter(a=>a.status==="SUBMITTED").length;
  const attention=[src.disputes?.phase==="ready"&&fill(t.disputedInvoice,disputes),src.claims?.phase==="ready"&&fill(t.claimAwaiting,claims),
   src.auths?.phase==="ready"&&fill(t.permAwaiting,auths),src.payments?.phase==="ready"&&fill(t.paymentsToCheck,toCheck)].filter(Boolean).join(" · ");
+ // The line keeps its place from the start while its figures are on their way, so the welcome card under it does not move.
+ const attentionReading=[src.disputes,src.claims,src.auths,src.payments].some(s=>s?.phase==="loading");
  const cur=main?.currency??"";
  const days:Point[]=[6,5,4,3,2,1,0].map(k=>{const d=facilityDay(today.getTime()-k*86400000,zone);
   const label=new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(d+"T00:00:00Z"));
@@ -53,7 +55,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const asker=(id:unknown)=>{const e=directory.find(str(id));return e?.displayName?.trim()||"—";};
 
  return <HomePage name="finance">
-  {attention&&<div className={styles.note+" "+styles.warn} role="status" data-finance-attention><AlertTriangle aria-hidden="true"/><span>{t.needsAttention}{attention}</span></div>}
+  {(attention||attentionReading)&&<div className={styles.note+" "+styles.warn} role="status" data-finance-attention><AlertTriangle aria-hidden="true"/><span>{t.needsAttention}{attention||"…"}</span></div>}
   <Hero who={who} job={t.finance} dept={hospital} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
    {key:"next",label:t.decideNext,icon:Play,href:approvals,primary:true},{key:"find",label:t.findDocument,icon:FileSearch,href:billingHref(statuses,"verify")},
    {key:"resume",label:t.resumeRec,icon:History,href:recs.length?expensesHref:undefined,title:t.resumeSoon}]}/>
@@ -97,7 +99,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    <ReadState phase={ph("payments")} t={t} onRetry={refresh}/>
    {src.payments?.phase==="ready"&&<Rows caption={t.latestReceipts} empty={t.nothingYet} cols={[{key:"r",label:t.receipt},{key:"p",label:t.patient},{key:"h",label:t.how},{key:"a",label:t.amount},{key:"s",label:t.state}]}
     rows={payments.filter(p=>p.status!=="REVERSED").slice(0,5).map((p:Row)=>{const [st,tone]=stateOf(p.status,lang);return {key:str(p.paymentId),cells:[
-     <span key="r"><b>{str(p.receiptNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,<span key="p">—</span>,
+     <span key="r"><b>{receiptNo(p.receiptNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,<span key="p">—</span>,
      <span key="h">{tenderWord(p.tenderCode,lang)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
   </Card>
  </HomePage>;

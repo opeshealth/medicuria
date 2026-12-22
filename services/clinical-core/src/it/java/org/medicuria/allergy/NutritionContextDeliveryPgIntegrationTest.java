@@ -39,6 +39,8 @@ final class NutritionContextDeliveryPgIntegrationTest {
    exec(c,"INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES(?,?,?,?,'Synthetic ward','ACTIVE',now())",a.tenantId(),a.facilityId(),ward,wardCode);
    exec(c,"INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES(?,?,?,?,'B1','IN_SERVICE',now())",a.tenantId(),a.facilityId(),bed1,ward);
    exec(c,"INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES(?,?,?,?,'B2','IN_SERVICE',now())",a.tenantId(),a.facilityId(),bed2,ward);
+   // The raw releases below ask no billing service: this hospital does not make a discharge wait for the cashier (V1231).
+   exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'discharge.payment_before_bed_release',1,gen_random_uuid(),false,'HOSPITAL_POLICY',gen_random_uuid(),now())",a.tenantId(),a.facilityId());
    assign(c,a.tenantId(),a.facilityId(),bed1,encounter,patient);
    release(c,patient,"TRANSFERRED");                      // a move: only the new placement is projected
    assign(c,a.tenantId(),a.facilityId(),bed2,encounter,patient);

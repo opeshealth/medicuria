@@ -75,7 +75,9 @@ class AuditRelayHttpIntegrationTest {
   Assumptions.assumeTrue("1".equals(env("MEDICURIA_AUDIT_RELAY_PG_TEST")));
   tokenRejected.set(false);
   exec("DROP SCHEMA IF EXISTS medicuria_audit CASCADE;DROP SCHEMA IF EXISTS medicuria_audit_relay CASCADE;DROP SCHEMA IF EXISTS medicuria_privacy CASCADE;");
-  for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement"))apply("../audit-core/db/migration/"+v+".sql");
+  for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement","V008__m34_local_sealing"))apply("../audit-core/db/migration/"+v+".sql");
+  // These tests stand in for an outside proof publisher, so both facilities have local sealing switched off.
+  for(UUID f:List.of(FAC,OTHER_FAC))exec("INSERT INTO medicuria_audit.sealing_settings(cell_id,facility_id,version,local_sealing,changed_by,reason) VALUES('"+CELL+"','"+f+"',1,false,'"+ISSUER_ACTOR+"','synthetic setting')");
   apply("db/migration/V001__m34_audit_relay_state.sql");apply("db/migration/V002__m34_capture_blocked.sql");apply("db/migration/V003__m34_source_poll_freshness.sql");
   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold"))apply("../privacy-core/db/migration/"+v+".sql");
   exec(Registry.authoritySql(source,"medicuria_audit_relay_reader"));
@@ -111,6 +113,12 @@ class AuditRelayHttpIntegrationTest {
  long evidence()throws Exception{return count("SELECT count(*) FROM medicuria_audit.evidence_events");}
  long status(String st)throws Exception{return count("SELECT count(*) FROM medicuria_audit_relay.deliveries WHERE status='"+st+"'");}
 
+ @Test void withLocalSealingTheRecordsArriveWithoutAnOutsidePublisher()throws Exception{
+  sourceEvent(FAC,"DIRECTIVE_CREATE");
+  exec("INSERT INTO medicuria_audit.sealing_settings(cell_id,facility_id,version,local_sealing,changed_by,reason) VALUES('"+CELL+"','"+FAC+"',2,true,'"+ISSUER_ACTOR+"','synthetic setting')");
+  var r=relay().runOnce();
+  assertEquals(1,r.delivered());assertEquals(0,r.awaitingAttestation());assertEquals(1,evidence());
+ }
  @Test void aQuietSourceRequiresAnActualSuccessfulPollAndAgesOutAcrossRestart()throws Exception{
   Duration allowed=Duration.ofMinutes(5);
   var unseen=relay().status();

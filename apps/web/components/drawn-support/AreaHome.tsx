@@ -83,14 +83,14 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
    <h1 id="my-work" className="visually-hidden">{HOME_TEXT[l].title}</h1>
    <div className="hero">
     <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l)}</span></div>
-    <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{w.next}</span></Link>
+    <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.areas[0].label[l]}</span></Link>
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
    </div>
    {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
    {loading&&!unread.length&&<p className="visually-hidden" role="status">{w.loading}</p>}
    <div className="cx-kpis" aria-busy={loading||undefined}>
     {/* The drawing's first card opens the work it counts: where the first item waits, or the first list when nothing waits. */}
-    <Link href={first?open(first.a):open(spec.areas[0])} className={cx("cx-kpi",todo.length?"warn":"ok",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
+    <Link href={first?open(first.a):open(spec.areas[0])} className={cx("cx-kpi","warn",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
     {areas.slice(0,3).map(({a,items})=><Link key={a.id} href={open(a)} className={cx("cx-kpi",css.kpiLink,css.gl)}><span><a.icon aria-hidden="true"/></span><div><small>{a.label[l]}</small><b>{a.off?<span title={w.notConnected}>—<span className="visually-hidden"> {w.notConnected}</span></span>:items?items.length:loading?"…":w.notRead}</b></div></Link>)}
    </div>
    <div className="stack">

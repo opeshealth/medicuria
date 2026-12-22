@@ -23,7 +23,7 @@ import {isBatchOf,mayBeBatchOf} from "../../../lib/pharmacy/medicine-codes.mjs";
 import {usableBatch} from "../../record-detail/medicine-links.mjs";
 import {allergyNotRead,releaseBody,substituteProblem,type SubstituteCheck} from "../../../lib/pharmacy/release-checks.mjs";
 import {isExpired} from "../../../lib/pharmacy/expired-stock.mjs";
-import {StaffPicker} from "../../dashboards/kit";
+import {WITNESS_WORDS} from "../../../lib/pharmacy/witness-words.mjs";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {facilityToday} from "../../../lib/facility-profile";
@@ -49,7 +49,7 @@ export type CareKind="ask"|"hold"|"subst"|"release";
 /** The start of the note that says why a medicine was given although an allergy is on record: the second person reads it. */
 const ALLERGY_NOTE="Allergy on record / Allergie connue";
 /** Refusals of this drawer that need the pharmacy's own words; the rest use the shared ones. */
-const OWN:Record<string,[string,string]>={
+const OWN:Record<string,[string,string]>={...WITNESS_WORDS,
  release_approver_must_be_independent:["The person who prepared this medicine cannot check it. A different person must do it.","La personne qui a préparé ce médicament ne peut pas le contrôler. Une autre personne doit le faire."],
  outcome_unknown_use_status_lookup:["The release answer was lost. Look up its status under Exceptions first.","La réponse de libération a été perdue. Consultez d’abord son état dans Exceptions."],
  batch_recalled:["This batch was recalled. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot a été rappelé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
@@ -112,6 +112,8 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const [allergyWhy,setAllergyWhy]=useState("");const allergyNoted=useRef("");
  const [qty,setQty]=useState(num(row.quantity)),[picked,setPicked]=useState<string[]>([]),[ackInt,setAckInt]=useState(false),[reason,setReason]=useState("");
  const [to,setTo]=useState(""),[idc,setIdc]=useState(""),[wit,setWit]=useState(""),[ack,setAck]=useState(false),[c2,setC2]=useState(false);
+ // The second person's PIN is read once from its field and cleared after every try; it is never kept in state.
+ const pinRef=useRef<HTMLInputElement>(null);
  const reviewCmd=useRef("");
  const [careMode,setCareMode]=useState<""|"counsel">(""),[careMsg,setCareMsg]=useState(""),[shortReason,setShortReason]=useState(""),[docSlip,setDocSlip]=useState(false);
  const heldActive=s(row.holdStatus)==="ACTIVE";
@@ -137,6 +139,8 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  // Whether a second person must check: the medicine's own rule, the hospital's scope, or what the service stamped on the dispense.
  const control=Array.isArray(controls)?controls.find(r=>r.status==="ACTIVE"&&r.configKey===product)?.body:undefined;
  const controlled=(()=>{try{return (typeof control==="string"?JSON.parse(control) as Row:control as Row|undefined)?.controlled===true;}catch{return false;}})();
+ // The rules of the medicines could not be read: the screen says so instead of leaving the controlled mark out. The service applies the rule by itself.
+ const controlUnread=controls==="failed";
  const twoNeeded=controlled||(codesOf(rules,"SECOND_CHECK_SCOPE")??[]).includes("ALL")||disp?.secondPersonRequired===true;
 
  // Safety notes, as the drawing places them under the patient line.
@@ -251,8 +255,10 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const hand=async()=>{
   setErr("");
   if(nameHold)return setErr(nameHold);
-  if(!to||!idc||(witnessNeeded&&!wit)||!ack)return setErr(say("Fill who receives, the identity check"+(witnessNeeded?", the witness":"")+" and tick the instructions.","Indiquez qui reçoit, la vérification d’identité"+(witnessNeeded?", le témoin":"")+" et cochez les instructions."));
-  const r=await post("dispenses/"+dispenseId+"/handover",{recipientRef:to,recipientCheckCode:idc,quantity:s(disp?.quantity)||s(row.quantity),instructionsAcknowledged:ack,witnessId:wit?wit.toLowerCase():null,occurredAt:new Date().toISOString()});
+  const pin=pinRef.current?.value??"";
+  if(!to||!idc||(witnessNeeded&&(!wit.trim()||!pin))||!ack)return setErr(say("Fill who receives, the identity check"+(witnessNeeded?", the witness with staff ID and PIN":"")+" and tick the instructions.","Indiquez qui reçoit, la vérification d’identité"+(witnessNeeded?", le témoin avec identifiant et PIN":"")+" et cochez les instructions."));
+  const r=await post("dispenses/"+dispenseId+"/handover",{recipientRef:to,recipientCheckCode:idc,quantity:s(disp?.quantity)||s(row.quantity),instructionsAcknowledged:ack,witnessId:null},witnessNeeded?{witnessStaffId:wit.trim(),witnessPin:pin}:undefined);
+  if(pinRef.current)pinRef.current.value="";
   if(r.ok){onDone(say("Handed over","Remis"));onLabel(dispenseId);}else refused(r.error);
  };
 
@@ -293,7 +299,9 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  else if(ready)form=<>
   <Field label={say("Received by","Reçu par")}><select value={to} onChange={e=>setTo(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["The patient","Le patient"],["A relative","Un proche"],["Ward nurse","Infirmier du service"]].map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}</select></Field>
   <Field label={say("Identity check","Vérification d’identité")}><select value={idc} onChange={e=>setIdc(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(checks??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
-  {witnessNeeded&&<div className={css.f}><StaffPicker id="ph-wit" label={say("Witness (controlled medicine)","Témoin (médicament contrôlé)")} lang={lang} value={wit} onChange={setWit}/></div>}
+  {witnessNeeded&&<><Note tone="warn" icon={Users}><b>{say("Witness (controlled medicine)","Témoin (médicament contrôlé)")}.</b> {say("A second nurse, pharmacist or doctor watches and types their own staff ID and PIN.","Un second infirmier, pharmacien ou médecin observe et saisit son propre identifiant et son PIN.")}</Note>
+   <Field label={say("Witness staff ID","Identifiant du témoin")}><input id="ph-wit" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={64} value={wit} onChange={e=>{setWit(e.target.value);setErr("");}}/></Field>
+   <Field label={say("Witness PIN","PIN du témoin")}><input id="ph-wpin" ref={pinRef} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={256} defaultValue=""/></Field></>}
   <Check label={say("Instructions explained to the patient","Instructions expliquées au patient")} checked={ack} onChange={setAck}/>
   <Ok err={err} icon={Printer} off={nameHold||(busy&&working)} onClick={()=>void hand()}>{say("Hand over and print label","Remettre et imprimer l’étiquette")}</Ok></>;
  else form=<>
@@ -302,6 +310,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   <Field label={short?say("Why not the full quantity","Pourquoi pas la quantité entière"):say("Reason if you give less","Motif si vous donnez moins")}><select value={shortReason} onChange={e=>setShortReason(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{lessReasons.map(v=><option key={v} value={v}>{LESS[v]?say(...LESS[v]):stateLabel(v,lang)}</option>)}</select></Field>
   {(prep??[]).map(c=><Check key={c} label={stateLabel(c,lang)} checked={picked.includes(c)} onChange={on=>setPicked(x=>on?[...x,c]:x.filter(v=>v!==c))}/>)}
   {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{say("Preparation checks are not set up. An authorised person adds them under Settings.","Les contrôles de préparation ne sont pas définis. Une personne autorisée les ajoute dans Réglages.")}</Note>}
+  {controlUnread&&<Note tone="warn" icon={AlertTriangle}>{say("Whether this is a controlled medicine could not be read. Treat it as one: a second person may be needed. Trying again…","Impossible de lire si ce médicament est contrôlé. Traitez-le comme tel : une seconde personne peut être nécessaire. Nouvel essai en cours…")}</Note>}
   {twoNeeded&&<Note tone="warn" icon={Users}>{controlled?say("Controlled medicine: a second person must check.","Médicament contrôlé : une seconde personne doit contrôler."):say("A second person must check this medicine.","Une seconde personne doit contrôler ce médicament.")}</Note>}
   <Ok err={err} icon={twoNeeded?Users:Package} off={nameHold||(busy||Boolean(scr?.blocked)||(batches!==null&&!fefo))&&(scr?.blocked?say("An interaction stops this prescription","Une interaction arrête cette prescription"):busy?working:noStock)} onClick={()=>void give()}>{twoNeeded?say("Send for second check","Envoyer au second contrôle"):say("Reserve stock and mark ready","Réserver le stock et marquer prêt")}</Ok></>;
  return <div data-testid="pharmacy-dispense-drawer">

@@ -28,6 +28,11 @@ public class FacilitySettings {
   SettingSpec.number("backup_full_interval_hours","Hours between full backups","Heures entre deux sauvegardes complètes",24,1,720),
   SettingSpec.number("backup_auto_enabled","Automatic backups (1 = on, 0 = off)","Sauvegardes automatiques (1 = activées, 0 = désactivées)",1,0,1),
   SettingSpec.number("backup_auto_verify","Automatic checking of each backup (1 = on, 0 = off)","Vérification automatique de chaque sauvegarde (1 = activée, 0 = désactivée)",1,0,1),
+  // Read by ServerWatch, which tells the administrator before the server stops.
+  SettingSpec.number("server_watch_enabled","Warn the administrator when the server needs attention (1 = on, 0 = off)","Prévenir l'administrateur quand le serveur demande une intervention (1 = activé, 0 = désactivé)",1,0,1),
+  SettingSpec.number("disk_warn_free_pct","Disk warning when less than this share is free (%)","Alerte disque quand il reste moins de cette part libre (%)",20,1,90),
+  SettingSpec.number("certificate_warn_days","Days before the server certificate ends to start warning","Jours avant la fin du certificat du serveur pour commencer à prévenir",30,1,365),
+  SettingSpec.number("nightly_backup_max_age_hours","Hours without a new nightly backup set before a warning (0 = not used)","Heures sans nouvelle sauvegarde de nuit avant une alerte (0 = non utilisé)",30,0,720),
   SettingSpec.number("failover_takeover_seconds","Seconds without contact before the standby database takes over","Secondes sans contact avant que la base de secours prenne le relais",30,20,300),
   SettingSpec.number("failover_max_lag_kb","Most data (KB) the standby may be behind and still take over","Retard maximal (Ko) de la base de secours pour pouvoir prendre le relais",1024,0,1048576),
   SettingSpec.number("failover_synchronous","Confirm every save on both database servers (1 = on, 0 = off)","Confirmer chaque enregistrement sur les deux serveurs de base de données (1 = activé, 0 = désactivé)",1,0,1),

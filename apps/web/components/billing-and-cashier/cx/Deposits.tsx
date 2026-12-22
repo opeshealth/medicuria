@@ -10,7 +10,7 @@ import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import type {DecimalsMap} from "../../../lib/billing-and-cashier/amount";
 import type {Act} from "./Kit";
-import {listOf,numv,str} from "./data";
+import {listOf,numv,receiptNo,str} from "./data";
 import type {Row as R} from "./data";
 import {moneyRefusal,refusal} from "./CashierDesk";
 
@@ -38,7 +38,7 @@ export function depositToBillAct({w,money,digits,can,deposits,bills,done}:{w:Wor
  return {id:"usedep",label:w("Use the deposit"),icon:<PiggyBank aria-hidden="true"/>,disabled:can("m19:cashier")?undefined:w("The cashier uses a deposit on a bill."),
   form:{title:w("Use the deposit on a bill"),ok:w("Take off the bill"),icon:<PiggyBank aria-hidden="true"/>,info:w("The money is already in the hospital. The bill goes down by this amount."),
    disabled:dec===null?w("The decimal places of this currency are not known: nothing can be taken until the currency list is read."):undefined,
-   fields:[{k:"dep",label:w("Deposit"),type:"select",options:deposits.map(d=>({v:str(d.depositId),l:str(d.receiptNumber)+" · "+w("left")+" "+money(d.availableMinor,cur)})),def:str(deposits[0].depositId)},
+   fields:[{k:"dep",label:w("Deposit"),type:"select",options:deposits.map(d=>({v:str(d.depositId),l:receiptNo(d.receiptNumber,true)+" · "+w("left")+" "+money(d.availableMinor,cur)})),def:str(deposits[0].depositId)},
     {k:"inv",label:w("Bill"),type:"select",options:bills.map(i=>({v:str(i.invoiceId),l:(str(i.invoiceNumber)||str(i.invoiceId).slice(0,8).toUpperCase())+" · "+money(i.patientDueMinor,i.currency)})),def:str(bills[0].invoiceId)},
     {k:"amt",label:w("Amount"),type:"money",def:dec===null?undefined:minorToMajorInput(first,dec)}],
    run:async v=>{const d=deposits.find(x=>str(x.depositId)===v.dep),i=bills.find(x=>str(x.invoiceId)===v.inv);if(!d||!i)return w("Fill in:")+" "+w("Bill");

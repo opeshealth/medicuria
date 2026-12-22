@@ -154,7 +154,7 @@ test("the top row leaves out lists the role may not read, never a failed one, an
  // are named in it with "Try again", never a zero.
  assert.match(tsx,/:<p className="cx-note warn" role="status" data-kind=\{failed\[0\]\.phase\}>[^\n]*failed\.map\(f=>t\["u_"\+f\.key\]\)[^\n]*\{stateOf\(failed\[0\]\.phase,t\)\.message\}[^\n]*<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/><\/p>\)/,"a failed list says so in the alert bar, never a zero");
  assert.match(tsx,/const ORDER=\["observations","doses","myTasks","duty","handovers"\];/,"a patient getting worse comes first");
- assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?null/,"nothing is called clear while a list is still loading");
+ assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?<p className="cx-note" role="status" aria-busy="true">[^\n]*\{t\.loading\}/,"nothing is called clear while a list is still loading");
  assert.match(tsx,/notRead\.length>0&&hasRows\(home\.board\)/,"the ward board still names the columns it could not read");
 });
 

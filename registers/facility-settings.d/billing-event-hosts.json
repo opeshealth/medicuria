@@ -1,0 +1,25 @@
+[
+ {
+  "key": "billing.eventReceiverHosts",
+  "module": "M19",
+  "labelEn": "Computers that may receive billing events (host names, comma separated)",
+  "labelFr": "Ordinateurs autorisés à recevoir les événements de facturation (noms d'hôte, séparés par des virgules)",
+  "type": "string",
+  "default": "",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "after_restart",
+  "basis": "Nothing is sent until the installer lists the receiver, for example the hospital's accounts system. Its signing secret is named MEDICURIA_M19_RELAY_SECRET_<name>.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_M19_RELAY_ALLOWED_HOSTS on the operations service; it applies when the service restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_M19_RELAY_ALLOWED_HOSTS sur le service des opérations ; s'applique au redémarrage du service. Pas encore d'écran de paramètres.",
+  "web": {
+   "read": ""
+  }
+ }
+]

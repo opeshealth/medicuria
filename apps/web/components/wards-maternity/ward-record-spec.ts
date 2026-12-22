@@ -53,7 +53,10 @@ export const RECORD_FORMS:Record<string,RecordForm>={
   {name:"type",label:["Going to","Destination"],type:"select",required:true,options:opts([["Home","Domicile"],["Other hospital","Autre hôpital"],["Family care","Famille"]])},
   {name:"summary",label:["Summary of stay","Résumé"],type:"textarea",required:true},{name:"meds",label:["Medicines to take home","Médicaments"],type:"textarea",required:true},
   {name:"followup",label:["Follow-up","Suivi"],required:true},{name:"pending",label:["Results still awaited (or None)","Résultats attendus"],required:true}]},
- dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"}]},
+ dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"},
+  // The bed of an unpaid patient waits for the cashier; the ward goes on only for these two grounds, with a reason that is kept.
+  {name:"nopay",label:["Without the cashier","Sans la caisse"],type:"select",options:opts([["No, normal discharge","Non, sortie normale"],["Urgent transfer","Transfert urgent"],["Billing is not answering","La facturation ne répond pas"]])},
+  {name:"nopaywhy",label:["Reason to go on without the cashier","Motif pour continuer sans la caisse"]}]},
  dcback:{key:"dcback",title:["Send back","Renvoyer"],fields:[{name:"why",label:["What is missing","Manque"],type:"textarea",required:true}]},
  ama:{key:"ama",title:["Left against advice","Sortie contre avis"],fields:[{name:"risks",label:["Risks explained","Risques expliqués"],type:"textarea",required:true}]},
  death:{key:"death",title:["Record a death","Noter un décès"],fields:[{name:"time",label:["Time of death","Heure"],type:"time",required:true},{name:"cause",label:["Cause as certified by the doctor","Cause certifiée"],type:"textarea",required:true},

@@ -37,6 +37,7 @@ import {M23DetailScreens,m23PanelActions} from "./maintenance/AssetDetailScreens
 import {useAutoRefresh} from "../lib/app-shell/auto-refresh";
 // ===== import slot M23 end =====
 // ===== import slot M25 begin =====
+import {TransportHandoverNote} from "./transport/TransportHandoverNote";
 // ===== import slot M25 end =====
 
 type Item={id:string;cell:string;facility:string;module:string;recordType:string;status:string;version:number;
@@ -869,6 +870,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
        <ActionButton lang={lang} icon={ArrowRight} label={codeLabel(t,step.action)} busy={busy} allowed={caps.can(step.permission)} onClick={()=>submitRecord("transition",step)}/>
        <small>{codeLabel(t,step.to)}{step.makerChecker?" · "+t("wb.independentReviewer"):""}
         {step.evidence?" · "+t("wb.verified",{evidence:step.evidence}):""}</small>
+       {moduleId==="M25"&&step.action==="HANDOVER"&&<TransportHandoverNote lang={lang}/>}
       </div>)}
      </div>}
      </>;})()}

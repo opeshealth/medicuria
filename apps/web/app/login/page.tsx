@@ -112,6 +112,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
        <Link className="gx-link" data-login-patient href={"/portal/patient?lang="+locale}><UserRound aria-hidden="true"/>{t.patientSignIn}</Link>
       )}</li>}
       <li><Link className="gx-link" href={"/portal?lang="+locale}><FileText aria-hidden="true"/>{t.patientInfo}</Link></li>
+      <li><Link className="gx-link" data-login-privacy href={"/privacy-notice?lang="+locale}><ShieldCheck aria-hidden="true"/>{t.privacy}</Link></li>
       {demo&&<li><a className="gx-link" href="#choose-job"><ChevronDown aria-hidden="true"/>{t.demo}</a></li>}
      </ul>
      <div className="glang" role="group" aria-label={t.language}>

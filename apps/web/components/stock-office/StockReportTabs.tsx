@@ -1,0 +1,83 @@
+"use client";
+/**
+ * Reports, below the documents (7-stock-office.html, PAGES.Reports): the drawn tabs with their tiles and charts.
+ * Every figure is worked out by the service (GET M22/stores/office/reports/{stock,usage,expiry,requests,buying}); this file only writes it.
+ * Amounts in two currencies are never added together: each currency keeps its own line.
+ */
+import {Box,CalendarClock,CheckCheck,ClipboardList,Clock,Coins,FileCheck,Hospital,Percent,ReceiptText,ShoppingCart,Trash2,TrendingDown,Truck,Zap,ZapOff} from "lucide-react";
+import {useEffect,useState,type ReactNode} from "react";
+import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
+import {Bars,Card,Chips,Cols,Kpis,Line,drawnCss as css,type Kpi,type Lang} from "../drawn-work/DrawnWork";
+import {ask,askOnce,HOME_WAIT,unreadWords,type Unread} from "./stock-lists";
+import {StockRing,stockClassName,stockMoney} from "./StockOfficeShared";
+import {barsOf,barMoney,sumLines,type ReportRow} from "./stock-report";
+
+type Answer=Record<string,unknown>;
+export const REPORT_TABS=["stock","usage","expiry","requests","buying"] as const;
+type Tab=typeof REPORT_TABS[number];
+const TAB_WORDS:Record<Tab,[string,string]>={stock:["Stock","Stock"],usage:["Usage","Consommation"],expiry:["Expiry","Péremption"],requests:["Requests","Demandes"],buying:["Buying","Achats"]};
+const EXPIRY_WORDS:Record<string,[string,string]>={EXPIRED:["Expired","Périmé"],DAYS_30:["30 days","30 jours"],DAYS_31_90:["31 to 90 days","31 à 90 jours"],DAYS_91_180:["91 to 180 days","91 à 180 jours"]};
+const ABC_WORDS:Record<string,string>={A:"A (80%)",B:"B (15%)",C:"C (5%)"};
+const rowsOf=(v:unknown):ReportRow[]=>Array.isArray(v)?v as ReportRow[]:[];
+
+export function StockReportTabs({lang}:{lang:Lang}){
+ const fr=lang==="fr",t=(en:string,f:string)=>fr?f:en;
+ const [tab,setTab]=useState<Tab>("stock");
+ const [got,setGot]=useState<{tab:Tab;value:Answer|null;why:Unread|null}|null>(null);
+ useEffect(()=>{let live=true;
+  void ask(askOnce<Answer>("M22/stores/office/reports/"+tab)).then(a=>{if(live)setGot({tab,value:a.value,why:a.why??null});});
+  return()=>{live=false;};},[tab]);
+ const now=got?.tab===tab?got:null,a=now?.value??null;
+ const count=(v:unknown)=>v===null||v===undefined?"—":new Intl.NumberFormat(fr?"fr-FR":"en-GB").format(Number(v));
+ const money=(v:unknown)=>sumLines(rowsOf(v),(n,c)=>stockMoney(n,c,lang))||"—";
+ const tile=(key:string,icon:Kpi["icon"],label:string,value:string,sub?:string,tone?:Kpi["tone"]):Kpi=>({key,icon,label,value,sub,tone});
+ const none=<Line>{t("Nothing recorded yet.","Rien d’enregistré pour le moment.")}</Line>;
+ const card=(id:string,title:string,data:[string,number][],draw:(d:[string,number][])=>ReactNode)=><Card id={"stock-report-"+id} title={title}>{data.some(x=>x[1]>0)?draw(data):none}</Card>;
+ const worth=(v:unknown,name?:(x:string)=>string)=>barsOf(rowsOf(v),"valueMinor",name);
+ const show=(v:unknown)=>barMoney(rowsOf(v),(n,c)=>stockMoney(n,c,lang));
+ let kpis:Kpi[]=[],body:ReactNode=null;
+ if(a){
+  if(tab==="stock"){
+   const cls=(x:string)=>stockClassName(x,lang),byCat=t("Value by category","Valeur par catégorie"),byStore=t("Value by store","Valeur par magasin"),abc=t("ABC by value: number of items","ABC par valeur : nombre d’articles"),idle=t("Highest value with no issue","Plus forte valeur sans sortie");
+   kpis=[tile("value",Coins,t("Stock value","Valeur du stock"),money(a.stockValue),t("at batch cost","au coût du lot"),"ok"),tile("items",Box,t("Items","Articles"),count(a.items)),
+    tile("low",ShoppingCart,t("Low stock","Stock bas"),count(a.lowStock),undefined,"warn"),tile("idle",ZapOff,t("No issue yet","Jamais sorti"),count(a.noIssueYet),t("slow or dead stock","stock lent ou dormant"))];
+   body=<><div className={css.grid}>
+    {card("category",byCat,worth(a.byCategory,cls),d=><StockRing label={byCat} data={d} show={show(a.byCategory)}/>)}
+    {card("store",byStore,worth(a.byStore),d=><Bars label={byStore} data={d} show={show(a.byStore)}/>)}
+    {card("abc",abc,barsOf(rowsOf(a.abc),"count",x=>ABC_WORDS[x]??x),d=><Cols label={abc} data={d}/>)}
+    {card("idle",idle,worth(a.highestValueNoIssue),d=><Bars label={idle} data={d} show={show(a.highestValueNoIssue)}/>)}</div>
+    {Number(a.batchesWithoutCost??0)>0&&<Line>{t("Batches with no recorded cost, not counted in the value: ","Lots sans coût enregistré, non comptés dans la valeur : ")+count(a.batchesWithoutCost)}</Line>}</>;
+  }else if(tab==="usage"){
+   const rows=rowsOf(a.byDepartment).filter(r=>r.valueMinor!=null),lost=(a.losses??{}) as Answer,by=t("Consumption by department","Consommation par service"),share=t("Share","Répartition");
+   const since=new Date(String(a.since)+"T12:00:00Z"),day=Number.isNaN(since.getTime())?"":new Intl.DateTimeFormat(fr?"fr-FR":"en-GB",{day:"numeric",month:"long",timeZone:"UTC"}).format(since);
+   const unpriced=rowsOf(a.byDepartment).filter(r=>r.valueMinor==null).reduce((n,r)=>n+Number(r.units??0),0);
+   kpis=[tile("issued",Truck,t("Issued value","Valeur sortie"),money(rows),day?t("since ","depuis le ")+day:undefined),tile("served",Hospital,t("Departments served","Services servis"),count(new Set(rowsOf(a.byDepartment).map(r=>r.label)).size)),
+    tile("lost",TrendingDown,t("Losses","Pertes"),money(lost.values),t("this month","ce mois"),"urg")];
+   body=<><div className={css.grid}>
+    {card("usage",by,worth(rows),d=><Bars label={by} data={d} show={show(rows)}/>)}
+    {card("share",share,worth(rows),d=><StockRing label={share} data={d} show={show(rows)}/>)}</div>
+    {unpriced>0&&<Line>{t("Units issued with no recorded cost, not counted in the value: ","Unités sorties sans coût enregistré, non comptées dans la valeur : ")+count(unpriced)}</Line>}</>;
+  }else if(tab==="expiry"){
+   const by=t("Value at risk by expiry date","Valeur à risque par date de péremption"),name=(x:string)=>EXPIRY_WORDS[x]?.[fr?1:0]??x;
+   kpis=[tile("batches",CalendarClock,t("Batches at risk","Lots à risque"),count(a.batchesAtRisk),undefined,"warn"),tile("risk",Coins,t("Value at risk","Valeur à risque"),money(a.valueAtRisk),undefined,"urg"),
+    tile("gone",Trash2,t("Destroyed","Détruit"),money(a.destroyedThisYear),t("this year","cette année"))];
+   body=<><Card id="stock-report-expiry" title={by}>{worth(a.byExpiry,name).some(x=>x[1]>0)?<Cols label={by} data={worth(a.byExpiry,name)} show={show(a.byExpiry)}/>:none}
+    <Line>{t("Action: use first or transfer (31 to 180 days), return to the supplier (within 30 days), dispose (expired).","Action : utiliser d’abord ou transférer (31 à 180 jours), retourner au fournisseur (sous 30 jours), détruire (périmé).")}</Line></Card></>;
+  }else if(tab==="requests"){
+   const status=(x:string)=>OFFICE_STATUS[lang][x as keyof (typeof OFFICE_STATUS)["en"]]??x,st=t("By status","Par état"),dep=t("By department","Par département");
+   kpis=[tile("all",ClipboardList,t("Requests","Demandes"),count(a.requests)),tile("waiting",Clock,t("Waiting","En attente"),count(a.waiting),undefined,"warn"),
+    tile("fill",Percent,t("Fill rate","Taux de service"),a.fillRatePercent==null?"—":Math.round(Number(a.fillRatePercent))+" %",t("issued against approved","servi sur approuvé"),"ok"),tile("urgent",Zap,t("Urgent","Urgent"),count(a.urgent),undefined,"urg")];
+   body=<div className={css.grid}>{card("status",st,barsOf(rowsOf(a.byStatus),"count",status),d=><StockRing label={st} data={d}/>)}{card("department",dep,barsOf(rowsOf(a.byDepartment),"count"),d=><Bars label={dep} data={d}/>)}</div>;
+  }else{
+   const sup=t("Ordered by supplier","Commandé par fournisseur"),time=t("On time delivery, %","Livraison à temps, %"),used=t("Budget used, %","Budget utilisé, %"),pc=(n:number)=>Math.round(n)+" %";
+   kpis=[tile("orders",ReceiptText,t("Orders","Commandes"),count(a.orders),money(a.ordered)),tile("approval",CheckCheck,t("Waiting approval","En attente d’approbation"),count(a.waitingApproval),undefined,"warn"),
+    tile("invoices",FileCheck,t("Invoices not matched","Factures non rapprochées"),count(a.invoicesNotMatched))];
+   body=<div className={css.grid}>{card("supplier",sup,worth(a.bySupplier),d=><Bars label={sup} data={d} show={show(a.bySupplier)}/>)}
+    {card("time",time,barsOf(rowsOf(a.onTime),"percent"),d=><Cols label={time} data={d} show={pc}/>)}{card("budget",used,barsOf(rowsOf(a.budgetUsed),"percent"),d=><Bars label={used} data={d} show={pc}/>)}</div>;
+  }
+ }
+ return <section aria-label={t("Charts","Graphiques")} data-stock-report={tab}>
+  <Chips label={t("Charts","Graphiques")} items={REPORT_TABS.map(k=>({key:k,label:TAB_WORDS[k][fr?1:0]}))} active={tab} onChange={k=>setTab(k as Tab)}/>
+  {a?<><Kpis label={TAB_WORDS[tab][fr?1:0]} items={kpis}/>{body}</>:<div style={HOME_WAIT}><Line>{unreadWords(now?now.why??"failed":null,fr)}</Line></div>}
+ </section>;
+}

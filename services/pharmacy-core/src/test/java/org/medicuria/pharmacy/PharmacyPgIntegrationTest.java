@@ -68,6 +68,7 @@ class PharmacyPgIntegrationTest {
   @Bean tools.jackson.databind.json.JsonMapper mapper(){return tools.jackson.databind.json.JsonMapper.builder().build();}
   @Bean PharmacyModuleGate gate(){return new PharmacyModuleGate(ENV);}
   @Bean FakeM08 fakeM08(){return new FakeM08();}
+  @Bean WitnessPin witnessPin(){return WitnessPin.withKey(WITNESS_KEY);}
  }
 
  @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired FakeM08 m08;@Autowired Db db;
@@ -137,6 +138,15 @@ class PharmacyPgIntegrationTest {
   return d;
  }
  DispenseService.Handover hand(String q,UUID witness){return new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK",q,true,witness,Instant.now().toString());}
+ DispenseService.Handover witnessed(String q,UUID witness,String proof){return new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK",q,true,witness,null,proof);}
+ static final byte[] WITNESS_KEY="synthetic-pharmacy-witness-key-1".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+ /** What the sign-in service answers when the witness typed their own staff ID and PIN. */
+ static String proof(byte[] key,UUID witness,String purpose,UUID dispense,UUID actor,Instant until){
+  byte[] p=("v1|"+witness+"|"+purpose+"|"+WitnessPin.requestHash(dispense,actor)+"|"+until.getEpochSecond()+"|"+UUID.randomUUID()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  var b=java.util.Base64.getUrlEncoder().withoutPadding();
+  return b.encodeToString(p)+"."+b.encodeToString(WitnessPin.hmac(key,p));
+ }
+ static String proof(UUID witness,UUID dispense,UUID actor){return proof(WITNESS_KEY,witness,WitnessPin.PURPOSE,dispense,actor,Instant.now().plusSeconds(120));}
  String bal(UUID batch,String col){return scalar("SELECT "+col+"::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=?",batch);}
  static void same(String expected,String actual){assertEquals(0,new java.math.BigDecimal(expected).compareTo(new java.math.BigDecimal(actual)),expected+" vs "+actual);}
 
@@ -345,7 +355,17 @@ class PharmacyPgIntegrationTest {
   assertEquals("witness_required",refused(()->dispense.handover(pharm,k(),d2,hand("2",null))));
   assertEquals("witness_must_be_independent",refused(()->dispense.handover(pharm,k(),d2,hand("2",pharm.id()))));
   assertEquals("23514",attempt(pharm,"INSERT INTO medicuria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,now())",cell,fac,d2,pharm.id()),"the database also requires the witness");
-  dispense.handover(pharm,k(),d2,hand("2",second.id()));
+  assertEquals("witness_not_confirmed",refused(()->dispense.handover(pharm,k(),d2,hand("2",second.id()))),"a name alone is not a witness");
+  for(String wrong:List.of("x.y",proof(new byte[32],second.id(),WitnessPin.PURPOSE,d2,pharm.id(),Instant.now().plusSeconds(120)),
+    proof(WITNESS_KEY,second.id(),"MEDICATION_WITNESS",d2,pharm.id(),Instant.now().plusSeconds(120)),proof(WITNESS_KEY,second.id(),WitnessPin.PURPOSE,d2,pharm.id(),Instant.now().minusSeconds(5)),
+    proof(maker.id(),d2,pharm.id()),proof(second.id(),UUID.randomUUID(),pharm.id()),proof(second.id(),d2,maker.id())))
+   assertEquals("witness_pin_refused",refused(()->dispense.handover(pharm,k(),d2,witnessed("2",second.id(),wrong))));
+  assertEquals("23514",attempt(pharm,"INSERT INTO medicuria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,witness_id,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,?,now())",cell,fac,d2,second.id(),pharm.id()),"the database also asks for the witness's confirmation");
+  String retry=k();
+  dispense.handover(pharm,retry,d2,witnessed("2",second.id(),proof(second.id(),d2,pharm.id())));
+  // The reply was lost: the witness types the PIN again and the same hand-over is answered, not repeated.
+  dispense.handover(pharm,retry,d2,witnessed("2",second.id(),proof(second.id(),d2,pharm.id())));
+  assertEquals("1",scalar("SELECT count(*)::text FROM medicuria_pharmacy.handovers WHERE dispense_id=? AND witness_proof_hash IS NOT NULL",d2));
   same("48",bal(b,"on_hand"));
   // substitution: maker-checker, bound to order version and product
   String alt="SYN-PROD-B";
@@ -359,6 +379,20 @@ class PharmacyPgIntegrationTest {
   assertEquals("23514",attempt(pharm,"UPDATE medicuria_pharmacy.substitution_approvals SET status='APPROVED',decided_by=requested_by,decided_at=now() WHERE substitution_id=?",s));
   dispense.decideSubstitution(second,k(),s,new DispenseService.Decide(true));
   assertNotNull(dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,s,"LOW_STOCK")));
+ }
+
+ @Test void theHandoverCarriesTheTimeOfTheServer(){
+  configure();batch(PROD,"CLOCK-1",days(90),"10");
+  UUID d=prepared(order("1"),"1");dispense.consume(second,k(),d);
+  dispense.handover(pharm,k(),d,new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK","1",true,null,"2020-01-01T00:00:00Z"));
+  assertEquals("true",scalar("SELECT (abs(extract(epoch FROM occurred_at-now()))<120)::text FROM medicuria_pharmacy.handovers WHERE dispense_id=?",d));
+  assertEquals("2020-01-01T00:00:00Z",scalar("SELECT details->>'workstationTime' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='HANDED_OVER'",d));
+ }
+ @Test void aControlledMedicineAlwaysHasAWitnessRule(){
+  Map<String,Object> loose=Map.of("controlled",true,"witnessRequired",false,"maxDispenseQuantity","4","unit",UNIT);
+  assertEquals("controlled_needs_witness",refused(()->config.propose(maker,k(),"PRODUCT_CONTROL",new ConfigService.Propose(PROD,loose,"synthetic citation"))));
+  assertEquals("23514",attempt(maker,"INSERT INTO medicuria_pharmacy.governed_config_versions(config_id,cell_id,facility_id,kind,config_key,version,body,body_sha,source_citation,status,proposed_by) "+
+   "VALUES (gen_random_uuid(),?,?,'PRODUCT_CONTROL','SYN-LOOSE',1,'{\"controlled\":true,\"witnessRequired\":false}'::jsonb,repeat('0',64),'synthetic citation','PROPOSED',?)",cell,fac,maker.id()));
  }
 
  @Test void makerCheckerAndImmutabilityHoldInTheDatabase(){

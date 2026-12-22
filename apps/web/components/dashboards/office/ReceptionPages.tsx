@@ -830,7 +830,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    // The drawn consent choice is recorded for the care team (M32 care-consents), or as the follow-up of "Not possible now", which allows care for a
    // limited time. One Idempotency-Key per registered patient. A failure never undoes the registration, but the patient cannot be treated without
    // it: the page stays, says so, and offers Try again.
-   const request=consentRequest(v.cs,id,{emergency:from?.visitType==="EMERGENCY"});
+   const request=consentRequest(v.cs,id,{emergency:from?.visitType==="EMERGENCY",relativeName:v.kin});
    const due:ConsentDue|null=request?{id,key:uuidV4(),request,missed}:null;
    setV(reg0);setMsg("");
    forgetHalfDone();
@@ -1187,9 +1187,10 @@ const bornText=(t:T,p:{name:string|null;dob:string|null;age?:number|null})=>p.do
 type HealthIdLink=""|"LINKED"|"PROPOSED"|"NONE";
 const healthIdWord=(t:T,s:HealthIdLink)=>s==="LINKED"?t.linkedOhn:s==="PROPOSED"?t.proposed:s==="NONE"?t.notLinkedOhn:"";
 function useHealthIdLink(patientId:string):HealthIdLink{
- const {state}=useRead<{items:{status:string}[]}>("/api/programmes/proxy/identity-links?patient="+encodeURIComponent(patientId),0,(v):v is {items:{status:string}[]}=>!!v&&Array.isArray((v as {items?:unknown}).items));
+ const {state}=useRead<{items:{status:string}[]}>("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(patientId),0,(v):v is {items:{status:string}[]}=>!!v&&Array.isArray((v as {items?:unknown}).items));
  if(state.phase!=="ready")return "";
- return state.data.items.find(x=>x.status==="LINKED")?"LINKED":state.data.items.length?"PROPOSED":"NONE";
+ // Only the OHN link counts here. It stays in force until its removal is approved; a refused or ended one is no link.
+ return state.data.items.some(x=>x.status==="LINKED"||x.status==="UNLINK_PROPOSED")?"LINKED":state.data.items.some(x=>x.status==="PROPOSED")?"PROPOSED":"NONE";
 }
 type CountsBody={total:number;byState:Record<string,number>;bySex:Record<string,number>};
 const isCounts=(v:unknown):v is CountsBody=>!!v&&typeof v==="object"&&typeof (v as {total?:unknown}).total==="number"

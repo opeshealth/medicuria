@@ -356,6 +356,29 @@ final class M14SurgeryPgTest {
   }
  }
 
+ /** V1328: the readiness check is a setting. On (the default) nothing passes without it; off, the surgeon marks the case ready alone, stamped and audited. */
+ @Test @SuppressWarnings("unchecked") void theReadinessCheckIsASettingStampedOnTheCaseAndReadByTheDatabase(){
+  ready();var e=new Env();e.fullConfig();
+  UUID id=e.book("PROC1","LEFT","ELECTIVE");e.sched(id,"R1",Instant.now().plus(1,ChronoUnit.DAYS),1);
+  var surgeon=e.a(e.p3,"m14:read","m14:perform");
+  assertEquals(true,e.s.details(surgeon,id).get("readinessCheckRequired"));
+  assertEquals("m14_readiness_check_required",code(()->e.s.confirmReadiness(surgeon,id,cmd("withoutCheck",true,"expectedVersion",2))));
+  // The database refuses a stamp that does not match the hospital's setting, and a case without a review.
+  for(String stamp:List.of("false","true","NULL"))
+   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_cases SET state='PRE_OP_VERIFIED',version=version+1,readiness_required="+stamp+" WHERE case_id=?",id));
+  assertEquals("BOOKED",e.state(id));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','theatre_readiness_check','0'::jsonb,?)",e.cell,e.fac,e.p1);
+  assertEquals("capability_denied",code(()->e.s.confirmReadiness(e.a(e.p2,"m14:read","m14:anaesthesia"),id,cmd("withoutCheck",true,"expectedVersion",2))));
+  var once=cmd("withoutCheck",true,"expectedVersion",2);
+  assertEquals("PRE_OP_VERIFIED",e.s.confirmReadiness(surgeon,id,once).get("state"));
+  assertEquals("PRE_OP_VERIFIED",e.s.confirmReadiness(surgeon,id,once).get("state"),"a retry gives the first answer");
+  assertEquals(false,((Map<String,Object>)e.s.details(surgeon,id).get("case")).get("readinessRequired"));
+  assertEquals(1,e.count("m14_audit_events","case_id=? AND action='READINESS_NOT_REQUIRED'",id));
+  // The stamp never changes afterwards, and the time-out is still asked.
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_cases SET readiness_required=true,version=version+1,state='CANCELLED',cancel_reason='synthetic' WHERE case_id=?",id));
+  assertEquals("m14_gate_time_out_not_complete",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
+ }
+
  @Test void fullHappyPathToCompletion(){
   ready();var e=new Env();e.fullConfig();
   UUID id=e.toPreOp();

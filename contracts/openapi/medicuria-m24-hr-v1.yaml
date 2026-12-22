@@ -2905,7 +2905,7 @@ paths:
     post:
       operationId: overtime
       summary: Overtime
-      description: Requires `m24:overtime_authorize`.
+      description: Requires `m24:overtime_authorize`. Nobody authorises their own overtime (`403 decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3468,7 +3468,8 @@ paths:
     post:
       operationId: attDecision
       summary: Att decision
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_review`. Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor
+        hours they entered (`403 reviewer_must_be_independent`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3576,7 +3577,8 @@ paths:
     post:
       operationId: leaveDecision
       summary: Leave decision
-      description: Requires `m24:leave_decide`.
+      description: Requires `m24:leave_decide`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request
+        they entered (`403 decider_must_be_independent`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id

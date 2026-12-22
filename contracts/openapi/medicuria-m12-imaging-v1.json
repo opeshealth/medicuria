@@ -2043,7 +2043,7 @@
          },
          "riskyScreeningSecondPerson": {
           "type": "boolean",
-          "description": "V870: a risky screening is reviewed by someone other than the requester (default true). Send all four together or none; none keeps the rules in force."
+          "description": "V870: a risky screening is reviewed by someone other than the requester (default false since V1232). Send all four together or none; none keeps the rules in force."
          },
          "onlyOrderingDoctorAcknowledges": {
           "type": "boolean",
@@ -3622,6 +3622,66 @@
      },
      "201": {
       "description": "Recorded; body {priceRequestId, replay}"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/patients/{patientId}/{list}": {
+   "get": {
+    "operationId": "listPatientImaging",
+    "summary": "Imaging requests or results of one patient in the caller's care scope, newest first (at most 500).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "list",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "requests",
+        "results"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Accepted (a read, or the replay of an already applied command)"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties (a verifier, reviewer or approver is never the author, requester or drafter)"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
      }
     }
    }

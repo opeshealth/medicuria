@@ -176,3 +176,15 @@ test("the pages' lesser actions and sibling pages are under one More button in t
  // The task screen of Orders and of Results is still one press away.
  assert.match(read(base+"DrawnMore.tsx"),/<TaskScreen\.Provider value=/);
 });
+
+// Drawing parity, 22 December 2026: the day button of the generic pages, the nurse's patient list, reception's plain phone menu and the menu icons.
+test("small look differences with the drawings stay repaired",()=>{
+ const base="apps/web/components/dashboards/";
+ assert.match(read(base+"doctor/drawn/GenericDrawn.tsx"),/className=\{cx\.day\}[\s\S]*dayWords\(lang,day\)\}<\/span><Ic icon=\{ChevronDown\}/);
+ assert.match(read(base+"doctor/drawn-page.module.css"),/\.headAction\.headAction\.headAction\{height:var\(--control-height\)/);
+ assert.match(read(base+"doctor/pages/PatientsPage.tsx"),/nurse&&i>0\?"button-secondary ":"button-primary "/);
+ assert.match(read("apps/web/components/app-shell/app-shell.module.css"),/\[data-drawn-role="reception"\] \.sideLabel\{position:absolute;width:1px/);
+ assert.match(read("apps/web/app/workforce/clinical/HelpAndSafeNavigation.tsx"),/<ul className=\{moreStyles\.topics\}>/);
+ const items=Object.values(JSON.parse(read("apps/web/lib/app-shell/role-nav.json")).drawn).flatMap(r=>r.sections??[]).flatMap(x=>x.items??[]);
+ for(const [en,icon] of [["Receipts & refunds","ReceiptText"],["Invoices","FileText"]]){const found=items.filter(i=>i.en===en);assert.ok(found.length);assert.ok(found.every(i=>i.icon===icon),en);}
+});

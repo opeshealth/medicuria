@@ -926,18 +926,18 @@ function InteractionsPage(){
 /** The hospital's interaction list: its pairs, a proposal of a pair or a removal, and the versions, approved as one by another person. */
 function InteractionListSection({back}:{back:()=>void}){
  const {lang,say}=useSay();const {toast}=useIo();const drawer=useDrawer();const med=useMedicineNames(lang);
- const [versions,setVersions]=useState<Rows<IxVersion>>(null),[pairs,setPairs]=useState<Rows<IxPair>>(null),[entries,setEntries]=useState<{id:string;name:string}[]>([]),[err,setErr]=useState(""),[tick,setTick]=useState(0);
+ const [versions,setVersions]=useState<Rows<IxVersion>>(null),[pairs,setPairs]=useState<Rows<IxPair>>(null),[entries,setEntries]=useState<{id:string;name:string}[]>([]),[namesUnread,setNamesUnread]=useState(false),[err,setErr]=useState(""),[tick,setTick]=useState(0);
  useEffect(()=>{let live=true;setVersions(null);setPairs(null);setErr("");
   void Promise.all([medicationCall<{items:Row[]}>("GET","configList"),medicationCall<{pairs:IxPair[]}>("GET","interactionList")]).then(([v,p])=>{if(!live)return;
    if(v.ok)setVersions(((v.data.items??[]) as Row[]).filter(x=>s(x.kind)==="M08_INTERACTION_CONTENT") as IxVersion[]);else{setVersions("failed");setErr(serverMessage(v.error,lang));}
    // With no approved version there is no list to read; with one, a list that does not answer is not an empty list.
    setPairs(p.ok?(p.data.pairs??[]):v.ok&&!(v.data.items??[]).some(x=>s(x.kind)==="M08_INTERACTION_CONTENT"&&s(x.status)==="ACTIVE")?[]:"failed");});
   return()=>{live=false;};},[tick,lang]);
- useEffect(()=>{let live=true;(async()=>{try{const out:{id:string;name:string}[]=[];
-   for(let page=0;page<50;page++){const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});const body=r.ok?await r.json() as {items?:Row[];total?:number}:null;if(!body||!Array.isArray(body.items))return;for(const e of body.items){const nm=s(e.productDisplayEn)||s(e.productDisplayFr)||s(e.productCode);if(nm&&s(e.id))out.push({id:s(e.id).toLowerCase(),name:nm});}if(body.items.length<100||(typeof body.total==="number"&&out.length>=body.total))break;}
-   if(live)setEntries(out);}catch{}})();return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;setNamesUnread(false);const unread=()=>{if(live)setNamesUnread(true);};(async()=>{try{const out:{id:string;name:string}[]=[];
+   for(let page=0;page<50;page++){const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});const body=r.ok?await r.json() as {items?:Row[];total?:number}:null;if(!body||!Array.isArray(body.items)){unread();return;}for(const e of body.items){const nm=s(e.productDisplayEn)||s(e.productDisplayFr)||s(e.productCode);if(nm&&s(e.id))out.push({id:s(e.id).toLowerCase(),name:nm});}if(body.items.length<100||(typeof body.total==="number"&&out.length>=body.total))break;}
+   if(live)setEntries(out);}catch{unread();}})();return()=>{live=false;};},[tick]);
  const known=rowsOf(versions as Row[]|null|"failed") as IxVersion[]|null;const active=known?.find(v=>s(v.status)==="ACTIVE");const draft=known?.find(v=>s(v.status)==="DRAFT");
- const nameOfId=(id:string)=>entries.find(e=>e.id===id.toLowerCase())?.name??med(id);
+ const nameOfId=(id:string)=>entries.find(e=>e.id===id.toLowerCase())?.name??(namesUnread?say("Name not read","Nom non lu"):med(id));
  const decideVersion=async(v:IxVersion,approve:boolean)=>{
   const r=approve?await medicationCall("POST","configApprove/interactions-"+v.version,{}):await medicationCall("POST","configRetire/interactions-"+v.version,{});
   if(r.ok){toast(approve?say("Version approved","Version approuvée"):say("List retired","Liste retirée"));setTick(n=>n+1);}else setErr(serverMessage(r.error,lang));
@@ -946,6 +946,7 @@ function InteractionListSection({back}:{back:()=>void}){
  return <>
   <Bar><B icon={ArrowLeft} onClick={back}>{say("Back to Drug Interactions","Retour aux interactions médicamenteuses")}</B><B icon={Plus} primary off={draft?say("A version is already waiting for approval.","Une version attend déjà l’approbation."):!Array.isArray(pairs)?say("The present list is not read yet; a proposal without it would drop its pairs.","La liste actuelle n’est pas encore lue ; une proposition sans elle perdrait ses paires."):false} onClick={()=>drawer.open({title:say("Propose an interaction pair","Proposer une paire d’interactions"),body:<IxProposeForm entries={entries} activePairs={Array.isArray(pairs)?pairs:[]} done={done}/>})}>{say("Propose a pair","Proposer une paire")}</B></Bar>
   {err&&<Note tone="danger" icon={AlertTriangle}>{err}</Note>}
+  {namesUnread&&<Note tone="warn" icon={AlertTriangle}>{say("The medicine names could not be read, so the pairs below cannot be told apart. Do not approve or retire a list until the names are shown.","Les noms des médicaments n’ont pas pu être lus : les paires ci-dessous ne peuvent pas être distinguées. N’approuvez et ne retirez aucune liste avant que les noms s’affichent.")} <B icon={RefreshCw} onClick={()=>setTick(n=>n+1)}>{say("Try again","Réessayer")}</B></Note>}
   {versions===null||pairs===null?<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>:<>
    {known&&!active&&<Note tone="warn" icon={AlertTriangle}>{say("No approved list: the app answers Not configured and asks for acknowledgement.","Aucune liste approuvée : l’application répond Non configuré et demande une prise de connaissance.")}</Note>}
    <Table2 label={say("Interaction list","Liste des interactions")} head={[say("Pair","Paire"),say("Severity","Gravité"),say("Action","Action"),say("Code","Code"),""]} rows={fromRead(pairs,all=>all.map(p=>[`${p.a.map(nameOfId).join(" + ")} + ${p.b.map(nameOfId).join(" + ")}`,<Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"} text={p.severity}/>,p.action,p.code,<B key="r" icon={Archive} off={Boolean(draft)&&say("A version is already waiting for approval.","Une version attend déjà l’approbation.")} onClick={()=>drawer.open({title:say("Retire this pair","Retirer cette paire"),body:<IxProposeForm entries={entries} activePairs={all} removePair={p} done={done}/>})}>{say("Retire","Retirer")}</B>]))}/>

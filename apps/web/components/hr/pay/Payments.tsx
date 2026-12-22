@@ -1,6 +1,6 @@
 "use client";
 /** Payment files (11-payroll.html): after approval the payment instructions, their confirmation or failure, and the reconciliation. Connected to the payroll service. */
-import {BadgeCheck,CreditCard,Download,Eye,FileDown,Landmark,Printer,Scale,Send,X} from "lucide-react";
+import {BadgeCheck,Download,Eye,FileDown,Landmark,Printer,Scale,Send,X} from "lucide-react";
 import {useState} from "react";
 import {call,showMoney,validMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
@@ -24,7 +24,7 @@ export function PaymentsList({embedded}:{embedded?:boolean}){
   cells:[runPeriod(r),<b>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}</b>,<DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>,
    <PayBtn label={t("c.open")} icon={Eye} href={payHref("payments",r.id)}/>]}));
  return <>
-  {!embedded&&<PayHead title={t("pay.title")} sub={t("pay.sub")} icon={CreditCard}/>}
+  {!embedded&&<PayHead title={t("pay.title")} sub={t("pay.sub")} icon={Landmark}/>}
   <PayList title={t("pay.title")} exportName="payment-files" cols={[t("c.month"),t("c.net"),t("c.state"),""]} rows={rows}
    loading={runs.phase==="loading"} failure={runs.phase==="failed"?runs.failure:null} onRetry={runs.reload}
    note={<p className="fnote">{t("pay.listNote")}</p>}/>

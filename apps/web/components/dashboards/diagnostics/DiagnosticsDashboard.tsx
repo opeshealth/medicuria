@@ -627,7 +627,8 @@ const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x
 /** The welcome name is never cut: from the drawn 27 px it shrinks to fit the card, down to 17 px; a longer name then wraps. */
 function useFitName(name:string,zoom?:unknown){
  const ref=useRef<HTMLElement>(null);const [size,setSize]=useState<number|null>(null);
- useEffect(()=>{
+ // Before the first paint, so a long name is not seen large and then small.
+ useLayoutEffect(()=>{
   const el=ref.current;if(!el)return;
   // Measured at the drawn 27 px with no wrapping; what React set is put back at once, so a re-measure that finds the same size (no re-render)
   // never leaves the name at 27 px and cut (fault seen on the demo, 13 December). Below 15 px the name wraps instead, as on the doctor home.

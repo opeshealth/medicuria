@@ -130,7 +130,7 @@ public final class CarePlanJdbc {
     return current(c,existing,true);
    }
    context.requireInpatient(a,encounter,patient);
-   NursingDb.checkPatient(c,patient);
+   NursingDb.checkPatient(c,a,patient);
    UUID id=UUID.randomUUID();
    NursingDb.exec(c,"INSERT INTO nursing_care_plans (tenant_id,facility_id,plan_id,command_id,patient_id,encounter_id,status,latest_revision,approved_revision,version,authorization_ref,created_by,created_at) VALUES (?,?,?,?,?,?,'DRAFT',1,NULL,1,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,patient,encounter,authRef,a.actorId(),now);

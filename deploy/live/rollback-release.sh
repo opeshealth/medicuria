@@ -14,6 +14,9 @@ export MEDICURIA_IMAGE_TAG="pre-$SHA" MEDICURIA_SYNTHETIC_PROJECT=$PROJECT
 cd "$STACK"
 DC=(docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml -f compose.live.yaml -f compose.staff-signin.yaml -f compose.identity.yaml
     -f compose.images.yaml --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
+# The named database volume (once the database was moved to it) and the second backup place, as in deploy/release/deploy.sh.
+if docker volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then DC+=(-f compose.pgdata.yaml); fi
+if [ -n "${MEDICURIA_BACKUP_NETWORK_DIR:-}" ]; then DC+=(-f compose.backup-share.yaml); fi
 rc=0
 for svc in $("${DC[@]}" ps --services --status running); do
   img="ghcr.io/opeshealth/medicuria-$svc:pre-$SHA"

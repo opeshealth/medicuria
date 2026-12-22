@@ -107,6 +107,11 @@ paths:
           in: query
           required: false
           schema: {type: string, pattern: '^[A-Za-z0-9_-]{20,120}$'}
+        - name: patient
+          in: query
+          required: false
+          description: Only this patient's referrals.
+          schema: {type: string, format: uuid}
       responses:
         '200':
           description: >

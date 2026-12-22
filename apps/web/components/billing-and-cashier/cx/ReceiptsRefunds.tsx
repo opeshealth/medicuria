@@ -18,7 +18,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Btn,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
-import {CAT_ICON,CATS,isToday,listOf,numv,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {CAT_ICON,CATS,isToday,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
@@ -66,7 +66,7 @@ export function ReceiptsRefunds(){
  const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)));
  const nameOf=(p:R)=>str(p.patientName)||(p.patientRef?names(p.patientRef):"");
  const cols:Col<R>[]=[
-  {t:w("Receipt"),f:p=><><b>{str(p.receiptNumber)||"—"}</b><small>{f.day(p.createdAt)} {f.time(p.createdAt)}</small></>,sort:p=>numv(p.receiptNumber)},
+  {t:w("Receipt"),f:p=><><b>{receiptNo(p.receiptNumber,p.isDeposit===true)||"—"}</b><small>{f.day(p.createdAt)} {f.time(p.createdAt)}</small></>,sort:p=>numv(p.receiptNumber)},
   {t:w("Patient"),f:p=>nameOf(p)?<Who n={nameOf(p)}/>:"—",sort:nameOf},
   {t:w("Category"),f:p=>{if(p.isDeposit===true)return <span className="cx-cat"><PiggyBank aria-hidden="true"/>{w("Deposit")}</span>;const k=catsOf(p);return k.length?<>{k.map(([c])=><span key={c} className="cx-cat">{CAT_ICON[c]}{w(c)}</span>)}</>:"—";}},
   {t:w("How"),f:p=><>{tenders.name(p.tenderCode)}{p.verified===false&&<small>{w("Not yet checked")}</small>}</>,sort:p=>str(p.tenderCode)},
@@ -76,7 +76,7 @@ export function ReceiptsRefunds(){
   <Head icon={<ReceiptText/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
   {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
   {(deps.failure||depRefunds.failure)&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
-  <List label={w("Receipts & refunds")} rows={rows} total={rows.length+Math.max(0,deps.total-deps.items.length)} more={deps.more} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+str(p.externalRef)+" "+nameOf(p)}
+  <List label={w("Receipts & refunds")} rows={rows} total={rows.length+Math.max(0,deps.total-deps.items.length)} more={deps.more} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+receiptNo(p.receiptNumber,p.isDeposit===true)+" "+str(p.externalRef)+" "+nameOf(p)}
    /* Drawn chips end at Maternity. Deposit and Refund approved join them only while the list holds such a receipt, so the cashier still finds it. */
    chips={[...CATS.filter(k=>k!=="Other"),...(rows.some(p=>p.isDeposit===true)?["Deposit"]:[]),...(rows.some(p=>stateOf(p)==="Refund approved")?["Refund approved"]:[]),...(rows.some(p=>stateOf(p)==="Waiting")?["Waiting"]:[])].map(k=>({key:k,label:w(k)}))} chipIcons={{...CAT_ICON,Deposit:<PiggyBank aria-hidden="true"/>,"Refund approved":<Undo2 aria-hidden="true"/>,Waiting:<Clock aria-hidden="true"/>}}
    chipOf={p=>[...(p.isDeposit===true?["Deposit"]:catsOf(p).map(c=>c[0])),...(["Refund approved","Waiting"].includes(stateOf(p))?[stateOf(p)]:[])]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
@@ -117,7 +117,7 @@ function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;r
  const common={w,money:f.money,digits,can:flow.can,done:()=>undefined};
  return <>
   <div className="rsheet cx-receipt">
-   <Brand title="REÇU DE CAUTION · DEPOSIT RECEIPT" no={no} at={f.day(d.issuedAt)+" "+f.time(d.issuedAt)}/>
+   <Brand title="REÇU DE CAUTION · DEPOSIT RECEIPT" no={receiptNo(no,true)} at={f.day(d.issuedAt)+" "+f.time(d.issuedAt)}/>
    <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(d.tenderCode)}{str(d.externalRef)?" · "+str(d.externalRef):""}</b></div>
    <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(d.amountMinor,cur)}</b></div>
    {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {inWords}</b>.</p>}
@@ -186,7 +186,7 @@ function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;r
  const taxed=lines.some(l=>numv(l.taxMinor)>0);
  return <>
   <div className="rsheet cx-receipt">
-   <Brand title="REÇU DE CAISSE · RECEIPT" no={no} at={f.day(r.issuedAt??p.createdAt)+" "+f.time(r.issuedAt??p.createdAt)}/>
+   <Brand title="REÇU DE CAISSE · RECEIPT" no={receiptNo(no)} at={f.day(r.issuedAt??p.createdAt)+" "+f.time(r.issuedAt??p.createdAt)}/>
    <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Caissier · Cashier</span><b>{dir.find(str(r.issuedBy))?.displayName?.trim()||"—"}</b></div>
    {lines.length>0&&<Items rows={lines.map(l=>({key:str(l.lineNo),n:str(l.description),q:numv(l.quantity),p:f.bare(l.unitPriceMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>}
    <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>

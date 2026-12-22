@@ -82,7 +82,7 @@ public final class NursingHandoverJdbc {
     }}
    }
    context.requireInpatient(a,encounter,patient);
-   NursingDb.checkPatient(c,patient);
+   NursingDb.checkPatient(c,a,patient);
    for(UUID t:outstandingTasks){
     try(PreparedStatement s=c.prepareStatement("SELECT patient_id FROM nursing_tasks WHERE task_id=?")){
      s.setQueryTimeout(5);s.setObject(1,t);

@@ -93,7 +93,7 @@ async function main() {
 
   // 6. Handover, then stock.
   need(await pharmacist.post(rx + `dispenses/${dispenseId}/handover`, {recipientRef: "SYNTHETIC Journey recipient", recipientCheckCode: "NAME_CHECKED", quantity: QTY,
-    instructionsAcknowledged: true, witnessId: null, occurredAt: new Date().toISOString()}), "pharmacist hands over");
+    instructionsAcknowledged: true, witnessId: null}), "pharmacist hands over");
   const detail = need(await pharmacist.get(rx + "dispenses/" + dispenseId), "dispense detail");
   pass("handed over", `status ${detail.status}`);
   const after = rowsOf(need(await pharmacist.get(rx + "stock"), "stock after")).filter(s => !product || s.productCode === product);

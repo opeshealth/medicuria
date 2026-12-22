@@ -97,9 +97,25 @@ public class AuditStore{
    "event_type,aggregate_id,payload) VALUES(?,?,?,?,?,?::jsonb)",
    event,actor.cell(),actor.facility(),"m34."+type+"."+action,id,payload);
  }
+ /** The fixed identity the hospital's own store seals under (V008). Never a member of staff, so it is never the maker of a record. */
+ static final UUID LOCAL_SEALER=UUID.fromString("4d333400-0000-4000-8000-5ea1ed000001");
+ /**
+  * Hospital setting "local sealing" (V008, on by default): the store writes the proof of the record it is about to admit, in the same transaction.
+  * An outside proof that is already there is kept and used. With the setting off, the record waits for the outside publisher.
+  */
+ private void sealLocally(Actor actor,Ingest event){
+  if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_audit.local_sealing_on(?,?)",Boolean.class,actor.cell(),actor.facility())))return;
+  jdbc.update("INSERT INTO medicuria_audit.ingest_attestations(proof_id,cell_id,facility_id,source_id,source_event_id,stream_id,sequence,"+
+   "payload_sha256,issuer,approved_by,valid_from,valid_until,source_actor,subject_ref,event_action,event_outcome,occurred_at,envelope_sha256) "+
+   "VALUES(?,?,?,?,?,?,?,?,'LOCAL_SEAL',?,clock_timestamp(),clock_timestamp()+interval '1 hour',?,?::uuid,?,?,?,?) ON CONFLICT DO NOTHING",
+   event.proofId(),actor.cell(),actor.facility(),event.sourceId(),event.sourceEventId(),event.streamId(),event.sequence(),event.payloadSha256(),
+   LOCAL_SEALER,event.sourceActor(),event.subjectRef(),event.action(),event.outcome(),
+   Timestamp.from(event.occurredAt().truncatedTo(ChronoUnit.MICROS)),envelope(event));
+ }
  private void attested(Actor actor,Ingest event){
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,34))",
    event.proofId().toString());
+  sealLocally(actor,event);
   var n=jdbc.queryForList("SELECT proof_id FROM medicuria_audit.ingest_attestations "+
    "WHERE cell_id=? AND facility_id=? AND proof_id=? AND source_id=? "+
    "AND source_event_id=? AND stream_id=? AND source_actor=? "+

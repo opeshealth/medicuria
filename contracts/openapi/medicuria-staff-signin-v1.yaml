@@ -79,6 +79,9 @@ paths:
         hash of the request it authorises. MEDICATION_WITNESS is for the second person who watches a controlled dose: they type their staff_id
         beside the nurse, so user_ref is not sent, an unknown staff_id is refused like a wrong PIN, the answer names the witness in user_ref,
         and the proof is signed with key = HMAC-SHA256(unlock secret, "medicuria-medication-witness-v1").
+        PHARMACY_WITNESS is the same for the second person when the pharmacy hands over a controlled medicine, signed with
+        key = HMAC-SHA256(unlock secret, "medicuria-pharmacy-witness-v1"); after the right PIN the person must also hold the job of a nurse, a
+        pharmacist or a doctor (installation setting MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS), otherwise 403 with reason not_registered.
       security:
       - unlockSecret: []
       requestBody:
@@ -89,10 +92,10 @@ paths:
               type: object
               required: [pin, purpose, request_hash]
               properties:
-                user_ref: {type: string, format: uuid, description: The sub of the verified session. Required for EMERGENCY_ACCESS; refused for MEDICATION_WITNESS.}
-                staff_id: {type: string, minLength: 1, maxLength: 64, description: Required for MEDICATION_WITNESS. What the witness typed at the bedside.}
+                user_ref: {type: string, format: uuid, description: The sub of the verified session. Required for EMERGENCY_ACCESS; refused for MEDICATION_WITNESS and PHARMACY_WITNESS.}
+                staff_id: {type: string, minLength: 1, maxLength: 64, description: Required for MEDICATION_WITNESS and PHARMACY_WITNESS. What the witness typed.}
                 pin: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
-                purpose: {type: string, enum: [EMERGENCY_ACCESS, MEDICATION_WITNESS]}
+                purpose: {type: string, enum: [EMERGENCY_ACCESS, MEDICATION_WITNESS, PHARMACY_WITNESS]}
                 request_hash: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 hex of the canonical request the proof authorises.}
       responses:
         '200':
@@ -105,7 +108,7 @@ paths:
                 properties:
                   result: {type: string, const: ok}
                   proof: {type: string}
-                  user_ref: {type: string, format: uuid, description: MEDICATION_WITNESS only. The witness the proof names.}
+                  user_ref: {type: string, format: uuid, description: MEDICATION_WITNESS and PHARMACY_WITNESS only. The witness the proof names.}
                   expiresAt: {type: integer, description: Epoch seconds.}
         '403':
           description: Refused. signOut true means the account may no longer use its PIN here (locked or too many wrong PINs).
@@ -117,6 +120,7 @@ paths:
                 properties:
                   result: {type: string, const: refused}
                   signOut: {type: boolean}
+                  reason: {type: string, const: not_registered, description: PHARMACY_WITNESS only, after the right PIN. The person's job may not witness.}
         '400':
           $ref: '#/components/responses/Invalid'
         '401':
@@ -974,6 +978,29 @@ paths:
                   allowed: {type: boolean}
                   known: {type: boolean}
                   maxHours: {type: integer, minimum: 1, maximum: 24, default: 12}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-state:
+    post:
+      operationId: readSessionState
+      summary: 'For the web server only: may this running session still be used? The same decision as session-check, asked while the session is in use.'
+      description: 'The web server keeps an answer for a few seconds. Any answer but 200 means that nothing is known now, and the web server goes on as before.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id, signed_in_at]
+              properties:
+                user_ref: {type: string, format: uuid}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+                signed_in_at: {type: string, pattern: '^[0-9]{1,12}$', description: 'Epoch seconds of the sign-in (auth_time)'}
+      responses:
+        '200': {description: The decision, content: {application/json: {schema: {type: object, required: [allowed], properties: {allowed: {type: boolean}}}}}}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

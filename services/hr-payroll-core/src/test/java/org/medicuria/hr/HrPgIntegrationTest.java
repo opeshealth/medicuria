@@ -2715,6 +2715,27 @@ class HrPgIntegrationTest {
   Reply replaced=staff.setDepartmentRole(director,k(),second,new StaffService.DepartmentRole(ward2,null,"HEAD",true,null,"new head"));
   assertEquals(200,replaced.status());assertEquals("APPLIED",((Map<?,?>)body(replaced).get("role")).get("status"));
  }
+ @Test void nobodyDecidesTheirOwnLeaveHoursOrOvertimeWhenAColleagueEnteredThem(){
+  UUID s=activeStaff("S1","400000");
+  Actor self=a(member("S1",s).id(),Perm.LEAVE_DECIDE,Perm.ATTENDANCE_REVIEW,Perm.OVERTIME_AUTHORIZE);
+  Map<String,Object> annual=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("ANNUAL",true,"1.25","30"))));
+  Map<String,Object> lr=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s,id(annual),LocalDate.parse("2026-11-16"),LocalDate.parse("2026-11-17")))));
+  assertEquals("decider_is_subject",code(()->time.decideLeave(self,k(),id(lr),new TimeService.Decision(ver(lr),true,null))));
+  assertTrue(asRuntime(self.id(),"UPDATE medicuria_hr.leave_requests SET status='APPROVED',decided_by='"+self.id()+"',decided_at=now(),version=version+1 WHERE id='"+id(lr)+"'").contains("m24_decider_is_subject"));
+  Map<String,Object> rec=record(s,"05T07:00","05T15:00");
+  assertEquals("decider_is_subject",code(()->time.decideAttendance(self,k(),id(rec),new TimeService.Decision(ver(rec),true,null))));
+  assertTrue(asRuntime(self.id(),"UPDATE medicuria_hr.attendance_records SET status='APPROVED',decided_by='"+self.id()+"',decided_at=now(),version=version+1 WHERE id='"+id(rec)+"'").contains("m24_decider_is_subject"));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon))));
+  UUID shift=id(body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(tpl,s,mon,true)))));
+  assertEquals("decider_is_subject",code(()->time.authorizeOvertime(self,k(),shift)));
+  assertTrue(asRuntime(self.id(),"UPDATE medicuria_hr.roster_shifts SET overtime_authorized_by='"+self.id()+"',overtime_authorized_at=now() WHERE id='"+shift+"'").contains("m24_decider_is_subject"));
+  // a colleague still can
+  ok(time.decideLeave(manager,k(),id(lr),new TimeService.Decision(ver(lr),true,null)));
+  ok(time.decideAttendance(attReviewer,k(),id(rec),new TimeService.Decision(ver(rec),true,null)));
+  ok(time.authorizeOvertime(rosterRev,k(),shift));
+ }
  @Test void theHeadDecidesSwapsAfterPublicationButNeverTheirOwn(){
   Actor director=rosterRev;
   UUID h=activeStaff("H1","1000"),n=activeStaff("N1","1000"),c=activeStaff("C1","1000");

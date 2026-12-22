@@ -17,7 +17,8 @@ BODY = re.compile(r"@RequestBody(?:\(required=false\))? (?:\w+\.)?(\w+) b")
 OPTIONAL = {"sourceStatus"}
 # The same, for one record only: an older screen sends no reason, and a count scope has only the parts that narrow it.
 OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass"),
-               ("ReleaseRequest", "allergyUnreadAcknowledged"), ("ReleaseRequest", "substituteCheckDigest"), ("ReleaseRequest", "substituteOverrideReasonCode"), ("ReleaseRequest", "allergyReason")}
+               ("ReleaseRequest", "allergyUnreadAcknowledged"), ("ReleaseRequest", "substituteCheckDigest"), ("ReleaseRequest", "substituteOverrideReasonCode"), ("ReleaseRequest", "allergyReason"),
+               ("Handover", "occurredAt"), ("Handover", "witnessProof")}
 NOTES = {
     "configList": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
     "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list. "
@@ -44,7 +45,11 @@ NOTES = {
                       "approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode."),
     "handover": ("409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER "
                  "before the stock was reserved. 409 batch_recalled, batch_quarantined or batch_expired: the batch is read again at the handover, "
-                 "and one that may no longer be used is not given."),
+                 "and one that may no longer be used is not given. The time of the handover is the time of this server; occurredAt, the workstation's own time, is only noted in the "
+                 "audit record and may be left out. A controlled medicine, or one whose approved rule asks for a witness, needs witnessId with witnessProof: the signed proof of the "
+                 "sign-in service (contracts/openapi/medicuria-staff-signin-v1.yaml /internal/step-up, purpose PHARMACY_WITNESS) that this person typed their own staff ID and PIN for this "
+                 "dispense and this caller. The PIN is never sent here. 409 witness_required; 403 witness_not_confirmed without a proof; 403 witness_pin_refused for a proof that is wrong "
+                 "or too old; 403 witness_must_be_independent for the caller; 503 witness_pin_unavailable when this service has no key to check a proof."),
     "reserve": ("Reserves on the earliest-expiring eligible batch of the medicine, also one saved with its product code. 409 medicine_code_ambiguous: the usable stock "
                 "carries a product code of more than one medicine. 409 medicines_list_unavailable: the list needed to check a product code could not be read. A patient who needs counselling (setting DISPENSING/COUNSELLING_REQUIRED_FOR) is put on the "
                 "counselling list in the same transaction, once for an order, with topic NEW_MEDICINE or CONTROLLED_MEDICINE."),
@@ -150,6 +155,12 @@ def build():
                     "exceptionId": {"type": "string", "format": "uuid"}, "dispenseId": {"type": "string", "format": "uuid"},
                     "status": {"const": "RESOLVED"}, "m08StopResolved": {"type": "boolean"},
                     "stopConfirmationStatus": {"enum": ["PENDING", "CONFIRMED"]}}}}}
+        if method == "fhir":
+            op["responses"]["200"] = {
+                "description": "The record as an HL7 FHIR R4 MedicationDispense resource (http://hl7.org/fhir/R4/medicationdispense.html). Sent as application/json.",
+                "content": {"application/json": {"schema": {"type": "object", "description": "FHIR R4 MedicationDispense. No property is null; every coding.system is a URI.",
+                    "required": ["resourceType", "id", "status", "subject"], "properties": {"resourceType": {"const": "MedicationDispense"},
+                    "id": {"type": "string", "format": "uuid"}, "status": {"type": "string"}, "subject": {"type": "object"}}}}}}
         if method == "exceptionList":
             op["description"] = ("Resolved stop exceptions expose stopConfirmationStatus as PENDING or CONFIRMED. Each row names its patient (patientRef, patientLabel) "
                                  "and medicine; showing names is audited as a disclosure.")
@@ -186,6 +197,14 @@ def build():
                                         "description": "true for HAS_ALLERGIES, false for NO_KNOWN_ALLERGIES, null otherwise (drawn chip Has allergy)"},
                     "counsellingRequired": {"type": "boolean",
                                             "description": "the patient has counselling WAITING at the pharmacy (drawn chip Counselling)"}}}}}}
+        if method == "fhir":
+            op["responses"]["200"] = {
+                "description": "The record as an HL7 FHIR R4 MedicationDispense resource (http://hl7.org/fhir/R4/medicationdispense.html). Sent as application/json.",
+                "content": {"application/json": {"schema": {
+                    "type": "object", "description": "FHIR R4 MedicationDispense. No property is null; every coding.system is a URI.",
+                    "required": ["resourceType", "id", "status", "subject"],
+                    "properties": {"resourceType": {"const": "MedicationDispense"}, "id": {"type": "string", "format": "uuid"},
+                                   "status": {"type": "string"}, "subject": {"type": "object"}}}}}}
         if method == "lastSweep":
             op["description"] = ("Read-only: when the exceptions sweep last ran in this facility, from the audit chain (EXCEPTION_SWEEP/RUN). "
                                  "ran=false when it never ran; otherwise lastRunAt, ranBy, configured, opened and escalated.")

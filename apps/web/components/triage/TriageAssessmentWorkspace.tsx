@@ -18,6 +18,7 @@ import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "..
 import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {stepWords,triageStepOf} from "../../lib/triage/emergency-record.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
+import {EscalationReminder} from "./EscalationReminder";
 import {ConsultationAssignStep} from "./ConsultationAssignStep";
 import {locateSignedCase,readRecordedAssessment,type RecordedAssessment} from "./signed-cases";
 import {AcuityPolicyGovernance} from "./AcuityPolicyGovernance";
@@ -650,6 +651,9 @@ export function TriageAssessmentWorkspace(){
     <RecordedForVisit key={row.caseId} t={t} locale={locale} recorded={recorded&&recorded.caseId===row.caseId?recorded:null} onRetry={()=>void loadRecorded(row.patientId,row.caseId)}
      escalation={{escalated:row.manualEscalation===true||(escalation?.caseId===row.caseId&&escalation.state==="done"),failed:escalation?.caseId===row.caseId&&escalation.state==="failed",busy:busy==="escalate",disabled:!!busy,onEscalate:reason=>void escalate(reason)}}/>
     {signCardShown&&<div className={styles.card} id="m03-s03-sign"><h2><PenLine aria-hidden="true"/>{sendMode||pointsPending?t.signSendHeading:t.signHeading}</h2><p className={styles.hint}>{t.signHint}</p>
+     {/* The page has its own "Escalate now" above; here only the reminder, about the readings that are signed. */}
+     <EscalationReminder key={row.caseId} lang={locale} className={styles.hint} escalated={row.manualEscalation===true||(escalation?.caseId===row.caseId&&escalation.state==="done")}
+      readings={recorded&&recorded.caseId===row.caseId&&recorded.state==="ready"?recordedVitals(recorded.record.observations).flatMap(x=>x.latest?[{code:x.latest.code,unit:x.latest.unit??"",value:x.latest.value,label:readingName(t,x.sign)}]:[]):[]}/>
      {pointsPending&&<div id="m03-s03-sign-wait"><StateMessage kind="loading" message={t.pointsLoading}/></div>}
      {sendMode&&<div className={styles.field}><label htmlFor="m03-s03-send-point">{t.point}</label>
       <select id="m03-s03-send-point" ref={pointRef} required value={pointId} aria-invalid={pointMissing&&!pointId?true:undefined} aria-describedby={"m03-s03-send-point-hint"+(pointMissing&&!pointId?" m03-s03-send-point-err":"")}
@@ -705,11 +709,13 @@ function AlertTone(){
  },[]);
  return null;
 }
+/** The words of one recorded sign, as the form names it. */
+function readingName(t:T,sign:string){const labels=t as unknown as Record<string,string>,field=sign==="SPO2"?"spo2":sign==="AVPU"?"avpu":VITAL_FIELDS.find(f=>f.code===sign||f.code.endsWith("_"+sign))?.key;return (field&&labels[field])||t.recOther;}
 type Escalation={escalated:boolean;failed:boolean;busy:boolean;disabled:boolean;onEscalate:(reason:string)=>void};
 function RecordedForVisit({t,locale,recorded,onRetry,escalation}:{t:T;locale:Locale;recorded:Recorded|null;onRetry:()=>void;escalation:Escalation}){
  const [other,setOther]=useState(false),[reason,setReason]=useState(""),[reasonMissing,setReasonMissing]=useState(false);
  const labels=t as unknown as Record<string,string>;
- const labelOf=(sign:string)=>{const field=sign==="SPO2"?"spo2":sign==="AVPU"?"avpu":VITAL_FIELDS.find(f=>f.code===sign||f.code.endsWith("_"+sign))?.key;return (field&&labels[field])||t.recOther;};
+ const labelOf=(sign:string)=>readingName(t,sign);
  const shown=(sign:string,o:RecordedObservation)=>sign==="AVPU"?(labels["avpu"+o.value]??o.value)
   :(locale==="fr"?o.value.replace(".",","):o.value)+(o.unit?" "+o.unit:"")+(sign==="SPO2"?" · "+(o.code==="SPO2_ON_OXYGEN"?t.onOxygen:t.roomAir):"");
  const body=()=>{

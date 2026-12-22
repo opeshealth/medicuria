@@ -35,6 +35,8 @@ import {WardRoundsPanel} from "./WardRoundsPanel";
 import {DetailPanel} from "../ui/DetailPanel";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
+import {PaymentWait} from "./PaymentWait";
+import {isDischargeWait,type DischargeWaitCode} from "../../lib/beds/discharge-payment.mjs";
 import {ChartCard,ChartGrid,NotYet,PrintRow,drawnStyles,printButton} from "../nursing/NursePage";
 import {Card,Chips,Empty,Head,Kpis,SearchBox,Table,cx} from "../drawn-work/DrawnWork";
 import {WardShell} from "../wards-maternity/WardShell";
@@ -100,7 +102,7 @@ const DEFAULT_META:BedMeta={evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M04-S04",en:"Bed board",fr:"Tableau des lits"},
  {id:"M04-S05",en:"Transfer coordination",fr:"Coordination des transferts"}];
-const RELEASE=["DISCHARGED","TRANSFERRED","BED_CHANGE","ASSIGNED_IN_ERROR","DECEASED"] as const;
+const RELEASE=["DISCHARGED","TRANSFERRED","ASSIGNED_IN_ERROR","DECEASED"] as const;
 const dict={
  en:{inpatientsSub:"The same patients as the ward round and medication round",freeBeds:"Free",noFreeBeds:"No free bed on this ward.",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",printHandover:"Print handover sheet",printLater:"Printing the handover sheet is not available yet.",scoreChart:"Warning score",checksChart:"Checks still to do",noScores:"No warning score recorded on this ward yet.",
   language:"Language",wards:"Wards and occupancy",beds:"Beds",select:"Select ward",bed:"Bed",state:"State",occupant:"Occupant",since:"Since",patient:"Patient",chosen:"Selected bed",noBed:"No bed selected. Select a bed in the ward map above.",needStay:"Choose the patient and the stay.",needFree:"Select a free, in-service bed.",needOccupied:"Select an occupied bed.",needTarget:"Select a free destination bed.",serviceTitle:"Bed service status",free:"Free",
@@ -116,7 +118,7 @@ const dict={
   roundsTab:"Ward rounds",floorplan:"Floor plan",table:"Table",roundOverdue:"Round overdue",roundOk:"Rounded",noRoundFrequency:"Round frequency not set up",metaSynced:"Cleaning, isolation, cohort, acuity and discharge dates are synced across ward workstations.",
   bedPrep:"Bed preparation & safety",markClean:"Mark clean",selectForTransfer:"Select patient for transfer",transferReady:"Patient selected for transfer. Now select a free destination bed.",
   confirmOutTitle:"Take bed out of service",confirmOutAction:"Take out of service",
-  folioBalance:"Running hospital balance",cleared:"Cleared for discharge",balanceDue:"Balance due",wipShort:"Unbilled WIP",openFolio:"Open patient folio",overrideDischarge:"Emergency override release",clearanceBlocked:"Discharge paused pending financial clearance or approved credit."},
+  folioBalance:"Running hospital balance",cleared:"Cleared for discharge",balanceDue:"Balance due",wipShort:"Unbilled WIP",openFolio:"Open patient folio"},
  fr:{inpatientsSub:"Les mêmes patients que la tournée et la tournée des médicaments",freeBeds:"Libres",noFreeBeds:"Aucun lit libre dans ce service.",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmiers ; un second infirmier approuve",printHandover:"Imprimer la feuille de relève",printLater:"L’impression de la feuille de relève n’est pas encore disponible.",scoreChart:"Score d’alerte",checksChart:"Contrôles restant à faire",noScores:"Aucun score d’alerte enregistré dans ce service pour l’instant.",
   language:"Langue",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le plan ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
@@ -131,7 +133,7 @@ const dict={
   roundsTab:"Tournées",floorplan:"Plan",table:"Tableau",roundOverdue:"Tournée en retard",roundOk:"Visité",noRoundFrequency:"Fréquence des tournées non configurée",metaSynced:"Les repères de nettoyage, d'isolement, de cohorte, d'acuité et de sortie sont synchronisés sur le service.",
   bedPrep:"Préparation & sécurité du lit",markClean:"Marquer propre",selectForTransfer:"Sélectionner pour transfert",transferReady:"Patient sélectionné pour le transfert. Choisissez maintenant un lit de destination libre.",
   confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service",
-  folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient",overrideDischarge:"Libération d’urgence (dérogation)",clearanceBlocked:"Sortie suspendue en attente de règlement financier ou d’exonération."}
+  folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient"}
 } as const;
 /** Words for the refusal of a bed that is not cleaned yet (ward setting m04.wards.cleanBeforeReuse). */
 /** What is missing when the service refuses a bed, and who completes it. */
@@ -166,7 +168,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
  const [confirmRelease,setConfirmRelease]=useState(false);
  const [confirmOutOfService,setConfirmOutOfService]=useState(false);
- const [clearanceBlocked,setClearanceBlocked]=useState<{route:string;body:Record<string,unknown>} | null>(null);
+ const [clearanceBlocked,setClearanceBlocked]=useState<{route:string;body:Record<string,unknown>;code:DischargeWaitCode}|null>(null);
  const {ask,dialog}=useConfirmDialog(lang),chosenName=usePatientIdentities(uuid.test(f.patient)?[f.patient]:[]);
 
  const metaOf=(b:Bed):BedMeta=>{
@@ -298,7 +300,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    const r=await bff<Record<string,unknown>>("beds","POST",route,{body,...(key?{idempotencyKey:key}:{})});
    if(intent&&(r.ok||(r.status>0&&r.status<500)))delete intents.current[intent];
    if(!r.ok){
-    if(r.error==="financial_clearance_required"&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>});
+    if(isDischargeWait(r.error)&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>,code:r.error});
     setNotice(t.denied+(BED_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
     return;
    }
@@ -653,13 +655,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     </FormSection>
     <div className="cx-row"><button className={act.secondary+" button"} type="submit" disabled={busy||!bed?.assignmentId} aria-describedby={bed?.assignmentId?undefined:"bb-release-why"}><LogOut aria-hidden="true"/>{t.release}</button></div>
     {!bed?.assignmentId&&<small id="bb-release-why">{t.needOccupied}</small>}
-    {clearanceBlocked&&<div className={"cx-note urg "+bb.clearanceAlert} role="alert">
-     <strong>{t.clearanceBlocked}</strong>
-     <div className="cx-row">
-      {bed?.patientId&&<Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance?.accountId?`&accountId=${bed.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
-      <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>{const intent=["override",clearanceBlocked.route,JSON.stringify(clearanceBlocked.body)].join("|");void run(clearanceBlocked.route,{...clearanceBlocked.body,commandId:commandFor(intent),forceEmergencyOverride:true},intent);}}><AlertTriangle aria-hidden="true"/>{t.overrideDischarge}</button>
-     </div>
-    </div>}
+    {clearanceBlocked&&<PaymentWait lang={lang} code={clearanceBlocked.code} busy={busy} patientId={bed?.patientId} transfer={clearanceBlocked.body.reason==="TRANSFERRED"}
+     onGoOn={g=>{const {commandId:_first,...rest}=clearanceBlocked.body;const again={...rest,withoutPayment:g};const intent=[clearanceBlocked.route,JSON.stringify(again)].join("|");void run(clearanceBlocked.route,{commandId:commandFor(intent),...again},intent).then(ok=>{if(ok)setBedForm("");});}}/>}
    </form>
    </DetailPanel>
    <h3>{t.serviceTitle}</h3>

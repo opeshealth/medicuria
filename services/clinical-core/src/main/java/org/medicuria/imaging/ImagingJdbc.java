@@ -55,7 +55,7 @@ public final class ImagingJdbc {
  }
  /** V870 and V1170: the drawn workflow rules (registers/facility-settings.d/imaging-workflow.json), defaults from that catalogue. */
  public record WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival){
-  public static final WorkflowRules DEFAULT=new WorkflowRules(true,false,false,true,true);
+  public static final WorkflowRules DEFAULT=new WorkflowRules(false,false,false,true,true);
   /** V1170: scanAfterArrival is null when the caller did not send it (an older client); the value in force is then kept. */
   WorkflowRules orArrival(boolean inForce){return scanAfterArrival!=null?this:new WorkflowRules(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,inForce);}
  }
@@ -343,7 +343,7 @@ public final class ImagingJdbc {
    if(seen(c,a,command,"SCREENING_REVIEWED",requestId)!=null)return new Result(requestId,true);
    liveRequest(r);
    if(!"PENDING_REVIEW".equals(r.screening()))throw new ImagingRefusal("illegal_state");
-   // V870/V871 setting (default on): a risky screening is reviewed by someone other than the requester; the V871 guard checks it again.
+   // Setting (default off since V1232): while it is on, a risky screening is reviewed by someone other than the requester; the database checks it again.
    if(a.actorId().equals(r.requesterId())&&settingsCurrent(c).rules().riskyScreeningSecondPerson())throw new ImagingRefusal("separation_of_duties");
    exec(c,"INSERT INTO imaging_screening_reviews (tenant_id,facility_id,review_id,command_id,request_id,reviewer_id,decision,reason_code,reviewed_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),command,requestId,a.actorId(),decision,reasonCode,now,ref);
@@ -395,7 +395,7 @@ public final class ImagingJdbc {
    liveRequest(r);versionMatches(r,expectedVersion);
    var latest=one(c,"SELECT outcome,recorded_by FROM imaging_arrival_screenings WHERE request_id=? ORDER BY recorded_at DESC,screening_id DESC LIMIT 1",requestId);
    if(latest==null||!"REVIEW".equals(latest.get("outcome")))throw new ImagingRefusal("illegal_state");
-   // Same V870 rule as the order-time screening: the reviewer is someone else (the V1187 trigger checks it again).
+   // Same setting as the order-time screening: while it is on, the reviewer is someone else (the V1232 trigger checks it again).
    if(a.actorId().equals(uid(latest.get("recordedBy")))&&settingsCurrent(c).rules().riskyScreeningSecondPerson())throw new ImagingRefusal("separation_of_duties");
    exec(c,"INSERT INTO imaging_arrival_screenings (tenant_id,facility_id,screening_id,command_id,request_id,kind,outcome,reason_code,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,'REVIEW',?,?,?,?,?)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),command,requestId,decision,reasonCode,a.actorId(),now,ref);
@@ -1504,6 +1504,16 @@ public final class ImagingJdbc {
   for(var r:rows)if(r.get("requestId") instanceof String id)r.put("worklistStudyUid",studyUidFor(UUID.fromString(id)));
   return rows;
  }
+ /** One patient's requests, or the latest verified report of each, newest first: read by patient, so an older one is never cut off by the hospital's other work. */
+ public List<Map<String,Object>> patientList(TrustedAccessContext a,UUID patient,String name){
+  need(a,"imaging:read");
+  if(!a.permittedPatientIds().contains(patient))throw new ImagingRefusal("not_found");
+  return tx((c,ref)->"results".equals(name)
+   ?rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.encounter_id,r.procedure_display,r.modality_code,v.version_id,v.version_no,v.kind,v.amendment_reason_code,v.critical_finding,v.verified_at FROM imaging_requests r"
+     +" CROSS JOIN LATERAL (SELECT * FROM imaging_report_versions x WHERE x.tenant_id=r.tenant_id AND x.facility_id=r.facility_id AND x.request_id=r.request_id AND x.status='VERIFIED' ORDER BY x.version_no DESC LIMIT 1) v"
+     +" WHERE r.patient_id=? ORDER BY v.verified_at DESC,v.version_id LIMIT 500",patient)
+   :rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE patient_id=? ORDER BY created_at DESC,request_id LIMIT 500",patient));
+ }
  public Map<String,Object> detail(TrustedAccessContext a,UUID requestId){
   need(a,"imaging:read");
   return tx((c,ref)->{
@@ -1522,6 +1532,7 @@ public final class ImagingJdbc {
    out.put("criticalAlerts",alertRows(c,rows(c,"SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE a.request_id=? ORDER BY a.raised_at,a.alert_id",requestId),a));
    out.put("repeatRejects",rows(c,"SELECT repeat_id,reason_code,rejected_count,note,recorded_by,recorded_at FROM imaging_repeat_rejects WHERE request_id=? ORDER BY recorded_at",requestId));
    out.put("measurements",rows(c,"SELECT DISTINCT ON (measurement_code) measurement_code,group_code,value_text,unit_code,recorded_by,recorded_at FROM imaging_study_measurements WHERE request_id=? ORDER BY measurement_code,recorded_at DESC,measurement_id",requestId));
+   if(!((List<?>)out.get("reports")).isEmpty())org.medicuria.persistence.RecordReadAudit.write(c,a,uid(req.get("patientId")),"imaging_report:read");
    return out;
   });
  }

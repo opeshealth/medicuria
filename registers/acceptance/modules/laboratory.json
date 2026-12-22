@@ -661,7 +661,7 @@
   }
  ],
  "missingFullSpecExtraction": true,
- "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+ "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: test, analyser and control names of an earlier set-up are read by their plain names in every laboratory list. Tests: tests/plain_visible_names.test.mjs. No requirement status changed. Not proven: no PostgreSQL run and no browser. Engineering only, 22 December 2026: Stock settings and lists are read together, and test names already read are drawn at once. No requirement status changed. Not proven: nothing measured or seen in a browser, no build and no full type check.",
  "extractedSpecCrosswalk": {
   "specification": "registers/acceptance/specifications/laboratory.json",
   "extractedItems": 36,
@@ -748,6 +748,8 @@
   "Engineering only, 22 December 2026: a sample taken in the same minute as the request is accepted (the form gives the time to the minute; the service compares with the request time cut to the minute). Static test only; Java not compiled locally.",
   "Engineering only, 22 December 2026 (safety audit HAZ-13): a result in words, a result in another unit than its critical limit, and a result of a test without a critical limit are marked \"Not evaluated\" with the reason, in English and French, to the person who accepts, validates or releases them and to the doctor. The service works it out on each read (criticalCheck, criticalCheckReason); nothing is stored and nothing is converted. Tests: tests/unread_results_and_open_orders.test.mjs run and passed; the PostgreSQL tests are extended but not run here; no browser run. No requirement status changed.",
   "Engineering only, 22 December 2026 (training repairs): a container, method or unit typed in words and a decimal comma are accepted, and a number with two readings (1,234) is refused with words; Register sample and Cancel order are shown only with lab:order; V1221 adds the settings lab.samePersonMayReceive and lab.managerMayApproveOwnProposal (both on by default, stamped and checked by the database; nobody validates a result they entered); the overdue critical sweep runs by itself on the demo and live files and a timer that names the ordering doctor escalates to the urgent-alert jobs. Tests: tests/lab_training_repairs.test.mjs run and passed; the Java and PostgreSQL tests are written but not compiled or run; no browser run. No requirement status changed.",
-    "Engineering only, 22 December 2026 (accessibility): the laboratory message wraps inside a phone screen. No browser check. Test: tests/emergency_alerts_and_escalation.test.mjs."
+    "Engineering only, 22 December 2026 (accessibility): the laboratory message wraps inside a phone screen. No browser check. Test: tests/emergency_alerts_and_escalation.test.mjs.",
+    "Engineering only, 22 December 2026 (accessibility): each laboratory page has a first-level heading, and the side panel and confirmation boxes keep the keyboard focus and give it back when they close. Tests: tests/lab_drawn_pages.test.mjs. No requirement status changed; Java not compiled, no database, build or browser run.",
+    "Engineering only, 22 December 2026: opening one patient's results or a report writes a read record. Tests written, not compiled or run here."
  ]
 }

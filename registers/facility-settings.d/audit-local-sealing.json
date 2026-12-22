@@ -1,0 +1,26 @@
+[
+ {
+  "key": "m34.audit.localSealing",
+  "module": "M34",
+  "labelEn": "The hospital seals its own audit records",
+  "labelFr": "L'hôpital scelle lui-même ses enregistrements d'audit",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "audit-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M34-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "docs/specs/SPEC-advanced-audit-log.md (owner, 10 December 2026): records are accepted without an outside proof when local sealing is on. On for an on-premises hospital, which has no outside proof publisher. Off means records wait for that publisher. The order, the hash chain and the refusal of every change are the same either way.",
+  "table": "medicuria_audit.sealing_settings.local_sealing",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set by the installer: one row in the table named here, with a reason. No settings screen yet.",
+  "gapFr": "Défini par l'installateur : une ligne dans la table indiquée, avec un motif. Pas encore d'écran de paramètres.",
+  "web": {
+   "read": ""
+  }
+ }
+]

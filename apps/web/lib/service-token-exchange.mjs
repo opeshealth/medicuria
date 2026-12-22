@@ -7,6 +7,7 @@
  * Exchanged tokens stay in memory here, keyed by a digest of the session token, and never reach the browser.
  */
 import {createHash} from "node:crypto";
+import {sessionRefused} from "./session-renewal.mjs";
 
 export const AUDIENCE_ENV=Object.freeze({
  audit:"MEDICURIA_AUDIT_OIDC_AUDIENCE",clinical:"MEDICURIA_CLINICAL_OIDC_AUDIENCE",content:"MEDICURIA_CONTENT_OIDC_AUDIENCE",fleet:"MEDICURIA_FLEET_OIDC_AUDIENCE",
@@ -47,7 +48,11 @@ function cacheUntil(token,service,lifetime,nowMs,maxLoginAgeSeconds){
 const SHARED=Symbol.for("medicuria.serviceTokenExchanger");
 export function sharedServiceTokenExchanger(){
  // fetch is looked up at each call, so what is installed on it at start-up (speed alarm, preview) stays in use.
- return globalThis[SHARED]??=createServiceTokenExchanger({fetcher:(url,init)=>fetch(url,init)});
+ return globalThis[SHARED]??=withSessionCheck(createServiceTokenExchanger({fetcher:(url,init)=>fetch(url,init)}));
+}
+/** A session that was signed out, locked or ended by an administrator gets no service token, also not one still in memory. */
+export function withSessionCheck(exchange,refused=sessionRefused){
+ return async(subjectToken,service,config)=>typeof subjectToken==="string"&&await refused(subjectToken)?denied(401,"identity_denied"):exchange(subjectToken,service,config);
 }
 
 export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){

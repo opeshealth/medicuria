@@ -55,7 +55,7 @@ final class AdtExistenceGatePgIntegrationTest {
   new PatientIdentityJdbc(scoped(decider)::open).decideMerge(decider,UUID.randomUUID(),req,true,"CONFIRMED_SAME",Instant.now());
  }
  private UUID encounter(UUID p){UUID e=UUID.randomUUID();gateway.set(e,p,Stage.ACTIVE,true,null,false,false);return e;}
- private AdtWorkflowJdbc adt(TrustedAccessContext a){return new AdtWorkflowJdbc(scoped(a),gateway,REAL);}
+ private AdtWorkflowJdbc adt(TrustedAccessContext a){return new AdtWorkflowJdbc(scoped(a),gateway,REAL).dischargePayment((x,p,e)->new DischargePaymentClearance.Answer("PAID",true,"account:synthetic"));}
  private static void refused(String code,Runnable r){assertEquals(code,assertThrows(BedOccupancyJdbc.Refused.class,r::run).code());}
  private void nothingWritten(UUID enc)throws SQLException{
   assertEquals(0L,count("SELECT count(*) FROM admission_consents WHERE encounter_id=?",enc),"no consent row");

@@ -198,7 +198,8 @@ public final class EmergencyCaseEvents {
    r->new Object[]{r.getObject(1,UUID.class),r.getTimestamp(2)},caseId,outcome[1]);
   if("HANDOVER_SENT".equals(kind)){if(sent.isPresent())throw new ConsultationJdbc.Refused("already_sent");return;}
   if(sent.isEmpty())throw new ConsultationJdbc.Refused("no_handover");
-  if(a.actorId().equals(sent.get()[0]))throw new ConsultationJdbc.Refused("own_handover");
+  // The hospital says whether one person may send and accept (V1237 checks and stamps the same rule).
+  if(a.actorId().equals(sent.get()[0])&&!WorkflowRules.on(c,a,WorkflowRule.TRIAGE_EMERGENCY_HANDOVER_SAME_PERSON))throw new ConsultationJdbc.Refused("own_handover");
   if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='HANDOVER_ACCEPTED' AND recorded_at>=? LIMIT 1",r->1,caseId,sent.get()[1]).isPresent())
    throw new ConsultationJdbc.Refused("already_accepted");
  }

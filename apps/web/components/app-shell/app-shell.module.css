@@ -122,7 +122,7 @@
 .sidebar a:hover{background:var(--nav-selected-bg)}
 .sidebar a[aria-current="page"]{background:var(--nav-selected-bg);font-weight:700}
 .sidebar a:focus-visible,.sidebar button:focus-visible{outline:2px solid var(--side-fg);outline-offset:2px}
-.sideLabel{width:215px;margin:0 0 3px 15px;padding:0 0 2px;border-bottom:1px solid var(--nav-section-rule);font-size:11.5px;font-weight:700;line-height:14px;letter-spacing:.8px;text-transform:uppercase;color:var(--nav-section-text)}
+.sideLabel{width:215px;margin:0 0 3px 15px;padding:0 0 2px;border-bottom:1px solid var(--nav-section-rule);font-size:12px;font-weight:700;line-height:14px;letter-spacing:.8px;text-transform:uppercase;color:var(--nav-section-text)}
 /* The sidebar's own column: menu sections first, Help at the foot. In a drawn menu Help follows the last row, as drawn. */
 .sidebar>nav{display:flex;flex-direction:column;flex:1 0 auto}
 .sideFoot{margin-top:auto;padding-top:var(--space-3);border-top:1px solid var(--side-line)}
@@ -207,7 +207,7 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 }
 /* Phone: touch-height controls, search on its own row, the account menu spans the screen, tables scroll inside their own block. */
 @media(max-width:767px){
- .top{min-height:56px;gap:var(--space-2);padding:var(--space-2) var(--space-4)}
+ .top{min-height:60px;gap:var(--space-2);padding:var(--space-2) var(--space-4)}
  .place,.barRule,.online:not([data-online="false"]),.search kbd,.profileName,.profileTitle,.profile>summary>svg:last-child{display:none}
  .search,.online,.place,.barIcon,.barIcon+.bellWrap,.barRule+.profile{margin:0}
  .tools{gap:var(--space-2);padding-left:0}
@@ -239,6 +239,7 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 /* Patient and screen search dialog (Ctrl + K), also the frame of the keyboard-shortcuts dialog. */
 .searchDialog{width:min(640px,calc(var(--window-w) - var(--space-5)));padding:0;border:1px solid var(--border-strong);border-radius:var(--radius-dialog);background:var(--surface);color:var(--text);overflow:hidden}
 .searchDialog::backdrop{background:var(--overlay)}
+.searchDialogHeader:focus-within{outline:2px solid var(--focus);outline-offset:-2px}
 .searchDialogHeader{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border)}
 .searchDialogHeader:focus-within{border-bottom-color:var(--focus)}
 .searchDialogHeader svg{color:var(--navy);flex-shrink:0}
@@ -265,10 +266,13 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 /* Notification entry: unread count and a short preview of the inbox. */
 .bellWrap{position:relative}
 .bellWrap .iconButton{position:relative}
-.bellBadge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 2px;border-radius:9px;background:var(--danger);color:var(--on-danger);font-size:11px;line-height:18px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.bellBadge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 2px;border-radius:9px;background:var(--danger);color:var(--on-danger);font-size:12px;line-height:18px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 /* Drawn: an 18px disc on the bell's right shoulder, 17px in and 7px up. */
 @media(min-width:768px){.top .bellBadge{left:17px;right:auto;top:-7px}}
 .bellMenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--space-2));z-index:var(--layer-menu);width:min(360px,calc(var(--window-w) - var(--space-4)));background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card);overflow:hidden}
+/* A critical alert that arrived while the person works: above the page, clear of the phone's bottom bar. */
+.arrivedAlert{position:fixed;inset:auto 0 calc(var(--space-6) + 56px + env(safe-area-inset-bottom)) 0;z-index:var(--layer-menu);display:flex;align-items:flex-start;gap:var(--space-2);box-sizing:border-box;width:fit-content;max-width:min(720px,calc(var(--window-w) - var(--space-4)));margin:0 auto;padding:var(--space-2);background:var(--surface);border:1px solid var(--danger);border-radius:var(--radius-card)}
+.arrivedAlert ul{flex:1;min-width:0;margin:0}
 .bellHead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--border);background:var(--surface-subtle)}
 .bellHead strong{font-size:var(--type-small);color:var(--navy)}
 .bellMarkAll{min-height:var(--control-height);padding:var(--space-2);border:0;background:none;color:var(--link);font-size:var(--type-helper);font-weight:600;cursor:pointer}
@@ -371,7 +375,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .barSearch{margin-left:var(--space-4)}
 }
 @media(max-width:767px){
- .shell[data-drawn-bar] .top{min-height:56px;padding:var(--space-2) var(--space-4)}
+ .shell[data-drawn-bar] .top{min-height:60px;padding:var(--space-2) var(--space-4)}
  .barSearch{order:6;flex-basis:100%;margin:0;height:var(--space-8)}
  .barScan{min-width:var(--space-8);min-height:var(--space-8)}
  .shell[data-drawn-bar] .tools{margin-left:auto;padding-left:0}
@@ -419,7 +423,6 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .shell[data-drawn-set="b"] .brand{width:210px}
  .shell[data-drawn-set="b"] .brand+.barRule{margin-left:0;height:33px}
  .shell[data-drawn-set="b"] .place{margin-left:20px;gap:8px}
- .shell[data-drawn-set="b"] .placeSeal{width:40px;height:40px}
  .shell[data-drawn-set="b"] .place strong{font-size:14px;line-height:1.35}
  .shell[data-drawn-set="b"] .place span span{font-size:13px;line-height:1.35}
  .shell[data-drawn-set="b"] .search{flex:1 1 auto;max-width:470px;height:44px;margin-left:30px;padding:0 12px;gap:12px;border-color:var(--border-strong)}
@@ -439,7 +442,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .shell[data-drawn-set="b"] .sidebar a{height:auto;min-height:34px;padding:0 12px;gap:14px;font-size:14.5px;line-height:19px;white-space:normal}
  .shell[data-drawn-set="b"] .sidebar a span{line-height:1.2}
  .shell[data-drawn-set="b"] .sidebar svg{width:20px;height:20px}
- .shell[data-drawn-set="b"] .sideLabel{width:auto;margin:9px 8px 2px;font-size:11.5px;letter-spacing:.8px}
+ .shell[data-drawn-set="b"] .sideLabel{width:auto;margin:9px 8px 2px;font-size:12px;letter-spacing:.8px}
  .shell[data-drawn-set="b"] .sidebar [data-menu-section]{margin-top:0}
  .shell[data-drawn-set="b"] .navBadge{left:auto;inset-inline-end:10px}
 }
@@ -481,11 +484,11 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 /* Phones, below 768 (W8): one 58px row as drawn: the seal and the logo, then search, the bell and the person. Language, lock and the
    connection state are in the account menu; offline still shows on the bar as its icon, with its words in the account menu. */
 @media(max-width:767px){
- .shell .top{flex-wrap:nowrap;min-height:58px;height:58px;padding:5px 8px;gap:4px}
+ .shell .top{flex-wrap:nowrap;min-height:60px;height:60px;padding:6px 8px;gap:4px}
  .menu{font-size:0;gap:0;padding:0;justify-content:center;width:48px;min-width:48px}
  .place{display:flex;flex:none;margin:0;order:0}
  .place>span{display:none}
- .placeSeal,.shell[data-drawn-set="b"] .placeSeal{width:36px;height:36px}
+ .placeSeal{width:36px;height:36px}
  .brand{flex:0 1 auto;min-width:0;margin-inline-end:auto}
  .drawnLogo{flex:0 1 auto;width:120px;max-width:100%}
  .search,.barSearch{order:0;flex:0 0 48px;width:48px;min-width:48px;max-width:48px;height:48px;margin:0;padding:0;justify-content:center;border:0;background:transparent}
@@ -526,6 +529,8 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .shell[data-phone-bar="top"] .bellBadge{top:4px;right:2px;border-color:var(--sidebar-bg)}
  .shell[data-phone-bar="top"] .online[data-online="false"]{flex:none;width:auto;margin:0;padding:0 var(--space-2);order:0;flex-basis:auto;font-size:var(--type-small)}
  .shell[data-phone-bar="top"] .sidebar{width:min(250px,calc(var(--window-w) - var(--space-6)))}
+ /* Reception's phone menu is drawn as one plain list: the group headings stay for a screen reader only. */
+ .shell[data-phone-bar="top"][data-drawn-role="reception"] .sideLabel{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;clip-path:inset(50%);overflow:clip;white-space:nowrap}
  .phoneTools{display:flex;flex-direction:column;gap:2px;margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--nav-section-rule);color:var(--side-fg)}
  .phoneTools>:is(p,button){display:flex;align-items:center;gap:13px;min-height:var(--space-8);margin:0;padding:0 var(--space-2) 0 14px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:15.5px;text-align:start}
  .phoneTools>button{cursor:pointer}

@@ -65,7 +65,7 @@ final class BillCategories {
   if(whole<=0){out.put("OTHER",paid);return out;}
   for(int i=0;i<categories.size();i++){
    Map<String,Object> m=categories.get(i);
-   long part=i==categories.size()-1?left:Math.round((double)paid*((Number)m.get("amountMinor")).longValue()/whole);
+   long part=i==categories.size()-1?left:BillingService.taxShare(((Number)m.get("amountMinor")).longValue(),paid,whole);
    left-=part;out.merge((String)m.get("category"),part,Long::sum);
   }
   return out;

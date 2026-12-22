@@ -40,6 +40,12 @@ echo "rollback from $STATE_FILE: mode=$PREVIOUS_MODE ${PREVIOUS_TAG}"
 
 PROJECT=${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}
 export MEDICURIA_SYNTHETIC_PROJECT=$PROJECT
+# Two optional files that follow from the machine itself: the named database volume once the database was moved to it (never with the failover
+# set), and the second backup place when the hospital has one.
+case " ${FILES[*]} " in *" compose.ha.yaml "*) ;; *)
+  if docker volume inspect "${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}_pgdata" >/dev/null 2>&1; then FILES+=(compose.pgdata.yaml); fi ;;
+esac
+if [ -n "${MEDICURIA_BACKUP_NETWORK_DIR:-}" ]; then FILES+=(compose.backup-share.yaml); fi
 DC=(docker compose -p "$PROJECT")
 for f in "${FILES[@]}"; do DC+=(-f "$f"); done
 case "$PREVIOUS_MODE" in
@@ -72,5 +78,5 @@ else
   rm -f "$BACKUP_DIR/release-state-$TARGET.env"
 fi
 echo "rollback finished rc=$rc. The DATABASE WAS NOT ROLLED BACK. If the new migrations must be undone, restore the pre-release dump"
-echo "named in the deploy log (pre-release-*.sql.gz in $BACKUP_DIR) deliberately, following deploy/recovery."
+echo "named in the deploy log (pre-release-*.sql.gz or .sql.gz.enc in $BACKUP_DIR) deliberately, following deploy/recovery."
 exit "$rc"

@@ -70,6 +70,13 @@ test("malaria pages are views over the surveillance kernel",async()=>{
  assert.ok(src.includes('programme="MAL"')&&!/mal_cases|malaria_cases/.test(src),"no separate malaria record");
  assert.equal(query("GET","sur/reports",new URLSearchParams("programme=MAL"))?.toString(),"programme=MAL");
 });
+test("a Health ID is never typed as a link: it comes from OHN",async()=>{
+ const {errorText}=await import("../apps/web/lib/programmes/pages.ts");
+ const dir="services/programmes-core/src/main/java/org/medicuria/programmes/";
+ assert.match(readFileSync(dir+"Api.java","utf8"),/g\.proposeLink\(actor\(j\),key\(k\),HealthIds\.notTyped\(req\(b\)\)\)/);
+ assert.notEqual(errorText("en","health_id_from_ohn"),errorText("fr","health_id_from_ohn"));
+ assert.match(readFileSync("apps/web/components/programmes/ExchangeWorkspace.tsx","utf8"),/The Health ID comes from OHN: use the search above/);
+});
 test("UHC-F-P02 reads the Health ID link and M20 coverage and keeps no copy",async()=>{
  const {UHC_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
  assert.deepEqual(UHC_PAGES.map(p=>p.id),Array.from({length:12},(_,i)=>"UHC-F-P"+String(i+1).padStart(2,"0")));

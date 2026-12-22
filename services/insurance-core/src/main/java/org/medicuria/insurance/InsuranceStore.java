@@ -775,7 +775,10 @@ public class InsuranceStore{
    long approved=((Number)c.get("approved_minor")).longValue();
    if(approved==0)throw new Problem("nothing_to_settle");
    if(amountMinor!=approved)throw new Problem("settlement_variance_refused");
-   String posting=req(ledger.postPayerSettlement(a.cell(),a.facility(),claimId,approved,((String)c.get("currency")).trim(),paymentRef,key),160,"billing_ledger_unavailable");
+   // Billing answers before this transaction is committed. The id sent to it belongs to the claim, not to this attempt: when the save fails after
+   // billing answered, the next attempt (by anybody) gets the same posting back instead of a second one. A claim settles only once.
+   UUID posted=UUID.nameUUIDFromBytes(("m20.settle|"+a.cell()+"|"+a.facility()+"|"+claimId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   String posting=req(ledger.postPayerSettlement(a.cell(),a.facility(),claimId,approved,((String)c.get("currency")).trim(),paymentRef,posted),160,"billing_ledger_unavailable");
    jdbc.update("INSERT INTO medicuria_insurance.settlements(id,cell_id,facility_id,claim_id,amount_minor,currency,payment_ref,ledger_posting_ref,settled_by) VALUES(?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),claimId,approved,((String)c.get("currency")).trim(),paymentRef,posting,a.id());
    long v=expected+1;

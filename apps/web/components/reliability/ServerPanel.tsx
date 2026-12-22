@@ -12,7 +12,8 @@ type Host={processors:number;load1?:number|null;uptimeSeconds:number|null;memory
 type Db={reachable:boolean;version?:string;sizeBytes?:number;connections?:number;maxConnections?:number;uptimeSeconds?:number};
 type Ev={occurredAt:string;level:string;eventType:string;message:string};
 type Errs={telemetryErrors:number;telemetryWarnings:number;openIncidents:number;failedBackups:number;failedCopies:number;recent:Ev[]};
-type View={serverTime:string;host:Host;services:Probe[];servicesUp:number;servicesTotal:number;database:Db;errors:Errs};
+type Certificate={expiresAt:string|null;daysLeft:number|null};
+type View={serverTime:string;host:Host;certificate?:Certificate;services:Probe[];servicesUp:number;servicesTotal:number;database:Db;errors:Errs};
 
 export function bytes(n:number|null|undefined):string{
  if(n===null||n===undefined)return "—";
@@ -75,6 +76,7 @@ export function ServerPanel(){
   {d.database.reachable&&<dl className={styles.kv}>
    <dt>{t("sh.dbVersion")}</dt><dd className={styles.mono}>{d.database.version}</dd>
    <dt>{t("sh.dbSize")}</dt><dd>{bytes(d.database.sizeBytes)}</dd>
+   {d.certificate&&<><dt>{t("sh.certEnds")}</dt><dd>{d.certificate.expiresAt===null?t("sh.unknown"):`${fmtTime(lang,d.certificate.expiresAt)} (${t("sh.certDays",{n:d.certificate.daysLeft??0})})`}</dd></>}
   </dl>}
   <h3><AlertTriangle aria-hidden="true" size={18}/> {t("sh.errors")}</h3>
   <ul className={styles.hub}>{counts.map(([k,n])=><li key={k} className={styles.card}><h3>{t(k)}</h3><strong className={styles.mono}>{n}</strong> </li>)}</ul>

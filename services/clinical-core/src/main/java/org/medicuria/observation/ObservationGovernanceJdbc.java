@@ -182,6 +182,20 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return out;
   });
  }
+ /** One critical limit in force; a bound that is not set is null. */
+ public record CriticalLimit(String code,String unit,BigDecimal lower,BigDecimal upper){}
+ /** The hospital's critical limits in force, for the screens where readings are signed. Empty: the hospital entered none. */
+ public List<CriticalLimit> criticalLimits(TrustedAccessContext a){
+  need(a,"observation.read");
+  return tx(c->{
+   List<CriticalLimit> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT observation_code,unit,lower_bound,upper_bound FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND policy_kind='CRITICAL' AND status='ACTIVE' ORDER BY observation_code,unit LIMIT 200")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next())out.add(new CriticalLimit(r.getString(1),r.getString(2),r.getBigDecimal(3),r.getBigDecimal(4)));}
+   }
+   return out;
+  });
+ }
  /** PolicySource: ACTIVE reviewed policies only; any database failure surfaces as SourceUnavailableException so the guard fails closed. */
  @Override public List<ActivePolicy> active(UUID tenant,UUID facility,String code,String unit){
   try{

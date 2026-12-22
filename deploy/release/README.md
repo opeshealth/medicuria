@@ -34,7 +34,7 @@ If the GHCR packages are private, the server needs `docker login ghcr.io` once w
 
 ## What it does, in order
 1. Preflight: checkout is at `<sha>` with no local changes under `deploy/`; compose renders; every image exists (`docker manifest inspect`); ≥10 GB free (`MEDICURIA_DEPLOY_MIN_FREE_GB`). Records the image of every running service in `release-previous-<stamp>.env`.
-2. Backup: `pg_dumpall` (gzipped) and a tar of the secrets volume, `pre-release-<stamp>-<sha12>*` in the backup dir. Files are mode 600 — they hold keys.
+2. Backup: `pg_dumpall` (gzipped) and a tar of the secrets volume, `pre-release-<stamp>-<sha12>*` in the backup dir. Files are mode 600 — they hold keys. With `MEDICURIA_BACKUP_PASSPHRASE_FILE` (the passphrase file of `backup-nightly.sh`) both are encrypted and end in `.enc`; `deploy/recovery/RECOVERY_INVENTORY.md` gives the command that opens them. Every release backup is kept unless `MEDICURIA_DEPLOY_KEEP_BACKUPS=<n>` says how many of the newest to keep. `compose.pgdata.yaml` is added when the named database volume exists, `compose.backup-share.yaml` when `MEDICURIA_BACKUP_NETWORK_DIR` is set.
 3. `docker compose pull`.
 4. Migrations: the published migrator (`deploy/production/images/migrator/migrate.sh`) per service database, then `identity-init`.
 5. Swaps only services whose image ID changed, one at a time, `--no-build --no-deps --force-recreate`, then `readiness.sh --wait 600 <svc>`.

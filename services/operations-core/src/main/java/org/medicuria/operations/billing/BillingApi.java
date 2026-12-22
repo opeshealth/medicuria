@@ -81,7 +81,9 @@ public final class BillingApi {
   return Map.of("permissions",a.permissions().stream().filter(p->p.startsWith("m19:")).sorted().toList());
  }
  @PostMapping("/charges/{id}/post") public Map<String,Object> post(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.post(cmd(jwt,k),id(id),body==null?Map.of():body);}
- @PostMapping("/charges/{id}/reverse") public Map<String,Object> reverse(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.reverseCharge(cmd(jwt,k),id(id),body);}
+ /** Reversing, and cancelling below, follow the hospital's second-person settings: the answer is a request (status REQUESTED) while one is needed. */
+ @org.springframework.beans.factory.annotation.Autowired private CorrectionRequestService corrections;
+ @PostMapping("/charges/{id}/reverse") public Object reverse(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){Cmd c=cmd(jwt,k);return corrections.ask("CHARGE_REVERSAL",c,id(id),body,()->billing.reverseCharge(c,id(id),body));}
 
  // ---- cashier work lists: complete and paged, with patient names for the patients listed
  @org.springframework.beans.factory.annotation.Autowired private ChargeCaptureService worklists;
@@ -130,7 +132,7 @@ public final class BillingApi {
  @GetMapping("/invoices") public List<Map<String,Object>> invoices(@RequestParam(required=false) String status,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return billing.invoices(actor(jwt),status,limit);}
  @GetMapping("/invoices/{id}") public Map<String,Object> invoice(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.invoiceDetail(actor(jwt),id(id));}
  @PostMapping("/invoices/{id}/issue") public Map<String,Object> issue(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.issueInvoice(cmd(jwt,k),id(id),body==null?Map.of():body);}
- @PostMapping("/invoices/{id}/cancel") public Map<String,Object> cancel(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.cancelInvoice(cmd(jwt,k),id(id),body);}
+ @PostMapping("/invoices/{id}/cancel") public Map<String,Object> cancel(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){Cmd c=cmd(jwt,k);corrections.directCancellation(c.actor());return billing.cancelInvoice(c,id(id),body);}
  @PostMapping("/invoices/{id}/disputes") public Map<String,Object> raiseDispute(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.raiseDispute(cmd(jwt,k),id(id),body);}
  @GetMapping("/disputes") public List<Map<String,Object>> disputes(@RequestParam(required=false) String invoiceId,@AuthenticationPrincipal Jwt jwt){return billing.disputes(actor(jwt),invoiceId==null?null:id(invoiceId));}
  @PostMapping("/disputes/{id}/resolve") public Map<String,Object> resolveDispute(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.resolveDispute(cmd(jwt,k),id(id),body);}
@@ -166,6 +168,11 @@ public final class BillingApi {
 
  // ---- routine payment clearance (M03 reads only /clearance/visits)
  @GetMapping("/clearance/visits/{visitRef}") public Map<String,Object> visitClearance(@PathVariable String visitRef,@RequestParam String patientRef,@AuthenticationPrincipal Jwt jwt){return clearance.visit(actor(jwt),id(visitRef),id(patientRef));}
+ // ---- an unpaid inpatient's discharge waits for the cashier (V1325). The ward service reads /clearance/encounters; people read /discharges/waiting.
+ @org.springframework.beans.factory.annotation.Autowired private DischargeClearance dischargeClearance;
+ @GetMapping("/clearance/encounters/{encounterRef}") public Map<String,Object> dischargeAnswer(@PathVariable String encounterRef,@RequestParam String patientRef,@AuthenticationPrincipal Jwt jwt){return folios.dischargeAnswer(actor(jwt),id(encounterRef),id(patientRef));}
+ @GetMapping("/discharges/waiting") public Map<String,Object> dischargesWaiting(@AuthenticationPrincipal Jwt jwt){return dischargeClearance.waiting(actor(jwt));}
+ @PostMapping("/discharges/{encounterRef}/release") public Map<String,Object> releaseDischarge(@PathVariable String encounterRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return dischargeClearance.release(cmd(jwt,k),id(encounterRef),body);}
  @GetMapping("/accounts/{id}/clearance") public Map<String,Object> accountClearance(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return clearance.account(actor(jwt),id(id));}
  @PostMapping("/accounts/{id}/visit") public Map<String,Object> linkVisit(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return clearance.linkVisit(cmd(jwt,k),id(id),body);}
  @PostMapping("/accounts/{id}/coverages") public Map<String,Object> requestCoverage(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return clearance.requestCoverage(cmd(jwt,k),id(id),body);}

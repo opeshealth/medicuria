@@ -42,36 +42,12 @@ public class CashierService {
    return Map.of("shiftId",id.toString(),"status","OPEN","version",1);
   });
  }
- /** Expected cash = opening float + confirmed cash receipts + cash deposits - settled cash refunds (payments and deposits) of this shift. */
- private long expectedCash(OperationWorkflow.Actor a,UUID shiftId,long opening){
-  long in=core.jdbc.queryForObject("SELECT COALESCE(sum(p.amount_minor),0) FROM medicuria_operations.m19_payments p JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
-   "WHERE p.cell_id=? AND p.facility_id=? AND p.shift_id=? AND p.status='CONFIRMED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
-  long out=core.jdbc.queryForObject("SELECT COALESCE(sum(r.amount_minor),0) FROM medicuria_operations.m19_refunds r JOIN medicuria_operations.m19_payments p ON p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.payment_id=r.payment_id "+
-   "JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code JOIN medicuria_operations.m19_shifts s ON s.cell_id=r.cell_id AND s.facility_id=r.facility_id AND s.shift_id=r.shift_id AND s.currency=r.currency "+
-   "WHERE r.cell_id=? AND r.facility_id=? AND r.shift_id=? AND r.status='SETTLED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
-  // Cash advance deposits taken on patient folios into this drawer (FolioService, V500).
-  long deposits=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND shift_id=?",Long.class,a.cell(),a.facility(),shiftId);
-  // Deposit refunds paid out of this drawer in cash (DepositService, V511): only a cash refund carries a shift.
-  long depositRefunds=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND shift_id=? AND status='SETTLED'",
-   Long.class,a.cell(),a.facility(),shiftId);
-  // Cash handed to the bank from this drawer (V518) leaves the drawer: Dr bank / Cr cash.
-  long bankDeposits=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_treasury_transfers WHERE cell_id=? AND facility_id=? AND shift_id=? AND kind='BANK_DEPOSIT'",
-   Long.class,a.cell(),a.facility(),shiftId);
-  return opening+in+deposits-out-depositRefunds-bankDeposits;
- }
- /**
-  * The cashier's own OPEN drawer, which must hold the currency of the cash moving in or out (one ISO 4217 currency per drawer; no conversion).
-  * FOR SHARE makes a close-out in progress and this cash movement take turns, so a closed drawer's expected cash never changes.
-  */
- private UUID cashDrawer(OperationWorkflow.Actor a,Object currency){
-  Map<String,Object> s=one("SELECT shift_id,currency FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a,a.actor());
-  if(s==null)throw BillingException.conflict("open_shift_required");
-  if(!s.get("currency").equals(currency))throw BillingException.conflict("shift_currency_mismatch");
-  return (UUID)s.get("shift_id");
- }
+ /** What the drawer of this shift should hold ({@link CashDrawer#expected}). */
+ private long expectedCash(OperationWorkflow.Actor a,UUID shiftId,long opening){return CashDrawer.expected(core,a,shiftId,opening);}
+ private UUID cashDrawer(OperationWorkflow.Actor a,Object currency){return CashDrawer.own(core,a,currency);}
  /**
   * The cashier who owns an OPEN drawer hands it over for close-out (V442). No cash moves in or out of a SUBMITTED drawer, so the expected cash the
-  * approver counts against no longer changes. The cashier does not enter a count: the independent approver counts the cash at close.
+  * approver counts against no longer changes. The cashier does not enter a count here: the cash is counted at close.
   */
  public Map<String,Object> submitShift(Cmd c,UUID shiftId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
@@ -90,9 +66,18 @@ public class CashierService {
    return Map.of("shiftId",shiftId.toString(),"status","SUBMITTED","expectedCashMinor",expected,"version",((Number)s.get("version")).longValue()+1);
   });
  }
- /** Independent approver counts the cash and closes the drawer (OPEN or SUBMITTED); a non-zero variance needs a recorded reason. */
+ /** The hospital setting shift_close_second_person: 1 = another person than the cashier counts and closes; 0 (ships) = the cashier may close the own shift. */
+ private boolean secondPersonCloses(OperationWorkflow.Actor a){
+  return org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","shift_close_second_person")==1;
+ }
+ /**
+  * Counts the cash and closes the drawer (OPEN or SUBMITTED); a non-zero variance needs a recorded reason. A person with m19:shift_approve closes a
+  * colleague's shift; the cashier closes the own shift while the hospital does not ask for a second person. The database stamps the rule in force
+  * on the shift and checks it (V1326).
+  */
  public Map<String,Object> closeShift(Cmd c,UUID shiftId,Map<String,Object> raw){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:shift_approve");
+  OperationWorkflow.Actor a=c.actor();
+  if(!a.permissions().contains("m19:cashier"))a.require("m19:shift_approve");
   Body b=Body.of(raw,"countedCashMinor","varianceReason","expectedVersion");
   return core.command(c,BillingCore.fingerprint("shift.close","id",shiftId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> s;
@@ -101,13 +86,15 @@ public class CashierService {
    if(b.optMinor("expectedVersion")!=null&&b.optMinor("expectedVersion")!=((Number)s.get("version")).longValue())throw BillingException.conflict("stale_version");
    String from=(String)s.get("status");
    if(!"OPEN".equals(from)&&!"SUBMITTED".equals(from))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(s.get("cashier_id")))throw BillingException.denied("maker_checker_violation");
+   boolean mine=a.actor().equals(s.get("cashier_id"));
+   if(!mine)a.require("m19:shift_approve");
+   else if(secondPersonCloses(a))throw BillingException.denied("shift_close_needs_second_person");
    long expected=expectedCash(a,shiftId,((Number)s.get("opening_float_minor")).longValue()),counted=b.minor("countedCashMinor"),variance=counted-expected;
    String reason=b.optText("varianceReason",240);
    if(variance!=0&&reason==null)throw BillingException.conflict("variance_reason_required");
    core.jdbc.update("UPDATE medicuria_operations.m19_shifts SET status='CLOSED',counted_cash_minor=?,expected_cash_minor=?,variance_minor=?,variance_reason=?,closed_by=?,closed_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND shift_id=?",
     counted,expected,variance,variance==0?null:reason,a.actor(),a.cell(),a.facility(),shiftId);
-   core.event(c,"SHIFT",shiftId,"CLOSED",from,"CLOSED","m19.shift.closed",Map.of("expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance));
+   core.event(c,"SHIFT",shiftId,"CLOSED",from,"CLOSED","m19.shift.closed",Map.of("expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance,"closedByCashier",mine));
    return Map.of("shiftId",shiftId.toString(),"status","CLOSED","expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance);
   });
  }
@@ -147,6 +134,7 @@ public class CashierService {
     "FROM (SELECT n.*,row_number() OVER(ORDER BY n.opened_at,n.shift_id) AS shift_no FROM medicuria_operations.m19_shifts n WHERE n.cell_id=? AND n.facility_id=?) s "+
     "WHERE (?::text IS NULL OR s.status=?) ORDER BY s.opened_at DESC LIMIT 100",a.cell(),a.facility(),status,status);
    Map<UUID,List<Map<String,Object>>> taken=taken(a,rows.stream().filter(r->!"CLOSED".equals(r.get("status"))).map(r->r.get("shiftId").toString()).toList());
+   boolean second=secondPersonCloses(a);
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> r:rows){
     Map<String,Object> m=new LinkedHashMap<>(r);
@@ -158,11 +146,11 @@ public class CashierService {
      m.put("receiptsCount",by.stream().mapToLong(x->((Number)x.get("receipts")).longValue()).sum());
     }
     // What this person may do with the row, so the screen offers only the step the service will accept: the owner hands the drawer over,
-    // a different person with the approval grant counts it and closes it.
+    // a different person with the approval grant counts it and closes it, or the owner when the hospital asks for no second person.
     boolean mine=a.actor().equals(r.get("cashierId"));
     m.put("mine",mine);
     m.put("canSubmit",mine&&"OPEN".equals(st)&&a.permissions().contains("m19:cashier"));
-    m.put("canClose",!mine&&!"CLOSED".equals(st)&&a.permissions().contains("m19:shift_approve"));
+    m.put("canClose",!"CLOSED".equals(st)&&(mine?!second:a.permissions().contains("m19:shift_approve")));
     out.add(m);
    }
    return out;

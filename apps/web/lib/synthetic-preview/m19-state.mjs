@@ -1529,6 +1529,8 @@ export function handleM19Get(path, url, jsonRes) {
           netPayableMinor: m.netPayableMinor,
           netCreditRemainingMinor: m.netCreditRemainingMinor,
           cleared: m.cleared,
+          dischargeState: isAdmitted ? (m.cleared ? "PAID" : "UNPAID") : undefined,
+          dischargeCleared: isAdmitted ? Boolean(m.cleared) : undefined,
           hasApprovedCoverage: m.hasApprovedCoverage,
           latestCareAt: latestCharge?.createdAt || bedInfo?.assignedAt || null,
           latestCareLabel: latestCharge?.description || null,

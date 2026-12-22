@@ -40,6 +40,7 @@ export const PharmacyDrawnPage=nextDynamic(()=>import("../../../../components/ph
 // The drawn department "Stock requests" page (shared layer of drawings 1 to 6) is the one live department page; the pharmacist's and doctor's drawn stubs opened it nowhere, so their Stock requests items render it here (the stock office keeps its own queues).
 export const DepartmentStockRequests=nextDynamic(()=>import("../../../../components/stock-requests/StockRequestList").then(m=>m.StockRequestList));
 export const LabDrawnScreen=nextDynamic(()=>import("../../../../components/lab/drawn/LabDrawnFrame").then(m=>m.LabDrawnScreen));
+export const WardNurses=nextDynamic(()=>import("../../../../components/wards-maternity/WardLists").then(m=>m.WardNurses));
 export const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/NursingWorkbench").then(m=>m.NursingWorkbench));
 export const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
 export const ImagingWorkbench=nextDynamic(()=>import("../../../../components/imaging/ImagingWorkbench").then(m=>m.ImagingWorkbench));

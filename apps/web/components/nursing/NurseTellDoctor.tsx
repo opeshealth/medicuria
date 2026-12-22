@@ -16,6 +16,7 @@ import {Phone} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
+import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
 import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -63,7 +64,7 @@ export function NurseTellDoctor({patientId,observationIds,direct,className}:{pat
     const reads=await Promise.all(observationIds.map(id=>readAlerts("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(id))));
     alerts=reads.some(r=>r===null)?null:reads.flatMap(r=>r??[]);
    }else if(patientId){
-    const all=await readAlerts("/api/clinical/observation-governance/alerts?limit=50");
+    const all=listOf(await readOpenAlerts()) as Alert[]|null;
     alerts=all?all.filter(a=>a.patientId?.toLowerCase()===patientId.toLowerCase()):null;
    }
    if(!alerts){if(mounted.current)setState("failed");return;}
@@ -84,7 +85,7 @@ export function NurseTellDoctor({patientId,observationIds,direct,className}:{pat
    if(outcome!=="done"){setState(outcome);return;}
    // Read back what the server recorded: when, to whom, taken or not.
    let back:Alert[]|null=null;
-   if(patientId)back=await readAlerts("/api/clinical/observation-governance/alerts?limit=50");
+   if(patientId)back=listOf(await readOpenAlerts()) as Alert[]|null;
    else if(observationIds?.length){const reads=await Promise.all(observationIds.map(id=>readAlerts("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(id))));back=reads.some(r=>r===null)?null:reads.flatMap(r=>r??[]);}
    const ids=new Set(pending.map(a=>a.alertId));
    // Without the time of sending in the answer, no time is claimed.

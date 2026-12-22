@@ -1614,6 +1614,102 @@
     }
    }
   },
+  "/api/v1/clinical/observation-critical-limits": {
+   "get": {
+    "operationId": "listCriticalLimits",
+    "summary": "The hospital's critical limits in force (at most 200), read where readings are signed. An empty list means the hospital entered none.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation.read",
+    "responses": {
+     "200": {
+      "description": "Critical limits in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "limits"
+         ],
+         "properties": {
+          "limits": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "code",
+             "unit",
+             "lower",
+             "upper"
+            ],
+            "properties": {
+             "code": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             },
+             "lower": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Decimal; null when there is no lower limit."
+             },
+             "upper": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Decimal; null when there is no upper limit."
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/observation-device-verification": {
    "get": {
     "operationId": "getObservationDeviceVerification",

@@ -1,0 +1,132 @@
+package org.medicuria.facility;
+
+import java.sql.*;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.concurrent.atomic.*;
+import org.junit.jupiter.api.Test;
+import org.medicuria.longitudinal.ClinicalCaseCore.Stage;
+import org.medicuria.security.TrustedAccessContext;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.medicuria.facility.AdtWorkflowPgIntegrationTest.*;
+
+/** V1231: the step that frees the bed of an unpaid inpatient waits for the cashier. Real PostgreSQL, restricted runtime role, synthetic content only. */
+final class DischargePaymentPgIntegrationTest {
+ private static final DischargePaymentClearance.Answer PAID=new DischargePaymentClearance.Answer("PAID",true,"account:synthetic");
+ private static final DischargePaymentClearance.Answer UNPAID=new DischargePaymentClearance.Answer("UNPAID",false,"account:synthetic");
+ private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),fac=UUID.randomUUID();
+ private final Instant now=Instant.now().truncatedTo(ChronoUnit.SECONDS);
+ private final AtomicReference<DischargePaymentClearance.Answer> billing=new AtomicReference<>(UNPAID);
+ private final AtomicInteger asked=new AtomicInteger();
+ private final FakeGateway gateway=new FakeGateway();
+ private final DischargePaymentClearance port=(a,p,e)->{asked.incrementAndGet();return billing.get();};
+ private final TrustedAccessContext manager=who(MANAGER),nurse=who(NURSE),charge=who(CHARGE_DEATH);
+ private UUID ward;private int bedNo;
+
+ private TrustedAccessContext who(Set<String> caps){return new TrustedAccessContext(tenant,fac,UUID.randomUUID(),caps,Set.of());}
+ private AdtWorkflowJdbc adt(TrustedAccessContext a){return new AdtWorkflowJdbc(scoped(a),gateway,GatedPlacementGuard.PatientGate.NONE).dischargePayment(port);}
+ private BedOccupancyJdbc beds(){return new BedOccupancyJdbc(scoped(manager)).dischargePayment(port);}
+ private void ready()throws SQLException{
+  org.junit.jupiter.api.Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);
+   exec(c,"INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES(?,?,'ACTIVE')",tenant,cell);
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac,"DP-"+fac);
+  }
+  ward=beds().createWard(manager,"P"+Integer.toHexString(new Random().nextInt()&0xffffff).toUpperCase(),"General Medicine",now);
+ }
+ private void rule(boolean on)throws SQLException{
+  try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'discharge.payment_before_bed_release',1,gen_random_uuid(),?,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac,on);}
+ }
+ private record Stay(UUID patient,UUID encounter,UUID bed,UUID assignment){}
+ private Stay admitted(Stage stage,boolean authorised)throws SQLException{
+  UUID p=UUID.randomUUID(),e=UUID.randomUUID();
+  try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,p,fac);}
+  UUID bed=beds().addBed(manager,ward,"B"+(++bedNo),now);
+  gateway.set(e,p,stage,true,bed,false,authorised);
+  return new Stay(p,e,bed,beds().assign(manager,UUID.randomUUID(),bed,e,p,now).assignmentId());
+ }
+ private UUID signed(Stay s,String outcome){return adt(nurse).proposeOutcome(nurse,UUID.randomUUID(),s.encounter(),s.patient(),outcome,"synthetic reason",now).outcomeId();}
+ private static void refused(String code,Runnable r){assertEquals(code,assertThrows(BedOccupancyJdbc.Refused.class,r::run).code());}
+ private static long inBed(Stay s)throws SQLException{return count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL",s.encounter());}
+ private static String basis(Stay s)throws SQLException{return str("SELECT basis FROM discharge_payment_checks WHERE encounter_id=?",s.encounter());}
+ private static DischargePaymentCheck.Without without(String basis){return new DischargePaymentCheck.Without(basis,"synthetic ground");}
+ private Object payment(Stay s){return ((Map<?,?>)adt(charge).outcomeOf(charge,s.encounter()).get("payment")).get("state");}
+
+ @Test void anUnpaidDischargeWaitsAndIsFinishedOnceTheCashierIsPaid()throws Exception{
+  ready();Stay s=admitted(Stage.DISCHARGED,true);UUID o=signed(s,"DISCHARGED"),command=UUID.randomUUID();
+  assertEquals("WAITING_FOR_CASHIER",payment(s));
+  refused("waiting_for_cashier",()->adt(charge).confirmOutcome(charge,command,o,now));
+  assertEquals(1L,inBed(s));assertEquals("PROPOSED",str("SELECT status FROM encounter_outcomes WHERE outcome_id=?",o));assertNull(basis(s));
+  refused("waiting_for_cashier",()->adt(charge).confirmOutcome(charge,command,o,without("BILLING_SILENT"),now)); // billing did answer
+  billing.set(PAID);
+  assertEquals("CLEARED",payment(s));
+  assertFalse(adt(charge).confirmOutcome(charge,command,o,now).replayed());
+  assertEquals(0L,inBed(s));assertEquals("CLEARED",basis(s));
+  assertEquals("true",str("SELECT discharge_payment_required::text FROM bed_assignments WHERE encounter_id=?",s.encounter()));
+  billing.set(UNPAID);int before=asked.get();
+  assertTrue(adt(charge).confirmOutcome(charge,command,o,now).replayed());
+  assertEquals(before,asked.get(),"a replay asks nobody");
+  assertEquals(1L,count("SELECT count(*) FROM discharge_payment_checks WHERE encounter_id=?",s.encounter()));
+ }
+ @Test void silentBillingIsSaidAsSuchAndTheWardGoesOnWithAReason()throws Exception{
+  ready();Stay s=admitted(Stage.DISCHARGED,true);UUID o=signed(s,"DISCHARGED");billing.set(DischargePaymentClearance.Answer.SILENT);
+  assertEquals("BILLING_NOT_ANSWERING",payment(s));
+  refused("billing_not_answering",()->adt(charge).confirmOutcome(charge,UUID.randomUUID(),o,now));
+  adt(charge).confirmOutcome(charge,UUID.randomUUID(),o,without("BILLING_SILENT"),now);
+  assertEquals(0L,inBed(s));assertEquals("BILLING_SILENT",basis(s));
+  assertEquals("synthetic ground",str("SELECT reason FROM discharge_payment_checks WHERE encounter_id=?",s.encounter()));
+  assertEquals(charge.actorId().toString(),str("SELECT decided_by::text FROM discharge_payment_checks WHERE encounter_id=?",s.encounter()));
+ }
+ @Test void aDeathAnUrgentTransferAndAMoveNeverWait()throws Exception{
+  ready();Stay dead=admitted(Stage.ACTIVE,false),urgent=admitted(Stage.DISCHARGED,true),moved=admitted(Stage.ACTIVE,false);
+  UUID d=signed(dead,"DECEASED"),u=signed(urgent,"DISCHARGED");
+  adt(charge).confirmOutcome(charge,UUID.randomUUID(),d,now);assertEquals(0L,inBed(dead));
+  adt(charge).confirmOutcome(charge,UUID.randomUUID(),u,without("URGENT_TRANSFER"),now);assertEquals(0L,inBed(urgent));assertEquals("URGENT_TRANSFER",basis(urgent));
+  UUID other=beds().addBed(manager,ward,"M1",now);
+  beds().transfer(manager,UUID.randomUUID(),moved.encounter(),other,"TRANSFERRED",now);assertEquals(1L,inBed(moved));
+  assertEquals(0,asked.get(),"nobody asked billing");
+ }
+ @Test void aBedReleasedByHandWaitsToo()throws Exception{
+  ready();Stay s=admitted(Stage.ACTIVE,false),t=admitted(Stage.ACTIVE,false),wrong=admitted(Stage.ACTIVE,false);
+  for(String reason:List.of("DISCHARGED","TRANSFERRED"))refused("waiting_for_cashier",()->beds().release(manager,UUID.randomUUID(),s.assignment(),reason,now));
+  billing.set(PAID);UUID command=UUID.randomUUID();
+  assertFalse(beds().release(manager,command,s.assignment(),"DISCHARGED",now));assertTrue(beds().release(manager,command,s.assignment(),"DISCHARGED",now));
+  billing.set(UNPAID);
+  assertFalse(beds().release(manager,UUID.randomUUID(),t.assignment(),"TRANSFERRED",without("URGENT_TRANSFER"),now));
+  assertFalse(beds().release(manager,UUID.randomUUID(),wrong.assignment(),"ASSIGNED_IN_ERROR",now));
+ }
+ @Test void noOtherReasonFreesTheBedOfAnUnpaidPatient()throws Exception{
+  ready();Stay s=admitted(Stage.ACTIVE,false),cancelled=admitted(Stage.ACTIVE,false);
+  refused("invalid_reason",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"BED_CHANGE",now)); // a move, not a release
+  refused("death_not_recorded",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"DECEASED",now));
+  refused("not_an_urgent_transfer",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"DISCHARGED",without("URGENT_TRANSFER"),now));
+  try(Connection c=admin()){for(Stay x:List.of(s,cancelled))
+   exec(c,"INSERT INTO adt_fluid_balance_entries(tenant_id,facility_id,entry_id,command_id,encounter_id,patient_id,direction,description,volume_ml,measured_at,recorded_by,recorded_at) VALUES(?,?,gen_random_uuid(),gen_random_uuid(),?,?,'IN','synthetic water',200,?,gen_random_uuid(),?)",tenant,fac,x.encounter(),x.patient(),Timestamp.from(now),Timestamp.from(now));}
+  refused("waiting_for_cashier",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"ASSIGNED_IN_ERROR",now)); // the patient was cared for here
+  UUID o=signed(cancelled,"ADMISSION_CANCELLED");
+  refused("waiting_for_cashier",()->adt(charge).confirmOutcome(charge,UUID.randomUUID(),o,now));
+  refused("not_an_urgent_transfer",()->adt(charge).confirmOutcome(charge,UUID.randomUUID(),o,without("URGENT_TRANSFER"),now));
+  signed(s,"DECEASED");
+  assertFalse(beds().release(manager,UUID.randomUUID(),s.assignment(),"DECEASED",now)); // recorded: never waits
+  assertEquals(0L,inBed(s));assertEquals(1L,inBed(cancelled));
+ }
+ @Test void aHospitalThatSwitchesTheRuleOffNeverWaits()throws Exception{
+  ready();rule(false);Stay s=admitted(Stage.DISCHARGED,true);UUID o=signed(s,"DISCHARGED");
+  assertEquals("NOT_NEEDED",payment(s));
+  adt(charge).confirmOutcome(charge,UUID.randomUUID(),o,now);
+  assertEquals(0L,inBed(s));assertEquals(0,asked.get());assertNull(basis(s));
+  assertEquals("false",str("SELECT discharge_payment_required::text FROM bed_assignments WHERE encounter_id=?",s.encounter()));
+ }
+ @Test void theDatabaseRefusesTheReleaseThatAskedNobody()throws Exception{
+  ready();Stay s=admitted(Stage.ACTIVE,false);
+  try(Connection c=scoped(manager).open()){
+   exec(c,"UPDATE bed_assignments SET release_command_id=gen_random_uuid(),released_at=clock_timestamp(),released_by=?,release_reason='DISCHARGED' WHERE assignment_id=?",manager.actorId(),s.assignment());
+   assertEquals("23514",assertThrows(SQLException.class,c::commit).getSQLState());
+  }
+  assertEquals(1L,inBed(s));
+  billing.set(PAID);beds().release(manager,UUID.randomUUID(),s.assignment(),"DISCHARGED",now);
+  assertThrows(SQLException.class,()->{try(Connection c=admin()){exec(c,"DELETE FROM discharge_payment_checks WHERE encounter_id=?",s.encounter());}});
+ }
+}

@@ -12,12 +12,12 @@ const RULES=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paym
 
 test("the four rules are facility settings with the same defaults in register, SQL and Java",()=>{
  const def=Object.fromEntries(register.map(r=>[r.key.replace("m12.workflow.",""),r.default]));
- assert.deepEqual(RULES.map(k=>def[k]),[true,false,false,true]);
- assert.match(v870,/risky_screening_second_person boolean NOT NULL DEFAULT true/);
+ assert.deepEqual(RULES.map(k=>def[k]),[false,false,false,true]);
+ assert.match(read("services/clinical-core/db/migration/V1232__m12_screening_review_rule_stamped.sql"),/risky_screening_second_person SET DEFAULT false/); // V870 said true
  assert.match(v870,/only_ordering_doctor_acknowledges boolean NOT NULL DEFAULT false/);
  assert.match(v870,/payment_before_scan boolean NOT NULL DEFAULT false/);
  assert.match(v870,/sonographer_preliminary_reports boolean NOT NULL DEFAULT true/);
- assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(true,false,false,true,true\)/); // the fifth: a scan waits for the arrival (V1170)
+ assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,false,true,true\)/); // the fifth: a scan waits for the arrival (V1170)
  for(const r of register)assert.equal(r.writeApi,"POST /api/v1/imaging/settings");
 });
 

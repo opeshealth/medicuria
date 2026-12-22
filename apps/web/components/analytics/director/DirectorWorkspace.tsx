@@ -14,12 +14,15 @@ import {PeopleFrame} from "../../hr/people/Frame";
 import {StaffRegister} from "../../hr/people/StaffRegister";
 import {DepartmentPostsCard,RostersWaitingCard} from "../../hr/people/DepartmentDesk";
 import {Dw12} from "../../drawn/Dw12"; // after the HR sheets and before the workspace kit, whose overrides must come after it
-import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,ArrowRight,Search,type LucideIcon} from "lucide-react";
+import {Activity,Banknote,BedDouble,Building2,CalendarClock,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,ArrowRight,Search,type LucideIcon} from "lucide-react";
 import {Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {StateMessage} from "../../dashboards/kit";
 import {Banner,Bars,Btn,Card,Crumb,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
 import {NotificationsView} from "../../dashboards/dw/dw-inbox";
+import {PageMore} from "../../dashboards/doctor/PageMore";
+import {askForAttendance} from "../../app-shell/HomeOrWorkday";
 import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
+import {DischargesWaiting} from "../../billing-and-cashier/DischargesWaiting";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -568,11 +571,15 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
   <h1 id="my-work" className="visually-hidden">{tr("My work","Mon travail")}</h1>
   <HomeUrgentAlerts lang={L==="fr"?"fr":"en"} href={"?view=notices"+(askedRole?"&role="+askedRole:"")}/>
+  {/* Patients who cannot pay and wait in their bed: the director may let them leave. Drawn only when somebody waits. */}
+  <DischargesWaiting lang={L==="fr"?"fr":"en"} digitsOf={currencyDigits}/>
   <div className="hero">
    <div className="greet"><span>{tr("Welcome back,","Bon retour,")}</span><b>{state.person?.name||state.user||PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today?today.split("-").reverse().join("/"):""}</span></div>
    <Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} onClick={()=>go("approvals",nextApproval)}/>
    <Btn icon={Megaphone} label={tr("Announce to staff","Informer le personnel")} onClick={()=>go("announce")}/>
    <Btn icon={FileText} label={tr("Daily report","Rapport du jour")} onClick={()=>go("reports")}/>
+   {/* The drawing does not show the director's own shifts and leave: they open from here, as on the ward and nurse homes. */}
+   {isNavigableStatus(state.statuses.M24)&&<PageMore always lang={L==="fr"?"fr":"en"} items={[{key:"attendance",icon:CalendarClock,label:tr("My shifts and attendance","Mes postes et ma présence"),onClick:askForAttendance}]}/>}
   </div>
   <Kpis items={[
    inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length),icon:Signature,tone:"warn",go:()=>go("approvals")}:{label:tr("Waiting for you","En attente de vous"),icon:Signature,...noFigure(inbox),go:()=>go("approvals")},

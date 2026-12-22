@@ -9,11 +9,13 @@ export function classifyQuery(raw:string):QueryKind{
  if(q.length<2||q.length>200||/\d/.test(q))return {kind:"short"};
  return {kind:"name",legalName:q};
 }
+/** Today on this computer's clock (the hospital's), not the UTC day: a baby born after midnight has today's date. */
+export function birthDateMax(now=new Date()):string{return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);}
 export function validBirthDate(dob:string):boolean{
  if(!dob)return true;
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dob))return false;
  const d=new Date(dob+"T00:00:00Z");
- return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===dob&&d.getTime()<=Date.now();
+ return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===dob&&dob<=birthDateMax();
 }
 export function searchRequest(legalName:string,dob:string):{legalName:string;dateOfBirth?:string}{
  return dob?{legalName,dateOfBirth:dob}:{legalName};

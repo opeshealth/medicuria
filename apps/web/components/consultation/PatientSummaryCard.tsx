@@ -3,7 +3,7 @@ import {useEffect,useId,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
 import {AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck,User} from "lucide-react";
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
-import {bloodGroupOf,sinceText,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
+import {bloodGroupOf,sinceText,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
 import {sexShort} from "../../lib/registry/patient-search";
 import {api as insuranceApi} from "../../lib/insurance/client";
@@ -115,7 +115,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    const items=(r.body as {items?:{patientRef?:string;healthId?:string|null;status?:string}[]}|null)?.items;
    if(r.status!==200||!Array.isArray(items)){setLink({phase:r.status===200?"unavailable":phaseOf(r.status)});return;}
    const x=items.find(i=>String(i.patientRef).toLowerCase()===patientId.toLowerCase()&&i.healthId);
-   setLink({phase:"ready",value:x?{id:String(x.healthId),waits:x.status!=="LINKED"}:null});
+   setLink({phase:"ready",value:x?{id:String(x.healthId),waits:x.status==="PROPOSED"}:null});
   }catch{if(live)setLink({phase:"unavailable"});}
  })();return()=>{live=false;};},[patientId]);
  const [full,setFull]=useState(false),detailsId=useId();
@@ -133,10 +133,9 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   d?.dateOfBirth?`${t.born} ${birthDate(d.dateOfBirth)}`:null,
   recordNumber(patientId)?`${t.record} ${recordNumber(patientId)}`:null,
  ].filter(Boolean).join(" · ");
- const identifiers=summary.phase==="ready"?summary.value.identifiers:null;
  const contacts=summary.phase==="ready"?summary.value.contacts:null;
  const attrRead=summary.phase==="ready"&&summary.value.attributesStatus==="available";
- const healthId=link.phase==="ready"&&link.value?link.value.id+(link.value.waits?" ("+t.linkWaits+")":""):(attrRead?healthIdOf(identifiers):null)??(link.phase==="ready"?t.notLinked:pending(link));
+ const healthId=link.phase==="ready"&&link.value?link.value.id+(link.value.waits?" ("+t.linkWaits+")":""):link.phase==="ready"?t.notLinked:pending(link);
  const phone=summary.phase!=="ready"?pending(summary):!attrRead?t.notRead:maskPhone(phoneOf(contacts))??t.notRecorded;
  const active=cover.phase==="ready"?cover.value.filter(c=>(c.status??"").toUpperCase()==="ACTIVE"):[];
  const payer=cover.phase!=="ready"?pending(cover):active.length?active.map(c=>c.payer??c.policyRef??"—").join(", "):t.selfPay;

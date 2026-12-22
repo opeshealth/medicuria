@@ -15,6 +15,7 @@
 #   medicuria-<UTCSTAMP>-<db>.dump.enc        one per database (pg_dump custom format)
 #   medicuria-<UTCSTAMP>-globals.sql.enc      roles and memberships, no passwords
 #   medicuria-<UTCSTAMP>-secrets.tar.gz.enc   the whole secrets volume
+#   medicuria-<UTCSTAMP>-documents.tar.gz.enc the folder with images and attachments; only when MEDICURIA_DOCUMENT_STORE_HOST_DIR names it
 #   medicuria-<UTCSTAMP>-databases.txt        the names of the databases (not secret)
 #   medicuria-<UTCSTAMP>.sha256               checksums; written only when the whole set was made AND read back
 # The script checks its own work: every file is decrypted and read again, the number of dumps must equal the number of databases, and the
@@ -28,7 +29,7 @@ PROJECT="${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}"
 KEEP_DAYS="${MEDICURIA_BACKUP_KEEP_DAYS:-14}"
 READER="medicuria_backup_reader"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc)$'
+DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc|documents\.tar\.gz\.enc)$'
 # A real secrets volume holds well over a hundred files. Fewer than this means the archive is hollow, whatever its size.
 MIN_SECRET_FILES=20
 # Files a restore cannot do without. The first is the marker that secrets.sh finished; the second holds the patient-data key.
@@ -186,6 +187,32 @@ else
   rm -f -- "$part"; log "FAIL: secrets backup: $secrets_problem"; rc=1
 fi
 
+# --- images and attachments: they lie in a folder of the server, not in a database, so the dumps above do not hold them ---
+DOCS="${MEDICURIA_DOCUMENT_STORE_HOST_DIR:-}"; DOCS="${DOCS//\\//}"; doc_note=""
+if [ -n "$DOCS" ]; then
+  dfile="medicuria-$STAMP-documents.tar.gz.enc"; part="$OUT/$dfile.part"; docs_problem=""
+  DOCS_LC="$( (cd "$DOCS" 2>/dev/null && printf '%s/' "$(pwd -P)") | tr '[:upper:]' '[:lower:]')"
+  if [ -z "$DOCS_LC" ]; then
+    docs_problem="the folder $DOCS does not exist or cannot be opened"
+  elif [ "${OUT_LC#"$DOCS_LC"}" != "$OUT_LC" ]; then
+    docs_problem="the backup folder lies inside the document folder; the backup would hold itself"
+  # tar answers 1 when a file was added while it read; that file is in the next set. 2 and more is a real failure.
+  elif ! { tar --numeric-owner -C "$DOCS" -czf - . || [ "$?" -eq 1 ]; } | seal >"$part"; then
+    docs_problem="the folder $DOCS could not be read"
+  elif ! docs_listing="$(unseal "$part" | tar -tzf - 2>/dev/null)"; then
+    docs_problem="the document archive cannot be read back"
+  else
+    doc_files="$(grep -c '[^/]$' <<<"$docs_listing")"; doc_note=", documents ($doc_files files)"
+  fi
+  if [ -z "$docs_problem" ]; then
+    mv -f -- "$part" "$OUT/$dfile"; made+=("$dfile"); log "ok documents files=$doc_files bytes=$(wc -c <"$OUT/$dfile" | tr -d ' ')"
+  else
+    rm -f -- "$part"; log "FAIL: documents backup: $docs_problem"; rc=1
+  fi
+else
+  log "note: MEDICURIA_DOCUMENT_STORE_HOST_DIR is not set, so images and attachments are not in this set"
+fi
+
 # --- checksums: written only for a complete set, then checked against the files on disk ---
 if [ "$rc" -eq 0 ]; then
   (cd "$OUT" && sha256sum -- "${made[@]}") >"$MANIFEST.part" && mv -f -- "$MANIFEST.part" "$MANIFEST" \
@@ -194,7 +221,7 @@ fi
 if [ "$rc" -eq 0 ]; then
   (cd "$OUT" && sha256sum --strict -c -- "$(basename -- "$MANIFEST")" >/dev/null 2>&1) || { log "FAIL: the files on disk do not match their checksums"; rc=1; }
 fi
-if [ "$rc" -eq 0 ]; then log "verified: $n of $want databases, roles, secrets ($secret_files files)"; fi
+if [ "$rc" -eq 0 ]; then log "verified: $n of $want databases, roles, secrets ($secret_files files)$doc_note"; fi
 
 # --- retention: only this script's own files, only after a fully successful run ---
 if [ "$rc" -eq 0 ]; then

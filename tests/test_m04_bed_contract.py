@@ -20,7 +20,7 @@ FIELDS = {
     'updateWardDetails': {'expectedRevision', 'floor', 'wing', 'wardNumber'},
     'proposeWardRoundFrequency': {'commandId', 'hours', 'reason'},
     'confirmWardRoundFrequency': {'commandId'}, 'withdrawWardRoundFrequency': {'commandId'}, 'assignBed': {'commandId', 'encounterId', 'patientId'},
-    'setBedService': {'expectedRevision', 'inService'}, 'releaseBedAssignment': {'commandId', 'reason'},
+    'setBedService': {'expectedRevision', 'inService'}, 'releaseBedAssignment': {'commandId', 'reason', 'withoutPayment'},
     'transferEncounterBed': {'commandId', 'toBedId', 'reason'},
     'setBedMarkers': {'expectedRevision', 'evs', 'iso', 'cohort', 'acuity', 'expectedDischarge'},
 }

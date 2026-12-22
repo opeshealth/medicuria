@@ -153,7 +153,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  static final TriagePaymentClearance.Answer DEFERRED=new TriagePaymentClearance.Answer("EMERGENCY_PAYMENT_DEFERRED",true,null);
  /**
   * True when the patient has a live arrival at this point, recent within the hold period, whose payment was deferred as an emergency. The deferral
-  * is the stamp the database wrote at identification (setting reception.emergency_visit_bypasses_payment, default off), never this caller's
+  * is the stamp the database wrote at identification (setting reception.emergency_visit_bypasses_payment, default on), never this caller's
   * opinion. It replaces only the payment answer: triage and the signed assessment are still required above. Unreadable: not deferred.
   */
  private boolean deferred(TrustedAccessContext a,UUID patient,UUID point){
@@ -392,7 +392,8 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   * The outbox relay remains the safety net: anything not released here (payment not yet cleared, a failure) is still re-checked every few seconds.
   */
  public int releaseAfterTriageSigned(TrustedAccessContext a,TriageCase signed){
-  if(a==null||signed==null||!signed.assessedSigned())return 0;
+  // An escalated or emergency patient does not wait for the signature (decide()).
+  if(a==null||signed==null||!signed.assessedSigned()&&!TriageQueueService.emergency(signed))return 0;
   int queued=0;
   for(var h:openHolds(a,signed.patient())){
    if(h.triageCaseId()!=null&&!h.triageCaseId().equals(signed.id()))continue;

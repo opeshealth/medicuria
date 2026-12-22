@@ -337,6 +337,32 @@ public class PrivacyStore {
    return new Reply(201,result("privacy_cases",actor,id));
   });
  }
+ /** Adds an entry to the breach record of an open INCIDENT. Whoever may open or review a case may add one; nothing is ever changed or removed. */
+ public Reply recordBreach(Actor actor,UUID key,UUID id,Breach b){
+  if(!actor.permissions().contains("m32:case_create"))actor.require("m32:case_review");
+  if(b==null)throw new Problem("invalid_breach");
+  if(b.foundAt().isAfter(clock.instant()))throw new Problem("invalid_breach");
+  return command(actor,key,"RECORD_BREACH",List.of(id,b),()->{
+   var c=row("privacy_cases",actor,id);
+   if(!"INCIDENT".equals(c.get("category"))||!"OPEN".equals(c.get("status")))throw new Problem("invalid_transition");
+   // The case row is locked, so two entries at once get two numbers.
+   long entry=jdbc.queryForObject("SELECT coalesce(max(entry),0)+1 FROM medicuria_privacy.privacy_breaches WHERE cell_id=? AND facility_id=? AND case_id=?",
+    Long.class,actor.cell(),actor.facility(),id);
+   jdbc.update("INSERT INTO medicuria_privacy.privacy_breaches(id,cell_id,facility_id,case_id,entry,found_at,data_kinds,people_count,authority_told_at,"+
+     "persons_told_at,measures,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    UUID.randomUUID(),actor.cell(),actor.facility(),id,entry,java.sql.Timestamp.from(b.foundAt()),b.dataKinds(),b.peopleCount(),
+    b.authorityToldAt()==null?null:java.sql.Timestamp.from(b.authorityToldAt()),b.personsToldAt()==null?null:java.sql.Timestamp.from(b.personsToldAt()),
+    b.measures(),actor.id());
+   event(actor,key,"privacy_breach",id,"RECORD",entry);
+   return new Reply(201,Map.of("id",id.toString(),"entry",entry));
+  });
+ }
+ /** Every entry of one case's breach record, newest first. */
+ public List<Map<String,Object>> breaches(Actor actor,UUID id){
+  actor.require("m32:read");
+  return scoped(actor,()->jdbc.queryForList("SELECT entry,found_at,data_kinds,people_count,authority_told_at,persons_told_at,measures,recorded_by,recorded_at "+
+   "FROM medicuria_privacy.privacy_breaches WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY entry DESC LIMIT 100",actor.cell(),actor.facility(),id));
+ }
  public Reply closeCase(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m32:case_review");
   if(decision==null||!decision.approve())throw new Problem("invalid_decision");

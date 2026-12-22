@@ -53,6 +53,18 @@ if [ -f "$S/clinical-core/service.env" ] && command -v openssl >/dev/null 2>&1; 
 else
   echo "witness PIN key not written: the witness of a dose confirms from their own sign-in" >&2
 fi
+# pharmacy-core gets its own derived key (WitnessPin): the second person confirms a controlled medicine at the counter with staff ID and PIN.
+# Without the key such a medicine cannot be handed over. Recreate staff-signin, pharmacy-core and web after the first run.
+if [ -f "$S/pharmacy-core/service.env" ] && command -v openssl >/dev/null 2>&1; then
+  W="$S/pharmacy-core/witness_proof_key"
+  printf '%s' 'medicuria-pharmacy-witness-v1' | openssl dgst -sha256 -hmac "$UNLOCK" -r | cut -d' ' -f1 > "$W"
+  chown 10001:10001 "$W"
+  chmod 400 "$W"
+  [ -z "$(tail -c1 "$S/pharmacy-core/service.env")" ] || echo >> "$S/pharmacy-core/service.env"
+  grep -q MEDICURIA_M13_WITNESS_PROOF_KEY_FILE "$S/pharmacy-core/service.env" || echo "export MEDICURIA_M13_WITNESS_PROOF_KEY_FILE='/run/medicuria/witness_proof_key'" >> "$S/pharmacy-core/service.env"
+else
+  echo "pharmacy witness PIN key not written: a controlled medicine cannot be handed over at the pharmacy" >&2
+fi
 # Where the browser reaches the pages (the path of the public address); kept in step with it on every run.
 BASE_PATH=$(printf '%s' "$PUBLIC" | sed -E 's#^https://[^/]+##')
 sed -i '/MEDICURIA_SIGNIN_BASE_PATH/d' "$S/staff-signin/service.env"

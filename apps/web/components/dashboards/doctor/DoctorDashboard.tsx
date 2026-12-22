@@ -347,6 +347,9 @@ function parseShowAllWorkflows(body:unknown):boolean|null{
  return typeof on==="boolean"?on:null;
 }
 
+/** True when the last visit to the home ended with a critical result on it: its bar then keeps its place while the results are read again. */
+let barWasShown=false;
+if(typeof window!=="undefined"&&typeof window.addEventListener==="function")window.addEventListener("medicuria:session-reset",()=>{barWasShown=false;});
 /** The rendering, separate from the reads so it can be checked with fixed data. */
 export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who,timeZone,day,onDay,onQueueRead,queueReload,investigations={phase:"reading",count:null,partial:false},showAllWorkflows=false}:{data:DoctorData;state:ShellState;lang:Lang;workArea?:string;now?:Date;
  who?:DoctorWho;timeZone?:string|null;day?:string|null;onDay?:(day:string|null)=>void;onQueueRead?:(read:QueueRead)=>void;queueReload?:number;
@@ -358,6 +361,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const anyLoading=Object.values(data.phases).includes("loading");
  const critical=criticalResults(d);
  const criticalDown=(["labCritical","imagingResults"] as SourceId[]).some(id=>ph(id)==="unavailable");
+ const criticalReading=(["labCritical","imagingResults"] as SourceId[]).some(id=>ph(id)==="loading"),hasCritical=critical.length>0;
+ useEffect(()=>{if(!criticalReading)barWasShown=hasCritical;},[criticalReading,hasCritical]);
  const attention=attentionItems(d);
  const attentionSources:SourceId[]=["alerts","triage","referrals","medication"];
  // A list behind "Needs attention" that failed to load: the panel says so (rule 2.4) and never reads as "nothing urgent".
@@ -412,6 +417,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
     detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
     href={routes.get(firstCritical.source==="imaging"?"M12-S01":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
+
+  {criticalReading&&barWasShown&&!hasCritical&&!criticalDown&&<div className={styles.urgent} data-doctor-urgent-reading><HomeSkeleton lang={lang} rows={1}/></div>}
 
   {/* The four drawn count tiles. "Awaiting investigations" counts the patients of the queue's tab of the same name ("+": there may be more). */}
   <div id="doctor-counts" data-doctor-counts><ul className={styles.tiles} aria-label={t.counts}>

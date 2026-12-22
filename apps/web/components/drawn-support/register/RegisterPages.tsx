@@ -115,10 +115,11 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
   <div className="su">
    <nav className="su-nav" aria-label={r.sections}>{spec.settings.map(s=>{const I=iconOf(s.icon);return <button key={s.id} type="button" aria-current={s.id===current.id} onClick={()=>setSec(s.id)}><I aria-hidden="true"/><span>{s.name[lang]}</span></button>;})}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{current.name[lang]}</h2>{current.desc&&<p>{current.desc[lang]}</p>}</header>
-    {current.rows.map(row=>{const st=live(row.k);const on=!!st&&editable;return <div key={row.k} className={cx("su-row",row.type==="chips"&&"wide_")}><div><b>{row.label[lang]}</b></div>
+    {[...current.rows,...(ADDED_ROWS[current.id]??[])].map(row=>{const st=live(row.k);const on=!!st&&editable;return <div key={row.k} className={cx("su-row",row.type==="chips"&&"wide_")}><div><b>{row.label[lang]}</b></div>
      {row.type==="lock"?<span className="su-lock"><Lock aria-hidden="true" size={14}/>{r.alwaysOn}</span>
       :row.type==="toggle"&&v17(row.k)?<label className="su-sw"><input type="checkbox" disabled={!v17(row.k)!.canEdit} aria-label={row.label[lang]} checked={(d17[row.k]??v17(row.k)!.value)===1} onChange={e=>setD17(d=>({...d,[row.k]:e.target.checked?1:0}))}/><span/></label>
       :row.type==="number"&&v17(row.k)?<div className="su-in"><input type="number" min={1} disabled={!v17(row.k)!.canEdit} aria-label={row.label[lang]} value={d17[row.k]??v17(row.k)!.value} onChange={e=>setD17(d=>({...d,[row.k]:Number(e.target.value)}))}/>{row.unit&&<b>{row.unit[lang]}</b>}</div>
+      :row.type==="toggle"&&st?<label className="su-sw"><input type="checkbox" disabled={!on} aria-label={row.label[lang]} checked={shown(row.k)==="1"} onChange={e=>setDraft(d=>({...d,[row.k]:e.target.checked?"1":"0"}))}/><span/></label>
       :row.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled aria-label={row.label[lang]}/><span/><em>{r.valueUnread}</em></label>
       :row.type==="chips"?(st?<div className="su-in"><input disabled={!on} aria-label={row.label[lang]} value={shown(row.k)} spellCheck={false} onChange={e=>setDraft(d=>({...d,[row.k]:e.target.value}))}/></div>:<div className="su-chips"><em>{r.valueUnread}</em></div>)
       :<div className="su-in"><input disabled={!on} aria-label={row.label[lang]} placeholder={st?undefined:r.valueUnread} value={st?shown(row.k):undefined} onChange={st?e=>setDraft(d=>({...d,[row.k]:e.target.value})):undefined} type={row.type==="number"?"number":"text"}/>{row.unit&&<b>{row.unit[lang]}</b>}</div>}</div>;})}
@@ -129,7 +130,7 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
     <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}>{r.sendApproval}</button></div>
    {msg&&<p className="note" role="status">{msg}</p>}
    {area==="blood"&&<BloodSettingProposals lang={lang} m15={m15}/>}
-   {dw===17&&connected&&<DrawnSettingProposals lang={lang} data={s17.data} load={s17.load} labelOf={k=>spec.settings.flatMap(x=>x.rows).find(x=>x.k===k)?.label[lang]??k}/>}</div>
+   {dw===17&&connected&&<DrawnSettingProposals lang={lang} data={s17.data} load={s17.load} labelOf={k=>spec.settings.flatMap(x=>[...x.rows,...(ADDED_ROWS[x.id]??[])]).find(x=>x.k===k)?.label[lang]??k}/>}</div>
   </div>
  </div></Wrap>;
 }
@@ -164,9 +165,13 @@ function DrawnSettingProposals({lang,data,load,labelOf}:{lang:Lang;data:Record<s
    </tbody></table></div>}
  </section>;
 }
-const SETTINGS_TOGGLE=new Set(["two","chk"]);
+const SETTINGS_TOGGLE=new Set(["two","chk","cons"]);
+/** Hospital choices the drawings do not show, added under their drawn section so an administrator finds the switch (owner, 22 December 2026). Off by default. */
+const ADDED_ROWS:Record<string,RegSpec["settings"][number]["rows"]>={
+ bb:[{k:"consent",type:"toggle",label:{en:"Blood is requested only with the patient’s recorded consent",fr:"Demande de sang seulement avec le consentement enregistré du patient"}}],
+ mv:[{k:"cons",type:"toggle",label:{en:"A referral needs the patient’s recorded consent",fr:"Une orientation exige le consentement enregistré du patient"}}]};
 /** Drawn row → M15 setting key (registers/facility-settings.d/blood-bank-rules.json). */
-const M15_ROW_KEY:Record<string,string>={warn:"blood_expiry_warning_days",res:"blood_reservation_hold_hours",tests:"blood_screening_tests_required"};
+const M15_ROW_KEY:Record<string,string>={warn:"blood_expiry_warning_days",res:"blood_reservation_hold_hours",tests:"blood_screening_tests_required",consent:"blood_request_consent_required"};
 type M15View={settings:SettingRow[];proposals:SettingProposal[];canEdit:boolean};
 function useM15Settings(on:boolean){
  const [data,setData]=useState<M15View|null|undefined>(undefined);

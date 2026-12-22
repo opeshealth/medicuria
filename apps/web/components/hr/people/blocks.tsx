@@ -38,9 +38,9 @@ export function Kpi({icon,label,value,sub,tone,href}:{icon:string;label:string;v
 }
 export const Kpis=({children}:{children:ReactNode})=><div className="cx-kpis">{children}</div>;
 export const Timeline=({items}:{items:{title:string;sub?:string;note?:string}[]})=><ul className="tl">{items.map((x,i)=><li key={i}><b>{x.title}</b>{x.sub&&<small>{x.sub}</small>}{x.note&&<span>{x.note}</span>}</li>)}</ul>;
-export function Bars({rows}:{rows:[string,number][]}){
+export function Bars({rows,show=String}:{rows:[string,number][];show?:(n:number)=>string}){
  const max=Math.max(1,...rows.map(r=>r[1]));
- return <div className="bars">{rows.map(([l,v])=><div key={l}><span>{l}</span><i><em style={{width:`${100*v/max}%`}}/></i><b>{v}</b></div>)}</div>;
+ return <div className="bars">{rows.map(([l,v])=><div key={l}><span>{l}</span><i><em style={{width:`${100*v/max}%`}}/></i><b>{show(v)}</b></div>)}</div>;
 }
 export const Row=({children}:{children:ReactNode})=><div className="cx-row">{children}</div>;
 export const Crumb=({children}:{children:ReactNode})=><p className="crumb">{children}</p>;

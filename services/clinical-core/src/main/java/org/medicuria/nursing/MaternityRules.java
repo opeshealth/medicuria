@@ -66,7 +66,27 @@ public final class MaternityRules {
  }
  /** "Check the mother now" (V901 guard recomputes the same): blood loss at or above the facility limit, or an incomplete placenta. */
  public static boolean motherAlert(int bloodLossMl,boolean placentaComplete,int bloodLossAlertMl){
-  return bloodLossMl>=bloodLossAlertMl||!placentaComplete;
+  return motherAlert(bloodLossMl,placentaComplete,true,bloodLossAlertMl);
+ }
+ /** With several babies: the blood loss of the whole labour, and the placenta only once the last baby is born. */
+ public static boolean motherAlert(int labourBloodLossMl,boolean placentaComplete,boolean lastBaby,int bloodLossAlertMl){
+  return labourBloodLossMl>=bloodLossAlertMl||(lastBaby&&!placentaComplete);
+ }
+ /** Blood pressure outside the hospital's limits (V1242 guards recompute the same): below the low limit, or at or above a high one. */
+ public static boolean pressureAlert(int systolic,int diastolic,int systolicLow,int systolicHigh,int diastolicHigh){
+  return systolic<systolicLow||systolic>=systolicHigh||diastolic>=diastolicHigh;
+ }
+ public static void pressureSettings(long systolicLow,long systolicHigh,long diastolicHigh){
+  range(systolicLow,50,120,"invalid_settings");range(systolicHigh,100,200,"invalid_settings");range(diastolicHigh,60,140,"invalid_settings");
+  if(systolicLow>=systolicHigh)throw new Refused("invalid_settings");
+ }
+ /** Why a labour ends without a birth here (V1242 CHECK constraint holds the same list). */
+ public static final List<String> CLOSE_REASONS=List.of("NOT_IN_LABOUR","TRANSFERRED_OUT","LEFT_HOSPITAL","DIED_BEFORE_DELIVERY","OPENED_IN_ERROR");
+ /** The real time of something written up later: the given time, or now when none is given; never in the future. */
+ public static java.time.Instant happenedAt(java.time.Instant given,java.time.Instant now,String code){
+  if(given==null)return now;
+  if(given.isAfter(now))throw new Refused(code);
+  return given.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
  }
  /** Second person (drawn flag "2"): the clerk who confirms is not the one who checked the tag, unless the hospital allows one person. */
  public static boolean secondPersonOk(java.util.UUID actor,java.util.UUID tagCheckedBy,boolean singlePersonAllowed){

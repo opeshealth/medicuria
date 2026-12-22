@@ -77,6 +77,11 @@ final class ImagingPgSupport {
   svc(k).approveConfig(k,id,now);
   return id;
  }
+ /** The second review of a risky screening is off by default (V1232); the suites that exercise it switch it on as a hospital does. */
+ void secondReviewOn(){
+  var k=who(checker,CONFIG_CHECKER);
+  svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_SECOND_REVIEW",new ImagingJdbc.WorkflowRules(true,false,false,true,true),now);
+ }
  void seedConfiguration(String modality)throws SQLException{activate("SCREENING_PROTOCOL",modality);activate("REPORT_TEMPLATE",modality);}
 
  static ImagingJdbc.RequestInput request(UUID patient,String modality,String screening){

@@ -6,6 +6,6 @@ export type ConsentNotice={state:string;text:string;stops:boolean;mayRecord:bool
 type Words=Record<"NOT_RECORDED"|"REFUSED"|"WAITING_APPROVAL"|"EMERGENCY_ENDED"|"EMERGENCY"|"UNKNOWN"|"REFUSED_OPEN"|"OPEN"|"record"|"title"|"choose"|"given"|"relative"|"notpossible"|"refused"|"save"|"retry"|"cancel"|"failed"|"notAllowed"|"collected",string>;
 export const CHOICES:readonly ConsentChoice[];
 export function careConsentText(lang:"en"|"fr"):Words;
-export function consentRequest(choice:string,patientId:string,options?:{emergency?:boolean;source?:string}):{route:string;body:Record<string,string>}|null;
+export function consentRequest(choice:string,patientId:string,options?:{emergency?:boolean;source?:string;relativeName?:string;language?:string}):{route:string;body:Record<string,string>}|null;
 export function consentFailure(result:{status:number},lang:"en"|"fr"):string;
 export function consentNotice(result:Result<CareConsent>|null,patientId:string,lang:"en"|"fr",when?:(v:string)=>string):ConsentNotice|null;

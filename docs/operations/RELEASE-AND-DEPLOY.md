@@ -27,7 +27,8 @@ minutes, and every site runs exactly the same tested images.
    - **Swap:** starts the new containers one service at a time and waits until each is ready.
    - **Sign-in check:** a staff member must be able to sign in, and the public pages must answer from outside.
    - **Rollback:** if any step after the backup fails, the previous release (the `current` link) is started
-     again. If a migration already ran, the database is restored from the backup taken in the first step.
+     again. The database is **not** put back by itself: if a
+     migration already ran, somebody decides whether to restore the backup taken in the first step.
 
 The demo (https://medicuria.hospital:13443) and live (app.medicuria.com) use the same steps; only their
 settings files differ (see AGENTS.md section 7).
@@ -136,6 +137,10 @@ keeps only who stored what, when, and the file's SHA-256 (operations V1140). The
   production grants come from `services/identity/db/job_roles_document_store_v1.sql` (apply after
   `job_roles_support_request_v1.sql`): every job that already does emergency, nursing, doctor, imaging, blood bank, director or
   portal-reply work receives both on its next grant rebuild; an administrator can switch them off per cell in the permission catalogue.
+- **Kinds of stored file** (operations audience): `documents:kind_ward_record`, `_ed_case`, `_incident`, `_imaging_study`,
+  `_blood_register` and `_portal_message` limit a person to the kinds named; a person with none of them keeps every kind. Production:
+  `services/identity/db/job_roles_document_kinds_v1.sql` (apply after `job_roles_reception_tasks_v1.sql` and after the operations service
+  of the same release), then the grant rebuild. The demo and live receive them from `pilot-roles.catalog`.
 - **Reception tasks** (clinical audience): `nursing_task:desk_perform` lets reception add, start, finish and reopen its own department
   tasks (clinical V1159). The production grant comes from `services/identity/db/job_roles_reception_tasks_v1.sql` (apply after
   `job_roles_document_store_v1.sql`): every job that registers patients and records arrivals receives it on its next grant rebuild. The

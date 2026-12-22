@@ -41,7 +41,7 @@ export function pharmacySettingBody(kind:PharmacySettingKind,f:Record<string,str
  }
  if(kind==="PRODUCT_CONTROL"){
   const q=(f.maxQty??"").trim(),u=(f.unit??"").trim();
-  return /^\d{1,9}(\.\d{1,4})?$/.test(q)&&Number(q)>0&&u.length>0&&u.length<=20?{controlled:f.controlled==="true",witnessRequired:f.witness==="true",maxDispenseQuantity:q,unit:u}:null;
+  return /^\d{1,9}(\.\d{1,4})?$/.test(q)&&Number(q)>0&&u.length>0&&u.length<=20?{controlled:f.controlled==="true",witnessRequired:f.controlled==="true"||f.witness==="true",maxDispenseQuantity:q,unit:u}:null;
  }
  const codes=(f.codes??"").split(",").map(x=>x.trim()).filter(Boolean);
  return codes.length>=1&&codes.length<=64&&codes.every(c=>CODE.test(c))?{codes}:null;

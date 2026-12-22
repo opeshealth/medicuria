@@ -105,8 +105,10 @@ const tone=(st:string):PillTone=>st==="OK"||st==="COMPLETE"?"done":"waiting";
 /** The viewer's job in drawing 13 (13-theatre.html can()): chooses which Summary "Next action" buttons are offered. Offers only; the service still decides. */
 import {theatreViewerRole,type TheatreViewerRole} from "./viewer-role";
 import {CaseSterileSets} from "./CaseSterileSets";
+import {ListButtons} from "../drawn-support/ListButtons";
 import {CaseImplants,CaseIncidents,CaseTimesCard} from "./CaseIncidentsImplants";
 import {useCssd,useM14Setting} from "./cssd-data";
+import {TheatreCareView} from "./TheatreCare";
 import {AssessmentCard,MedicationCard,OperativeNoteCard,VitalsChart} from "./PeriopCards";
 export {theatreViewerRole,type TheatreViewerRole};
 export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:ScreenId;locale?:Locale;viewerRole?:TheatreViewerRole|null}){
@@ -227,6 +229,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
 
  const identities=usePatientIdentities([...cases.map(c=>c.patientRef),...incoming.map(h=>String(h.patientRef??"")),...(sentIn??[]).map(r=>String(r.patientRef??""))]);
  const caseRow=details?details.case as unknown as CaseRow:null;
+ // Hospital setting theatre_readiness_check (V1328, on by default). Off: the theatre nurse or the surgeon marks the case ready alone.
+ const readinessAsked=details?.readinessCheckRequired!==false;
  const cards=usePatientCards([...(caseRow?[String(caseRow.patientRef)]:[]),...incoming.map(h=>String(h.patientRef??""))]);
  const caseRef=caseRow?String(caseRow.patientRef):"";
  const caseAllergy=usePatientAllergyStatus(uuid.test(caseRef)?caseRef:null,locale);
@@ -305,9 +309,22 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   const active=states.includes(tab)?tab:"all";
   const shown=(active==="all"?inStep:inStep.filter(c=>c.state===active)).sort((p,q)=>URGENCY.indexOf(p.priority)-URGENCY.indexOf(q.priority)||String(p.scheduledStart??"9").localeCompare(String(q.scheduledStart??"9")));
   return <section className="cx-card" aria-label={t.worklist}>
-   <div className="ch"><h2>{t.worklist}</h2></div>
+   <div className="ch"><h2>{t.worklist}</h2><div className="cx-row"><ListButtons l={l} file="theatre-cases" title={["Theatre cases","Cas du bloc"]} cols={[["Patient","Patient"],["Procedure","Acte"],["Room","Salle"],["Start","Début"],["Priority","Priorité"],["State","État"]]}
+    rows={shown.map(c=>[who(c.patientRef),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality),c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),state(c.priority),state(c.state)])}/></div></div>
    <Chips label={t.worklist} items={tabs} active={active} onChange={setTab}/>
    {shown.length===0?<Empty>{t.noCases}</Empty>:<DTable caption={t.worklist} cols={[t.patient,t.procedure,t.room,t.start,t.priority,t.state,""]} rows={shown.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
+    <b key="p">{who(c.patientRef)}</b>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
+    <Pill key="pr" tone={c.priority==="EMERGENCY"?"urgent":c.priority==="URGENT"?"waiting":"idle"}>{state(c.priority)}</Pill>,pill(c.state),
+    <button key="o" className="button-secondary b" type="button" onClick={()=>setSelected(c.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>}
+  </section>;
+ };
+/** Drawn card "Handed over" of Recovery and handover: a case is completed by the recorded handover, so the completed cases are the ones handed over. */
+ const handedOver=()=>{
+  if(selected!=="")return null;
+  const done=cases.filter(c=>c.state==="COMPLETED").sort((p,q)=>String(q.scheduledStart??"").localeCompare(String(p.scheduledStart??"")));
+  return <section className="cx-card" aria-label={w("Handed over")} data-theatre-handed-over="">
+   <div className="ch"><h2>{w("Handed over")}</h2></div>
+   {done.length===0?<Empty>{t.noCases}</Empty>:<DTable caption={w("Handed over")} cols={[t.patient,t.procedure,t.room,t.start,t.priority,t.state,""]} rows={done.map(c=>({key:c.caseId,cells:[
     <b key="p">{who(c.patientRef)}</b>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
     <Pill key="pr" tone={c.priority==="EMERGENCY"?"urgent":c.priority==="URGENT"?"waiting":"idle"}>{state(c.priority)}</Pill>,pill(c.state),
     <button key="o" className="button-secondary b" type="button" onClick={()=>setSelected(c.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>}
@@ -404,6 +421,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       const fr=l==="fr";const go=(id:ScreenId)=>screenPath(id)+"?case="+selected;const is=(...r:TheatreViewerRole[])=>r.includes(viewerRole);
       const b:ReactNode[]=[];
       if(c.state==="BOOKED"&&is("nurse"))b.push(<Link key="ready" className="button-primary b" href={go("M14-S03")}><Check aria-hidden="true"/><span>{fr?"Confirmer prêt":"Confirm ready for theatre"}</span></Link>);
+      if(c.state==="BOOKED"&&is("surgeon")&&!readinessAsked)b.push(<Link key="ready" className="button-primary b" href={go("M14-S03")}><Check aria-hidden="true"/><span>{fr?"Marquer prêt pour le bloc":"Mark ready for theatre"}</span></Link>);
       if(c.state==="PRE_OP_VERIFIED"&&is("nurse","anaes"))b.push(<Link key="enter" className="button-primary b" href={go("M14-S05")}><Play aria-hidden="true"/><span>{fr?"Entrée au bloc":"Patient enters theatre"}</span></Link>);
       if(c.state==="IN_PROCEDURE"&&is("nurse"))b.push(<Link key="leave" className="button-primary b" href={go("M14-S06")}><BedDouble aria-hidden="true"/><span>{fr?"Sortie vers le réveil":"Leave theatre for recovery"}</span></Link>);
       if(["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE"].includes(String(c.state))&&is("surgeon"))b.push(<Link key="resched" className="button-secondary b" href={go("M14-S01")}><CalendarCheck aria-hidden="true"/><span>{fr?"Reprogrammer":"Reschedule"}</span></Link>,<Link key="cancel" className="button-secondary b" href={go("M14-S01")}><X aria-hidden="true"/><span>{fr?"Annuler":"Cancel"}</span></Link>);
@@ -411,7 +429,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      })())}
      {section(w("Booking"),<Kv rows={[[w("Procedure"),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality)],[w("Surgeon"),staff(c.surgeonId)],[w("Room and time"),(c.roomCode?label("ROOM",c.roomCode):"—")+" · "+when(c.scheduledStart)],[w("Priority"),state(c.priority)]]}/>)}
      {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),roleWord(e.value)]),t.none))}<div className="cx-row">{drawnGo("op","Name the team",<Users aria-hidden="true"/>)}</div>
-     {(()=>{const miss=[proofs.length===0&&w("Consent"),d.readiness.length===0&&wardPrep(d).length===0&&w("Ward readiness check"),Array.isArray(caseSets.data)&&caseSets.data.length===0&&w("Sterile set reserved")].filter(Boolean);
+     {(()=>{const miss=[proofs.length===0&&w("Consent"),readinessAsked&&d.readiness.length===0&&wardPrep(d).length===0&&w("Ward readiness check"),Array.isArray(caseSets.data)&&caseSets.data.length===0&&w("Sterile set reserved")].filter(Boolean);
        return caseRow?.state==="BOOKED"&&miss.length?<Line>{locale==="fr"?"Manque : ":"Missing: "}{miss.join(", ")}</Line>:null;})()}
      {section(w("Sterile sets"),<CaseSterileSets caseId={selected} lang={l}/>)}
      {section(w("Incidents on this case"),<CaseIncidents caseId={selected} lang={l}/>)}
@@ -429,7 +447,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      [locale==="fr"?"Coché":"Ticked",locale==="fr"?"Dernier repas":"Last food",locale==="fr"?"Dernière boisson":"Last drink",t.by,t.observedAt],
      wardPrep(d).map(p=>[WARD_TICKS.filter(k=>p[k]===true).length+" / "+WARD_TICKS.length,when(p.lastFoodAt),when(p.lastDrinkAt),staff(p.recordedBy),when(p.recordedAt)]),
      locale==="fr"?"Le service n’a pas encore rempli « Avant le bloc ».":"The ward has not filled in Before theatre yet."))}
-    <Line>{w("Readiness check")}: {d.readiness.length?when(d.readiness[d.readiness.length-1].reviewedAt??d.readiness[d.readiness.length-1].confirmedAt??d.readiness[d.readiness.length-1].recordedAt):"—"}</Line>
+    <Line>{w("Readiness check")}: {d.readiness.length===0&&d.case.readinessRequired===false?(()=>{const by=d.audit.find(e=>e.action==="READINESS_NOT_REQUIRED");
+     return (l==="fr"?"non demandé par l’hôpital. Marqué prêt par ":"not asked by the hospital. Marked ready by ")+(by?staff(by.actorId)+" · "+when(by.occurredAt):"—");})():d.readiness.length?when(d.readiness[d.readiness.length-1].reviewedAt??d.readiness[d.readiness.length-1].confirmedAt??d.readiness[d.readiness.length-1].recordedAt):"—"}</Line>
     {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.reviewedAt??r.confirmedAt??r.recordedAt)]),t.none))}<div className="cx-row">{drawnGo("pre","Record tests and blood",<FlaskConical aria-hidden="true"/>)}</div>
    </>;
    case "who":return <>{ownerLink("who")}{(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>checklist(ph))}</>;
@@ -596,6 +615,15 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
         {F((locale==="fr"?"Nom du proche":"Next of kin's name")+" *",<input name="kinName" type="text" required minLength={2} maxLength={160} autoComplete="off"/>)}
         {F((locale==="fr"?"Lien avec le patient":"Relationship to the patient")+" *",<input name="kinRel" type="text" required minLength={2} maxLength={80} autoComplete="off"/>)}</>}</>)}
       {submit(w13(locale==="fr"?"fr":"en","Record consent"),<ClipboardCheck aria-hidden="true"/>,disabled||consentGiver==="")}</form>}
+     {/* Setting theatre_readiness_check on: say what is still missing and who does it. Off: one person marks the case ready, recorded with their name. */}
+     {caseRow.state==="BOOKED"&&(readinessAsked?(()=>{const fr=locale==="fr";
+       const miss=[proofs.length===0&&approvedConsentExc.length===0&&(fr?"le consentement signé (le chirurgien l’enregistre)":"the signed consent (the surgeon records it)"),
+        details.phaseStatus.SIGN_IN!=="OK"&&(fr?"la liste d’entrée (l’infirmier du bloc la remplit)":"the sign-in list (the theatre nurse fills it in)")].filter(Boolean);
+       return <Line>{miss.length?(fr?"Il manque : ":"Still missing: ")+miss.join(", ")+". ":""}{fr?"L’infirmier du bloc confirme ensuite l’identité, le site et le consentement ci-dessous.":"The theatre nurse then confirms the identity, the site and the consent below."}</Line>;})()
+      :<div className="cx-form"><h3>{locale==="fr"?"Prêt pour le bloc":"Ready for theatre"}</h3>
+       <p className="fnote">{locale==="fr"?"Cet hôpital ne demande pas le contrôle de préparation. L’infirmier du bloc ou le chirurgien marque le dossier prêt ; son nom et l’heure sont enregistrés. Le contrôle ci-dessous reste possible.":"This hospital does not ask for the readiness check. The theatre nurse or the surgeon marks the case ready; their name and the time are recorded. The check below can still be done."}</p>
+       <div className="cx-row"><button type="button" className="button-primary b" disabled={busy||!idOk(caseRow.patientRef)} onClick={()=>ask(locale==="fr"?"Marquer prêt pour le bloc ?":"Mark ready for theatre?",locale==="fr"?"Le dossier passe à « prêt » sans contrôle de préparation, à votre nom.":"The case becomes ready without a readiness check, in your name.",
+        ()=>act("cases/"+selected+"/readiness",{withoutCheck:true,expectedVersion:V}))}><Check aria-hidden="true"/><span>{locale==="fr"?"Marquer prêt pour le bloc":"Mark ready for theatre"}</span></button></div></div>)}
      {caseRow.state==="BOOKED"&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const proof=String(f.get("proof")||""),exc=String(f.get("exc")||"");
        ask(t.readinessTitle,t.readinessBody,()=>act("cases/"+selected+"/readiness",{identityConfirmed:identity.readiness===true,confirmedLaterality:f.get("site"),
@@ -759,13 +787,16 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      <p><b>{who(h.patientRef)}</b> · {label("PROCEDURE",h.procedureCode)} · {state(h.laterality)} · {label("DESTINATION",h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
      {idDetails(h.patientRef)}
      <Kv rows={SBAR.map(p=>[t[p],s(h[p])] as [string,string])}/>
+     {/* What theatre already gave and ordered, read before the tick below, so the ward gives nothing twice. */}
+     <TheatreCareView medications={h.medications} postOp={h.postOp} lang={l}/>
      {idOk(h.patientRef)&&<>
       <h3>{t.completeHandover}</h3>
       {chk(t.receiptIdentity+" *",identity[key]===true,v=>setIdentity(x2=>({...x2,[key]:v})))}
       {fields(F(t.readBack+" *",<textarea name="readBack" required maxLength={1000} rows={3}/>,true))}</>}
      {submit(t.completeHandover,<CheckCheck aria-hidden="true"/>,busy||identity[key]!==true||!idOk(h.patientRef))}</form>;})}</Card>}
    {screen==="M14-S06"&&!receiverOnly&&<>
-    {worklist(["RECOVERY","COMPLETED"])}
+    {worklist(["RECOVERY"])}
+    {handedOver()}
     {caseDialog(caseRow&&details&&{rec:<>
      {section(t.recovery,tbl(t.recovery,[t.criterion,t.result,t.observation,"Aldrete",t.by,t.observedAt],details.recovery.map(r=>[r.criterionCode==="ALDRETE"?"Aldrete":label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),r.aldreteScore==null?"—":r.aldreteScore+"/10",staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
      {caseRow.state==="RECOVERY"&&<>

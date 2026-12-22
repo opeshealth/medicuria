@@ -17,8 +17,8 @@ type Lang="en"|"fr";
 export type PatientVisit={patient:string;encounter:string};
 type Who={patient:string;name:string|null;age:number|null;sex:string|null};
 const text={
- en:{choose:"Choose a patient",chooseHint:"Search by name, then pick the patient and the visit.",change:"Change patient",changeVisit:"Change visit",unnamed:"Name not shown",years:"yrs",visit:"Visit ref.",pickVisit:"Choose the visit"},
- fr:{choose:"Choisir un patient",chooseHint:"Recherchez par nom, puis choisissez le patient et la consultation.",change:"Changer de patient",changeVisit:"Changer de consultation",unnamed:"Nom non affiché",years:"ans",visit:"Consultation réf.",pickVisit:"Choisir la consultation"}
+ en:{choose:"Choose a patient",chooseHint:"Search by name, then pick the patient and the visit.",change:"Change patient",changeVisit:"Change visit",unnamed:"Name not shown",nameUnread:"Name could not be read",years:"yrs",visit:"Visit ref.",pickVisit:"Choose the visit"},
+ fr:{choose:"Choisir un patient",chooseHint:"Recherchez par nom, puis choisissez le patient et la consultation.",change:"Changer de patient",changeVisit:"Changer de consultation",unnamed:"Nom non affiché",nameUnread:"Le nom n’a pas pu être lu",years:"ans",visit:"Consultation réf.",pickVisit:"Choisir la consultation"}
 } as const;
 
 /** The patient and visit handed over by the previous screen, read once. Old links with identifiers in the address are honoured and cleaned.
@@ -28,26 +28,28 @@ export function takeHandedPatient():PatientVisit&{note:string}|null{
  return taken?{patient:taken.patient,encounter:taken.encounter,note:taken.encounter?taken.note??"":""}:null;
 }
 
-function usePatientIdentity(patient:string):Who|null{
- const [who,setWho]=useState<Who|null>(null);
+/** Who the patient is; "unread" when the register did not give the name, which the banner says instead of leaving the place empty. */
+function usePatientIdentity(patient:string):Who|"unread"|null{
+ const [who,setWho]=useState<Who|null>(null),[unread,setUnread]=useState("");
  useEffect(()=>{
-  setWho(null);
+  setWho(null);setUnread("");
   if(!uuid.test(patient))return;
   const controller=new AbortController();
   void (async()=>{
    try{
     const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
-    if(r.status!==200)return;
+    if(r.status!==200){if(!controller.signal.aborted)setUnread(patient);return;}
     const v=await r.json() as {patientId?:unknown;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;administrativeSex?:unknown};
-    if(controller.signal.aborted||String(v.patientId).toLowerCase()!==patient.toLowerCase())return;
+    if(controller.signal.aborted)return;
+    if(String(v.patientId).toLowerCase()!==patient.toLowerCase()){setUnread(patient);return;}
     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
     setWho({patient,name:typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null,
      age:ageYears(dob)??(Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null),sex:typeof v.administrativeSex==="string"?v.administrativeSex:null});
-   }catch{/* the banner keeps the record number */}
+   }catch{if(!controller.signal.aborted)setUnread(patient);/* the banner keeps the record number */}
   })();
   return()=>controller.abort();
  },[patient]);
- return who?.patient===patient?who:null;
+ return who?.patient===patient?who:unread===patient&&patient?"unread":null;
 }
 
 export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disabled=false,visitRequired=true,autoSelectSingle=true,visitListKey="",onVisitsLoaded,details,lockVisit=true,compact=false,leading,children}:{
@@ -69,7 +71,7 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
  leading?:ReactNode;
 }){
  const t=text[lang];
- const who=usePatientIdentity(patient),flag=usePatientSafetyFlag(uuid.test(patient)?patient:undefined,lang);
+ const identity=usePatientIdentity(patient),who=identity==="unread"?null:identity,flag=usePatientSafetyFlag(uuid.test(patient)?patient:undefined,lang);
  if(!uuid.test(patient))return <Panel title={t.choose} description={t.chooseHint}>
   <fieldset disabled={disabled} className="form-section"><legend className="visually-hidden">{t.choose}</legend>
    <PatientPicker id={idPrefix+"-patient"} lang={lang} value={patient} onChange={id=>onChange({patient:id,encounter:""})}/>
@@ -85,7 +87,7 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
  </div>;
  return <div data-patient-context={idPrefix}>
   {leading}
-  <PatientBanner name={who?.name??t.unnamed} identifier={recordNumber(patient)} demographics={demographics||undefined}
+  <PatientBanner name={who?.name??(identity==="unread"?t.nameUnread:t.unnamed)} identifier={recordNumber(patient)} demographics={demographics||undefined}
    location={[uuid.test(encounter)?t.visit+" "+recordNumber(encounter):"",details??""].filter(Boolean).join(" · ")||undefined} allergy={flag} lang={lang}
    action={<>
     {!lockVisit&&visitRequired&&uuid.test(encounter)&&<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient,encounter:""})}><CalendarSearch className="icon-md" aria-hidden="true"/>{t.changeVisit}</button>}

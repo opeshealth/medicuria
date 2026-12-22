@@ -62,7 +62,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const cols=[t("Name","Nom"),t("Staff ID","Matricule"),t("Department","Service"),t("Position in HR","Fonction aux RH"),t("Jobs","Postes")];
  const good=lines?.filter(x=>!x.code)??[],bad=lines?.filter(x=>x.code)??[],unlinked=good.filter(x=>!x.linked);
  return <Dw15 className={css.root}>
-  <Head icon="user-check" title={t("Onboarding: new accounts","Intégration : nouveaux comptes")} sub={t("Choose people from the Human Resources files and give each a job.","Choisissez des personnes dans les dossiers RH et donnez un poste à chacune.")} id="admin-it-h"
+  <Head icon="user-check" title={t("Onboarding and verification","Intégration et vérification")} sub={t("Choose people from the Human Resources files and give each a job.","Choisissez des personnes dans les dossiers RH et donnez un poste à chacune.")} id="admin-it-h"
    acts={<Btn label={t("Staff accounts","Comptes du personnel")} icon="users" onClick={()=>router.push(pageHref("accounts"))}/>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   {st.phase==="ready"&&<NoJobs lang={lang} jobs={st.jobs} read={st.jobsRead}/>}

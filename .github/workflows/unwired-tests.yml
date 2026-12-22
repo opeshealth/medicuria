@@ -39,8 +39,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Node contract tests
         run: |
-          node --test             tests/idle_lock_keeps_work.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
-            tests/app_shell_web.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
+          node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
+            tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
             tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
@@ -59,6 +59,7 @@ jobs:
             tests/m15_blood_web.test.mjs \
             tests/m18_portal_page_docs.test.mjs \
             tests/m19_billing_frontend.test.mjs \
+            tests/stores_request_in_inventory.test.mjs \
             tests/m23_no_duplicate_transitions.test.mjs \
             tests/m29_hierarchy_screens.test.mjs \
             tests/m31_template_designer.test.mjs \
@@ -96,6 +97,8 @@ jobs:
             tests/shell_person.test.mjs \
             tests/training_blockers_reads.test.mjs \
             tests/director_home_opens.test.mjs \
+            tests/staff_shell_titles_and_words.test.mjs \
+            tests/pages_open_without_jumps.test.mjs \
             tests/medicine_routes.test.mjs \
             tests/doctor_home_queue_first.test.mjs \
             tests/page_print_not_blank.test.mjs \
@@ -109,6 +112,7 @@ jobs:
             tests/desk_staff_and_access_repairs.test.mjs \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
             tests/backup_scripts.test.mjs \
+            tests/renew_certificates.test.mjs \
             tests/batch3_css_token_rules.test.mjs \
             tests/brand_marks.test.mjs \
             tests/button_consistency.test.mjs \
@@ -202,7 +206,7 @@ jobs:
             tests/statistics_patient_records.test.mjs \
             tests/statistics_report_forms.test.mjs \
             tests/statistics_screens.test.mjs \
-            tests/synthetic_edge_routes.test.mjs \
+            tests/synthetic_edge_routes.test.mjs tests/privacy_notice.test.mjs \
             tests/synthetic_personas_single_source.test.mjs \
             tests/synthetic_portal_activation.test.mjs \
             tests/synthetic_wipe_guard.test.mjs \
@@ -250,7 +254,7 @@ jobs:
             tests/pharmacy_expired_and_controlled.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs \
-            tests/note_signed_alone.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs
+            tests/drawn_home_areas.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs tests/discharge_waits_for_cashier.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

@@ -172,7 +172,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
      {/* The main worklist: the role's own list with its rows where one is read, otherwise one status row per list. Never both (a list appears once). */}
      {hasFallbackRoleWidget(workArea)?<FallbackRoleWidgets workArea={workArea} state={state} lang={lang} refreshKey={roleWork.tick}/>:<RoleWorklists data={roleWork} lang={lang}/>}
     </RoleHome>}
-    {isNavigableStatus(state.statuses.M24)&&<HomeOrWorkday whenAsked={nurse||wardRole}><aside className={styles.aside}>
+    {isNavigableStatus(state.statuses.M24)&&<HomeOrWorkday whenAsked={nurse||wardRole||director}><aside className={styles.aside}>
      <WorkforceAttendance key={JSON.stringify([state.scopeKey,state.user,state.facility])} lang={lang}/>
     </aside></HomeOrWorkday>}
    </>

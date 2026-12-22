@@ -175,7 +175,7 @@ async function readLab(patient:string,signal:AbortSignal):Promise<Source>{
 async function readReferrals(patient:string,signal:AbortSignal):Promise<Source>{
  const docs:Doc[]=[];let after="";
  for(let page=0;page<MAX_REFERRAL_PAGES;page++){
-  const r=await getJson("/api/referrals/proxy/page?limit="+REFERRAL_PAGE+(after?"&after="+encodeURIComponent(after):""),signal);
+  const r=await getJson("/api/referrals/proxy/page?patient="+patient.toLowerCase()+"&limit="+REFERRAL_PAGE+(after?"&after="+encodeURIComponent(after):""),signal);
   if(r.status!==200)return page===0?failedSource("referral",r.status):{type:"referral",state:"partial",docs};
   const found=referralDocs(r.body,patient) as Doc[]|null;
   if(!found)return page===0?failedSource("referral",502):{type:"referral",state:"partial",docs};
@@ -186,10 +186,9 @@ async function readReferrals(patient:string,signal:AbortSignal):Promise<Source>{
  }
  return {type:"referral",state:"limited",docs};
 }
-/** Imaging reports, patient-scoped through the imaging request worklist the Orders page already reads: the worklist rows
- *  carry the patient, procedure and lifecycle state; there is no per-patient report read yet, so the row is the document. */
+/** This patient's imaging requests, read by patient on the server: each row carries the procedure and lifecycle state and is the document. */
 async function readImaging(patient:string,signal:AbortSignal):Promise<Source>{
- const r=await getJson("/api/imaging/proxy/worklists/requests",signal);
+ const r=await getJson("/api/imaging/proxy/patients/"+patient.toLowerCase()+"/requests",signal);
  if(r.status!==200)return failedSource("imaging",r.status);
  const items=r.body&&typeof r.body==="object"&&Array.isArray((r.body as {items?:unknown}).items)?(r.body as {items:Record<string,unknown>[]}).items:null;
  if(!items)return failedSource("imaging",502);

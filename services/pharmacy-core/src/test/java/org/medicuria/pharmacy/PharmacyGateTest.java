@@ -88,6 +88,7 @@ class PharmacyGateTest {
   for(Map<String,Object> bad:java.util.List.<Map<String,Object>>of(Map.of(),Map.of("controlled",true,"witnessRequired",true,"maxDispenseQuantity","x","unit","SYN"),
     Map.of("controlled",true,"witnessRequired",true,"maxDispenseQuantity","1","unit","SYN","extra",1)))
    assertEquals("invalid_configuration",assertThrows(Violation.class,()->ConfigService.validate("PRODUCT_CONTROL",bad)).code());
+  assertEquals("controlled_needs_witness",assertThrows(Violation.class,()->ConfigService.validate("PRODUCT_CONTROL",Map.of("controlled",true,"witnessRequired",false,"maxDispenseQuantity","1","unit","SYN"))).code());
   ConfigService.validate("PRODUCT_CONTROL",Map.of("controlled",false,"witnessRequired",false,"maxDispenseQuantity","1","unit","SYN"));
   assertThrows(Violation.class,()->ConfigService.validate("MOVEMENT_REASONS",Map.of("codes",java.util.List.of())));
   assertThrows(Violation.class,()->ConfigService.validate("RELEASE_TIMING",Map.of("unconfirmedExceptionSeconds",0,"escalationSeconds",1)));

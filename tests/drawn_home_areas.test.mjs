@@ -1,0 +1,38 @@
+// The drawn "My work" homes of drawings 16 to 18 list their areas in the order of the drawn menu; the first two are the quick buttons, the first three the tiles.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const root=path.join(path.dirname(fileURLToPath(import.meta.url)),"..");
+const ts=createRequire(path.join(root,"apps/web/package.json"))("typescript");
+const read=p=>readFileSync(path.join(root,p),"utf8");
+const icons=new Proxy({},{get:(_,name)=>name});
+const mod={exports:{}};
+new Function("module","exports","require",ts.transpileModule(read("apps/web/components/drawn-support/area-homes.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod,mod.exports,()=>icons);
+const home=id=>mod.exports.supportHomeFor(id);
+const names=id=>home(id).areas.map(a=>a.label.en);
+
+test("the areas follow the drawn menus",()=>{
+ for(const [id,first] of [
+  ["M15",["Donors and collection","Unit intake and screening","Blood unit inventory"]],
+  ["M15-nurse",["Blood requests","Bedside verification","Transfusion monitoring","Transfusion reactions"]],
+  ["M27",["Mortuary register","Mortuary intake","Storage and custody transfer","Release review","Handover record"]],
+  ["M27-director",["Mortuary register","Release review","Transfusion reactions"]],
+  ["M16-doctor",["Authorisation requests","Referral preparation","Referral worklist","Acceptance","Follow-up and closure"]],
+  ["M26",["Patients and diets","Diet orders","Meal production","Meal substitutions","Kitchen incidents"]],
+  ["M26-kitchen",["Meal production","Meal delivery","Meal substitutions","Kitchen incidents"]]])assert.deepEqual(names(id).slice(0,first.length),first,id);
+});
+test("every area reads only lists its home loads",()=>{
+ for(const id of mod.exports.SUPPORT_HOME_AREAS){const s=home(id),have=new Set(s.sources.map(x=>x.id));
+  for(const a of s.areas)for(const need of a.sources)assert.ok(have.has(need),id+": "+a.id+" needs "+need);}
+});
+test("a new intake is counted once for the attendant and still seen by the director",()=>{
+ const data={cases:[],moves:[],releases:[],handovers:[],reactions:[],intakes:[{recordId:"i1",recordRef:"ITK-1",status:"NEW"}]};
+ const waiting=id=>home(id).areas.flatMap(a=>a.pick(data).filter(i=>i.needs).map(()=>a.id));
+ assert.deepEqual(waiting("M27"),["intake"]);assert.deepEqual(waiting("M27-director"),["register"]);
+});
+test("the first card always has the drawn waiting colour",()=>{
+ for(const f of ["drawn-support/AreaHome.tsx","support-clinics/register/Workspace.tsx"])assert.match(read("apps/web/components/"+f),/cx\("cx-kpi","warn",css\./,f);
+});

@@ -20,6 +20,7 @@ import org.medicuria.security.TrustedAccessContext;
  * every method, answers 503 {"code":"module_not_authorized"} before any header, token or body is looked at.
  * Scope (tenant, facility, actor, capabilities) comes only from the verified bearer; scope headers and scope fields are refused. Closed JSON bodies, bounded size.
  *
+ *   GET  /api/v1/imaging/patients/{patientId}/{requests|results}
  *   GET  /api/v1/imaging/worklists/{requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers}
  *   GET  /api/v1/imaging/requests/{id}                         request, bookings, acquisition, report versions, hash-chained history
  *   POST /api/v1/imaging/requests                              S02 submit request (+ screening outcome)
@@ -53,6 +54,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String P="^/api/v1/imaging/";
  private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail|my-drafts|summary)$");
+ private static final Pattern PATIENT_LIST=Pattern.compile(P+"patients/("+U+")/(requests|results)$");
  private static final Pattern REQUEST=Pattern.compile(P+"requests/("+U+")$");
  private static final Pattern REQUESTS=Pattern.compile(P+"requests$");
  private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject|measurements|arrival-screening|arrival-screening-review)$");
@@ -143,8 +145,9 @@ public final class ImagingHttpHandler implements HttpHandler {
      isMaintenance=MAINTENANCE.matcher(path).matches(),isMaintenanceCmd=MAINTENANCE_CMD.matcher(path).matches(),
      isBadges=BADGES.matcher(path).matches(),isBadgeCmd=BADGE_CMD.matcher(path).matches(),
      isStockItems=STOCK_ITEMS.matcher(path).matches(),isStockCmd=STOCK_CMD.matcher(path).matches(),isPriceRequest=PRICE_REQUESTS.matcher(path).matches();
-   if(!(isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd||isSync||isPatientId||isPatientIdCmd||isCriticalAlerts||isCriticalCmd||isSettingsRead||isScheduleGrid||isMachines||isMachineCmd||isMaintenance||isMaintenanceCmd||isBadges||isBadgeCmd||isStockItems||isStockCmd||isPriceRequest)){send(x,404,problem(404,"not_found"),rid);return;}
-   boolean read=isWorklist||isRequest||isConfigList||isCriticalAlerts||isScheduleGrid||(isSettingsRead&&"GET".equals(method));
+   Matcher patientList=PATIENT_LIST.matcher(path);boolean isPatientList=patientList.matches();
+   if(!(isPatientList||isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd||isSync||isPatientId||isPatientIdCmd||isCriticalAlerts||isCriticalCmd||isSettingsRead||isScheduleGrid||isMachines||isMachineCmd||isMaintenance||isMaintenanceCmd||isBadges||isBadgeCmd||isStockItems||isStockCmd||isPriceRequest)){send(x,404,problem(404,"not_found"),rid);return;}
+   boolean read=isPatientList||isWorklist||isRequest||isConfigList||isCriticalAlerts||isScheduleGrid||(isSettingsRead&&"GET".equals(method));
    if(isSettingsRead&&method.equals("POST")&&!isSettingsCmd){send(x,405,problem(405,"method_not_allowed"),rid);return;}
    String rawQuery=uri.getRawQuery(),alertState="open";java.time.LocalDate scheduleDay=null;
    if(isCriticalAlerts&&"GET".equals(method)){
@@ -152,7 +155,7 @@ public final class ImagingHttpHandler implements HttpHandler {
     else if(rawQuery.equals("state=all"))alertState="all";
     else{send(x,400,problem(400,"invalid_request"),rid);return;}
    }else if(isScheduleGrid&&"GET".equals(method)){
-    if(rawQuery==null)scheduleDay=java.time.LocalDate.now(clock);
+    if(rawQuery==null)scheduleDay=null; // today in the hospital, once the caller is known
     else if(rawQuery.matches("day=[0-9]{4}-[0-9]{2}-[0-9]{2}")){try{scheduleDay=java.time.LocalDate.parse(rawQuery.substring(4));}catch(RuntimeException e){send(x,400,problem(400,"invalid_request"),rid);return;}}
     else{send(x,400,problem(400,"invalid_request"),rid);return;}
    }else if(rawQuery!=null){send(x,404,problem(404,"not_found"),rid);return;}
@@ -181,9 +184,10 @@ public final class ImagingHttpHandler implements HttpHandler {
    var svc=services.create(connections.forActor(a));
    try{
     if(isWorklist)send(x,200,"{\"items\":"+ImagingJson.render(svc.list(a,worklist.group(1)))+"}",rid);
+    else if(isPatientList)send(x,200,"{\"items\":"+ImagingJson.render(svc.patientList(a,UUID.fromString(patientList.group(1)),patientList.group(2)))+"}",rid);
     else if(isRequest)send(x,200,ImagingJson.render(svc.detail(a,UUID.fromString(request.group(1)))),rid);
     else if(isCriticalAlerts)send(x,200,"{\"items\":"+ImagingJson.render(svc.listCriticalAlerts(a,alertState,now))+"}",rid);
-    else if(isScheduleGrid)send(x,200,ImagingJson.render(svc.scheduleGrid(a,scheduleDay)),rid);
+    else if(isScheduleGrid)send(x,200,ImagingJson.render(svc.scheduleGrid(a,scheduleDay==null?org.medicuria.safety.HospitalDay.of(a,clock.instant()):scheduleDay)),rid);
     else if(isSettingsRead&&method.equals("GET"))send(x,200,ImagingJson.render(svc.imagingSettingsView(a)),rid);
     else if(isConfigList){
      String kind=switch(configList.group(1)){case "screening-protocols"->"SCREENING_PROTOCOL";case "report-templates"->"REPORT_TEMPLATE";case "scheduling-resources"->"SCHEDULING_RESOURCE";case "pacs-connections"->"PACS_CONNECTION";default->"CRITICAL_FINDING_DEFINITION";};

@@ -3,8 +3,8 @@
     "key": "m12.workflow.riskyScreeningSecondPerson",
     "labelEn": "A risky screening is reviewed by someone other than the requester",
     "labelFr": "Un dépistage à risque est revu par une autre personne que le demandeur",
-    "default": true,
-    "basis": "ACR Manual on Contrast Media and ESUR guidelines; four-eyes review of high-risk screening",
+    "default": false,
+    "basis": "Owner decision of 22 December 2026: no second person holds up a doctor, so the default is off. Off: the clinician who reviews finishes alone; the review is recorded with their name and the rule in force is stamped on it (second_person_required, V1232). On: four-eyes review of a high-risk screening (ACR Manual on Contrast Media, ESUR guidelines), checked by the service and the database. The screening questions and the warnings stay in both cases. A hospital that saved its imaging settings before this change keeps the value it saved.",
     "module": "M12",
     "type": "boolean",
     "scope": "facility",
@@ -12,7 +12,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -28,7 +28,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -44,7 +44,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -60,7 +60,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -76,7 +76,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -92,7 +92,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -108,7 +108,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   }
 ]

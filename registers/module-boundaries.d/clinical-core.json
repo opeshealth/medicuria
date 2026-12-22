@@ -19,6 +19,7 @@
     ],
     "tables": [
       "clinical_outbox",
+      "clinical_outbox_resends",
       "clinical_inbox",
       "clinical_read_audit",
       "clinical_workflow_rules",
@@ -85,6 +86,7 @@
         "admission_*",
         "encounter_outcomes",
         "death_confirmations",
+        "discharge_payment_checks",
         "encounter_worklist_index",
         "practitioner_*",
         "professional_authority_*",

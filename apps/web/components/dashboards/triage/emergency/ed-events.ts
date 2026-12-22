@@ -195,3 +195,12 @@ export function usePreAlertCommands(){
   close:(alertId:string,outcome:"ARRIVED"|"CANCELLED")=>send("pre-alerts/"+alertId+"/close",JSON.stringify(["c",alertId,outcome]),{outcome}),
  };
 }
+
+export type LatestStep={caseId:string;patientId:string;at:string;stage:string|null;outcome:string|null};
+/** The latest step of each patient, newest first: the last thing recorded on the case, or the arrival when nothing was recorded since. */
+export function latestSteps(arrivals:Iterable<{caseId:string;patientId:string;arrivedAt:string}>,cases:Iterable<EdCaseState>,most:number):LatestStep[]{
+ const by=new Map<string,LatestStep>();
+ for(const a of arrivals)by.set(a.caseId,{caseId:a.caseId,patientId:a.patientId,at:a.arrivedAt,stage:null,outcome:null});
+ for(const c of cases){if(!c.stage&&!c.outcome)continue;by.set(c.caseId,{caseId:c.caseId,patientId:c.patientId,at:(c.outcome?c.outcomeAt:null)??c.lastAt,stage:c.stage,outcome:c.outcome});}
+ return [...by.values()].filter(x=>Number.isFinite(Date.parse(x.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,most);
+}

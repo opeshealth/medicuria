@@ -7,6 +7,7 @@
  */
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
+import {boundedText} from "./bounded-text.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 
 const MAX_BODY=16384;
@@ -42,7 +43,7 @@ async function readObject(request){
  const length=request.headers.get("content-length");
  if(length!==null&&(!/^\d{1,5}$/.test(length)||Number(length)>MAX_BODY))return null;
  let text;
- try{text=await request.text();}catch{return null;}
+ text=await boundedText(request,MAX_BODY);if(text===null)return null;
  if(new TextEncoder().encode(text).byteLength>MAX_BODY)return null;
  try{
   const value=JSON.parse(text);

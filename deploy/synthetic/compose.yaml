@@ -205,6 +205,8 @@ services:
     cap_drop: [ALL]
     environment:
       <<: *clinical-switches
+      # Hospital setting: ask the privacy service before each chart request. Off by default (consent never holds up care).
+      MEDICURIA_CLINICAL_CONSENT_CHECK: ${MEDICURIA_CLINICAL_CONSENT_CHECK:-0}
       MEDICURIA_TEST_ISSUER_KID: synthetic-test-issuer-1
       MEDICURIA_TEST_DATA_KEY_ID: synthetic-test-key-1
       MEDICURIA_TEST_ROSTER_FILE: /run/medicuria/roster.txt
@@ -360,6 +362,8 @@ services:
       MEDICURIA_OPS_EVIDENCE_ISSUER_USERNAME: medicuria_operations_evidence_issuer
       # M37 escalation sweep: unanswered messages are escalated without a person pressing a button. Default on; false turns it off.
       MEDICURIA_OPS_M37_SWEEP_ENABLED: "true"
+      # Host names billing events may be sent to, comma separated; empty sends to nobody (registers/facility-settings.d/billing-event-hosts.json).
+      MEDICURIA_M19_RELAY_ALLOWED_HOSTS: ${MEDICURIA_M19_RELAY_ALLOWED_HOSTS:-}
       # M19 automatic charge capture (ChargeCaptureWorker). Read-only login medicuria_m19_capture_reader (db-init creates it; grants from
       # services/operations-core/db/source-authority). Cell, tenant, facility, start time and password arrive in service.env, so a stack
       # whose secrets pre-date this setting must receive them first (they are all required once the first address is set).
@@ -527,7 +531,7 @@ services:
     entrypoint: ["sh", "/init/gen-authority.sh", "analytics-feed"]
     volumes: ["authority:/authority", "./init:/init:ro"]
 
-  # Moves durable audit evidence to M34. Deliveries sit at AWAITING_ATTESTATION until an independent attestation exists; none is invented here.
+  # Moves durable audit evidence to M34. The hospital's own store seals each record (setting "local sealing", audit-core V008, on by default); with it off, deliveries wait at AWAITING_ATTESTATION for an outside proof publisher.
   audit-relay:
     <<: *spring
     profiles: [workers]

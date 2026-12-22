@@ -122,8 +122,11 @@ export function NurseSamples(){
  const sentRows=(orders.rows??[]).filter(o=>str(o.status)==="COLLECTED");
  // Each listed order's specimens (the tube to use, the time sent), read once per order.
  const wanted=[...waiting,...sentRows].map(o=>str(o.orderId)).filter(id=>!(id in details)).slice(0,40).join(",");
- useEffect(()=>{if(!wanted)return;let live=true;void (async()=>{for(const id of wanted.split(",")){const r=await bff<Json>("lab","GET","orders/"+id);if(!live)return;
-  setDetails(d=>({...d,[id]:r.ok&&str(r.data.orderId)===id?r.data:{}}));}})();return()=>{live=false;};},[wanted]);
+ useEffect(()=>{if(!wanted)return;let live=true;
+  // Four at a time, and shown together: the list is not filled in tube by tube, one read after the other.
+  const queue=wanted.split(","),got:Record<string,Json>={};
+  const work=async()=>{for(let id=queue.shift();id&&live;id=queue.shift()){const r=await bff<Json>("lab","GET","orders/"+id);got[id]=r.ok&&str(r.data.orderId)===id?r.data:{};}};
+  void Promise.all([work(),work(),work(),work()]).then(()=>{if(live)setDetails(d=>({...d,...got}));});return()=>{live=false;};},[wanted]);
  const who=usePatientIdentities([...waiting,...sentRows].map(o=>str(o.patientId)).filter(id=>UUID.test(id)));
  const pname=(id:string)=>who[id.toLowerCase()]?.name??(who[id.toLowerCase()]?.loading?"…":"—");
  const tests=(o:Json)=>(Array.isArray(o.testCodes)?o.testCodes:Array.isArray(o.tests)?o.tests:[]).map(str).filter(Boolean).map(code=>names[code]??plainCode(code,L)).join(", ")||"—";

@@ -83,8 +83,8 @@ export function useLabStock():StoresRead&{reload:()=>void}{
  const load=useCallback(async()=>{
   try{
    // The hospital's own words for a laboratory item (setting m11.reagent_store_categories); the built-in list only when it cannot be read.
-   const chosen=await readLabSettings();
-   const [items,all,warned,reorder]=await Promise.all([
+   const [chosen,items,all,warned,reorder]=await Promise.all([
+    readLabSettings(),
     call<Row[]>("M22/items?limit="+STORES_READ_LIMIT),
     call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT+"&withinDays="+ALL_DATED_LOTS_DAYS),
     call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT),

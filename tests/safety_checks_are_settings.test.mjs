@@ -1,0 +1,52 @@
+// Owner decision, 22 December 2026: the readiness check, the transport handover check, the second review of a risky screening and the two consent
+// checks are settings a hospital changes. Static checks over database, service, screen and register. Nothing here runs PostgreSQL or a browser.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {errorText} from "../apps/web/lib/surgery-and-theatre/theatre-workflow.ts";
+import {imagingMessage} from "../apps/web/lib/imaging/messages.ts";
+import {operationsRefusal} from "../apps/web/lib/operations/refusals.mjs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const OPS="services/operations-core/",JAVA=OPS+"src/main/java/org/medicuria/operations/",MIG=OPS+"db/migration/";
+const register=f=>JSON.parse(read("registers/facility-settings.d/"+f));
+
+test("the default of each check lets the work go on",()=>{
+ const java=read(JAVA+"FacilitySettings.java"),care=register("care-checks.json");
+ for(const [k,d] of [["theatre_readiness_check",1],["transport_handover_check",0],["blood_request_consent_required",0]])
+  assert.match(java,new RegExp('SettingSpec\\.number\\("'+k+'",[^;]*?\\),?'),k),assert.match(java.slice(java.indexOf('"'+k+'"')),new RegExp('^[^;]*?",'+d+',0,1\\)'),k);
+ for(const [k,d] of [["theatre_readiness_check",1],["transport_handover_check",0]]){const s=care.find(x=>x.key===k);assert.equal(s.default,d);assert.ok(s.helpEn&&s.helpFr);assert.equal(s.web.write.mayPath,"canEdit");}
+ assert.equal(register("blood-bank-rules.json").find(s=>s.key==="blood_request_consent_required").default,0);
+ assert.equal(register("doctor-finishes-alone.json").find(s=>s.key==="referral_consent_required").default,0);
+ const imaging=register("imaging-workflow.json");assert.equal(imaging.find(s=>s.key==="m12.workflow.riskyScreeningSecondPerson").default,false);
+ for(const s of imaging)assert.notEqual(s.permission,"imaging:settings-admin");
+});
+test("theatre: the rule is stamped on the case and the database reads the same setting",()=>{
+ const sql=read(MIG+"V1328__m14_readiness_check_is_a_setting.sql"),java=read(JAVA+"M14Service.java");
+ assert.match(sql,/s\.setting_key='theatre_readiness_check' AND s\.value=to_jsonb\(0\)/);assert.match(sql,/COALESCE\(NEW\.readiness_required,true\)/);
+ for(const kept of ["m14_gate_readiness_review_missing","m14_gate_time_out_not_complete","m14_gate_outcome_missing","m14_gate_sign_out_not_complete","m14_gate_handover_missing"])assert.ok(sql.includes(kept),kept);
+ assert.match(java,/readiness_required=\?/);assert.match(java,/"READINESS_NOT_REQUIRED"/);assert.match(java,/WorkflowViolation\("m14_readiness_check_required"\)/);
+ assert.match(read("apps/web/components/surgery-and-theatre/M14Workbench.tsx"),/withoutCheck:true/);
+ assert.match(read("apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx"),/key:"theatre_readiness_check"/);
+});
+test("transport: the rule is stamped on the trip and the database checks the two references",()=>{
+ const sql=read(MIG+"V1329__m25_handover_check_is_a_setting.sql"),java=read(JAVA+"OperationsDomainEffects.java");
+ assert.match(sql,/IF EXISTS\(SELECT 1[^;]*?s\.setting_key='transport_handover_check' AND s\.value=to_jsonb\(1\)/);assert.match(register("care-checks.json").find(s=>s.key==="transport_handover_check").basis,/only come from an outside system.*nobody can hand a patient over/);assert.match(sql,/p\.revoked_at IS NULL/);assert.match(sql,/NEW\.transfer_kind='NON_PATIENT'/);
+ assert.match(java,/handover_check_required=\?/);assert.match(read(JAVA+"TransportHandoverGuard.java"),/if\(!required\(jdbc,after\)\)return;/);
+});
+test("imaging: the database stamps the rule in force on each review, and the locked file is the one shipped",()=>{
+ const name="V1232__m12_screening_review_rule_stamped.sql",sql=read("services/clinical-core/db/migration/"+name).replaceAll("\r\n","\n");
+ assert.match(sql,/ALTER COLUMN risky_screening_second_person SET DEFAULT false/);assert.match(sql,/FUNCTION imaging_risky_screening_second_person[^$]*\$f\$[^$]*LIMIT 1\), false\)/);
+ assert.equal(sql.match(/NEW\.second_person_required := imaging_risky_screening_second_person\(/g).length,2);
+ assert.ok(read("registers/migration-sha256-lock.json").includes('"'+name+'": "'+createHash("sha256").update(sql).digest("hex")+'"'));
+});
+test("a refusal says in English and French what is missing and who can do it",()=>{
+ assert.match(errorText("m14_readiness_check_required","en"),/theatre nurse/);assert.match(errorText("m14_readiness_check_required","fr"),/infirmier du bloc/);
+ for(const c of ["patient_transfer_consent_required","receiving_facility_acceptance_required"]){assert.match(operationsRefusal(c,"en"),/transport supervisor/);assert.match(operationsRefusal(c,"fr"),/responsable du transport/);}
+ assert.match(imagingMessage("screening_second_person","en"),/radiologist/);assert.match(imagingMessage("screening_second_person","fr"),/radiologue/);
+ assert.match(read("apps/web/components/imaging/ImagingWorkbench.tsx"),/route\.endsWith\("\/screening-review"\)\?"screening_second_person"/);
+});
+test("the two consent checks have a switch on their settings page",()=>{
+ const page=read("apps/web/components/drawn-support/register/RegisterPages.tsx"),s17=read("apps/web/components/drawn-support/register/settings-17.ts");
+ assert.match(page,/consent:"blood_request_consent_required"/);assert.match(page,/k:"cons",type:"toggle"/);assert.match(s17,/cons:regIO\(refRead,refWrite,"referral_consent_required","bool"\)/);
+});

@@ -40,7 +40,7 @@ public final class NurseDeathReportJdbc {
      return new Result(r.getObject(1,UUID.class),true);
     }}
    }
-   NursingDb.checkPatient(c,in.patient());
+   NursingDb.checkPatient(c,a,in.patient());
    UUID id=UUID.randomUUID();
    NursingDb.exec(c,"INSERT INTO nurse_death_reports (tenant_id,facility_id,report_id,command_id,patient_id,found_at,observations,colleague_present,reported_by,reported_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,in.patient(),found,obs,col,a.actorId(),now,authRef);

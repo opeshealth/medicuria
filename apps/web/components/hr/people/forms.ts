@@ -406,6 +406,6 @@ export const EXTRA_KINDS:Record<string,ExtraKind[]>={
 export function extraSpec(x:ExtraKind,env:Env,staffId?:string,onDone?:()=>void):FormSpec{
  return {title:pick(x.title,env.lang),ok:env.t("Save","Enregistrer"),fields:x.fields.map(f=>({k:f.k,label:env.lang==="fr"?f.fr:f.en,type:f.type,req:f.req})),onDone,
   run:staffId?(v,key)=>call("POST","staff-records",{key,body:{kind:x.k,staffId,fields:clean(v)}}):undefined,
-  notConnected:env.t("Not connected: the HR service has no record for this yet (see contracts-needed/9-hr.yaml).","Non connecté : le service RH n’a pas encore de fiche pour cela (voir contracts-needed/9-hr.yaml).")};
+  notConnected:env.t("This cannot be saved here yet.","Ceci ne peut pas encore être enregistré ici.")};
 }
 

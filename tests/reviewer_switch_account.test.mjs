@@ -159,5 +159,5 @@ test("the page and the menu ask the same question as the start address, and both
  assert.match(shell,/demoReviewersOnly\(process\.env\)\s*\?readReviewerProof\(/);
  assert.equal(compose.match(/^      MEDICURIA_DEMO_LOGIN_FOR: \$\{MEDICURIA_DEMO_LOGIN_FOR:-everyone\}\r?$/gm).length,2,"the web server and the issuer");
  const lock=read("apps/web/app/api/operations/auth/screen-lock/route.ts");
- assert.equal(lock.match(/OPS_COOKIE\.reviewer/g).length,3,"every end of a session behind the lock clears the proof");
+ assert.equal(lock.match(/OPS_COOKIE\.reviewer/g).length,4,"every end of a session behind the lock clears the proof");
 });

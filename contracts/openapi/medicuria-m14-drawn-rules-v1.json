@@ -6,6 +6,116 @@
     "description": "Drawing 13-theatre.html settings rows and case team (V1072, V1073). Fields added to existing M14 commands; every write keeps its commandId replay, audit record and outbox event in the same transaction. Settings: theatre_turnover_minutes (30), theatre_recovery_score_to_leave (9), theatre_consent_exception_confirm_hours (24), theatre_team_roles. Gated with M14 (Issue #71)."
   },
   "paths": {
+    "/api/v1/operations/M14/cases/{id}/readiness": {
+      "post": {
+        "operationId": "confirmM14Readiness",
+        "summary": "Confirm a booked case ready for theatre",
+        "description": "BOOKED to PRE_OP_VERIFIED. Setting theatre_readiness_check (default 1 = on): identity, site and a consent proof or an approved emergency exception are confirmed after the sign-in list. Permission: m14:readiness. While the setting is 0, withoutCheck true marks the case ready alone (m14:readiness or m14:perform); it is audited as READINESS_NOT_REQUIRED. While the setting is 1, withoutCheck is refused (m14_readiness_check_required, 422). The setting is stamped on the case (readinessRequired) and the database checks it (V1328). The case details return readinessCheckRequired, the setting in force.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "expectedVersion"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "withoutCheck": {
+                    "type": "boolean",
+                    "description": "Only while theatre_readiness_check is 0. The other fields are then not needed."
+                  },
+                  "identityConfirmed": {
+                    "type": "boolean"
+                  },
+                  "confirmedLaterality": {
+                    "type": "string",
+                    "enum": [
+                      "LEFT",
+                      "RIGHT",
+                      "BILATERAL",
+                      "MIDLINE",
+                      "NOT_APPLICABLE"
+                    ]
+                  },
+                  "consentProofId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "consentExceptionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "investigationsNote": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "equipmentNote": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/operations/M14/cases/{id}/schedule": {
       "post": {
         "operationId": "scheduleM14Case",

@@ -1501,9 +1501,17 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 10,
+   "count": 11,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
+  },
+  {
+   "file": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java",
+   "kind": "duration",
+   "text": "interval '1 hour'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Software timing, not a hospital choice: the proof the store writes is used in the same transaction; the hour only has to outlast it."
   },
   {
    "file": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",

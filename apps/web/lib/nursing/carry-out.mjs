@@ -62,8 +62,10 @@ export function vitalsCommands(f,measuredAt,newId){
 /** The M03 reassessment for a repeat triage: request (with the rationale), start, the structured readings as
  *  OBSERVATION_RECORD commands (append-only while the reassessment is in progress), the text, complete.
  *  The priority is sent after it. readings defaults to none, so older callers keep the text-only steps. */
-export function againSteps(text,rationale,readings=[],sendTo=""){
+export function againSteps(text,rationale,readings=[],sendTo="",declined=[]){
  return [{action:"REASSESSMENT_REQUESTED",extra:{rationale}},{action:"REASSESSMENT_STARTED"},
+  // A sign that could not be measured, with its reason.
+  ...declined.map(extra=>({action:"MEASUREMENT_DECLINED",extra})),
   ...readings.map(observation=>({action:"OBSERVATION_RECORD",extra:{observation}})),
   {action:"REASSESSMENT_DOCUMENTED",extra:{text}},
   // The drawn "Send to": the consultation point id, stored on the case before completion (REASSESSMENT_SEND_TO).

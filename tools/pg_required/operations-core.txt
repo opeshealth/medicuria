@@ -54,6 +54,7 @@ MortuaryEvidenceIssuancePgTest
 ConsultationFeePgTest
 OperationsStatisticsPgTest
 BillingPrintBillingDocsPgTest
+CorrectionRequestPgTest
 ExpensePgTest
 InvoiceAdjustmentPgTest
 LedgerReportPgTest

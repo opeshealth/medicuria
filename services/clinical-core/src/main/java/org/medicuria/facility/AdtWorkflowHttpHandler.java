@@ -21,7 +21,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  /adt/outcomes-confirmed/{days}                        stays ended (confirmed outcomes) in the last 1-90 days (bed:read)
  *   GET  /adt/outcomes                                         proposals waiting for confirmation (makers and checkers only)
  *   GET  /adt/encounters/{id}/outcome                         POST {commandId,patientId,outcome,reason}
- *   POST /adt/outcomes/{id}/confirm {commandId}               POST /adt/outcomes/{id}/withdraw {}
+ *   POST /adt/outcomes/{id}/confirm {commandId[,withoutPayment{basis,reason}]}               POST /adt/outcomes/{id}/withdraw {}
  *   GET  /adt/admission-requests                               admissions waiting for approval or a bed, with the ward asked and the reason (V1163)
  *   POST /adt/encounters/{id}/admission-request {commandId,patientId,reason[,wardId]}   the ward asked and the reason of a request
  *   GET  /adt/doctor-rounds                                    when a doctor last saw each of the caller's own stays (V1176)
@@ -38,6 +38,9 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
   this.patients=Objects.requireNonNull(patients,"patient gate required");
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.gateway=Objects.requireNonNull(gateway);
  }
+ private volatile DischargePaymentClearance billing=DischargePaymentClearance.UNCONFIGURED;
+ /** Who answers for billing at the last step of a discharge (V1231). */
+ public AdtWorkflowHttpHandler withDischargePayment(DischargePaymentClearance clearance){this.billing=Objects.requireNonNull(clearance);return this;}
  private static String json(String s){
   if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
   for(int k=0;k<s.length();k++){char c=s.charAt(k);switch(c){case '"'->b.append("\\\"");case '\\'->b.append("\\\\");case '\n'->b.append("\\n");case '\r'->b.append("\\r");case '\t'->b.append("\\t");
@@ -54,11 +57,14 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
  private static void allow(Map<String,Object> b,String... keys){if(!Set.of(keys).equals(b.keySet()))throw new IllegalArgumentException("fields");}
+ private static void allowSome(Map<String,Object> b,Set<String> required,Set<String> optional){
+  if(!b.keySet().containsAll(required)||b.keySet().stream().anyMatch(k->!required.contains(k)&&!optional.contains(k)))throw new IllegalArgumentException("fields");
+ }
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","ward_privilege_required","self_grant_refused","maker_checker_required"->403;
    case "not_found"->404;
-   case "conflict","command_id_reused","outcome_exists","outcome_final","grant_exists","already_revoked","ward_closed","patient_merged","encounter_unverified","encounter_patient_mismatch","discharge_not_authorized","encounter_closed","admission_not_requested"->409;
+   case "conflict","command_id_reused","outcome_exists","outcome_final","grant_exists","already_revoked","ward_closed","patient_merged","encounter_unverified","encounter_patient_mismatch","discharge_not_authorized","encounter_closed","admission_not_requested",DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.DEATH_MISSING->409;
    case "invalid_input","constraint_violation"->422;
    default->503;
   };
@@ -107,7 +113,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     try{body=StrictJson.parse(raw,16,1000);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients);
+   var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).dischargePayment(billing);
    try{
     switch(kind){
      case "census"->send(x,200,render(svc.census(a,now)),rid);
@@ -131,7 +137,8 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
        var o=svc.proposeOutcome(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),text(body,"outcome"),text(body,"reason"),now);
        send(x,o.replayed()?200:201,"{\"outcomeId\":"+json(o.outcomeId().toString())+",\"status\":"+json(o.status())+",\"replay\":"+o.replayed()+"}",rid);}}
      case "outcome-confirm"->{
-      allow(body,"commandId");var o=svc.confirmOutcome(a,uuid(body.get("commandId")),id,now);
+      allowSome(body,Set.of("commandId"),Set.of("withoutPayment"));
+      var o=svc.confirmOutcome(a,uuid(body.get("commandId")),id,DischargePaymentCheck.Without.of(body.get("withoutPayment")),now);
       send(x,200,"{\"outcomeId\":"+json(o.outcomeId().toString())+",\"status\":"+json(o.status())+",\"replay\":"+o.replayed()+"}",rid);}
      case "outcome-withdraw"->{allow(body);svc.withdrawOutcome(a,id,now);send(x,200,"{\"withdrawn\":true}",rid);}
      case "encounter-consent"->{

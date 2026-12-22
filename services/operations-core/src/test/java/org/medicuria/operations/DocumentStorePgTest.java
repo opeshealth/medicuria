@@ -41,7 +41,7 @@ final class DocumentStorePgTest {
  private static DocumentStore.NewDocument file(UUID cmd,String subject,String type,byte[] b){
   return new DocumentStore.NewDocument(cmd,"incident",subject,"photo.jpg",type,Base64.getEncoder().encodeToString(b),null,null,null);
  }
- private final byte[] photo="synthetic jpeg bytes".getBytes(StandardCharsets.UTF_8);
+ private final byte[] photo="\u00ff\u00d8\u00ff synthetic jpeg bytes".getBytes(StandardCharsets.ISO_8859_1);
 
  @Test void storesOnceWritesAuditAndOutboxAndServesTheSameBytes(){
   ready();UUID cmd=UUID.randomUUID();var a=as(fac,"documents:attach","documents:read");
@@ -63,9 +63,22 @@ final class DocumentStorePgTest {
   assertTrue(store().list(as(other,"documents:read"),"incident","INC-3").documents().isEmpty(),"row-level security hides another facility's rows");
  }
 
+ @Test void aJobLimitedToSomeKindsReadsAndStoresOnlyThose(){
+  assertTrue(DocumentStore.mayUse(Set.of("documents:read"),"incident"),"no kind named: every kind, as before");
+  assertTrue(DocumentStore.mayUse(Set.of("documents:kind_ward_record"),"ward-record"));
+  assertFalse(DocumentStore.mayUse(Set.of("documents:kind_ward_record"),"incident"));
+  ready();var v=store().store(as(fac,"documents:attach","documents:kind_incident"),file(UUID.randomUUID(),"INC-9","image/jpeg",photo));
+  var imaging=as(fac,"documents:read","documents:attach","documents:kind_imaging_study");
+  denied("not_found",()->store().file(imaging,v.documentId()));
+  denied("capability_denied",()->store().list(imaging,"incident","INC-9"));
+  denied("capability_denied",()->store().store(imaging,file(UUID.randomUUID(),"INC-9","image/jpeg",photo)));
+  assertArrayEquals(photo,store().file(as(fac,"documents:read","documents:kind_incident"),v.documentId()).content());
+ }
+
  @Test void sizeAndTypeLimitsAreRefusedByJavaAndByTheDatabase(){
   ready();
   denied("document_type_refused",()->store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-4","application/x-msdownload",photo)));
+  denied("document_type_refused",()->store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-4","image/jpeg","<html>not a photo".getBytes(StandardCharsets.UTF_8))));
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M31','document_store_max_bytes','1024'::jsonb,?)",
    cell,fac,UUID.randomUUID());
   denied("document_too_large",()->store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-4","image/jpeg",new byte[2048])));

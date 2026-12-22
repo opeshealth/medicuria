@@ -18,6 +18,7 @@ import {Field} from "../dashboards/kit/Form";
 import {Badge,StateMessage,confirmAccessible} from "../dashboards/kit";
 import act from "../shared-pickers/actions.module.css";
 import {setEncounterContext,isEncounterNavigation,type EncounterContext} from "./encounter-context";
+import {WaitingForBed} from "../wards-maternity/WardLists";
 import {OpenOrdersNotice} from "./OpenOrdersNotice";
 import {PatientContextBar,takeHandedPatient} from "./PatientContext";
 
@@ -184,6 +185,7 @@ e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(t.confirm
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <section className={styles.root} lang={lang} data-real-screen-id="M04-S03">
   <WorkbenchHeader t={t} lang={lang} setLang={setLang} screen="M04-S03"/>
+  <WaitingForBed/>
   <Context lang={lang} e={e} t={t} prefix="ad"/>
   <p className="form-note">{t.makerChecker}</p>
   <div className={styles.panel}><h2>{t.admissionTitle}</h2>
@@ -210,7 +212,7 @@ e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(t.confirm
 
 /** One h1 per screen, the same words as the menu and the browser tab. */
 function WorkbenchHeader({t,lang,setLang,screen}:{t:Dict;lang:Locale;setLang:(v:Locale)=>void;screen:"M04-S03"|"M04-S06"|"M04-S07"}){
- return <div className={styles.head}><h1>{screenLabel(screen,lang)}</h1>
+ return <div className={styles.head}><h1>{screen==="M04-S03"?"Admissions":screenLabel(screen,lang)}</h1>
   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>;
 }
 

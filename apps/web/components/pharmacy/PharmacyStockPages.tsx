@@ -489,24 +489,26 @@ export function InteractionListPage({lang}:{lang:Lang}){
  const active=rows?.find(v=>v.status==="ACTIVE"),draft=rows?.some(v=>v.status!=="ACTIVE"&&v.status!=="REJECTED"&&v.status!=="RETIRED");
  // The ACTIVE pairs themselves (display read): formulary entry ids resolved to names from the approved formulary list.
  type Pair={a:string[];b:string[];severity:string;code:string;action:string};
- const [pairs,setPairs]=useState<Pair[]|null>(null),[pairNames,setPairNames]=useState<Record<string,string>>({});
- useEffect(()=>{let live=true;setPairs(null);
-  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[]}>("GET","interactionList").then(r=>{if(live)setPairs(r.ok?(r.data.pairs??[]):[]);});
+ const [pairs,setPairs]=useState<Pair[]|null>(null),[pairNames,setPairNames]=useState<Record<string,string>>({}),[namesUnread,setNamesUnread]=useState(false),[pairsUnread,setPairsUnread]=useState(false);
+ const fr=lang==="fr",listUnread=pairsUnread&&(rows===null||!!active||!!error);// with no approved version there is no list to read
+ useEffect(()=>{let live=true;setPairs(null);setPairsUnread(false);
+  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[]}>("GET","interactionList").then(r=>{if(!live)return;setPairs(r.ok?(r.data.pairs??[]):[]);setPairsUnread(!r.ok);});
   return()=>{live=false;};},[tick]);
  useEffect(()=>{let live=true;
+  const unread=()=>{if(live)setNamesUnread(true);};setNamesUnread(false);
   void (async()=>{try{
    const map:Record<string,string>={};
    for(let page=0;page<50;page++){
     const r=await fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
     const body=r.ok?await r.json() as {items?:Row[];total?:number}:null;
-    if(!body||!Array.isArray(body.items))return;
+    if(!body||!Array.isArray(body.items)){unread();return;}
     for(const e of body.items){const nm=s(e.productDisplayEn)||s(e.productDisplayFr)||s(e.productCode);if(nm)map[s(e.id).toLowerCase()]=nm+(e.formulation?" · "+s(e.formulation):"");}
     if(body.items.length<100||(typeof body.total==="number"&&Object.keys(map).length>=body.total))break;
    }
    if(live)setPairNames(map);
-  }catch{}})();
-  return()=>{live=false;};},[]);
- const entryName=(id:string)=>pairNames[id.toLowerCase()]||id.slice(0,8).toUpperCase();
+  }catch{unread();}})();
+  return()=>{live=false;};},[tick]);
+ const entryName=(id:string)=>pairNames[id.toLowerCase()]||(fr?(namesUnread?"Nom non lu":"Médicament sans nom"):namesUnread?"Name not read":"Medicine without a name");
  const [showPropose,setShowPropose]=useState(false),[pairA,setPairA]=useState(""),[pairB,setPairB]=useState(""),[pairSev,setPairSev]=useState("MAJOR"),[pairAct,setPairAct]=useState("INFORM"),[pairCode,setPairCode]=useState(""),[pairEv,setPairEv]=useState(""),[ixNotice,setIxNotice]=useState("");
  const entryIds=Object.keys(pairNames);
  const [retireTarget,setRetireTarget]=useState<Pair|null>(null);
@@ -523,7 +525,7 @@ export function InteractionListPage({lang}:{lang:Lang}){
  const decideVersion=async(v:Version,approve:boolean)=>{const subject="interactions-"+v.version;const r=approve?await medicationCall("POST","configApprove/"+subject,{}):await medicationCall("POST","configRetire/"+subject,{});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(approve?y.versionApproved:y.listRetired);setTick(n=>n+1);};
  return <div className={css.page} data-pharmacy-page="interactions" lang={lang}>
   <h1>{y.ixTitle}</h1>
-  <div className={css.bar}><Back href={screenPath("M08-S04")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} onClick={()=>{setIxErr("");setIxNotice("");setShowPropose(true);}} off={!!draft}/></div>
+  <div className={css.bar}><Back href={screenPath("M08-S04")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} onClick={()=>{setIxErr("");setIxNotice("");setShowPropose(true);}} off={!!draft||pairs===null||listUnread}/></div>
   {ixNotice&&<p role="status">{ixNotice}</p>}
   {(showPropose||retireTarget)&&<SideDrawer y={y} title={retireTarget?y.retirePair:y.proposePair} err={ixErr} onClose={closeDrawer}>
    {!retireTarget&&<><label className={css.f}>{y.pairFirst}<select className={css.q} aria-label={y.pairFirst} value={pairA} onChange={e=>setPairA(e.target.value)}><option value="">{y.pairFirst}…</option>{entryIds.map(id=><option key={id} value={id}>{entryName(id)}</option>)}</select></label>
@@ -544,9 +546,10 @@ export function InteractionListPage({lang}:{lang:Lang}){
   {error&&<StateMessage kind="error" message={error} lang={lang} action={<button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button>}/>}
   {rows===null?<StateMessage kind="loading" message={x.loading} lang={lang}/>:<>
    {!error&&!active&&<Note tone="r" icon={AlertTriangle}>{y.noList}</Note>}
+   {(listUnread||namesUnread)&&<Note tone="r" icon={AlertTriangle}><span role="alert">{listUnread?(fr?"Les paires de la liste approuvée n’ont pas pu être lues. Aucune proposition n’est possible tant qu’elles ne sont pas affichées.":"The pairs of the approved list could not be read. Nothing can be proposed until they are shown."):fr?"Les noms des médicaments n’ont pas pu être lus. N’approuvez et ne retirez aucune liste avant que les noms s’affichent.":"The medicine names could not be read. Do not approve or retire a list until the names are shown."}</span> <button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button></Note>}
    <div className={css.bar}><Search y={y} value={q} onChange={v=>{setQ(v);setPage(0);}}/>
     {["",...SEVERITIES].map(c=><button key={c||"all"} type="button" className={css.b+(chip===c?" "+css.p:"")} aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);}}>{c?x.severity[c]:y.sevAll}{pairs?` (${c?found.filter(p=>p.severity===c).length:found.length})`:""}</button>)}</div>
-   <Table caption={y.ixTitle} head={y.pairCols} none={pairs===null?x.loading:q||chip?y.nothing:x.none} rows={shownPairs.slice(pg*PER,pg*PER+PER).map(p=>[pairText(p),
+   <Table caption={y.ixTitle} head={y.pairCols} none={pairs===null?x.loading:listUnread?(fr?"Non lu":"Not read"):q||chip?y.nothing:x.none} rows={shownPairs.slice(pg*PER,pg*PER+PER).map(p=>[pairText(p),
     <Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"}>{x.severity[p.severity]??p.severity}</Tag>,
     y.act[p.action]??p.action,p.code,active?active.evidenceRef||"—":"—",active?y.version+" "+active.version:"—",
     <Tag key="t" tone="Given">{y.state.ACTIVE}</Tag>,<Btn key="r" x={x} icon={List} label={y.retirePair} off={!!draft} onClick={()=>{setIxErr("");setIxNotice("");setRetireTarget(p);}}/>])}/>

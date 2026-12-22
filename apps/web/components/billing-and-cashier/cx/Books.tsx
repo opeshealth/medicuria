@@ -20,7 +20,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {listOf,numv,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
@@ -88,6 +88,7 @@ export function Ledger(){
  const wantPayers=tab==="Patients, insurers, suppliers"&&subKind==="INSURERS";
  useEffect(()=>{if(!wantPayers)return;let live=true;void insApi<R[]>("GET","payers",{query:{limit:100}}).then(r=>{if(live&&r.ok)setPayers(listOf(r.data));});return()=>{live=false;};},[wantPayers]);
  const done=(msg:string)=>{setTick(x=>x+1);toast.show(msg);};
+ const ways=useTenders();
  const accOpts=accounts.map(a=>({v:str(a.code),l:str(a.code)+" "+str(a.name)}));
  const lineFields=[1,2,3,4].flatMap(k=>[{k:"a"+k,label:w("Line")+" "+k+" "+w("account"),type:"select" as const,options:accOpts,optional:k>2},{k:"d"+k,label:w("Debit"),type:"money" as const,optional:true},{k:"c"+k,label:w("Credit"),type:"money" as const,optional:true}]);
  const can=flow.can("m19:post");
@@ -203,15 +204,21 @@ export function Ledger(){
    <Row><Btn label={w("Aged balance")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void pr.print("print/aged-balances",w("Aged balance"),{currency:cur||undefined}).then(e=>{if(e)toast.fail(refusal(w,e));})}/></Row></Card>;}
  else if(tab==="Cash & transfers"){const t=(stm.data?.treasury??{}) as R;
   const trs=listOf(transfers.data?.items);const shs=listOf(shiftsNow.data);
+  const moneyOpts=moneyAccounts(accounts,ways.active).map(a=>({v:str(a.code),l:str(a.code)+" "+str(a.name)}));
+  // Cash leaves the own open drawer, or it was counted before: only a person with an open shift is asked which.
+  const drawer=shs.find(s=>s.mine===true&&str(s.status)==="OPEN");
   const move:Act={id:"transfer",label:w("Move money"),icon:<ArrowLeftRight aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
    form:{title:w("Move money"),ok:w("Record transfer"),info:w("Drawer to safe, safe to bank, mobile money to bank. A slip is printed."),
     fields:[{k:"kind",label:w("Kind"),type:"select",options:[{v:"BANK_DEPOSIT",l:w("Deposit to bank")},{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")}],def:"INTERNAL_TRANSFER"},
-     {k:"from",label:w("From"),type:"select",options:accOpts},{k:"to",label:w("To"),type:"select",options:accOpts},
+     {k:"from",label:w("From"),type:"select",options:moneyOpts},{k:"to",label:w("To"),type:"select",options:moneyOpts},
+     ...(drawer?[{k:"src",label:w("If it is cash, taken from"),type:"select" as const,options:[{v:"DRAWER",l:w("My open drawer")},{v:"COUNTED",l:w("Cash already counted")}],def:"DRAWER"}]:[]),
      {k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:cur||(Object.keys(digits).length===1?Object.keys(digits)[0]:undefined)},
      {k:"amt",label:w("Amount"),type:"money"},{k:"fee",label:w("Fee"),type:"money",optional:true,def:"0"},{k:"ref",label:w("Slip or transaction number"),type:"text"}],
     run:async o=>{const mm=toMinor(o.amt,decimalsFor(digits,o.cur));if(!mm.ok||mm.minor<=0)return w("Fill in:")+" "+w("Amount");if(o.from===o.to)return w("The two accounts must be different");
      const fm=o.fee&&o.fee.trim()?toMinor(o.fee,decimalsFor(digits,o.cur)):{ok:true as const,minor:0};if(!fm.ok||fm.minor<0||fm.minor>=mm.minor)return w("Fill in:")+" "+w("Fee");
-     const r=await call<R>("POST","ledger/transfers",{body:{kind:o.kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:mm.minor,currency:o.cur,reference:o.ref.trim(),...(fm.minor>0?{feeMinor:fm.minor}:{})}});if(!r.ok)return refusal(w,r.code);
+     const r=await call<R>("POST","ledger/transfers",{body:{kind:o.kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:mm.minor,currency:o.cur,reference:o.ref.trim(),...(fm.minor>0?{feeMinor:fm.minor}:{}),
+      ...(drawer&&o.src!=="COUNTED"&&isCashAccount(ways.active,o.from)?{shiftId:str(drawer.shiftId)}:{})}});if(!r.ok)return refusal(w,r.code);
+     if(isRequest(r.data)){done(sentOrSaved(w,r.data));return "";}
      // The money is moved: its slip opens now. A slip that cannot be made never hides that the transfer was saved.
      const small=o.kind==="PETTY_CASH";const p=await pr.print((small?"print/petty-cash-vouchers/":"print/transfer-slips/")+str(r.data.transferId),small?w("Petty cash voucher"):w("Transfer slip"));
      done(p?w("Saved, but the slip was not printed"):w("Saved"));return "";}}};

@@ -202,8 +202,11 @@ public class ReferralStore{
  }
  /** Keyset (cursor) page over the scoped referrals; ordered like list(): newest first, id ascending as the tie-break. */
  public Map<String,Object> page(Actor a,int limit,String cursor){return page(a,limit,cursor,null);}
- public Map<String,Object> page(Actor a,int limit,String cursor,String status){
+ public Map<String,Object> page(Actor a,int limit,String cursor,String status){return page(a,limit,cursor,status,null);}
+ /** With a patient, only that patient's referrals: a chart never picks them out of the hospital's newest ones. */
+ public Map<String,Object> page(Actor a,int limit,String cursor,String status,String patient){
   a.require("m16:read");
+  if(patient!=null&&!patient.matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))throw new Problem("invalid_patient");
   if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   final java.sql.Timestamp after;final UUID afterId;
@@ -219,9 +222,9 @@ public class ReferralStore{
   final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at,urgency,response_deadline,owner_side,creator_id"+NOTICE_COLUMNS;
   return scoped(a,()->{
    List<Map<String,Object>> rows=after==null
-    ?jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),status,status,limit+1)
-    :jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) AND (created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ?",
-      a.cell(),a.facility(),status,status,after,after,afterId,limit+1);
+    ?jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) AND (?::text IS NULL OR lower(patient_ref::text)=lower(?)) ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),status,status,patient,patient,limit+1)
+    :jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) AND (?::text IS NULL OR lower(patient_ref::text)=lower(?)) AND (created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ?",
+      a.cell(),a.facility(),status,status,patient,patient,after,after,afterId,limit+1);
    boolean more=rows.size()>limit;
    List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
    Map<String,Object> out=new LinkedHashMap<>();

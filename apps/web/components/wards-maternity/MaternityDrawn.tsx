@@ -44,6 +44,7 @@ import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import type {FieldSpec} from "../drawn-work/DrawnKit";
 import {WARD_ROUTES,type MaternityView} from "./ward-routes";
 import {WardShell} from "./WardShell";
+import {ListButtons} from "../drawn-support/ListButtons";
 
 const T={
  en:{title:"Maternity",sub:"Antenatal care, the maternity ward, births and newborns",
@@ -458,10 +459,12 @@ const w=(s:string)=>w14(locale,s);
    </>}
 
    {view==="newborn"&&<>
-    <Card id="mat-newborn" title={w("Newborn records")} actions={<div className="cx-row">{formOpener("newbornRegister",Baby,true)}{formOpener("tag",ClipboardCheck)}</div>}>
+    <Card id="mat-newborn" title={w("Newborn records")} actions={<div className="cx-row">{formOpener("newbornRegister",Baby,true)}{formOpener("tag",ClipboardCheck)}
+      <ListButtons l={locale} file="newborns" title={["Newborn records","Dossiers des nouveau-nés"]} cols={[["Mother record","Dossier de la mère"],["Birth date","Date de naissance"],["Baby","Bébé"],["Sex","Sexe"],["Weight (g)","Poids (g)"]]}
+       rows={newborns.length?newborns.map(b=>[matWho(b.motherPatientId),showTime(b.confirmedBornAt??b.bornAt),b.babyRecordNo+(b.babyName?" · "+b.babyName:""),w((b.confirmedSex??b.sex)==="F"?"Female":"Male"),String(b.confirmedWeightGrams??b.weightGrams)]):undefined}/></div>}>
      {matError}
-     <Table caption={w("Newborn records")} cols={[w("Time"),w("Mother"),w("Baby"),w("By"),""]} rows={newborns.map(b=>({key:b.newbornId,cells:[
-      showTime(b.confirmedBornAt??b.bornAt),matWho(b.motherPatientId),<b key="b">{b.babyRecordNo+(b.babyName?" · "+b.babyName:"")+" · "+w((b.confirmedSex??b.sex)==="F"?"Female":"Male")+" · "+(b.confirmedWeightGrams??b.weightGrams)+" g"}</b>,
+     <Table caption={w("Newborn records")} cols={[why("Mother record","Dossier de la mère"),why("Birth date","Date de naissance"),w("Baby"),w("State"),""]} rows={newborns.map(b=>({key:b.newbornId,cells:[
+      matWho(b.motherPatientId),showTime(b.confirmedBornAt??b.bornAt),<b key="b">{b.babyRecordNo+(b.babyName?" · "+b.babyName:"")+" · "+w((b.confirmedSex??b.sex)==="F"?"Female":"Male")+" · "+(b.confirmedWeightGrams??b.weightGrams)+" g"}</b>,
       b.confirmedAt?why("Number confirmed ","Numéro confirmé ")+showTime(b.confirmedAt)+(b.corrected?" · "+why("details corrected","détails corrigés"):""):b.tagCheckedAt?why("Tag checked ","Bracelet vérifié ")+showTime(b.tagCheckedAt):"—",
       <button key="o" type="button" className="button-secondary b" style={{whiteSpace:"nowrap"}} aria-pressed={birthSel===b.birthId} onClick={()=>setBirthSel(b.birthId)}><ClipboardCheck aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>
      {newborns.length===0&&!matErr&&<Empty>{why("No newborn record yet. It opens when a live birth is recorded.","Aucun dossier de nouveau-né. Il s'ouvre lorsqu'une naissance vivante est enregistrée.")}</Empty>}

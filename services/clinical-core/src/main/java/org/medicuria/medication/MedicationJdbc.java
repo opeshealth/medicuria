@@ -127,11 +127,11 @@ public final class MedicationJdbc extends MedicationSupport {
    x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3),x.getBoolean(4)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
   return new Target(r.patient(),()->!MedicationModel.inScope(a,r.patient())?null:r.existing()?evaluator.forExisting(a,r.entry(),r.version()):evaluator.forDecision(a,r.entry(),r.version()));
  }
- /** The active recorded allergies of a patient; the same rows feed the rules and the list the prescriber reads. Parameters: tenant, then the patient four times. */
+ /** The active recorded allergies of a patient, with those of every record merged into it; the same rows feed the rules and the list the prescriber reads. Parameters: tenant, then the patient four times. */
  private static final String ACTIVE_ALLERGIES=" FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id IN "
     // An allergy assigned to this patient after an M01 merge reversal is checked too. One assigned away is still checked: a check errs toward warning.
     +org.medicuria.registration.PatientMergeReversal.chartFiledUnder("allergy_intolerance_versions")
-    +" AND (v.patient_id=? OR "+org.medicuria.registration.PatientMergeReversal.chartOwner("allergy_intolerance_versions","v.allergy_id::text||':'||v.version","v.patient_id")+"=?) AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error')";
+    +" AND (v.patient_id IN "+org.medicuria.registration.PatientMergeReversal.CHART+" OR "+org.medicuria.registration.PatientMergeReversal.chartOwner("allergy_intolerance_versions","v.allergy_id::text||':'||v.version","v.patient_id")+" IN "+org.medicuria.registration.PatientMergeReversal.CHART+") AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error')";
  private static List<MedicationAllergyReading.Allergy> recordedAllergies(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
   // A coded allergy recorded without its words is shown by its code: it is never left out of the list.
   return SafetySql.query(c,"SELECT v.allergy_id,v.version,COALESCE(v.substance_display,v.substance_text,v.substance_code),v.intolerance_type,v.criticality,v.verification_status,v.substance_code IS NOT NULL"+ACTIVE_ALLERGIES+" ORDER BY 3,1",
@@ -159,7 +159,7 @@ public final class MedicationJdbc extends MedicationSupport {
   List<String> codes=new ArrayList<>();boolean uncoded=false;
   for(String code:SafetySql.query(c,"SELECT COALESCE(v.substance_system||'|'||v.substance_code,'')"+ACTIVE_ALLERGIES+" ORDER BY 1",r->r.getString(1),a.tenantId(),patient,patient,patient,patient))
    if(code.isEmpty())uncoded=true;else codes.add(code);
-  return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order));
+  return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id IN "+org.medicuria.registration.PatientMergeReversal.CHART+" AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order));
  }
  private static Guard evaluate(Connection c,TrustedAccessContext a,UUID patient,UUID order,RuleEvaluator evaluator,OrderContent x,Instant now) throws SQLException {
   PatientSafetyState.lock(c,a,patient);
@@ -513,6 +513,14 @@ public final class MedicationJdbc extends MedicationSupport {
   return map("orderId",r.getObject(1,UUID.class).toString(),"patientId",r.getObject(2,UUID.class).toString(),"status",r.getString(3),"version",(long)r.getInt(4),"prescriberId",r.getObject(5,UUID.class).toString(),"updatedAt",r.getTimestamp(6).toInstant().toString(),
    "medication",r.getString(7),"priority",r.getString(8),"reviewRequired",r.getBoolean(9),"currentRevision",r.getLong(10),"assessedRevision",a,"openStop",r.getBoolean(12));
  }
+ /** One patient's list also says which visit each order belongs to and how the medicine is taken, so a chart need not open every order. */
+ private static final String TAKEN_COLS=",o.encounter_id,v.dose_value,v.dose_unit_code,v.route_code,v.frequency_code,o.created_at";
+ private static Map<String,Object> patientRow(ResultSet r) throws SQLException {
+  Map<String,Object> m=new LinkedHashMap<>(workRow(r));
+  m.put("encounterId",r.getObject(13,UUID.class).toString());m.put("dose",r.getBigDecimal(14).stripTrailingZeros().toPlainString());m.put("doseUnit",r.getString(15));
+  m.put("route",r.getString(16));m.put("frequency",r.getString(17));m.put("createdAt",r.getTimestamp(18).toInstant().toString());
+  return m;
+ }
  /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort) unless the session also holds medication:facility. */
  private static Array scope(Connection c,TrustedAccessContext a) throws SQLException{return c.createArrayOf("uuid",a.permittedPatientIds().toArray());}
  private static boolean outside(TrustedAccessContext a,UUID patient){return !MedicationModel.inScope(a,patient);}
@@ -520,7 +528,7 @@ public final class MedicationJdbc extends MedicationSupport {
   gate.authorizationRef();need(a,"medication:read");
   if(patient!=null&&outside(a,patient))return List.of();
   return tx(c->patient==null?SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a))
-   :SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),patient));
+   :SafetySql.query(c,"SELECT "+WORK_COLS+TAKEN_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::patientRow,a.tenantId(),a.facilityId(),patient));
  }
  /** S07. Which inputs changed comes from the revision log, so nothing can be queued without a recorded change. */
  public List<Map<String,Object>> reassessmentQueue(TrustedAccessContext a){

@@ -5,6 +5,7 @@
 import {randomUUID} from "node:crypto";
 import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
+import {boundedText} from "./bounded-text.mjs";
 
 const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","invalid_request","constraint_violation",
  // First delivery (one live ticket per patient): a patient being seen cannot be moved, and a triage case already seen is not queued again.
@@ -61,8 +62,8 @@ export function webOrigin(request,env){
 }
 
 async function jsonBody(request){
- const text=await request.text();
- if(text.length>4096)return null;
+ const text=await boundedText(request,4096);
+ if(text===null)return null;
  try{const v=JSON.parse(text);return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 

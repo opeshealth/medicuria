@@ -494,7 +494,7 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
   [vetting,setVetting]=useState(initial.vettingRequired),[words,setWords]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  // The service returns the rules from V870 on; an older service without them keeps them out of the save so nothing is reset.
  const shown=WORKFLOW_RULE_KEYS.filter(k=>typeof initial[k]==="boolean"),hasRules=shown.length>=4;
- const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??true,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
+ const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??false,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
   paymentBeforeScan:initial.paymentBeforeScan??false,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true});
  const code=reasonCode(words);
  const submit=async(e:FormEvent)=>{
