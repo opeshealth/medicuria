@@ -154,6 +154,22 @@ final class TriagePgIntegrationTest {
   assertEquals(15L,count("SELECT count(*) FROM medicuria_triage_secure_events_quarantine WHERE case_id=?",id));
  }
 
+ /** R1220: "Escalate now" by a nurse who holds triage:assess and not triage:prioritize leaves one alert event, also after a retry, with identifiers only. */
+ @Test void anEscalationWritesOneAlertEventInItsOwnTransaction()throws Exception{
+  ready();UUID id=UUID.randomUUID();int r=arrive(id).revision();
+  var alerting=new TriageAuthenticatedCommandGateway(coordinator).alertingEscalations(TriageEscalationRelay::raise);
+  var nurse=who(tenant,facility,actor,patient,Set.of("triage:read","triage:assess"));var command=cmd(r);
+  var in=TriageAuthenticatedCommandGateway.Input.simple("ESCALATION_RAISED");
+  assertFalse(alerting.execute(nurse,proof(nurse,patient),scope(id),command,in).replay());
+  assertTrue(alerting.execute(nurse,proof(nurse,patient),scope(id),command,in).replay());
+  String mine="SELECT count(*) FROM clinical_outbox WHERE aggregate_type='triage_escalation' AND event_type='triage.escalation.raised' AND aggregate_id=?";
+  assertEquals(1L,count(mine,id));
+  assertEquals(1L,count(mine+" AND payload=jsonb_build_object('caseId',?::text,'patientId',?::text,'severity','CRITICAL')",id,id.toString(),patient.toString()),"identifiers and the severity only");
+  UUID other=UUID.randomUUID();int q=arrive(other).revision();
+  assertThrows(TriageCommandConflict.class,()->alerting.execute(nurse,proof(nurse,patient),scope(other),cmd(q+5),in));
+  assertEquals(0L,count(mine,other),"a refused escalation alerts nobody");
+ }
+
  @Test void replayIsIdempotentAndReusedCommandIdWithDifferentPayloadIsRefused()throws Exception{
   ready();UUID id=UUID.randomUUID();var me=who(tenant,facility,actor,patient,CAPS);var p=proof(me,patient);
   var intake=cmd(0);var a=coordinator.arrive(me,p,scope(id),intake,null);assertFalse(a.replay());

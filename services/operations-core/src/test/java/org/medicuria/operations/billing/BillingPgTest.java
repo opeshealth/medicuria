@@ -165,6 +165,48 @@ final class BillingPgTest {
   assertTrue(chain(assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=?",f.cell,f.fac))).contains("m19_config_no_delete"));
  }
 
+ /** V1324: a proposal can be refused, is never in force, and may be proposed again; an entry that was in force never comes back. */
+ @Test void aProposalCanBeRefusedAndProposedAgainButAnApprovedEntryNever(){
+  ready();Fx f=new Fx(false);
+  f.config.create(f.c(f.maker),"currencies",f.m("code","XTR","minorDigits",2));
+  assertThrows(WorkflowViolation.class,()->f.config.retire(f.c(f.maker),"currencies","XTR"),"the proposer's right does not refuse");
+  f.config.retire(f.c(f.approver),"currencies","XTR");
+  String q="SELECT status,approved_by,retired_at IS NOT NULL AS ended,minor_digits FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND code=?";
+  var refused=admin().queryForMap(q,f.cell,f.fac,"XTR");
+  assertEquals("RETIRED",refused.get("status"));assertNull(refused.get("approved_by"));assertEquals(true,refused.get("ended"));
+  code("invalid_state",()->f.config.approve(f.c(f.approver),"currencies","XTR"));
+  code("invalid_state",()->f.config.retire(f.c(f.approver),"currencies","XTR"));
+  // proposed again with other content, by another person, who may not approve it either
+  var both=f.actor("m19:config","m19:config_approve");
+  f.config.create(f.c(both),"currencies",f.m("code","XTR","minorDigits",0));
+  code("maker_checker_violation",()->f.config.approve(f.c(both),"currencies","XTR"));
+  code("config_name_in_use",()->f.config.create(f.c(f.maker),"currencies",f.m("code","XTR","minorDigits",2)));
+  f.config.approve(f.c(f.approver),"currencies","XTR");
+  assertEquals("ACTIVE",admin().queryForMap(q,f.cell,f.fac,"XTR").get("status"));
+  // once in force, ended means ended
+  f.config.retire(f.c(f.approver),"currencies","XTR");
+  assertNotNull(admin().queryForMap(q,f.cell,f.fac,"XTR").get("approved_by"));
+  code("config_name_in_use",()->f.config.create(f.c(f.maker),"currencies",f.m("code","XTR","minorDigits",2)));
+  assertTrue(chain(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m19_currencies SET status='DRAFT',approved_by=NULL,approved_at=NULL,retired_at=NULL WHERE cell_id=? AND facility_id=? AND code='XTR'",f.cell,f.fac))).contains("m19_config_invalid_transition"));
+ }
+
+ /** A price has an id of its own: refusing it leaves the charge code free for the next proposal. */
+ @Test void aProposedPriceCanBeRefused(){
+  ready();Fx f=new Fx(false).configured();
+  String from=Instant.now().plus(5,ChronoUnit.DAYS).toString();
+  var p=f.config.create(f.c(f.maker),"tariff-prices",f.m("chargeCode","CC1","currency","XTS","unitPriceMinor",1200,"effectiveFrom",from,"basisRef","TEST"));
+  f.config.retire(f.c(f.approver),"tariff-prices",(String)p.get("key"));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_tariff_prices WHERE cell_id=? AND facility_id=? AND status='RETIRED' AND approved_by IS NULL",Long.class,f.cell,f.fac));
+ }
+
+ /** MONEY-08: the balance printed on a receipt leaves out what a credit note already took off the bill. */
+ @Test void theReceiptBalanceSubtractsCreditNotes(){
+  ready();Fx f=new Fx(false).configured();UUID inv=f.issuedInvoice();f.openShift(f.cashierA,0);   // 2200 due
+  f.billing.creditNote(f.c(f.issuer),inv,f.m("amountMinor",700,"reason","Test: counted twice"));
+  f.pay(f.cashierA,inv,"CASH",1000,"credit-then-pay");
+  assertEquals(500L,admin().queryForObject("SELECT balance_after_minor FROM medicuria_operations.m19_receipts WHERE cell_id=? AND facility_id=? AND invoice_id=?",Long.class,f.cell,f.fac,inv));
+ }
+
  @Test void tariffWindowsCannotOverlapAndMustMatchCurrency(){
   ready();Fx f=new Fx(false);
   f.cfg("currencies",f.m("code","XTS","minorDigits",2));f.cfg("currencies",f.m("code","XTB","minorDigits",2));

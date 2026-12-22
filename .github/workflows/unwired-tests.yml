@@ -39,9 +39,9 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Node contract tests
         run: |
-          node --test             tests/idle_lock_keeps_work.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/adt_commands_bff.test.mjs \
+          node --test             tests/idle_lock_keeps_work.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
-            tests/clinical_bff_csrf.test.mjs \
+            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
@@ -101,9 +101,12 @@ jobs:
             tests/page_print_not_blank.test.mjs \
             tests/page_shared_reads.test.mjs \
             tests/training_day_repairs.test.mjs \
+            tests/emergency_alerts_and_escalation.test.mjs \
             tests/home_reads_once.test.mjs \
+            tests/failed_reads_are_said.test.mjs \
             tests/pharmacy_names_and_reads.test.mjs \
             tests/reception_cashier_drawn_repairs.test.mjs \
+            tests/desk_staff_and_access_repairs.test.mjs \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
             tests/backup_scripts.test.mjs \
             tests/batch3_css_token_rules.test.mjs \
@@ -140,6 +143,10 @@ jobs:
             tests/plain_visible_names.test.mjs \
             tests/job_menus.test.mjs \
             tests/kit_accessibility.test.mjs \
+            tests/critical_alert_announced.test.mjs \
+            tests/late_answer_other_patient.test.mjs \
+            tests/same_name_warning.test.mjs \
+            tests/help_support_line.test.mjs \
             tests/m01_patient_search_web.test.mjs \
             tests/m02_appointment_detail.test.mjs \
             tests/m02_appointment_status_tabs.test.mjs \
@@ -152,7 +159,7 @@ jobs:
             tests/m05_attachments_web.test.mjs \
             tests/m05_note_start_visit.test.mjs \
             tests/m10_task_direction.test.mjs \
-            tests/m11_lab_settings.test.mjs \
+            tests/m11_lab_settings.test.mjs tests/lab_training_repairs.test.mjs \
             tests/m13_pharmacy_prints.test.mjs \
             tests/m14_intent_and_config.test.mjs \
             tests/m17_clinical_panel.test.mjs \
@@ -181,7 +188,7 @@ jobs:
             tests/role_menu_grants.test.mjs \
             tests/saves_are_real.test.mjs \
             tests/screen_server_route_parity.test.mjs tests/emergency_access_overview_route.test.mjs tests/viewer_read_rights.test.mjs \
-            tests/send_to_pharmacy.test.mjs tests/care_consent_at_desk.test.mjs \
+            tests/send_to_pharmacy.test.mjs tests/m08_allergy_and_interaction_ticks.test.mjs tests/care_consent_at_desk.test.mjs tests/ward_rights_form.test.mjs \
             tests/doctor_consultations_calls.test.mjs \
             tests/shell_top_bar_and_size.test.mjs \
             tests/server_code_fallbacks.test.mjs \
@@ -243,7 +250,7 @@ jobs:
             tests/pharmacy_expired_and_controlled.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs \
-            tests/note_signed_alone.test.mjs tests/session_memory.test.mjs
+            tests/note_signed_alone.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

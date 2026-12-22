@@ -32,6 +32,21 @@ export function adminItHomeRole(roleProfile:string|null|undefined):RoleKey|null{
  return role==="director"?null:role;
 }
 
+/** Profiles whose own work is the records desk (drawing 21): the medical records officer and the appointment officer. */
+const RECORDS_PROFILES=new Set(["R37","R09"]);
+/** Profiles that have a drawn role on the human resources desk (lib/hr/people/routes.ts), besides those whose home it is. */
+const HR_PROFILES=new Set(["R31","R31R","R31OH","R58","R32","R32A","R32D","R32H","R32S","R38","R38A","R38D"]);
+/**
+ * May this job open "My work" of the records desk or of human resources? Otherwise the page would draw another job's work. An unknown job is let
+ * through, as everywhere: each list still asks its own service. For HR, a right of the HR service itself (not the person's own workday) opens it too.
+ */
+export function opensDesk(desk:"records"|"hr",roleProfile:string|null|undefined,statuses:Statuses|null|undefined):boolean{
+ if(!roleProfile)return true;
+ const mine=[roleProfile,drawnProfile(roleProfile),dashboardProfile(roleProfile)];
+ if(mine.some(p=>!!p&&(desk==="records"?RECORDS_PROFILES:HR_PROFILES).has(p)))return true;
+ return desk==="hr"&&statuses?.M24!=="role"&&statuses?.M24!=="off";
+}
+
 /** The address of the drawn home when it is a page of its own; null when /workforce draws the home itself or another area was asked for. */
 export function ownHomePage(roleProfile:string|null|undefined,statuses:Statuses|null|undefined,askedArea?:string):string|null{
  if(!roleProfile)return null;

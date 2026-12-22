@@ -80,7 +80,7 @@ public final class BloodRequestStore {
   if(!PRODUCTS.contains(product)||!URGENCY.contains(urgency)||r.units()<1||r.units()>MAX_UNITS||why.length()<3||why.length()>1000)
    throw new WorkflowViolation("invalid_blood_action");
   BigDecimal hb=r.haemoglobin();
-  // V1261: when the hospital requires recorded transfusion consent (M15 setting blood_request_consent_required, default 1 = required),
+  // V1261: when the hospital requires recorded transfusion consent (M15 setting blood_request_consent_required, default 0 = the request is not held),
   // a request without it is refused before anything is written.
   boolean consentRequired=scoped(a,()->org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_request_consent_required")!=0);
   if(consentRequired&&!r.consentRecorded())throw new WorkflowViolation("transfusion_consent_required");

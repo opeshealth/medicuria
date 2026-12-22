@@ -349,6 +349,27 @@ final class MedicationContentBindingPgIntegrationTest {
   var caps=new HashSet<>(a.capabilities());caps.remove("medication:facility");
   return new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),caps,Set.of(patient));
  }
+ /** A hospital without scanners: the reviewed content is used, the dose is checked by hand, and nothing else opens. */
+ @Test void withContentButNoScannerADoseIsCheckedByHandWithASecondPersonAndScansStayRefused()throws Exception{
+  ready();setup();var d=dose();var a=m.nurse();
+  var noScanner=DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(m08),Optional.of(content),Map.of(),UUID.randomUUID(),fx.tenant,clock);
+  var nurse=new DoseAdministrationJdbc(fx.scoped(a),m.on,noScanner);
+  refused("bedside_verification_unavailable",()->nurse.check(a,UUID.randomUUID(),check(d,goodScan(d)),fx.now));
+  var manual=new CheckInput(d.dose(),d.patient(),d.version(),"SYNTHETIC_MANUAL",null,new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,peers.entry.toString()),DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE");
+  peers.entryStatus="WITHDRAWN";refused("medication_withdrawn",()->nurse.check(a,UUID.randomUUID(),manual,fx.now));peers.entryStatus="APPROVED";
+  peers.down=true;refused("content_unavailable",()->nurse.check(a,UUID.randomUUID(),manual,fx.now));peers.down=false;
+  var ck=nurse.check(a,UUID.randomUUID(),manual,fx.now);
+  assertTrue(ck.witnessRequired());
+  refused("witness_required",()->nurse.administer(a,UUID.randomUUID(),give(d,ck),fx.now));
+  var second=m.nurse();
+  new DoseAdministrationJdbc(fx.scoped(second),m.on,noScanner).witness(second,UUID.randomUUID(),new WitnessInput(d.dose(),d.patient(),"ADMINISTRATION",ck.checkId()),fx.now);
+  assertEquals("ADMINISTERED",nurse.administer(a,UUID.randomUUID(),give(d,ck),fx.now).outcome());
+  assertEquals(1L,records(d.dose()));
+  // no content connection at all: as closed as before
+  var closed=DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(m08),Optional.empty(),Map.of(),UUID.randomUUID(),fx.tenant,clock);
+  var d2=dose();var manual2=new CheckInput(d2.dose(),d2.patient(),d2.version(),"SYNTHETIC_MANUAL",null,new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,peers.entry.toString()),DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE");
+  refused("content_unavailable",()->new DoseAdministrationJdbc(fx.scoped(a),m.on,closed).check(a,UUID.randomUUID(),manual2,fx.now));
+ }
  @Test void approvedDowntimeLateEntryIsAvailableOnlyWithBothConnections()throws Exception{
   ready();setup();var d=dose();var a=m.nurse();
   var late=new AdministerInput(d.dose(),d.patient(),null,d.version(),rev(d.patient()),new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,peers.entry.toString()),DOSE,UNIT,ROUTE,SITE,fx.now.minusSeconds(1800),null,"DOWNTIME","SYNTHETIC_LATE",DOWNTIME);

@@ -205,7 +205,7 @@
 .phHome .phLink::after{left:0;right:0;top:50%;height:28px;margin-top:-14px}
 .phStock ul{margin-top:4px}
 /* Stock alert lines, drawn 315 x 20 every 21.5 px (see FILES.md, CONFLICTS: the drawn lines are under the 24 px target size). */
-.phStock li a{display:grid;grid-template-columns:35px 156px 61px auto;align-items:center;height:20px;font-size:12px;color:var(--text);text-decoration:none}
+.phStock li a{display:grid;grid-template-columns:35px 156px 61px auto;align-items:center;min-height:24px;font-size:12px;color:var(--text);text-decoration:none}
 .phStock li+li{margin-top:1.5px}
 .phStock li svg{width:15px;height:15px;color:var(--danger);margin-left:5px}
 .phStock li a>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

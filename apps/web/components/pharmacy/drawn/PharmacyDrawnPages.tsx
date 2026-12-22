@@ -19,6 +19,9 @@ import {allergyGapWords,allergyWords} from "../../../lib/allergies/allergy-readi
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {AlertTriangle,Archive,ArrowLeft,ArrowLeftRight,ArrowUpCircle,Barcode,BookOpen,CalendarClock,Check as CheckIcon,CheckCheck,CircleCheck,ClipboardCheck,Download,Eye,FileText,FolderOpen,Hand,Info,List as ListIcon,Lock,MessageCircleQuestion,MoreHorizontal,PauseCircle,Pill,Play,Plus,Printer,RefreshCw,Send,ShieldCheck,Replace,ShoppingCart,SlidersHorizontal,X,Trash2,Truck,Undo2,Users} from "lucide-react";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {sameNames} from "../../../lib/registry/same-name";
+import {usePatientIdentities} from "../../shared-pickers/pickers";
+import {SameNameNote} from "../../dashboards/kit";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
 import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "../detail-links";
@@ -79,6 +82,11 @@ export function useQueue(){
  const {lang,say}=useSay();const {toast}=useIo();const [tick,setTick]=useState(0);
  const raw=useRead<Row[]>("queue",tick);const rows=rowsOf(raw);
  const names=usePatientNames(rows?.map(r=>s(r.patientRef))??[]);const med=useMedicineNames(lang);
+ // HAZ-24: two patients of the same name in the queue are both marked, on their rows and in the dispense drawer.
+ const refs=(rows??[]).map(r=>s(r.patientRef).toLowerCase()).filter(isId),known=usePatientIdentities(refs);
+ // A pharmacist whose registry read is refused still has the name the queue gives.
+ const same=sameNames(refs,id=>known[id]?.name?known[id]:{name:s(rows?.find(r=>s(r.patientRef).toLowerCase()===id&&!isId(r.patientLabel))?.patientLabel)});
+ const sameNote=(r:Row)=><SameNameNote is={same.get(s(r.patientRef).toLowerCase())} lang={lang}/>;
  const drawer=useDrawer();
  const [labelFor,setLabelFor]=useState("");
  const settled=(m:string)=>{drawer.close();toast(m);setTick(n=>n+1);};
@@ -99,9 +107,9 @@ export function useQueue(){
   const st=stageOf(r);
   if(st==="Handed over"&&isId(r.latestDispenseId)){setLabelFor(s(r.latestDispenseId));return;}
   if(st==="Exception"){location.assign(screenPath("M13-S02")+"?view=exceptions");return;}
-  drawer.open({title:<>{drawerTitle(st,say)} · <PatientOf r={r}/></>,body:<DispenseDrawer key={s(r.orderRef)+" "+s(r.latestDispenseId)} row={r} med={med} onDone={m=>{drawer.close();toast(m);setTick(n=>n+1);}} onLabel={id=>setLabelFor(id)} onCare={kind=>care(kind,r)}/>});
+  drawer.open({title:<>{drawerTitle(st,say)} · <PatientOf r={r}/></>,body:<>{sameNote(r)}<DispenseDrawer key={s(r.orderRef)+" "+s(r.latestDispenseId)} row={r} med={med} onDone={m=>{drawer.close();toast(m);setTick(n=>n+1);}} onLabel={id=>setLabelFor(id)} onCare={kind=>care(kind,r)}/></>});
  };
- return {raw,rows,names,med,disp,care,drawer,refresh:()=>setTick(n=>n+1),labelFor,setLabelFor};
+ return {raw,rows,names,sameNote,med,disp,care,drawer,refresh:()=>setTick(n=>n+1),labelFor,setLabelFor};
 }
 const pid=(r:Row)=>s(r.orderRef).slice(0,8).toUpperCase();
 /** Formulary restriction codes in words; a code that is not a caution (NOT_HIGH_ALERT) shows nothing. */
@@ -131,7 +139,7 @@ function QueuePage(){
 }
 function QueueList({rows,q,time}:{rows:Rows<Row>;q:ReturnType<typeof useQueue>;time:(v:unknown)=>string}){
  const {lang,say}=useSay();
- const cols:Col<Row>[]=[{head:say("Time","Heure"),cell:r=>time(since(r)),sort:r=>since(r)},{head:say("Patient","Patient"),cell:r=>nameOf(r,q.names),sort:r=>nameOf(r,q.names)},
+ const cols:Col<Row>[]=[{head:say("Time","Heure"),cell:r=>time(since(r)),sort:r=>since(r)},{head:say("Patient","Patient"),cell:r=><>{nameOf(r,q.names)}{q.sameNote(r)}</>,sort:r=>nameOf(r,q.names)},
   {head:say("Prescription","Ordonnance"),cell:r=><Link className={css.blue} href={prescriptionHref(r.orderRef)??"#"} >{pid(r)}</Link>,sort:r=>pid(r)},
   {head:say("Priority","Priorité"),cell:r=><Tag tone={priorityOf(r)} text={word(lang,priorityOf(r))}/>,sort:r=>priorityOf(r)},
   {head:say("Status","État"),cell:r=><Tag tone={statusOf(r)} text={word(lang,statusOf(r))}/>,sort:r=>statusOf(r)},

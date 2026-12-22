@@ -13,6 +13,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews|care)$"),
  // Every substitution waiting for approval, and the prescriptions with a question for the doctor (references only).
  new RegExp("^substitutions$"),
+ // The allergy and interaction check of one changed medicine.
+ new RegExp("^substitutions/"+U+"/safety-check$"),
  new RegExp("^questions/open$"),
  new RegExp("^overdue-releases$"),
  new RegExp("^transfers$"),

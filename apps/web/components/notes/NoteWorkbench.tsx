@@ -403,7 +403,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    {screen==="M05-S04"&&<div className="syn-note-actions">
     {btn(x.ready,()=>{void send("note.ready_to_sign",nid);},status==="REVIEW"&&!editorDirty,ClipboardCheck)}
     {btn(x.revise,()=>{void send("note.request_revision",nid);},status==="REVIEW"&&!editorDirty,Undo2)}
-    {btn(x.sign,()=>{void confirmCommit(x.sign).then(ok=>{if(ok)void send("note.sign",nid);});},(status==="READY"||status==="DRAFT"&&note?.secondReviewRequired===false)&&!editorDirty,PenLine,true)}
+    {btn(x.sign,()=>{void confirmCommit(x.sign).then(ok=>{if(ok)void send("note.sign",nid);});},(status==="READY"||(status==="DRAFT"||status==="REVIEW")&&note?.secondReviewRequired===false)&&!editorDirty,PenLine,true)}
    </div>}
    {screen==="M05-S05"&&<>
     <div className="syn-note-actions">

@@ -13,6 +13,7 @@ import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
 import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row} from "../lab-kit";
 import {plainCode} from "../lab-text";
+import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
@@ -169,6 +170,8 @@ export function AnalyserResults(){
   {cur&&!mode&&<LiveDialog lang={l} title={AN_DLG.review!.title[i]+" · "+(str(cur.sourceSystem)||"—")} busy={busy} onClose={closeAn}>
    <DrawnTable label={AN_DLG.review!.title[i]} head={AN_DLG.review!.table!.map(x=>x[i])}><tr><td>{plainCode(str(cur.analyteCode),l)}</td><td>{valueOf(cur)||"—"}</td><td>{str(cur.unit)||"—"}</td><td>{str(cur.referenceLower)||str(cur.referenceUpper)?(str(cur.referenceLower)||"…")+"–"+(str(cur.referenceUpper)||"…"):"—"}</td>
     <td>{str(cur.interpretation)&&str(cur.interpretation)!=="NOT_EVALUATED"?plainCode(str(cur.interpretation),l):"—"}</td><td>{str(cur.previousValueNumeric)||str(cur.previousValueText)?[str(cur.previousValueNumeric)||str(cur.previousValueText),str(cur.previousUnit)].filter(Boolean).join(" "):"—"}</td></tr></DrawnTable>
+   {/* No critical limit was compared with this value: the person who accepts it is told. */}
+   {criticalGap(cur,l)&&<p role="note">{criticalGap(cur,l)!.words}</p>}
    <div className={f.acts}>
     {/* Drawn: only a result without a sample offers this. The service matches by sample number before a result is listed here. */}
     {!str(cur.accessionNo)&&<TaskLink screen="M11-S07" icon={Link2}>{AN_DLG.review!.acts![0]![i]}</TaskLink>}

@@ -12,7 +12,7 @@ import type {DecimalsMap} from "../../../lib/billing-and-cashier/amount";
 import type {Act} from "./Kit";
 import {listOf,numv,str} from "./data";
 import type {Row as R} from "./data";
-import {refusal} from "./CashierDesk";
+import {moneyRefusal,refusal} from "./CashierDesk";
 
 type Words=(s:string)=>string;
 type Money=(minor:unknown,cur:unknown)=>string;
@@ -62,5 +62,5 @@ export function payDepositRefundAct({w,can,refund,done}:{w:Words;can:Can;refund:
   form:{title:w("Pay back an approved refund"),ok:w("Record refund paid"),info:w("A deposit is given back the way it was paid. Cash leaves your open drawer."),
    fields:[{k:"ref",label:w("Reference or signed slip number"),type:"text"}],
    run:async v=>{const r=await call("POST","deposit-refunds/"+str(refund.refundId)+"/settle",{body:{settlementRef:v.ref.trim(),...(refund.version!=null?{expectedVersion:numv(refund.version)}:{})}});
-    if(!r.ok)return depositRefusal(w,r.code);done();return "";}}};
+    if(!r.ok)return r.kind==="unavailable"||r.kind==="offline"?moneyRefusal(w,r):depositRefusal(w,r.code);done();return "";}}};
 }

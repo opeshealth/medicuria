@@ -4,8 +4,8 @@
  * "Transfer coordination" under Inpatients; "Discharge planning", "Discharge authorisation" under
  * Follow-ups), wired to the M04 ADT commands the encounter workbenches use
  * (POST /api/clinical/longitudinal/{patient}/{encounter}/adt-commands, fenced on the summary
- * revision; see encounter-commands.ts). The service keeps the maker–checker rules: an admission is
- * approved by a different person, a transfer is accepted by a different person, and a discharge is
+ * revision; see encounter-commands.ts). The doctor's request approves the admission and accepts the transfer at once,
+ * unless the hospital asks for a second person (rules encounter.admission_second_person and encounter.transfer_second_person); a discharge is
  * only authorised after a plan. Refusals are said in words.
  *
  * Fields the ADT commands do not carry are written into the text they do carry, under their own
@@ -22,14 +22,15 @@ import {BedDouble,Check,ClipboardPlus,LogOut,Send,X} from "lucide-react";
 import {confirmAccessible} from "../../kit";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
+import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
-import {proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
+import {confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
 
 const TEXT={
  en:{admissionTitle:"Admission assessment",transferTitle:"Transfer coordination",planningTitle:"Discharge planning",authorTitle:"Discharge authorisation",
-  patient:"Patient",encounter:"Visit",choosePatient:"Choose a patient first.",reason:"Reason for admission *",breathing:"Breathing /min",oxygen:"Oxygen %",temperature:"Temperature °C",consented:"The patient or family consented to admission",needConsent:"Tick that the patient or family consented to admission.",condNow:"Condition now and care during the move *",ward:"Ward",condition:"Condition on admission",stable:"Stable",unstable:"Unstable",plan:"Plan",
+  patient:"Patient",encounter:"Visit",choosePatient:"Choose a patient first.",reason:"Reason for admission *",breathing:"Breathing /min",oxygen:"Oxygen %",temperature:"Temperature °C",consented:"The patient or family consented to admission",condNow:"Condition now and care during the move *",ward:"Ward",condition:"Condition on admission",stable:"Stable",unstable:"Unstable",plan:"Plan",
   admit:"Admit",approve:"Approve admission",proposeBed:"Propose bed",bed:"Bed",chooseBed:"Choose a free bed in this ward.",
   from:"From",to:"To",transferReason:"Reason for transfer *",escort:"Escort needed",escortNo:"No",escortYes:"Yes",transferWhy:"Not connected: the transfer service keeps only the destination ward; the reason, the condition and care during the move, and an escort cannot be sent with the request.",
   trfNeedReason:"Write the reason for the transfer and the care during the move.",trfDetailsSaved:"Transfer requested; reason, care and escort saved.",trfDetailsFailed:"Transfer requested, but the reason, care and escort were not saved. Save them again.",trfDetailsUnread:"The saved reason, care and escort could not be read.",
@@ -39,15 +40,15 @@ const TEXT={
   authorise:"Authorise discharge",planFirst:"Submit the discharge plan first; the discharge can only be authorised after it.",
   needReason:"Enter the reason for admission.",needPlan:"Write the discharge plan.",needSummary:"Write the summary.",needAuthority:"Enter who authorises the discharge.",
   needWard:"Choose the destination ward.",needBed:"Choose a ward and a free bed first.",
-  saved:"Saved.",requested:"Admission requested. It now waits for approval by a different person.",approved:"Admission approved.",bedProposed:"Bed proposed.",
+  saved:"Saved.",requested:"Admission requested. It now waits for approval.",approved:"Admission approved.",bedProposed:"Bed proposed.",
   transferRequested:"Transfer requested.",transferAccepted:"Transfer accepted.",transferRecorded:"Transfer recorded.",planSaved:"Discharge plan saved.",
-  authorised:"Discharge authorised. The visit has ended.",noteSaved:"The discharge summary was saved as a note on the visit.",
-  stage:"Visit stage:",pendingAdmission:"Admission requested, waiting for approval by a different person.",approvedAdmission:"Admission approved.",
-  pendingTransfer:"Transfer requested, waiting for acceptance by a different person.",acceptedTransfer:"Transfer accepted, waiting to be recorded.",
-  noAdmission:"No admission is requested for this visit.",noTransfer:"No transfer is requested for this visit.",confirmApprove:"Approve this admission? You must not be the person who requested it.",
+  authorised:"Discharge authorised. The visit has ended.",outcomeWaits:"Your hospital asks another person to confirm the discharge. The bed is freed then.",outcomeNotConfirmed:"The discharge is signed, but the bed is not free yet. ",noteSaved:"The discharge summary was saved as a note on the visit.",
+  stage:"Visit stage:",pendingAdmission:"Admission requested, waiting for approval.",approvedAdmission:"Admission approved.",
+  pendingTransfer:"Transfer requested, waiting for acceptance.",acceptedTransfer:"Transfer accepted, waiting to be recorded.",
+  noAdmission:"No admission is requested for this visit.",noTransfer:"No transfer is requested for this visit.",confirmApprove:"Approve this admission?",
   confirmAccept:"Accept this transfer?",confirmCancel:"Cancel this transfer request?",confirmRecord:"Record that the patient has moved?",confirmAuthorise:"Authorise this discharge? Authorising ends the visit."},
  fr:{admissionTitle:"Évaluation à l’admission",transferTitle:"Coordination du transfert",planningTitle:"Planification de sortie",authorTitle:"Autorisation de sortie",
-  patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission *",breathing:"Respiration /min",oxygen:"Oxygène %",temperature:"Température °C",consented:"Le patient ou la famille a consenti à l’admission",needConsent:"Cochez que le patient ou la famille a consenti à l’admission.",condNow:"État actuel et soins pendant le déplacement *",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
+  patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission *",breathing:"Respiration /min",oxygen:"Oxygène %",temperature:"Température °C",consented:"Le patient ou la famille a consenti à l’admission",condNow:"État actuel et soins pendant le déplacement *",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
   admit:"Admettre",approve:"Approuver l’admission",proposeBed:"Proposer le lit",bed:"Lit",chooseBed:"Choisissez un lit libre dans ce service.",
   from:"De",to:"Vers",transferReason:"Motif du transfert *",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Non connecté : le service des transferts ne garde que le service de destination ; le motif, l’état et les soins pendant le déplacement, et une escorte ne peuvent pas être envoyés avec la demande.",
   trfNeedReason:"Écrivez le motif du transfert et les soins pendant le déplacement.",trfDetailsSaved:"Transfert demandé ; motif, soins et escorte enregistrés.",trfDetailsFailed:"Transfert demandé, mais le motif, les soins et l’escorte n’ont pas été enregistrés. Enregistrez-les de nouveau.",trfDetailsUnread:"Le motif, les soins et l’escorte enregistrés n’ont pas pu être lus.",
@@ -57,17 +58,19 @@ const TEXT={
   authorise:"Autoriser la sortie",planFirst:"Soumettez d’abord le plan de sortie ; la sortie ne peut être autorisée qu’ensuite.",
   needReason:"Saisissez le motif d’admission.",needPlan:"Écrivez le plan de sortie.",needSummary:"Écrivez le résumé.",needAuthority:"Indiquez qui autorise la sortie.",
   needWard:"Choisissez le service de destination.",needBed:"Choisissez d’abord un service et un lit libre.",
-  saved:"Enregistré.",requested:"Admission demandée. Elle attend l’approbation d’une autre personne.",approved:"Admission approuvée.",bedProposed:"Lit proposé.",
+  saved:"Enregistré.",requested:"Admission demandée. Elle attend une approbation.",approved:"Admission approuvée.",bedProposed:"Lit proposé.",
   transferRequested:"Transfert demandé.",transferAccepted:"Transfert accepté.",transferRecorded:"Transfert enregistré.",planSaved:"Plan de sortie enregistré.",
-  authorised:"Sortie autorisée. La visite est terminée.",noteSaved:"Le résumé de sortie a été enregistré comme note sur la visite.",
-  stage:"Étape de la visite :",pendingAdmission:"Admission demandée, en attente d’approbation par une autre personne.",approvedAdmission:"Admission approuvée.",
-  pendingTransfer:"Transfert demandé, en attente d’acceptation par une autre personne.",acceptedTransfer:"Transfert accepté, en attente d’enregistrement.",
-  noAdmission:"Aucune admission n’est demandée pour cette visite.",noTransfer:"Aucun transfert n’est demandé pour cette visite.",confirmApprove:"Approuver cette admission ? Vous ne devez pas être la personne qui l’a demandée.",
+  authorised:"Sortie autorisée. La visite est terminée.",outcomeWaits:"Votre hôpital demande qu’une autre personne confirme la sortie. Le lit sera alors libéré.",outcomeNotConfirmed:"La sortie est signée, mais le lit n’est pas encore libre. ",noteSaved:"Le résumé de sortie a été enregistré comme note sur la visite.",
+  stage:"Étape de la visite :",pendingAdmission:"Admission demandée, en attente d’approbation.",approvedAdmission:"Admission approuvée.",
+  pendingTransfer:"Transfert demandé, en attente d’acceptation.",acceptedTransfer:"Transfert accepté, en attente d’enregistrement.",
+  noAdmission:"Aucune admission n’est demandée pour cette visite.",noTransfer:"Aucun transfert n’est demandé pour cette visite.",confirmApprove:"Approuver cette admission ?",
   confirmAccept:"Accepter ce transfert ?",confirmCancel:"Annuler cette demande de transfert ?",confirmRecord:"Enregistrer que le patient a rejoint le service ?",confirmAuthorise:"Autoriser cette sortie ? L’autorisation met fin à la visite."}
 } as const;
 type W=(typeof TEXT)[Lang];
 
-function useEncounterForms(lang:Lang){
+/** `clear` empties the fields of the form. It runs whenever another patient, or another visit, is chosen: what was written about one patient
+ *  is never left on the form of the next. */
+function useEncounterForms(lang:Lang,clear:()=>void){
  const t=TEXT[lang];
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
  const [summary,setSummary]=useState<EncounterSummary|null>(null);
@@ -81,20 +84,29 @@ function useEncounterForms(lang:Lang){
    if("revision" in r)setSummary(r);
    else setSummaryError(refusedWords(r.code,lang));});
   return()=>{live=false;};},[patient,encounter,lang,attempt]);
- const pickPatient=(v:string)=>{setConsentStops(false);setPatient(v);setEncounter("");};
- const pickEncounter=(v:string)=>setEncounter(v);
+ // The visit on the form now, so that an answer arriving late for the previous patient is not shown under this one.
+ const now=useRef("");now.current=patient+"|"+encounter;
+ const pickPatient=(v:string)=>{if(v!==patient)clear();setConsentStops(false);setPatient(v);setEncounter("");};
+ // Choosing the first visit of the same patient keeps what is already written; changing from one visit to another clears it.
+ const pickEncounter=(v:string)=>{if(encounter&&v!==encounter)clear();setEncounter(v);};
  /** Runs one ADT command; true when it was accepted, false otherwise. */
  const run=async(operation:string,inputs:Record<string,string>,okWords:string,confirm?:string):Promise<boolean>=>{
   if(!patient||!encounter){setError(t.choosePatient);return false;}
   if(busy)return false;
   if(confirm&&!(await confirmAccessible(confirm,lang,{title:okWords,confirmLabel:okWords})))return false;
   setBusy(true);setError("");setMessage("");
+  const asked=patient+"|"+encounter;
   const r=await adtCommand(patient,encounter,operation,inputs,ledger);
   setBusy(false);
+  if(now.current!==asked)return r.ok;
   if(!r.ok){setError(refusedWords(r.code,lang));return false;}
   setMessage(okWords);
   const fresh=await readEncounterSummary(patient,encounter);
-  if("revision" in fresh)setSummary(fresh);
+  if(now.current!==asked)return true;
+  if("revision" in fresh){setSummary(fresh);
+   // The request can already be the decision (no second person at this hospital): say what the record now says, not what usually follows.
+   if(operation==="encounter.request_admission"&&fresh.adt?.admissionApproved)setMessage(t.approvedAdmission);
+   if(operation==="encounter.request_transfer"&&fresh.adt?.transferAccepted)setMessage(t.acceptedTransfer);}
   return true;
  };
  const status=summary?.adt?.admissionRequested?(summary.adt.admissionApproved?t.approvedAdmission:t.pendingAdmission):
@@ -111,18 +123,19 @@ function useEncounterForms(lang:Lang){
 
 /* ---------- Admission assessment ---------- */
 export function AdmissionAssessmentDrawn({lang:asked}:{lang?:Lang}){
- const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const lang=useLang(asked),e=useEncounterForms(lang,()=>{setReason("");setWard("");setBed("");setCondition("Stable");setPlan("");setRr("");setSpo2("");setTemp("");setConsent(false);}),t=e.t;
  const [reason,setReason]=useState(""),[ward,setWard]=useState(""),[bed,setBed]=useState(""),[condition,setCondition]=useState("Stable"),[plan,setPlan]=useState("");
  const [rr,setRr]=useState(""),[spo2,setSpo2]=useState(""),[temp,setTemp]=useState(""),[consent,setConsent]=useState(false);
  // The drawn vital signs travel inside the admission reason (the admission request keeps one free-text reason).
  const vitals=[[t.breathing,rr],[t.oxygen,spo2],[t.temperature,temp]].filter(([,v])=>v.trim()).map(([l,v])=>l+": "+v.trim()).join(" · ");
- const folded=[reason.trim(),vitals,t.condition+": "+(condition==="Stable"?t.stable:t.unstable),plan.trim()?t.plan+": "+plan.trim():""].filter(Boolean).join("\n");
+ const folded=[reason.trim(),vitals,t.condition+": "+(condition==="Stable"?t.stable:t.unstable),plan.trim()?t.plan+": "+plan.trim():"",consent?t.consented:""].filter(Boolean).join("\n");
  const active=e.summary&&e.summary.stage==="ACTIVE";
- return <form className={cx.card} aria-label={t.admissionTitle} onSubmit={ev=>{ev.preventDefault();if(!reason.trim()){e.setError(t.needReason);return;}if(!consent){e.setError(t.needConsent);return;}
+ return <form className={cx.card} aria-label={t.admissionTitle} onSubmit={ev=>{ev.preventDefault();if(!reason.trim()){e.setError(t.needReason);return;}
+  // The consent tick is optional (owner, 22 December 2026): when ticked it is written with the reason, and it never stops the admission.
   // The request, then the ward asked and the reason for "Waiting for a bed" (V1163). Pressing again after a failure sends only the details.
   void (async()=>{const ok=e.summary?.adt?.admissionRequested?true:await e.run("encounter.request_admission",{reason:folded},t.requested);if(!ok)return;
    const sent=await sendAdmissionDetails({patientId:e.patient,encounterId:e.encounter},ward,reason,e.ledger);
-   e.setError(sent.ok?"":refusedWords(sent.code,lang));if(sent.ok)e.setMessage(t.requested);})();}}>
+   e.setError(sent.ok?"":refusedWords(sent.code,lang));if(sent.ok&&e.summary?.adt?.admissionRequested)e.setMessage(e.summary.adt.admissionApproved?t.approvedAdmission:t.requested);})();}}>
   {e.pickers}
   <div className={cx.formGrid}>
    <div className={cx.full}><Field id="adm-reason" label={t.reason}><textarea id="adm-reason" className={cx.in} maxLength={1000} value={reason} onChange={ev=>setReason(ev.target.value)}/></Field></div>
@@ -159,7 +172,7 @@ function WardField({lang,value,onChange}:{lang:Lang;value:string;onChange:(v:str
 /* ---------- Transfer coordination ---------- */
 type Placement={ward:string|null;bed:string|null}|null|"unread";
 export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
- const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const lang=useLang(asked),e=useEncounterForms(lang,()=>{setWard("");setReason("");setCare("");setEscort(false);setDetailsNote(null);}),t=e.t;
  const [ward,setWard]=useState(""),[place,setPlace]=useState<Placement>(null);
  const [reason,setReason]=useState(""),[care,setCare]=useState(""),[escort,setEscort]=useState(false),[detailsNote,setDetailsNote]=useState<string|null>(null);
  const detailsCmd=useRef<{key:string;id:string}|null>(null);
@@ -209,7 +222,7 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
   {detailsNote&&<p role="status">{detailsNote}</p>}
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
   <Acts>
-   <Btn primary icon={Send} type="submit" busy={e.busy} why={!ward?t.needWard:e.summary?.adt?.transferRequested?t.pendingTransfer:null}>{t.requestTransfer}</Btn>
+   <Btn primary icon={Send} type="submit" busy={e.busy} why={!ward?t.needWard:e.summary?.adt?.transferRequested?(e.summary.adt.transferAccepted?t.acceptedTransfer:t.pendingTransfer):null}>{t.requestTransfer}</Btn>
    <Btn icon={Check} busy={e.busy} why={!e.summary?.adt?.transferRequested?t.noTransfer:e.summary.adt.transferAccepted?t.transferAccepted:null}
     onClick={()=>void e.run("encounter.accept_transfer",{},t.transferAccepted,t.confirmAccept)}>{t.acceptTransfer}</Btn>
    <Btn icon={BedDouble} busy={e.busy} why={!e.summary?.adt?.transferRequested||!e.summary.adt.transferAccepted?t.acceptedTransfer:null}
@@ -222,7 +235,7 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
 
 /* ---------- Discharge planning ---------- */
 export function DischargePlanningDrawn({lang:asked}:{lang?:Lang}){
- const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const lang=useLang(asked),e=useEncounterForms(lang,()=>{setDate("");setNeeds("");setFollow("");setMeds("");}),t=e.t;
  const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState("");
  const folded=[[t.expectedDate+": "+date,date],[t.needsHome+": "+needs.trim(),needs.trim()],[t.followVisit+": "+follow.trim(),follow.trim()],[t.medsHome+": "+meds.trim(),meds.trim()]].filter(([,v])=>v).map(([l])=>l).join("\n");
  return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded.slice(0,4096)},t.planSaved);}}>
@@ -240,7 +253,7 @@ export function DischargePlanningDrawn({lang:asked}:{lang?:Lang}){
 
 /* ---------- Discharge authorisation ---------- */
 export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
- const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
+ const lang=useLang(asked),e=useEncounterForms(lang,()=>{setCondition("Improved");setSummary("");setAuthority("");}),t=e.t;
  const [condition,setCondition]=useState("Improved"),[summary,setSummary]=useState(""),[authority,setAuthority]=useState("");
  const condWord=condition==="Improved"?t.improved:condition==="Unchanged"?t.unchanged:t.against;
  const planned=e.summary?.stage==="DISCHARGE_PLANNED";
@@ -257,7 +270,11 @@ export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
   const stay={patientId:e.patient,encounterId:e.encounter},why=condWord+": "+summary.trim(),against=condition==="Against advice";
   if(against){const left=await proposeStayOutcome(stay,"LEFT_AGAINST_ADVICE",why,e.ledger);if(!left.ok){e.setError(refusedWords(left.code,lang));return;}}
   const ok=await e.run("encounter.authorize_discharge",{authority:authority.trim()},t.noteSaved+" "+t.authorised);
-  if(ok&&!against){const told=await proposeStayOutcome(stay,"DISCHARGED",why,e.ledger);if(!told.ok)e.setError(refusedWords(told.code,lang));}
+  if(!ok)return;
+  if(!against){const told=await proposeStayOutcome(stay,"DISCHARGED",why,e.ledger);if(!told.ok){e.setError(refusedWords(told.code,lang));return;}}
+  // The doctor finishes the discharge: the outcome is confirmed at once and the bed is free, unless the hospital asks for a second person.
+  const end=await confirmStayOutcome(stay,e.ledger);
+  if(!end.ok)e.setError(end.waiting?t.outcomeWaits:t.outcomeNotConfirmed+refusedWords(end.code,lang));
  };
  return <form className={cx.card} aria-label={t.authorTitle} onSubmit={ev=>{ev.preventDefault();void submit();}} noValidate>
   {e.pickers}
@@ -266,6 +283,7 @@ export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
    <Field id="da-condition" label={t.dischargeCondition}><select id="da-condition" className={cx.in} value={condition} onChange={ev=>setCondition(ev.target.value)}><option value="Improved">{t.improved}</option><option value="Unchanged">{t.unchanged}</option><option value="Against advice">{t.against}</option></select></Field>
    <Field id="da-authority" label={t.authority}><input id="da-authority" className={cx.in} maxLength={256} autoComplete="off" value={authority} onChange={ev=>setAuthority(ev.target.value)}/></Field>
   </div>
+  <OpenOrdersNotice patient={e.patient} encounter={e.encounter} lang={lang}/>
   {e.summary&&!planned&&<p role="note">{t.planFirst}</p>}
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
   <Acts><Btn primary icon={LogOut} type="submit" busy={e.busy}>{t.authorise}</Btn></Acts>

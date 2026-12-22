@@ -425,7 +425,7 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
   globalThis.__officeSearch=new URLSearchParams("desk=register");
   const rg=render(board,all,loaded),rt=text(rg);
   const order=["Who is the patient?","Family name *","Given names *","Also known as","Date of birth is *","Date of birth (day/month/year)","Age in years, if the date is not known","Sex *","Language *",
-   "Contact and next of kin","Phone","Town and quarter","Next of kin","Next of kin phone","Identity document and consent","ID document","Document number","Issued by","Consent to keep this record *",
+   "Contact and next of kin","Phone","Town and quarter","Next of kin","Next of kin phone","Identity document and consent","ID document","Document number","Issued by","Consent to keep this record",
    "The Health ID comes from OHN. Medicuria links it later and never invents one.","Clear","Save patient"];
   let at=-1;for(const w of order){const k=rt.indexOf(w,at+1);assert.ok(k>at,w);at=k;}
   const sex=rg.slice(rg.indexOf("Sex *"),rg.indexOf("</select>",rg.indexOf("Sex *")));

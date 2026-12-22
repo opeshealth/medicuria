@@ -289,6 +289,7 @@ public final class ProductionCompositionRoot {
     // First delivery: a signature that names a consultation point sends the patient there (the request is written in the signature's own
     // transaction), and the answer says where the patient is.
     .sendingSignedTo(eligibility)
+    .alertingEscalations(org.medicuria.triage.TriageEscalationRelay::raise)
     // V490: a committed triage call, call again or no answer is recorded with the number and the door, and a call tells the patient.
     .announcedBy((a,command,triageCase,patient,outcome,at)->new org.medicuria.triage.QueueCalls(()->scoped.open(a)).triage(a,command,triageCase,patient,outcome,at)),clock)
     .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageCommandHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason());});
@@ -357,7 +358,6 @@ public final class ProductionCompositionRoot {
   var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
 
   // Gated modules are always mounted. Their own gates answer 503 module_not_authorized before authentication unless the flag and reference are both set.
-  var allergies=new AllergyHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M07",env::get));
   var imagingGate=ImagingModuleGate.fromEnvironment(env::get);
   // Each adapter is the refusing one until the facility supplies its complete configuration.
   var imagingAppointments=M02AppointmentReader.configured(env::get,cfg.cell(),cfg.tenant(),clock);
@@ -383,10 +383,16 @@ public final class ProductionCompositionRoot {
   // M08 reads the active, independently reviewed M30 content when MEDICURIA_M08_CONTENT_* is configured. Otherwise the services refuse (formulary_unavailable, rule_evaluator_unconfigured), even when the gate is open.
   var medicationGate=new ModuleGate("M08",env::get);
   var medicationContent=M30Content.configured(env,cfg.cell(),cfg.tenant(),clock);
-  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),medicationContent.map(M30MedicationContent::new).map(m->MedicationHttpHandler.over(medicationGate,m,m)).orElseGet(()->MedicationHttpHandler.refusing(medicationGate)),medicationGate,clock);
+  var medicationServices=medicationContent.map(M30MedicationContent::new).map(m->MedicationHttpHandler.over(medicationGate,m,m)).orElseGet(()->MedicationHttpHandler.refusing(medicationGate));
+  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),medicationServices,medicationGate,clock);
+  // An allergy change moves the patient's safety revision on: M08 assesses the prescriptions in force again right after it.
+  var allergies=new AllergyHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M07",env::get),
+    (a,command,patient,now)->medicationServices.orders(()->scoped.open(a)).recheckOthers(a,command,patient,null,now));
 
   // M09 reads doses from M08 through the adapter, so it needs both gates. M30 content and M36 bedside verification (MEDICURIA_M09_DEVICES_*) are used only when both are configured; otherwise check and administer refuse, DOWNTIME entry included (downtime_entry_unavailable).
-  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(medicationGate),medicationContent,env,cfg.cell(),cfg.tenant(),clock));
+  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(medicationGate),medicationContent,env,cfg.cell(),cfg.tenant(),clock),
+    // A recorded dose moves the safety revision on when the hospital's registry lists it: the next dose must not wait for a doctor.
+    (a,command,patient,now)->medicationServices.orders(()->scoped.open(a)).recheckOthers(a,command,patient,null,now));
 
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get))
@@ -486,6 +492,9 @@ public final class ProductionCompositionRoot {
    // Critical imaging findings and their escalation become M37 staff messages, over the alert connection MEDICURIA_M06_ALERTS_*.
    var imagingAlerts=org.medicuria.imaging.ImagingAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
    if(imagingAlerts!=null)imagingAlerts.start(Duration.ofSeconds(5));
+   // An escalation at triage becomes one CRITICAL M37 message to the doctor on duty (copied to hospital management), over the same alert connection.
+   var triageEscalations=org.medicuria.triage.TriageEscalationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(triageEscalations!=null)triageEscalations.start(Duration.ofSeconds(5));
    // What a nurse reports to the doctor (V1165): sent to M37 over the MEDICURIA_M06_ALERTS_* connection. Without it the reports are kept and stay "not delivered".
    var doctorReports=org.medicuria.nursing.NurseDoctorReportRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
    if(doctorReports!=null)doctorReports.start(Duration.ofSeconds(5));

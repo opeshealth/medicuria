@@ -119,11 +119,11 @@ export function parseLabOrders(body:unknown):LabOrder[]|null{
   return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),tests:tests||"—",status:str(o.status),by:actorOf(o,["requestedBy","orderedBy","createdBy"]),at:timeOf(o,["requestedAt","createdAt"])};
  }).filter(o=>UUID.test(o.orderId)):null;
 }
-export type LabResult={test:string;value:string;by:string|null;at:string|null;status:string;interpretation:string};
+export type LabResult={test:string;value:string;by:string|null;at:string|null;status:string;interpretation:string;/** The row as sent, for the words on a value no critical limit was compared with. */raw:Row};
 export function parseLabResults(body:unknown):LabResult[]|null{
  const rows=listOf(body,["results","items"]);
  return rows?rows.map(r=>({test:str(r.analyteCode)||str(r.testCode)||"—",value:(r.valueNumeric!=null?String(r.valueNumeric):str(r.valueText)||str(r.value)||"—")+(str(r.unit)?" "+str(r.unit):""),
-  by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status),interpretation:str(r.interpretation)})).filter(r=>r.status==="VERIFIED"):null;
+  by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status),interpretation:str(r.interpretation),raw:r})).filter(r=>r.status==="VERIFIED"):null;
 }
 
 export type Imaging={requestId:string;encounterId:string;patientId:string;study:string;state:string;requestedBy:string|null;requestedAt:string|null;by:string|null;at:string|null;critical:boolean};

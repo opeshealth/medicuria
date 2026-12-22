@@ -35,6 +35,9 @@ class PharmacyPgIntegrationTest {
   @Override public Ticket requestTicket(Actor a,TicketRequest r){issued.incrementAndGet();return new Ticket(UUID.randomUUID(),r.dispenseId(),safetyRevision,r.orderVersion(),r.reservationDigest(),Instant.now().plus(ttl));}
   volatile boolean visible=true;volatile String allergy="NO_KNOWN_ALLERGIES";
   @Override public String allergyState(Actor a,UUID patient){return allergy;}
+  /** null: the approved list could not be read. */
+  volatile InteractionList interactions=NO_LIST;static final InteractionList NO_LIST=new InteractionList(false,null,List.of(),List.of());
+  @Override public InteractionList interactionList(Actor a){InteractionList l=interactions;if(l==null)throw new Violation("substitute_check_unavailable");return l;}
   @Override public boolean prescriptionVisible(Actor a,UUID order){return visible;}
   @Override public Decision consume(Actor a,ConsumeRequest r){
    Decision d=new Decision(UUID.randomUUID(),r.ticketId(),r.dispenseId(),outcome,decisionRevision>0?decisionRevision:r.safetyRevision(),outcome==Outcome.DENIED?"SYN_DENIED":null);
@@ -78,7 +81,7 @@ class PharmacyPgIntegrationTest {
  @BeforeEach void scope(){
   assumeTrue("1".equals(System.getenv("MEDICURIA_PHARMACY_PG_TEST")));
   ENV.values.clear();ENV.enable();NOW.set(null);
-  m08.safetyRevision=7;m08.ttl=Duration.ofMinutes(5);m08.loseConsume=false;m08.outcome=Outcome.AUTHORIZED;m08.decisionRevision=-1;m08.failConfirm=false;m08.allergy="NO_KNOWN_ALLERGIES";
+  m08.safetyRevision=7;m08.ttl=Duration.ofMinutes(5);m08.loseConsume=false;m08.outcome=Outcome.AUTHORIZED;m08.decisionRevision=-1;m08.failConfirm=false;m08.allergy="NO_KNOWN_ALLERGIES";m08.interactions=FakeM08.NO_LIST;
   cell=UUID.randomUUID();fac=UUID.randomUUID();
   maker=actor(UUID.randomUUID(),ALL);checker=actor(UUID.randomUUID(),ALL);pharm=actor(UUID.randomUUID(),ALL);second=actor(UUID.randomUUID(),ALL);feed=actor(UUID.randomUUID(),Set.of(Perm.FEED));
  }
@@ -177,7 +180,9 @@ class PharmacyPgIntegrationTest {
   m08.allergy="UNKNOWN";
   assertEquals("allergy_status_unread",refused(()->dispense.requestRelease(tech,k(),d)),"an unread allergy record is never taken as no allergy");
   m08.allergy="HAS_ALLERGIES";
-  dispense.requestRelease(pharm,k(),d); // the pharmacist decides
+  assertEquals("allergy_reason_required",refused(()->dispense.requestRelease(pharm,k(),d)),"the service asks, not only the screen");
+  assertEquals("allergy_reason_required",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,null,null,"  a "))));
+  dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,null,null,"synthetic reason")); // the pharmacist decides
   assertEquals("pharmacist_required",refused(()->dispense.reviewDecision(tech,k(),o,new DispenseService.ReviewDecision("AUTHORIZE",null,null))));
   UUID hold=id(dispense.putHold(pharm,k(),o,new DispenseService.HoldOrder("synthetic hold reason",null)),"holdId");
   assertEquals("pharmacist_required",refused(()->dispense.releaseHold(tech,k(),hold,null)));
@@ -185,6 +190,51 @@ class PharmacyPgIntegrationTest {
   UUID own=id(dispense.putHold(tech,k(),o,new DispenseService.HoldOrder("synthetic hold reason",null)),"holdId");
   dispense.releaseHold(tech,k(),own,null);
   assertEquals("permission_denied",refused(()->exceptions.sweep(tech,k())));
+ }
+ @Test void anUnreadAllergyRecordIsAnsweredByTheSamePharmacist(){
+  configure();batch(PROD,"UNREAD-1",days(90),"10");
+  UUID d=reserved(order("1"),"1");
+  m08.allergy="UNKNOWN";
+  long issued=m08.issued.get();
+  assertEquals("allergy_unread_not_acknowledged",refused(()->dispense.requestRelease(pharm,k(),d)),"an older screen sends no body");
+  assertEquals("allergy_unread_not_acknowledged",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(false,null,null,null))));
+  assertEquals(issued,m08.issued.get(),"no ticket was asked for");
+  Actor tech=technician();
+  assertEquals("allergy_status_unread",refused(()->dispense.requestRelease(tech,k(),d,new DispenseService.ReleaseRequest(true,null,null,null))),"a technician's tick does not replace the pharmacist");
+  assertEquals("RELEASE_REQUESTED",body(dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(true,null,null,null))).get("status"),"the same person goes on");
+  assertEquals("true",scalar("SELECT details->>'allergyUnreadAcknowledged' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='RELEASE_TICKET_ISSUED' AND actor_id=?",d,pharm.id()));
+ }
+ /** An order of this patient for a medicine of the medicines list. */
+ UUID orderOf(UUID patient,String product,String status,String sourceStatus){
+  UUID o=UUID.randomUUID();
+  dispense.feedOrder(feed,k(),o,new DispenseService.OrderFeed(patient,"Synthetic Patient",1,product,"2",UNIT,"urn:synthetic:units",UNIT,"SYN_ROUTINE",status,UUID.randomUUID(),sourceStatus));
+  return o;
+ }
+ @Test void aChangedMedicineIsCheckedBeforeItIsReleased(){
+  String alt=UUID.randomUUID().toString().toUpperCase(Locale.ROOT),held=UUID.randomUUID().toString().toUpperCase(Locale.ROOT),stopped=UUID.randomUUID().toString().toUpperCase(Locale.ROOT);
+  configure(alt,false,"100");batch(alt,"ALT-CHECK",days(90),"10");
+  UUID patient=UUID.randomUUID(),o=orderOf(patient,PROD,"ACTIVE",null),other=orderOf(patient,held,"CANCELLED","HELD");
+  orderOf(patient,stopped,"CANCELLED","DISCONTINUED");orderOf(UUID.randomUUID(),stopped,"ACTIVE",null);
+  UUID s=id(dispense.proposeSubstitution(pharm,k(),o,new DispenseService.NewSubstitution(alt,"synthetic reason")),"substitutionId");
+  dispense.decideSubstitution(second,k(),s,new DispenseService.Decide(true));
+  UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(o,alt,"1",UNIT,LOC,s,"LOW_STOCK")),"dispenseId");
+  m08.interactions=null;
+  assertEquals("substitute_check_unavailable",refused(()->dispense.requestRelease(pharm,k(),d)),"an unread list is never a pass");
+  // A stopped order and another patient's order are not compared; an order on hold is.
+  var pairs=List.of(new ReleaseAuthority.InteractionPair(Set.of(alt),Set.of(held,stopped),"MAJOR","SYN_CODE","OVERRIDE_REQUIRED"));
+  m08.interactions=new ReleaseAuthority.InteractionList(true,1L,pairs,List.of("SYN_REASON"));
+  Map<String,Object> seen=dispense.substituteCheck(pharm,s);
+  assertEquals("FINDINGS",seen.get("status"));
+  assertTrue(seen.get("findings").toString().contains(other.toString()));
+  assertFalse(seen.get("findings").toString().contains(stopped));
+  String digest=(String)seen.get("digest");
+  assertEquals("substitute_check_not_acknowledged",refused(()->dispense.requestRelease(pharm,k(),d)));
+  assertEquals("substitute_override_required",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,digest,null,null))));
+  m08.allergy="HAS_ALLERGIES";
+  assertEquals("substitute_check_changed",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,digest,"SYN_REASON",null))),"an allergy recorded since is read first");
+  String again=(String)dispense.substituteCheck(pharm,s).get("digest");
+  dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,again,"SYN_REASON","synthetic reason"));
+  assertEquals("SYN_REASON",scalar("SELECT details->>'substituteOverrideReasonCode' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='RELEASE_TICKET_ISSUED'",d));
  }
  @Test void aControlledMedicineIsReleasedByAPharmacistNeverByATechnician(){
   configure(PROD,true,"100");batch(PROD,"TECH-3",days(90),"10");Actor tech=technician(),other=technician();

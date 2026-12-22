@@ -26,3 +26,8 @@ export function departmentName(name:string|null,lang:"en"|"fr"):string|null{
  const known=[name,name.replace(/\s+(?:department|service|unit)$/i,"")].find(knownService);
  return known?WORDS[serviceKey(known)][1]:name;
 }
+/** A title stored as "English|Français" in the reader's language; any other title as typed. */
+export function titleIn(title:string,lang:"en"|"fr"):string{
+ const both=title.split("|").map(x=>x.trim());
+ return both.length===2&&both[0]&&both[1]?both[lang==="fr"?1:0]:title;
+}

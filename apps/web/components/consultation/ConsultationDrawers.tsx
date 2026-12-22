@@ -6,6 +6,7 @@ import {medicationCall} from "../../lib/medication/client";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
 import {dispenseUnitNeeded,notSentText,sendToPharmacy} from "../../lib/medication/send-to-pharmacy.mjs";
+import {unknownTick} from "../../lib/medication/unknown-inputs.mjs";
 import {imaging} from "../../lib/imaging/client";
 import {protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
 import {intentIds,uuidV4} from "../../lib/uuid";
@@ -150,6 +151,14 @@ export function ConsultationDrawers({
   duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:""});
  // The allergies this prescriber read for this prescription; a new reading is asked after every sending.
  const [allergyRead,setAllergyRead]=useState<AllergyChoice>({ready:false});const [allergyTurn,setAllergyTurn]=useState(0);
+ /** The patient whose "no known allergies" was just saved here: the earlier warning "not yet assessed" is no longer true for them. */
+ const [noneKnownFor,setNoneKnownFor]=useState("");
+ // With no interaction list at the hospital nothing is checked: the prescriber ticks that they did it. Asked again for every prescription.
+ const [ixAsk,setIxAsk]=useState<boolean|null>(null);const [ixTicked,setIxTicked]=useState(false);
+ // Safety information the service could not find (named by it); the prescriber may go on with one tick. Cleared after every sending.
+ const [unknownAsk,setUnknownAsk]=useState<string[]>([]);const [unknownTicked,setUnknownTicked]=useState(false);
+ // A draft that waits only for a tick: sending again uses it instead of writing a second prescription.
+ const unsent=useRef<{intent:string;orderId:string}|null>(null);
  const setRxField=<K extends keyof typeof rx>(k:K)=>(v:(typeof rx)[K])=>setRx(x=>({...x,[k]:v}));
  // Owner's live sig preview, composed only from what the prescriber entered (no default dose, route or frequency).
  const sigPreview=useMemo(()=>{
@@ -200,6 +209,13 @@ export function ConsultationDrawers({
   });
   return()=>{live=false;};
  },[kind,labCatalog]);
+ useEffect(()=>{
+  if(kind!=="rx"||ixAsk!==null)return;
+  let live=true;
+  // Unreadable: the tick is not shown yet; the service says at sending whether it is needed, and then it is shown.
+  void medicationCall<{status?:string}>("GET","interactionList").then(r=>{if(live)setIxAsk(r.ok&&r.data?.status==="NOT_CONFIGURED");});
+  return()=>{live=false;};
+ },[kind,ixAsk]);
  const show=(o:Outcome<unknown>)=>setFeedback({ok:false,msg:notSavedMessage(o,locale)});
  const printArea=useRef<HTMLElement|null>(null);
 
@@ -290,19 +306,31 @@ export function ConsultationDrawers({
    setFeedback({ok:false,msg:fr?"Complétez les champs obligatoires de la prescription.":"Complete the required prescription fields."});return;
   }
   if(!allergyRead.ready){setFeedback({ok:false,msg:fr?"Lisez les allergies du patient et cochez que vous les avez lues avant d’envoyer.":"Read the patient's allergies and tick that you read them before sending."});return;}
+  if(unknownAsk.length&&!unknownTicked&&unsent.current){setFeedback({ok:false,msg:notSentText("inputs_unknown",fr)});return;}
+  if(ixAsk&&!ixTicked){setFeedback({ok:false,msg:fr?"Cochez « J’ai vérifié les interactions avec les autres médicaments du patient », puis envoyez.":"Tick \"I checked the interactions with the patient's other medicines\", then send."});return;}
   setBusy(true);setFeedback(null);
   const order={patientId:patient.patientId.toLowerCase(),encounterId:patient.encounterId.toLowerCase(),formularyEntryId:rx.entry,formularyVersion:Number(rx.version),priority:rx.priority,
    dose,route:{system:rx.routeSystem.trim(),code:rx.routeCode.trim()},frequency:{system:rx.freqSystem.trim(),code:rx.freqCode.trim()},asNeeded:rx.asNeeded,
    ...(duration?{duration}:{}),dispenseQuantity:dispense,indicationText:(rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"")).slice(0,390)};
   const intent="rx "+JSON.stringify(order),commandId=intents.current.id(intent);
   try{
-   const r=await medicationCall<unknown>("POST","draft",{commandId,...order});
-   intents.current.settle(intent,r.status);
-   const o=fromResult(r,b=>{const id=idFrom("orderId")(b);return id?{orderId:id,status:typeof b.status==="string"?b.status:""}:null;});
+   let o:Outcome<{orderId:string;status:string}>;
+   if(unsent.current?.intent===intent)o={kind:"saved",value:{orderId:unsent.current.orderId,status:"DRAFT"}};
+   else{
+    const r=await medicationCall<unknown>("POST","draft",{commandId,...order});
+    intents.current.settle(intent,r.status);
+    o=fromResult(r,b=>{const id=idFrom("orderId")(b);return id?{orderId:id,status:typeof b.status==="string"?b.status:""}:null;});
+   }
    if(o.kind!=="saved"){show(o);return;}
    // One action: the saved draft is authorised straight away, so the pharmacy sees it. The service still decides (allergy, dose rules, interactions).
-   const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest);
-   setAllergyTurn(n=>n+1);
+   const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest,ixTicked,
+    {acceptedUnknown:unknownTicked?unknownAsk:[],newId:uuidV4});
+   const missing=!sent.sent&&sent.reason==="inputs_unknown"?sent.unknown??[]:[];
+   const waiting=!sent.sent&&["interaction_not_acknowledged","inputs_unknown"].includes(sent.reason);
+   setUnknownAsk(missing);setUnknownTicked(false);
+   unsent.current=waiting?{intent,orderId:o.value.orderId}:null;
+   // The allergies stay ticked while only another tick is missing; otherwise the next prescription asks both again.
+   if(waiting){if(!missing.length)setIxAsk(true);}else{setAllergyTurn(n=>n+1);setIxTicked(false);}
    // The medicine's name and the review flag are the service's: read back, never composed here.
    const d=await medicationCall<Record<string,unknown>>("GET","detail/"+o.value.orderId);
    const text=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
@@ -411,14 +439,15 @@ export function ConsultationDrawers({
     </form>}
 
     {kind==="dx"&&<form className="cvw-form" onSubmit={submitDx}>
-     <label>{fr?"Rechercher un diagnostic CIM-10":"Search ICD-10 clinical diagnoses"}
+     <label>{fr?"Diagnostics courants (liste courte)":"Common diagnoses (short list)"}
       <input type="search" value={dxSearch} onChange={e=>setDxSearch(e.target.value)} placeholder={fr?"Ex: Paludisme, I10, Diabète, Pneumonie…":"e.g. Malaria, I10, Diabetes, Pneumonia…"}/>
      </label>
-     <div className="cvw-preset-list" role="group" aria-label={fr?"Diagnostics CIM-10 proposés":"Suggested ICD-10 diagnoses"}>
+     <div className="cvw-preset-list" role="group" aria-label={fr?"Diagnostics courants":"Common diagnoses"}>
       {filteredDx.map(item=><button key={item.code} type="button" aria-pressed={dxCode===item.code} className={dxCode===item.code?"cvw-preset cvw-preset-active":"cvw-preset"} onClick={()=>{setDxCode(item.code);setDxDisplay(fr?item.fr:item.en);}}>
        <code>{item.code}</code><span>{fr?item.fr:item.en}</span>
       </button>)}
      </div>
+     <p className="cvw-tile-meta">{fr?"Cette liste ne contient que les diagnostics courants. Pour un autre diagnostic, saisissez son code CIM-10 et son libellé ci-dessous.":"This list holds common diagnoses only. For any other diagnosis, type its ICD-10 code and its name below."}</p>
      <div className="cvw-form-row">
       <label>{fr?"Code CIM-10":"ICD-10 Code"}<input type="text" value={dxCode} onChange={e=>setDxCode(e.target.value)} required/></label>
       <label>{fr?"Certitude":"Certainty"}<select value={dxCertainty} onChange={e=>setDxCertainty(e.target.value)}>
@@ -442,8 +471,8 @@ export function ConsultationDrawers({
     {kind==="rx"&&<form className="cvw-form" noValidate onSubmit={submitRx}>
      {/* Owner's drug-allergy guard box. It says what is true today: a coded allergy is not compared with the medicine, so the prescriber checks it. */}
      {patient.allergies.length>0&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{fr?"Allergies documentées":"Documented allergies"}: {patient.allergies.join(", ")}. {fr?"Comparez-les vous-même au médicament : le système ne le fait pas.":"Compare them with the medicine yourself: the system does not."}</p></div></div>}
-     {patient.allergies.length===0&&patient.allergyGap&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{patient.allergyGap}</p></div></div>}
-     <AllergyReading id="cvw-rx-al" patientId={patient.patientId} lang={locale} reloadKey={allergyTurn} onChoice={setAllergyRead}/>
+     {patient.allergies.length===0&&patient.allergyGap&&noneKnownFor!==patient.patientId&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{patient.allergyGap}</p></div></div>}
+     <AllergyReading id="cvw-rx-al" patientId={patient.patientId} lang={locale} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>setNoneKnownFor(patient.patientId)}/>
      <FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} onChange={(entry,version,formulation="")=>setRx(x=>({...x,entry,version,formulation,routeSystem:"",routeCode:""}))}/>
      <div className="cvw-form-row">
       <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
@@ -466,11 +495,13 @@ export function ConsultationDrawers({
      <div className="cvw-sig-box" aria-live="polite"><strong>{fr?"Posologie lisible (Sig)":"Live Patient Sig Preview"}:</strong> {sigPreview||(fr?"Complétez dose, unité, voie et fréquence pour voir la posologie.":"Complete dose, unit, route and frequency to see the instructions.")}</div>
      <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/></label>
      <label>{fr?"Instructions pharmacien / patient":"Counseling / pharmacist notes"}<input type="text" value={rx.notes} maxLength={200} onChange={e=>setRxField("notes")(e.target.value)} placeholder={fr?"Ex: Prendre au milieu des repas…":"e.g. Take with meals, complete full course…"}/></label>
+     {unknownAsk.length>0&&<label className="cvw-check" htmlFor="cvw-rx-unknown"><input id="cvw-rx-unknown" type="checkbox" checked={unknownTicked} onChange={e=>setUnknownTicked(e.target.checked)}/>{unknownTick(unknownAsk,fr)}</label>}
+     {ixAsk&&<label className="cvw-check" htmlFor="cvw-rx-ix"><input id="cvw-rx-ix" type="checkbox" required checked={ixTicked} onChange={e=>setIxTicked(e.target.checked)}/>{fr?"J’ai vérifié les interactions avec les autres médicaments du patient (l’hôpital n’a pas de liste d’interactions : le système n’a rien vérifié)":"I checked the interactions with the patient's other medicines (the hospital has no interaction list: the system checked nothing)"}</label>}
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
       <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><Pill size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Sending…"):(fr?"Prescrire et envoyer à la pharmacie":"Prescribe and send to pharmacy")}</button>
      </div>
-     <p className="cvw-tile-meta">{fr?"À l’envoi, le système vérifie les règles de dose et les interactions de la liste de l’hôpital. Si l’hôpital n’a pas de liste d’interactions, l’envoi confirme que vous les avez vérifiées vous-même.":"On sending, the system checks dose rules and the hospital’s interaction list. If the hospital has no interaction list, sending confirms you checked interactions yourself."}</p>
+     <p className="cvw-tile-meta">{fr?"À l’envoi, le système vérifie les règles de dose et les interactions de la liste de l’hôpital.":"On sending, the system checks dose rules and the hospital’s interaction list."}</p>
     </form>}
 
     {kind==="lab"&&<form className="cvw-form" onSubmit={submitLab}>

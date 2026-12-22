@@ -10,9 +10,9 @@ import { space } from '../theme';
 import { idempotencyKey } from '../medicuria/gateway';
 import { Chip, Field, SectionTitle, g8styles, useAnnounce } from '../g8/ui';
 import {
-  allergies, allergiesReviewed, allergyName, codeSystems, concepts, consultScope, entryName, labCatalogue, offeredImaging, orderImaging, orderLabTests,
+  allergies, allergiesReady, allergyCheck, allergyName, allergyTickAsked, codeSystems, concepts, consultScope, entryName, labCatalogue, missingWords, offeredImaging, orderImaging, orderLabTests,
   prescribeMedication, PRIORITIES, protocolQuestions, screeningProtocols, searchApprovedFormulary, SCREEN_OUTCOMES,
-  type AllergySummary, type CodeSystem, type Concept, type ConsultScope, type FormularyEntry, type LabCatalogTest, type OfferedExam,
+  type AllergyCheck, type AllergySummary, type CodeSystem, type Concept, type ConsultScope, type FormularyEntry, type LabCatalogTest, type OfferedExam,
   type Priority, type ScreeningProtocol, type ScreenOutcome,
 } from './orders';
 import { codeText, errorText, useConsultText, type ConsultText } from './text';
@@ -230,6 +230,14 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
   const { palette } = useA11y();
   const [scope, reloadScope] = useLoad<ConsultScope>(() => consultScope(visitId), t.lang, visitId);
   const [allergy, setAllergy] = useState<Load<AllergySummary>>({ kind: 'loading' });
+  // Ticks of the prescriber: the allergy list just read, the interactions checked by hand, the information that cannot be known. Asked again for each prescription.
+  const [check, setCheck] = useState<AllergyCheck | null>(null);
+  const [readTicked, setReadTicked] = useState(false);
+  const [ixAsk, setIxAsk] = useState(false);
+  const [ixTicked, setIxTicked] = useState(false);
+  const [unknown, setUnknown] = useState<string[]>([]);
+  const [unknownTicked, setUnknownTicked] = useState(false);
+  const waiting = useRef<{ key: string; orderId: string } | null>(null);
   const [systems, reloadSystems] = useLoad<CodeSystem[]>(codeSystems, t.lang);
   const [q, setQ] = useState('');
   const [found, setFound] = useState<FormularyEntry[] | null>(null);
@@ -251,7 +259,8 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
   const loadAllergies = useCallback(() => {
     if (scope.kind !== 'ok') return;
     setAllergy({ kind: 'loading' });
-    allergies(scope.value.patientId).then((value) => setAllergy({ kind: 'ok', value }), (e) => setAllergy({ kind: 'fail', message: errorText(e, t.lang) }));
+    setCheck(null); setReadTicked(false);
+    Promise.all([allergies(scope.value.patientId), allergyCheck(scope.value.patientId)]).then(([value, c]) => { setCheck(c); setAllergy({ kind: 'ok', value }); }, (e) => setAllergy({ kind: 'fail', message: errorText(e, t.lang) }));
   }, [scope, t.lang]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadAllergies(); }, [loadAllergies]);
@@ -261,7 +270,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
     try { setFound(await searchApprovedFormulary(q)); } catch (e) { setMsg({ ok: false, text: errorText(e, t.lang) }); } finally { setBusy(null); }
   };
 
-  const reviewed = allergy.kind === 'ok' && allergiesReviewed(allergy.value);
+  const reviewed = allergy.kind === 'ok' && allergiesReady(check, readTicked);
   const doseQ = NUM.test(dose) && unit.code ? { value: dose, unitSystem: unit.system, unitCode: unit.code } : null;
   const durQ = duration.trim() ? (NUM.test(duration) && durUnit.code ? { value: duration, unitSystem: durUnit.system, unitCode: durUnit.code } : null) : undefined;
   const qtyQ = NUM.test(qty) && unit.code ? { value: qty, unitSystem: unit.system, unitCode: unit.code } : null;
@@ -272,7 +281,16 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
     setBusy('rx'); setMsg(null);
     try {
       const order = { entry, priority: rxPriority, dose: doseQ, route, frequency: freq, asNeeded, ...(durQ ? { duration: durQ } : {}), dispenseQuantity: qtyQ, indicationText: indication };
-      const r = await prescribeMedication(scope.value, order, intent(JSON.stringify([scope.value, order])));
+      const key = JSON.stringify([scope.value, order]);
+      const r = await prescribeMedication(scope.value, order, intent(key), {
+        ...(readTicked && check?.allergyListDigest ? { allergiesReadDigest: check.allergyListDigest } : {}), interactionsChecked: ixTicked,
+        ...(unknownTicked ? { acceptedUnknown: unknown } : {}), ...(waiting.current?.key === key ? { draftId: waiting.current.orderId } : {}),
+      });
+      const needsTick = !r.sent && (r.reason === 'interaction_not_acknowledged' || r.reason === 'inputs_unknown');
+      waiting.current = needsTick ? { key, orderId: r.orderId } : null;
+      if (!r.sent && r.reason === 'interaction_not_acknowledged') setIxAsk(true);
+      setUnknown(r.sent ? [] : r.unknown ?? []); setUnknownTicked(false);
+      if (r.sent) { setIxTicked(false); loadAllergies(); } else if (r.reason === 'allergies_changed') loadAllergies();
       const text = r.sent ? t.rxSent : codeText(r.reason, t.lang);
       setMsg({ ok: r.sent, text }); announce(text);
       if (r.sent) { setEntry(null); setDose(''); setQty(''); setDuration(''); setIndication(''); }
@@ -307,6 +325,9 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
     <Card>
       <SectionTitle>{t.rx}</SectionTitle>
       {allergyBox}
+      {allergy.kind === 'ok' && check && allergyTickAsked(check) ? (check.statusMustBeRecorded
+        ? <AppText accessibilityRole="alert">{t.recordAllergies}</AppText>
+        : <Chip label={check.allergies.length ? t.tickAllergies : t.tickAllergiesUnknown} selected={readTicked} onPress={() => setReadTicked(!readTicked)} />) : null}
       {entry ? (
         <View style={[g8styles.row, { borderColor: palette.silverMist }]}>
           <AppText weight="semibold">{entryName(entry, t.lang)}</AppText>
@@ -350,6 +371,8 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
           <AppText variant="caption">{t.rxNote}</AppText>
         </>
       ) : null}
+      {ixAsk ? <Chip label={t.tickInteractions} selected={ixTicked} onPress={() => setIxTicked(!ixTicked)} /> : null}
+      {unknown.length ? <Chip label={t.tickUnknown.replace('{what}', missingWords(unknown, t.lang === 'fr'))} selected={unknownTicked} onPress={() => setUnknownTicked(!unknownTicked)} /> : null}
       <Feedback msg={msg} />
       <Button label={t.sendRx} loading={busy === 'rx'} disabled={!!busy || !reviewed || !complete} onPress={send} />
     </Card>

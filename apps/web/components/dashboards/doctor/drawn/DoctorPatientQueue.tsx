@@ -26,6 +26,8 @@ import {useJsonRead} from "../DrawnMore";
 import {QueueTriageRecord} from "../../../triage/QueueTriageRecord";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {EmergencyIntakeDrawn,TriageAssessmentDrawn,TriageReassessmentDrawn} from "./DoctorTriageForms";
+import {sameNames} from "../../../../lib/registry/same-name";
+import {SameNameNote} from "../../kit";
 import {Acts,Btn,Drawer,Bars,Chart,Charts,Ic,Page,PatientWho,Pill,Ring,cx,matches,useLang,type Lang} from "./Kit";
 import {ArrowRight,ClipboardList,MoreHorizontal,UserRoundX,ArrowRightLeft} from "lucide-react";
 
@@ -68,6 +70,8 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
  const visits=useJsonRead<Visit[]>(sub===2?"/api/beds/proxy/encounter-worklist-mine":null,parseVisits);
  const staff=useStaffDirectory();
  const who=usePatientIdentities([...(queue.data??[]).map(e=>e.patientId),...(visits.data??[]).map(v=>v.patientId)]);
+ // HAZ-24: two people of the same name in one of these lists are both marked.
+ const sameQueue=sameNames((queue.data??[]).map(e=>e.patientId),id=>who[id]),sameVisits=sameNames((visits.data??[]).map(v=>v.patientId),id=>who[id]);
  const [more,setMore]=useState<{patient:string;entryId?:string;encounterId?:string|null;entry?:QueueTicket}|null>(null);
  const [dna,setDna]=useState<{busy:boolean;said:string|null;kept:QueueCommand|null}>({busy:false,said:null,kept:null});
  /** Did not attend: the queue's REMOVE with the reason "Did not attend" (clinical-core ConsultationJdbc.act: audited, idempotent by command id). */
@@ -86,10 +90,10 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
   :x==="ACTIVE"?<Pill tone="rou">{t.active}</Pill>:x==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<span aria-hidden="true">—</span>;
  const wired={
   1:(q:string)=>({phase:queue.phase,what:t.queueWhat,rows:(queue.data??[]).filter(e=>matches(q,who[e.patientId]?.name)).map(e=><tr key={e.entryId}>
-   <td><PatientWho who={who[e.patientId]} lang={lang}/></td><td>{e.startedBy?staff.find(e.startedBy)?.displayName??"—":"—"}</td>
+   <td><PatientWho who={who[e.patientId]} lang={lang}/><SameNameNote is={sameQueue.get(e.patientId)} lang={lang}/></td><td>{e.startedBy?staff.find(e.startedBy)?.displayName??"—":"—"}</td>
    <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noService}</span></td><td>{state(e.state)}</td><td>{open(e.patientId,e.encounterId,e.entryId,e)}</td></tr>)}),
   2:(q:string)=>({phase:visits.phase,what:t.visitsWhat,rows:(visits.data??[]).filter(v=>matches(q,who[v.patientId]?.name)).map(v=><tr key={v.encounterId}>
-   <td><PatientWho who={who[v.patientId]} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
+   <td><PatientWho who={who[v.patientId]} lang={lang}/><SameNameNote is={sameVisits.get(v.patientId)} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
  };
  return <Page data-drawn-doctor="patient-queue">
   <GenericDrawn item={{en:"Patient queue",fr:"File d’attente"}} icon={Users} screens={PATIENT_QUEUE_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>

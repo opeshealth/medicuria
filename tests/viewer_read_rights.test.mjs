@@ -58,5 +58,8 @@ test("a right for one side task does not open another job's My work",()=>{
  const own=featureStatuses({clinical:answer(["nursing_task:desk_perform","nursing_task:perform"]),privacy:answer(["m32:read"]),reliability:answer(["m40:support_request","m40:health_read"])});
  assert.deepEqual([own["home.M10"],own["home.M32"],own["home.M40"]],["check","check","check"]);
  assert.equal(featureStatuses({})["home.M10"],"check");
+ // PERM-02, 22 December 2026: asking the stores for something is not the storekeeper's work; the storekeeper, the pharmacist and an unknown answer keep theirs.
+ assert.equal(featureStatuses({operations:answer(["m22:request","m37:inbox"])})["home.M22"],"role");
+ assert.equal(featureStatuses({operations:answer(["m22:request","m22:read"])})["home.M22"],"check");assert.equal(featureStatuses({})["home.M22"],"check");
  assert.match(web("app/workforce/page.tsx"),/state\.statuses\["home\."\+workArea\]==="role"/);
 });

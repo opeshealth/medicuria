@@ -42,6 +42,11 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:La
   return()=>{live=false;};
  },[]);
  const mine=(reactions??[]).flatMap(x=>{const p=patients.find(y=>y.id.toLowerCase()===x.patientRef.toLowerCase());return p?[{...x,label:p.label}]:[];});
+ /** Another patient: nothing written about the previous one stays on the form, the consent tick included. */
+ const pickPatient=(id:string)=>{
+  if(id!==patient){setProduct(PRODUCTS[0]);setUnits("1");setUrgency(URGENCY[0]);setHb("");setWhy("");setConsent(false);setMsg(null);}
+  setPatient(id);
+ };
  const submit=async()=>{
   if(!patient||why.trim().length<3){setMsg(t.need);return;}
   const h=hb.trim()?Number(hb.replace(",",".")):null;
@@ -61,7 +66,7 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:La
    href={"/workforce/blood-bank/transfusion-reactions?record="+encodeURIComponent(x.unitRef)} actionLabel={t.rxOpen}/>)}</CriticalAlerts>}
   {reactions===null&&<p role="alert">{t.rxUnread}</p>}
   <h3>{t.request}</h3>
-  <Field id="txr-pt" label={t.patient}><select id="txr-pt" className={cx.in} value={patient} onChange={e=>setPatient(e.target.value)}><option value="">{t.choose}</option>{patients.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
+  <Field id="txr-pt" label={t.patient}><select id="txr-pt" className={cx.in} value={patient} disabled={busy} onChange={e=>pickPatient(e.target.value)}><option value="">{t.choose}</option>{patients.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
   <Field id="txr-p" label={t.product}><select id="txr-p" className={cx.in} value={product} onChange={e=>setProduct(e.target.value)}>{PRODUCTS.map((x,i)=><option key={x} value={x}>{t.products[i]}</option>)}</select></Field>
   <Field id="txr-u" label={t.units}><select id="txr-u" className={cx.in} value={units} onChange={e=>setUnits(e.target.value)}>{["1","2","3","4"].map(x=><option key={x}>{x}</option>)}</select></Field>
   <Field id="txr-g" label={t.urgency}><select id="txr-g" className={cx.in} value={urgency} onChange={e=>setUrgency(e.target.value)}>{URGENCY.map((x,i)=><option key={x} value={x}>{t.urg[i]}</option>)}</select></Field>

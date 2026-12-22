@@ -1,5 +1,5 @@
 "use client";
-import {useId,type ReactNode,type ComponentType,type MouseEventHandler} from "react";
+import {useEffect,useId,useRef,type ReactNode,type ComponentType,type MouseEventHandler} from "react";
 import Link from "next/link";
 import {ArrowRight,ChevronRight,TriangleAlert,CircleAlert,CircleCheck,CloudOff,LoaderCircle,Lock,LogIn,RefreshCw} from "lucide-react";
 import styles from "./kit.module.css";
@@ -74,14 +74,48 @@ export function StatTile({label,value,hint,icon:I,tone,badge,href,linkLabel,stat
 export function CriticalAlerts({label,children}:{label:string;children:ReactNode}){
  return <ul className={styles.criticalList} aria-label={label} data-critical-alerts>{children}</ul>;
 }
+/** What was said lately, so a page that reads itself again does not repeat it. */
+const saidAt=new Map<string,number>();
+const SAY_AGAIN_MS=60_000,SAID_FOR_MS=5_000;
+/**
+ * Says a critical alert aloud to a screen reader when it appears (WCAG 4.1.3). The words go into a hidden live region that is on the page before
+ * the words are: a region that arrives together with its words is often not read. An open dialog gets its own, because the page behind it is not read.
+ */
+function sayCritical(item:HTMLElement,key:string){
+ // A caller that already wraps its alert in an alert region speaks for itself.
+ if(item.closest('[role="alert"],[role="status"],[aria-live]'))return;
+ const words=[...item.children].filter(x=>x.tagName!=="A").map(x=>x.textContent?.trim()).filter(Boolean).join(". "),now=Date.now();
+ if(!words||now-(saidAt.get(key)??-Infinity)<SAY_AGAIN_MS)return;
+ saidAt.set(key,now);
+ const host=item.closest("dialog")??document.body;
+ let region=host.querySelector<HTMLElement>(":scope>[data-critical-live]");
+ if(!region){region=document.createElement("div");region.className="visually-hidden";region.setAttribute("aria-live","assertive");region.setAttribute("data-critical-live","");host.append(region);}
+ const line=document.createElement("p");line.textContent=words;
+ setTimeout(()=>region?.append(line),100);
+ // Taken away afterwards: the banner itself stays for anyone who reads the page.
+ setTimeout(()=>line.remove(),SAID_FOR_MS);
+}
 /** The one critical alert of the platform (owner, 2026-12-10): a pale red banner with the warning sign and the bold red headline,
  * a divider, the plain detail, and one outlined red action on the right. The words carry the meaning; the colour supports them. */
 export function CriticalAlert({title,detail,href,actionLabel,onNavigate,id}:{title:ReactNode;detail?:ReactNode;href?:string;actionLabel?:string;onNavigate?:MouseEventHandler<HTMLAnchorElement>;id?:string}){
- return <li className={styles.critical} data-critical-alert={id??""}>
+ const item=useRef<HTMLLIElement>(null),said=useRef("");
+ // Said when it appears and when its headline changes (a higher count), not when only the detail (a running time) does.
+ useEffect(()=>{const li=item.current,head=li?.querySelector("strong")?.textContent??"";if(!li||said.current===head)return;said.current=head;sayCritical(li,(id??"")+"|"+head+(id?"":"|"+li.textContent));});
+ return <li ref={item} className={styles.critical} data-critical-alert={id??""}>
   <strong className={styles.criticalTitle}><TriangleAlert aria-hidden="true"/><span>{title}</span></strong>
   {detail&&<span className={styles.criticalDetail}>{detail}</span>}
   {href&&actionLabel&&<Link className={styles.criticalAction} href={href} onClick={onNavigate}>{actionLabel}<ChevronRight aria-hidden="true"/></Link>}
  </li>;
+}
+
+/** HAZ-24: on the row of a patient whose name another patient of the same list also has (lib/registry/same-name.ts finds them): the words, the record
+ * number and the birth date, or the age when no birth date is recorded. Nothing on any other row. */
+export function SameNameNote({is,lang}:{is:{number:string;dob:string|null;age:number|null}|undefined;lang:"en"|"fr"}){
+ if(!is)return null;
+ const fr=lang==="fr",day=is.dob?new Date(is.dob+"T00:00:00Z"):null;
+ const born=day&&!Number.isNaN(day.getTime())?(fr?"date de naissance : ":"born ")+new Intl.DateTimeFormat(fr?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"}).format(day)
+  :is.age!==null?is.age+(fr?(is.age>1?" ans":" an"):(is.age===1?" year":" years")):fr?"date de naissance non enregistrée":"birth date not recorded";
+ return <span className={styles.sameName} data-same-name=""><TriangleAlert aria-hidden="true"/><span>{fr?"Même nom qu’un autre patient de cette liste. Vérifiez : N° ":"Same name as another patient in this list. Check: No. "}{is.number} · {born}</span></span>;
 }
 
 /** A status word with a tone. The word says the status; the colour only supports it. Without a tone it is neutral grey. */

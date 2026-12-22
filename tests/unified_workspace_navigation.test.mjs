@@ -483,14 +483,16 @@ test("cashier, billing officer and finance manager bars: the hospital seal and n
  assert.doesNotMatch(JSON.stringify(nav.drawn),/Padre Pio/);
 });
 // Added 2026-12-13 (side-by-side check against 5-pharmacy.html): the pharmacist's own drawn shell; nothing of the common bar is lost.
-test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode button, bell, hospital button, the person; language, lock and server in the menu",()=>{
+test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode button, bell, hospital button, the person; language and lock in the bar, server in the menu",()=>{
  for(const [language,words,scan,lang,lock] of [["en","Search patient, prescription, medicine, or scan barcode...","Scan barcode. Not available yet: no barcode scanner is connected","EN, show this page in English","Lock screen"],
   ["fr","Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres...","Scanner un code-barres. Pas encore disponible : aucun lecteur de codes-barres n’est connecté","EN, afficher cette page en anglais","Verrouiller l’écran"]]){
   for(const profile of ["R11","JOB-PHARMACIST"]){
    const html=render({language,statuses:allAvailable(),extra:{roleProfile:profile,user:"Synthetic Pharmacist"}}),bar=html.match(/<header[\s\S]*?<\/header>/)[0];
    assert.match(html,/<div class="shell"[^>]*data-drawn-bar=""/,profile);
    assert.match(sidebar(html),/<div class="sideBrand" aria-hidden="true" data-drawn-logo=""><img[^>]*height="44"/,"the white logo at the top of the sidebar");
-   assert.doesNotMatch(bar,/data-shell-place|class="onlineWord"|data-bar-lang/,"the drawn bar has no place, server chip or language");
+   assert.doesNotMatch(bar,/data-shell-place|class="onlineWord"/,"the drawn bar has no place or server chip");
+   // KB-02, 22 December 2026: the same language menu as every other job, before the lock button.
+   assert.match(bar,new RegExp('<details class="langMenu" data-bar-lang="true"><summary[^>]*>'+language.toUpperCase()+'<svg[\\s\\S]*?data-shell-lock[ >=]'));
    // 22 December 2026: every bar can be locked in one press; the logo is in the bar only where the sidebar is closed (phones and small tablets).
    assert.match(bar,/data-shell-lock[ >=]/);assert.match(bar,/class="brand brandPhone"/);
    assert.match(bar,new RegExp('<div class="barSearch" data-drawn-search="true"><button type="button" class="barSearchOpen"[^>]*data-shell-search="true"[^>]*><svg[\\s\\S]*?</svg><span>'+words.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+'</span></button>'));

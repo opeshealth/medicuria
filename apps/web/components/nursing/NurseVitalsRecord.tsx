@@ -33,9 +33,10 @@ import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
-import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
+import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
 import {DrawnHead,kit} from "./NurseKit";
 import {NurseTellDoctor} from "./NurseTellDoctor";
+import {NoCriticalLimits} from "../observations/NoCriticalLimits";
 import {Dw3Page} from "./Dw3Page";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -52,7 +53,7 @@ export const VITALS_RECORD_TEXT={
   news:"NEWS2 {n}",newsWard:"NEWS2 {n}: keep observing",
   eVital:"Enter {l}",eWrong:"{l} looks wrong. Check and retype.",eBp:"BP bottom must be lower than BP top",ePain:"Pain is 0 to 10",eWeight:"Weight looks wrong. Check and retype.",
   eOxygen:"Say whether SpO₂ was taken on room air or oxygen",eAvpu:"Choose the level of consciousness",
-  saved:"Readings saved",flagged:"Saved and flagged. Tell the doctor.",
+  saved:"Readings saved",flagged:"Saved and flagged. Tell the doctor.",unchecked:"Alerts could not be checked.",
   noPatient:"Choose the patient from the Vital signs list first.",loadFailed:"The patient's stay could not be read. Try again.",denied:"Your role cannot record vital signs for this patient.",
   session:"Your session has ended. Sign in again.",lost:"The answer did not arrive. Press Save readings again: nothing is recorded twice.",
   refused:"Not saved: the observation service did not accept a reading. Check the readings and try again.",held:"Not saved: the record changed or a reading is held for review. Open the patient again before retrying.",
@@ -65,7 +66,7 @@ export const VITALS_RECORD_TEXT={
   news:"NEWS2 {n}",newsWard:"NEWS2 {n} : poursuivre la surveillance",
   eVital:"Saisissez {l}",eWrong:"{l} semble faux. Vérifiez et ressaisissez.",eBp:"La diastolique doit être inférieure à la systolique",ePain:"La douleur va de 0 à 10",eWeight:"Le poids semble faux. Vérifiez et ressaisissez.",
   eOxygen:"Indiquez si la SpO₂ a été prise à l’air ambiant ou sous oxygène",eAvpu:"Choisissez le niveau de conscience",
-  saved:"Mesures enregistrées",flagged:"Enregistré et signalé. Prévenez le médecin.",
+  saved:"Mesures enregistrées",flagged:"Enregistré et signalé. Prévenez le médecin.",unchecked:"Les alertes n’ont pas pu être vérifiées.",
   noPatient:"Choisissez d’abord le patient dans la liste Signes vitaux.",loadFailed:"Le séjour du patient n’a pas pu être lu. Réessayez.",denied:"Votre rôle ne permet pas de saisir les signes vitaux de ce patient.",
   session:"Votre session a pris fin. Reconnectez-vous.",lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Enregistrer les mesures : rien n’est enregistré deux fois.",
   refused:"Non enregistré : le service des observations a refusé une mesure. Vérifiez les mesures et réessayez.",held:"Non enregistré : le dossier a changé ou une mesure est retenue pour revue. Rouvrez le patient avant de réessayer.",
@@ -77,6 +78,17 @@ type T=typeof VITALS_RECORD_TEXT.en|typeof VITALS_RECORD_TEXT.fr;
 const ICONS={t:Thermometer,sys:Activity,dia:Activity,hr:HeartPulse,rr:Wind,o2:Droplet} as const;
 export const VITALS=VITAL_CODES.map(v=>({...v,icon:ICONS[v.id]}));
 type Form=VitalsForm;
+/** What was saved, kept so that the alerts can be read again without sending a reading twice. */
+type Saved={ids:string[];note:string;line:string;worrying:boolean};
+/** The alerts of one reading; null when the register refused, failed or answered without its list. Null is never "no alert". */
+async function readingAlerts(id:string):Promise<{kind?:string}[]|null>{
+ try{
+  const r=await fetch("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+  if(r.status!==200)return null;
+  const items=(await r.json() as {items?:unknown}).items;
+  return Array.isArray(items)?items as {kind?:string}[]:null;
+ }catch{return null;}
+}
 const BLANK:Form={t:"",sys:"",dia:"",hr:"",rr:"",o2:"",pain:"",oxygen:"",avpu:"",wt:"",com:""};
 const clean=(v:string)=>v.trim().replace(",",".");
 export {newsReadings};
@@ -92,7 +104,8 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  const allergy=usePatientAllergyStatus(patientId,L);
  const [f,setF]=useState<Form>(BLANK),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  // Saved readings outside the range for which the hospital's limits raised no alert: the nurse tells the doctor from here (V1165).
- const [flagged,setFlagged]=useState<{note:string;line:string}|null>(null);
+ // unchecked: the alert register could not be read for some readings; raised: the doctor is to be told (HAZ-18).
+ const [after,setAfter]=useState<Saved&{raised:boolean;unchecked:boolean}|null>(null);
  const batch=useRef<{key:string;commands:ReturnType<typeof vitalsCommands>;next:number;revision:number|null}|null>(null);
  const mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  // setToast: what was refused or must be corrected (stays until closed).
@@ -106,6 +119,22 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   if(code==="AVPU")return t.avpu+" "+(t.avpuOpts.find(o=>o[0]===f.avpu)?.[1]??f.avpu);
   return v?t[v.label].replace(/ \(.*/,"")+" "+clean(f[v.id]):code;}):[];
  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId);
+ /** Reads the alerts of the saved readings, then closes the form, or keeps the page open while something is left to do. */
+ async function checkAlerts(saved:Saved){
+  const reads=await Promise.all(saved.ids.map(readingAlerts));
+  if(!mounted.current)return;
+  const unchecked=reads.some(r=>r===null),alerts=reads.flatMap(r=>r??[]);
+  const raised=alerts.length>0||saved.worrying,critical=alerts.some(x=>x?.kind==="CRITICAL");
+  flash=raised?t.flagged:unchecked?t.saved+". "+t.unchecked:t.saved;
+  // A critical alert stands in the list with its own Tell doctor. Without one the list has no row to press, so the button is offered here.
+  if(!critical&&(saved.worrying||unchecked)){setAfter({...saved,raised,unchecked});window.scrollTo(0,0);return;}
+  onClose(flash,saved.line);
+ }
+ async function recheck(){
+  if(busy||!after)return;
+  setBusy(true);
+  try{await checkAlerts(after);}finally{if(mounted.current)setBusy(false);}
+ }
  async function save(){
   if(busy)return;
   const problem=checkVitals(f,t as unknown as Record<string,string>);
@@ -144,17 +173,11 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    }
    // The observation service's own alert register: any alert raised for these readings means the doctor is to be told.
    const scored=[...new Set(b.commands.filter(x=>x.operation.startsWith("observation.capture")).map(x=>x.observationId))];
-   const alerts=await Promise.all(scored.map(id=>fetch("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}})
-    .then(async r=>r.status===200?((await r.json()) as {items?:{kind?:string}[]}).items??[]:[]).catch(()=>[] as {kind?:string}[])));
    const worrying=news?.response==="urgent"||news?.response==="emergency"||outside.length>0;
-   const raised=alerts.some(a=>a.length>0)||worrying;
    batch.current=null;
-   flash=raised?t.flagged:t.saved;
    const word=(label:string)=>label.replace(/ \(.*/,"").toLowerCase();
    const line=[clean(f.t)+" °C",clean(f.sys)+"/"+clean(f.dia),word(t.hr)+" "+clean(f.hr),word(t.rr)+" "+clean(f.rr),"SpO₂ "+clean(f.o2)+"%"].join(" · ");
-   // A critical alert stands in the list with its own Tell doctor. Without one the list has no row to press, so the button is offered here.
-   if(worrying&&!alerts.some(a=>a.some(x=>x?.kind==="CRITICAL"))){setFlagged({line,note:[outside.length?outside.join(", "):line,news?t.news.replace("{n}",String(news.total)):""].filter(Boolean).join(" · ")});window.scrollTo(0,0);return;}
-   onClose(flash,line);
+   await checkAlerts({ids:scored,line,worrying,note:[outside.length?outside.join(", "):line,news?t.news.replace("{n}",String(news.total)):""].filter(Boolean).join(" · ")});
   }catch{setToast(t.lost);}
   finally{if(mounted.current)setBusy(false);}
  }
@@ -174,11 +197,14 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
     :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
   </section>
-  {flagged?<section className={s.card} data-nurse-vitals-flagged="">
-   <div className={s.pill+" "+s.warn} data-tone="urg" role="alert"><TriangleAlert aria-hidden="true"/>{t.flagged} {flagged.note}</div>
+  <NoCriticalLimits lang={L}/>
+  {after?<section className={s.card} data-nurse-vitals-flagged="">
+   {after.raised?<div className={s.pill+" "+s.warn} data-tone="urg" role="alert"><TriangleAlert aria-hidden="true"/>{t.flagged} {after.note}</div>
+    :<div className={s.pill} data-tone="ok" role="status"><Check aria-hidden="true"/>{t.saved}</div>}
+   {after.unchecked?<StateMessage kind={busy?"loading":"unavailable"} message={t.unchecked} onRetry={busy?undefined:()=>void recheck()} lang={L}/>:null}
    <div className={s.end}>
-    <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose(flash,flagged.line)}><ArrowLeft aria-hidden="true"/>{t.toList}</button>
-    <NurseTellDoctor patientId={patientId} direct={{note:flagged.note,encounterId}}/>
+    <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose(flash,after.line)}><ArrowLeft aria-hidden="true"/>{t.toList}</button>
+    {after.raised?<NurseTellDoctor patientId={patientId} direct={{note:after.note,encounterId}}/>:null}
    </div>
   </section>:<form className={s.card} noValidate onSubmit={e=>{e.preventDefault();void save();}} data-nurse-vitals-card="">
    <div className={s.row}>

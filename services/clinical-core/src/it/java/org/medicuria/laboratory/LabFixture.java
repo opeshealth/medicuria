@@ -90,6 +90,13 @@ final class LabFixture {
   new LabConfigService(kernel(reviewer)).review(reviewer, UUID.randomUUID(), id, true, null, Instant.now());
   return id;
  }
+ /** The two one-person choices (V1221), changed through the settings service as an administrator does. */
+ void onePerson(UUID manager, Boolean mayReceive, Boolean mayApprove) {
+  var a = ctx(manager);
+  var s = new LabSettingsService(kernel(a));
+  s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, new LabSettingsService.OnePerson(mayReceive, mayApprove), "HOSPITAL_POLICY",
+   (Integer) s.view(a).get("version"), Instant.now());
+ }
  static LabConfigService.Proposal test(String code, String specimenType) {
   return test(code, specimenType, List.of("SYN-A1"));
  }

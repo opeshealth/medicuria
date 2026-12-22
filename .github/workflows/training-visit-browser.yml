@@ -1,5 +1,5 @@
 name: Training visit synthetic browser evidence
-# The visits staff are trained on, from the consultation point to the validated laboratory result, through the real screens of the synthetic stack.
+# The visits staff are trained on, from the consultation point to the validated laboratory result and two medicines released by the pharmacy, through the real screens of the synthetic stack.
 on:
   workflow_dispatch:
   pull_request:
@@ -14,7 +14,12 @@ on:
       - 'apps/web/components/notes/**'
       - 'apps/web/components/lab/drawn/**'
       - 'apps/web/components/triage/EmergencyIntakeWorkbench.tsx'
+      - 'apps/web/components/medication/**'
+      - 'apps/web/components/pharmacy/drawn/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/medication/**'
       - 'services/privacy-core/**'
+      - 'deploy/synthetic/e2e/seed-demo-clinical-config.mjs'
+      - 'deploy/synthetic/e2e/seed-demo-staff-config.mjs'
 permissions:
   contents: read
 concurrency:
@@ -23,7 +28,7 @@ concurrency:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 105
     env:
       # The job roles of the pilot (receptionist, ward nurse, doctor) and patients in scope once registered, as on the demo.
       MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
@@ -48,15 +53,29 @@ jobs:
         run: node deploy/synthetic/e2e/seed-demo-registration-payments.mjs
       - name: Prepare the practitioner register and the signing privileges
         run: node deploy/synthetic/e2e/seed-demo-signing-authority.mjs
-      # The same script also sets up imaging, medicines and stock, which this visit does not use: a failure there is printed and does not stop it.
-      # A missing laboratory catalogue is not hidden: the laboratory steps of the journey then fail.
-      - name: Prepare the laboratory test catalogue
+      # The formulary and the prescribing rules live in the content service, which up-e2e.sh starts only with every staff backend. This visit needs just this one.
+      - name: Build and start the content service (formulary and prescribing rules)
+        run: |
+          set -euo pipefail
+          dc=(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml)
+          "${dc[@]}" build clinical-content-core > /tmp/e2e-build-clinical-content-core.log 2>&1 || { echo "build failed: clinical-content-core"; tail -30 /tmp/e2e-build-clinical-content-core.log | cut -c1-200; exit 1; }
+          "${dc[@]}" up -d --no-build --no-deps clinical-content-core
+          bash deploy/synthetic/readiness.sh --wait 300 clinical-content-core || { "${dc[@]}" logs --tail 40 --no-log-prefix clinical-content-core | cut -c1-240; exit 1; }
+      # Without the safety input registry no allergy answer and no prescription can be saved. Only this part of the script is run: the rest is not used here.
+      - name: Prepare the safety input registry and the allergy terms
+        continue-on-error: true
+        env:
+          MEDICURIA_SYNTHETIC_PG_CONTAINER: medicuria-synthetic-postgres-1
+        run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs allergy
+      # The same script also sets up imaging, which this visit does not use: a failure is printed and does not stop the visit.
+      # Missing laboratory tests, medicines, rules or stock are not hidden: the steps of the journey that need them then fail.
+      - name: Prepare the laboratory tests, the medicines, the prescribing rules, the release policy and the pharmacy stock
         continue-on-error: true
         run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
       - name: Run the training visits (EN desktop; reception, triage and consultation also in French at 375px)
-        timeout-minutes: 35
+        timeout-minutes: 45
         env:
           CHROME_PATH: /usr/bin/google-chrome
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core

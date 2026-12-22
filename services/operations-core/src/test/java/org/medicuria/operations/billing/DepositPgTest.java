@@ -78,6 +78,27 @@ final class DepositPgTest {
   f.balancedLedger();
  }
 
+ /** MONEY-09: a page loaded again sends a new command with the same intention; the money is recorded once. */
+ @Test void theSameIntentionIsOneDepositEvenWithANewCommand(){
+  ready();var d=new Desk();var f=d.f;UUID acct=f.account();f.openShift(f.cashierA,0);
+  String key=UUID.randomUUID().toString();
+  var body=f.m("amountMinor",3000,"tenderCode","CASH","businessKey",key);
+  @SuppressWarnings("unchecked") var first=(Map<String,Object>)d.folios.collectDeposit(f.c(f.cashierA),acct,body).get("deposit");
+  @SuppressWarnings("unchecked") var again=(Map<String,Object>)d.folios.collectDeposit(f.c(f.cashierA),acct,body).get("deposit");
+  assertEquals(first.get("depositId"),again.get("depositId"));assertEquals(first.get("receiptNumber"),again.get("receiptNumber"));
+  assertEquals(1L,f.count("m19_folio_deposits"));
+  code("idempotency_collision",()->d.folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",3001,"tenderCode","CASH","businessKey",key)));
+  // the same amount as a new intention is new money
+  d.folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",3000,"tenderCode","CASH","businessKey",UUID.randomUUID().toString()));
+  assertEquals(2L,f.count("m19_folio_deposits"));
+  // a direct payment that opens the patient's account
+  String patient=UUID.randomUUID().toString(),direct=UUID.randomUUID().toString();
+  var pay=f.m("patientRef",patient,"currency","XTS","amountMinor",500,"tenderCode","CASH","description","Test other payment","businessKey",direct);
+  d.folios.directPayment(f.c(f.cashierA),pay);d.folios.directPayment(f.c(f.cashierA),pay);
+  assertEquals(3L,f.count("m19_folio_deposits"),"the repeated direct payment is recorded once");
+  f.balancedLedger();
+ }
+
  @Test void whatIsLeftIsGivenBackBySomeoneElsesApprovalAndLeavesTheDrawer(){
   ready();var d=new Desk();var f=d.f;
   UUID acct=f.account();

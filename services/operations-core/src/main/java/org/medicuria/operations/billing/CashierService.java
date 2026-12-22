@@ -367,7 +367,7 @@ public class CashierService {
   core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET paid_minor=paid_minor+?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amount,a.cell(),a.facility(),invoiceId);
   Number rec=(Number)p.get("received_minor");
   core.jdbc.update("INSERT INTO medicuria_operations.m19_receipts(cell_id,facility_id,receipt_number,payment_id,invoice_id,invoice_number,amount_minor,currency,tender_code,received_minor,change_minor,balance_after_minor,issued_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-   a.cell(),a.facility(),receipt,paymentId,invoiceId,inv.get("invoice_number"),amount,p.get("currency"),p.get("tender_code"),rec,rec==null?null:rec.longValue()-amount,total-paid-amount-al,a.actor());
+   a.cell(),a.facility(),receipt,paymentId,invoiceId,inv.get("invoice_number"),amount,p.get("currency"),p.get("tender_code"),rec,rec==null?null:rec.longValue()-amount,total-paid-amount-al-cr,a.actor());
   core.event(c,"PAYMENT",paymentId,"CONFIRMED",from,"CONFIRMED","m19.payment.confirmed",
    Map.of("invoiceId",invoiceId.toString(),"amountMinor",amount,"currency",p.get("currency").toString(),"receiptNumber",receipt));
   billing.reconcile(c,invoiceId);billing.clearance.recalculateInvoice(c,invoiceId);

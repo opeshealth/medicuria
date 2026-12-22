@@ -72,7 +72,7 @@ const P={
   calling:"Calling {n}",callingTo:"Calling {n} to Door {d}",calledAgain:"{n} called again. Shown on the waiting room screen.",
   stRetry:"Retry",stLoading:"Fetching today's arrivals.",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stReadFailed:"This page could not be read. Press Retry; if it stays, tell your head of department.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
   record:"Record",notLinked:"Not linked yet",reason:"Reason",where:"Where",notChosen:"Not chosen",none:"None",
-  walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",add:"Add",walkNeed:"Enter the name, service and reason",
+  walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",reasonAtTriage:"The triage nurse asks for the reason. To write it here, the hospital adds a written question to the consultation point.",add:"Add",walkNeed:"Enter the name, service and reason",walkNeedShort:"Enter the name and the service",
   removeTitle:"Remove {n} from the queue",reasons:["Patient left","Registered twice","Sent to emergency","Other"],movedPoint:"Sent to another check-in point",
   arriveAt:"Give a queue number",arrivePoint:"This service has no check-in point yet. Choose where the patient waits.",arriveNumber:"{p} marked as arrived. Number {n}",arriveKept:"The appointment is marked Arrived, but no queue number was given. Open it and press Give a queue number.",arriveNotToday:"Only an appointment of today that is marked Arrived gets a queue number.",chooseReason:"Choose a reason",
   noQueue:"The queue cannot be changed from your role.",queueNotFound:"This ticket is not in a queue you can change.",
@@ -139,7 +139,7 @@ const P={
   calling:"Appel de {n}",callingTo:"Appel de {n} à la porte {d}",calledAgain:"Nouvel appel : {n}. Affiché sur l’écran de la salle d’attente.",
   stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stReadFailed:"Cette page n’a pas pu être lue. Appuyez sur Réessayer ; si cela continue, prévenez votre chef de service.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
   record:"Dossier",notLinked:"Pas encore lié",reason:"Motif",where:"Où",notChosen:"Non choisi",none:"Aucun",
-  walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",
+  walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",reasonAtTriage:"L’infirmier du triage demande le motif. Pour l’écrire ici, l’hôpital ajoute une question écrite au point de consultation.",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",walkNeedShort:"Saisissez le nom et le service",
   removeTitle:"Retirer {n} de la file",reasons:["Patient parti","Enregistré deux fois","Envoyé aux urgences","Autre"],movedPoint:"Envoyé à un autre point d’accueil",
   arriveAt:"Donner un numéro",arrivePoint:"Ce service n’a pas encore de point d’accueil. Choisissez où le patient attend.",arriveNumber:"{p} noté comme arrivé. Numéro {n}",arriveKept:"Le rendez-vous est noté Arrivé, mais aucun numéro n’a été donné. Ouvrez-le et appuyez sur Donner un numéro.",arriveNotToday:"Seul un rendez-vous du jour noté Arrivé reçoit un numéro.",chooseReason:"Choisissez un motif",
   noQueue:"Votre rôle ne permet pas de modifier la file.",queueNotFound:"Ce ticket n’est pas dans une file que vous pouvez modifier.",
@@ -489,12 +489,19 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  const command=useRef<{key:string;id:string}|null>(null);
  // A registered patient comes by the record id alone: the name is read from the registry and never travels in the address.
  useEffect(()=>{if(!patient)return;let live=true;void readMatch(patient).then(m=>{if(live)setName(m.name??"");});return()=>{live=false;};},[patient]);
+ // The reason is the answer to the point's first written question. Without such a question there is no place to keep it, so it is not asked for:
+ // what a person types is never dropped in silence. While the questions could not be read it is asked, and nothing is sent until they are.
+ const [questions,setQuestions]=useState<Question[]|null>(null);
+ useEffect(()=>{let live=true;void call<{questions:Question[]}>("/questions").then(r=>{if(live&&r.ok)setQuestions(r.data.questions);});return()=>{live=false;};},[]);
+ const written=(all:Question[])=>all.filter(x=>x.active&&x.answerKind==="TEXT"&&(!x.pointId||x.pointId===point)).sort((a,b)=>a.position-b.position)[0];
+ const asks=questions===null||!!written(questions);
  async function add(){
-  if(!patient&&!name.trim()||!point||!why.trim()){setError(t.walkNeed);return;}
+  if(!patient&&!name.trim()||!point||asks&&!why.trim()){setError(asks?t.walkNeed:t.walkNeedShort);return;}
   setBusy(true);setError("");
-  // The reason is the answer to the point's first written question; a hospital without one keeps the reason out of the record.
-  const qs=await call<{questions:Question[]}>("/questions");
-  const q=qs.ok?qs.data.questions.filter(x=>x.active&&x.answerKind==="TEXT"&&(!x.pointId||x.pointId===point)).sort((a,b)=>a.position-b.position)[0]:undefined;
+  let all=questions;
+  if(!all){const qs=await call<{questions:Question[]}>("/questions");if(!qs.ok){setBusy(false);setError(refusal(t,qs));return;}all=qs.data.questions;setQuestions(all);
+   if(!written(all)){setBusy(false);setError(t.reasonAtTriage);return;}}
+  const q=written(all);
   const body={pointId:point,...(patient?{patientId:patient}:{name:name.trim()}),...(phone.trim()?{phone:phone.trim()}:{}),language:lang,...(q?{answers:[{questionId:q.questionId,value:why.trim()}]}:{})};
   const key=JSON.stringify(body);if(command.current?.key!==key)command.current={key,id:uuidV4()};
   const r=await call<{arrivalId:string}>("",{commandId:command.current.id,...body});
@@ -507,7 +514,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
   <Field label={t.fullName}><input className="in" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
   <Field label={t.phoneOpt}><input className="in" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
   <Field label={t.service}><select className="in" value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></Field>
-  <Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>
+  {asks?<Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
 }
 function ArrivalCharts({ctx}:{ctx:DeskCtx}){return grid(<div key="h">{ctx.charts.byHour}</div>,<div key="w">{ctx.charts.byHow}</div>);}
@@ -1309,22 +1316,22 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const rows=opened&&!found.some(m=>m.patientId===opened.patientId)?[opened,...found]:found;
  const reread=()=>{if(opened)void readMatch(opened.patientId).then(setOpened);};
  // Health IDs for the visible rows in one batched read (programmes, ≤100 per call). Absent or refused (403) shows "—".
- const [hid,setHid]=useState<Record<string,string>>({});
+ const [hid,setHid]=useState<Record<string,string>>({}),[hidWaits,setHidWaits]=useState<Record<string,boolean>>({});
  // Open consent follow-ups in one read per page (≤100), matched to the rows by subjectRef.
  const follow=useOpenFollowups(0);
  const idKey=rows.map(p=>p.patientId).filter(id=>!(id in hid)).slice(0,100).join(",");
  useEffect(()=>{let live=true;if(!idKey)return;
-  void getJson<{items?:{patientRef:string;healthId:string|null}[]}>("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(idKey)).then(r=>{
-   if(!live)return;const m:Record<string,string>={};const read=r.ok&&Array.isArray(r.data?.items);for(const id of idKey.split(","))m[id]=read?"":"?";
-   if(r.ok&&Array.isArray(r.data?.items))for(const x of r.data.items)if(x.healthId&&x.patientRef in m)m[x.patientRef]=x.healthId;
-   setHid(o=>({...o,...m}));});
+  void getJson<{items?:{patientRef:string;healthId:string|null;status?:string}[]}>("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(idKey)).then(r=>{
+   if(!live)return;const m:Record<string,string>={},waits:Record<string,boolean>={};const read=r.ok&&Array.isArray(r.data?.items);for(const id of idKey.split(","))m[id]=read?"":"?";
+   if(r.ok&&Array.isArray(r.data?.items))for(const x of r.data.items)if(x.healthId&&x.patientRef in m){m[x.patientRef]=x.healthId;waits[x.patientRef]=x.status!=="LINKED";}
+   setHid(o=>({...o,...m}));setHidWaits(o=>({...o,...waits}));});
   return()=>{live=false;};},[idKey]);
  const cols:Col<Match>[]=[
   {t:t.patient,f:p=><Who name={p.name||"—"} sub={[recordNumber(p.patientId),sexShort(p.sex,lang)].filter(Boolean).join(" · ")}/>,sort:p=>p.name??""},
   {t:t.born,f:p=><span className="rc-line">{bornText(t,p)}</span>,sort:p=>p.dob??""},
   {t:t.phone,f:p=><span className="rc-line">{p.phone||"—"}</span>},
-  // The drawn pill; the number OHN issued stays under it. "?" is an answer that could not be read: a dash, never "Not linked".
-  {t:t.healthId,f:p=>{const h=hid[p.patientId];return <span data-patient-health-id>{h===undefined||h==="?"?"—":h?<><Pill tone="ok">{t.linkedOhn}</Pill><small>{h}</small></>:<Pill tone="warn">{t.notLinkedOhn}</Pill>}</span>;}},
+  // The drawn pill; the number OHN issued stays under it. A number whose link still waits for its second person is "proposed", not "Linked". "?" is an answer that could not be read: a dash, never "Not linked".
+  {t:t.healthId,f:p=>{const h=hid[p.patientId];return <span data-patient-health-id>{h===undefined||h==="?"?"—":h?<>{hidWaits[p.patientId]?<Pill tone="warn">{t.proposed}</Pill>:<Pill tone="ok">{t.linkedOhn}</Pill>}<small>{h}</small></>:<Pill tone="warn">{t.notLinkedOhn}</Pill>}</span>;}},
   {t:t.state,f:p=><><Pill tone={statusTone(p.status)}>{STATUS_WORD(t,p.status)}</Pill>{follow?.bySubject[p.patientId]&&<> <FollowPill f={follow.bySubject[p.patientId]} t={t}/></>}</>,sort:p=>p.status??""},
   {t:t.action,f:p=><button type="button" className="button-secondary" onClick={()=>setSel(p.patientId)}><Folder aria-hidden="true"/><span>{t.openRecord}</span></button>}];
  return <>

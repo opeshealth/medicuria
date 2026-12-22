@@ -380,13 +380,13 @@ function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;o
 const LETTERHEAD_ROUTE="/workforce/facility/facility-hierarchy";
 /** A length of time as drawn: "30 min", "1 h", "1 h 30". */
 const span=(n:number)=>n<60?n+" min":Math.floor(n/60)+" h"+(n%60?" "+String(n%60).padStart(2,"0"):"");
-type LabSettingsNow={statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
+type LabSettingsNow={samePersonMayReceive?:boolean;managerMayApproveOwnProposal?:boolean;statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
 export function Settings({t}:{t:LabPageText}){
  const {lang,get,post,busy,t:lt}=useLab();
  const profile=useFacilityProfile();
  const [now,setNow]=useState<LabSettingsNow|null>(null),[failed,setFailed]=useState(false);
  const [timer,setTimer]=useState<Row|null>(null);
- const [openRow,setOpenRow]=useState<"timer"|"stat"|"qc"|null>(null);
+ const [openRow,setOpenRow]=useState<"timer"|"stat"|"qc"|"receive"|"approve"|null>(null),[second,setSecond]=useState("off");
  const [minutes,setMinutes]=useState(""),[qcStop,setQcStop]=useState("on"),[reason,setReason]=useState("");
  const [timerMin,setTimerMin]=useState(""),[timerRole,setTimerRole]=useState(""),[timerSource,setTimerSource]=useState("");
  const [err,setErr]=useState(""),[stale,setStale]=useState(false);
@@ -398,12 +398,12 @@ export function Settings({t}:{t:LabPageText}){
   if(active){setTimer(active);setTimerMin(String(Math.round(Number(active.timerSeconds)/60)));setTimerRole(s(active.escalateToRoleCode));}
  },[get]);
  useEffect(()=>{void load();},[load]);
- const saveSettings=async(next:{stat:number;qc:boolean})=>{
+ const saveSettings=async(next:{stat:number;qc:boolean;more?:Record<string,boolean>})=>{
   if(!now)return;
   const code=asCode(reason);
   if(!Number.isInteger(next.stat)||next.stat<1||next.stat>1440||!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
   setErr("");setStale(false);
-  const ok=await post("lab-settings",{statTurnaroundMinutes:next.stat,qcStopOnFail:next.qc,reasonCode:code,version:now.version});
+  const ok=await post("lab-settings",{statTurnaroundMinutes:next.stat,qcStopOnFail:next.qc,...next.more,reasonCode:code,version:now.version});
   if(ok){setOpenRow(null);setReason("");void load();}
   else{await load();setStale(true);}
  };
@@ -418,10 +418,26 @@ export function Settings({t}:{t:LabPageText}){
   <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
  const changeBtn=(row:"timer"|"stat"|"qc")=><button type="button" className={css.chip} disabled={busy} aria-expanded={openRow===row}
   onClick={()=>{setOpenRow(openRow===row?null:row);setErr("");setStale(false);}}>{t.change}</button>;
+ // The two one-person choices (lab.samePersonMayReceive, lab.managerMayApproveOwnProposal), asked the way the page words them: is a second person needed?
+ const needs=(row:"receive"|"approve")=>(row==="receive"?now?.samePersonMayReceive:now?.managerMayApproveOwnProposal)===false;
+ const secondPill=(row:"receive"|"approve")=>now?pill(needs(row)?t.on:t.setOff,needs(row)?css.ok:""):pill("—");
+ const secondBtn=(row:"receive"|"approve")=><button type="button" className={css.chip} disabled={busy||!now} aria-expanded={openRow===row}
+  onClick={()=>{setSecond(needs(row)?"on":"off");setOpenRow(openRow===row?null:row);setErr("");setStale(false);}}>{t.change}</button>;
+ const secondForm=(row:"receive"|"approve",title:string)=>openRow===row&&now&&<div className={css.formBox} aria-label={title}>
+   <div className={css.formGrid}>
+    <div><label htmlFor={"set-"+row}>{title}</label><select id={"set-"+row} className={css.input} value={second} onChange={e=>setSecond(e.target.value)}><option value="on">{t.on}</option><option value="off">{t.setOff}</option></select></div>
+    {input("set-reason",t.setReason,reason,e=>setReason(e.target.value))}
+   </div>
+   {err&&<p className={css.err} role="alert">{err}</p>}
+   <div className={css.bar} style={{marginTop:12}}>
+    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void saveSettings({stat:now.statTurnaroundMinutes,qc:now.qcStopOnFail,more:{[row==="receive"?"samePersonMayReceive":"managerMayApproveOwnProposal"]:second==="off"}})}><Check aria-hidden="true"/>{t.setSave}</button>
+    <button type="button" className={css.chip} disabled={busy} onClick={()=>setOpenRow(null)}>{t.cancel}</button></div>
+  </div>;
+ const approveTitle=lang==="fr"?"Une seconde personne doit approuver les propositions du responsable":"Second person must approve the manager’s own proposals";
  const reasonField=input("set-reason",t.setReason,reason,e=>setReason(e.target.value));
  const headerSet=profile.configured&&(profile.values.hospitalName||profile.values.sealBase64||profile.values.logoBase64);
  const rowsSpec:React.ReactNode[][]=[
-  [<span key="v" title={t.alwaysOn}>{pill(t.on,css.ok)}</span>,<button key="c" type="button" className={css.chip} disabled title={t.alwaysOn}>{t.change}</button>],
+  [secondPill("receive"),secondBtn("receive")],
   [<span key="v" title={t.alwaysOn}>{pill(t.on,css.ok)}</span>,<button key="c" type="button" className={css.chip} disabled title={t.alwaysOn}>{t.change}</button>],
   [pill(t.setOff),<button key="c" type="button" className={css.chip} disabled title={t.setOnePersonNote}>{t.change}</button>],
   [timer?pill(span(Math.round(Number(timer.timerSeconds)/60)),css.ok):pill(t.notSet),changeBtn("timer")],
@@ -434,6 +450,7 @@ export function Settings({t}:{t:LabPageText}){
   {stale&&<p className={css.err} role="alert">{t.setStale}</p>}
   {t.settingsRows.map(([title,hint],i)=><div key={title}>
    <DrawnRow c="1fr 150px 90px" children={[<><b>{title}</b><small>{hint}</small></>,rowsSpec[i][0],rowsSpec[i][1]]}/>
+   {i===0&&secondForm("receive",title)}
    {i===3&&openRow==="timer"&&<div className={css.formBox} aria-label={title}>
     <div className={css.formGrid}>
      {input("set-timer-min",t.pfTimerMin,timerMin,e=>setTimerMin(e.target.value),{type:"number",min:1,inputMode:"numeric"})}
@@ -471,6 +488,8 @@ export function Settings({t}:{t:LabPageText}){
      <button type="button" className={css.chip} disabled={busy} onClick={()=>setOpenRow(null)}>{t.cancel}</button></div>
    </div>}
   </div>)}
+  <DrawnRow c="1fr 150px 90px" children={[<><b>{approveTitle}</b><small>{lang==="fr"?"Analyses, valeurs normales et critiques, motifs, délai d’escalade":"Tests, normal and critical limits, reasons, escalation timer"}</small></>,secondPill("approve"),secondBtn("approve")]}/>
+  {secondForm("approve",approveTitle)}
   {now&&<ReleaseRolesRow t={t} now={now} version={now.version} onSaved={()=>void load()}/>}
   <p className={css.hint}>{t.setOnePersonNote}</p>
  </div>;

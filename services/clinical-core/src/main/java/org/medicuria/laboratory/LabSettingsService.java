@@ -17,8 +17,8 @@ import org.medicuria.security.TrustedAccessContext;
  * (lab.analyserSecondPerson), and the laboratory may record a critical result read back by telephone (lab.criticalPhoneAcknowledgement). The
  * database guards read the same row. V1178 adds the other choices of the drawing (registers/facility-settings.d/lab-department.json): who may validate and
  * release (enforced here and by the database), whether a retirement needs an approved proposal (enforced by both too), the urgent target, and what the
- * laboratory pages show. The second-person receive and validate rules are deliberately NOT here: they are safety rules enforced in the database
- * (V091/V092) and are shown on the page as always on, never as a switch.
+ * laboratory pages show. V1221 adds the two one-person choices (lab-one-person.json): receiving a sample one collected oneself, and the manager approving
+ * their own proposal. That nobody validates a result they entered is deliberately NOT here: it is a safety rule of the database (V092), never a switch.
  */
 public final class LabSettingsService {
  static final int DEFAULT_STAT_MINUTES = 60;
@@ -30,6 +30,11 @@ public final class LabSettingsService {
  static final boolean DEFAULT_MANAGER_MAY_VALIDATE = true;
  /** lab.emptyResultLinesAllowed default (registers/facility-settings.d/lab-empty-result-lines.json): ON. */
  static final boolean DEFAULT_EMPTY_LINES_ALLOWED = true;
+
+ /** lab.samePersonMayReceive default (registers/facility-settings.d/lab-one-person.json): ON, the shortest path. */
+ static final boolean DEFAULT_SAME_PERSON_MAY_RECEIVE = true;
+ /** lab.managerMayApproveOwnProposal default (same file): ON, so a laboratory with one manager can set up its tests. */
+ static final boolean DEFAULT_MANAGER_MAY_APPROVE_OWN = true;
 
  /** Registered default of the urgent target; the hospital's own value replaces it. */
  static final int DEFAULT_URGENT_MINUTES = 120;
@@ -106,6 +111,19 @@ public final class LabSettingsService {
   return v == null ? DEFAULT_EMPTY_LINES_ALLOWED : v;
  }
 
+ /** lab.samePersonMayReceive in force (V1221): the latest hospital row, or the registered default ON. The database stamps and checks it on the receipt. */
+ static boolean samePersonMayReceive(Connection c) throws SQLException {
+  Boolean v = one(c, "SELECT same_person_receipt_allowed FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
+  return v == null ? DEFAULT_SAME_PERSON_MAY_RECEIVE : v;
+ }
+ /** lab.managerMayApproveOwnProposal in force (V1221): the latest hospital row, or the registered default ON. The database stamps and checks it on the review. */
+ static boolean managerMayApproveOwn(Connection c) throws SQLException {
+  Boolean v = one(c, "SELECT self_review_allowed FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
+  return v == null ? DEFAULT_MANAGER_MAY_APPROVE_OWN : v;
+ }
+ /** May this person approve what they proposed themselves: only the laboratory manager job, and only while the hospital allows it. */
+ static boolean mayApproveOwn(Connection c, TrustedAccessContext a) throws SQLException { return isManager(a) && managerMayApproveOwn(c); }
+
  public Map<String, Object> view(TrustedAccessContext a) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
@@ -128,6 +146,8 @@ public final class LabSettingsService {
    // What the menu needs: whether this reader is the supervisor and so whether the laboratory settings are shown to them.
    out.put("managerMayValidate", managerMayValidate(c));
    out.put("emptyLinesAllowed", emptyLinesAllowed(c));
+   out.put("samePersonMayReceive", samePersonMayReceive(c));
+   out.put("managerMayApproveOwnProposal", managerMayApproveOwn(c));
    out.put("readerIsSupervisor", supervisor(a));
    out.put("settingsShown", supervisor(a) || "ALL_LABORATORY".equals(dep.settingsVisibleTo()));
    out.put("version", cur.version());
@@ -152,6 +172,14 @@ public final class LabSettingsService {
  }
  /** As above, with lab.emptyResultLinesAllowed (V1213); null keeps the value in force. It applies to orders requested after the change. */
  public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, String reasonCode, int expectedVersion, Instant now) {
+  return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, managerMayValidate, emptyLinesAllowed, OnePerson.UNCHANGED, reasonCode, expectedVersion, now);
+ }
+ /** The two one-person choices of V1221. In a change, a null member means "not sent": the value in force is kept. */
+ public record OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal) {
+  static final OnePerson UNCHANGED = new OnePerson(null, null);
+ }
+ /** As above, with the one-person choices (V1221). */
+ public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, OnePerson onePerson, String reasonCode, int expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
   sent.check();
   if (statMinutes < 1 || statMinutes > 1440 || reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_settings");
@@ -161,7 +189,8 @@ public final class LabSettingsService {
    + (Department.UNCHANGED.equals(sent) ? "" : "|" + sent)
    // Appended only when sent, so the digest of an earlier request does not change.
    + (managerMayValidate == null ? "" : "|managerMayValidate=" + managerMayValidate)
-   + (emptyLinesAllowed == null ? "" : "|emptyLinesAllowed=" + emptyLinesAllowed));
+   + (emptyLinesAllowed == null ? "" : "|emptyLinesAllowed=" + emptyLinesAllowed)
+   + (OnePerson.UNCHANGED.equals(onePerson) ? "" : "|" + onePerson));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.settings.change", d);
    if (done != null) return new Result(done, true);
@@ -170,12 +199,14 @@ public final class LabSettingsService {
    UUID id = UUID.randomUUID();
    Department dep = sent.over(cur.department());
    boolean mayValidate = managerMayValidate == null ? managerMayValidate(c) : managerMayValidate, emptyAllowed = emptyLinesAllowed == null ? emptyLinesAllowed(c) : emptyLinesAllowed;
+   boolean ownReceipt = onePerson.samePersonMayReceive() == null ? samePersonMayReceive(c) : onePerson.samePersonMayReceive(),
+    ownReview = onePerson.managerMayApproveOwnProposal() == null ? managerMayApproveOwn(c) : onePerson.managerMayApproveOwnProposal();
    exec(c, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,analyser_second_person,phone_acknowledgement,reason_code,changed_by,changed_at,"
-    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, cur.version() + 1, statMinutes, qcStop,
     analyserSecondPerson == null ? cur.analyserSecondPerson() : analyserSecondPerson, phoneAcknowledgement == null ? cur.phoneAcknowledgement() : phoneAcknowledgement, reasonCode, a.actorId(), now,
     dep.resultReleaseRoles(), dep.retireSecondPerson(), dep.urgentTurnaroundMinutes(), dep.showSampleTypesTab(), dep.showEquipmentAdministration(), dep.showControlRunTable(), dep.settingsVisibleTo(), dep.stockRequestsPage(),
-    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed);
+    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview);
    k.outbox(c, a, "lab_settings", id, cur.version() + 1, "lab.settings.changed", command, Map.of("settingsId", id.toString(), "version", String.valueOf(cur.version() + 1)));
    k.audit(c, a, ref, command, "lab.settings.change", "lab_settings", id, id, d);
    return new Result(id, false);

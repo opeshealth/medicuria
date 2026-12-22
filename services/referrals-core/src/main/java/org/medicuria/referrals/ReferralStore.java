@@ -54,6 +54,16 @@ public class ReferralStore{
   boolean on=r.isEmpty()?doctorRightsSeed:Boolean.TRUE.equals(r.getFirst().get("value"));
   if(!on)throw new Problem("doctor_referral_right_off");
  }
+ // ---------------------------------------------------------------- owner decision 22 December 2026: the doctor sends their own referral
+ /** Setting key: does a second person authorise, send and close a referral. No approved row means no (V567 reads the same rows and stamps the answer). */
+ static final String SECOND_PERSON_KEY="referral_second_person";
+ /** Whether the hospital asks for a second person. Call inside the scoped transaction so row-level security applies. */
+ boolean secondPersonNow(Actor a){return settingOn(a,SECOND_PERSON_KEY);}
+ /** Setting key: does a referral need the patient's consent proof. No approved row means no; a proof that is given is still checked and kept. */
+ static final String CONSENT_KEY="referral_consent_required";
+ private boolean settingOn(Actor a,String key){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_referral.referral_setting_on(?,?,?)",Boolean.class,a.cell(),a.facility(),key));
+ }
  private final TransactionTemplate transaction;private final String expectedRole;
  private final org.medicuria.privacyclient.PrivacyGate privacy;
  public ReferralStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
@@ -291,7 +301,7 @@ public class ReferralStore{
  public Reply create(Actor a,UUID key,Request req){
   a.require("m16:create");
   if(req==null||req.patientRef()==null||req.recipientFacility()==null||
-     req.consentProofId()==null||req.recipientFacility().equals(a.facility()))
+     req.recipientFacility().equals(a.facility()))
    throw new Problem("invalid_referral");
   return command(a,key,"CREATE",req,()->{
    code(req.reasonCode());hash(req.summarySha256());
@@ -304,7 +314,7 @@ public class ReferralStore{
     if(x==null||x.documentRef()==null||!documents.add(x.documentRef())||x.kindCode()==null||!x.kindCode().matches("[A-Z][A-Z0-9_]{1,63}")
       ||x.sha256()==null||!x.sha256().matches("[0-9a-f]{64}"))throw new Problem("invalid_attachment");
    }
-   proof(a,req.consentProofId(),req.patientRef(),req.recipientFacility(),null,"PATIENT_CONSENT");
+   if(req.consentProofId()!=null||settingOn(a,CONSENT_KEY))proof(a,req.consentProofId(),req.patientRef(),req.recipientFacility(),null,"PATIENT_CONSENT");
    UUID uuid=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_referral.referrals(id,cell_id,facility_id,patient_ref,"+
     "recipient_facility,reason_code,summary_sha256,consent_proof_id,creator_id,urgency,response_deadline) "+
@@ -327,7 +337,10 @@ public class ReferralStore{
    case "reopen"->"m16:create";
    default->throw new Problem("invalid_action");
   };
-  a.require(permission);
+  // A doctor who writes and sends referrals (m16:create, m16:send) may also authorise their OWN one, unless the hospital wants a second person. They do
+  // not get m16:authorize, which opens everybody's referrals and marks a coordinator.
+  boolean ownOnly="authorize".equals(operation)&&!a.permissions().contains(permission);
+  if(ownOnly){a.require("m16:create");a.require("m16:send");}else a.require(permission);
   if(action!=null&&action.reasonCode()!=null)code(action.reasonCode());
   if(Set.of("withdraw","reject","reopen").contains(operation)&&(action==null||action.reasonCode()==null))throw new Problem("reason_required");
   if(action==null||action.expectedVersion()<1)throw new Problem("invalid_version");
@@ -335,6 +348,8 @@ public class ReferralStore{
   return command(a,key,"ACTION_"+operation,List.of(id,action),()->{
    requireDoctorRight(a,permission);
    var r=row(a,id);
+   boolean second=secondPersonNow(a);
+   if(ownOnly&&(second||!a.id().equals(r.get("creator_id"))))throw new Problem("permission_denied");
    if(((Number)r.get("version")).longValue()!=action.expectedVersion())
     throw new Problem("stale_version");
    String previous=(String)r.get("status");
@@ -360,15 +375,15 @@ public class ReferralStore{
    UUID patient=(UUID)r.get("patient_ref"),recipient=(UUID)r.get("recipient_facility");
    UUID consent=(UUID)r.get("consent_proof_id"),evidence=action.proofId();
    if(Set.of("AUTHORIZED","SENT").contains(target)){
-    proof(a,consent,patient,recipient,null,"PATIENT_CONSENT");
+    if(settingOn(a,CONSENT_KEY))proof(a,consent,patient,recipient,null,"PATIENT_CONSENT");
     disclosureAllowed(a,patient);
    }
-   if("AUTHORIZED".equals(target)&&(a.id().equals(r.get("creator_id"))||a.id().equals(r.get("reopened_by")))||
-      "SENT".equals(target)&&a.id().equals(r.get("authorized_by"))||
+   if(second&&"AUTHORIZED".equals(target)&&(a.id().equals(r.get("creator_id"))||a.id().equals(r.get("reopened_by")))||
+      second&&"SENT".equals(target)&&a.id().equals(r.get("authorized_by"))||
       // Nobody answers a referral they wrote themselves; V566 enforces the same rule in the database.
       Set.of("ACCEPTED","REJECTED").contains(target)&&a.id().equals(r.get("creator_id"))||
       "TRANSFERRED".equals(target)&&a.id().equals(r.get("acceptance_actor"))||
-      "CLOSED".equals(target)&&a.id().equals(r.get("attended_by")))
+      second&&"CLOSED".equals(target)&&a.id().equals(r.get("attended_by")))
     throw new Problem("independent_checker_required");
    if(Set.of("ACCEPTED","REJECTED").contains(target))
     proof(a,evidence,patient,recipient,id,"RECEIVING_DECISION");

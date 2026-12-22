@@ -591,6 +591,8 @@ export type StaffDirectoryEntry = {
  name: string;
  role: string;
  department: string;
+ /** The id the person signs in with (token subject); null when they have no sign-in. `id` can be the HR record, which the clinical services do not know. */
+ userRef?: string | null;
 };
 
 export const CLINICAL_STAFF_DIRECTORY: readonly StaffDirectoryEntry[] = [];
@@ -635,6 +637,7 @@ export function StaffPicker({
     name: e.displayName || e.id,
     role: e.role || "",
     department: e.department || "",
+    userRef: e.userRef,
    });
   }
   for (const p of m05Dir.people) {
@@ -645,6 +648,7 @@ export function StaffPicker({
      name: p.displayName || p.practitionerId,
      role: lang === "fr" ? "Praticien" : "Practitioner",
      department: "",
+     userRef: p.practitionerId,
     });
    }
   }

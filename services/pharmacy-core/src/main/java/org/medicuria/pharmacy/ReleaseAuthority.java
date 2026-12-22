@@ -6,6 +6,8 @@ import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.medicuria.pharmacy.Domain.Actor;
 import org.medicuria.pharmacy.Domain.Violation;
@@ -62,6 +64,12 @@ public interface ReleaseAuthority {
  /** The same read with the time of the last change of the allergy record (null when not known). Display only, fails closed to UNKNOWN. */
  record AllergyRead(String state,Instant changedAt){static final AllergyRead UNKNOWN=new AllergyRead("UNKNOWN",null);}
  default AllergyRead allergyRead(Actor actor,UUID patient){return new AllergyRead(allergyState(actor,patient),null);}
+ /** One pair of the hospital's approved interaction list; a and b are medicines-list entry ids in capitals. */
+ record InteractionPair(Set<String> a,Set<String> b,String severity,String code,String action){}
+ /** configured false: the hospital approved no list, so nothing can be compared. */
+ record InteractionList(boolean configured,Long version,List<InteractionPair> pairs,List<String> overrideReasonCodes){}
+ /** The approved list in force, read as this person. A list that cannot be read whole refuses: it is never taken as "no interaction". */
+ default InteractionList interactionList(Actor actor){throw new Violation("substitute_check_unavailable");}
  /**
   * Whether this person may open this prescription in the medication service (care scope, consent and permission are decided there, not here).
   * Asked for people outside the pharmacy before they read or answer anything on an order. Fails closed: no answer refuses.

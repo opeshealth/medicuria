@@ -13,3 +13,16 @@ services:
   operations-core:
     environment:
       MEDICURIA_OPS_MORTUARY_DEATH_GATE_MODE: deny
+
+  # The register of clinicians is permanent, so nothing is added to it on live by itself. The owner switches this on with a line in live.env.
+  job-clinicians-init:
+    environment:
+      MEDICURIA_SYNTHETIC_JOB_CLINICIANS: ${MEDICURIA_SYNTHETIC_JOB_CLINICIANS:-0}
+
+  # Opening a job without a password is for the named reviewers only. A missing line in live.env must never open it to everyone.
+  web:
+    environment:
+      MEDICURIA_DEMO_LOGIN_FOR: ${MEDICURIA_DEMO_LOGIN_FOR:-reviewers}
+  oidc-issuer:
+    environment:
+      MEDICURIA_DEMO_LOGIN_FOR: ${MEDICURIA_DEMO_LOGIN_FOR:-reviewers}

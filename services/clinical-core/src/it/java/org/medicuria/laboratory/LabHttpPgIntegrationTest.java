@@ -122,7 +122,8 @@ final class LabHttpPgIntegrationTest {
    assertTrue(call("GET", "/orders/" + order, tok("READ"), null).body().contains("\"lastCallOutcome\":\"CALLED\""));
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"LABAAAAAAAAAA\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 422);
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"" + accession + "\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 201);
-   // separation of duties: the collector's own receipt is refused; a second technician receives
+   // the hospital asks for a second person (lab.samePersonMayReceive off): the collector's own receipt is refused; a second technician receives
+   fx.onePerson(UUID.randomUUID(), false, null);
    assertEquals(409, call("POST", "/specimens/" + specimen + "/receive", tok("TECH"), "{" + cmd() + ",\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true}").statusCode(), "the collector cannot receive");
    post("/specimens/" + specimen + "/receive", tok("BENCH"), "\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true", 201);
    assertEquals(409, call("POST", "/specimens/" + specimen + "/receive", tok("BENCH"), "{" + cmd() + ",\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true}").statusCode(), "second receipt loses");

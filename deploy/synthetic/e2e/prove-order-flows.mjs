@@ -38,7 +38,7 @@ if (flows.has("rx")) {
     else {
       // The same helper the consultation drawer calls after saving the draft.
       const call = async (method, route, body) => { const r = method === "GET" ? await doctor.get(med + route) : await doctor.post(med + route, body); return {ok: r.ok, status: r.status, data: r.data, error: r.data?.code ?? r.data?.error}; };
-      const sent = await sendToPharmacy(call, orderId, randomUUID());
+      const sent = await sendToPharmacy(call, orderId, randomUUID(), undefined, true); // this proof stands for a doctor who ticked the interaction line
       if (!sent.sent) report("prescription -> pharmacy", false, `order ${orderId} stayed a draft: ${sent.reason}`);
       else {
         const pharmacist = await signIn(process.env.PHARMACIST || "jobpharmacist");

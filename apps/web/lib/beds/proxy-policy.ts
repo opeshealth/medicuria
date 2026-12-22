@@ -16,6 +16,7 @@ const GET_MY_ASSIGNMENTS="my-shift-assignments";
 const NURSE_ASSIGNMENTS=new RegExp("^nurse-assignments/"+U+"$","i");
 const NURSE_ASSIGNMENT_END=new RegExp("^nurse-assignment-end/"+U+"$","i");
 const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay|outcomes-confirmed)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
+const OPEN_ORDERS=new RegExp("^open-orders/("+U+")/("+U+")$","i");
 const FLUID_TOTALS=/^fluid-totals\/([1-9][0-9]{11,12})\/([1-9][0-9]{11,12})$/;
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
@@ -45,6 +46,8 @@ export function policy(method:"GET"|"POST",route:string){
  if(route==="order-search")return method==="GET";
  // V1172/V1173 doctor desk: the doctor's own reviewed results, and the hospital's settings of the Orders and Results pages (change: clinical:workflow_rules on the server).
  if(route==="result-reviews"||route==="doctor-desk-settings")return true;
+ // What is still open for a patient before a discharge is signed: read only, information only.
+ if(OPEN_ORDERS.test(route))return method==="GET";
  // V1163 admission requests: the list "Waiting for a bed" (encounter.worklist or bed:read), and the ward asked with the reason (encounter.write).
  if(route==="admission-requests")return method==="GET";
  if(new RegExp("^admission-request/"+U+"$","i").test(route))return method==="POST";
@@ -72,6 +75,7 @@ export function upstreamRoute(route:string){
  {const d=route.match(new RegExp("^transfer-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/transfer-details";}
  if(route==="order-search")return base+"/orders/search";
  if(route==="result-reviews")return base+"/orders/result-reviews";
+ {const o=route.match(OPEN_ORDERS);if(o)return base+"/orders/open/"+o[1].toLowerCase()+"/"+o[2].toLowerCase();}
  if(route==="doctor-desk-settings")return base+"/orders/desk-settings";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";

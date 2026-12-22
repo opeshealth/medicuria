@@ -867,6 +867,7 @@
       }
      }
     ],
+    "description": "Runs the safety rules and records what they found. unknownInputs lists the safety information that is missing, out of date, or needed by a rule that could not be decided (rule:CODE); doctorMayProceed is true when the same prescriber may go on by sending that list as acceptedUnknownInputs on authorize.",
     "requestBody": {
      "required": true,
      "content": {
@@ -1187,13 +1188,23 @@
           "type": "string",
           "pattern": "^[0-9a-f]{64}$",
           "description": "The prescriber's confirmation of having read the patient's allergies: allergyListDigest of the list that was shown."
+         },
+         "acceptedUnknownInputs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,159}$"
+          },
+          "description": "The missing safety information the same prescriber goes on without: every id of unknownInputs from the assessment. Accepted while the hospital rule prescription.unknown_inputs_doctor_may_proceed is on (the default) and kept on the order. Sending allergiesReadDigest for a patient whose allergies were never assessed names m07.allergy_status by itself. A rule that rejects or needs a reason is not covered."
          }
         }
        }
       }
      }
     },
-    "description": "When the patient has a recorded active allergy and the hospital setting is on, allergiesReadDigest is required: without it the answer is 409 allergies_not_acknowledged; with the digest of an older list it is 409 allergies_changed and the list must be read again. The confirmation is stored on the order version with the allergies as they read, and is returned as allergiesRead on the order detail."
+    "description": "When the patient has a recorded active allergy, or the allergies were never assessed, and the hospital setting is on, allergiesReadDigest is required: without it the answer is 409 allergies_not_acknowledged; with the digest of an older list it is 409 allergies_changed and the list must be read again. The confirmation is stored on the order version with the allergies as they read, and is returned as allergiesRead on the order detail."
    }
   },
   "/api/v1/medication/orders/{orderId}/interaction-screen": {
@@ -2977,7 +2988,9 @@
           "patientId",
           "allergies",
           "confirmationRequired",
-          "allergyListDigest"
+          "allergyListDigest",
+          "allergyStatus",
+          "statusMustBeRecorded"
          ],
          "properties": {
           "patientId": {
@@ -2992,12 +3005,26 @@
           },
           "confirmationRequired": {
            "type": "boolean",
-           "description": "True when the patient has a recorded allergy and the hospital setting prescription.allergies_read_before_signing is on (the default)."
+           "description": "True when the patient has a recorded allergy, or no allergy status other than NO_KNOWN_ALLERGIES, and the hospital setting prescription.allergies_read_before_signing is on (the default)."
           },
           "allergyListDigest": {
            "type": "string",
            "pattern": "^[0-9a-f]{64}$",
            "description": "Identifies exactly this list. Send it back as allergiesReadDigest on authorize."
+          },
+          "allergyStatus": {
+           "type": "string",
+           "enum": [
+            "NOT_ASSESSED",
+            "UNKNOWN",
+            "NO_KNOWN_ALLERGIES",
+            "HAS_ALLERGIES"
+           ],
+           "description": "An empty list means no known allergies only when this is NO_KNOWN_ALLERGIES."
+          },
+          "statusMustBeRecorded": {
+           "type": "boolean",
+           "description": "True when no allergy status is recorded, the active rule package requires one and the hospital rule prescription.unknown_inputs_doctor_may_proceed is off: authorize answers safety_inputs_incomplete until it is recorded, whatever digest is sent."
           }
          }
         }

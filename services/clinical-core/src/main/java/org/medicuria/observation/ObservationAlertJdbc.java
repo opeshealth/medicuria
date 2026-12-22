@@ -8,6 +8,8 @@ import org.medicuria.observation.ObservationGovernanceJdbc.Refused;
 import org.medicuria.observation.ObservationPorts.*;
 import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M06 local alerts on PostgreSQL (V160 + R160, decision 22). record() runs on the connection that writes the measurement. After that the alert is a facility work item:
@@ -90,9 +92,14 @@ public final class ObservationAlertJdbc {
   return tx(c->new Page(SafetySql.query(c,"SELECT "+COLUMNS+" FROM observation_alerts WHERE tenant_id=? AND facility_id=? AND observation_id=?",ObservationAlertJdbc::row,a.tenantId(),a.facilityId(),observation).stream()
    .filter(x->a.capabilities().contains(READ)||a.permittedPatientIds().contains(x.patient())).toList(),null));
  }
+ /** Whether this facility has any critical limit in force. False means no measurement can raise a critical alert by itself, and the vitals page says so. No limit is shown. */
+ public boolean criticalLimitsSet(TrustedAccessContext a){
+  if(!a.capabilities().contains(READ))need(a,"observation.read");
+  return tx(c->SafetySql.one(c,"SELECT 1 FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND policy_kind='CRITICAL' AND status='ACTIVE' LIMIT 1",r->1,a.tenantId(),a.facilityId()).isPresent());
+ }
  public Alert acknowledge(TrustedAccessContext a,UUID alert,UUID command,long expected,Instant now){
   return change(a,ACK,"observation.alert.acknowledge",alert,command,expected,(c,x)->{
-   if(x.raisedBy().equals(a.actorId()))throw new Refused("acknowledger_is_recorder");
+   if(x.raisedBy().equals(a.actorId())&&WorkflowRules.on(c,a,WorkflowRule.OBSERVATION_ALERT_SECOND_PERSON))throw new Refused("acknowledger_is_recorder");
    if(x.acknowledgedBy()!=null)throw new Refused("already_acknowledged");
    SafetySql.exec(c,"UPDATE observation_alerts SET acknowledged_by=?,acknowledged_at=?,ack_command=?,version=version+1 WHERE tenant_id=? AND facility_id=? AND alert_id=?",a.actorId(),now,command,a.tenantId(),a.facilityId(),alert);
    event(c,a,UUID.randomUUID(),alert,expected+1,"observation.alert.acknowledged",command,x.patient(),x.encounter(),x.observation(),x.recipient());

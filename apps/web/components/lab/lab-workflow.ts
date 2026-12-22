@@ -40,7 +40,8 @@ export function labStepFor(order:Rec|null|undefined,results:unknown,staffId:stri
  if(status==="ACCEPTED"||status==="RECOLLECT_REQUIRED")return "collect";
  if(status==="COLLECTED"){
   const collected=recs(order.specimens).filter(x=>x.status==="COLLECTED");
-  return collected.length>0&&collected.every(x=>x.collectedByMe===true)?"awaitReceipt":"receive";
+  // mayReceiveOwn: the hospital lets the laboratory person who collected a sample receive it (lab.samePersonMayReceive).
+  return order.mayReceiveOwn!==true&&collected.length>0&&collected.every(x=>x.collectedByMe===true)?"awaitReceipt":"receive";
  }
  if(status==="RECEIVED")return "enter";
  if(status==="PROCESSED"){

@@ -37,6 +37,13 @@ public class DispenseService {
  public record Prepare(List<String> checks){}
  /** The drawn "Release reserved stock" asks why. Optional in the contract, so an older caller still works; the screen requires it. */
  public record ReleaseReservation(String reason){}
+ /**
+  * What the person who asks for the release says they checked. Every field is optional, so an older caller still works until one of them is needed; then
+  * the refusal names it. allergyUnreadAcknowledged: the allergy record could not be read and they checked the allergies themselves.
+  * allergyReason: why the medicine can be given although an allergy is on record (3 to 600 letters); kept in the audit record of the release.
+  * substituteCheckDigest: the result of the changed medicine's check that they read ({@link #substituteCheck}).
+  */
+ public record ReleaseRequest(Boolean allergyUnreadAcknowledged,String substituteCheckDigest,String substituteOverrideReasonCode,String allergyReason){}
  public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt){}
  public record StopEvent(UUID sourceEventId,UUID dispenseId){}
 
@@ -76,14 +83,42 @@ public class DispenseService {
   if(off)throw new Violation("technician_dispensing_off");
  }
  /**
-  * Giving a medicine to a patient with an allergy on record is a pharmacist's decision. An allergy record that could not be read refuses too: it is
-  * never taken as "no allergy". A patient who was not assessed passes, with the warning the screen shows to everybody.
+  * Giving a medicine to a patient with an allergy on record is a pharmacist's decision. An allergy record that could not be read is never taken as
+  * "no allergy": a technician is refused, and a pharmacist goes on alone once they say that they checked the allergies themselves.
+  * A patient who was not assessed passes, with the warning the screen shows to everybody.
   */
- private void technicianAllergyCheck(Actor a,UUID patient){
-  if(!technician(a))return;
-  String state=authority.allergyRead(a,patient).state();
-  if("HAS_ALLERGIES".equals(state))throw new Violation("allergy_needs_pharmacist");
-  if(!"NO_KNOWN_ALLERGIES".equals(state)&&!"NOT_ASSESSED".equals(state))throw new Violation("allergy_status_unread");
+ private AllergyRead allergyCheck(Actor a,UUID patient,boolean acknowledged){
+  AllergyRead read=authority.allergyRead(a,patient);
+  if(technician(a)&&"HAS_ALLERGIES".equals(read.state()))throw new Violation("allergy_needs_pharmacist");
+  if(allergyUnread(read)){
+   if(technician(a))throw new Violation("allergy_status_unread");
+   if(!acknowledged)throw new Violation("allergy_unread_not_acknowledged");
+  }
+  return read;
+ }
+ private static boolean allergyUnread(AllergyRead read){return !Set.of("HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED").contains(read.state());}
+ /** The patient's other prescriptions in force or on hold, as the prescribing service compares them. Call inside a transaction. */
+ private List<Map<String,Object>> otherOrders(UUID order,UUID patient){
+  return db.rows("SELECT order_ref,product_code FROM "+S+"order_feed WHERE patient_ref=? AND order_ref<>? AND (status='ACTIVE' OR source_status='HELD') ORDER BY order_ref",patient,order);
+ }
+ /** Reads the medicines list and the approved interaction list, so it is called with no transaction open. */
+ private SubstituteCheck checkSubstitute(Actor a,String product,List<Map<String,Object>> orders,AllergyRead allergy){
+  List<MedicineCodes.Entry> list=medicines.entries(a);
+  List<SubstituteCheck.Other> others=orders.stream().map(o->{String code=(String)o.get("productCode");return new SubstituteCheck.Other(Db.uuid(o.get("orderRef")),code,MedicineCodes.match(list,code).codes());}).toList();
+  return SubstituteCheck.of(product,MedicineCodes.match(list,product).codes(),others,authority.interactionList(a),allergy);
+ }
+ /** The allergy and interaction check of a proposed or approved change of medicine, for the person who decides or gives it. */
+ public Map<String,Object> substituteCheck(Actor a,UUID id){
+  a.require(Perm.READ);
+  record Asked(String product,UUID patient,List<Map<String,Object>> others){}
+  Asked asked=db.scoped(a,()->{
+   Map<String,Object> s=db.one("SELECT v.order_ref,v.substitute_product_code,o.patient_ref FROM "+S+"substitution_approvals v JOIN "+S+"order_feed o ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.order_ref=v.order_ref WHERE v.substitution_id=?",id);
+   UUID patient=Db.uuid(s.get("patientRef"));
+   return new Asked((String)s.get("substituteProductCode"),patient,otherOrders(Db.uuid(s.get("orderRef")),patient));
+  });
+  Map<String,Object> out=new LinkedHashMap<>(checkSubstitute(a,asked.product(),asked.others(),authority.allergyRead(a,asked.patient())).view());
+  out.put("substitutionId",id);
+  return out;
  }
  private Set<String> counsellingCases(){
   Map<String,Object> body=dispensingSetting(COUNSELLING_REQUIRED_FOR);
@@ -123,6 +158,11 @@ public class DispenseService {
  }
  private boolean partialReasonRequired(){
   Map<String,Object> body=dispensingSetting(PARTIAL_REASON_REQUIRED);
+  return body==null||!(body.get("required") instanceof Boolean r)||r;
+ }
+ /** Setting ALLERGY_HOLD, the same one the screen reads: on until the hospital approves a version that switches it off. */
+ private boolean allergyReasonRequired(){
+  Map<String,Object> body=dispensingSetting("ALLERGY_HOLD");
   return body==null||!(body.get("required") instanceof Boolean r)||r;
  }
  private Set<String> partialReasons(){
@@ -433,20 +473,43 @@ public class DispenseService {
  }
 
  // ------------------------------------------------------------------- M13-S03 release: remote calls happen with no transaction open
- public Reply requestRelease(Actor a,UUID key,UUID id){
+ public Reply requestRelease(Actor a,UUID key,UUID id){return requestRelease(a,key,id,null);}
+ /** substitute: the medicine given instead of the prescribed one, or null; others: the patient's other prescriptions, read only for a substitute. */
+ private record Asking(TicketRequest request,String substitute,List<Map<String,Object>> others){}
+ public Reply requestRelease(Actor a,UUID key,UUID id,ReleaseRequest b){
   a.require(Perm.RELEASE_REQUEST);
   if(key==null)throw new Violation("idempotency_key_required");
   technicianAllowed(a);
   authority.preflight(a);
-  TicketRequest request=db.scoped(a,()->{
+  Asking asking=db.scoped(a,()->{
    Map<String,Object> d=db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=?",id);
    if(!db.rows("SELECT 1 FROM "+S+"release_tickets WHERE dispense_id=?",id).isEmpty()&&!"CONSUME_PENDING".equals(d.get("status")))throw new Violation("ticket_already_issued");
    if(!"RESERVED".equals(d.get("status")))throw new Violation("invalid_transition");
    if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
    if(d.get("unitSystem")==null||d.get("unitCode")==null)throw new Violation("unit_system_required");
-   return new TicketRequest(ReleaseAuthority.commandId(id,"issue"),id,Db.uuid(d.get("orderRef")),((Number)d.get("orderVersion")).longValue(),Db.uuid(d.get("patientRef")),(String)d.get("reservationDigest"),new Quantity(new BigDecimal(d.get("quantity").toString()),(String)d.get("unitSystem"),(String)d.get("unitCode")));
+   TicketRequest ticket=new TicketRequest(ReleaseAuthority.commandId(id,"issue"),id,Db.uuid(d.get("orderRef")),((Number)d.get("orderVersion")).longValue(),Db.uuid(d.get("patientRef")),(String)d.get("reservationDigest"),new Quantity(new BigDecimal(d.get("quantity").toString()),(String)d.get("unitSystem"),(String)d.get("unitCode")));
+   boolean changed=d.get("substitutionId")!=null;
+   return new Asking(ticket,changed?(String)d.get("productCode"):null,changed?otherOrders(ticket.orderRef(),ticket.patientRef()):List.of());
   });
-  technicianAllergyCheck(a,request.patientRef());
+  TicketRequest request=asking.request();
+  AllergyRead allergy=allergyCheck(a,request.patientRef(),b!=null&&Boolean.TRUE.equals(b.allergyUnreadAcknowledged()));
+  // Kept in the audit record of the release: what could not be read or was found, and that this person went on.
+  Map<String,Object> checked=new LinkedHashMap<>();
+  if(allergyUnread(allergy))checked.put("allergyUnreadAcknowledged",true);
+  if("HAS_ALLERGIES".equals(allergy.state())){
+   String why=b==null||b.allergyReason()==null?"":b.allergyReason().trim();
+   if(why.length()>600)throw new Violation("malformed_request");
+   if(why.length()<3){if(db.scoped(a,this::allergyReasonRequired))throw new Violation("allergy_reason_required");}
+   else checked.put("allergyReason",why);
+  }
+  if(asking.substitute()!=null){
+   SubstituteCheck check=checkSubstitute(a,asking.substitute(),asking.others(),allergy);
+   String reason=b==null?null:b.substituteOverrideReasonCode();
+   check.enforce(b==null?null:b.substituteCheckDigest(),reason,technician(a));
+   checked.put("substituteCheck",check.status());checked.put("substituteCheckDigest",check.digest());
+   if(check.acknowledgementRequired())checked.put("substituteCheckAcknowledged",true);
+   if(check.overrideRequired())checked.put("substituteOverrideReasonCode",reason);
+  }
   Ticket t;
   // The derived command id makes a retry after a lost response a replay of the same ticket, so nothing is issued twice.
   try{t=authority.requestTicket(a,request);}catch(OutcomeUnknown e){throw new Violation("release_outcome_unknown",List.of(e.reason()));}
@@ -461,7 +524,8 @@ public class DispenseService {
     t.ticketId(),a.cell(),a.facility(),id,t.safetyRevision(),t.orderVersion(),t.reservationDigest(),db.ts(t.expiresAt()));
    String to="RELEASE_REQUESTED";
    move(id,to);
-   db.audit(a,key,"DISPENSE",id,"RELEASE_TICKET_ISSUED",from,to,m("ticketId",t.ticketId().toString(),"safetyRevision",t.safetyRevision()));
+   checked.put("ticketId",t.ticketId().toString());checked.put("safetyRevision",t.safetyRevision());
+   db.audit(a,key,"DISPENSE",id,"RELEASE_TICKET_ISSUED",from,to,checked);
    return new Reply(201,m("dispenseId",id,"ticketId",t.ticketId(),"safetyRevision",t.safetyRevision(),"expiresAt",t.expiresAt().toString(),"status",to));
   });
  }

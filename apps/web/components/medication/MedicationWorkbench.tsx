@@ -25,6 +25,7 @@ import {MedicationSettings} from "./MedicationSettings";
 import {FormularyPicker} from "./FormularyPicker";
 import {TerminologyPicker} from "./TerminologyPicker";
 import {RoutePicker} from "./RoutePicker";
+import {reasonNeeded,unknownInputs,unknownTick} from "../../lib/medication/unknown-inputs.mjs";
 import {AllergyReading,StoredAllergyReading,type AllergyChoice,type StoredReading} from "./AllergyReading";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {quantityInPacks} from "../../lib/pharmacy/selling-unit.mjs";
@@ -52,10 +53,10 @@ import {PatientContextBar} from "../encounters/PatientContext";
  */
 export type MedicationScreen="M08-S01"|"M08-S02"|"M08-S03"|"M08-S04"|"M08-S05"|"M08-S06"|"M08-S07";
 type Row={orderId:string;patientId:string;status:string;version:number;prescriberId:string;updatedAt:string;medication:string;priority:string;reviewRequired:boolean;currentRevision:number;assessedRevision:number|null;openStop:boolean;changedInputs?:{safetyRevision:number;writerModule:string;inputIds:string}[]};
-type Assessment={assessmentId:string;orderVersion:number;kind:string;safetyRevision:number;postRevision:number|null;rulePackageVersion:number;rulePackageHash:string;outcome:string;missingInputIds:string;staleInputIds:string;inputVersions:{inputId:string;entityVersion:number|null;state:string;missing:boolean;stale:boolean}[];findings:{code:string;severity:string;detailRef:string}[];overrideReasonCode:string|null;recordedAt:string};
+type Assessment={assessmentId:string;orderVersion:number;kind:string;safetyRevision:number;postRevision:number|null;rulePackageVersion:number;rulePackageHash:string;outcome:string;missingInputIds:string;staleInputIds:string;inputVersions:{inputId:string;entityVersion:number|null;state:string;missing:boolean;stale:boolean}[];findings:{code:string;severity:string;detailRef:string}[];overrideReasonCode:string|null;recordedAt:string;acceptedUnknownInputs?:string[]};
 type Fulfil={ticketId:string;dispenseId:string;quantity:string;unitCode:string;expiresAt:string;decision:string|null;denialCode:string|null;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnitCode:string|null;stopReason:string|null;stopResolution:string|null};
 type Coding={system:string;code:string};type FhirQty={value:number;system:string;code:string};
-type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;
+type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;unknownInputsAllowed?:boolean;
  fhir:{medicationReference:{reference:string;display:string};priority:string;dosageInstruction:{asNeededBoolean:boolean;route:{coding:Coding[]};timing:{code:{coding:Coding[]}};doseAndRate:{doseQuantity:FhirQty}[]}[];dispenseRequest?:{quantity?:FhirQty;expectedSupplyDuration?:FhirQty}};
  versions:{version:number;status:string;reasonCode:string|null;effectiveAt:string|null;recordedBy:string;recordedAt:string}[];assessments:Assessment[];fulfilment:Fulfil[];administrations:null};
 type Line={sourceType:string;sourceRef:string;formularyEntryId:string;formularyVersion:string;reportedText:string;doseText:string;lastDoseAt:string;discrepancy:boolean;discrepancyNote:string;disposition:string};
@@ -251,6 +252,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   handOff(ctx);
  };
  const latest=detail?.assessments[0]??null;
+ // Safety information nobody could give. The allergy answer above already covers the allergy status, so it is not asked twice.
+ const unknown=unknownInputs(latest).filter(id=>!(id==="m07.allergy_status"&&allergyRead.digest));
+ const unknownKey=(latest?.assessmentId??"")+"|"+unknown.join("|");const [unknownFor,setUnknownFor]=useState("");
+ const unknownTicked=unknown.length>0&&unknownFor===unknownKey;
  const allergyStatus=usePatientAllergyStatus(screen==="M08-S03"?editor.patient:detail?.patientId,lang);
  const set=(k:keyof Editor)=>(v:string)=>setEditor(e=>({...e,[k]:v}));
  const setLine=(i:number,patch:Partial<Line>)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,...patch}:l));
@@ -450,13 +455,16 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <p className={styles.muted}>{t("ruleVersion")}: {latest.rulePackageVersion}</p></>}
    <p>{t("reviewedRevision")}: {detail.currentRevision}</p>
    <InteractionPanel orderId={detail.orderId} orderVersion={detail.version} lang={lang} mode="prescribe" onChoice={setIxChoice} onScreen={setIxScreen}/>
-   {detail.status!=="AUTHORIZED"&&<AllergyReading id="md-al" patientId={detail.patientId} lang={lang} reloadKey={allergyTurn} onChoice={setAllergyRead}/>}
-   {latest?.outcome==="REVIEW_REQUIRED"&&<div className="form-stack"><FormSection legend={t("overrideReason")}>{!ixScreen
+   {detail.status!=="AUTHORIZED"&&<AllergyReading id="md-al" patientId={detail.patientId} lang={lang} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>void loadDetail(detail.orderId)}/>}
+   {unknown.length>0&&detail.status!=="AUTHORIZED"&&(detail.unknownInputsAllowed
+    ?<CheckField id="md-unknown" lang={lang} label={unknownTick(unknown,lang==="fr")} checked={unknownTicked} onChange={v=>setUnknownFor(v?unknownKey:"")}/>
+    :<StateMessage kind="unavailable" message={t("e_safety_inputs_incomplete")}/>)}
+   {reasonNeeded(latest)&&<div className="form-stack"><FormSection legend={t("overrideReason")}>{!ixScreen
      ?<StateMessage kind="loading" message={t("loading")}/>
      :(ixScreen.ruleOverrideReasonCodes??[]).length===0?<StateMessage kind="unavailable" message={t("overrideNone")}/>
      :<Select id="md-ov" lang={lang} label={t("overrideReason")} value={override} options={["",...(ixScreen.ruleOverrideReasonCodes??[])]} show={v=>v?stateLabel(v,lang):t("selectOne")} onChange={setOverride}/>}</FormSection></div>}
    <div className={styles.actions}>
-    <button className={detail.status==="AUTHORIZED"?actions.secondary:"button"} type="button" disabled={busy||!latest||(detail.status!=="AUTHORIZED"&&(!ixChoice.ready||!allergyRead.ready))} onClick={()=>setPendingAuthorize(true)}><Check aria-hidden="true"/>{t("authorize")}</button>
+    <button className={detail.status==="AUTHORIZED"?actions.secondary:"button"} type="button" disabled={busy||!latest||(detail.status!=="AUTHORIZED"&&(!ixChoice.ready||!allergyRead.ready||(unknown.length>0&&!unknownTicked)))} onClick={()=>setPendingAuthorize(true)}><Check aria-hidden="true"/>{t("authorize")}</button>
     {detail.highAlert&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
    </div></section>}
    {detail&&<section className={styles.panel} aria-labelledby="md-iss"><h2 id="md-iss">{t("issueDoses")}</h2>
@@ -510,7 +518,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    onConfirm={()=>{
     setPendingAuthorize(false);
     const d=detail;if(!d)return;
-    void run(async()=>{if(await send("auth-"+d.orderId+d.version+"-"+override+"-"+(ixChoice.acknowledgement??"")+"-"+(ixChoice.overrideReasonCode??"")+"-"+(allergyRead.digest??""),"authorize/"+d.orderId,{ifVersion:d.version,basisRevision:d.currentRevision,...(override.trim()&&latest?.outcome==="REVIEW_REQUIRED"?{overrideReasonCode:override.trim()}:{}),...(ixChoice.acknowledgement?{interactionAcknowledgement:ixChoice.acknowledgement}:{}),...(ixChoice.overrideReasonCode?{interactionOverrideReasonCode:ixChoice.overrideReasonCode}:{}),...(allergyRead.digest?{allergiesReadDigest:allergyRead.digest}:{})})){setStatus(t("saved"));await loadDetail(d.orderId);}setAllergyTurn(n=>n+1);});
+    void run(async()=>{if(await send("auth-"+d.orderId+d.version+"-"+override+"-"+(ixChoice.acknowledgement??"")+"-"+(ixChoice.overrideReasonCode??"")+"-"+(allergyRead.digest??"")+"-"+(unknownTicked?unknownKey:""),"authorize/"+d.orderId,{ifVersion:d.version,basisRevision:d.currentRevision,...(override.trim()&&reasonNeeded(latest)?{overrideReasonCode:override.trim()}:{}),...(ixChoice.acknowledgement?{interactionAcknowledgement:ixChoice.acknowledgement}:{}),...(ixChoice.overrideReasonCode?{interactionOverrideReasonCode:ixChoice.overrideReasonCode}:{}),...(allergyRead.digest?{allergiesReadDigest:allergyRead.digest}:{}),...(unknownTicked?{acceptedUnknownInputs:unknown}:{})})){setStatus(t("saved"));await loadDetail(d.orderId);}setAllergyTurn(n=>n+1);});
    }}
   />
   <ConfirmDialog open={Boolean(pendingLeave)} lang={lang} tone="danger" title={lang==="fr"?"Modifications non enregistrées":"Unsaved changes"} message={LEAVE[lang]} confirmLabel={lang==="fr"?"Quitter sans enregistrer":"Leave without saving"} cancelLabel={lang==="fr"?"Rester sur cet écran":"Stay on this screen"} onCancel={()=>setPendingLeave(null)} onConfirm={()=>{const next=pendingLeave;setPendingLeave(null);if(next){handOff(next.ctx);router.push(next.href);}}}/>

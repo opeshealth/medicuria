@@ -210,6 +210,9 @@ test("the alert list is strict, and a resolved flag that the record does not sup
  assert.equal((await run([alert],"",["observation.read"])).r.status,404,"the worklist needs its own permission");
  assert.equal((await run([alert],"?observationId="+obsId,["observation.read"])).r.status,200);
  assert.equal((await run([alert],"?observationId="+cmdId,["observation.read"])).r.status,503,"another measurement's alert is refused");
+ const limits=v=>listAlerts(mk(web+"/api/clinical/observation-governance/alerts?limit=1",{method:"GET",caps:["observation:alert_read"]}),{env,now:stamp,fetcher:upstream([],async()=>json({items:[],nextCursor:null,criticalLimitsSet:v}))});
+ assert.equal((await (await limits(false)).json()).criticalLimitsSet,false,"no critical limit in force is passed on");
+ assert.equal((await limits("no")).status,503);
  for(const q of ["?observationId="+obsId+"&limit=5","?limit=0","?patient="+patient])assert.equal((await run([alert],q)).r.status,400);
 });
 test("acknowledgement and action are separate closed commands",async()=>{

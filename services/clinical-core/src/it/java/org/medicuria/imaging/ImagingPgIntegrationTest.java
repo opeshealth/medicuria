@@ -106,6 +106,8 @@ final class ImagingPgIntegrationTest {
   s.svc(rl()).submitReport(rl(),subCmd,v1,2,s.now);
   assertTrue(s.svc(rl()).submitReport(rl(),subCmd,v1,2,s.now).replayed());
   assertEquals("REPORTED",s.str("SELECT lifecycle_state FROM imaging_requests WHERE request_id=?",req));
+  // V1219: a second person is asked for only where the hospital switched the rule on.
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}
   refused("separation_of_duties",()->s.svc(rl()).verifyReport(rl(),UUID.randomUUID(),v1,3,s.now));
   refused("stale_version",()->s.svc(rl2()).verifyReport(rl2(),UUID.randomUUID(),v1,1,s.now));
   UUID verCmd=UUID.randomUUID();
@@ -153,6 +155,8 @@ final class ImagingPgIntegrationTest {
   UUID a1=s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,new ImagingJdbc.ReportInput("Synthetic amended findings","Synthetic amended impression","c",false,null),v2,"SYN_ADDENDUM",s.now).id();
   assertEquals("AMENDMENT",s.str("SELECT kind FROM imaging_report_versions WHERE version_id=?",a1));
   s.svc(rl()).submitReport(rl(),UUID.randomUUID(),a1,1,s.now);
+  // V1219: a second person is asked for only where the hospital switched the rule on.
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}
   refused("separation_of_duties",()->s.svc(rl()).verifyReport(rl(),UUID.randomUUID(),a1,2,s.now));
   s.svc(rl2()).verifyReport(rl2(),UUID.randomUUID(),a1,2,s.now);
   assertEquals("VERIFIED",s.str("SELECT status FROM imaging_report_versions WHERE version_id=?",v2));

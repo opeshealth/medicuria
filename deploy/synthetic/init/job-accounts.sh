@@ -64,6 +64,10 @@ done
 account hospitalreviewer "Hospital administrator" orgeditor
 # The hospital director who looks at everything: the rights of the director job, and the same "Switch account".
 account hospitalreviewer2 "Hospital director" jobhospitaldirector
+# Three technical reviewers of the platform (owner decision, 22 December 2026): the same access as the first reviewer. Not hospital staff.
+account hospitalreviewer3 "Technical reviewer 1" orgeditor
+account hospitalreviewer4 "Technical reviewer 2" orgeditor
+account hospitalreviewer5 "Technical reviewer 3" orgeditor
 # A job taken out of the catalog ends here: its two demo accounts lose their place in the issuer, the clinical roster and the operations grants.
 # The sign-in itself is locked by staff-signin-init.sh. Nobody else is touched: only keys that start with "job" are looked at.
 jobs=$(grep '^job' "$PERSONAS" | cut -d'|' -f1,3)   # read whole first: the file is rewritten below

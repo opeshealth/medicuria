@@ -41,7 +41,7 @@ test("the doctor's triage view shows NEWS2, marks values out of range, names GCS
 
 test("the nurse can escalate from the assessment, and the proxy lets ESCALATION_RAISED through with a reason",async()=>{
  const {TRIAGE_ACTIONS}=await import("../apps/web/lib/triage-connected.mjs");
- assert.equal(TRIAGE_ACTIONS.ESCALATION_RAISED.cap,"triage:prioritize");
+ assert.equal(TRIAGE_ACTIONS.ESCALATION_RAISED.cap,"triage:assess");
  assert.ok(TRIAGE_ACTIONS.ESCALATION_RAISED.screens.includes("M03-S03"));
  assert.equal(TRIAGE_ACTIONS.ESCALATION_RAISED.rationale,true);
  const nurse=read("apps/web/components/triage/TriageAssessmentWorkspace.tsx");

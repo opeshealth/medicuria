@@ -1189,8 +1189,9 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const critOpen=(lists.alerts??[]).some(a=>a.status!=="ACKNOWLEDGED"&&critOf(a)==="Not communicated");
  const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","Draft","To verify","Verified","Released"];
  return <div className={seal.on?glassClass:undefined} style={seal.style}><ImagingShell><div data-imaging-home={role}>
+  <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className={css.homeTop}>
-   <div className={css.welcome} style={{lineHeight:"normal"}}><span>{t.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>
+   <div className={css.welcome} style={{lineHeight:"normal"}}><span>{t.welcome}</span><b>{user??""}</b><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>
    {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={firstStep.screen?()=>carry(first.id):undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled aria-describedby={work?"im-next-why":undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
    <button type="button" className={cx("button-secondary",css.big)} onClick={()=>setFindOpen(true)}><Search aria-hidden="true"/>{t.find}</button>

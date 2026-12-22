@@ -10,6 +10,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,ShieldCheck,Siren,Users} from "lucide-react";
 import {announceQueueChanged,onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call,newKey} from "../../../lib/billing-and-cashier/client";
+import {moneyIntent} from "../../../lib/billing-and-cashier/money-intent";
 import {itemName} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -181,7 +182,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
     const res=await call<Row>("POST","payments/batch",{body:{invoiceId:bill.id,businessKey:bk.current,legs:[
      {tenderCode:str(cashTender?.code),amountMinor:g,receivedMinor:g},
      {tenderCode:v.second,amountMinor:x-g,externalRef:(v.ref??"").trim()||undefined}]}});
-    if(!res.ok)return refusal(w,res.code,(v.ref??"").trim());bk.current=newKey();
+    if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());bk.current=newKey();
     // Each part has its own answer. One the operator has not confirmed opens on Receipts & refunds; one that was not taken is still owed on this bill.
     const legs=listOf(res.data.legs),waiting=legs.find(l=>WAITING_FOR_OPERATOR.includes(str(l.status)));
     // "keep": the form is closed here, so that these words are not replaced by "Saved".
@@ -192,7 +193,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
    if(!isCash&&!tt?.requiresGateway&&(v.ref??"").trim().length<6)return w("Enter the full transaction number");
    const bill=await billOf();if(bill.error)return bill.error;
    const res=await call<Row>("POST","payments",{body:{invoiceId:bill.id,tenderCode:v.how,amountMinor:x,businessKey:bk.current,externalRef:isCash?undefined:((v.ref??"").trim()||undefined),receivedMinor:isCash?minor(v.got):undefined}});
-   if(!res.ok)return refusal(w,res.code,(v.ref??"").trim());bk.current=newKey();
+   if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());bk.current=newKey();
    // Money is said to be received only when the payment is confirmed: the operator can refuse it, or not have answered yet.
    if(str(res.data.status)==="FAILED")return w("The operator refused this payment. Nothing was taken.");
    if(WAITING_FOR_OPERATOR.includes(str(res.data.status))){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(res.data.paymentId)||undefined);return "keep";}
@@ -203,8 +204,10 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
    run:async v=>{const t=tenders.active.find(x=>str(x.code)===v.how);const cash=str(t?.kind)==="CASH";const x=minor(v.amt);if(x===null||x<=0)return w("Fill in:")+" "+w("Deposit");
     if(cash&&!shift)return w("Open a shift first");if(!cash&&(v.ref??"").trim().length<6)return w("Enter the transaction number");
-    const res=await call<{deposit?:Row}>("POST",`folios/${accountId}/deposits`,{body:{amountMinor:x,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim()}});
-    if(!res.ok)return refusal(w,res.code,v.ref?.trim());folio.reload();done(w("Saved"));return "";}}};
+    const once=moneyIntent(["deposit",accountId,v.how,x,cash?"":v.ref.trim()]);
+    const res=await call<{deposit?:Row}>("POST",`folios/${accountId}/deposits`,{body:{amountMinor:x,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim(),businessKey:once.key}});
+    once.answered(res);if(!res.ok)return moneyRefusal(w,res,v.ref?.trim());folio.reload();
+    if(once.again){setOpen(null);done(w(COUNTED_ONCE));return "keep";}done(w("Saved"));return "";}}};
  // A deposit still held can be taken off this very bill; the service checks what is held and what is owed.
  const useDep=depositToBillAct({w,money:f.money,digits,can:flow.can,deposits:heldDeposits(folio.data),bills:dueBills(folio.data).filter(x=>str(x.invoiceId)===str(r.invoiceId)),done:()=>folio.reload()});
  const disc:Act={id:"disc",label:w("Discount"),icon:<Percent aria-hidden="true"/>,
@@ -252,10 +255,20 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
   <Actions items={[pay,useDep,deposit,disc,cred,verify]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>
  </>;
 }
+/** Said when the same payment had been sent before without an answer: the service gave back the one it had recorded. */
+export const COUNTED_ONCE="Recorded. It had been sent before without an answer: it is counted once.";
+/** The refusal of a step that moves money. Without an answer nobody knows whether it was recorded, so the cashier is never told that it was refused. */
+export function moneyRefusal(w:(s:string)=>string,r:{code:string;kind:string;status:number},number?:string){
+ if(r.kind==="unavailable"||r.kind==="offline"&&r.code!=="offline")return w("No answer. The payment may be recorded: press the same button again, do not start again.");
+ return refusal(w,r.code,number);
+}
 /** The service's refusal, in the drawn words where the drawing has them. `number`: the transaction number that was typed, named when it is refused. */
 export function refusal(w:(s:string)=>string,code:string,number?:string){
  if(number&&(code==="external_ref_reused"||code==="m19_external_ref_reused"))return w("That transaction number was already used")+": "+number;
  const m:Record<string,string>={shift_not_open:"Open a shift first. A drawer already handed over takes no more money.",no_open_shift:"Open a shift first. A drawer already handed over takes no more money.",
+  open_shift_required:"Open a shift first. A drawer already handed over takes no more money.",amount_exceeds_balance:"The amount cannot be more than the balance",
+  billing_unavailable:"The billing service is not answering",idempotency_collision:"This was already sent with other details. Look in Receipts before you take money again.",
+  config_name_in_use:"This name or code is already used in this list.",invalid_state:"A colleague has just changed this entry. Open the list again.",
   amount_exceeds_due:"The amount cannot be more than the balance",external_ref_reused:"That transaction number was already used",duplicate_external_ref:"That transaction number was already used",
   shift_currency_mismatch:"Your open shift is in another currency. Nothing was changed.",
   m19_external_ref_reused:"That transaction number was already used",
@@ -315,10 +328,12 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
     if(cash){if(!shiftOpen)return w("Open a shift first");const g=toMinor(v.got??"",dec);if(!g.ok||g.minor<amt.minor)return w("Not enough cash");}
     else if((v.ref??"").trim().length<6)return w("Enter the transaction number");
     const got=cash?toMinor(v.got??"",dec):null;
-    const res=await call<Row>("POST","payments/manual",{body:{patientRef,currency:v.cur,amountMinor:amt.minor,tenderCode:v.how,
+    const once=moneyIntent(["direct",patientRef,v.cur,v.how,amt.minor,cash?"":(v.ref??"").trim()]);
+    const res=await call<Row>("POST","payments/manual",{body:{patientRef,businessKey:once.key,currency:v.cur,amountMinor:amt.minor,tenderCode:v.how,
      chargeCode:v.pre||undefined,sourceKind:v.cat,description:v.d.trim(),receivedMinor:got?.ok?got.minor:undefined,
      externalRef:cash?undefined:(v.ref??"").trim()||undefined}});
-    if(!res.ok)return refusal(w,res.code,(v.ref??"").trim());setManPreset("");setManDesc("");setManAmt("");setManCur("");finder.clear();done(w("Saved"));return "";}}};
+    once.answered(res);if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());setManPreset("");setManDesc("");setManAmt("");setManCur("");finder.clear();
+    if(once.again){setOpen(null);done(w(COUNTED_ONCE));return "keep";}done(w("Saved"));return "";}}};
  const cats=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{for(const [c,v] of owedByCat(r)){const k=w(c);m[k]=(m[k]??0)+v;}return m;},{})).sort((a,b)=>b[1]-a[1]);
  const visits=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=visitOf(r);if(k)m[w(k)]=(m[w(k)]??0)+numv(r.patientDueMinor);return m;},{}));
  const cur=str(rows[0]?.currency);

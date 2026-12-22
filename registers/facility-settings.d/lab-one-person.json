@@ -1,0 +1,132 @@
+[
+ {
+  "key": "lab.samePersonMayReceive",
+  "module": "M11",
+  "labelEn": "The person who collected a sample may receive it in the laboratory",
+  "labelFr": "La personne qui a prélevé un échantillon peut le réceptionner au laboratoire",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner rule of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): a small laboratory has one person on duty, so the default is 1 (on). 0 asks for a second person and refuses the collector with self_receipt_refused. Laboratory staff only (lab:facility). The label read-back and the condition check at receipt stay in both cases. Stored on lab_settings_versions.same_person_receipt_allowed (V1221); the database stamps the value in force on the sample at receipt and checks it (lab_specimens_receipt_two_people). Nobody validates a result they entered: that is not a setting.",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "samePersonMayReceive",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "samePersonMayReceive",
+      "labelEn": "The person who collected a sample may receive it in the laboratory (tick = on)",
+      "labelFr": "La personne qui a prélevé un échantillon peut le réceptionner au laboratoire (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.managerMayApproveOwnProposal",
+  "module": "M11",
+  "labelEn": "The laboratory manager may approve their own proposal",
+  "labelFr": "Le responsable du laboratoire peut approuver sa propre proposition",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner rule of 22 December 2026 (who approves is a setting; the default is the option that works): a laboratory with one manager could otherwise never put a test, a normal or critical limit, a reason or the escalation timer in force, so the default is 1 (on). 0 asks for another person (self_review_refused). Only the laboratory manager job (lab:config_propose with lab:config_review). Proposal and approval stay two audited commands. Stored on lab_settings_versions.self_review_allowed (V1221); the database stamps the value in force on the reviewed row and checks it (lab_config_versions_two_people, lab_config_retirements_two_people).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "managerMayApproveOwnProposal",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "managerMayApproveOwnProposal",
+      "labelEn": "The laboratory manager may approve their own proposal (tick = on)",
+      "labelFr": "Le responsable du laboratoire peut approuver sa propre proposition (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ }
+]

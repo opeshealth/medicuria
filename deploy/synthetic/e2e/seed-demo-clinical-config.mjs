@@ -27,7 +27,7 @@ const labItems = [
   ["CRITICAL_LIMIT", {testCode: "SYNTH-HB", analyteCode: "HB", unit: "g/dL", lowerBound: "7.0", upperBound: "20.0"}],
   ["REJECTION_REASON", {reasonCode: "HAEMOLYSED", display: "Haemolysed specimen"}],
   ["REJECTION_REASON", {reasonCode: "INSUFFICIENT_VOLUME", display: "Insufficient volume"}],
-  ["ESCALATION_TIMER", {timerSeconds: 1800, escalateToRoleCode: "ORDERING_CLINICIAN"}],
+  ["ESCALATION_TIMER", {timerSeconds: 1800, escalateToRoleCode: "HOSPITAL_MANAGEMENT"}],
 ];
 // A name still written with the old marker is replaced by a new version, proposed and approved by two people as always; the hospital's own names are left alone.
 const oldWords = text => /SYNTHETIC|SYNTH[EÉ]TIQUE|\bDEMO\b/i.test(text ?? "");
@@ -38,8 +38,10 @@ async function laboratory() {
     await step(`lab ${kind} ${body.testCode ?? body.reasonCode ?? ""}`, async () => {
       const list = must(await maker.get("/api/lab/proxy/config/" + kind), "list").versions;
       const same = list.filter(x => labKey(kind, x) === labKey(kind, body));
-      if (same.some(x => x.status === "ACTIVE" && !oldWords(x.display))) return "already in force";
-      let id = same.find(x => x.status === "PROPOSED" && !oldWords(x.display))?.configId;
+      // A timer that still escalates to the ordering doctor, who has already not answered, is replaced; any other timer is the hospital's own.
+      const inForce = x => x.status === "ACTIVE" && !oldWords(x.display) && x.escalateToRoleCode !== "ORDERING_CLINICIAN";
+      if (same.some(inForce)) return "already in force";
+      let id = same.find(x => x.status === "PROPOSED" && !oldWords(x.display) && x.escalateToRoleCode !== "ORDERING_CLINICIAN")?.configId;
       if (!id) id = must(await maker.post("/api/lab/proxy/config/" + kind, {commandId: randomUUID(), ...body, sourceRef: SOURCE}), "propose").id;
       must(await checker.post(`/api/lab/proxy/config/versions/${id}/review`, {commandId: randomUUID(), decision: "ACTIVATE"}), "activate");
       return "activated";

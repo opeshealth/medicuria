@@ -104,6 +104,7 @@ class ReferralConcurrencyIsolationIntegrationTest{
  }
 
  @Test void terminalAndOutOfOrderTransitionsAreRefusedAndEveryStepNeedsADifferentPerson()throws Exception{
+  ReferralTestData.switchOn(admin,CELL,FAC,"referral_second_person");
   UUID id=id(create(null));
   problem("invalid_transition",()->act(SENDER,id,1,"send",null));
   problem("invalid_transition",()->act(AUTHOR,id,1,"close",null));
@@ -171,7 +172,9 @@ class ReferralConcurrencyIsolationIntegrationTest{
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
   problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,FAC,"SPECIALIST_REVIEW","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
   problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(null,DEST,"SPECIALIST_REVIEW","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
-  problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),null,"ROUTINE",ReferralTestData.deadline(),List.of())));
+  // V567: a missing consent proof is refused only where the hospital asks for one.
+  ReferralTestData.switchOn(admin,CELL,FAC,"referral_consent_required");
+  problem("evidence_unavailable",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),null,"ROUTINE",ReferralTestData.deadline(),List.of())));
   assertThrows(Problem.class,()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"lower case!","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
   assertThrows(Problem.class,()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","not-a-hash",consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
   problem("idempotency_key_required",()->store.create(actor(CREATOR,"m16:create"),null,new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));

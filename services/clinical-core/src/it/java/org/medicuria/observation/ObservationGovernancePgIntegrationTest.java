@@ -44,8 +44,28 @@ final class ObservationGovernancePgIntegrationTest {
  }
  private static void refused(String code,Runnable r){var e=assertThrows(ObservationGovernanceJdbc.Refused.class,r::run);assertEquals(code,e.code());}
 
+ /** The hospital asks for a second person at a measurement rule (observation.policy_second_person, V1220; off by default). */
+ private void askForASecondPerson()throws SQLException{
+  try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'observation.policy_second_person',1,gen_random_uuid(),true,'HOSPITAL_CHOICE',gen_random_uuid(),clock_timestamp())",tenant,fac);}
+ }
+ @Test void onePersonMayProposeAndActivateUnlessTheHospitalAsksForTwo()throws Exception{
+  ready();fixtures();var me=who();var s=svc(me);
+  var p=s.propose(me,UUID.randomUUID(),range(PolicyKind.CRITICAL,"5",null),now);
+  s.activate(me,p.id(),"cited record read",now);
+  assertEquals(1,s.active(tenant,fac,"code-x","unit-x").size());
+  assertEquals("false",str("SELECT second_person_required::text FROM observation_policy_versions WHERE policy_id=?",p.id()),"the rule in force is stamped on the row");
+  askForASecondPerson();
+  var next=s.propose(me,UUID.randomUUID(),range(PolicyKind.CRITICAL,"6",null),now);
+  refused("maker_checker",()->s.activate(me,next.id(),"mine",now));
+  // The database refuses by itself: the runtime role writes the review without the Java check.
+  try(Connection c=runtime()){
+   c.setAutoCommit(false);ScopedDbTransaction.bind(c,me);
+   assertThrows(SQLException.class,()->exec(c,"UPDATE observation_policy_versions SET status='REJECTED',reviewed_by=proposed_by,reviewed_at=clock_timestamp(),review_note='x' WHERE policy_id=?",next.id()));c.rollback();
+  }
+ }
+
  @Test void noThresholdIsSeededAndAPolicyStaysInertUntilADifferentPersonActivatesIt()throws Exception{
-  ready();fixtures();
+  ready();fixtures();askForASecondPerson();
   assertEquals(0L,count("SELECT count(*) FROM observation_policy_versions WHERE tenant_id=? AND facility_id=?",tenant,fac),"a new facility starts with no policy: nothing is seeded or defaulted");
   var maker=who();var checker=who();var s=svc(maker);UUID cmd=UUID.randomUUID();
   var p=s.propose(maker,cmd,range(PolicyKind.PLAUSIBILITY,"0","300"),now);assertFalse(p.replayed());
@@ -91,7 +111,7 @@ final class ObservationGovernancePgIntegrationTest {
  }
 
  @Test void rejectionNeedsAReasonAndADifferentPersonAndInvalidShapesAreRefused()throws Exception{
-  ready();fixtures();var maker=who();var checker=who();var s=svc(maker);
+  ready();fixtures();askForASecondPerson();var maker=who();var checker=who();var s=svc(maker);
   var p=s.propose(maker,UUID.randomUUID(),range(PolicyKind.PLAUSIBILITY,"0","10"),now);
   refused("review_note_required",()->svc(checker).reject(checker,p.id()," ",now));
   refused("maker_checker",()->s.reject(maker,p.id(),"mine",now));

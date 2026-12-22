@@ -17,6 +17,8 @@ import {mayRead} from "../../app-shell/viewer-access";
 import {call as operations,OperationsError} from "../../facility-configuration/api";
 import {showDate,showTime} from "../../facility-profile";
 import {stateWord as word} from "../../../components/reliability/state-words";
+import {titleIn} from "../../service-names";
+import {screenPath} from "../../app-shell/workforce-routes.mjs";
 import {SPEC} from "./spec.ts";
 import type {FieldDef} from "./spec-types.ts";
 import type {Bi} from "./spec-types.ts";
@@ -540,7 +542,7 @@ const opsRead=async<T,>(path:string):Promise<{ok:true;data:T}|{ok:false;kind:Kin
 const FACILITY_WHY:Bi=["Facility changes go through the draft, review and publication steps of the hospital settings screens; the drawn forms are not sent from here yet.","Les changements de l’établissement passent par les étapes brouillon, relecture et publication des écrans de paramètres de l’hôpital ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
 const nodeRow=(n:Node,all:Node[],ctx:Ctx)=>{
  const parent=all.find(x=>x.key===n.parentKey);const dept=all.find(x=>x.key===n.departmentRef||x.id===n.departmentRef);
- return row(n.id,stateOf(n.status),{name:n.title,kind:word(ctx.lang,n.recordType),parent:parent?.title??"",owner:"",code:n.key,parentDept:dept?.title??"",type:word(ctx.lang,n.recordType),from:dateOnly(n.effectiveAt,ctx.lang)},{title:n.title,at:n.effectiveAt});
+ return row(n.id,stateOf(n.status),{name:titleIn(n.title,ctx.lang),kind:word(ctx.lang,n.recordType),parent:titleIn(parent?.title??"",ctx.lang),owner:"",code:n.key,parentDept:titleIn(dept?.title??"",ctx.lang),type:word(ctx.lang,n.recordType),from:dateOnly(n.effectiveAt,ctx.lang)},{title:titleIn(n.title,ctx.lang),at:n.effectiveAt});
 };
 const hierarchyRead=async():Promise<ReadResult>=>{const r=await opsRead<{nodes:Node[]}>("M29/hierarchy");return r.ok?{ok:true,items:r.data.nodes}:r;};
 const FACILITY:Binding={read:hierarchyRead,map:(r,ctx)=>nodeRow(r as unknown as Node,[],ctx),why:FACILITY_WHY};
@@ -548,7 +550,8 @@ const LOCATIONS:Binding={
  read:async()=>{const r=await hierarchyRead();if(!r.ok)return r;const all=r.items as Node[];return {ok:true,items:all.filter(n=>/ROOM|WARD|LOCATION|BED|COUNTER|THEATRE|THEATER|STORE|CLINIC|BAY|UNIT/i.test(n.recordType)).map(n=>({...n,_all:all}))};},
  /* A place of the hospital structure is put into use by the publication of the hospital settings (a second person), never from this list. */
  map:(r,ctx)=>({...nodeRow(r as unknown as Node,(r._all as Node[])||[],ctx),fixed:true,
-  extra:[[ctx.lang==="fr"?"Mise en service":"Put into use",ctx.lang==="fr"?"Par publication dans les paramètres de l’hôpital, avec une seconde personne":"By publication in the hospital settings, with a second person"]]}),why:FACILITY_WHY
+  extra:[[ctx.lang==="fr"?"Mise en service":"Put into use",ctx.lang==="fr"?"Par publication dans les paramètres de l’hôpital, avec une seconde personne":"By publication in the hospital settings, with a second person"]],
+  link:{label:ctx.lang==="fr"?"Ouvrir la publication":"Open the publication page",href:screenPath("M29-S04")}}),why:FACILITY_WHY
 };
 const itemState=(st:string)=>({DRAFT:"DRAFT",SERVICE_DRAFT:"DRAFT",REVIEWED:"SUBMITTED",SERVICE_REVIEWED:"SUBMITTED",PUBLISHED:"PUBLISHED",SERVICE_PUBLISHED:"PUBLISHED",SUPERSEDED:"RETIRED"} as Record<string,string>)[st]??stateOf(st);
 const itemsRead=async():Promise<{ok:true;items:Item[]}|{ok:false;kind:Kind;code:string}>=>{const r=await opsRead<Item[]>("M29/items?limit=100");return r.ok?{ok:true,items:r.data}:r;};

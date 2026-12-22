@@ -28,14 +28,14 @@ const T={
  en:{card:"Patient summary",photo:"Photo",addPhoto:"Add photo",addPhotoShort:"Add photo",photoLater:"Patient photos cannot be stored yet. This will come with photo storage in the patient record.",
   years:"yrs",est:"est.",born:"born",record:"Record",bloodGroup:"Blood group",notTyped:"Not typed",groupConflict:"Results disagree: ask the laboratory",
   healthId:"Health ID",phone:"Phone",payer:"Payer",thisVisit:"This visit",arrived:"Arrived",priority:"Triage priority",doctor:"Doctor",
-  notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
+  notLinked:"Not linked",linkWaits:"waiting for approval",notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
   allergy:"Allergy",highRisk:"high risk",noKnownAllergy:"No known allergies",allergyUnread:"Allergies not read: check before prescribing",allergyNotAssessed:"Allergies not yet assessed",
   fullRecord:"Full record",moreAllergies:"+{n} more",
   problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read"},
  fr:{card:"Résumé du patient",photo:"Photo",addPhoto:"Ajouter une photo",addPhotoShort:"Ajouter",photoLater:"Les photos des patients ne peuvent pas encore être enregistrées. Elles viendront avec le stockage des photos du dossier.",
   years:"ans",est:"estimé",born:"né(e) le",record:"Dossier",bloodGroup:"Groupe sanguin",notTyped:"Non déterminé",groupConflict:"Résultats discordants : voir le laboratoire",
   healthId:"Identifiant santé",phone:"Téléphone",payer:"Payeur",thisVisit:"Cette consultation",arrived:"Arrivée",priority:"Priorité de triage",doctor:"Médecin",
-  notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
+  notLinked:"Non lié",linkWaits:"en attente d’approbation",notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
   allergy:"Allergie",highRisk:"risque élevé",noKnownAllergy:"Aucune allergie connue",allergyUnread:"Allergies non lues : vérifier avant de prescrire",allergyNotAssessed:"Allergies non encore évaluées",
   fullRecord:"Dossier complet",moreAllergies:"+{n} autres",
   problem:"Problème",scan:"Scanner pour ouvrir",qrAlt:"Code QR qui ouvre le dossier de ce patient",nameUnread:"Nom non lu"},
@@ -106,6 +106,18 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   }catch{if(live)setVisit({phase:"unavailable"});}
  })();return()=>{live=false;};},[patientId,encounterId,entryId]);
 
+ // The Health ID is a link to OHN kept by the identity service, not a patient identifier of the registry. Without the right to read it the card says so.
+ const [link,setLink]=useState<Read<{id:string;waits:boolean}|null>>({phase:"loading"});
+ useEffect(()=>{let live=true;setLink({phase:"loading"});void (async()=>{
+  try{
+   const r=await getJson("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(patientId));
+   if(!live)return;
+   const items=(r.body as {items?:{patientRef?:string;healthId?:string|null;status?:string}[]}|null)?.items;
+   if(r.status!==200||!Array.isArray(items)){setLink({phase:r.status===200?"unavailable":phaseOf(r.status)});return;}
+   const x=items.find(i=>String(i.patientRef).toLowerCase()===patientId.toLowerCase()&&i.healthId);
+   setLink({phase:"ready",value:x?{id:String(x.healthId),waits:x.status!=="LINKED"}:null});
+  }catch{if(live)setLink({phase:"unavailable"});}
+ })();return()=>{live=false;};},[patientId]);
  const [full,setFull]=useState(false),detailsId=useId();
  const qr=useMemo(()=>{
   const payload=patientQrPayload(patientId);if(!payload)return null;
@@ -124,7 +136,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const identifiers=summary.phase==="ready"?summary.value.identifiers:null;
  const contacts=summary.phase==="ready"?summary.value.contacts:null;
  const attrRead=summary.phase==="ready"&&summary.value.attributesStatus==="available";
- const healthId=summary.phase!=="ready"?pending(summary):!attrRead?t.notRead:healthIdOf(identifiers)??t.notRecorded;
+ const healthId=link.phase==="ready"&&link.value?link.value.id+(link.value.waits?" ("+t.linkWaits+")":""):(attrRead?healthIdOf(identifiers):null)??(link.phase==="ready"?t.notLinked:pending(link));
  const phone=summary.phase!=="ready"?pending(summary):!attrRead?t.notRead:maskPhone(phoneOf(contacts))??t.notRecorded;
  const active=cover.phase==="ready"?cover.value.filter(c=>(c.status??"").toUpperCase()==="ACTIVE"):[];
  const payer=cover.phase!=="ready"?pending(cover):active.length?active.map(c=>c.payer??c.policyRef??"—").join(", "):t.selfPay;

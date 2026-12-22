@@ -52,6 +52,6 @@ export function ConsultationFeeCard({tick,changed,fail}:{tick:number;changed:(m:
     <td>{r.status==="DRAFT"?<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
        disabled={!!busy||r.proposedByMe||!flow.can("m19:config_approve")} reason={busy?w("Working…"):r.proposedByMe?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
       <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!!busy||!flow.can("m19:config_approve")} reason={busy?w("Working…"):w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>
-     :<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!busy||!flow.can("m19:config")} reason={busy?w("Working…"):w("Your job does not change billing setup.")} onClick={()=>void step(r,"retire")}/>}</td></tr>)}</tbody></table>}
+     :<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!busy||!flow.can("m19:config_approve")} reason={busy?w("Working…"):w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/>}</td></tr>)}</tbody></table>}
  </Card>;
 }

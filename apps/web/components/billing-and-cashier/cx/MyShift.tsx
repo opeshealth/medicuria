@@ -37,7 +37,7 @@ export function MyShift(){
  useFacilityProfile();const dir=useStaffDirectory();const tenders=useTenders();
  const who=(s:R)=>dir.find(str(s.cashierId))?.displayName?.trim()||str(s.cashierLabel)||(s.mine?w("You"):"—");
  const closer=(s:R)=>dir.find(str(s.closedBy))?.displayName?.trim()||str(s.closedByLabel)||"—";
- const mine=all.find(s=>s.mine===true&&(str(s.status)==="OPEN"||str(s.status)==="SUBMITTED"));
+ const myOpen=all.find(s=>s.mine===true&&str(s.status)==="OPEN");const mine=myOpen??all.find(s=>s.mine===true&&str(s.status)==="SUBMITTED");
  const current=mine??all.find(s=>s.canClose===true);
  const active=listOf(currencies.data).filter(x=>str(x.status)==="ACTIVE");
  // "Move money" is drawn on Ledger, Cash & transfers; a hospital may also show it here (setting shift_show_move_money, default 0 as drawn).
@@ -113,6 +113,8 @@ export function MyShift(){
     <Actions items={[daily,depositBank,showMove&&moveMoney]} open={open} setOpen={setOpen} onDone={done}/>
    </>}
   </Card>}
+  {/* A drawer handed over, or a colleague's shift shown above, does not stop a cashier from opening their own: the service allows one OPEN shift each. */}
+  {current&&!myOpen&&!shifts.failure&&flow.can("m19:cashier")&&<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("You have no open shift of your own.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>}
   {err&&<Note tone="urg">{err}</Note>}
   <h2 className="cx-h">{w("Earlier shifts")}</h2>
   <List label={w("Earlier shifts")} rows={closed} cols={cols} rowKey={s=>str(s.shiftId)} search={s=>shiftNo(s)+" "+who(s)}/>

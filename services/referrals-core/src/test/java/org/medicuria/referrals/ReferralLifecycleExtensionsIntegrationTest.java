@@ -207,6 +207,7 @@ class ReferralLifecycleExtensionsIntegrationTest{
  }
 
  @Test void reopeningRestartsMakerCheckerAndCannotReuseEarlierApprovals()throws Exception{
+  ReferralTestData.switchOn(admin,CELL,FAC,"referral_second_person");
   UUID id=rejected();UUID reopener=UUID.randomUUID();
   problem("reason_required",()->store.act(actor(reopener,"m16:create"),key(),id,"reopen",new Action(4,null)));
   problem("permission_denied",()->store.act(actor(reopener,"m16:read"),key(),id,"reopen",new Action(4,null,"REVISED_REQUEST")));

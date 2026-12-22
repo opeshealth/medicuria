@@ -9,6 +9,8 @@ import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.safety.*;
 import org.medicuria.safety.PatientSafetyState.Locked;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M07 allergies, intolerances and reconciliation on PostgreSQL (V052/R052) over the shared patient_safety_state platform (V051/R051).
@@ -41,6 +43,11 @@ public final class AllergyJdbc {
    catch(SQLException e){try{c.rollback();}catch(SQLException ignored){}throw new SafetyRefused(SafetySql.map(e));}
    catch(RuntimeException e){try{c.rollback();}catch(SQLException ignored){}throw e;}
   }catch(SQLException e){throw new SafetyRefused("unavailable");}
+ }
+ /** The patient of an allergy or of an allergy reconciliation, or null when this session may not see it. */
+ UUID patientOf(TrustedAccessContext a,UUID allergyOrReconciliation){
+  try{return tx(c->SafetySql.one(c,"SELECT patient_id FROM allergy_intolerance_versions WHERE tenant_id=? AND allergy_id=? UNION SELECT patient_id FROM allergy_reconciliations WHERE tenant_id=? AND reconciliation_id=? LIMIT 1",
+   r->r.getObject(1,UUID.class),a.tenantId(),allergyOrReconciliation,a.tenantId(),allergyOrReconciliation).orElse(null));}catch(RuntimeException unread){return null;}
  }
  /** Maker over HTTP for safety_governed_config. A commandId is usable once. The authorization reference comes from the gate, never from the caller. Ships no values: the payload is the hospital's. */
  public int proposeConfig(TrustedAccessContext a,UUID command,String kind,Map<String,Object> payload,String evidenceRef,Instant now){
@@ -401,7 +408,7 @@ public final class AllergyJdbc {
    if(!"SUBMITTED".equals(status))throw new SafetyRefused("reconciliation_closed");
    if("CANCEL".equals(decision)){
     if(!a.actorId().equals(maker))throw new SafetyRefused("permission_denied");
-   }else if(a.actorId().equals(maker))throw new SafetyRefused("maker_checker_violation");
+   }else if(a.actorId().equals(maker)&&WorkflowRules.on(c,a,WorkflowRule.ALLERGY_RECONCILIATION_SECOND_PERSON))throw new SafetyRefused("maker_checker_violation");
    if(!"CONFIRM".equals(decision)){
     String st="REJECT".equals(decision)?"REJECTED":"CANCELLED";
     SafetySql.exec(c,"UPDATE allergy_reconciliations SET status=?,decided_by=?,decided_at=?,decision_command_id=?,decision_reason_code=? WHERE tenant_id=? AND facility_id=? AND reconciliation_id=? AND status='SUBMITTED'",

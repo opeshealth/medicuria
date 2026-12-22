@@ -15,6 +15,7 @@ import {imaging} from "../../../../lib/imaging/client";
 import {intentIds} from "../../../../lib/uuid";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {plainCode} from "../../../../lib/dashboards/plain-code";
+import {criticalGap} from "../../../../lib/lab/critical-check.mjs";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
@@ -141,6 +142,8 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    {data&&(item.source==="LAB"||item.source==="LAB_CRITICAL")&&<>
     {data.values.length?table([t.test,t.result,t.range,t.unit,t.flag],data.values.map(r=>{const flag=text(r.interpretation);return [text(r.analyteName)??stateLabel(r.analyteCode,lang),<b key="v">{show(r.valueNumeric,r.valueText)??stateLabel(r.valueKind,lang)}</b>,range(r),text(r.unit)??"—",
      <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)}</Pill>];})):<p>{t.none}</p>}
+    {/* Values no critical limit was compared with: no alert would have been raised for them. */}
+    {data.values.map(r=>({r,g:criticalGap(r,lang)})).filter(x=>x.g).map(({r,g})=><p key={String(r.resultId)} className={cx.note}>{g!.warn&&<><Ic icon={AlertTriangle}/>{" "}</>}{(text(r.analyteName)??stateLabel(r.analyteCode,lang))+": "+g!.words}</p>)}
     {data.notReported.length>0&&<p className={cx.note}>{(lang==="fr"?"Non rendu : ":"Not reported: ")+data.notReported.map(l=>stateLabel(l.analyteCode,lang)).join(", ")}</p>}
     {data.unverified>0&&<p className={cx.note}>{fill(t.unverified,{n:data.unverified})}</p>}
     <small>{t.earlier+(before.length?before.join("; "):t.noEarlier)}</small></>}

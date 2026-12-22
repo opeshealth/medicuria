@@ -53,6 +53,8 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
   try{return staff.of(k.actor(),k.tenant(),k.facility()).filter(h->!h.capabilities().isEmpty()&&h.capabilities().stream().allMatch(c->CAP.matcher(c).matches()));}
   catch(RuntimeException e){return Optional.empty();}   // unreadable: no access
  }
+ /** The facilities of the staff file for one tenant, in a fixed order. */
+ public List<String> facilities(UUID tenant){return grants.keySet().stream().filter(k->k.tenant().equals(tenant)).map(k->k.facility().toString()).distinct().sorted().toList();}
  /** True when the file asks for {@code patientScope=facility-registered}; it has an effect only once a directory is attached. */
  public boolean facilityScope(){return facilityScope;}
  public SyntheticRoster withDirectory(PatientDirectory d){return new SyntheticRoster(grants,facilityScope,Objects.requireNonNull(d),staff);}

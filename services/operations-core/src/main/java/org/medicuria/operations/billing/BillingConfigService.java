@@ -51,6 +51,19 @@ public class BillingConfigService {
   if(!active(a,table,keyCol,key))throw BillingException.notConfigured(err);
  }
 
+ /**
+  * A refused proposal (RETIRED, never approved) may be proposed again under the same name, with new content and its new proposer (V1324). Any other
+  * entry of that name stays as it is, and the proposal is refused.
+  */
+ private static String again(String table,String key,String...columns){
+  StringBuilder s=new StringBuilder(" ON CONFLICT(cell_id,facility_id,"+key+") DO UPDATE SET status='DRAFT',retired_at=NULL,created_by=EXCLUDED.created_by,created_at=clock_timestamp()");
+  for(String c:columns)s.append(',').append(c).append("=EXCLUDED.").append(c);
+  return s.append(" WHERE ").append(table).append(".status='RETIRED' AND ").append(table).append(".approved_by IS NULL").toString();
+ }
+ private void propose(String sql,Object...values){
+  if(core.jdbc.update(sql,values)==0)throw BillingException.conflict("config_name_in_use");
+ }
+
  /** Create a DRAFT configuration entry. */
  public Map<String,Object> create(Cmd c,String kindName,Map<String,Object> raw){
   Kind k=kind(kindName);
@@ -75,27 +88,27 @@ public class BillingConfigService {
    switch(kindName){
     case "currencies"->{
      key=b.currency("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_currencies(cell_id,facility_id,code,minor_digits,created_by) VALUES(?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_currencies(cell_id,facility_id,code,minor_digits,created_by) VALUES(?,?,?,?,?)"+again("m19_currencies","code","minor_digits"),
       a.cell(),a.facility(),key,b.integer("minorDigits",0,4),a.actor());
     }
     case "ledger-accounts"->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_ledger_accounts(cell_id,facility_id,code,name,account_type,normal_side,created_by) VALUES(?,?,?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_ledger_accounts(cell_id,facility_id,code,name,account_type,normal_side,created_by) VALUES(?,?,?,?,?,?,?)"+again("m19_ledger_accounts","code","name","account_type","normal_side"),
       a.cell(),a.facility(),key,b.text("name",160),b.text("accountType",10),b.text("normalSide",6),a.actor());
     }
     case "system-accounts"->{
      key=b.text("role",32);
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_system_accounts(cell_id,facility_id,role,account_code,created_by) VALUES(?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_system_accounts(cell_id,facility_id,role,account_code,created_by) VALUES(?,?,?,?,?)"+again("m19_system_accounts","role","account_code"),
       a.cell(),a.facility(),key,b.code("accountCode"),a.actor());
     }
     case "tax-rates"->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_tax_rates(cell_id,facility_id,code,rate_bp,basis_ref,created_by) VALUES(?,?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_tax_rates(cell_id,facility_id,code,rate_bp,basis_ref,created_by) VALUES(?,?,?,?,?,?)"+again("m19_tax_rates","code","rate_bp","basis_ref"),
       a.cell(),a.facility(),key,b.integer("rateBp",0,100000),b.text("basisRef",160),a.actor());
     }
     case "charge-codes"->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_charge_codes(cell_id,facility_id,code,description,currency,tax_code,revenue_account_code,created_by,code_system,description_fr,category,unit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_charge_codes(cell_id,facility_id,code,description,currency,tax_code,revenue_account_code,created_by,code_system,description_fr,category,unit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"+again("m19_charge_codes","code","description","currency","tax_code","revenue_account_code","code_system","description_fr","category","unit"),
       a.cell(),a.facility(),key,b.text("description",240),b.currency("currency"),b.optCode("taxCode"),b.code("revenueAccountCode"),a.actor(),b.optText("codeSystem",60),
       b.optText("descriptionFr",240),oneOf(b.optText("category",16),PriceListSql.GROUPS,"invalid_category"),oneOf(b.optText("unit",16),PriceListSql.UNITS,"invalid_unit"));
     }
@@ -120,7 +133,7 @@ public class BillingConfigService {
     }
     default->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_tender_types(cell_id,facility_id,code,kind,requires_gateway,ledger_account_code,created_by) VALUES(?,?,?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_tender_types(cell_id,facility_id,code,kind,requires_gateway,ledger_account_code,created_by) VALUES(?,?,?,?,?,?,?)"+again("m19_tender_types","code","kind","requires_gateway","ledger_account_code"),
       a.cell(),a.facility(),key,b.text("kind",16),b.optBool("requiresGateway",false),b.code("ledgerAccountCode"),a.actor());
     }
    }
@@ -167,16 +180,19 @@ public class BillingConfigService {
   });
  }
 
+ /** Ends an entry in use, or refuses a proposal: a refused one was never in force and carries no approver (V1324). The audit row says which. */
  public Map<String,Object> retire(Cmd c,String kindName,String key){
   Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
   return core.command(c,BillingCore.fingerprint("config.retire:"+kindName,"key",key),()->{
    Object keyVal=k.uuidKey()?uuid(key):key;
    Map<String,Object> row=load(a,k,keyVal);
-   if(!"ACTIVE".equals(row.get("status")))throw BillingException.conflict("invalid_state");
-   core.jdbc.update("UPDATE medicuria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status='ACTIVE'",
-    a.cell(),a.facility(),keyVal);
+   String from=String.valueOf(row.get("status"));boolean refused="DRAFT".equals(from);
+   if(!refused&&!"ACTIVE".equals(from))throw BillingException.conflict("invalid_state");
+   // A colleague may have decided in the meantime: the change applies only to the state that was read.
+   if(core.jdbc.update("UPDATE medicuria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status=?",
+    a.cell(),a.facility(),keyVal,from)!=1)throw BillingException.conflict("invalid_state");
    UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
-   core.event(c,"CONFIG_"+k.table(),entity,"RETIRED","ACTIVE","RETIRED",null,Map.of("kind",kindName,"key",key));
+   core.event(c,"CONFIG_"+k.table(),entity,refused?"REFUSED":"RETIRED",from,"RETIRED",null,Map.of("kind",kindName,"key",key));
    return Map.of("kind",kindName,"key",key,"status","RETIRED");
   });
  }

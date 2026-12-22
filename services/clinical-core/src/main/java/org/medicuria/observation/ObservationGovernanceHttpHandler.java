@@ -24,7 +24,7 @@ import org.medicuria.security.TrustedAccessContext;
  * it carries clinician-entered policy proposals to the maker-checker store and lets a second person decide a quarantine.
  *   GET  /api/v1/clinical/observation-policies?code={code}            full version history for a code (every status)
  *   POST /api/v1/clinical/observation-policies                        propose {commandId,kind,code,unit,sourceRef[,lower,upper,maxAgeSeconds,maxFutureSkewSeconds,populationNote]}
- *   POST /api/v1/clinical/observation-policies/{id}/activate          {[note]}      (a different person than the proposer)
+ *   POST /api/v1/clinical/observation-policies/{id}/activate          {[note]}      (another person than the proposer only when the rule observation.policy_second_person is on)
  *   POST /api/v1/clinical/observation-policies/{id}/reject            {note}
  *   POST /api/v1/clinical/observation-policies/{id}/retire            {}
  *   GET  /api/v1/clinical/observation-quarantine[?afterId=&limit=]    open items, sealed payload never returned
@@ -131,7 +131,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    if(q.containsKey("observationId")&&q.size()>1)throw new IllegalArgumentException("query");
    var page=q.containsKey("observationId")?svc.forObservation(a,uuid(q.get("observationId")))
     :svc.open(a,q.get("afterId")==null?null:uuid(q.get("afterId")),q.get("limit")==null?25:Integer.parseInt(q.get("limit")));
-   send(x,200,"{\"items\":["+String.join(",",page.rows().stream().map(ObservationGovernanceHttpHandler::alertJson).toList())+"],\"nextCursor\":"+id(page.nextCursor())+"}",rid);
+   send(x,200,"{\"items\":["+String.join(",",page.rows().stream().map(ObservationGovernanceHttpHandler::alertJson).toList())+"],\"nextCursor\":"+id(page.nextCursor())+",\"criticalLimitsSet\":"+svc.criticalLimitsSet(a)+"}",rid);
    return;
   }
   boolean act=action.equals("action");

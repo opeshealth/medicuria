@@ -88,7 +88,10 @@ export function PriceListPage(){
  const step=async(r:PriceItem,op:"approve"|"retire")=>{
   // The price of a new item can only be used with its charge code: the second person approves the item first, then its price.
   if(op==="approve"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/approve");if(!c.ok){toast.fail(refusal(w,c.code));return;}}
-  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op);if(!x.ok)toast.fail(refusal(w,x.code));else done(w("Saved"));};
+  const x=await call("POST","config/tariff-prices/"+encodeURIComponent(r.priceId)+"/"+op);if(!x.ok){toast.fail(refusal(w,x.code));return;}
+  // Refusing the first price of a new item refuses the item too: nothing of it was ever in use, and it may be proposed again.
+  if(op==="retire"&&r.status==="DRAFT"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/retire");if(!c.ok){setTick(t=>t+1);toast.fail(refusal(w,c.code));return;}}
+  done(w("Saved"));};
  /** The whole list for the print and for Excel; null when it could not be read to its end. */
  const printLines=async()=>{const all=await everyPage<PriceItem>("price-list");return all.ok?all.items.map(r=>({key:r.priceId,cells:[r.chargeCode||"—",nm(r),unit(r),price(r),coverWord,w(st(r))]})):null;};
  // The new price waiting for an active item stands on another line, perhaps on another page: it is read for the item that is open.
@@ -107,7 +110,7 @@ export function PriceListPage(){
    form:{title:w("Propose a new price"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("The old price stays in use until a second person approves."),
     fields:[{k:"p",label:w("New price"),type:"money"},{k:"from",label:w("Starts on"),type:"date"},{k:"why",label:w("Reason"),type:"area"}],
     run:async v=>{if(v.from<new Date().toISOString().slice(0,10))return w("The start date has passed");return propose(r,v.p,v.from+"T00:00:00Z",v.why);}}};
-  const retire:Act={id:"retire",label:w("Retire"),icon:<Archive aria-hidden="true"/>,disabled:canConfig?undefined:w("Your job does not change prices."),
+  const retire:Act={id:"retire",label:w("Retire"),icon:<Archive aria-hidden="true"/>,disabled:flow.can("m19:config_approve")?undefined:w("Your job does not approve prices."),
    form:{title:w("Retire this item"),ok:w("Retire"),fields:[{k:"why",label:w("Why"),type:"area"}],run:async()=>{await step(r,"retire");return "";}}};
   return <>
    <div className="cx-who"><span className="cx-mark" aria-hidden="true">{CAT_ICON[cat(r)]}</span><div><h2>{nm(r)}</h2><small>{r.chargeCode} · {w(cat(r))}</small></div></div>
@@ -115,7 +118,7 @@ export function PriceListPage(){
    <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w("In use since"),f.day(r.effectiveFrom)||"—"],[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
    {next&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("New price")} {price(next)} {w("from")} {f.day(next.effectiveFrom)||"—"}, {w("proposed by")} {by}.</Note>}
    {next?decide(next):prop?decide(r):null}
-   <Actions items={[canConfig&&active&&change,canConfig&&active&&fee,canConfig&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
+   <Actions items={[canConfig&&active&&change,canConfig&&active&&fee,(canConfig||flow.can("m19:config_approve"))&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
   </>;};
  const groups=list.counts?.byGroup??{};const chipCounts={All:Object.values(groups).reduce((n,x)=>n+x,0),...Object.fromEntries(CATS.map(c=>[c,groups[groupOf(c)]??0]))};
  const byState=Object.entries(whole?.counts?.byState??{}).map(([k,n])=>[w(st({status:k})),n] as [string,number]);

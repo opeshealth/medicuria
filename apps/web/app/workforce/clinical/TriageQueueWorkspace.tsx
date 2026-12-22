@@ -16,7 +16,8 @@ import {WAITING_TEXT,mergeByArrival,saidAtReception,type WaitingArrival} from ".
 import {patientRef} from "../../../lib/dashboards/nurse.mjs";
 import {SIGNED_LIST_ID,SignedPatients,useSignedCases} from "../../../components/triage/SignedPatients";
 import {countText,fill,lostReply,signedCounts,triageNextStep} from "../../../lib/triage-handoff.mjs";
-import {Badge,InFrontDisclosure,PatientBanner,StateMessage} from "../../../components/dashboards/kit";
+import {Badge,InFrontDisclosure,PatientBanner,SameNameNote,StateMessage} from "../../../components/dashboards/kit";
+import {sameNames} from "../../../lib/registry/same-name";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff,takePatientHandoff} from "../../../components/encounters/patient-handoff";
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
@@ -65,7 +66,7 @@ const text={
   enqueueStation:"Station",noStations:"No triage station is set up. Ask your administrator.",stationsLoading:"Loading stations…",pickStation:"Choose a station",shown1:"{n} patient shown",shownN:"{n} patients shown",filters:"More filters",filtersActive:"More filters ({n} in use)",
   signedOut1:"{n} patient with a signed assessment is not in a doctor's queue.",signedOutN:"{n} patients with a signed assessment are not in a doctor's queue.",
   signedUnchecked1:"Where {n} patient with a signed assessment is could not be checked.",signedUncheckedN:"Where {n} patients with a signed assessment are could not be checked.",
-  signedFailed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",signedShow:"See the list",arrivalFind:"Patients registered today who wait for triage",arrivalPick:"Choose",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
+  signedFailed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",signedShow:"See the list",arrivalFind:"Patients registered today who wait for triage",arrivalPick:"Choose",partUnread:"Some priorities or names could not be read.",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
   open:"Open case",confirm:"Confirm",cancel:"Cancel",dialogLook:"Record an emergency first look",dialogEnq:"Add to queue",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again.",
   toAssess:"Assess",toReassess:"Reassess",toHandover:"Handover",toChart:"Chart",toBeds:"Bed board",clearFocus:"Clear selection",handoffNav:"Next steps for this patient",
   drawnSub1:"{n} waiting, longest wait first",drawnSubN:"{n} waiting, longest wait first",waitChart:"Waiting time, minutes",arrivalsChart:"Arrivals",arrivalsToday:"Today",arrivalsLabel:"arrivals",triageBtn:"Triage",factsLabel:"About this patient in the queue",noWaits:"No waiting time recorded yet."},
@@ -81,7 +82,7 @@ const text={
   enqueueStation:"Poste",noStations:"Aucun poste de triage n'est configuré. Contactez votre administrateur.",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",shown1:"{n} patient affiché",shownN:"{n} patients affichés",filters:"Plus de filtres",filtersActive:"Plus de filtres ({n} utilisés)",
   signedOut1:"{n} patient dont l'évaluation est signée n'est dans la file d'aucun médecin.",signedOutN:"{n} patients dont l'évaluation est signée ne sont dans la file d'aucun médecin.",
   signedUnchecked1:"L'emplacement de {n} patient dont l'évaluation est signée n'a pas pu être vérifié.",signedUncheckedN:"L'emplacement de {n} patients dont l'évaluation est signée n'a pas pu être vérifié.",
-  signedFailed:"Les évaluations signées n'ont pas pu être chargées. Cela ne signifie pas que tous les patients ont été envoyés.",signedShow:"Voir la liste",arrivalFind:"Patients enregistrés aujourd’hui qui attendent le triage",arrivalPick:"Choisir",truncated:"Cette liste est longue\u00a0: tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
+  signedFailed:"Les évaluations signées n'ont pas pu être chargées. Cela ne signifie pas que tous les patients ont été envoyés.",signedShow:"Voir la liste",arrivalFind:"Patients enregistrés aujourd’hui qui attendent le triage",arrivalPick:"Choisir",partUnread:"Certaines priorités ou certains noms n'ont pas pu être lus.",truncated:"Cette liste est longue\u00a0: tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
   open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée\u00a0; vérifiez-la puis réessayez.",
   toAssess:"Évaluer",toReassess:"Réévaluer",toHandover:"Transmettre",toChart:"Dossier",toBeds:"Tableau des lits",clearFocus:"Effacer la sélection",handoffNav:"Étapes suivantes pour ce patient",
   drawnSub1:"{n} en attente, les plus anciens d’abord",drawnSubN:"{n} en attente, les plus anciens d’abord",waitChart:"Attente, minutes",arrivalsChart:"Arrivées",arrivalsToday:"Aujourd’hui",arrivalsLabel:"arrivées",triageBtn:"Trier",factsLabel:"Ce patient dans la file",noWaits:"Aucun temps d’attente enregistré pour l’instant."}
@@ -93,7 +94,9 @@ export default function TriageQueueWorkspace(){
  useFacilityProfile();
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
- const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
+ const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null;dob:string|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
+ /** Whether a priority or a name of the list shown was refused or not read: said in one line, never left silent (F-08, F-09). */
+ const [annUnread,setAnnUnread]=useState(false),[nameUnread,setNameUnread]=useState(false);
  const [arriving,setArriving]=useState<string|null>(null),[arrivingTicket,setArrivingTicket]=useState<string|undefined>(undefined),[arrivalOpen,setArrivalOpen]=useState(false);
  const [note,setNote]=useState<{from:"x2"|"c"|"t";key:string}|null>(null),[pressed,setPressed]=useState<{caseId:string;key:string}|null>(null),[filtersOpen,setFiltersOpen]=useState(false),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
  const [stationList,setStationList]=useState<{id:string;nameEn:string;nameFr:string;active:boolean}[]>([]),[stationsState,setStationsState]=useState<"loading"|"ready"|"none"|"error">("loading");
@@ -111,34 +114,39 @@ export default function TriageQueueWorkspace(){
   // Annotations are per patient: one call for each patient group, so a case is only ever annotated in its own patient's scope.
   const groups=new Map<string,string[]>();
   for(const row of result)if(row.patientId)groups.set(row.patientId,[...(groups.get(row.patientId)??[]),row.caseId]);
-  const next:Record<string,Ann>={};
+  const next:Record<string,Ann>={};let unread=false;
   for(const [patient,ids] of groups){
    try{
     const r=await fetch("/api/clinical/triage/annotations/"+encodeURIComponent(patient),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({caseIds:ids}),...fetchOpts,signal:controller.signal});
-    if(r.status!==200||controller.signal.aborted)continue;
+    if(controller.signal.aborted)return;
+    if(r.status!==200){unread=true;continue;}
     const v=await r.json() as {cases?:Ann[]};
-    if(!Array.isArray(v.cases))continue;
+    if(!Array.isArray(v.cases)){unread=true;continue;}
     for(const a of v.cases)if(ids.includes(a.caseId))next[a.caseId]=a;
-   }catch{/* priority and wait stay unavailable; the queue itself is unaffected */}
+    if(ids.some(id=>!next[id]))unread=true;
+   }catch{unread=true;/* priority and wait stay unavailable; the queue itself is unaffected */}
   }
-  if(!controller.signal.aborted)setAnn(next);
+  if(!controller.signal.aborted){setAnn(next);setAnnUnread(unread);}
  }
  /** Name, age and identity status from the patient registry read (exact id, server-scoped). */
  async function identify(result:Row[],controller:AbortController){
+  let unread=false;
   for(const patient of [...new Set(result.map(r=>r.patientId))]){
    if(controller.signal.aborted)return;
    try{
     const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},...fetchOpts,signal:controller.signal});
-    if(r.status!==200)continue;
+    if(r.status!==200){unread=true;continue;}
     const v=await r.json() as {patientId?:unknown;identityStatus?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown;mergedInto?:unknown};
-    if(v.patientId!==patient||controller.signal.aborted)continue;
+    if(controller.signal.aborted)return;
+    if(v.patientId!==patient){unread=true;continue;}
     const status=v.mergedInto?"merged":v.identityStatus==="PROVISIONAL"?"provisional":v.identityStatus==="VERIFIED"||v.identityStatus==="ACTIVE"?"verified":"";
     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
     const age=dob?yearsOld(dob,facilityToday()):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-    setIdentity(p=>({...p,[patient]:{status,name,age}}));
-   }catch{/* identity stays unknown */}
+    setIdentity(p=>({...p,[patient]:{status,name,age,dob}}));
+   }catch{unread=true;/* identity stays unknown */}
   }
+  if(!controller.signal.aborted)setNameUnread(unread);
  }
  /** FIRST_LOOK and ASSESSMENT_BEGIN need triage:assess; the shell exposes no per-capability flag, so one case read (which needs triage:assess) decides. */
  async function probeAssess(row:Row,controller:AbortController){
@@ -274,6 +282,8 @@ export default function TriageQueueWorkspace(){
  const receptionNames=usePatientIdentities(reception.waiting.map(a=>a.patientId));
  // The case's own words, else what reception wrote on the arrival it was opened from.
  const saidOf=(r:Row)=>r.visitReason||saidAtReception(reception.arrivals,r.caseId.toLowerCase())[locale];
+ // HAZ-24: two people of the same name, triaged or still waiting for triage, are both marked.
+ const same=sameNames([...rows.map(r=>r.patientId),...reception.waiting.map(a=>a.patientId)],id=>identity[id]??receptionNames[id]);
  const nameOfArrival=(a:WaitingArrival)=>receptionNames[a.patientId]?.name??patientRef(a.patientId);
  const [opening,setOpening]=useState("");
  async function triageArrival(a:WaitingArrival){
@@ -333,7 +343,7 @@ export default function TriageQueueWorkspace(){
  }
  // The drawn row has one button; the name opens the panel above the list with this patient's facts, other steps and links (keyboard too).
  const openPanel=(r:Row)=>{setFocusedCaseId(r.caseId);requestAnimationFrame(()=>document.getElementById("m03-focused")?.focus());};
- const who=(r:Row)=><><button type="button" className={q.open} aria-expanded={focusedCaseId===r.caseId} aria-controls="m03-focused" onClick={e=>{e.stopPropagation();openPanel(r);}} aria-label={t.handoffNav+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</button><span className={q.sub}>{t.position} {position(r)}{identity[r.patientId]?.age!=null?" · "+identity[r.patientId]!.age+" "+t.years:""}</span>{idLabel(r)&&<Badge>{idLabel(r)}</Badge>}</>;
+ const who=(r:Row)=><><button type="button" className={q.open} aria-expanded={focusedCaseId===r.caseId} aria-controls="m03-focused" onClick={e=>{e.stopPropagation();openPanel(r);}} aria-label={t.handoffNav+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</button><span className={q.sub}>{t.position} {position(r)}{identity[r.patientId]?.age!=null?" · "+identity[r.patientId]!.age+" "+t.years:""}</span>{idLabel(r)&&<Badge>{idLabel(r)}</Badge>}<SameNameNote is={same.get(r.patientId)} lang={locale==="fr"?"fr":"en"}/></>;
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
  const pendingName=pending?identity[pending.row.patientId]?.name??t.unnamed:"";
@@ -385,11 +395,12 @@ export default function TriageQueueWorkspace(){
     {/* Only today's arrivals that wait for triage: the jobs of this page have no right to search every patient of the hospital. */}
     {arrivalOpen&&(reception.unread?<StateMessage kind="unavailable" message={wt.unread} onRetry={()=>void reception.reload()} lang={locale}/>:!reception.waiting.length&&!arriving?<StateMessage kind="empty" message={wt.none}/>
      :<div className="list-rows-wrap"><table className="list-rows"><caption>{t.arrivalFind}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.waitingCol}</th><th scope="col">{t.actions}</th></tr></thead>
-      <tbody>{reception.waiting.map(a=><tr key={a.arrivalId}><td data-primary="" data-label={t.patient}><span>{nameOfArrival(a)}{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}</span></td>
+      <tbody>{reception.waiting.map(a=><tr key={a.arrivalId}><td data-primary="" data-label={t.patient}><span>{nameOfArrival(a)}{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}<SameNameNote is={same.get(a.patientId)} lang={locale==="fr"?"fr":"en"}/></span></td>
        <td data-label={t.waitingCol}>{waitText(waitedMinutes(a),locale)}</td>
        <td data-label={t.actions}><button type="button" className="button-secondary" aria-pressed={arriving===a.patientId} onClick={()=>{setArriving(a.patientId);setArrivingTicket(a.arrivalId);}}><Check aria-hidden="true"/>{t.arrivalPick}</button></td></tr>)}</tbody></table></div>)}
     {arriving&&(rows.some(r=>r.patientId===arriving)?<StateMessage kind="empty" message={t.already}/>:<RecordArrival key={arriving} patientId={arriving} arrivalId={arrivingTicket} lang={locale} onRecorded={()=>{setFPay("all");void load(true);}}/>)}
    </InFrontDisclosure></div>
+   {rows.length>0&&(annUnread||nameUnread)&&<StateMessage kind="unavailable" message={t.partUnread} onRetry={()=>void load(true)} lang={locale}/>}
    {truncated&&<p role="note" className="form-note">{t.truncated}</p>}
    {/* On a phone only the search stays open; the other filters open with one control, which says how many are in use. */}
    <button type="button" className={"button-secondary "+q.filterToggle} aria-expanded={filtersOpen} aria-controls="m03-queue-filters" onClick={()=>setFiltersOpen(open=>!open)}><SlidersHorizontal aria-hidden="true"/>{filtersInUse?fill(t.filtersActive,{n:String(filtersInUse)}):t.filters}</button>
@@ -413,7 +424,7 @@ export default function TriageQueueWorkspace(){
     <p className="visually-hidden">{countText(listed.length,t.shown1,t.shownN)}</p>
     <div className={"list-rows-wrap "+q.rows+" "+listIn}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.said}</th><th scope="col">{t.waitingCol}</th><th scope="col">{t.stateCol}</th><th scope="col">{t.sentTo}</th><th scope="col">{t.actions}</th></tr></thead>
      <tbody>{listed.map(item=>{
-      if("arrival" in item){const a=item.arrival;return <tr key={a.arrivalId} data-waiting-arrival=""><td data-primary="" data-label={t.patient}><span><span>{nameOfArrival(a)}</span>{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}</span></td>
+      if("arrival" in item){const a=item.arrival;return <tr key={a.arrivalId} data-waiting-arrival=""><td data-primary="" data-label={t.patient}><span><span>{nameOfArrival(a)}</span>{a.queueNumber!==null&&<span className={q.sub}>{wt.ticket.replace("{n}",String(a.queueNumber))}</span>}<SameNameNote is={same.get(a.patientId)} lang={locale==="fr"?"fr":"en"}/></span></td>
        <td data-label={t.said}>{a.said[locale]??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{waitText(waitedMinutes(a),locale)}</td><td data-label={t.stateCol}><Badge tone="warning">{wt.state}</Badge></td><td data-label={t.sentTo}><span className={q.sub}>—</span></td>
        <td data-label={t.actions}><button type="button" className="button-primary" disabled={!!opening&&opening!==a.arrivalId} aria-busy={opening===a.arrivalId||undefined} onClick={()=>void triageArrival(a)}><Stethoscope aria-hidden="true"/>{t.triageBtn}</button></td></tr>;}
       const r=item.row;return <tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-handed={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><td data-primary="" data-label={t.patient}><span>{banners(r)}{who(r)}</span></td><td data-label={t.said}>{saidOf(r)??<span className={q.sub}>—</span>}</td><td data-label={t.waitingCol}>{wait(ann[r.caseId])}</td><td data-label={t.stateCol}><Badge tone="warning">{stateLabel(r.stage,locale)}</Badge></td><td data-label={t.sentTo}>{stationName(r.station)}</td><td data-label={t.actions}>{rowActions(r,"row")}</td></tr>;})}</tbody></table></div>

@@ -11,7 +11,8 @@ import org.medicuria.security.TrustedAccessContext;
  * Fail-closed placement guard for the bed authority. A placement (or transfer) is allowed only if ALL of these hold, checked inside the placement
  * transaction after the bed is locked:
  * <ol>
- * <li>the acting staff member holds a live (unrevoked, unexpired) ward privilege: ADMIT for a first placement, TRANSFER for a transfer;</li>
+ * <li>the acting staff member may place in this ward (ADMIT for a first placement, TRANSFER for a transfer): they hold a live ward grant or, while the
+ *     hospital rule admission.ward_grant_required is off (default, V1222), no such grant of theirs was revoked. The caller has checked bed:assign;</li>
  * <li>the latest admission-consent evidence for the encounter is GRANTED and recorded for the same patient (a later WITHDRAWN/REFUSED blocks);</li>
  * <li>the case aggregate (through {@link EncounterAdmissionGateway}) confirms the encounter exists for that patient in this tenant/facility, is ACTIVE
  *     and not on leave and, for a first placement, that the admission is approved and the target bed is exactly the bed proposed on the encounter.</li>
@@ -31,9 +32,10 @@ public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuar
    throw new BedOccupancyJdbc.Refused(switch(r.code()){case "patient_merged","patient_not_found","permission_denied"->r.code();default->"unavailable";});
   }
   String privilege=kind==Kind.ADMIT?"ADMIT":"TRANSFER";
-  try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM ward_staff_grants WHERE ward_id=? AND staff_id=? AND privilege=? AND revoked_at IS NULL AND (valid_until IS NULL OR valid_until>?)")){
-   s.setQueryTimeout(5);s.setObject(1,wardId);s.setObject(2,a.actorId());s.setString(3,privilege);s.setTimestamp(4,Timestamp.from(clock.instant()));
-   try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("ward_privilege_required");}
+  // The database asks the same function again when the row is written, and stamps the rule on it.
+  try(PreparedStatement s=c.prepareStatement("SELECT ward_placement_allowed(?,?,?,?,?,?)")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,wardId);s.setObject(4,a.actorId());s.setString(5,privilege);s.setTimestamp(6,Timestamp.from(clock.instant()));
+   try(ResultSet r=s.executeQuery()){if(!r.next()||!r.getBoolean(1))throw new BedOccupancyJdbc.Refused("ward_privilege_required");}
   }
   // Consent to admission holds the bed only where the hospital asks for it (workflow rule admission.consent_required, off by default, V1216).
   boolean consentRequired;

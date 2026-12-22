@@ -14,7 +14,7 @@ import {jobName,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,t
 import {askHrLink,loadHrStaff,type HrStaff} from "../../../lib/identity-and-access/staff-hr";
 import {JobRights} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
-import {Warn,WhoApproves,phaseOf,useStaffAccounts,type Failed} from "./staff-parts";
+import {NoJobs,Warn,WhoApproves,phaseOf,useStaffAccounts,type Failed} from "./staff-parts";
 import {Btn,Card,Empty,Head,Ico,PhaseMessage} from "./ui";
 import css from "./admin-it.module.css";
 
@@ -65,6 +65,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
   <Head icon="user-check" title={t("Onboarding: new accounts","Intégration : nouveaux comptes")} sub={t("Choose people from the Human Resources files and give each a job.","Choisissez des personnes dans les dossiers RH et donnez un poste à chacune.")} id="admin-it-h"
    acts={<Btn label={t("Staff accounts","Comptes du personnel")} icon="users" onClick={()=>router.push(pageHref("accounts"))}/>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
+  {st.phase==="ready"&&<NoJobs lang={lang} jobs={st.jobs} read={st.jobsRead}/>}
   <div aria-live="polite">{lines&&<Card title={t("Result","Résultat")}>
    {good.length>0&&<p><Ico name="circle-check"/> <b>{t(`Prepared and sent for approval (${good.length}): `,`Préparés et envoyés pour approbation (${good.length}) : `)}</b>{good.map(x=>x.name+" ("+x.account!.staff_id+")").join(", ")}</p>}
    {unlinked.length>0&&<Warn title={t("The link with the staff file was not asked for:","Le lien avec le dossier n’a pas été demandé :")}>{unlinked.map(x=>x.name).join(", ")}. {t("Open the account and press Ask Human Resources to link it.","Ouvrez le compte et appuyez sur Demander le lien aux RH.")}</Warn>}

@@ -23,6 +23,7 @@ import {ArrowLeft,Clock,FlaskConical,MousePointerClick,NotebookText,Printer,Scan
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {bff} from "../../lib/clinical-bff";
+import {CONTAINERS,asKeptCode} from "../../lib/lab/specimen-input.mjs";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {recordNumber} from "../../lib/registry/patient-search";
@@ -63,7 +64,7 @@ export const SAMPLES_TEXT={
   eContainer:"Write the tube used",eTime:"Enter the time collected",eNoSpecimen:"This order has no sample waiting to be collected.",
   printed:"Label sent to the printer",printBlocked:"The label could not be printed: the browser blocked the print window.",
   sentOk:"Sent to laboratory",refused:"Not sent: ",lost:"The answer did not arrive. Press Send to laboratory again: nothing is recorded twice.",
-  mismatch:"The label number does not match this sample. Check the tube in your hand.",readFailed:"This order could not be read. Try again."},
+  badCollection:"check the tube used (for example EDTA tube), the two checks and the number read from the label.",mismatch:"The label number does not match this sample. Check the tube in your hand.",readFailed:"This order could not be read. Try again."},
  fr:{title:"Prélèvements",sub:"Prélever, étiqueter au lit, envoyer au laboratoire",patient:"Patient",tests:"Examens",tube:"Tube",state:"État",action:"Action",
   all:"Tous",requested:"Demandé",again:"Reprélever",sheetTitle:"Bordereau d’envoi au laboratoire",sentTo:"Envoyé au laboratoire à",againChip:"Hémolysé : reprélever",collect:"Prélever",sentTitle:"Envoyés au laboratoire ({n})",sent:"Envoyé",pending:"En attente",
   printDispatch:"Imprimer le bordereau",dispatchNot:"Aucun bordereau ne peut encore être imprimé : le service du laboratoire n’en a pas.",
@@ -78,7 +79,7 @@ export const SAMPLES_TEXT={
   eContainer:"Indiquez le tube utilisé",eTime:"Indiquez l’heure du prélèvement",eNoSpecimen:"Cette demande n’a aucun prélèvement à faire.",
   printed:"Étiquette envoyée à l’imprimante",printBlocked:"L’étiquette n’a pas pu être imprimée : le navigateur a bloqué la fenêtre d’impression.",
   sentOk:"Envoyé au laboratoire",refused:"Non envoyé : ",lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Envoyer au laboratoire : rien n’est enregistré deux fois.",
-  mismatch:"Le numéro de l’étiquette ne correspond pas à ce prélèvement. Vérifiez le tube que vous tenez.",readFailed:"Cette demande n’a pas pu être lue. Réessayez."},
+  badCollection:"vérifiez le tube utilisé (par exemple tube EDTA), les deux contrôles et le numéro lu sur l’étiquette.",mismatch:"Le numéro de l’étiquette ne correspond pas à ce prélèvement. Vérifiez le tube que vous tenez.",readFailed:"Cette demande n’a pas pu être lue. Réessayez."},
 } as const;
 type T=typeof SAMPLES_TEXT.en|typeof SAMPLES_TEXT.fr;
 type Blocked=""|"off"|"setup"|"signin"|"denied";
@@ -90,10 +91,10 @@ export function collectBody(f:{idc:boolean;lbl:boolean;readback:string;container
  if(!f.idc)return {ok:false,field:"idc",words:t.eId};
  if(!f.lbl)return {ok:false,field:"lbl",words:t.eLabel};
  if(!ACCESSION.test(f.readback))return {ok:false,field:"rb",words:t.eReadback};
- if(!f.container.trim())return {ok:false,field:"cont",words:t.eContainer};
+ if(!asKeptCode(f.container))return {ok:false,field:"cont",words:t.eContainer};
  const iso=/^\d{2}:\d{2}$/.test(f.at)&&/^\d{4}-\d{2}-\d{2}$/.test(day)?facilityInputToIso(day+"T"+f.at,timeZone||undefined):"";
  if(!iso||!Number.isFinite(Date.parse(iso)))return {ok:false,field:"ct",words:t.eTime};
- return {ok:true,body:{identifiersVerified:["NAME","BIRTH_DATE"],labelReadback:f.readback,containerCode:f.container.trim().slice(0,64),collectedAt:iso,
+ return {ok:true,body:{identifiersVerified:["NAME","BIRTH_DATE"],labelReadback:f.readback,containerCode:asKeptCode(f.container),collectedAt:iso,
   ...(f.com&&f.com.trim()?{comment:f.com.trim().slice(0,500)}:{}),
   ...(Number.isSafeInteger(specimen.version)?{expectedVersion:specimen.version as number}:{})}};
 }
@@ -162,7 +163,7 @@ export function NurseSamples(){
    const r=await bff<Json>("lab","POST",route,{body:{commandId,...built.body},idempotencyKey:commandId});
    if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
    if(!r.ok){const b=blockedOf(r.status,r.error);if(b==="signin"){setToast(t.signin);return;}if(b==="denied"){setToast(t.denied);return;}
-    setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
+    setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:r.error==="invalid_collection"?t.refused+t.badCollection:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
    back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});say(t.sentOk); // V741: the comment is stored with the collection
   }finally{setBusy(false);}
  }
@@ -189,7 +190,8 @@ export function NurseSamples(){
     {/* Not drawn: the laboratory's label read-back and container (AGENTS.md section 5; CONFLICTS in FILES.md). */}
     <div className={s.row}>
      {fld("readback","rb",t.readback,ScanBarcode,{maxLength:"13",autoCapitalize:"characters",spellCheck:"false",inputMode:"text"},c.readback)}
-     {fld("container","cont",t.container,FlaskConical,{maxLength:"64"})}
+     {fld("container","cont",t.container,FlaskConical,{maxLength:"64",list:"ns-containers",autoComplete:"off"})}
+     <datalist id="ns-containers">{CONTAINERS.map(c=><option key={c[0]} value={L==="fr"?c[1]:c[0]}/>)}</datalist>
     </div>
     <div className={s.row}>
      {fld("at","ct",t.time,Clock,{type:"time"})}

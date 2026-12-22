@@ -70,7 +70,8 @@ public final class LabKernel {
     for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required"))
      if (m.contains(code)) return code;
     if (m.contains("separation of duties") || m.contains("lab_analyser_messages_two_people")) return "separation_of_duties";
-    if (m.contains("lab_config_retirements_two_people")) return "self_review_refused";
+    if (m.contains("lab_config_retirements_two_people") || m.contains("lab_config_versions_two_people")) return "self_review_refused";
+    if (m.contains("lab_specimens_receipt_two_people")) return "self_receipt_refused";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
     if (m.contains("(H05)")) return "critical_notification_missing";
     // lab_result_verifications_guard: this decision read ENTERED, then a rival decision committed before its INSERT reached the trigger

@@ -22,7 +22,7 @@ check() {
   [ -n "$id" ] || { echo missing; return 2; }
   read -r status health code started <<<"$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.State.ExitCode}} {{.State.StartedAt}}' "$id")"
   case "$1" in
-    secrets-init|db-init|*-authority)
+    secrets-init|db-init|job-clinicians-init|*-authority)
       [ "$status/$code" = exited/0 ] && { echo completed; return 0; }
       echo "$status exit=$code"; [ "$status" = exited ] && return 2; return 1 ;;
   esac

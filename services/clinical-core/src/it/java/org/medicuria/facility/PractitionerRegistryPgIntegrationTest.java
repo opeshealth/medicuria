@@ -135,7 +135,9 @@ final class PractitionerRegistryPgIntegrationTest {
    SigningAuthorityGate gate=new SigningAuthorityGate(){
     @Override public boolean maySign(TrustedAccessContext a,UUID p,String c,Instant t){return new ProfessionalAuthorityJdbc(scoped(a)).maySign(a,p,c,t);}};
    var signer=who(doctor,"note.sign");
-   assertFalse(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()),"no setting row means off");
+   assertTrue(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()),"V1219: the job right signs unless the hospital asks for the registration first");
+   try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'note.registration_before_signing',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac);}
+   assertFalse(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()),"registration first, and no setting row means off");
    var before=call("GET","authority-settings",clerk,null);expect(200,"workByJobAllowed",before);assertTrue(before.body().contains("\"version\":0")&&before.body().contains("\"workByJobAllowed\":false"),before.body());
    expect(403,"permission_denied",call("POST","authority-settings",clerk,jobSetting(UUID.randomUUID(),0,true)));
    var self=who(granter,"authority:grant","lab:verify");

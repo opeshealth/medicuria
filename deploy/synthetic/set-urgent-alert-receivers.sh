@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Hospital management receives every urgent clinical alert (owner decision, 22 December 2026: "director and hospital administrator receives alerts").
+# upgrade.sh and deploy/release/deploy.sh run it with --apply at the end of an update; a refusal there is printed and never fails the update.
 # Run it AFTER operations-core with migration V1323 is running and the m33-grant-sync image is rebuilt. Works on the demo and on the live server.
 #   bash set-urgent-alert-receivers.sh                 dry run: reads only, prints what would change
 #   bash set-urgent-alert-receivers.sh --apply         makes the change; safe to run again (a second run changes nothing)
@@ -10,14 +11,19 @@
 #      them M37 refuses every critical laboratory message. An existing text is never replaced;
 #   3. records the decision in the notification settings audit, as made by this script, never by a person who did not act.
 # The receiving jobs themselves are the installed default (m37.urgentAlertJobs); an administrator changes them on the notification settings page.
-# No role route, no person's rights and no message are changed. Environment: MEDICURIA_SYNTHETIC_PG (database container, the leader),
+# No role route, no person's rights and no message are changed. Environment: MEDICURIA_SYNTHETIC_PG (database container, the leader; found by itself when unset),
 # MEDICURIA_OPS_DB, MEDICURIA_IDENTITY_DB, MEDICURIA_SECRETS_VOLUME.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MSYS_NO_PATHCONV=1
 APPLY=0; DEMO=0
 for a in "$@"; do case "$a" in --apply) APPLY=1;; --with-demo-accounts) DEMO=1;; *) echo "unknown option: $a" >&2; exit 2;; esac; done
-PG=${MEDICURIA_SYNTHETIC_PG:-medicuria-synthetic-pg-b-1}
+PG=${MEDICURIA_SYNTHETIC_PG:-}
+# Not named: the running database container that leads (two with the failover set, one on the live server).
+if [ -z "$PG" ]; then for x in pg-b pg-a postgres; do
+  [ "$(docker exec -u postgres "medicuria-synthetic-$x-1" psql -h /var/run/postgresql -X -d postgres -qAt -c 'select pg_is_in_recovery()' 2>/dev/null </dev/null || true)" = f ] && { PG="medicuria-synthetic-$x-1"; break; }
+done; fi
+[ -n "$PG" ] || { echo "refused: no leading database container found (set MEDICURIA_SYNTHETIC_PG)" >&2; exit 2; }
 OPS=${MEDICURIA_OPS_DB:-operations_synthetic_test}
 IDN=${MEDICURIA_IDENTITY_DB:-identity_synthetic_test}
 VOL=${MEDICURIA_SECRETS_VOLUME:-medicuria-synthetic_secrets}

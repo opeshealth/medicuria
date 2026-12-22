@@ -83,7 +83,7 @@ components:
         urgency: {type: string, enum: [ROUTINE, URGENT, EMERGENCY]}
         haemoglobin: {type: [number, 'null'], minimum: 0, maximum: 30, description: g/dL}
         indication: {type: string, minLength: 3, maxLength: 1000}
-        consentRecorded: {type: boolean, description: 'V1261: false is refused with transfusion_consent_required while the M15 setting blood_request_consent_required is 1 (default)'}
+        consentRecorded: {type: boolean, description: 'V1261: false is refused with transfusion_consent_required while the M15 setting blood_request_consent_required is 1 (default 0)'}
         requiredBy: {type: [string, 'null'], format: date-time, description: When the blood is needed at the bedside}
     BloodRequest:
       type: object

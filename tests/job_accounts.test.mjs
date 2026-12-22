@@ -77,8 +77,8 @@ test("a job account holds what its members hold together, is a new person, and a
   run();
   const personas = () => Object.fromEntries(readFileSync(join(dir, "issuer/personas.txt"), "utf8").trim().split("\n").map((l) => { const f = l.split("|"); return [f[0], f]; }));
   let p = personas();
-  assert.equal(Object.keys(p).length, 13);
-  for (const reviewer of ["hospitalreviewer", "hospitalreviewer2"]) assert.equal(p[reviewer][6], "medicuria-synthetic-scheduling=m02:read", reviewer);
+  assert.equal(Object.keys(p).length, 16);
+  for (const reviewer of ["hospitalreviewer", "hospitalreviewer2", "hospitalreviewer3", "hospitalreviewer4", "hospitalreviewer5"]) assert.equal(p[reviewer][6], "medicuria-synthetic-scheduling=m02:read", reviewer);
   assert.equal(p.jobstore[6], "medicuria-synthetic-operations=m22:create,m22:count;medicuria-synthetic-hr=staff:self_profile");
   assert.equal(p.jobstore2[1], "Storekeeper, department head");
   // The head holds both halves and the checker's clinical capability; the other account's refund approval never leaks in.

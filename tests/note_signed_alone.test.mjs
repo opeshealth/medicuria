@@ -7,9 +7,9 @@ test("the doctor's account holds the right to sign alone",()=>{
  const row=read("deploy/synthetic/init/pilot-roles.catalog").split(/\r?\n/).find(l=>l.startsWith("clinician|clinical||"));
  assert.ok(row.split("|")[3].split(",").includes("note.single_sign"));
 });
-test("Sign note is open for a ready note, and for a draft only when no second review is required",()=>{
+test("Sign note is open for a ready note, and for a draft or a note in review only when no second review is required",()=>{
  const src=read("apps/web/components/notes/NoteWorkbench.tsx");
- assert.ok(src.includes('(status==="READY"||status==="DRAFT"&&note?.secondReviewRequired===false)&&!editorDirty'));
+ assert.ok(src.includes('(status==="READY"||(status==="DRAFT"||status==="REVIEW")&&note?.secondReviewRequired===false)&&!editorDirty'));
 });
 test("a sample taken in the same minute as the request is accepted",()=>{
  assert.match(read("services/clinical-core/src/main/java/org/medicuria/laboratory/LabOrderService.java"),/isBefore\(\(\(Instant\) s\[6\]\)\.truncatedTo\(java\.time\.temporal\.ChronoUnit\.MINUTES\)\)/);

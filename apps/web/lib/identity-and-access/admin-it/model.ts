@@ -10,6 +10,8 @@ export type FixedPage="home"|"reports"|"settings"|"notices"|"help";
 export type LogLine={at:string;by:string;what:string;note?:string};
 /** A record as a drawn register shows it. `v` holds ready-to-show text per field key; `key` is the service's own identifier and is never shown. */
 export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:string;by?:string;log:LogLine[];files:string[];urgent?:boolean;extra?:[string,string][];
+ /** Where the step that `extra` names is taken, when that is another page. */
+ link?:{label:string;href:string};
  /** Shorter words for a cell of the list; the opened record, the search, the file and the paper keep the full text of `v`. */
  short?:Record<string,string>;
  /** The record's steps are taken elsewhere: this page offers none. */

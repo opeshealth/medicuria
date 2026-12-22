@@ -73,6 +73,7 @@ class CareConsentsPgTest {
 
  @Test void consentAtTheDeskOpensTheRecordAtOnceAndOnlyHere(){
   UUID patient=UUID.randomUUID(),key=key();
+  int sent=count("SELECT count(*) FROM medicuria_privacy.outbox");   // the setting saved in setup() sent its own message
   closed(patient,"NOT_RECORDED");
   var first=consents.record(DESK,key,given(patient));
   assertEquals(201,first.status());assertEquals("RECORDED",body(first).get("state"));
@@ -82,7 +83,7 @@ class CareConsentsPgTest {
   assertEquals("PATIENT",seen.get("givenBy"));assertEquals(DESK.id().toString(),seen.get("recordedBy"));assertEquals(true,seen.get("mayRecord"));
   assertEquals(365,Duration.between(Instant.parse((String)seen.get("recordedAt")),Instant.parse((String)seen.get("expiresAt"))).plusMinutes(1).toDays());
   assertEquals(1,count("SELECT count(*) FROM medicuria_privacy.audit_events WHERE aggregate_type='directive' AND aggregate_id=?",UUID.fromString((String)seen.get("directiveId"))));
-  assertEquals(1,count("SELECT count(*) FROM medicuria_privacy.outbox"));
+  assertEquals(sent+1,count("SELECT count(*) FROM medicuria_privacy.outbox"));
   // The same command again, and a second click with a new one: still one consent.
   assertEquals(body(first).get("directiveId"),body(consents.record(DESK,key,given(patient))).get("directiveId"));
   assertEquals(200,consents.record(NURSE,key(),given(patient)).status());

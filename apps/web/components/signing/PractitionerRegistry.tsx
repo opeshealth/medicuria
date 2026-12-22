@@ -12,6 +12,7 @@ import {mayRead} from "../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import actions from "../shared-pickers/actions.module.css";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDisclosure,RequiredNote,StaffPicker} from "../dashboards/kit";
+import type {StaffDirectoryEntry} from "../dashboards/kit/SafetyControls";
 
 type Person={practitionerId:string;displayName:string;professionCode:string};
 type Credential={credentialId:string;credentialCode:string;issuingBody:string;number:string;validFrom:string;validUntil:string|null;status:string};
@@ -38,6 +39,9 @@ function CodeChoice({name,label,codes,lang,disabled}:{name:string;label:string;c
   <input type="hidden" name={name} value={value}/>
  </>;
 }
+const NO_SIGNIN={
+ en:"This person has no sign-in yet, so they cannot work in the clinical pages. The IT administrator makes the account and HR approves it; then register them here.",
+ fr:"Cette personne n'a pas encore de connexion et ne peut donc pas travailler dans les pages cliniques. L'administrateur informatique crée le compte et les RH l'approuvent ; enregistrez-la ensuite ici."};
 const QUEUE_TEXT={
  en:{title:"Credentials waiting for a check",loading:"Looking for credentials to check…",none:"No credential is waiting for a check.",open:"Open to check",partial:"Only the first 60 practitioners are searched; choose others from the list below."},
  fr:{title:"Titres en attente de contrôle",loading:"Recherche des titres à contrôler…",none:"Aucun titre n'attend de contrôle.",open:"Ouvrir pour contrôler",partial:"Seuls les 60 premiers praticiens sont parcourus ; choisissez les autres dans la liste ci-dessous."}
@@ -71,6 +75,10 @@ export function PractitionerRegistry(){
  const [refused,setRefused]=useState("");
  const [selected,setSelected]=useState("");
  const [regStaffId,setRegStaffId]=useState("");
+ // The register, the consultation rooms and the signatures all compare with the sign-in id, never with the HR record: only that one is saved.
+ const [regPerson,setRegPerson]=useState<StaffDirectoryEntry|null>(null);
+ const regRef=regPerson?.userRef??"";
+ const pickPerson=(id:string,entry?:StaffDirectoryEntry)=>{setRegStaffId(id);setRegPerson(entry??null);};
  const [detail,setDetail]=useState<Details|null>(null);
  const [ruleCodes,setRuleCodes]=useState<string[]>([]);
  // R-W3-03: credentials that wait for the second person's check, across the registry (first 60 practitioners, read a few at a time).
@@ -136,7 +144,7 @@ export function PractitionerRegistry(){
   {people&&<><Field label={t.practitioners} lang={locale}><select value={selected} disabled={busy} onChange={e=>{setNotice("");void open(e.target.value);}}><option value="">{people.length?t.select:t.noPractitioners}</option>
     {people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName} · {say(t,p.professionCode)}</option>)}</select></Field>
    <InFrontDisclosure label={t.register} icon={UserPlus} title={t.register} lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("register/new",f=>{const fields=text(f,"practitionerId","displayName","professionCode");return fields.practitionerId?fields:null;})}><RequiredNote lang={locale}/><FormSection legend={t.register} columns={2}>
-    <div><StaffPicker id="pr-staff-id" label={t.practitionerId} lang={locale} required value={regStaffId} onChange={setRegStaffId}/><input type="hidden" name="practitionerId" value={regStaffId}/></div>{input("displayName",t.name,{maxLength:200,disabled:busy})}<CodeChoice name="professionCode" label={t.profession} codes={professionCodes} lang={lang} disabled={busy}/></FormSection><FormActions primary={t.register} busyLabel={t.busy} busy={busy} disabled={!regStaffId} icon={<UserPlus aria-hidden="true"/>}/></form></InFrontDisclosure></>}
+    <div><StaffPicker id="pr-staff-id" label={t.practitionerId} lang={locale} required value={regStaffId} onChange={pickPerson} error={regPerson&&!regRef?NO_SIGNIN[lang]:null}/><input type="hidden" name="practitionerId" value={regRef}/></div>{input("displayName",t.name,{maxLength:200,disabled:busy})}<CodeChoice name="professionCode" label={t.profession} codes={professionCodes} lang={lang} disabled={busy}/></FormSection><FormActions primary={t.register} busyLabel={t.busy} busy={busy} disabled={!regRef} icon={<UserPlus aria-hidden="true"/>}/></form></InFrontDisclosure></>}
   {detail&&<><h3>{detail.displayName}</h3>
    <h4>{t.credentials}</h4>{detail.credentials.length===0&&<p>{t.none}</p>}
    <ul>{detail.credentials.map(c=><li key={c.credentialId}>{c.credentialCode} · {c.issuingBody} · {c.number} · {when(c.validFrom)} – {when(c.validUntil)} · <strong>{say(t,c.status)}</strong>

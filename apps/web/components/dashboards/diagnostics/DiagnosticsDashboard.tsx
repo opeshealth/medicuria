@@ -27,10 +27,12 @@ import {readLabSettings,useLabStock} from "../../lab/lab-drawn-bits";
 import {HomeScan,LabPatientPanel,MachineIcon,MachineLog,WaitingOrders,isReleased,machineState,onHospitalDay} from "./LabHomePanels";
 import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {pages as panelClass} from "../../lab/lab-classes";
+import {useMayOrderLab} from "../../lab/drawn/LabViewer";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
+import {sameNames} from "../../../lib/registry/same-name";
 import {facilityToday,facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 // The home names medicines from the same whole list as the pharmacy pages: its own read stopped at the first 100 approved entries.
 import {useMedicineNames} from "../../pharmacy/drawn/data";
@@ -47,7 +49,7 @@ import ph from "./pharmacy-home.module.css";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import type {ShellPerson} from "../../../lib/app-shell/shell-person";
-import {PatientBanner} from "../kit";
+import {PatientBanner,SameNameNote} from "../kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 /** The drawn pharmacy drawers (dispense, check, hand over, more, scan, cover), read only when somebody opens one. */
@@ -411,6 +413,9 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  };
  // The drawn dots open the More drawer: the next step, Show details, Ask the doctor, Put on hold.
  const more=(r:Row)=>UUID_RE.test(String(r.orderRef??""))?<button type="button" className={ph.phMoreBtn} aria-haspopup="dialog" onClick={()=>openDrawer("more",r.orderRef)} aria-label={w("More for ","Plus pour ")+show(r.patientLabel)} title={w("More","Plus")}><Ellipsis aria-hidden="true"/></button>:<span aria-hidden="true">—</span>;
+ // HAZ-24: two patients of the same name in the whole queue are both marked, also when a filter or the page shows only one.
+ const refs=v.queue.map(r=>String(r.patientRef??"").toLowerCase()).filter(x=>UUID_RE.test(x)),queuedWho=usePatientIdentities(refs);
+ const same=sameNames(refs,id=>queuedWho[id]?.name?queuedWho[id]:{name:String(v.queue.find(r=>String(r.patientRef??"").toLowerCase()===id&&!UUID_RE.test(String(r.patientLabel??"")))?.patientLabel??"")});
  const urgentCount=v.queue.filter(isUrgent).length,normalCount=v.queue.length-urgentCount,counselCount=v.queue.filter(r=>r.counsellingRequired===true).length;
  // The top bar on this home: its barcode button opens the scan drawer, and what is typed in its search filters the queue.
  useEffect(()=>{
@@ -535,7 +540,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
        {bulk&&<td data-label={w("Select","Sélection")}><input type="checkbox" className={ph.phCheck} checked={ticked.has(key)} onChange={e=>tick([key],e.target.checked)} aria-label={w("Select ","Sélectionner ")+name}/></td>}
        <td data-label="#">{i+1}</td>
        <td data-label={w("Time","Heure")}>{r.updatedAt||r.orderedAt?clock(r.updatedAt??r.orderedAt):"—"}</td>
-       <td data-primary="" data-label={c.patient}><button type="button" className={ph.phPick} aria-pressed={on} data-pick="" onClick={()=>{setPicked(key);setTab("rx");}}><span className={ph.phAv+" "+ph["av"+(i%8)]} aria-hidden="true">{initials(name)}</span><span>{name}</span></button></td>
+       <td data-primary="" data-label={c.patient}><button type="button" className={ph.phPick} aria-pressed={on} data-pick="" onClick={()=>{setPicked(key);setTab("rx");}}><span className={ph.phAv+" "+ph["av"+(i%8)]} aria-hidden="true">{initials(name)}</span><span>{name}</span></button><SameNameNote is={same.get(String(r.patientRef??"").toLowerCase())} lang={lang}/></td>
        <td data-label={w("Prescription","Ordonnance")}><span className={ph.phPresc}>{medicine(r.productCode)}</span><small>{quantity(r)}</small></td>
        <td data-label={c.priority}>{priority(r)}</td>
        <td data-label={c.status}>{status(r)}</td>
@@ -675,6 +680,9 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  const recent=[...ordersOf("PROCESSED"),...ordersOf("VERIFIED")].sort((a,b)=>String(b.requestedAt??"").localeCompare(String(a.requestedAt??""))).slice(0,5);
  const values=useResultValues(recent.map(r=>String(r.orderId??"")).filter(x=>UUID_RE.test(x)));
  const patientName=usePatientNames([...recent,...v.bench,...v.open].map(r=>typeof r.patientId==="string"?r.patientId:null));
+ // HAZ-24: two patients of the same name in the laboratory's lists are both marked.
+ const listedIds=[...recent,...v.bench,...v.open].map(r=>String(r.patientId??"").toLowerCase()).filter(x=>UUID_RE.test(x)),listedWho=usePatientIdentities(listedIds);
+ const same=sameNames(listedIds,id=>listedWho[id]);
  const onBench=(r:Row)=>r.specimenId!==undefined&&r.specimenId!==null;
  const toVerify=(r:Row)=>onBench(r)&&Number(r.enteredResults??0)>0;
  const queue=[...v.open,...v.bench].sort((a,b)=>priorityRank(a.priority)-priorityRank(b.priority));
@@ -687,7 +695,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   const id=String(r.patientId??""),name=nameOf(r);
   // Drawing: the full name and, under it, the patient number; the specimen number only when the row has no patient reference.
   const second=UUID_RE.test(id)?recordNumber(id):show(r.accessionNo)==="—"||show(r.accessionNo)===String(name)?"":show(r.accessionNo);
-  const body=<><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}<small>{second}</small></span></>;
+  const body=<><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}<small>{second}</small><SameNameNote is={same.get(id.toLowerCase())} lang={lang}/></span></>;
   return UUID_RE.test(id)?<button type="button" className={lab.lhPerson} aria-haspopup="dialog" onClick={()=>setOpened(id)}>{body}</button>:<span className={lab.lhPerson}>{body}</span>;
  };
  const stage=(r:Row)=>toVerify(r)?{label:w("Entered","Saisi"),tone:"warn"}:onBench(r)?{label:w("Received","Reçu"),tone:"ok"}
@@ -734,6 +742,8 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  // Today against yesterday up to the same hour, in the hospital's day (GET day-figures). A refused or failed read keeps the counts of the lists.
  const [day,setDay]=useState<{today?:Record<string,number>;previousDay?:Record<string,number>;late?:number}|null>(null);
  useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[round]);
+ // Register Sample creates a laboratory request, so it is offered only to who may order one (lab:order).
+ const mayOrder=useMayOrderLab();
  const figure=(key:string,other:number|null)=>typeof day?.today?.[key]==="number"?day.today[key]!:other;
  const trendOf=(i:number)=>{
   if(i===3)return typeof day?.late==="number"?day.late+" "+w("late","en retard"):"—";
@@ -747,7 +757,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
  // Drawn: Scan Barcode, Enter Results and Validate Results open a side panel here ("panel:..."); the others open their page.
- const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null],[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
+ const quick:[Icon,string,string|null][]=[...(mayOrder?[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
   [IconFileText,w("Enter Results","Saisir les résultats"),"panel:enter"],[IconCircleCheck,w("Validate Results","Valider les résultats"),"panel:validate"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Gérer le CQ"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
  // Alerts of the drawing, each with a second line, a time and its page. Every line comes from a read of this page; a time nobody recorded is a dash.

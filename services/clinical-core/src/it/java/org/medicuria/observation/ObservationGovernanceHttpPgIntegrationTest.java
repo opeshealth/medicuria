@@ -91,7 +91,8 @@ final class ObservationGovernanceHttpPgIntegrationTest {
    assertEquals(422,call("POST","/api/v1/clinical/observation-policies/"+pid+"/reject",tok("CHECKER"),"{\"note\":\"\"}").statusCode(),"a rejection needs a reason");
    assertEquals(200,call("POST","/api/v1/clinical/observation-policies/"+pid+"/reject",tok("CHECKER"),"{\"note\":\"source does not support the value\"}").statusCode());
    assertEquals(409,call("POST","/api/v1/clinical/observation-policies/"+pid+"/activate",tok("CHECKER"),"{}").statusCode(),"a rejected proposal cannot be activated");
-   // a person who both holds propose and review rights cannot approve their own proposal
+   // the hospital asks for two people (V1220): whoever holds both rights cannot approve their own proposal
+   try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'observation.policy_second_person',1,gen_random_uuid(),true,'HOSPITAL_CHOICE',gen_random_uuid(),clock_timestamp())",tenant,fac2);}
    var own=call("POST","/api/v1/clinical/observation-policies",tok("ELSE"),proposal(UUID.randomUUID(),code+"b","REFERENCE_RANGE","1","2"));assertEquals(201,own.statusCode(),own.body());
    assertEquals(409,call("POST","/api/v1/clinical/observation-policies/"+field(own.body(),"policyId")+"/activate",tok("ELSE"),"{}").statusCode(),"self review refused");
    assertEquals(0L,count("SELECT count(*) FROM observation_policy_versions WHERE observation_code=? AND status='ACTIVE'",code+"b"));

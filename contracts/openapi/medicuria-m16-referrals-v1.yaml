@@ -32,13 +32,13 @@ components:
         version: {type: integer, minimum: 1}
     Referral:
       type: object
-      required: [patientRef, recipientFacility, reasonCode, summarySha256, consentProofId, urgency, responseDeadline]
+      required: [patientRef, recipientFacility, reasonCode, summarySha256, urgency, responseDeadline]
       properties:
         patientRef: {type: string, format: uuid}
         recipientFacility: {type: string, format: uuid}
         reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
         summarySha256: {type: string, pattern: '^[0-9a-f]{64}$'}
-        consentProofId: {type: string, format: uuid}
+        consentProofId: {type: [string, "null"], format: uuid, description: Required only while the setting referral_consent_required is on (default off); a proof that is given is always checked}
         urgency: {type: string, enum: [ROUTINE, URGENT, EMERGENCY]}
         responseDeadline: {type: string, format: date-time, description: Must be in the future}
         attachments:

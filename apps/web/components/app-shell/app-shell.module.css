@@ -351,7 +351,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 .shell[data-drawn-bar] .profileText>*{line-height:19px}
 .shell[data-drawn-bar] .profileName{font-size:13.5px}
 .shell[data-drawn-bar] .profileTitle{color:var(--muted)}
-/* Language, lock and the server state are in the account menu at every width (the drawn bar has none of them). */
+/* The server state, the language and the lock are in the account menu at every width; the drawn bar itself has only the language and the lock. */
 .shell[data-drawn-bar] .menuConnection{display:flex}
 .shell[data-drawn-bar] .menuOnlySmall{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--border)}
 .shell[data-drawn-bar] .menuOnlySmall>[data-menu-lang]{display:inline-flex}
@@ -537,3 +537,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 }
 /* The bell's small line (reception): when, what kind and how urgent. */
 .bellHead small,.bellCopy small{display:block;font-size:var(--type-helper);font-weight:400;color:var(--muted)}
+/* Whom to call, at the foot of the Help pages. */
+.supportLine{display:flex;align-items:center;gap:var(--space-2);margin-block:var(--space-4) 0;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text)}
+.supportLine svg{flex:none}
+.supportLine a{color:var(--link);font-weight:600;text-decoration:underline}

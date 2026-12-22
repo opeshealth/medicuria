@@ -1189,7 +1189,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 11,
+   "count": 12,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1492,7 +1492,7 @@
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
-   "text": "Duration.ofDays(31)",
+   "text": "Duration.ofDays(3650)",
    "count": 1,
    "category": "security_ceiling",
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
@@ -1501,7 +1501,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 9,
+   "count": 10,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -3927,6 +3927,22 @@
    "reason": "Outbox retry delay and lease of the emergency consent relay; software timing."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/TriageEscalationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the triage escalation relay; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/TriageEscalationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the triage escalation relay; software timing."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCallRelay.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(1)",
@@ -4197,6 +4213,14 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "90-day expiry lookahead of the drawn stock windows (30/60/90 days); a reporting horizon, not a hospital rule."
+  },
+  {
+   "file": "apps/web/lib/billing-and-cashier/money-intent.ts",
+   "kind": "duration",
+   "text": "30*60*1000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long this browser tab keeps the retry key of a deposit that got no answer; afterwards the same amount counts as new money. Retry timing inside the software, not a hospital choice."
   },
   {
    "file": "apps/web/components/billing-and-cashier/cx/data.tsx",

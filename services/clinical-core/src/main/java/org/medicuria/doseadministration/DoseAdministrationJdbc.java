@@ -14,6 +14,7 @@ import org.medicuria.facility.api.WorkByJob;
 import org.medicuria.doseadministration.DoseAdministrationModel.*;
 import org.medicuria.doseadministration.DoseAdministrationPorts.*;
 import org.medicuria.medication.MedicationModel;
+import org.medicuria.medication.api.AcceptedUnknownInputs;
 import org.medicuria.medication.api.DoseRoundOrderReads;
 import org.medicuria.registration.api.PatientRecordNumbers;
 import org.medicuria.safety.*;
@@ -270,7 +271,8 @@ public final class DoseAdministrationJdbc {
    DoseOrder o=order(c,a,in.doseId(),in.patientId(),in.orderVersion());
    if(!DoseAdministrationPorts.ORDER_ACTIVE.equals(o.orderStatus()))throw new SafetyRefused("order_not_active");
    if(PatientSafetyState.orderReviewRequired(o.assessedPostRevision(),s.safetyRevision()))throw new SafetyRefused("order_review_required");   // the same condition M08 applies to issuance and release
-   if(!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
+   // What the prescriber named as impossible to know when signing does not stop the nurse (V1217); anything else missing still does.
+   if(!s.complete()&&!AcceptedUnknownInputs.covers(c,a.tenantId(),o.orderId(),s.missingInputIds(),s.staleInputIds()))throw new SafetyRefused("safety_inputs_incomplete");
    privilege(c,a,p,now);List<ContentPin> pins=content(e,o);systems(p,in.unit(),in.route(),null);
    rights(o,in.medication(),in.doseValue(),in.unit(),in.route());rightTime(o,p,now);
    boolean witness=witnessRequired(o,p);
@@ -406,7 +408,7 @@ public final class DoseAdministrationJdbc {
    if(!DoseAdministrationPorts.ORDER_ACTIVE.equals(o.orderStatus()))throw new SafetyRefused("order_not_active");
    if(PatientSafetyState.orderReviewRequired(o.assessedPostRevision(),l.revision()))throw new SafetyRefused("order_review_required");
    if(in.safetyRevision()!=l.revision())throw new SafetyRefused("stale_revision");
-   if(s!=null&&!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
+   if(s!=null&&!s.complete()&&!AcceptedUnknownInputs.covers(c,a.tenantId(),o.orderId(),s.missingInputIds(),s.staleInputIds()))throw new SafetyRefused("safety_inputs_incomplete");
    privilege(c,a,p,now);
    List<ContentPin> pins=downtime?List.of():content(e,o);
    systems(p,in.unit(),in.route(),in.site());
@@ -481,6 +483,8 @@ public final class DoseAdministrationJdbc {
  }
 
  // ------------------------------------------------------------------------------------------------ M09-S05 correction: a separate linked record, never an overwrite
+ /** The patient of a recorded dose in the caller's tenant, or null. Only for the step after a saved correction. */
+ UUID patientOf(TrustedAccessContext a,UUID dose){return tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->r.getObject(1,UUID.class),a.tenantId(),dose).orElse(null));}
  public CorrectionResult correct(TrustedAccessContext a,UUID command,UUID dose,long ifMatchSeq,CorrectionInput in,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);Objects.requireNonNull(dose);
   if(in==null||in.kind()==null||!DoseAdministrationModel.CORRECTION_KINDS.contains(in.kind())||in.reasonCode()==null||!DoseAdministrationModel.REASON.matcher(in.reasonCode()).matches()||ifMatchSeq<0

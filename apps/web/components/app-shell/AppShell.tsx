@@ -1,6 +1,7 @@
 "use client";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
+import {SupportLine,isHelpAddress} from "./SupportLine";
 import {usePathname,useRouter} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
@@ -682,9 +683,11 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  };
  signOutRef.current=signOut;
  // Workforce / Platform switch: in the account menu.
+ // PG-17: "Platform" is offered only to a person who can open a page of it (reports and documents, M28 and M31, are in the own menu of many jobs).
+ const platformLink=shell==="platform"||workAreas.some(group=>group.id==="platform"&&group.modules.some(module=>!["M28","M31"].includes(module.id)));
  const spaces=<nav className={styles.spaces} aria-label={t.spaces}>
   <Link href={home} onClick={event=>navigateIntent(event,home)} aria-current={shell==="workforce"?"page":undefined}><Users size={20} aria-hidden="true"/>{t.workforce}</Link>
-  <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>
+  {platformLink&&<Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>}
  </nav>;
  // Pages the menu does not list stay reachable: "All my pages" in the account menu lists every page of the session, and Ctrl + K finds them.
  // A drawn menu marked total (the doctor's) or allAreas false is the whole UI of its role: no such entry.
@@ -715,13 +718,14 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    {/* A generic top-bar action slot: a page portals its drawn top-bar action here (6-laboratory.html: "Scan barcode"). */}
    {state.signedIn&&<div id="shell-topbar-actions" className={styles.topActions} data-shell-topbar-actions/>}
    <div className={state.signedIn?styles.controls+" "+styles.tools:styles.controls}>
-    {!ownBar&&<details ref={langRef} className={styles.langMenu} data-bar-lang={state.signedIn||undefined} open={langOpen} onToggle={event=>setLangOpen(event.currentTarget.open)}>
+    {/* The pharmacist's own bar has the same language menu (KB-02): the switch is in one place for every job. */}
+    <details ref={langRef} className={styles.langMenu} data-bar-lang={state.signedIn||undefined} open={langOpen} onToggle={event=>setLangOpen(event.currentTarget.open)}>
      <summary aria-label={t.lang}>{lang.toUpperCase()}<ChevronDown size={16} aria-hidden="true"/></summary>
      <div role="group" aria-label={t.lang} className={styles.lang}>
       <button type="button" lang="en" aria-pressed={lang==="en"} onClick={()=>{change("en");setLangOpen(false);}}>{t.english}</button>
       <button type="button" lang="fr" aria-pressed={lang==="fr"} onClick={()=>{change("fr");setLangOpen(false);}}>{t.french}</button>
      </div>
-    </details>}
+    </details>
     {state.signedIn&&<button type="button" className={styles.barIcon} onClick={()=>void lockScreen()} aria-label={t.lock} title={t.lock} data-shell-lock data-lock-fallback={lockHref??undefined}><Lock size={24} aria-hidden="true"/></button>}
     {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)} reception={reception} canRead={state.statuses["read.inbox"]!=="role"}/>}
     {state.signedIn&&notificationsHref&&!ownBar&&<span className={styles.barRule+" "+styles.afterBell} aria-hidden="true" data-bar-rule/>}
@@ -744,7 +748,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
          <li><button type="button" className={styles.profileMenuAction} data-shell-signout-menu onClick={()=>{setProfileOpen(false);void signOut();}}><LogOut size={20} aria-hidden="true"/>{t.signOut}</button></li>
         </ul>
         {/* Phones: below 768 px the connection state is said here in words; below 480 px the lock moves here, below 360 px language too. */}
-        {/* The pharmacy drawing has no language, lock or server state in its bar: here they stay reachable at every width (data-drawn-bar). */}
+        {/* The pharmacy drawing has no server state in its bar: it is said here at every width, with the language and the lock (data-drawn-bar). */}
         <p className={styles.menuConnection} data-online={online} role={ownBar?"status":undefined}>{connectionIcon}{ownBar?<span>{t.server}{connectionWord}</span>:<span>{t.connection}: {online?t.online:t.offline}</span>}</p>
         <div className={styles.menuOnlySmall}>
          <div role="group" aria-label={t.lang} className={styles.lang} data-menu-lang>
@@ -806,7 +810,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
     {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
-    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
+    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>
   {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={searchBy==="registry"} ownPatients={searchBy==="registry"?null:searchBy} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}

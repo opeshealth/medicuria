@@ -307,6 +307,8 @@ final class ObservationSourcesPgIntegrationTest {
  @Test void anAlertStaysOpenUntilAnAcknowledgementAndADocumentedActionBothExist()throws Exception{
   limit(CODE);send(nurse,"encounter.assign_clinician",Map.of("clinicianId",doctor.toString()));
   UUID id=captured("101");var a=alert(id);var who=duty(doctor);var svc=alerts(who);
+  // V1219: a second person is asked for only where the hospital switched the rule on.
+  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'observation.alert_second_person',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac);}
   refusedAlert("acknowledger_is_recorder",()->alerts(duty(nurse)).acknowledge(duty(nurse),a.alertId(),UUID.randomUUID(),1,now()));
   refusedAlert("permission_denied",()->alerts(ctx(doctor)).acknowledge(ctx(doctor),a.alertId(),UUID.randomUUID(),1,now()));
   var elsewhere=new TrustedAccessContext(tenant,fac2,doctor,DUTY,Set.of(patient));

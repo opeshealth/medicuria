@@ -75,6 +75,7 @@ class ReferralPgIntegrationTest{
   return store.act(actor(user,permission),key(),referral,name,ReferralTestData.action(name,version,proof));
  }
  @Test void referralNeedsRealScopeEvidenceAndCannotBeReassigned(){
+  ReferralTestData.switchOn(admin,CELL,FAC,"referral_second_person");
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
   var created=create(PATIENT,DEST,consent);
   UUID id=id(created);
@@ -110,6 +111,20 @@ class ReferralPgIntegrationTest{
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM medicuria_referral.transition_events WHERE referral_id=?",id));
  }
+ /** V567: by default the doctor who wrote a referral sends it alone, without a consent proof, and never gains anybody else's referral. */
+ @Test void theDoctorSendsTheirOwnReferralAloneByDefault(){
+  Actor doctor=new Actor(CREATOR,CELL,FAC,Set.of("m16:create","m16:send")),other=new Actor(AUTHOR,CELL,FAC,Set.of("m16:create","m16:send"));
+  UUID id=id(create(PATIENT,DEST,null));
+  assertEquals("permission_denied",assertThrows(Problem.class,()->store.act(other,key(),id,"authorize",new Action(1,null))).code);
+  store.act(doctor,key(),id,"authorize",new Action(1,null));
+  assertEquals("SENT",body(store.act(doctor,key(),id,"send",new Action(2,null))).get("status"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_referral.referrals WHERE id=? AND authorize_second_person IS FALSE AND send_second_person IS FALSE AND consent_required IS FALSE",Integer.class,id));
+  UUID later=id(create(PATIENT,DEST,null));
+  ReferralTestData.switchOn(admin,CELL,FAC,"referral_second_person");ReferralTestData.switchOn(admin,CELL,FAC,"referral_consent_required");
+  assertEquals("permission_denied",assertThrows(Problem.class,()->store.act(doctor,key(),later,"authorize",new Action(1,null))).code);
+  assertEquals("evidence_unavailable",assertThrows(Problem.class,()->action(AUTHOR,later,1,"authorize",null)).code);
+  assertEquals("evidence_unavailable",assertThrows(Problem.class,()->create(PATIENT,DEST,null)).code);
+ }
  @Test void authorizeAndSendRequireAnM32Decision(){
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
   UUID id=UUID.fromString((String)body(create(PATIENT,DEST,consent)).get("id"));
@@ -122,6 +137,7 @@ class ReferralPgIntegrationTest{
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_referral.referrals WHERE id=? AND status<>'DRAFT'",Integer.class,id));
  }
  @Test void wrongRecipientAndRevokedConsentFailClosed(){
+  ReferralTestData.switchOn(admin,CELL,FAC,"referral_consent_required");
   UUID wrong=proof(PATIENT,"PATIENT_CONSENT",null,UUID.randomUUID());
   assertEquals("evidence_unavailable",assertThrows(Problem.class,()->create(PATIENT,DEST,wrong)).code);
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);

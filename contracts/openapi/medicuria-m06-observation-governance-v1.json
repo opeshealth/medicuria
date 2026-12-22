@@ -83,7 +83,7 @@
    },
    "post": {
     "operationId": "observationPolicyPropose",
-    "summary": "Propose a policy version (no effect until a different person activates)",
+    "summary": "Propose a policy version (no effect until it is activated)",
     "security": [
      {
       "bearerAuth": []
@@ -170,7 +170,7 @@
   "/api/v1/clinical/observation-policies/{policyId}/activate": {
    "post": {
     "operationId": "observationPolicyActivate",
-    "summary": "Activate (a different person than the proposer)",
+    "summary": "Activate. The proposer may activate their own proposal unless the hospital switches the workflow rule observation.policy_second_person on (V1220)",
     "security": [
      {
       "bearerAuth": []
@@ -854,6 +854,10 @@
             "null"
            ],
            "format": "uuid"
+          },
+          "criticalLimitsSet": {
+           "type": "boolean",
+           "description": "False when the facility has no critical limit in force: no measurement then raises a critical alert by itself. The limits themselves are not shown."
           }
          }
         }

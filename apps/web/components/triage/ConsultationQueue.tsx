@@ -23,7 +23,8 @@ import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {parseDiagnoses,type Diagnosis} from "../encounters/record-data";
 import {useJsonRead} from "../dashboards/doctor/DrawnMore";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
-import {StateMessage} from "../dashboards/kit";
+import {SameNameNote,StateMessage} from "../dashboards/kit";
+import {sameNames} from "../../lib/registry/same-name";
 import {TabPanel} from "../dashboards/kit/Controls";
 import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {screenRoute} from "../../lib/dashboards/triage.mjs";
@@ -211,7 +212,7 @@ function VisitDiagnosis({encounterId,t}:{encounterId:string|null;t:Words}){
 }
 type StageLine={key:string;patientId:string;what:ReactNode;tone:"urgent"|"routine"|"warning"|"ok";state:string;open:{screen:string;encounter?:string|null;order?:string}};
 /** The rows of the three later stages as drawn: number, patient, MRN, what it is about, the state and Open. */
-function StageTable({lines,first,heading,names,lang,t}:{lines:StageLine[];first:number;heading:string;names:ReturnType<typeof usePatientIdentities>;lang:Lang;t:Words}){
+function StageTable({lines,first,heading,names,same,lang,t}:{same:ReturnType<typeof sameNames>;lines:StageLine[];first:number;heading:string;names:ReturnType<typeof usePatientIdentities>;lang:Lang;t:Words}){
  return <div className="list-rows-wrap"><table className={"list-rows "+q.table} data-stage-table="">
   <colgroup><col className={q.colNumber}/><col className={q.colPatient}/><col className={q.colRecord}/><col className={q.colReason}/><col className={q.colAcuity}/><col className={q.colAction}/></colgroup>
   <thead><tr><th scope="col" data-number="">{t.colNumber}</th><th scope="col"><User className={q.thIconBig} aria-hidden="true"/>{t.colPatient}</th><th scope="col"><IdCard className={q.thIcon} aria-hidden="true"/>{t.colRecord}</th>
@@ -219,7 +220,7 @@ function StageTable({lines,first,heading,names,lang,t}:{lines:StageLine[];first:
    <th scope="col"><MousePointerClick className={q.thIcon} aria-hidden="true"/>{t.colAction}</th></tr></thead>
   <tbody>{lines.map((r,i)=>{const name=patientLabel(names[r.patientId],lang);return <tr key={r.key}>
    <td data-label={t.colNumber} data-number=""><span className={q.number}>{first+i+1}</span></td>
-   <td data-label={t.colPatient} data-primary=""><b className={q.name}><User className={q.person} aria-hidden="true"/> <span>{name}</span></b></td>
+   <td data-label={t.colPatient} data-primary=""><b className={q.name}><User className={q.person} aria-hidden="true"/> <span>{name}</span></b><SameNameNote is={same.get(r.patientId)} lang={lang}/></td>
    <td data-label={t.colRecord}><span className={q.nowrap}>{recordNumber(r.patientId)}</span></td>
    <td data-label={heading}><div className={q.cell}>{r.what}</div></td>
    <td data-label={t.colState}><span className={q.pill} data-tone={r.tone}>{r.state}</span></td>
@@ -328,9 +329,11 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
  const stageView=laterStage();
  const stagePages=Math.max(1,Math.ceil((stageView?.lines.length??0)/PAGE_SIZE)),stagePage=Math.min(page,stagePages-1),stageAt=stagePage*PAGE_SIZE,stageLines=stageView?.lines.slice(stageAt,stageAt+PAGE_SIZE)??[];
  // Names are read for the queue and for the lines on screen, not for every patient of a long later stage.
- const who=usePatientIdentities([...(data?.entries??[]).map(e=>e.patientId),...stageLines.map(r=>r.patientId)]);
+ const who=usePatientIdentities([...(data?.entries??[]).map(e=>e.patientId),...(stageView?.lines??[]).map(r=>r.patientId)]);
  // The page around the queue gets every read; it never reads the queue itself.
  const told=useRef(onRead);told.current=onRead;
+ // HAZ-24: two people of the same name in this queue are both marked, on every tab and page of it.
+ const same=sameNames([...(data?.entries??[]),...(stageView?.lines??[])].map(e=>e.patientId),id=>who[id]);
  useEffect(()=>{told.current?.({state,entries:data?.entries??[],names:Object.fromEntries((data?.entries??[]).map(e=>[e.patientId,{name:who[e.patientId]?.name??null,loading:who[e.patientId]?.loading===true}])),...(onPage?{}:{investigations})});},[state,data,who,onPage,investigations]);
  // The "More" menu of a row closes on Escape (focus back on its button) and on a press anywhere else.
  useEffect(()=>{
@@ -495,7 +498,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
      {stageView.phase==="ready"&&<>
       {stageView.partial&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{t.stagePartial}</p>}
       {stageView.hidden>0&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{t.stageHidden.replace("{n}",String(stageView.hidden))}</p>}
-      {stageLines.length?<div className={q.zone}><StageTable lines={stageLines} first={stageAt} heading={stageView.heading} names={who} lang={lang} t={t}/></div>:<StateMessage kind="empty" message={t.stageEmpty}/>}
+      {stageLines.length?<div className={q.zone}><StageTable lines={stageLines} first={stageAt} heading={stageView.heading} names={who} same={same} lang={lang} t={t}/></div>:<StateMessage kind="empty" message={t.stageEmpty}/>}
      </>}
     </div>}
     {readStage&&entries.length===0&&(data.assignedPoints===0?<StateMessage kind="unavailable" message={t.noPoint}/>:
@@ -532,6 +535,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
          {/* Plain text, as in every patient list: the chart opens with Attend or Resume, which also keep the ticket in step. The row's own age is not said twice. */}
          <b className={q.name} data-name={identity?.loading?"loading":identity?.name?"read":"none"}><User className={q.person} aria-hidden="true"/> <span id={nameId}>{patientLabel(identity&&hasAge?{...identity,age:null}:identity,lang)}</span></b>
          {onPage?<small className={q.sub}>{e.recordNumber?(lang==="fr"?"N° de dossier : ":"MRN: ")+e.recordNumber:facts}</small>:facts&&<small className={q.sub}>{facts}</small>}
+         <SameNameNote is={same.get(e.patientId)} lang={lang}/>
         </div></div></td>
         {!onPage&&<td data-label={t.colRecord}>{e.recordNumber?<span className={q.nowrap}>{e.recordNumber}</span>:<span className={q.sub}>—</span>}</td>}
         <td data-label={t.colReason}><div className={q.cell}>

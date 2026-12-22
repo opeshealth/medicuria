@@ -1734,7 +1734,7 @@
   },
   "/api/v1/pharmacy/dispenses/{id}/release-request": {
    "post": {
-    "description": "Asks the medication service for the release ticket. A technician is refused with 403 allergy_needs_pharmacist when an allergy is on record, 503 allergy_status_unread when the record could not be read, and 403 technician_dispensing_off when switched off.",
+    "description": "Asks the medication service for the release ticket. A technician is refused with 403 allergy_needs_pharmacist when an allergy is on record, 503 allergy_status_unread when the record could not be read, and 403 technician_dispensing_off when switched off. A pharmacist gets 409 allergy_unread_not_acknowledged when the record could not be read; the same person sends allergyUnreadAcknowledged true after checking the allergies themselves. With an allergy on record the pharmacist gets 409 allergy_reason_required until allergyReason says why it can be given (3 to 600 letters; hospital setting ALLERGY_HOLD, on by default). A changed medicine is checked again here: 409 substitute_interaction_contraindicated when the approved list stops it, 409 substitute_check_not_acknowledged until substituteCheckDigest carries the digest of the safety check they read, 409 substitute_check_changed when the result is no longer the one they read, 409 substitute_override_required or substitute_override_not_permitted for substituteOverrideReasonCode, 503 substitute_check_unavailable when the approved list could not be read. An older caller may send no body.",
     "operationId": "requestRelease",
     "parameters": [
      {
@@ -1755,6 +1755,44 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "allergyReason": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "allergyUnreadAcknowledged": {
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "substituteCheckDigest": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "substituteOverrideReasonCode": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [],
+        "type": "object"
+       }
+      }
+     },
+     "required": false
+    },
     "responses": {
      "200": {
       "description": "OK"
@@ -3787,6 +3825,42 @@
      },
      "409": {
       "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/substitutions/{id}/safety-check": {
+   "get": {
+    "description": "Allergy and interaction check of the medicine given instead of the prescribed one: productCode, allergyState, status (NOT_CONFIGURED, NOT_COMPARABLE, CLEAR or FINDINGS), contentVersion, findings (code, severity, action, with: orderRef and productCode of the patient's other prescriptions), blocked, overrideRequired, overrideReasonCodes, acknowledgementRequired and digest. Recorded allergies are not compared with the medicine: the person reads them. 503 substitute_check_unavailable when the approved interaction list could not be read.",
+    "operationId": "substituteCheck",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
      },
      "503": {
       "description": "module_not_authorized"

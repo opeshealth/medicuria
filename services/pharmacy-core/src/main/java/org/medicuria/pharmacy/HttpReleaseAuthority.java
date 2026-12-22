@@ -35,7 +35,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
  static final String BASE_URL_ENV="MEDICURIA_M13_M08_BASE_URL",AUDIENCE_ENV="MEDICURIA_M13_M08_AUDIENCE",TOKEN_ENDPOINT_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_ENDPOINT",
   CLIENT_ID_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_ID",CLIENT_SECRET_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_SECRET";
  private static final String PREFIX="/api/v1/medication";
- private static final int MAX_BODY=65536;
+ private static final int MAX_BODY=65536,MAX_LIST=16*1024*1024;
  private static final Pattern CODE=Pattern.compile("^[a-z][a-z0-9_]{2,63}$"),DIGEST=Pattern.compile("^[0-9a-f]{64}$"),AUDIENCE=Pattern.compile("^[A-Za-z0-9_.:/-]{3,180}$");
 
  record Config(URI base,String audience,URI tokenEndpoint,String clientId,String clientSecret,String maxLoginAgeSeconds){
@@ -184,11 +184,48 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   try{Instant t=Instant.parse(text);return known==null||t.isAfter(known)?t:known;}catch(java.time.format.DateTimeParseException e){return known;}
  }
 
+ /** One read of the medication service with the acting user's exchanged token. */
+ private HttpRequest read(Actor actor,String path){
+  return HttpRequest.newBuilder(base.resolve(PREFIX+path)).timeout(Duration.ofSeconds(5))
+   .header("Authorization","Bearer "+exchange.tokenFor(actor)).header("Accept","application/json").GET().build();
+ }
+ /** GET /api/v1/medication/interaction-list with the acting user's exchanged token. Anything but one whole, well-formed list refuses. */
+ @Override public InteractionList interactionList(Actor actor){
+  gate.require();
+  HttpRequest request=read(actor,"/interaction-list");
+  try{
+   HttpResponse<InputStream> response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
+   byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_LIST+1);}
+   if(response.statusCode()!=200||raw.length>MAX_LIST)throw unreadList();
+   JsonNode n=json.readTree(raw);
+   String status=n.path("status").asString("");
+   if("NOT_CONFIGURED".equals(status))return new InteractionList(false,null,List.of(),List.of());
+   if(!"CONFIGURED".equals(status)||!n.path("contentVersion").isIntegralNumber()||!n.path("pairs").isArray()||!n.path("overrideReasonCodes").isArray())throw unreadList();
+   List<InteractionPair> pairs=new ArrayList<>();
+   for(JsonNode p:n.path("pairs")){
+    String action=p.path("action").asString("");
+    if(!INTERACTION_ACTIONS.contains(action))throw unreadList();
+    pairs.add(new InteractionPair(side(p.path("a")),side(p.path("b")),p.path("severity").asString(""),p.path("code").asString(""),action));
+   }
+   List<String> reasons=new ArrayList<>();
+   for(JsonNode r:n.path("overrideReasonCodes"))reasons.add(r.asString(""));
+   return new InteractionList(true,n.path("contentVersion").asLong(),List.copyOf(pairs),List.copyOf(reasons));
+  }catch(InterruptedException e){Thread.currentThread().interrupt();throw unreadList();}
+  catch(IOException|JacksonException e){throw unreadList();}
+ }
+ private static final Set<String> INTERACTION_ACTIONS=Set.of("BLOCK","OVERRIDE_REQUIRED","INFORM");
+ private static Violation unreadList(){return new Violation("substitute_check_unavailable");}
+ private static Set<String> side(JsonNode ids){
+  Set<String> out=new HashSet<>();
+  for(JsonNode id:ids)out.add(id.asString("").toUpperCase(Locale.ROOT));
+  if(!ids.isArray()||out.isEmpty()||!out.stream().allMatch(MedicineCodes::isEntryId))throw unreadList();
+  return out;
+ }
+
  /** GET /api/v1/medication/orders/{id} with the acting user's exchanged token. Only the status is used: 200 is yes, 403 and 404 are no, anything else refuses. */
  @Override public boolean prescriptionVisible(Actor actor,UUID order){
   gate.require();
-  HttpRequest request=HttpRequest.newBuilder(base.resolve(PREFIX+"/orders/"+order)).timeout(Duration.ofSeconds(5))
-   .header("Authorization","Bearer "+exchange.tokenFor(actor)).header("Accept","application/json").GET().build();
+  HttpRequest request=read(actor,"/orders/"+order);
   int status;
   try{status=client.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();}
   catch(InterruptedException e){Thread.currentThread().interrupt();throw new Violation("release_authority_unavailable");}

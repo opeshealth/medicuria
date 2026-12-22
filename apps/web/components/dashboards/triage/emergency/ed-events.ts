@@ -94,7 +94,7 @@ export function caseStates(b:Loaded<EdBoard>):Map<string,EdCaseState>{
  return new Map(b&&typeof b==="object"?b.cases.map(c=>[c.caseId,c]):[]);
 }
 
-/** Decided and not yet confirmed by a second person: the work of "Outcomes to confirm" and "Leaving: to confirm" (10-H1, 10-H2). */
+/** Decided and not yet confirmed (by a second person only where the hospital asks for one): the work of "Outcomes to confirm" and "Leaving: to confirm" (10-H1, 10-H2). */
 export const toConfirm=(c:EdCaseState|undefined):boolean=>!!c?.outcome&&!c.outcomeConfirmedAt;
 /** The patient has left: the outcome is confirmed and nothing is left to hand over. */
 export const finished=(c:EdCaseState|undefined):boolean=>!!c?.outcomeConfirmedAt&&(c.outcome==="ADMITTED"||c.outcome==="TRANSFERRED"?!!c.handoverAcceptedAt:c.outcome==="DECEASED"?!!c.mortuarySentAt:true);
@@ -145,8 +145,8 @@ export const word=(w:Record<string,Bi>,code:string|null|undefined,fr:boolean)=>c
 export function refusalText(code:string,fr:boolean):string{
  const m:Record<string,Bi>={own_handover:["Somebody else accepts the handover you sent.","Une autre personne accepte la transmission que vous avez envoyée."],
   already_sent:["Already sent.","Déjà envoyé."],already_accepted:["This handover is already accepted.","Cette transmission est déjà acceptée."],no_handover:["No handover to accept yet.","Aucune transmission à accepter."],
-  wrong_outcome:["The recorded outcome does not allow this step.","L’issue enregistrée ne permet pas cette étape."],not_confirmed:["A second person confirms the outcome first.","Une seconde personne confirme d’abord l’issue."],
-  own_outcome:["A second person confirms the outcome you recorded.","Une autre personne confirme l’issue que vous avez enregistrée."],
+  wrong_outcome:["The recorded outcome does not allow this step.","L’issue enregistrée ne permet pas cette étape."],not_confirmed:["Confirm the outcome first.","Confirmez d’abord l’issue."],
+  own_outcome:["Your hospital asks a second person to confirm the outcome you recorded.","Votre hôpital demande qu’une autre personne confirme l’issue que vous avez enregistrée."],
   already_confirmed:["This outcome is already confirmed.","Cette issue est déjà confirmée."],outcome_changed:["The outcome changed. Read it again.","L’issue a changé. Relisez-la."],no_outcome:["No outcome to confirm yet.","Aucune issue à confirmer."],
   own_proposal:["Somebody else must approve your own change.","Une autre personne doit approuver votre propre modification."],
   already_decided:["This change was already decided.","Cette modification a déjà été décidée."],over_setting:["Longer than the hospital allows for a pre-alert.","Plus long que ce que l’hôpital autorise pour une pré-alerte."],

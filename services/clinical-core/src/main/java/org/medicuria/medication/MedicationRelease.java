@@ -7,6 +7,7 @@ import java.util.*;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.medication.MedicationModel.Quantity;
 import org.medicuria.medication.MedicationPorts.RulePackage;
+import org.medicuria.medication.api.AcceptedUnknownInputs;
 import org.medicuria.safety.*;
 import org.medicuria.safety.PatientSafetyState.Snapshot;
 import org.medicuria.security.TrustedAccessContext;
@@ -53,14 +54,15 @@ public final class MedicationRelease extends MedicationSupport {
    RulePackage rules=MedicationConfig.activeRules(c,a.tenantId()).orElseThrow(()->new SafetyRefused("rule_package_unconfigured"));
    long ttl=MedicationConfig.ticketTtlSeconds(c,a.tenantId()).orElseThrow(()->new SafetyRefused("release_policy_unconfigured"));
    Snapshot s=snapshot(c,a,patient,rules,now);
-   if(!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
+   if(!s.complete()&&!AcceptedUnknownInputs.covers(c,a.tenantId(),order,s.missingInputIds(),s.staleInputIds()))throw new SafetyRefused("safety_inputs_incomplete");
    if(PatientSafetyState.orderReviewRequired(h.assessedPost(),s.safetyRevision()))throw new SafetyRefused("order_review_required");
    if(SafetySql.one(c,"SELECT 1 FROM medication_release_tickets WHERE tenant_id=? AND facility_id=? AND dispense_id=?",r->1,a.tenantId(),a.facilityId(),dispense).isPresent())throw new SafetyRefused("dispense_already_ticketed");
    var limit=SafetySql.one(c,"SELECT dispense_quantity_value,dispense_unit_system,dispense_unit_code FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->{BigDecimal v=r.getBigDecimal(1);return v==null?null:new Quantity(v,r.getString(2),r.getString(3));},a.tenantId(),order,h.version()).orElse(null);
    if(limit==null)throw new SafetyRefused("invalid_quantity");
    if(!limit.sameUnit(proposed))throw new SafetyRefused("unit_mismatch");
-   // Partial dispensing (22.2): consumed tickets and live undecided ones count; expired or denied ones released their share.
-   BigDecimal used=SafetySql.one(c,"SELECT COALESCE(sum(k.quantity_value),0) FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? AND (d.decision='AUTHORIZED_FOR_HANDOVER' OR (d.decision IS NULL AND k.expires_at>?))",r->r.getBigDecimal(1),a.tenantId(),order,now).orElse(BigDecimal.ZERO);
+   // Partial dispensing (22.2): consumed tickets and live undecided ones count; expired or denied ones released their share. So did a stopped release that the
+   // pharmacy settled as "not handed over": otherwise the medicine could never be released again after a stop.
+   BigDecimal used=SafetySql.one(c,"SELECT COALESCE(sum(k.quantity_value),0) FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? AND ((d.decision='AUTHORIZED_FOR_HANDOVER' AND NOT EXISTS(SELECT 1 FROM medication_release_stops x WHERE x.tenant_id=k.tenant_id AND x.ticket_id=k.ticket_id AND x.resolution='HANDOVER_DID_NOT_OCCUR' AND NOT EXISTS(SELECT 1 FROM medication_release_handovers y WHERE y.tenant_id=k.tenant_id AND y.ticket_id=k.ticket_id))) OR (d.decision IS NULL AND k.expires_at>?))",r->r.getBigDecimal(1),a.tenantId(),order,now).orElse(BigDecimal.ZERO);
    if(used.add(proposed.value()).compareTo(limit.value())>0)throw new SafetyRefused("release_quantity_exceeded");
    // Pharmacy verification of drug-drug interactions on this exact order version (MedicationInteractions): "not configured" must have been acknowledged, a finding reviewed.
    MedicationInteractions.requireReviewed(c,a,patient,order,h.version());
@@ -73,7 +75,20 @@ public final class MedicationRelease extends MedicationSupport {
   });
  }
 
- /** 22.2 step 4, the serialization point. A denial is a durable decision, so it commits. */
+ /**
+  * True when this very order was assessed again, and cleared, at the patient's present safety revision, and the pharmacist's interaction review still covers every
+  * finding there is now (a medicine added since the ticket may interact with this one, and the re-check of the rules does not look at that).
+  */
+ private static boolean clearedSince(Connection c,TrustedAccessContext a,Ticket t,OrderHead h,long revision) throws SQLException {
+  if(PatientSafetyState.orderReviewRequired(h.assessedPost(),revision))return false;
+  try{MedicationInteractions.requireReviewed(c,a,t.patientId(),t.orderId(),h.version());return true;}catch(SafetyRefused notReviewed){return false;}
+ }
+
+ /**
+  * 22.2 step 4, the serialization point. A denial is a durable decision, so it commits.
+  * When the safety data moved on after the ticket, the ticket still counts if the order was cleared at the present revision (clearedSince). The decision then keeps
+  * the ticket's revision, which the pharmacy compares, and cleared_revision says at which one it was cleared; the database checks both (V1230).
+  */
  public Map<String,Object> consume(TrustedAccessContext a,UUID command,UUID ticketId,UUID dispense,int orderVersion,String reservationDigest,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:consume");
   digest(reservationDigest);
@@ -86,7 +101,7 @@ public final class MedicationRelease extends MedicationSupport {
    if(SafetySql.one(c,"SELECT 1 FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",r->1,a.tenantId(),ticketId).isPresent())throw new SafetyRefused("ticket_already_decided");
    OrderHead h=lockOrder(c,a,t.orderId());
    var rules=MedicationConfig.activeRules(c,a.tenantId());
-   String denial=null;long revision=t.safetyRevision();
+   String denial=null;long revision=t.safetyRevision();Long cleared=null;
    if(!now.isBefore(t.expiresAt()))denial="ticket_expired";
    else if(!Set.of("AUTHORIZED").contains(h.status()))denial="order_not_active";
    else if(h.version()!=t.orderVersion())denial="order_version_changed";
@@ -94,11 +109,14 @@ public final class MedicationRelease extends MedicationSupport {
    else{
     Snapshot s=snapshot(c,a,t.patientId(),rules.get(),now);
     revision=s.safetyRevision();
-    if(s.safetyRevision()!=t.safetyRevision())denial="safety_revision_changed";
-    else if(!s.complete())denial="safety_inputs_incomplete";
+    if(revision!=t.safetyRevision()){
+     if(clearedSince(c,a,t,h,revision))cleared=revision;else denial="safety_revision_changed";
+    }
+    if(denial==null&&!s.complete()&&!AcceptedUnknownInputs.covers(c,a.tenantId(),t.orderId(),s.missingInputIds(),s.staleInputIds()))denial="safety_inputs_incomplete";
+    if(cleared!=null){if(denial==null)revision=t.safetyRevision();else cleared=null;}
    }
    String decision=denial==null?"AUTHORIZED_FOR_HANDOVER":"DENIED";UUID decisionId=UUID.randomUUID();
-   SafetySql.exec(c,"INSERT INTO medication_release_decisions (tenant_id,facility_id,ticket_id,decision_id,decision,denial_code,safety_revision,decided_by,decided_at,command_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),ticketId,decisionId,decision,denial,revision,a.actorId(),now,command,auth);
+   SafetySql.exec(c,"INSERT INTO medication_release_decisions (tenant_id,facility_id,ticket_id,decision_id,decision,denial_code,safety_revision,cleared_revision,decided_by,decided_at,command_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),ticketId,decisionId,decision,denial,revision,cleared,a.actorId(),now,command,auth);
    event(c,a,"medication_release",ticketId,2,"medication.release.decision_recorded",command,map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"orderId",t.orderId().toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision));
    return finish(c,a,command,"medication.release.consume",hash,auth,t.patientId(),map("decisionId",decisionId.toString(),"ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision,"decidedAt",now.toString()));
   });

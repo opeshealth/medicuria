@@ -263,6 +263,9 @@ public final class LabOrderService {
   });
  }
 
+ /** lab.samePersonMayReceive, for laboratory staff only (lab:facility): a ward nurse never records the laboratory's receipt of their own sample. */
+ private static boolean mayReceiveOwn(Connection c, TrustedAccessContext a) throws SQLException { return facilityWide(a) && LabSettingsService.samePersonMayReceive(c); }
+
  public Result receive(TrustedAccessContext a, UUID command, UUID specimenId, String labelReadback, boolean conditionAcceptable, Instant now) { return receive(a, command, specimenId, labelReadback, conditionAcceptable, null, now); }
  public Result receive(TrustedAccessContext a, UUID command, UUID specimenId, String labelReadback, boolean conditionAcceptable, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:specimen");
@@ -277,8 +280,8 @@ public final class LabOrderService {
    if (!"COLLECTED".equals(s[0])) throw new Refused("specimen_state");
    expectVersion(expectedVersion, s[1]);
    k.checkPatient(c, a, (UUID) s[4]);
-   // Separation of duties (audit R-W5-02): receipt at the bench is a second person's check of the collection, never the collector's own.
-   if (a.actorId().equals(s[5])) throw new Refused("self_receipt_refused");
+   // Receipt of one's own collection (audit R-W5-02): a hospital choice since V1221, for staff who work in the laboratory. The label read-back below stays.
+   if (a.actorId().equals(s[5]) && !mayReceiveOwn(c, a)) throw new Refused("self_receipt_refused");
    if (!s[2].equals(labelReadback)) throw new Refused("label_mismatch");
    if (!conditionAcceptable) throw new Refused("condition_not_acceptable");
    // the status predicate makes a concurrent second decision (receive or reject) lose; it blocks on the row lock and then matches zero rows
@@ -485,6 +488,8 @@ public final class LabOrderService {
     "WHERE i.order_id=? ORDER BY i.test_code", LabRows.map("testCode","version","requiredAnalytes","missingAnalytes"), orderId));
    // The rule stamped on this order by the database (V1213): may lines stay empty when each test has a verified line. The page then says "Not reported".
    o.put("emptyLinesAllowed", one(c, "SELECT empty_lines_allowed FROM lab_orders WHERE order_id = ?", r -> r.getBoolean(1), orderId));
+   // Whether this reader may receive a sample they collected (V1221), so the page offers the step or says that a second person is needed.
+   o.put("mayReceiveOwn", mayReceiveOwn(c, a));
    // collectedByMe: whether the reader collected it, so the page can say a second person must receive it (self_receipt_refused) without exposing the staff id.
    o.put("specimens", query(c, "SELECT " + SPECIMEN_COLS + ",COALESCE(collected_by = ?::uuid, false) FROM lab_specimens WHERE order_id = ? ORDER BY created_at, specimen_id", SPECIMEN_ROW, a.actorId(), orderId));
    return o;

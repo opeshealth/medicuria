@@ -3,8 +3,7 @@
  * Help, exactly as drawn (2-doctor.html, the side menu's Help, 13 Dec 2026): Back, the head "Help" with "How to do common tasks", the card
  * "How to" (five wide buttons, each opening its steps), and "Still stuck?" with the support line, "Describe the problem" and Send to support.
  *
- * The steps are the drawing's own help texts (HELP in 2-doctor.html), in English and French. The support line is a hospital setting not yet held by the facility profile: "—" with the
- * reason. Send to support files a support request (POST /api/reliability/proxy/support-requests, reliability V609, m40:support_request held by
+ * The steps are the drawing's own help texts (HELP in 2-doctor.html), in English and French. Whom to call is the hospital's own number (SupportLine): nothing is shown while none is set. Send to support files a support request (POST /api/reliability/proxy/support-requests, reliability V609, m40:support_request held by
  * every job): it lands in the IT incidents queue. One idempotency key per distinct text, so a retry after a lost reply files one request.
  */
 import {useRef,useState} from "react";
@@ -13,18 +12,19 @@ import {csrfHeader} from "../../../../lib/clinical-bff";
 import {ArrowLeft,CircleHelp,LifeBuoy,Send,ListChecks} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {Acts,Btn,Card,Drawer,Field,Head,Page,cx,useLang,type Lang} from "./Kit";
-import {useFacilityProfile} from "../../../../lib/facility-profile";
+import {SupportLine} from "../../../app-shell/SupportLine";
+import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 
 const TEXT={
  en:{back:"Back",title:"Help",line:"How to do common tasks",how:"How to",stuck:"Still stuck?",describe:"Describe the problem",send:"Send to support",
-  itLine:"IT support:",noLine:"No support line is set in the hospital profile yet.",noSend:"Describe the problem in at least 5 characters.",sent:"Sent to IT support as request {n}. IT will contact you.",sendFailed:"Your request could not be sent. Try again, or call the support line.",sendDenied:"You are not allowed to send support requests here.",
+  noSend:"Describe the problem in at least 5 characters.",sent:"Sent to IT support as request {n}. IT will contact you.",sendFailed:"Your request could not be sent. Try again, or call the support line.",sendDenied:"You are not allowed to send support requests here.",
   items:[["Consult the next patient",["Open My work.","Press Consult next patient.","Check the allergy banner before prescribing."]],
    ["Order a laboratory test",["Open the patient.","Choose Order lab, search and tick the tests.","Send. Results arrive in Results inbox."]],
    ["Acknowledge a critical result",["Open Notifications.","Press Acknowledge now.","Choose what you did."]],
    ["Hand over at the end of a shift",["Open Handover.","Write each patient.","Send and check it is accepted."]],
    ["Work without a connection",["Click the server status at the top.","Keep writing; items are queued.","Send urgent orders on paper."]]] as const},
  fr:{back:"Retour",title:"Aide",line:"Comment faire les tâches courantes",how:"Comment faire",stuck:"Toujours bloqué ?",describe:"Décrivez le problème",send:"Envoyer au support",
-  itLine:"Support informatique :",noLine:"Aucune ligne de support n’est encore saisie dans le profil de l’hôpital.",noSend:"Décrivez le problème en au moins 5 caractères.",sent:"Envoyé au support informatique sous le numéro {n}. L’informatique vous contactera.",sendFailed:"Votre demande n’a pas pu être envoyée. Réessayez ou appelez la ligne de support.",sendDenied:"Vous n’êtes pas autorisé à envoyer des demandes au support ici.",
+  noSend:"Décrivez le problème en au moins 5 caractères.",sent:"Envoyé au support informatique sous le numéro {n}. L’informatique vous contactera.",sendFailed:"Votre demande n’a pas pu être envoyée. Réessayez ou appelez la ligne de support.",sendDenied:"Vous n’êtes pas autorisé à envoyer des demandes au support ici.",
   items:[["Consulter le patient suivant",["Ouvrez Mon travail.","Appuyez sur Consulter le patient suivant.","Vérifiez le bandeau d’allergies avant de prescrire."]],
    ["Demander un examen de laboratoire",["Ouvrez le patient.","Choisissez Demander un examen, cherchez et cochez les examens.","Envoyez. Les résultats arrivent dans Résultats reçus."]],
    ["Accuser réception d’un résultat critique",["Ouvrez Notifications.","Appuyez sur Acquitter maintenant.","Choisissez ce que vous avez fait."]],
@@ -34,7 +34,7 @@ const TEXT={
 
 export function DoctorHelp({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
- const phone=useFacilityProfile().values.phone;
+ const maySet=useMayRead("hospitalSettings");
  const router=useRouter();
  const [open,setOpen]=useState<number|null>(null);
  const path=usePathname();
@@ -63,7 +63,7 @@ export function DoctorHelp({lang:asked}:{lang?:Lang}){
   <Card icon={ListChecks} title={t.how} id="hp-how"><div className={cx.helpList}>{t.items.map(([label],i)=><Btn key={label} wide icon={CircleHelp} onClick={()=>setOpen(i)}>{label}</Btn>)}</div></Card>
   <div className={cx.gap10}/>
   <Card icon={LifeBuoy} title={t.stuck} id="hp-stuck">
-   {phone?<p>{t.itLine} <a href={"tel:"+phone.replace(/\s+/g,"")}>{phone}</a></p>:<p className={cx.note}>{t.noLine}</p>}
+   <SupportLine lang={lang} maySet={maySet}/>
    <Field id="hp-desc" label={t.describe}><textarea id="hp-desc" className={cx.in} maxLength={500} value={desc} onChange={e=>setDesc(e.target.value)}/></Field>
    {result&&<p role={result.ok?"status":"alert"}>{result.text}</p>}
    <Acts><Btn primary icon={Send} busy={busy} why={desc.trim().length<5?t.noSend:null} onClick={()=>void send()}>{t.send}</Btn></Acts>

@@ -277,8 +277,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const activityWhy=role==="requester"?mineWhy:extra.why.activity;
  const takeNextHref=next?OFFICE_BASE+"/"+next.requestNo:null;
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
+  <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className={css.homeTop}>
-   <div className={css.welcome}><span>{w.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""}{role!=="requester"&&myStore?" · "+myStore:""} · {today}</span></div>
+   <div className={css.welcome}><span>{w.welcome}</span><b>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""}{role!=="requester"&&myStore?" · "+myStore:""} · {today}</span></div>
    {role==="requester"?<Link className={cx("button-primary",css.big)} href="/workforce/stock-requests/new"><CirclePlus aria-hidden="true"/>{lang==="fr"?"Nouvelle demande":"New request"}</Link>
     :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stockHref("approval-queue")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
     :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stockHref("reorder")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>

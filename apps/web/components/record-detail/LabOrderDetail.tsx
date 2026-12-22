@@ -14,6 +14,7 @@ import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {handoffLabTask,type LabTask} from "../lab/lab-workflow";
+import {criticalGap} from "../../lib/lab/critical-check.mjs";
 import {LAB_TEXT,labFlag,labStatus,plainCode} from "../lab/lab-text";
 import {Facts,RecordPage,RecordPatient,Related,Timeline,readJson,rows,s,useDetailText,usePart,useRecord,useWhen,useWho,type Row,type TimelineEvent} from "./RecordDetail";
 
@@ -104,7 +105,7 @@ export function LabOrderDetail({orderId}:{orderId:string}){
       {key:"analyte",label:t.analyte,render:r=>s(r.analyteCode)},
       {key:"value",label:t.value,render:r=>r.valueKind==="NOT_PERFORMED"?t.kinds.NOT_PERFORMED:[s(r.valueNumeric??r.valueText),s(r.unit)].filter(Boolean).join(" ")||"—"},
       {key:"range",label:t.range,render:r=>r.referenceLower==null&&r.referenceUpper==null?t.rangeNotSet:s(r.referenceLower??"…")+" – "+s(r.referenceUpper??"…")},
-      {key:"flag",label:t.flag,render:r=>flag(r.interpretation)},
+      {key:"flag",label:t.flag,render:r=>{const g=criticalGap(r,lang);return <>{flag(r.interpretation)}{g&&<small> {g.words}</small>}</>;}},
       {key:"status",label:t.status,render:r=>status(r.status)}]}/>
      :<StateMessage kind="empty" message={t.nothingWaiting} lang={lang}/>}
    </Panel>

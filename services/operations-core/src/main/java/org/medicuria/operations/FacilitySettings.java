@@ -388,8 +388,9 @@ public final class FacilitySettings {
    SettingSpec.number("blood_shelf_life_days_whole_blood","Shelf life of whole blood, in days from collection","Durée de conservation du sang total, en jours après prélèvement",35,1,60),
    SettingSpec.number("blood_shelf_life_days_red_cells","Shelf life of red cells, in days from collection","Durée de conservation des globules rouges, en jours après prélèvement",42,1,60),
    SettingSpec.number("blood_shelf_life_days_plasma","Shelf life of frozen plasma, in days from collection","Durée de conservation du plasma congelé, en jours après prélèvement",365,1,1095),
-   // Transfusion consent before a blood request (BloodRequestStore.create, V1261): 1 = required (WHO / AABB informed consent for transfusion), 0 = not checked.
-   SettingSpec.number("blood_request_consent_required","Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no)","Consentement transfusionnel enregistré exigé avant une demande de sang (1 = oui, 0 = non)",1,0,1),
+   // Transfusion consent before a blood request (BloodRequestStore.create, V1261): 1 = required (WHO / AABB informed consent for transfusion), 0 = the request is never held for it (default, owner 22 Dec 2026).
+   // What was ticked is recorded either way, and the consent before the transfusion itself is another check that does not change.
+   SettingSpec.number("blood_request_consent_required","Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no)","Consentement transfusionnel enregistré exigé avant une demande de sang (1 = oui, 0 = non)",0,0,1),
    SettingSpec.number("blood_shelf_life_days_platelets","Shelf life of platelets, in days from collection","Durée de conservation des plaquettes, en jours après prélèvement",5,1,7)));
   m.put("M27",List.of(
    SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120),

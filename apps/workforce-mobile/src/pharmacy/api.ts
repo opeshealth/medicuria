@@ -91,8 +91,8 @@ export function reserve(row: QueueRow, quantity: string, locationCode: string) {
   return send<{ dispenseId: string; batchId: string; status: DispenseStatus }>(`reserve:${row.orderRef}`, 'pharmacy/dispenses',
     { orderRef: row.orderRef, productCode: row.productCode, quantity, unit: row.unit, locationCode });
 }
-/** POST pharmacy/dispenses/{id}/release-request, no body (medication:release:request). */
-export const requestRelease = (id: string) => send<{ status: DispenseStatus }>(`release:${id}`, `pharmacy/dispenses/${seg(id)}/release-request`);
+/** POST pharmacy/dispenses/{id}/release-request {allergyReason?} (medication:release:request). */
+export const requestRelease = (id: string, allergyReason = '') => send<{ status: DispenseStatus }>(`release:${id}`, `pharmacy/dispenses/${seg(id)}/release-request`, allergyReason.trim() ? { allergyReason: allergyReason.trim() } : undefined);
 /** POST pharmacy/dispenses/{id}/preparation {checks[]} (pharmacy.dispense). */
 export const prepare = (id: string, checks: string[]) => send<{ status: DispenseStatus }>(`prep:${id}`, `pharmacy/dispenses/${seg(id)}/preparation`, { checks });
 /** POST pharmacy/dispenses/{id}/release-consumption, no body (medication:release:consume). */

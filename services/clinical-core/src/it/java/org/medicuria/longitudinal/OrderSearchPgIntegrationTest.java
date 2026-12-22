@@ -128,6 +128,32 @@ final class OrderSearchPgIntegrationTest {
   assertFalse(b.contains(img.toString()),b);
   assertTrue(b.contains("{\"kind\":\"imaging\",\"reason\":\"module_not_authorized\"}"),b);
  }
+ /** Before a discharge: what is open is named, a kind that was not read is named too, and nothing is said about a patient outside the care scope (HAZ-20). */
+ @Test void openOrdersBeforeDischarge()throws Exception{
+  UUID visit;
+  try(Connection c=admin();PreparedStatement p=c.prepareStatement("SELECT encounter_id FROM medication_orders WHERE order_id=?")){p.setObject(1,rx);try(ResultSet r=p.executeQuery()){assertTrue(r.next());visit=r.getObject(1,UUID.class);}}
+  String path="/api/v1/clinical/orders/open/"+p1+"/"+visit;
+  var r=open(path,tok("FULL"));String b=r.body();
+  assertEquals(200,r.statusCode(),b);
+  assertTrue(b.contains(rx.toString())&&b.contains("\"state\":\"MEDICINE_ACTIVE\""),b);
+  assertTrue(b.contains(lab.toString())&&b.contains(img.toString())&&b.contains("\"state\":\"RESULT_AWAITED\""),b);
+  assertTrue(b.indexOf(rx.toString())<b.indexOf(img.toString()),"this visit comes first: "+b);
+  assertTrue(b.contains("\"unavailable\":[]")&&b.contains("\"truncated\":false"),b);
+  assertFalse(open("/api/v1/clinical/orders/open/"+p1+"/"+UUID.randomUUID(),tok("FULL")).body().contains(rx.toString()),"medicines of this visit only");
+  b=open(path,tok("LABONLY")).body();
+  assertTrue(b.contains(lab.toString())&&!b.contains(img.toString())&&b.contains("\"reason\":\"forbidden\""),b);
+  assertEquals(403,open(path,tok("NOCAP")).statusCode());
+  assertEquals(404,open("/api/v1/clinical/orders/open/"+hidden+"/"+visit,tok("FULL")).statusCode());
+  assertEquals(401,open(path,null).statusCode());
+  assertTrue(open(path,tok("ELSEWHERE")).body().contains("\"items\":[]"),"another facility sees nothing");
+  try(Connection c=admin()){exec(c,"SET session_replication_role=replica");exec(c,"UPDATE lab_orders SET status='CANCELLED',cancelled_by=ordering_clinician_id,cancelled_at=now(),cancel_reason_code='TEST_REASON' WHERE order_id=?",lab);}
+  assertFalse(open(path,tok("FULL")).body().contains(lab.toString()),"a cancelled order is not open");
+ }
+ private HttpResponse<String> open(String path,String token)throws Exception{
+  var b=HttpRequest.newBuilder(base.resolve(path));
+  if(token!=null)b.header("Authorization","Bearer "+token);
+  return client.send(b.GET().build(),HttpResponse.BodyHandlers.ofString());
+ }
  @Test void rlsAloneHidesAnotherFacilitysRows()throws Exception{
   try(Connection c=runtime()){
    c.setAutoCommit(false);ScopedDbTransaction.bind(c,ctx(fac2,CAPS,Set.of(p1)));

@@ -226,7 +226,7 @@ test("every billing write keeps ONE idempotency key per intent: reused on retry,
  // One payment keeps one business key while it is retried, and gets a new one only after the service has answered.
  const desk = cx("CashierDesk.tsx");
  assert.ok(desk.includes("const bk=useRef(newKey())") && desk.includes("businessKey:bk.current"));
- assert.equal((desk.match(/if\(!res\.ok\)return refusal\(w,res\.code,\(v\.ref\?\?""\)\.trim\(\)\);bk\.current=newKey\(\);/g) ?? []).length, 2, "one tender and two ways");
+ assert.equal((desk.match(/if\(!res\.ok\)return moneyRefusal\(w,res,\(v\.ref\?\?""\)\.trim\(\)\);bk\.current=newKey\(\);/g) ?? []).length, 2, "one tender and two ways");
 });
 
 test("M19 French text is written with its accents (no unaccented forms of common words)",()=>{

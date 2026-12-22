@@ -240,6 +240,13 @@
     "V1213__m11_lab_empty_result_lines_setting.sql": "0e4da3dedac7b8e4224167fc729c137f313a7906c0060caec5434c4bba10c202",
     "V1214__m05_work_by_job_setting.sql": "f6674e8c009dd13c8b6863c609cf9628ee94eb67116b64360174a919e1dd245c",
     "V1215__m01_identity_document_type_setting.sql": "479fa990375edc12b81a909bf047a511ef142479bb0a2518181e1a9df4e588ae",
-    "V1216__m04_admission_consent_optional.sql": "d415334d6b5fc39b0583521557b007cab2e702ff2f17cfef51e1ea97500b0d17"
+    "V1216__m04_admission_consent_optional.sql": "d415334d6b5fc39b0583521557b007cab2e702ff2f17cfef51e1ea97500b0d17",
+    "V1217__m08_allergies_never_assessed.sql": "efdca150853c1dad9bf6bdc4bf0eb78617a1e6c88ead9cf252bd91116444d056",
+    "V1219__m05_doctor_finishes_alone.sql": "24605941c4ae771fd8c0e70715c4a0a9935b26abea09114d6ce088c667262e97",
+    "V1220__m06_who_approves_a_critical_limit.sql": "c34f8f15a7738eddd2f7b428c096d055659320603535dc7f1742b1325f015a46",
+    "V1221__m11_lab_one_person_settings.sql": "ba8a61602d0b0e109aefb42084f01247535c2eb0322dafa4ab78e0e345c2f144",
+    "V1223__m08_reassessment_repeats_same_override.sql": "490343a5168aa04f96f340b169a13a716c85359be57cee6bbb4eab888c1e8aef",
+    "V1230__m08_automatic_recheck_and_cleared_release.sql": "ef05b02daf1459b7cbf90266e4c1385a3d4bf6d2d1ab9457e7ef570abaf8a970",
+    "V1222__m04_placement_without_ward_grant.sql": "c8e783ab12c5a5b0d9bf6b806ef977cfaff9d947f6de31f472c5384176b10218"
   }
 }

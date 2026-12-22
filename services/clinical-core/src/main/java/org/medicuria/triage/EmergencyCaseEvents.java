@@ -8,6 +8,8 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * Emergency case events (V710 + R710; drawing 10-emergency.html): arrival mode, list stage (treatment, observation, leaving), observation bed,
@@ -144,11 +146,11 @@ public final class EmergencyCaseEvents {
    SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"emergency-case|"+a.tenantId()+"|"+a.facilityId()+"|"+caseId);
    if(HANDOFFS.contains(kind))handoff(c,a,caseId,kind);
    else if("OUTCOME_CONFIRMED".equals(kind)){
-    // V845: the latest outcome, confirmed once, by somebody other than the person who recorded it (the database checks the same).
+    // V845: the latest outcome, confirmed once. By somebody other than the person who recorded it when the hospital asks for that (V1219; the database checks the same).
     var last=SafetySql.one(c,"SELECT code,recorded_by,recorded_at FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME' ORDER BY recorded_at DESC,event_id DESC LIMIT 1",
      r->new Object[]{r.getString(1),r.getObject(2,UUID.class),r.getTimestamp(3)},caseId).orElseThrow(()->new ConsultationJdbc.Refused("no_outcome"));
     if(!last[0].equals(code))throw new ConsultationJdbc.Refused("outcome_changed");
-    if(a.actorId().equals(last[1]))throw new ConsultationJdbc.Refused("own_outcome");
+    if(a.actorId().equals(last[1])&&WorkflowRules.on(c,a,WorkflowRule.EMERGENCY_OUTCOME_SECOND_PERSON))throw new ConsultationJdbc.Refused("own_outcome");
     if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME_CONFIRMED' AND recorded_at>=? LIMIT 1",r->1,caseId,last[2]).isPresent())
      throw new ConsultationJdbc.Refused("already_confirmed");
    }

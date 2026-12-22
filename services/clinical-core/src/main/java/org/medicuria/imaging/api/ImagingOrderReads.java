@@ -34,4 +34,21 @@ public final class ImagingOrderReads {
    return out;
   }
  }
+ /** One order still open for a patient at discharge. version is the released report a doctor may have marked as read, null when none is out. */
+ public record OpenOrder(UUID orderId,UUID encounterId,String state,String display,Instant orderedAt,UUID version){}
+
+ /** The imaging requests of one patient without a verified report, or whose latest report the requester has not acknowledged. Newest first. */
+ public static List<OpenOrder> openFor(Connection c,UUID tenant,UUID facility,UUID patient,int limit)throws SQLException{
+  String sql="SELECT o.request_id,o.encounter_id,CASE WHEN rv.version_id IS NULL THEN 'RESULT_AWAITED' ELSE 'RESULT_NOT_READ' END,o.procedure_display,o.created_at,rv.version_id"
+   +" FROM imaging_requests o LEFT JOIN LATERAL (SELECT x.version_id FROM imaging_report_versions x WHERE x.tenant_id=o.tenant_id AND x.facility_id=o.facility_id AND x.request_id=o.request_id AND x.status='VERIFIED' ORDER BY x.version_no DESC LIMIT 1) rv ON true"
+   +" WHERE o.tenant_id=? AND o.facility_id=? AND o.patient_id=? AND o.cancelled_at IS NULL AND o.lifecycle_state NOT IN ('CANCELLED','DECLINED')"
+   +" AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=o.tenant_id AND e.facility_id=o.facility_id AND e.request_id=o.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=rv.version_id::text)"
+   +" ORDER BY o.created_at DESC,o.request_id LIMIT ?";
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setQueryTimeout(10);p.setObject(1,tenant);p.setObject(2,facility);p.setObject(3,patient);p.setInt(4,limit);
+   List<OpenOrder> out=new ArrayList<>();
+   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new OpenOrder(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getTimestamp(5).toInstant(),r.getObject(6,UUID.class)));}
+   return out;
+  }
+ }
 }

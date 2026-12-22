@@ -7,6 +7,8 @@ import java.util.regex.Pattern;
 import org.medicuria.longitudinal.ClinicalCaseCore.Stage;
 import org.medicuria.registration.PatientIdentityJdbc;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M04 admission / discharge / transfer workflow data on PostgreSQL (V040-V042), next to the bed authority (V024):
@@ -217,6 +219,7 @@ public final class AdtWorkflowJdbc {
   return tx(c->{
    List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
    Map<String,Object> out=new LinkedHashMap<>();
+   boolean second=WorkflowRules.on(c,a,WorkflowRule.ENCOUNTER_ADMISSION_SECOND_PERSON);
    if(!a.permittedPatientIds().isEmpty())try(PreparedStatement s=c.prepareStatement("SELECT i.encounter_id,i.patient_id,i.admission_awaiting_approval,d.ward_asked_id,w.ward_name,d.reason,d.recorded_at,d.recorded_by "
      +"FROM encounter_worklist_index i LEFT JOIN LATERAL (SELECT x.ward_asked_id,x.reason,x.recorded_at,x.recorded_by FROM admission_request_details x "
      +"WHERE x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.encounter_id=i.encounter_id ORDER BY x.revision DESC LIMIT 1) d ON true "
@@ -232,7 +235,8 @@ public final class AdtWorkflowJdbc {
      Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",r.getString(1));m.put("patientId",r.getString(2));
      m.put("state",r.getBoolean(3)?"AWAITING_APPROVAL":"WAITING_FOR_BED");m.put("wardAskedId",r.getString(4));m.put("wardAsked",r.getString(5));m.put("reason",r.getString(6));
      m.put("requestedAt",r.getTimestamp(7)==null?null:r.getTimestamp(7).toInstant().toString());
-     m.put("ownRequest",a.actorId().equals(r.getObject(8,UUID.class)));items.add(m);
+     // ownRequest: somebody else must approve it, so it is false when no second person is needed.
+     m.put("ownRequest",second&&a.actorId().equals(r.getObject(8,UUID.class)));items.add(m);
     }}
    }
    out.put("items",items);out.put("truncated",truncated);return out;
@@ -342,7 +346,8 @@ public final class AdtWorkflowJdbc {
  }
  private Outcome settle(Connection c,TrustedAccessContext a,UUID command,UUID outcomeId,UUID encounter,String outcome,UUID proposer,Instant now) throws SQLException {
   {
-   if(proposer.equals(a.actorId()))throw new BedOccupancyJdbc.Refused("maker_checker_required");
+   // V1219: the doctor who decided the outcome confirms it, unless the hospital wants a second person; the database reads and stamps the same rule.
+   if(proposer.equals(a.actorId())&&WorkflowRules.on(c,a,WorkflowRule.ENCOUNTER_OUTCOME_SECOND_PERSON))throw new BedOccupancyJdbc.Refused("maker_checker_required");
    if(outcome.equals("DECEASED"))need(a,"adt:outcome:confirm-death");
    if(exec(c,"UPDATE encounter_outcomes SET status='CONFIRMED',confirm_command_id=?,confirmed_by=?,confirmed_at=? WHERE outcome_id=? AND status='PROPOSED'",command,a.actorId(),now,outcomeId)!=1)throw new BedOccupancyJdbc.Refused("outcome_final");
    beds.releaseEncounterStay(c,a,command,encounter,releaseReasonFor(outcome),now);
@@ -463,17 +468,19 @@ public final class AdtWorkflowJdbc {
    return out;
   });
  }
- /** Proposals still waiting for a second person, oldest first, so that the checker does not need to know an encounter id. Limited to outcome makers and checkers. */
+ /** Proposals still waiting for their confirmation, oldest first, so that whoever confirms does not need to know an encounter id. Limited to outcome makers and checkers. */
  public Map<String,Object> pendingOutcomes(TrustedAccessContext a){
   if(!a.capabilities().contains("adt:outcome:propose"))need(a,"adt:outcome:confirm");
   return tx(c->{
    List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
+   boolean second=WorkflowRules.on(c,a,WorkflowRule.ENCOUNTER_OUTCOME_SECOND_PERSON);
    try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,patient_id,outcome,status,reason,proposed_by,proposed_at FROM encounter_outcomes WHERE status='PROPOSED' ORDER BY proposed_at,outcome_id LIMIT 101")){
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      if(items.size()==100){truncated=true;break;}
      Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("encounterId",r.getString(2));m.put("patientId",r.getString(3));m.put("outcome",r.getString(4));m.put("status",r.getString(5));m.put("reason",r.getString(6));
-     m.put("ownProposal",a.actorId().equals(r.getObject(7,UUID.class)));m.put("proposedAt",r.getTimestamp(8).toInstant().toString());items.add(m);
+     // ownProposal: the reader must leave it to somebody else, so it is false when no second person is needed.
+     m.put("ownProposal",second&&a.actorId().equals(r.getObject(7,UUID.class)));m.put("proposedAt",r.getTimestamp(8).toInstant().toString());items.add(m);
     }}
    }
    Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",truncated);return out;

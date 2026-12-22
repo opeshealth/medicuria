@@ -32,6 +32,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";
 import {EvidenceProofPicker} from "./EvidenceProofPicker";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
+import {useJsonRead} from "../dashboards/doctor/DrawnMore";
 import {PatientContextBar} from "../encounters/PatientContext";
 /** M16 referrals: prepare (S02) -> authorize and send -> receiving decision (S03) -> handover (S04) -> attendance and closure (S05); S01 is the worklist of all of them.
  * The list loads when the screen opens and refreshes itself. A referral opened on one screen is carried to its next step with its patient. */
@@ -71,7 +72,7 @@ const dictionary={
   returned:"The receiving facility refused this referral. It is back with the referring team: reopen it or withdraw it.",recorded:"Recorded steps",
   more:"Load more",detailFailed:"This referral could not be opened: ",
   open:"Open",overdue:"Overdue",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",badHash:"A fingerprint is 64 characters, digits and letters a to f.",
-  badDate:"Choose a time in the future.",addAttachment:"Add attachment",removeAttachment:"Remove",document:"Signed note",kindCode:"Document type",digest:"Encounter",chooseReason:"Select a reason",recipientFromConsent:"Set by the patient consent you chose.",recipientPick:"Choose the patient consent first; the receiving facility comes from it.",serverDigest:"Only signed notes can be sent. The server reads each note and calculates its fingerprint when you send.",reasonDetail:"Explain the reason in the signed summary note.",badRef:"This reference is not valid.",
+  badDate:"Choose a time in the future.",addAttachment:"Add attachment",removeAttachment:"Remove",document:"Signed note",kindCode:"Document type",digest:"Encounter",chooseReason:"Select a reason",recipientFromConsent:"Set by the patient consent you chose.",recipientPick:"Choose the patient consent, or enter the identifier of the receiving facility.",serverDigest:"Only signed notes can be sent. The server reads each note and calculates its fingerprint when you send.",reasonDetail:"Explain the reason in the signed summary note.",badRef:"This reference is not valid.",
   decision:"Receiving decision",request:"Clinical request",wrongState:"This step does not apply to the referral at its present status.",
   linked:"Linked",none:"None",appointmentsFail:"The appointment list could not be read.",escReason:"Escalation reason code",closureProof:"Attendance proof",
   tabToSend:"To send",tabWaiting:"Awaiting reply",tabReturned:"Refused",tabAccepted:"Accepted",tabFollowup:"In follow-up",tabClosed:"Closed",
@@ -108,13 +109,18 @@ const dictionary={
   returned:"L'établissement receveur a refusé cette référence. Elle revient à l'équipe référente : rouvrez-la ou retirez-la.",recorded:"Étapes enregistrées",
   more:"Charger plus",detailFailed:"Cette référence n'a pas pu être ouverte : ",
   open:"Ouvrir",overdue:"En retard",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",badHash:"Une empreinte comporte 64 caractères, chiffres et lettres de a à f.",
-  badDate:"Choisissez une heure future.",addAttachment:"Ajouter une pièce jointe",removeAttachment:"Retirer",document:"Note signée",kindCode:"Type de document",digest:"Consultation",chooseReason:"Choisir un motif",recipientFromConsent:"Défini par le consentement du patient choisi.",recipientPick:"Choisissez d'abord le consentement du patient ; l'établissement receveur en découle.",serverDigest:"Seules les notes signées peuvent être envoyées. Le serveur lit chaque note et calcule son empreinte à l'envoi.",reasonDetail:"Expliquez le motif dans la note de résumé signée.",badRef:"Cette référence n'est pas valide.",
+  badDate:"Choisissez une heure future.",addAttachment:"Ajouter une pièce jointe",removeAttachment:"Retirer",document:"Note signée",kindCode:"Type de document",digest:"Consultation",chooseReason:"Choisir un motif",recipientFromConsent:"Défini par le consentement du patient choisi.",recipientPick:"Choisissez le consentement du patient, ou saisissez l'identifiant de l'établissement receveur.",serverDigest:"Seules les notes signées peuvent être envoyées. Le serveur lit chaque note et calcule son empreinte à l'envoi.",reasonDetail:"Expliquez le motif dans la note de résumé signée.",badRef:"Cette référence n'est pas valide.",
   decision:"Décision de réception",request:"Demande clinique",wrongState:"Cette étape ne s'applique pas à la référence dans son état actuel.",
   linked:"Lié",none:"Aucun",appointmentsFail:"La liste des rendez-vous n'a pas pu être lue.",escReason:"Code du motif d'escalade",closureProof:"Preuve de présence",
   tabToSend:"À envoyer",tabWaiting:"En attente de réponse",tabReturned:"Refusées",tabAccepted:"Acceptées",tabFollowup:"En suivi",tabClosed:"Closes",
   viewNew:"Nouvelle référence",viewList:"Références en cours",nextStep:"Continuer",close2:"Fermer",print:"Imprimer la lettre de référence",printLetter:"Imprimer la lettre de référence envoyée",
   confirmBody:"{action} : {patient}, {reason}. Confirmez-vous ?",consentOtherPatient:"Ce consentement concerne un autre patient. Choisissez le consentement du patient affiché ci-dessus, ou changez de patient."}
 } as const;
+/** The consent rule among the referral settings; an unread list says nothing, and the service decides when the referral is saved. */
+function parseConsentRule(body:unknown):{on:boolean}|null{
+ const list=body&&typeof body==="object"?(body as {settings?:unknown}).settings:null;
+ return Array.isArray(list)?{on:(list as {key?:unknown;value?:unknown}[]).some(x=>x?.key==="referral_consent_required"&&x.value===true)}:null;
+}
 type Form={patientRef:string;recipientFacility:string;reasonCode:string;summaryEncounter:string;summaryNote:string;adviceEncounter:string;
  consentProofId:string;transitionProofId:string;withdrawReason:string;encounterRef:string;appointmentRef:string;escReason:string;escLevel:string;
  urgency:string;responseDeadline:string;attachments:string;rejectReason:string;capacity:string;transport:string;risks:string;outstanding:string;advice:string;reopenReason:string};
@@ -161,6 +167,8 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
  const [commandScope,setCommandScope]=useState("");
  const [pending,setPending]=useState<PendingIntent[]>([]);
  const [form,setForm]=useState<Form>(initial);
+ // Hospital setting referral_consent_required (off by default, owner 22 December 2026): only then does a referral need the consent proof.
+ const consentRequired=useJsonRead("/api/referrals/proxy/register-settings",parseConsentRule).data?.on===true;
  const [rows,setRows]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
  const [history,setHistory]=useState<History[]>([]);
@@ -295,12 +303,12 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
   const deadline=new Date(form.responseDeadline);
   const documents=attachmentRows(form.attachments);
   if(!check([["patientRef",uuid.test(form.patientRef)],["recipientFacility",uuid.test(form.recipientFacility),t.recipientPick],["consentProofId",!consentPatient.current||consentPatient.current===form.patientRef,t.consentOtherPatient],
-   ["reasonCode",isReferralReason(form.reasonCode),t.chooseReason],["summaryNote",uuid.test(form.summaryEncounter)&&uuid.test(form.summaryNote)],["consentProofId",uuid.test(form.consentProofId)],
+   ["reasonCode",isReferralReason(form.reasonCode),t.chooseReason],["summaryNote",uuid.test(form.summaryEncounter)&&uuid.test(form.summaryNote)],["consentProofId",!consentRequired&&!form.consentProofId||uuid.test(form.consentProofId)],
    ["responseDeadline",!Number.isNaN(deadline.getTime())&&deadline.getTime()>Date.now(),t.badDate],
    ["attachments",documents.every(x=>uuid.test(x.encounterId)&&uuid.test(x.noteId)&&DOCUMENT_KINDS.includes(x.kindCode)),t.invalid]]))return;
   // Wrong-patient check: the dialog names the patient the referral is prepared for.
   void ask({title:t.create,message:fill(t.confirmBody,{action:t.create,patient:who(form.patientRef),reason:reasonText(form.reasonCode)}),confirmLabel:t.create,tone:"primary"}).then(ok=>{if(ok)void run("create",{patientRef:form.patientRef,recipientFacility:form.recipientFacility,
-   reasonCode:form.reasonCode,consentProofId:form.consentProofId,
+   reasonCode:form.reasonCode,consentProofId:form.consentProofId||null,
    summary:{encounterId:form.summaryEncounter,noteId:form.summaryNote},
    urgency:form.urgency,responseDeadline:deadline.toISOString(),documents});});
  };
@@ -411,17 +419,17 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
     <RequiredNote lang={lang}/>
     <div><PatientContextBar idPrefix="rf" lang={lang} patient={form.patientRef} encounter="" visitRequired={false} disabled={busy}
-      onChange={next=>{consentPatient.current="";setForm(s=>({...s,patientRef:next.patient,consentProofId:"",recipientFacility:"",summaryEncounter:"",summaryNote:"",encounterRef:""}));setErrors({});}}/>
+      onChange={next=>{consentPatient.current="";setForm(s=>({...s,patientRef:next.patient,reasonCode:"",urgency:initial.urgency,responseDeadline:initial.responseDeadline,attachments:initial.attachments,consentProofId:"",recipientFacility:"",summaryEncounter:"",summaryNote:"",encounterRef:""}));setErrors({});}}/>
      {errors.patientRef&&<span className="field-error" role="alert">{errors.patientRef}</span>}</div>
     <FormSection legend={t.subject} columns={2}>
      {/* The consent list shows only the chosen patient's consents; a consent of another patient never replaces the patient. */}
-     <EvidenceProofPicker label={t.consent} lang={lang} kind="PATIENT_CONSENT" referralId={null} required value={form.consentProofId} error={errors.consentProofId}
+     <EvidenceProofPicker label={t.consent} lang={lang} kind="PATIENT_CONSENT" referralId={null} required={consentRequired} value={form.consentProofId} error={errors.consentProofId}
       patient={uuid.test(form.patientRef)?form.patientRef:undefined}
       onChange={(proofId,proof)=>{
        if(proof&&uuid.test(form.patientRef)&&proof.patientRef.toLowerCase()!==form.patientRef.toLowerCase()){consentPatient.current=proof.patientRef.toLowerCase();change("consentProofId")("");setErrors(x=>({...x,consentProofId:t.consentOtherPatient}));return;}
        consentPatient.current=proof?proof.patientRef.toLowerCase():"";
        change("consentProofId")(proofId);if(proof){if(!uuid.test(form.patientRef))change("patientRef")(proof.patientRef);change("recipientFacility")(proof.recipientFacility);}}}/>
-     <Field label={t.recipient} lang={lang} required error={errors.recipientFacility}><output aria-live="polite">{uuid.test(form.recipientFacility)?t.recipientFromConsent:t.recipientPick}</output></Field>
+     <Field label={t.recipient} lang={lang} required error={errors.recipientFacility}>{!consentRequired&&!form.consentProofId?<input value={form.recipientFacility} spellCheck={false} autoComplete="off" onChange={e=>change("recipientFacility")(e.target.value.trim())}/>:<output aria-live="polite">{uuid.test(form.recipientFacility)?t.recipientFromConsent:t.recipientPick}</output>}</Field>
     </FormSection>
     <FormSection legend={t.request} columns={2}>
      <Field label={t.reason} lang={lang} required hint={t.reasonDetail} error={errors.reasonCode}><select value={form.reasonCode} onChange={e=>change("reasonCode")(e.target.value)}>

@@ -37,3 +37,8 @@ case " ${SERVICES[*]} " in *" pharmacy-core "*)
   SERVICES+=(m13-feed-relay);;
 esac
 bash ./readiness.sh --wait "${MEDICURIA_SYNTHETIC_TIMEOUT:-420}" "${SERVICES[@]}"
+# The director and the administrator receive every urgent alert. Repeatable; an update never fails because of it.
+case " ${SERVICES[*]} " in *" operations-core "*)
+  echo "-- urgent alert receivers"
+  bash ./set-urgent-alert-receivers.sh --apply || echo "WARNING: the urgent alert receivers were not set. Run: bash deploy/synthetic/set-urgent-alert-receivers.sh --apply";;
+esac

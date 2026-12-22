@@ -18,6 +18,7 @@ import {Field} from "../dashboards/kit/Form";
 import {Badge,StateMessage,confirmAccessible} from "../dashboards/kit";
 import act from "../shared-pickers/actions.module.css";
 import {setEncounterContext,isEncounterNavigation,type EncounterContext} from "./encounter-context";
+import {OpenOrdersNotice} from "./OpenOrdersNotice";
 import {PatientContextBar,takeHandedPatient} from "./PatientContext";
 
 /** Arrival and start of a visit, admission, transfer and discharge. Each action goes through the existing routes; an action that is not possible yet is
@@ -31,32 +32,32 @@ const dict={
   needLoad:"Choose a patient and a visit first.",needPlanned:"Only possible before the visit has started.",needActive:"Only possible while the visit is in progress.",
   stateTitle:"Arrival",checkin:"Record arrival",activate:"Start the visit",
   admissionTitle:"Admission",reason:"Reason for admission",needReason:"Enter the reason for admission.",request:"Request admission",approve:"Approve admission",needBed:"Choose a ward and a free bed.",propose:"Propose bed",
-  makerChecker:"An admission is approved by a different person from the one who requested it.",S03:"Admission assessment",
+  makerChecker:"The doctor’s request approves the admission, unless your hospital asks for a second person.",S03:"Admission assessment",
   clinicianTitle:"Responsible clinician",clinicianNote:"A discharge plan can only be submitted once a responsible clinician is assigned.",clinician:"Clinician",directoryDown:"The staff list could not be loaded.",chooseColleague:"Choose a colleague",assign:"Assign responsible clinician",needClinician:"Choose a clinician.",
-  transferTitle:"Transfer",transferNote:"One person requests the transfer to a ward; a different person accepts it.",destWard:"Destination ward",needWardDest:"Choose a destination ward.",requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record completed transfer",
+  transferTitle:"Transfer",transferNote:"The doctor’s request accepts the transfer, unless your hospital asks for a second person.",destWard:"Destination ward",needWardDest:"Choose a destination ward.",requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record completed transfer",
   planTitle:"Discharge plan",plan:"Discharge plan",needPlan:"Enter the discharge plan.",submitPlan:"Submit discharge plan",planNote:"The plan is saved as you write it. The patient needs a responsible clinician and must not be on leave.",
   authTitle:"Discharge authorization",authority:"Authorized by (name and title)",needAuthority:"Enter who authorizes the discharge.",authorize:"Authorize discharge",needPlanned2:"Only possible after a discharge plan has been submitted.",authNote:"Authorizing ends the visit: the patient is discharged.",
   journey:"Discharge steps",confirmLeave:"Changing patient will clear what you entered here. Continue?",confirmTitle:"Authorize discharge",
   alreadyRequested:"An admission has already been requested for this visit.",noAdmissionRequest:"No admission request is waiting for approval.",alreadyApproved:"This admission is already approved.",needApproved:"Possible only after the admission is approved.",bedAlready:"A bed is already proposed for this visit.",
   transferPending:"A transfer is already requested for this visit.",noTransfer:"No transfer is requested for this visit.",alreadyAccepted:"This transfer is already accepted.",needAccepted:"Possible only after the transfer is accepted.",
-  pendingAdmission:"Admission requested, waiting for approval by a different person.",approvedAdmission:"Admission approved.",pendingTransfer:"Transfer to {w} requested, waiting for acceptance.",acceptedTransfer:"Transfer to {w} accepted, waiting to be recorded.",recordedWard:"Last recorded transfer: {w}.",
-  unknownWard:"ward not found in the ward list",confirmApprove:"Approve the admission for this visit? You must not be the person who requested it.",confirmAccept:"Accept the transfer of this patient to {w}?",confirmCancel:"Cancel the requested transfer to {w}?",confirmRecord:"Record that the patient has moved to {w}?"},
+  pendingAdmission:"Admission requested, waiting for approval.",approvedAdmission:"Admission approved.",pendingTransfer:"Transfer to {w} requested, waiting for acceptance.",acceptedTransfer:"Transfer to {w} accepted, waiting to be recorded.",recordedWard:"Last recorded transfer: {w}.",
+  unknownWard:"ward not found in the ward list",confirmApprove:"Approve the admission for this visit?",confirmAccept:"Accept the transfer of this patient to {w}?",confirmCancel:"Cancel the requested transfer to {w}?",confirmRecord:"Record that the patient has moved to {w}?"},
  fr:{language:"Langue",refresh:"Actualiser",stage:"État de la consultation",loading:"Ouverture de la consultation.",saving:"Enregistrement.",done:"Enregistré.",
   signin:"Votre session est terminée. Reconnectez-vous pour continuer.",denied:"Cette consultation n’est pas dans vos soins, ou votre rôle ne permet pas cette action.",conflict:"Cette étape n’est pas possible à ce stade de la consultation, ou quelqu’un vient de la modifier. Actualisez et vérifiez.",invalid:"Vérifiez votre saisie.",
   unavailable:"Le résultat n’a pas pu être confirmé. Votre saisie est conservée. Actualisez la consultation avant de poursuivre.",
   needLoad:"Choisissez d’abord un patient et une consultation.",needPlanned:"Possible uniquement avant le début de la consultation.",needActive:"Possible uniquement pendant la consultation.",
   stateTitle:"Arrivée",checkin:"Enregistrer l’arrivée",activate:"Commencer la consultation",
   admissionTitle:"Admission",reason:"Motif d’admission",needReason:"Saisissez le motif d’admission.",request:"Demander l’admission",approve:"Approuver l’admission",needBed:"Choisissez un service et un lit libre.",propose:"Proposer le lit",
-  makerChecker:"Une admission est approuvée par une autre personne que celle qui l’a demandée.",S03:"Évaluation à l’admission",
+  makerChecker:"La demande du médecin approuve l’admission, sauf si votre hôpital demande une seconde personne.",S03:"Évaluation à l’admission",
   clinicianTitle:"Clinicien responsable",clinicianNote:"Un plan de sortie ne peut être soumis qu’après l’affectation d’un clinicien responsable.",clinician:"Clinicien",directoryDown:"La liste du personnel n’a pas pu être chargée.",chooseColleague:"Choisir un collègue",assign:"Affecter le clinicien responsable",needClinician:"Choisissez un clinicien.",
-  transferTitle:"Transfert",transferNote:"Une personne demande le transfert vers un service ; une autre personne l’accepte.",destWard:"Service de destination",needWardDest:"Choisissez un service de destination.",requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert effectué",
+  transferTitle:"Transfert",transferNote:"La demande du médecin accepte le transfert, sauf si votre hôpital demande une seconde personne.",destWard:"Service de destination",needWardDest:"Choisissez un service de destination.",requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert effectué",
   planTitle:"Plan de sortie",plan:"Plan de sortie",needPlan:"Saisissez le plan de sortie.",submitPlan:"Soumettre le plan de sortie",planNote:"Le plan est enregistré tel que vous l’écrivez. Le patient doit avoir un clinicien responsable et ne pas être en permission.",
   authTitle:"Autorisation de sortie",authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",authorize:"Autoriser la sortie",needPlanned2:"Possible uniquement après la soumission d’un plan de sortie.",authNote:"L’autorisation met fin à la consultation : le patient sort.",
   journey:"Étapes de la sortie",confirmLeave:"Changer de patient effacera votre saisie sur cet écran. Continuer ?",confirmTitle:"Autoriser la sortie",
   alreadyRequested:"Une admission a déjà été demandée pour cette consultation.",noAdmissionRequest:"Aucune demande d’admission n’attend d’approbation.",alreadyApproved:"Cette admission est déjà approuvée.",needApproved:"Possible uniquement après l’approbation de l’admission.",bedAlready:"Un lit est déjà proposé pour cette consultation.",
   transferPending:"Un transfert est déjà demandé pour cette consultation.",noTransfer:"Aucun transfert n’est demandé pour cette consultation.",alreadyAccepted:"Ce transfert est déjà accepté.",needAccepted:"Possible uniquement après l’acceptation du transfert.",
-  pendingAdmission:"Admission demandée, en attente d’approbation par une autre personne.",approvedAdmission:"Admission approuvée.",pendingTransfer:"Transfert vers {w} demandé, en attente d’acceptation.",acceptedTransfer:"Transfert vers {w} accepté, en attente d’enregistrement.",recordedWard:"Dernier transfert enregistré : {w}.",
-  unknownWard:"service absent de la liste des services",confirmApprove:"Approuver l’admission pour cette consultation ? Vous ne devez pas être la personne qui l’a demandée.",confirmAccept:"Accepter le transfert de ce patient vers {w} ?",confirmCancel:"Annuler le transfert demandé vers {w} ?",confirmRecord:"Enregistrer que le patient a rejoint {w} ?"}
+  pendingAdmission:"Admission demandée, en attente d’approbation.",approvedAdmission:"Admission approuvée.",pendingTransfer:"Transfert vers {w} demandé, en attente d’acceptation.",acceptedTransfer:"Transfert vers {w} accepté, en attente d’enregistrement.",recordedWard:"Dernier transfert enregistré : {w}.",
+  unknownWard:"service absent de la liste des services",confirmApprove:"Approuver l’admission pour cette consultation ?",confirmAccept:"Accepter le transfert de ce patient vers {w} ?",confirmCancel:"Annuler le transfert demandé vers {w} ?",confirmRecord:"Enregistrer que le patient a rejoint {w} ?"}
 } as const;
 type Dict=(typeof dict)[Locale];
 
@@ -286,6 +287,7 @@ export function DischargeAuthorityWorkbench(){
   <DischargeJourneyStrip lang={lang} current="M04-S07" e={e}/>
   <div className={styles.panel}><h2>{t.authTitle}</h2>
    <p className="form-note">{t.authNote}</p>
+   <OpenOrdersNotice patient={e.patient} encounter={e.encounter} lang={lang}/>
    <Field lang={lang} label={t.authority} required wide><input id="da-authority" disabled={e.busy} value={authority} maxLength={256} autoComplete="off" onChange={v=>setAuthority(v.target.value)}/></Field>
    <div className={styles.actions}><Action icon={ShieldCheck} id="da-submit" label={t.authorize} reason={planned||(authority.trim()?"":t.needAuthority)} busy={e.busy} onClick={()=>{void confirmAccessible(t.authNote,lang,{title:t.confirmTitle,confirmLabel:t.authorize,tone:"danger"}).then(ok=>{if(ok)void e.command("adt-commands","encounter.authorize_discharge",{authority:authority.trim()});});}}/></div>
   </div>

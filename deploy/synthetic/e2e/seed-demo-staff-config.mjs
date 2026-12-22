@@ -2,7 +2,8 @@
 // by a maker persona and approved by a different checker persona: M07 allergy terminology bindings, M10 nursing task policies, and the M02 facility
 // time zone, one clinic resource and bookable appointment slots (published by the scheduler). No database writes (read-only SELECT only, to know what is in force).
 // None is clinically approved, and the source of each says so in plain words: the hospital's own clinical owners must replace them. Re-runnable.
-// Run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs
+// Run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs [allergy] [nursing] [scheduling] [printing] [triage]   (no name = all of them)
+// A stack without the failover set has one database container: name it in MEDICURIA_SYNTHETIC_PG_CONTAINER (medicuria-synthetic-postgres-1).
 import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
@@ -11,7 +12,8 @@ const SOURCE = "Standard default, to be confirmed by the hospital";
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }
-const sql = (db, q) => execFileSync("docker", ["exec", "-u", "postgres", "medicuria-synthetic-pg-b-1", "psql", "-h", "/var/run/postgresql", "-d", db, "-At", "-c", q],
+const PG = process.env.MEDICURIA_SYNTHETIC_PG_CONTAINER || "medicuria-synthetic-pg-b-1";
+const sql = (db, q) => execFileSync("docker", ["exec", "-u", "postgres", PG, "psql", "-h", "/var/run/postgresql", "-d", db, "-At", "-c", q],
   {encoding: "utf8", env: {...process.env, MSYS_NO_PATHCONV: "1"}}).trim();
 
 // ---- M07 governed safety configuration (maker medconfigmaker, a different checker medconfigchecker): allergy terminology bindings, and the registry of
@@ -145,7 +147,10 @@ async function triage() {
   });
 }
 
-for (const [name, run] of [["allergy", allergy], ["nursing", nursing], ["scheduling", scheduling], ["printing", printing], ["triage", triage]]) {
+const parts = [["allergy", allergy], ["nursing", nursing], ["scheduling", scheduling], ["printing", printing], ["triage", triage]], only = process.argv.slice(2);
+const unknown = only.filter(x => !parts.some(([name]) => name === x));
+if (unknown.length) { console.log(`unknown part: ${unknown.join(", ")}; known: ${parts.map(([name]) => name).join(", ")}`); process.exit(1); }
+for (const [name, run] of only.length ? parts.filter(([name]) => only.includes(name)) : parts) {
   try { await run(); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); }
 }
 console.log(failed ? `${failed} step(s) failed` : "staff configuration in force");

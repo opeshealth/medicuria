@@ -107,8 +107,23 @@ export async function allergies(patientId: string): Promise<AllergySummary> {
   return { ...r, entries: Array.isArray(r.entries) ? r.entries : [] };
 }
 export const allergyName = (e: AllergyEntry) => e.substance?.display || e.substance?.text || e.substance?.code || '?';
-/** The medication service refuses authorisation while the allergy assessment is NOT_ASSESSED (safety_inputs_incomplete). */
-export const allergiesReviewed = (s: AllergySummary | null) => !!s && s.assessmentState !== 'NOT_ASSESSED';
+/**
+ * What the prescriber reads before signing (medication service, medication:read). `allergyListDigest` names exactly the list shown: it is sent back only
+ * after the prescriber's tick. An empty list means "none" only when allergyStatus is NO_KNOWN_ALLERGIES. statusMustBeRecorded: a tick is not enough here.
+ */
+export interface AllergyCheck {
+  allergies: { allergyId: string; substance: string | null }[]; confirmationRequired: boolean; allergyListDigest: string | null;
+  allergyStatus?: string; statusMustBeRecorded?: boolean;
+}
+export async function allergyCheck(patientId: string): Promise<AllergyCheck> {
+  const r = await mx.get<AllergyCheck>('clinical', `medication/patients/${seg(patientId)}/allergy-check`);
+  if (!r || !Array.isArray(r.allergies)) throw new Error('invalid_response');
+  return r;
+}
+/** Allergies recorded, or nobody ever asked: the prescriber ticks. Nothing is asked when "no known allergies" is recorded. */
+export const allergyTickAsked = (c: AllergyCheck) => c.allergies.length > 0 || (!!c.allergyStatus && c.allergyStatus !== 'NO_KNOWN_ALLERGIES');
+export const allergiesReady = (c: AllergyCheck | null, ticked: boolean) =>
+  !!c && (!allergyTickAsked(c) || (!c.statusMustBeRecorded && (ticked || !c.confirmationRequired)));
 
 // ---------------------------------------------------------------- formulary and terminology (clinical-content-core, m30:formulary_read)
 
@@ -137,23 +152,25 @@ export interface MedicationOrderInput {
   entry: FormularyEntry; priority: 'routine' | 'urgent' | 'asap' | 'stat'; dose: Quantity; route: Coding; frequency: Coding; asNeeded: boolean;
   duration?: Quantity; dispenseQuantity: Quantity; indicationText?: string;
 }
-export type SendOutcome = { sent: true; orderId: string } | { sent: false; orderId: string; reason: string };
+/** `unknown`: with reason inputs_unknown, the missing safety information as the service names it. */
+export type SendOutcome = { sent: true; orderId: string } | { sent: false; orderId: string; reason: string; unknown?: string[] };
+/** What the prescriber ticked. Nothing here is ever filled in by the program. `draftId`: the order that waited only for a tick, so no second one is written. */
+export interface PrescriberTicks { allergiesReadDigest?: string; interactionsChecked?: boolean; acceptedUnknown?: string[]; draftId?: string }
 export const INTERACTION_ACK = 'SCREENING_NOT_CONFIGURED';
 
 /**
  * Prescribe as one action, the same as the web (send-to-pharmacy.mjs): POST /medication/orders (draft), then authorise it with
- * POST /medication/orders/{id}/authorize {commandId, ifVersion, basisRevision, interactionAcknowledgement?}. The service runs the allergy,
+ * POST /medication/orders/{id}/authorize {commandId, ifVersion, basisRevision, interactionAcknowledgement?, allergiesReadDigest?, acceptedUnknownInputs?}. The service runs the allergy,
  * dose-rule and interaction checks inside authorize; a refusal leaves the draft and its code is returned for display.
  */
-export async function prescribeMedication(scope: ConsultScope, o: MedicationOrderInput, commandId = idempotencyKey()): Promise<SendOutcome> {
+export async function prescribeMedication(scope: ConsultScope, o: MedicationOrderInput, commandId = idempotencyKey(), ticks: PrescriberTicks = {}): Promise<SendOutcome> {
   const body = {
     commandId, patientId: scope.patientId, encounterId: scope.encounterId, formularyEntryId: o.entry.id, formularyVersion: o.entry.versionNo,
     priority: o.priority, dose: o.dose, route: o.route, frequency: o.frequency, asNeeded: o.asNeeded,
     ...(o.duration ? { duration: o.duration } : {}), dispenseQuantity: o.dispenseQuantity,
     ...(o.indicationText?.trim() ? { indicationText: o.indicationText.trim().slice(0, 390) } : {}),
   };
-  const draft = await mx.command<{ orderId: string }>('clinical', 'POST', 'medication/orders', body, commandId);
-  const orderId = draft.orderId;
+  const orderId = ticks.draftId ?? (await mx.command<{ orderId: string }>('clinical', 'POST', 'medication/orders', body, commandId)).orderId;
   const detail = await mx.get<{ status?: string; version?: number; currentRevision?: number }>('clinical', `medication/orders/${seg(orderId)}`);
   if (detail.status === 'AUTHORIZED') return { sent: true, orderId };
   if (!Number.isInteger(detail.version) || !Number.isInteger(detail.currentRevision)) return { sent: false, orderId, reason: 'unavailable' };
@@ -165,16 +182,43 @@ export async function prescribeMedication(scope: ConsultScope, o: MedicationOrde
   }
   if (screen.blocked) return { sent: false, orderId, reason: 'interaction_blocked' };
   if (screen.overrideRequired) return { sent: false, orderId, reason: 'interaction_override' };
+  // With no interaction list nothing was checked: the order waits as a draft until the prescriber ticks that they checked.
+  if (screen.acknowledgementRequired && !ticks.interactionsChecked) return { sent: false, orderId, reason: 'interaction_not_acknowledged' };
+  const accepted = ticks.acceptedUnknown ?? [];
   const authKey = idempotencyKey();
   try {
     await mx.command('clinical', 'POST', `medication/orders/${seg(orderId)}/authorize`, {
       commandId: authKey, ifVersion: detail.version, basisRevision: detail.currentRevision,
       ...(screen.acknowledgementRequired ? { interactionAcknowledgement: INTERACTION_ACK } : {}),
+      ...(ticks.allergiesReadDigest ? { allergiesReadDigest: ticks.allergiesReadDigest } : {}),
+      ...(accepted.length ? { acceptedUnknownInputs: accepted } : {}),
     }, authKey);
     return { sent: true, orderId };
   } catch (e) {
-    return { sent: false, orderId, reason: e instanceof ApiError && e.status === 403 ? 'not_permitted' : codeOf(e) };
+    const reason = e instanceof ApiError && e.status === 403 ? 'not_permitted' : codeOf(e);
+    if (reason === 'safety_inputs_incomplete' || reason === 'review_required') {
+      const unknown = await missingInputs(orderId, detail.version as number);
+      if (unknown.some((id) => !accepted.includes(id))) return { sent: false, orderId, reason: 'inputs_unknown', unknown };
+    }
+    return { sent: false, orderId, reason };
   }
+}
+/** Asks the service what could not be checked; empty when it does not let the prescriber go on or cannot say. */
+async function missingInputs(orderId: string, version: number): Promise<string[]> {
+  const key = idempotencyKey();
+  try {
+    const r = await mx.command<{ unknownInputs?: string[]; doctorMayProceed?: boolean }>('clinical', 'POST', `medication/orders/${seg(orderId)}/assessments`, { commandId: key, ifVersion: version }, key);
+    return r.doctorMayProceed && Array.isArray(r.unknownInputs) ? r.unknownInputs : [];
+  } catch { return []; }
+}
+const MISSING_WORDS: Record<string, [string, string]> = {
+  'm07.allergy_status': ['allergies', 'allergies'], 'medication.active_orders': ['current medicines', 'médicaments en cours'],
+  'medication.reconciled_history': ['medicines taken before', 'médicaments pris auparavant'], 'm09.dose_event': ['doses already given', 'doses déjà administrées'],
+};
+/** The missing information in words; "rule:CODE" is a safety rule that could not be decided because a value is missing. Same wording as the web. */
+export function missingWords(ids: string[], fr: boolean): string {
+  const plain = (s: string) => s.replace(/^m[0-9]{2}\.|^medication\./, '').replace(/[_.:-]+/g, ' ').trim().toLowerCase();
+  return ids.map((id) => MISSING_WORDS[id]?.[fr ? 1 : 0] ?? (id.startsWith('rule:') ? (fr ? 'contrôle impossible : ' : 'check not possible: ') + plain(id.slice(5)) : plain(id))).join(', ');
 }
 
 /** The service's refusal code ({status, code}) from an ApiError, else 'unavailable'. */

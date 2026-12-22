@@ -12,6 +12,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,useInFrontClose,useInFrontConfirm,type AvpuLevel} from "../dashboards/kit";
+import {NoCriticalLimits} from "./NoCriticalLimits";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -36,7 +37,7 @@ const t={
  en:{title:"Vital signs and observations",clear:"Clear patient",code:"Measurement code",
   kind:"Value type",numeric:"Numeric",text:"Text",categorical:"Categorical",value:"Value",unit:"Unit",at:"Measurement time",method:"Method or context",
   source:"Source",MANUAL_ENTRY:"Manual entry",PATIENT_REPORTED:"Patient reported",DEVICE_VERIFIED:"Device verified",detail:"Source detail",device:"Device identifier",
-  submit:"Record observation",idle:"Choose a patient and a visit to record measurements.",loading:"Loading…",ready:"Visit loaded. A second person verifies each value before it is relied on.",saving:"Saving…",
+  submit:"Record observation",idle:"Choose a patient and a visit to record measurements.",loading:"Loading…",ready:"Visit loaded. Each value is verified before it is relied on.",saving:"Saving…",
   done:"Recorded and sent for verification.",login:"Sign in to continue.",denied:"Not found, or your role does not allow this.",
   held:"Not recorded: the value is held for review by a second person, or the record changed. Choose the visit again before retrying.",refused:"This observation was not accepted. Nothing was recorded.",
   unavailable:"The patient record could not be loaded.",invalid:"Complete every required field with a valid value.",
@@ -48,7 +49,7 @@ const t={
  fr:{title:"Signes vitaux et observations",clear:"Effacer le patient",code:"Code de la mesure",
   kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode ou contexte",
   source:"Source",MANUAL_ENTRY:"Saisie manuelle",PATIENT_REPORTED:"Déclarée par le patient",DEVICE_VERIFIED:"Appareil vérifié",detail:"Détail de la source",device:"Identifiant de l’appareil",
-  submit:"Enregistrer l’observation",idle:"Choisissez un patient et un séjour pour enregistrer des mesures.",loading:"Chargement…",ready:"Séjour chargé. Une seconde personne vérifie chaque valeur avant qu’elle soit utilisée.",saving:"Enregistrement…",
+  submit:"Enregistrer l’observation",idle:"Choisissez un patient et un séjour pour enregistrer des mesures.",loading:"Chargement…",ready:"Séjour chargé. Chaque valeur est vérifiée avant d’être utilisée.",saving:"Enregistrement…",
   done:"Enregistré et envoyé en vérification.",login:"Connectez-vous pour continuer.",denied:"Introuvable, ou votre rôle ne le permet pas.",
   held:"Non enregistrée : la valeur est retenue pour revue par une seconde personne, ou le dossier a changé. Choisissez de nouveau le séjour avant de réessayer.",refused:"Cette observation n’a pas été acceptée. Rien n’a été enregistré.",
   unavailable:"Le dossier du patient n’a pas pu être chargé.",invalid:"Renseignez chaque champ obligatoire avec une valeur valide.",
@@ -336,6 +337,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   {!embedded&&<DrawnHead icon={HeartPulse} title={x.title} sub={x.drawnSub}>
    <OutsideShell><button type="button" className="button button-secondary" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></DrawnHead>}
   <p role="note" className="text-helper">{x.note}</p>
+  <NoCriticalLimits lang={lang}/>
   {seeded&&!embedded&&<PatientContextBar idPrefix="obs" lang={lang} patient={patient} encounter={encounter} disabled={busy} lockVisit={false} onChange={next=>{void changeContext(next.patient,next.encounter);}}/>}
   {uuid.test(patient)&&!embedded&&<>
    <nav className="syn-m06-actions" aria-label={x.openFor}>

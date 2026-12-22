@@ -2149,6 +2149,7 @@
   "/api/v1/operations/M19/billing/config/{kind}/{key}/retire": {
    "post": {
     "operationId": "BillingApi_post_config_kind_key_retire",
+    "description": "Ends an entry in use, or refuses a proposal: a DRAFT entry becomes RETIRED without an approver and may be proposed again under the same name.",
     "tags": [
      "BillingApi"
     ],
@@ -2957,6 +2958,7 @@
   "/api/v1/operations/M19/billing/folios/{id}/deposits": {
    "post": {
     "operationId": "BillingApi_post_folios_id_deposits",
+    "description": "businessKey (optional) names one intention of the cashier: sent again after a lost answer, the deposit already recorded is returned and no second one is made.",
     "tags": [
      "BillingApi"
     ],
@@ -3000,6 +3002,7 @@
         "type": "object",
         "properties": {
          "amountMinor": {},
+         "businessKey": {},
          "externalRef": {},
          "note": {},
          "tenderCode": {}
@@ -8817,6 +8820,7 @@
         "type": "object",
         "properties": {
          "amountMinor": {},
+         "businessKey": {},
          "chargeCode": {},
          "currency": {},
          "description": {},

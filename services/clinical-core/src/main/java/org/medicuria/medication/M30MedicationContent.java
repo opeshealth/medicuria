@@ -68,18 +68,19 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
    catch(IllegalArgumentException malformed){throw new SafetyRefused("rule_evaluator_unconfigured");}
    if(!routeAllowed){hard=true;findings.add(new Finding("ROUTE_NOT_IN_FORMULARY_ENTRY","CRITICAL","m30:"+entry.pin().subjectKey()+"/"+entry.pin().subjectVersion()));}
    if(patient.uncodedAllergy()){soft=true;findings.add(new Finding("UNCODED_ALLERGY_NOT_EVALUATED","WARNING","m07:allergy-list"));}
-   List<M30RuleEngine.Result> results;
-   try{results=M30RuleEngine.evaluate(active.definition(),facts(order,snapshot,patient));}
+   List<M30RuleEngine.Result> results;Map<String,Object> facts=facts(order,snapshot,patient);Set<String> said=new HashSet<>();
+   try{results=M30RuleEngine.evaluate(active.definition(),facts);}
    catch(IllegalArgumentException e){throw new SafetyRefused("rule_evaluator_unconfigured");}
    for(var r:results){
     if(r.outcome()==M30RuleEngine.Outcome.NOT_FIRED)continue;
+    said.add(r.ruleId());
     boolean fired=r.outcome()==M30RuleEngine.Outcome.FIRED;
     findings.add(new Finding(r.code(),fired?r.severity():"INDETERMINATE",ref+r.ruleId()));
     if("INFO".equals(r.severity()))continue;
     if(!fired)unknown=true;else if("CRITICAL".equals(r.severity()))hard=true;else soft=true;
    }
    Verdict v=hard?Verdict.REJECT:unknown||soft?Verdict.REVIEW_REQUIRED:Verdict.PASS;
-   return new Evaluation(v,findings,soft&&!hard&&!unknown,List.of(active.pin(),entry.pin()));
+   return new Evaluation(v,findings,soft&&!hard&&!unknown,List.of(active.pin(),entry.pin()),M30RuleEngine.basis(active.definition(),facts,said));
   }
   private static Map<String,Object> quantity(Quantity q){return Map.of("value",q.value(),"unit_system",q.unitSystem(),"unit",q.unitCode());}
   /** The fact names a reviewed rule may use. Absent facts stay absent, so a rule that needs one is INDETERMINATE. */
@@ -90,7 +91,8 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
    if(o.duration()!=null)order.put("duration",quantity(o.duration()));
    if(o.dispense()!=null)order.put("dispense",quantity(o.dispense()));
    if(o.weight()!=null)order.put("weight",quantity(o.weight()));
-   for(var v:s.inputs())inputs.put(v.inputId().replace('.','_'),v.state());
+   // A missing input is an absent fact: the rule that needs it is INDETERMINATE and says so, instead of comparing with a placeholder.
+   for(var v:s.inputs())if(!v.missing())inputs.put(v.inputId().replace('.','_'),v.state());
    return Map.of("order",order,"safety",inputs,"patient",Map.of("allergy_codes",patient.allergyCodes(),"active_entry_ids",patient.activeEntryIds()));
   }
  }

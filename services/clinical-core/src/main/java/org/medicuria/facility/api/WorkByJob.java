@@ -19,4 +19,12 @@ public final class WorkByJob {
    try(ResultSet r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
   }
  }
+ /** True when the signed-in person may sign a clinical note by their job, the register saying nothing about them (V1219, rule note.registration_before_signing off).
+  *  For note signatures only: a laboratory validation or a dose asks {@link #allows}. */
+ public static boolean allowsSignature(Connection c,TrustedAccessContext a,Collection<String> privileges) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT professional_signature_by_job(?,?,?,?)")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,a.actorId());s.setArray(4,c.createArrayOf("text",privileges.toArray(new String[0])));
+   try(ResultSet r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
+  }
+ }
 }

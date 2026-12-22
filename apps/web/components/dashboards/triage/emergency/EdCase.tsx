@@ -17,7 +17,7 @@ import {showTime} from "../../../../lib/facility-profile";
 import {durationText,screenRoute,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {CASE_TABS,isTab,tabsFor,type CaseTab} from "./ed-config";
 import {ordersGap,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
-import {BEFORE_CALL,DOCTOR_STAGES,OpenLink,PriorityPill,StagePill,StepLink,Wait,reassessHref,targetOf,useEd,useTrEd} from "./ed-context";
+import {BEFORE_CALL,DOCTOR_STAGES,WAITING_DOCTOR,OpenLink,PriorityPill,StagePill,StepLink,Wait,reassessHref,targetOf,useEd,useTrEd} from "./ed-context";
 import {rememberCase,useEdForms} from "./EdScreens";
 import type {EmText} from "./emergency-text";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
@@ -174,13 +174,15 @@ export function CaseView({caseId}:{caseId:string}){
  /** The step is recorded before the doctor's screen takes the case off the triage queue: the patient then stays in every emergency list as "In
   *  treatment". Care is never held up by it, so the doctor's screen opens whatever the answer. */
  const startTreatment=async()=>{
-  if(!state?.stage&&!state?.outcome)await record(row.caseId,row.patientId,"STAGE","TREATMENT",null);
+  const why=!state?.stage&&!state?.outcome?await record(row.caseId,row.patientId,"STAGE","TREATMENT",null):null;
+  // No priority yet: the hand-over screen cannot take the patient, so treatment starts and goes on in this record. A refusal is said here.
+  if(!DOCTOR_STAGES.has(row.stage)){setNotice(why?refusalText(why,fr):tr("Treatment started.","Soins commencés."));return;}
   setPatientHandoff(row.patientId);router.push(targetOf(row));
  };
  const clinical=role==="nurse"||role==="doctor"||role==="charge";
  const actions:React.ReactNode[]=[];
  if(triageOpen&&(role==="triage"||role==="nurse"||role==="charge"))actions.push(<StepLink key="tri" r={row}/>);
- if(DOCTOR_STAGES.has(row.stage)&&role==="doctor")actions.push(<Btn key="start" primary icon={Stethoscope} label={tr("Start treatment","Commencer les soins")} onClick={()=>void startTreatment()}/>);
+ if(role==="doctor"&&(DOCTOR_STAGES.has(row.stage)||WAITING_DOCTOR.has(row.stage)&&!state?.stage&&!state?.outcome))actions.push(<Btn key="start" primary icon={Stethoscope} label={tr("Start treatment","Commencer les soins")} onClick={()=>void startTreatment()}/>);
  if(!triageOpen&&(role==="triage"||clinical))actions.push(<Btn key="re" icon={RefreshCw} label={tr("Reassess","Réévaluer")} onClick={()=>f.open("reassess",{reassessHref:reassessHref(row)})}/>);
  if(role==="triage"||role==="doctor"||role==="charge")actions.push(<Btn key="2nd" icon={Users} label={tr("Second opinion on priority","Second avis sur la priorité")} onClick={()=>f.open("second",{run:{second:runs.second}})}/>);
  if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>f.open("bedChange",{run:{bedChange:runs.bedChange},beds:bedOpts,reviewMinutes})}/>,<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment",{run:{backToTreatment:runs.backToTreatment}})}/>);
@@ -248,7 +250,7 @@ export function CaseView({caseId}:{caseId:string}){
     {state?.outcome?<Kv rows={[[tr("Outcome","Issue"),evWord(OUTCOME_WORDS,state.outcome,fr)],[tr("Decided","Décidée"),state.outcomeAt?showTime(state.outcomeAt):"—"],
       [tr("Destination and summary","Destination et résumé"),[...(evs??[])].reverse().find(e=>e.kind==="OUTCOME")?.note??"—"],
       [tr("Confirmed","Confirmée"),(()=>{const all=[...(evs??[])];const o=[...all].reverse().find(e=>e.kind==="OUTCOME");const c=o&&[...all].reverse().find(e=>e.kind==="OUTCOME_CONFIRMED"&&e.recordedAt>=o.recordedAt);
-       return c?showTime(c.recordedAt)+" · "+staff(c.recordedBy):tr("Waiting for a second person","En attente d’une seconde personne");})()]]}/>:<Empty>{tr("No decision yet.","Pas de décision.")}</Empty>}
+       return c?showTime(c.recordedAt)+" · "+staff(c.recordedBy):tr("Waiting for confirmation","En attente de confirmation");})()]]}/>:<Empty>{tr("No decision yet.","Pas de décision.")}</Empty>}
     {evDown&&nc(NO.out)}</Card>
    <Card title={tr("Handover to the receiving team","Transmission à l’équipe qui reçoit")} id="cs-ho" extra={<Row>
      {clinical&&leaves&&!sent&&<Btn icon={Send} primary label={tr("Send handover","Transmettre")} onClick={()=>f.open("handoverSend",{run:{handoverSend:runs.handoverSend},toWard:admitted,wards})}/>}
@@ -261,7 +263,7 @@ export function CaseView({caseId}:{caseId:string}){
      {role==="doctor"&&<Btn icon={FileText} label={tr("Sign death confirmation","Signer le constat de décès")} onClick={()=>f.open("signDeath",{run:{signDeath:runs.signDeath}})}/>}
      {mayHand&&!mortuary&&<Btn icon={Send} primary label={tr("Send to mortuary","Envoyer à la morgue")} onClick={()=>f.open("mortuarySend",{run:{mortuarySend:runs.mortuarySend}})}/>}</Row>:undefined}>
     {mortuary?<Kv rows={[[tr("Sent","Envoyé"),showTime(mortuary.recordedAt)+" · "+staff(mortuary.recordedBy)],[tr("Received by","Reçu par"),mortuary.party??"—"],[tr("Seal number","Numéro de scellé"),mortuary.sealNumber??"—"],[tr("Belongings","Effets"),mortuary.note??"—"]]}/>
-     :<Empty>{state.outcomeConfirmedAt?tr("Not sent yet.","Pas encore envoyé."):tr("A second person confirms the death first.","Une seconde personne confirme d’abord le décès.")}</Empty>}</Card>}</Stack>,
+     :<Empty>{state.outcomeConfirmedAt?tr("Not sent yet.","Pas encore envoyé."):tr("Confirm the outcome first.","Confirmez d’abord l’issue.")}</Empty>}</Card>}</Stack>,
   documents:<Stack>
    {more.length>0&&<Card title={tr("More documents","Autres documents")} id="cs-more-docs"><Row>{more.map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>}
    <Card title={tr("Print for this patient","Imprimer pour ce patient")} id="cs-print"><Row>{[...docs,slip].map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>

@@ -1148,7 +1148,7 @@
   "/api/v1/clinical/lab/orders/{id}/results": {
    "get": {
     "operationId": "listLabResults",
-    "summary": "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED",
+    "summary": "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED. criticalCheck says whether a critical limit was compared with the value (CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert can be raised and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1295,7 +1295,7 @@
   "/api/v1/clinical/lab/results/pending": {
    "get": {
     "operationId": "listPendingLabResults",
-    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value",
+    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value. criticalCheck says whether a critical limit was compared with the value (CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert can be raised and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2612,7 +2612,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
+    "summary": "Laboratory settings in force: samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2716,6 +2716,9 @@
           "type": "integer",
           "minimum": 0
          },
+         "managerMayApproveOwnProposal": {
+          "type": "boolean"
+         },
          "managerMayValidate": {
           "type": "boolean"
          },
@@ -2744,6 +2747,9 @@
           ]
          },
          "retireSecondPerson": {
+          "type": "boolean"
+         },
+         "samePersonMayReceive": {
           "type": "boolean"
          },
          "settingsVisibleTo": {
@@ -2791,7 +2797,7 @@
   "/api/v1/clinical/lab/config/versions/{id}/review": {
    "post": {
     "operationId": "reviewLabConfiguration",
-    "summary": "Activate or reject a proposal (checker, must differ from the maker)",
+    "summary": "Activate or reject a proposal (by another person, or by the laboratory manager who proposed it while managerMayApproveOwnProposal is on, V1221)",
     "x-required-capability": "lab:config_review",
     "x-outbox-events": [
      "lab.config.activated",
@@ -3032,7 +3038,7 @@
   "/api/v1/clinical/lab/config/retirements/{id}/review": {
    "post": {
     "operationId": "reviewLabRetirement",
-    "summary": "APPROVE retires the version in the same step, REJECT needs a note; never by the proposer (V1178)",
+    "summary": "APPROVE retires the version in the same step, REJECT needs a note; by another person, or by the laboratory manager who proposed it while managerMayApproveOwnProposal is on (V1178, V1221)",
     "x-required-capability": "lab:config_review",
     "x-outbox-events": [
      "lab.retirement.approved",
@@ -3967,7 +3973,7 @@
   "/api/v1/clinical/lab/specimens/{id}/receive": {
    "post": {
     "operationId": "receiveSpecimen",
-    "summary": "Receipt at the bench: label read back, condition acceptable",
+    "summary": "Receipt at the bench: label read back, condition acceptable. The collector may receive their own sample only as laboratory staff (lab:facility) and while samePersonMayReceive is on; otherwise self_receipt_refused (V1221)",
     "x-required-capability": "lab:specimen",
     "x-outbox-events": [
      "lab.specimen.received"

@@ -12,7 +12,7 @@ import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-prof
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
-import {useConfirmDialog} from "../dashboards/kit";
+import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {knownHits,knownEmergencyBody} from "../../lib/triage/emergency-known.mjs";
@@ -27,6 +27,8 @@ const DRAWN_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT"] as
 type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
 type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:Arrival;at:string};
 type FieldError="dob"|"age"|"name";
+/** Why the known patients are not listed: refused, signed out, too many searches, failed, or found without a name to show. */
+type SearchGap="sDenied"|"sSignin"|"sLimited"|"sFailed"|"sUnnamed";
 type Notice="invalid"|"ok"|"replay"|"e401"|"e404"|"e503"|"reconcile";
 const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,AMBULANCE:Ambulance,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft};
 const BIRTH_ICON:Record<Birth,LucideIcon>={UNKNOWN:CalendarX,ESTIMATED_AGE:Hourglass,KNOWN:CalendarDays};
@@ -49,6 +51,8 @@ const dict={
   retry:"Retry the original registration",next:"Register a different patient",reconcile:"Check the previous arrival with the intake team before entering that person again.",
   e401:"Your session has ended. Sign in again.",e404:"You do not have access to emergency intake.",e503:"Registration is unconfirmed. Retry the original request to finish this arrival.",
   dKnown:"Already registered? Choose the record",dKnownWhy:"Not connected: choosing an existing record at arrival needs the intake service to accept a record.",dArrival:"Arrival mode",
+  sDenied:"Your role cannot search known patients.",sSignin:"Known patients could not be searched: your session has ended. Sign in again.",sLimited:"Too many searches in a short time. Wait a moment, then try again.",sFailed:"Known patients could not be searched.",sUnnamed:"Some known patients were found but could not be shown.",
+  sAfter:"This patient may already have a record. In an emergency, register the arrival now and have the record checked afterwards.",
   dName:"Name (leave empty if unknown)",dSex:"Sex (leave empty until examined)",male:"Male",female:"Female",dSexWhy:"Not connected: the intake service does not take the sex yet; it is recorded at triage.",
   dAge:"Estimated age (years)",dConcern:"Presenting concern",dKin:"Accompanying person",dKinWhy:"Not connected: the intake service does not store an accompanying person yet.",dSubmit:"Register arrival"},
  fr:{title:"Admission en urgence",language:"Langue",
@@ -64,6 +68,8 @@ const dict={
   retry:"Renvoyer la demande initiale",next:"Enregistrer un autre patient",reconcile:"Vérifiez l’arrivée précédente auprès de l’équipe d’accueil avant de réinscrire cette personne.",
   e401:"Votre session a expiré. Reconnectez-vous.",e404:"Vous n’avez pas accès à l’admission en urgence.",e503:"L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée.",
   dKnown:"Déjà enregistré ? Choisir le dossier",dKnownWhy:"Non relié : choisir un dossier existant à l’arrivée demande que le service d’admission accepte un dossier.",dArrival:"Mode d’arrivée",
+  sDenied:"Votre rôle ne permet pas de rechercher les patients connus.",sSignin:"Les patients connus n’ont pas pu être recherchés : votre session a expiré. Reconnectez-vous.",sLimited:"Trop de recherches en peu de temps. Patientez un instant, puis réessayez.",sFailed:"Les patients connus n’ont pas pu être recherchés.",sUnnamed:"Des patients connus ont été trouvés mais n’ont pas pu être affichés.",
+  sAfter:"Ce patient a peut-être déjà un dossier. En urgence, enregistrez l’arrivée maintenant et faites vérifier le dossier ensuite.",
   dName:"Nom (vide si inconnu)",dSex:"Sexe (vide avant l’examen)",male:"Homme",female:"Femme",dSexWhy:"Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.",
   dAge:"Âge estimé",dConcern:"Motif",dKin:"Accompagnant",dKinWhy:"Non relié : le service d’admission n’enregistre pas encore d’accompagnant.",dSubmit:"Enregistrer l’arrivée"}
 } as const;
@@ -92,19 +98,25 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  // Drawn "Known patient": the name typed is searched in the registry (the doctor screens' search); choosing a hit records the arrival of that
  // patient through the existing routine intake (patient-scoped access evidence), not a new provisional record.
  const [hits,setHits]=useState<{id:string;label:string}[]>([]);
+ // A search that was refused or failed is said (HAZ-21): silence reads as "no such patient" and a second record is made. It never blocks registering.
+ const [gap,setGap]=useState<SearchGap|null>(null),[searchAgain,setSearchAgain]=useState(0);
  const knownIds=useRef<{key:string;caseId:string;commandId:string}|null>(null);
  useEffect(()=>{
   const q=f.name.trim();
-  if(!embedded||q.length<2){setHits([]);return;}
+  // A chosen record that is no longer in the list is let go, so an arrival is never recorded for a patient the form does not show.
+  const list=(next:{id:string;label:string}[],why:SearchGap|null)=>{setHits(next);setGap(why);setF(x=>x.known&&!next.some(h=>h.id===x.known)?{...x,known:""}:x);};
+  if(!embedded||q.length<2){list([],null);return;}
   const c=new AbortController();
   const timer=setTimeout(()=>{void (async()=>{
    try{
     const found=await findPatients(q,{signal:c.signal});
-    if(found.state==="ready"&&!c.signal.aborted){const next=knownHits({items:found.patients.map(p=>({patientId:p.id,legalName:p.name,dateOfBirth:p.dob}))});setHits(next);setF(x=>x.known&&!next.some(h=>h.id===x.known)?{...x,known:""}:x);}
-   }catch{/* search is a help only: no hits keeps the provisional path */}
+    if(c.signal.aborted)return;
+    if(found.state==="ready"){const next=knownHits({items:found.patients.map(p=>({patientId:p.id,legalName:p.name,dateOfBirth:p.dob}))});list(next,next.length<found.patients.length?"sUnnamed":null);}
+    else list([],found.state==="denied"?"sDenied":found.state==="signin"?"sSignin":found.state==="limited"?"sLimited":found.state==="failed"?"sFailed":null);
+   }catch{if(!c.signal.aborted)list([],"sFailed");}
   })();},300);
   return()=>{clearTimeout(timer);c.abort();};
- },[f.name,embedded]);
+ },[f.name,embedded,searchAgain]);
  const [concern,setConcern]=useState(""),[concernState,setConcernState]=useState<""|"busy"|"ok"|"fail">("");
  const concernId=useRef<{key:string;id:string}|null>(null);
  const resultRef=useRef<HTMLElement>(null),errorRef=useRef<HTMLParagraphElement>(null);
@@ -238,6 +250,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
      <datalist id="ei-cl">{concernOptions.map(x=><option key={x} value={x}/>)}</datalist></label>
     <label><span>{t.dKin}</span><input name="kin" type="text" maxLength={200} autoComplete="off" value={f.kin} onChange={e=>set("kin")(e.target.value)}/></label>
    </fieldset>
+   {gap&&!locked&&<StateMessage kind={gap==="sDenied"?"denied":gap==="sSignin"?"login":"unavailable"} message={t[gap]+" "+t.sAfter} onRetry={gap==="sDenied"||gap==="sSignin"?undefined:()=>setSearchAgain(n=>n+1)} lang={lang}/>}
    <button className="button-primary b" type="submit" disabled={busy}><Check aria-hidden="true"/><span>{busy?t.sending:pending?t.retry:t.dSubmit}</span></button>
    {!busy&&pending&&<button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.next}</button>}
   </form>}

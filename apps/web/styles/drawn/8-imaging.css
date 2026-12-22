@@ -133,7 +133,7 @@
 .dw-8 .thumbs{display:flex;gap:6px;padding:6px;overflow-x:auto}.dw-8 .thumbs span{border:1px dashed var(--line2);border-radius:6px;padding:10px;white-space:nowrap;font-size:12px}
 .dw-8 .sched td{min-width:130px}.dw-8 .slot{width:100%;text-align:left;border:1px solid var(--deep);border-radius:6px;background:var(--white);padding:4px 6px;min-height:32px}.dw-8 .free{color:var(--grey);font-size:12px}
 .dw-8 .bars>div{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,8fr) auto;gap:8px;align-items:center;margin:5px 0;font-size:13px}.dw-8 .bars i{display:block;height:12px;background:var(--navon);border-radius:3px;min-width:2px}
-.dw-8 .cols{display:flex;gap:6px;align-items:flex-end;overflow-x:auto}.dw-8 .cols div{flex:1;min-width:44px;text-align:center;font-size:11px}.dw-8 .cols i{display:block;background:var(--deep);border-radius:3px 3px 0 0;margin:2px 6px}
+.dw-8 .cols{display:flex;gap:6px;align-items:flex-end;overflow-x:auto}.dw-8 .cols div{flex:1;min-width:44px;text-align:center;font-size:12px}.dw-8 .cols i{display:block;background:var(--deep);border-radius:3px 3px 0 0;margin:2px 6px}
 .dw-8 .ring{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.dw-8 .ring svg{width:130px;height:130px}.dw-8 .ring ul{list-style:none;font-size:13px}.dw-8 .ring li i{display:inline-block;width:10px;height:10px;margin-right:6px}
 .dw-8 .docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
 .dw-8 .state{text-align:center;padding:40px}.dw-8 .state>i{font-size:44px}.dw-8 .state h1{justify-content:center}

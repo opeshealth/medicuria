@@ -350,10 +350,14 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   if(view==="M10-S03"||view==="M10-S01"&&source==="mine")await loadTasks("my-tasks","limit=100",quiet);
   else if(view==="M10-S01"&&source==="ward"&&ok(f.ward))await loadTasks("wards/"+f.ward.toLowerCase()+"/tasks","limit=100",quiet);
  };
- const loadPlan=async(id=f.plan)=>{setPlanDoc(null);if(!ok(id)){setNotice(t.invalid);return;}const d=await read("care-plans/"+id.toLowerCase());if(!d)return;if(str(d.planId)!==id.toLowerCase()||context.current.patient&&d.patientId!==context.current.patient||context.current.encounter&&d.encounterId!==context.current.encounter){setNotice(t.invalid);return;}setPlanDoc(d);};
+ const loadPlan=async(id=f.plan)=>{const visit=planEpoch.current;setPlanDoc(null);if(!ok(id)){setNotice(t.invalid);return;}const d=await read("care-plans/"+id.toLowerCase());if(!d||visit!==planEpoch.current)return;if(str(d.planId)!==id.toLowerCase()||context.current.patient&&d.patientId!==context.current.patient||context.current.encounter&&d.encounterId!==context.current.encounter){setNotice(t.invalid);return;}setPlanDoc(d);};
+ /** An answer that arrives after another visit was opened belongs to the previous patient: it is dropped (HAZ-23). */
+ const planEpoch=useRef(0);
  const loadPlans=async()=>{
+  const epoch=++planEpoch.current;setPlanDoc(null);
   if(!ok(f.encounter)){setNotice(t.invalid);return;}
   const d=await read("encounters/"+f.encounter.toLowerCase()+"/care-plans");
+  if(epoch!==planEpoch.current)return;
   const all=d?arr(d.carePlans):[];
   const chosen=all.find(p=>p.planId===context.current.plan)??[...all].reverse().find(p=>p.status!=="COMPLETED"&&p.status!=="CANCELLED")??all[all.length-1];
   if(chosen&&typeof chosen.planId==="string"){setF(s=>({...s,plan:chosen.planId as string}));await loadPlan(chosen.planId as string);}else setPlanDoc(null);

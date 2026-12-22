@@ -88,6 +88,7 @@ const READS=Object.freeze({
  "read.accessReviewSteps":["operations",["m31:read","m33:read"]],
  "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
  "read.inbox":["operations",["m37:inbox"]],
+ "read.hospitalSettings":["operations",["m29:settings_manage"]],
  "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
  "read.programmeFinance":["programmes",["programmes:finance:read"]],
  "read.hrStaff":["hr",["m24:staff_read"]],
@@ -103,6 +104,7 @@ const READS=Object.freeze({
  */
 const SIDE_TASKS=Object.freeze({
  "home.M10":["clinical","nursing_",["nursing_task:desk_perform","nursing_handover_note:reception:read","nursing_handover_note:write"],"nursing_task:desk_perform"],
+ "home.M22":["operations","m22:",["m22:request"],"m22:request"],
  "home.M32":["privacy","m32:",["m32:directive_create","m32:read","m32:care_consent_record"],"m32:directive_create"],
  "home.M40":["reliability","m40:",["m40:support_request"],"m40:support_request"],
 });

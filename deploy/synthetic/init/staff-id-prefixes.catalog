@@ -2,6 +2,9 @@
 # Accounts not named here get STF. staff-signin-init.sh gives them to accounts that still carry the installer's own letters.
 hospitalreviewer|ADM
 hospitalreviewer2|DIR
+hospitalreviewer3|ICT
+hospitalreviewer4|ICT
+hospitalreviewer5|ICT
 jobanaesthetist|ANA
 jobbillingandinsuranceofficer|FIN
 jobinsuranceofficer|INS

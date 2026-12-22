@@ -16,7 +16,8 @@ BODY = re.compile(r"@RequestBody(?:\(required=false\))? (?:\w+\.)?(\w+) b")
 # Request fields a caller may leave out: an older feed relay does not send the prescriber's own status word.
 OPTIONAL = {"sourceStatus"}
 # The same, for one record only: an older screen sends no reason, and a count scope has only the parts that narrow it.
-OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass")}
+OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass"),
+               ("ReleaseRequest", "allergyUnreadAcknowledged"), ("ReleaseRequest", "substituteCheckDigest"), ("ReleaseRequest", "substituteOverrideReasonCode"), ("ReleaseRequest", "allergyReason")}
 NOTES = {
     "configList": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
     "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list. "
@@ -62,7 +63,17 @@ NOTES = {
                 "DISPENSING/SECOND_CHECK_SCOPE) was prepared by the same person; 403 pharmacist_required when a technician (no pharmacy.exception.resolve) "
                 "releases such a medicine; 403 technician_dispensing_off when the hospital switched technician dispensing off."),
     "requestRelease": ("Asks the medication service for the release ticket. A technician is refused with 403 allergy_needs_pharmacist when an allergy is on "
-                       "record, 503 allergy_status_unread when the record could not be read, and 403 technician_dispensing_off when switched off."),
+                       "record, 503 allergy_status_unread when the record could not be read, and 403 technician_dispensing_off when switched off. "
+                       "A pharmacist gets 409 allergy_unread_not_acknowledged when the record could not be read; the same person sends allergyUnreadAcknowledged true after "
+                       "checking the allergies themselves. With an allergy on record the pharmacist gets 409 allergy_reason_required until allergyReason says why it can be given "
+                       "(3 to 600 letters; hospital setting ALLERGY_HOLD, on by default). A changed medicine is checked again here: 409 substitute_interaction_contraindicated when the approved list stops it, "
+                       "409 substitute_check_not_acknowledged until substituteCheckDigest carries the digest of the safety check they read, 409 substitute_check_changed when the "
+                       "result is no longer the one they read, 409 substitute_override_required or substitute_override_not_permitted for substituteOverrideReasonCode, "
+                       "503 substitute_check_unavailable when the approved list could not be read. An older caller may send no body."),
+    "substituteCheck": ("Allergy and interaction check of the medicine given instead of the prescribed one: productCode, allergyState, status (NOT_CONFIGURED, NOT_COMPARABLE, "
+                        "CLEAR or FINDINGS), contentVersion, findings (code, severity, action, with: orderRef and productCode of the patient's other prescriptions), blocked, "
+                        "overrideRequired, overrideReasonCodes, acknowledgementRequired and digest. Recorded allergies are not compared with the medicine: the person reads them. "
+                        "503 substitute_check_unavailable when the approved interaction list could not be read."),
 }
 RECORD = re.compile(r"record (\w+)\(([^)]*)\)")
 
@@ -186,7 +197,7 @@ def build():
             op["requestBody"] = {"required": "@RequestBody(required=false)" not in params, "content": {"application/json": {"schema": {
                 "type": "object", "additionalProperties": False,
                 "required": [n for _, n in fields if n not in optional],
-                "properties": {n: {"type": ["string", "null"]} if n in optional else schema_type(t) for t, n in fields}}}}}
+                "properties": {n: {"type": ["boolean" if t == "Boolean" else "string", "null"]} if n in optional else schema_type(t) for t, n in fields}}}}}
         paths.setdefault(BASE + path, {})[verb] = op
     return {"openapi": "3.1.0",
             "info": {"title": "Medicuria M13 pharmacy dispensing and medication inventory (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)", "version": "1.0.0"},

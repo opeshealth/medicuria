@@ -7,6 +7,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Coins,HeartHandshake,Hourglass,PiggyBank,ShieldCheck,Banknote,Bed,CheckCheck,ClipboardList,DoorOpen,FileText,FolderPlus,Lock,Link2,MessageSquareWarning,Pencil,Plus,Printer,Send,Split,Undo2,X,Clock,Percent,FileMinus} from "lucide-react";
 import {call,newKey} from "../../../lib/billing-and-cashier/client";
+import {moneyIntent} from "../../../lib/billing-and-cashier/money-intent";
 import {itemName} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {api as insApi} from "../../../lib/insurance/client";
@@ -22,7 +23,7 @@ import {listOf,numv,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./dat
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
-import {refusal} from "./CashierDesk";
+import {moneyRefusal,refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
 import {Brand,Items} from "./Paper";
 import {useToast} from "./Kit";
@@ -160,7 +161,8 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
    run:async v=>{const m=toMinor(v.amt,dec);if(dec===null||!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Deposit");const cash=str(tenders.active.find(x=>str(x.code)===v.how)?.kind)==="CASH";
     if(!cash&&v.ref.trim().length<6)return w("Enter the transaction number");
-    const r=await call<{deposit?:R}>("POST","folios/"+id+"/deposits",{body:{amountMinor:m.minor,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim()}});if(!r.ok)return refusal(w,r.code,v.ref?.trim());
+    const once=moneyIntent(["deposit",id,v.how,m.minor,cash?"":v.ref.trim()]);
+    const r=await call<{deposit?:R}>("POST","folios/"+id+"/deposits",{body:{amountMinor:m.minor,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim(),businessKey:once.key}});once.answered(r);if(!r.ok)return moneyRefusal(w,r,v.ref?.trim());
     const depId=str(r.data.deposit?.depositId);ok(w("Saved"));if(depId)void pr.print("print/deposits/"+depId,w("Deposit receipt"));return "";}}};
  const interim:Act={id:"interim",label:w("Interim bill"),icon:<FileText aria-hidden="true"/>,disabled:flow.can("m19:invoice")?undefined:w("Your job does not draft invoices."),
   form:{title:w("Make an interim bill"),ok:w("Make draft invoice"),icon:<FileText aria-hidden="true"/>,info:w("Posted charges not yet invoiced go on a draft. Another person issues it."),

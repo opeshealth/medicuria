@@ -12,10 +12,10 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 |---|---|---|---|---|---|---|
 | M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 86/47/3/12/2/12 |  |
 | M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 94/95/3/33/3/12 |  |
-| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 68/72/10/7/5/22 |  |
-| M04 Encounters, admission, transfers, discharge and  | 83 | 56 | 17 | 10 | 77/79/5/9/1/12 |  |
+| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 69/73/10/7/5/22 |  |
+| M04 Encounters, admission, transfers, discharge and  | 83 | 56 | 17 | 10 | 78/79/5/9/1/12 |  |
 | M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/16/8/4/1/8 |  |
-| M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 12/17/2/1/1/19 |  |
+| M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 12/17/2/1/1/20 |  |
 | M07 Allergies, intolerances and reconciliation | 72 | 50 | 19 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
 | M08 Medication prescribing and reconciliation | 81 | 77 | 1 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
 | M09 Medication administration and dose records | 74 | 70 | 1 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
@@ -59,11 +59,11 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | `contracts/openapi/medicuria-m05-attachments-authority-v1.json` | M05 | 7 | yes (2) |
 | `contracts/openapi/medicuria-m05-consultation-summary-v1.json` | M05 | 3 | **no** |
 | `contracts/openapi/medicuria-m05-diagnoses-v1.json` | M05 | 4 | yes (2) |
-| `contracts/openapi/medicuria-m05-doctor-desk-v1.json` | M05 | 4 | **no** |
+| `contracts/openapi/medicuria-m05-doctor-desk-v1.json` | M05 | 5 | yes (1) |
 | `contracts/openapi/medicuria-m05-note-signature-worklist-v1.json` | M05 | 1 | yes (2) |
 | `contracts/openapi/medicuria-m05-patient-calls-v1.json` | M05 | 2 | **no** |
 | `contracts/openapi/medicuria-m05-practitioner-registry-v1.json` | M05 | 9 | yes (2) |
-| `contracts/openapi/medicuria-m06-observation-governance-v1.json` | M06 | 20 | yes (1) |
+| `contracts/openapi/medicuria-m06-observation-governance-v1.json` | M06 | 20 | yes (2) |
 | `contracts/openapi/medicuria-m21-procurement-code-governance-routes-v1.json` | M21 | 3 | yes (1) |
 | `contracts/openapi/medicuria-m21-procurement-ext-routes-v1.json` | M21 | 9 | yes (1) |
 | `contracts/openapi/medicuria-m21-procurement-governance-routes-v1.json` | M21 | 10 | yes (1) |
@@ -84,7 +84,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-748 service migrations; 152 attributed to one of the 20 modules; 596 belong to other modules or shared foundations (not listed here).
+759 service migrations; 152 attributed to one of the 20 modules; 607 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

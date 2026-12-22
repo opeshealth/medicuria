@@ -261,7 +261,7 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
  * not the same as "no name on record": a read that was refused, failed or found no name leaves the entry without a name and without the mark.
  * A patient already read is not read again when the list changes, and the same read asked by several panels at once is sent once.
  */
-export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;
+export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;/** Birth date (YYYY-MM-DD) when recorded. */dob?:string|null;
  /** True only while the registry has not answered yet for this patient. Check it before putting a name in a sentence or acting on a row. */
  loading?:boolean};
 const LOADING_IDENTITY:PatientIdentity=Object.freeze({name:null,age:null,loading:true});
@@ -282,9 +282,9 @@ export function usePatientIdentities(patientIds:string[]):Record<string,PatientI
     if(v!==undefined)settled.current.add(id);
     if(!v){without[id]={name:null,age:null};continue;}
     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
-    const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
+    const birth=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null,dob=birth?new Date(birth+"T00:00:00Z"):null;
     const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-    read[id]={name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null};
+    read[id]={name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth};
    }
    // The read is over: with what it found, or with no name (which also ends "loading"). An earlier answer is never replaced by a failed one.
    setFound(p=>({...without,...p,...read}));

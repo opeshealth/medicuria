@@ -94,7 +94,7 @@ export function versionsOf(item,answer){
  if(!Array.isArray(rows))return null;
  const mine=rows.filter(r=>item.service==="policy"||(item.service==="safety"||item.service==="medication"?r.kind===item.kind:item.service==="lab"?r.reasonCode===item.key:r.configKey===item.key));
  return mine.map(r=>({id:String(r.configId??r.version??r.policyVersion),state:r.status==="ACTIVE"?"inForce":["DRAFT","PROPOSED"].includes(r.status)?"waiting":"past",
-  mine:r.proposedByMe===true||r.draftedByMe===true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
+  mine:r.proposedByMe===true&&r.ownProposalAllowed!==true||r.draftedByMe===true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
 }
 /** missing, waiting or inForce; a proposal that would replace what is in force is still shown as waiting. */
 export function stateOf(versions){

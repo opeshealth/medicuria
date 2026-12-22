@@ -35,15 +35,17 @@ public final class MedicationPorts {
 
  public enum Verdict{PASS,REVIEW_REQUIRED,REJECT}
  public record Finding(String code,String severity,String detailRef){}
- /** contentPins is the M30 content the evaluation used. It is stored with the assessment. */
- public record Evaluation(Verdict verdict,List<Finding> findings,boolean overridable,List<ContentPin> contentPins){
+ /** contentPins is the M30 content the evaluation used. It is stored with the assessment. basis names the patient facts that produced the findings;
+  * null when the evaluator does not say, and then an earlier override reason is never carried forward. */
+ public record Evaluation(Verdict verdict,List<Finding> findings,boolean overridable,List<ContentPin> contentPins,String basis){
+  public Evaluation(Verdict verdict,List<Finding> findings,boolean overridable,List<ContentPin> contentPins){this(verdict,findings,overridable,contentPins,null);}
   public Evaluation(Verdict verdict,List<Finding> findings,boolean overridable){this(verdict,findings,overridable,List.of());}
  }
  /** Read under the patient lock for the rules: active coded allergies as system|code, whether an active allergy has no code, and the formulary entries of other authorized or held orders. */
  public record PatientFacts(List<String> allergyCodes,boolean uncodedAllergy,List<String> activeEntryIds){}
  public record RulePackage(int version,String hash,Map<String,Object> payload){}
 
- /** Runs an approved rule package. Called only with a complete snapshot read under the lock. No evaluator ships: an approved engine and content are Issue #71 inputs. */
+ /** Runs an approved rule package. Called with the snapshot read under the lock; it may miss inputs (V1217), and a rule that needs one must then say it could not be decided. No evaluator ships: an approved engine and content are Issue #71 inputs. */
  public interface RuleEvaluator {
   Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot);
   default Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot,PatientFacts patient){return evaluate(rules,order,snapshot);}

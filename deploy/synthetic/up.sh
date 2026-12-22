@@ -76,6 +76,8 @@ for b in "${BLOCKED[@]}"; do report "BLOCKED (not started)" "$b"; done
 
 echo "== seed"
 if "${DC[@]}" --profile tools run --rm --no-deps seed; then report seed OK; else report seed FAILED; fail=1; fi
+echo "== job clinicians in the practitioner register (after the seed: it makes the hospital)"
+if "${DC[@]}" run --rm --no-deps job-clinicians-init; then report job-clinicians OK; else report job-clinicians FAILED; fail=1; fi
 echo "== clinical-core authenticated probe"
 if "${DC[@]}" --profile tools run --rm --no-deps clinical-probe; then report clinical-probe OK; else report clinical-probe FAILED; fail=1; fi
 

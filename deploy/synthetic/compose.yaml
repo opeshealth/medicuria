@@ -121,6 +121,22 @@ services:
       analytics-feed-authority: { condition: service_completed_successfully, required: false }
       m13-feed-authority: { condition: service_completed_successfully, required: false }
 
+  # Test and demo stacks: the clinicians among the job accounts are put in the practitioner register, so they can be given a consultation room.
+  # Adds only what is missing; without job accounts or before the seed it does nothing (init/job-clinicians.sh). compose.live.yaml switches it off.
+  job-clinicians-init:
+    logging: *logs
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    user: "0:0"
+    networks: [backend]
+    entrypoint: ["sh", "/init/job-clinicians.sh"]
+    environment:
+      MEDICURIA_SYNTHETIC_JOB_CLINICIANS: ${MEDICURIA_SYNTHETIC_JOB_CLINICIANS:-1}
+    volumes:
+      - secrets:/secrets:ro
+      - ./init:/init:ro
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
   seed:
     logging: *logs
     image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
@@ -201,11 +217,11 @@ services:
       MEDICURIA_TEST_PORT: "8480"
       # clinical-core runs on Spring Boot. Unset or spring; any other value (jdk included: that server was removed) refuses to start.
       MEDICURIA_CLINICAL_RUNTIME: ${MEDICURIA_CLINICAL_RUNTIME:-}
-      # M11 scheduled escalation of unacknowledged critical results (hospital settings, no default). Unset: clinical-core warns that escalation is
-      # manual only; the production composition root refuses to start with M11 on and these unset.
-      MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID: ${MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID:-}
+      # M11 scheduled escalation of unacknowledged critical results: every 60 seconds, as this service identity (it may only run the sweep). An empty
+      # facility list means every facility of the staff file. The time a doctor has and who is told next are the laboratory's escalation timer.
+      MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID: ${MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID:-00000000-0000-4000-8000-0000000011a3}
       MEDICURIA_M11_CRITICAL_SWEEP_FACILITIES: ${MEDICURIA_M11_CRITICAL_SWEEP_FACILITIES:-}
-      MEDICURIA_M11_CRITICAL_SWEEP_SECONDS: ${MEDICURIA_M11_CRITICAL_SWEEP_SECONDS:-}
+      MEDICURIA_M11_CRITICAL_SWEEP_SECONDS: ${MEDICURIA_M11_CRITICAL_SWEEP_SECONDS:-60}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: clinical-core } }
     depends_on:

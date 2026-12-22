@@ -105,7 +105,10 @@
 .state[data-kind="loading"] svg{animation:kitSpin 1.2s linear infinite}
 @keyframes kitSpin{to{rotate:360deg}}
 @media(prefers-reduced-motion:reduce){.state[data-kind="loading"] svg{animation:none}}
-@media(forced-colors:active){.panel,.tile,.state,.badge{border:1px solid CanvasText}}
+/* Two patients of one list with the same name (HAZ-24): the warning colours of .badge, in lines that wrap inside the patient cell. */
+.sameName{display:flex;align-items:flex-start;gap:var(--space-1);inline-size:fit-content;max-inline-size:100%;margin-block-start:var(--space-1);padding:var(--space-1) var(--space-2);border:1px solid var(--warning-border);border-radius:var(--radius-tag);background:var(--warning-bg);color:var(--warning);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.sameName svg{width:var(--icon-sm);height:var(--icon-sm);flex:none;color:inherit}
+@media(forced-colors:active){.panel,.tile,.state,.badge,.sameName{border:1px solid CanvasText}}
 
 /* Share bar and priority list */
 .meter{display:block;height:6px;border-radius:var(--radius-tag);background:var(--surface-subtle);border:1px solid var(--border);overflow:clip;margin-top:var(--space-1)}

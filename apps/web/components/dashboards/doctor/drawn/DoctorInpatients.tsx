@@ -22,14 +22,17 @@ import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
+import {vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage} from "../../../../lib/clinical/server-message";
-import {confirmAccessible,facilityInputToIso} from "../../kit";
+import {confirmAccessible,facilityInputToIso,SameNameNote} from "../../kit";
+import {sameNames} from "../../../../lib/registry/same-name";
 import {uuidV4} from "../../../../lib/uuid";
 import {EncounterPicker,PatientPicker} from "../../../shared-pickers/pickers";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords} from "./encounter-commands";
-import {askFollowUp,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
+import {askFollowUp,confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
 import {useJsonRead} from "../DrawnMore";
 import {PageMore} from "../PageMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
@@ -104,7 +107,7 @@ const TEXT={
   noPolicy:"No active task category is set up, so a task cannot be given yet. An administrator sets this up.",policyDown:"The task categories could not be read.",
   acceptTransfer:"Accept transfer",recordTransfer:"Record transfer",cancelTransfer:"Cancel transfer",transferSent:"Transfer requested.",transferDone:"Transfer recorded.",
   authority:"Authorised by (name and title)",needAuthority:"Enter who authorises the discharge.",confirmDischarge:"Sign this discharge? Signing ends the visit.",
-  dischargeSummaryFirst:"Write the summary for the patient first.",discharged:"Discharge signed. The ward sees it under Discharges, To authorise.",dischargedFollow:"Follow-up booked.",wardNotTold:"Discharge signed, but the ward was not told. Press Sign discharge again. ",followNotBooked:"Discharge signed and sent to the ward, but the follow-up was not booked. Press Sign discharge again. ",followPast:"The follow-up date cannot be in the past.",afterDischarge:"After discharge",admissionRequested:"Admission requested. The ward and the admissions desk see it under Waiting for a bed.",detailsNotSent:"Admission requested, but the ward asked and the reason were not sent. Press Request admission again. ",needWard:"Choose the ward.",planFold:"Summary for the patient",routine:"Routine",urgent:"Urgent",
+  dischargeSummaryFirst:"Write the summary for the patient first.",dischargedDone:"Discharge signed and confirmed.",bedNotFreed:"Discharge signed, but not confirmed yet, so the bed is not free. Press Sign discharge again. ",discharged:"Discharge signed. The ward sees it under Discharges, To authorise.",dischargedFollow:"Follow-up booked.",wardNotTold:"Discharge signed, but the ward was not told. Press Sign discharge again. ",followNotBooked:"Discharge signed and sent to the ward, but the follow-up was not booked. Press Sign discharge again. ",followPast:"The follow-up date cannot be in the past.",afterDischarge:"After discharge",admissionRequested:"Admission requested. The ward and the admissions desk see it under Waiting for a bed.",detailsNotSent:"Admission requested, but the ward asked and the reason were not sent. Press Request admission again. ",needWard:"Choose the ward.",planFold:"Summary for the patient",routine:"Routine",urgent:"Urgent",
   bedAssigned:"Patient admitted to this bed.",bedReserved:"Bed reserved for this admission.",bedReleased:"Bed released.",bedCleanMarked:"Bed marked: needs cleaning.",cleaningFinished:"Cleaning finished",bedCleanDone:"Cleaning finished: the bed is ready for a patient.",transferPatient:"Transfer a patient",needPatientStay:"Choose the patient and the visit first.",releaseReason:"Release reason",
   relDischarge:"Discharged",relTransfer:"Transferred",relBedChange:"Bed change",relError:"Assigned in error",relDeceased:"Deceased",
   reservationEnded:"Reservation ended. The bed is free.",letter:"Discharge letter",previewLetter:"Preview letter",openLetter:"Open letter",close:"Close",
@@ -130,7 +133,7 @@ const TEXT={
   noPolicy:"Aucun type de tâche actif n’est configuré : une tâche ne peut pas encore être confiée. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus.",
   acceptTransfer:"Accepter le transfert",recordTransfer:"Enregistrer le transfert",cancelTransfer:"Annuler le transfert",transferSent:"Transfert demandé.",transferDone:"Transfert enregistré.",
   authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",confirmDischarge:"Signer cette sortie ? La signature termine la visite.",
-  dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",discharged:"Sortie signée. Le service la voit dans Sorties, À autoriser.",dischargedFollow:"Suivi programmé.",wardNotTold:"Sortie signée, mais le service n’a pas été prévenu. Appuyez de nouveau sur Signer la sortie. ",followNotBooked:"Sortie signée et envoyée au service, mais le suivi n’a pas été programmé. Appuyez de nouveau sur Signer la sortie. ",followPast:"La date de suivi ne peut pas être passée.",afterDischarge:"Après la sortie",admissionRequested:"Admission demandée. Le service et le bureau des admissions la voient dans Attendent un lit.",detailsNotSent:"Admission demandée, mais le service demandé et le motif n’ont pas été envoyés. Appuyez de nouveau sur Demander l’admission. ",needWard:"Choisissez le service.",planFold:"Résumé pour le patient",routine:"Normal",urgent:"Urgente",
+  dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",dischargedDone:"Sortie signée et confirmée.",bedNotFreed:"Sortie signée, mais pas encore confirmée : le lit n’est pas libre. Appuyez de nouveau sur Signer la sortie. ",discharged:"Sortie signée. Le service la voit dans Sorties, À autoriser.",dischargedFollow:"Suivi programmé.",wardNotTold:"Sortie signée, mais le service n’a pas été prévenu. Appuyez de nouveau sur Signer la sortie. ",followNotBooked:"Sortie signée et envoyée au service, mais le suivi n’a pas été programmé. Appuyez de nouveau sur Signer la sortie. ",followPast:"La date de suivi ne peut pas être passée.",afterDischarge:"Après la sortie",admissionRequested:"Admission demandée. Le service et le bureau des admissions la voient dans Attendent un lit.",detailsNotSent:"Admission demandée, mais le service demandé et le motif n’ont pas été envoyés. Appuyez de nouveau sur Demander l’admission. ",needWard:"Choisissez le service.",planFold:"Résumé pour le patient",routine:"Normal",urgent:"Urgente",
   bedAssigned:"Patient admis dans ce lit.",bedReserved:"Lit réservé pour cette admission.",bedReleased:"Lit libéré.",bedCleanMarked:"Lit marqué : à nettoyer.",cleaningFinished:"Nettoyage terminé",bedCleanDone:"Nettoyage terminé : le lit est prêt pour un patient.",transferPatient:"Transférer un patient",needPatientStay:"Choisissez d’abord le patient et la consultation.",releaseReason:"Motif de sortie du lit",
   relDischarge:"Sortie",relTransfer:"Transfert",relBedChange:"Changement de lit",relError:"Attribué par erreur",relDeceased:"Décès",
   reservationEnded:"Réservation levée. Le lit est libre.",letter:"Lettre de sortie",previewLetter:"Aperçu de la lettre",openLetter:"Ouvrir la lettre",close:"Fermer",
@@ -178,6 +181,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   return()=>c.abort();},[occupancy.data,boardTick]);
  const bedPatients=Object.values(boards).flatMap(b=>b==="unread"?[]:b.map(x=>x.patientId)).filter((x):x is string=>!!x&&UUID.test(x)).map(x=>x.toLowerCase());
  const who=usePatientIdentities([...visits.map(v=>v.patientId),...bedPatients]);
+ const same=sameNames([...visits.map(v=>v.patientId),...bedPatients],id=>who[id]);
  const [tab,setTab]=useState<Tab>(initialTab),[q,setQ]=useState(""),[sub,setSub]=useState(initialSub);
  const [drawer,setDrawer]=useState<{kind:"stay";v:Visit}|{kind:"bed";ward:string;b:BedRow}|{kind:"admit"}|{kind:"transfer"|"discharge";v:Visit}|{kind:"letter";v:Visit;condition:string;summary:string;follow:string}|{kind:"death"}|null>(null);
  const [bedPatient,setBedPatient]=useState(""),[bedEncounter,setBedEncounter]=useState(""),[bedReleaseReason,setBedReleaseReason]=useState("DISCHARGED");
@@ -253,7 +257,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    if(!sent.ok){setDrawerError(t.detailsNotSent+refusedWords(sent.code,lang));return;}
    setDrawerMsg(t.admissionRequested);
   }finally{setDrawerBusy(false);}};
- /** Signs the discharge, proposes its outcome to the ward (a second person confirms it and the bed is freed) and books the follow-up. Each step
+ /** Signs the discharge, proposes its outcome to the ward (the bed is freed when it is confirmed; the doctor may confirm it unless the hospital asks for a second person) and books the follow-up. Each step
   *  already done is skipped, so pressing again after a failure sends only what is missing. */
  const signDischarge=async(v:Visit)=>{
   if(!disSummary.trim()){setDrawerError(t.dischargeSummaryFirst);return;}
@@ -283,18 +287,27 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    const told=await proposeStayOutcome(v,"DISCHARGED",why,encounters);
    if(!told.ok){setDrawerBusy(false);setDrawerError(t.wardNotTold+refusedWords(told.code,lang));return;}
   }
+  // The outcome is confirmed at once and the bed is free. It waits on the ward's list only where the hospital asks for a second person.
+  const end=await confirmStayOutcome(v,encounters);
+  if(!end.ok&&!end.waiting){setDrawerBusy(false);setDrawerError(t.bedNotFreed+refusedWords(end.code,lang));return;}
   if(disFollow&&!followsBooked.has(v.encounterId)){
    const follow=await askFollowUp(v.patientId,disFollow,t.afterDischarge,encounters);
    if(!follow.ok){setDrawerBusy(false);setDrawerError(t.followNotBooked+refusedWords(follow.code,lang));return;}
    followsBooked.add(v.encounterId);
   }
   setDrawerBusy(false);
-  setDrawerMsg(t.discharged+(disFollow?" "+t.dischargedFollow:""));};
+  setDrawerMsg((end.ok?t.dischargedDone:t.discharged)+(disFollow?" "+t.dischargedFollow:""));};
  const bedBusyRef=useRef(false);
  const bedAssign=async(b:BedRow)=>{
   if(!bedPatient||!bedEncounter){setDrawerError(t.needPatientStay);return;}
   if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
-  const r=await bff("beds","POST","assign/"+b.bedId,{body:{commandId:uuidV4(),encounterId:bedEncounter.toLowerCase(),patientId:bedPatient.toLowerCase()}});
+  const assign=()=>bff("beds","POST","assign/"+b.bedId,{body:{commandId:uuidV4(),encounterId:bedEncounter.toLowerCase(),patientId:bedPatient.toLowerCase()}});
+  let r=await assign();
+  // A bed is given only to the visit it is reserved for: the doctor's one press reserves it, then gives it.
+  if(!r.ok&&r.error==="bed_not_proposed"){
+   const kept=await adtCommand(bedPatient,bedEncounter,"encounter.propose_bed",{bedId:b.bedId},encounters);
+   if(kept.ok)r=await assign();
+  }
   bedBusyRef.current=false;setDrawerBusy(false);
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
   setDrawerMsg(t.bedAssigned);};
@@ -396,7 +409,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <Unread phase={mine.phase} lang={lang} what={t.what}/>
     {ready&&<Table lang={lang} caption={t.mine} empty={list.length===0} cols={[{icon:Bed,label:t.bed},{icon:User,label:t.patient},{icon:IdCard,label:t.mrn},{icon:Clock,label:t.day},{icon:ClipboardList,label:t.diagnosis},{icon:HeartPulse,label:t.vitals},{icon:ListChecks,label:t.state},{icon:MousePointerClick,label:t.action}]}>
      {list.map(v=><tr key={v.encounterId}>
-      <td>{where(v)}</td><td><PatientWho who={who[v.patientId]} lang={lang}/></td>
+      <td>{where(v)}</td><td><PatientWho who={who[v.patientId]} lang={lang}/><SameNameNote is={same.get(v.patientId)} lang={lang}/></td>
       <td>{v.recordNumber?v.recordNumber:<><span aria-hidden="true">—</span><span className={cx.why}>{t.noDetail}</span></>}</td><td>{daysSince(v.startedAt,now)??"—"}</td>
       <td>{dxText(v.encounterId)}</td><td><LatestVitals patientId={v.patientId} encounterId={v.encounterId} lang={lang}/></td>
       <td>{v.stage==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:seenToday(v)?<Pill tone="ok">{t.seenToday}</Pill>:<Pill tone="rou">{t.active}</Pill>}</td>
@@ -457,7 +470,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
      :<Btn icon={SprayCan} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b)}>{t.needsCleaning}</Btn>}</Acts></>}
   </Drawer>}
   {drawer?.kind==="admit"&&<Drawer title={t.admit} onClose={()=>setDrawer(null)} lang={lang}>
-   <PatientPicker id="ip-ap" lang={lang} label={t.patient} value={admitPatient} onChange={v=>{setAdmitPatient(v);setAdmitEncounter("");}}/>
+   <PatientPicker id="ip-ap" lang={lang} label={t.patient} value={admitPatient} onChange={v=>{if(v!==admitPatient){setAdmitReason("");setAdmitWard("");}setAdmitPatient(v);setAdmitEncounter("");}}/>
    {admitPatient&&<EncounterPicker id="ip-ae" lang={lang} patient={admitPatient} value={admitEncounter} onChange={setAdmitEncounter}/>}
    <Field id="ip-aw" label={t.ward}><select id="ip-aw" className={cx.in} value={admitWard} onChange={e=>setAdmitWard(e.target.value)}>
     <option value="">—</option>{(occupancy.data??[]).map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></Field>
@@ -479,6 +492,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   </Drawer>}
   {drawer?.kind==="discharge"&&<Drawer title={t.discharge+" "+name(drawer.v.patientId)} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
+   {/* What is still open, before the doctor signs. It informs; signing never waits for it. */}
+   <OpenOrdersNotice patient={drawer.v.patientId} encounter={drawer.v.encounterId} lang={lang}/><div className={cx.gap10}/>
    <Field id="ip-dc" label={t.condition}><select id="ip-dc" className={cx.in} value={disCondition} onChange={e=>setDisCondition(e.target.value)}><option value="Improved">{t.improved}</option><option value="Unchanged">{t.unchanged}</option><option value="Against advice">{t.against}</option></select></Field>
    <Field id="ip-ds" label={t.summary}><textarea id="ip-ds" className={cx.in} maxLength={4000} value={disSummary} onChange={e=>setDisSummary(e.target.value)}/></Field>
    <Field id="ip-dd" label={t.fuDate}><DateInput id="ip-dd" type="date" min={facilityToday()} className={cx.in} value={disFollow} onChange={e=>setDisFollow(e.target.value)}/></Field>
@@ -571,19 +586,18 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
 }
 export default DoctorInpatients;
 
-/** The latest vital signs of a stay, one read per measure from the longitudinal record (the chart's own read); "—" when none or not readable. */
-const VITAL_CODES=[["BP_SYSTOLIC","BP"],["BP_DIASTOLIC",""],["HEART_RATE","HR"],["BODY_TEMPERATURE","T"],["SPO2","SpO₂"]] as const;
-function LatestVitals({patientId,encounterId}:{patientId:string;encounterId:string;lang:Lang}){
+/** The latest vital signs of a stay, one read per measure from the longitudinal record (the chart's own read): "—" when none is recorded, words when a read failed. */
+const VITAL_CODES=["BP_SYSTOLIC","BP_DIASTOLIC","HEART_RATE","BODY_TEMPERATURE","SPO2"] as const;
+function LatestVitals({patientId,encounterId,lang}:{patientId:string;encounterId:string;lang:Lang}){
  const [line,setLine]=useState<string|null>(null);
  useEffect(()=>{
   const c=new AbortController();
   const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId)+"/observations?limit=1&code=";
-  void Promise.all(VITAL_CODES.map(([code])=>fetch(base+code,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal})
-   .then(r=>r.ok?r.json():null).then((b:{data?:{observations?:{value?:unknown;unit?:unknown}[]}}|null)=>{const o=b?.data?.observations?.[0];return o&&typeof o.value==="string"?{v:o.value,u:typeof o.unit==="string"?o.unit:""}:null;}).catch(()=>null)))
-   .then(v=>{if(c.signal.aborted)return;const [sys,dia,hr,temp,spo2]=v;const parts:string[]=[];
-    if(sys)parts.push("BP "+sys.v+(dia?"/"+dia.v:"")+" "+sys.u);if(hr)parts.push("HR "+hr.v+" "+hr.u);if(temp)parts.push("T "+temp.v+" "+temp.u);if(spo2)parts.push("SpO₂ "+spo2.v+spo2.u);
-    setLine(parts.length?parts.join(" · "):"—");});
+  void Promise.all(VITAL_CODES.map((code):Promise<VitalRead>=>fetch(base+code,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal})
+   .then(r=>r.ok?r.json():null).then((b:{data?:{observations?:{value?:unknown;unit?:unknown}[]}}|null):VitalRead=>{const list=b?.data?.observations;if(!Array.isArray(list))return {ok:false};
+    const o=list[0];return {ok:true,v:typeof o?.value==="string"?o.value:null,u:typeof o?.unit==="string"?o.unit:""};}).catch(():VitalRead=>({ok:false}))))
+   .then(v=>{if(!c.signal.aborted)setLine(vitalsLine(v,lang));});
   return()=>c.abort();
- },[patientId,encounterId]);
+ },[patientId,encounterId,lang]);
  return <>{line??"…"}</>;
 }

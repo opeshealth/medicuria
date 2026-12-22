@@ -5,10 +5,27 @@
  * record page, the hospital forms and the next clinical step for the same patient. These are links only: the laboratory service and each
  * receiving page still decide who may do what.
  */
-import {createContext,useContext,type ReactNode} from "react";
+import {createContext,useContext,useEffect,useState,type ReactNode} from "react";
 import type {LabViewer} from "../lab-drawn-route";
 
 const LAB_ONLY:LabViewer={office:false,next:[]};
 const ViewerContext=createContext<LabViewer>(LAB_ONLY);
 export function useLabViewer():LabViewer{return useContext(ViewerContext);}
+let rightsRead:Promise<string[]|null>|null=null;
+/** The signed-in person's clinical rights (GET my-capabilities), asked once by the parts of a page that open together; null when unread. */
+function readRights():Promise<string[]|null>{
+ if(!rightsRead){const asked=fetch("/api/clinical/my-capabilities",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+   .then(r=>r.ok?r.json() as Promise<{capabilities?:unknown}>:null).then(v=>Array.isArray(v?.capabilities)?v.capabilities as string[]:null).catch(()=>null);
+  rightsRead=asked;void asked.then(()=>setTimeout(()=>{rightsRead=null;},1000));}
+ return rightsRead;
+}
+/**
+ * May this person create or cancel a laboratory request (lab:order)? null while it is read. Unread afterwards: the laboratory, which normally
+ * does not hold it, is not offered the buttons; everybody else keeps them and the service decides.
+ */
+export function useMayOrderLab():boolean|null{
+ const {office}=useLabViewer();const [may,setMay]=useState<boolean|null>(null);
+ useEffect(()=>{let live=true;void readRights().then(r=>{if(live)setMay(r?r.includes("lab:order"):office);});return()=>{live=false;};},[office]);
+ return may;
+}
 export function LabViewerScope({viewer,children}:{viewer:LabViewer;children:ReactNode}){return <ViewerContext.Provider value={viewer}>{children}</ViewerContext.Provider>;}

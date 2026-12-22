@@ -17,8 +17,8 @@
   "table": "clinical_workflow_rules",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On (default): when an allergy is recorded, the prescriber sees the allergies in words and must confirm having read them before the prescription is signed. Off: the allergies are still shown, but nothing is asked. The system does not compare the medicine with the allergies.",
-  "helpFr": "Activé (défaut) : lorsqu'une allergie est enregistrée, le prescripteur voit les allergies en toutes lettres et doit confirmer les avoir lues avant de signer l'ordonnance. Désactivé : les allergies restent affichées, mais rien n'est demandé. Le système ne compare pas le médicament aux allergies.",
+  "helpEn": "On (default): when an allergy is recorded, the prescriber sees the allergies in words and must confirm having read them before the prescription is signed. When the allergies were never assessed, the prescriber is told so and confirms with one tick. Off: the allergies are still shown, but nothing is asked. The system does not compare the medicine with the allergies.",
+  "helpFr": "Activé (défaut) : lorsqu'une allergie est enregistrée, le prescripteur voit les allergies en toutes lettres et doit confirmer les avoir lues avant de signer l'ordonnance. Lorsque les allergies n'ont jamais été évaluées, le prescripteur en est averti et confirme en cochant une seule case. Désactivé : les allergies restent affichées, mais rien n'est demandé. Le système ne compare pas le médicament aux allergies.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "prescription_allergies_read_before_signing",
@@ -48,6 +48,59 @@
     ],
     "fixed": {
      "key": "prescription.allergies_read_before_signing"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.prescription.unknown_inputs_doctor_may_proceed",
+  "module": "M08",
+  "labelEn": "The prescriber may go on when safety information cannot be known",
+  "labelFr": "Le prescripteur peut poursuivre lorsqu'une information de sécurité ne peut pas être connue",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/prescription.unknown_inputs_doctor_may_proceed",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_prescription",
+  "basis": "Owner decision, 22 December 2026: the doctor has the final say on treatment and no step may block care. The checks still run and warn; the same prescriber names what is missing (for example an allergy status, weight, age or kidney function) with one tick, never a second person. A known allergy or interaction conflict is not covered. The database stamps the rule on each signing. Every change keeps its author, time and reason.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): when safety information is missing or cannot be known, the prescriber is told what is missing and may go on with one tick, which is kept on the prescription. Off: the prescription waits until the information is recorded.",
+  "helpFr": "Activé (défaut) : lorsqu'une information de sécurité manque ou ne peut pas être connue, le prescripteur voit ce qui manque et peut poursuivre en cochant une case, conservée sur l'ordonnance. Désactivé : l'ordonnance attend que l'information soit enregistrée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "prescription_unknown_inputs_doctor_may_proceed",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "prescription.unknown_inputs_doctor_may_proceed"
     }
    }
   }

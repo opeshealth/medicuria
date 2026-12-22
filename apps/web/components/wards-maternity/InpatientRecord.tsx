@@ -29,6 +29,7 @@ import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords,allergyWords} from "../../lib/allergies/allergy-reading.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {OpenOrdersNotice} from "../encounters/OpenOrdersNotice";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {WHY_NOT} from "../../lib/nursing/carry-out.mjs";
 import {PrintListButton,RetireRuleButton,WardFormButton} from "./WardDialogs";
@@ -238,7 +239,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
     body:JSON.stringify({recipientRef:"alert:doctor-on-duty",title:(tr(l,["Urgent: ward patient","Urgent : patient du service"])+" "+name+(bed?" · "+tr(l,["Bed","Lit"])+" "+bed:"")).slice(0,200),body:why.slice(0,2000),severity:"HIGH",locale:l,commandId:cmd})}).catch(()=>null);
    return r?.ok?done():refused(r?.status??0);};
   // Longitudinal ADT transfer, second step: the receiving person accepts a requested transfer (encounter.accept_transfer; the service
-  //  refuses the person who requested it and anyone without encounter.transfer.accept).
+  //  refuses anyone without encounter.transfer.accept, and the person who requested it where the hospital asks for a second person).
   if(k==="taccept")return async()=>{
    const s0=await readEncounterSummary(p,e);
    if(!("revision" in s0))return refused(s0.status);
@@ -322,7 +323,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
   const o=r.outcome;
   if(!o||o.outcome!==want){setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who)],warning:failed(r)??tr(l,["No such outcome has been recorded for this stay.","Aucune issue de ce type n’est enregistrée pour ce séjour."])});return;}
   setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who),sec(title,[[tr(l,["Recorded","Enregistré"]),hhmm(o.proposedAt)],[tr(l,["Details","Détails"]),o.reason],[tr(l,["Prepared by","Préparé par"]),o.proposedBy?staff(o.proposedBy):"—"],
-   [tr(l,["Authorised by","Autorisé par"]),o.confirmedBy?staff(o.confirmedBy)+" · "+hhmm(o.confirmedAt):tr(l,["Waiting for a second person","En attente d’une seconde personne"])]]),
+   [tr(l,["Authorised by","Autorisé par"]),o.confirmedBy?staff(o.confirmedBy)+" · "+hhmm(o.confirmedAt):tr(l,["Waiting for confirmation","En attente de confirmation"])]]),
    ...(key==="dc"?[sec(tr(l,["Admission","Admission"]),kvOf("summary",1,summary))]:[])]});
  };
  const idn=usePatientIdentities(patientId&&uuid.test(patientId)?[patientId]:[]);
@@ -330,7 +331,8 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
  const dlg=form&&(()=>{const s=recordForm(form,l);
   if(form==="taskdone")s.fields=[{name:"task",label:tr(l,["Task","Tâche"]),type:"select",required:true,options:(read.tasks??[]).map(x=>[x.taskId,x.label] as [string,string])},
    {...s.fields[0],options:[["DONE",tr(l,["Done","Fait"])] as [string,string],...WHY_NOT.map(w=>[w.code,tr(l,["Not done: ","Non fait : "])+(l==="fr"?w.fr:w.en)] as [string,string])]},...s.fields.slice(1)];
-  if(form==="planreview")s.fields=[{name:"plan",label:tr(l,["Plan","Plan"]),type:"select",required:true,options:(read.plans??[]).map(x=>[x.planId,x.label] as [string,string])},...s.fields];return <FormDialog title={s.title} intro={s.intro} ok={s.ok} fields={s.fields} lang={l} close={tr(l,["Close","Fermer"])} onSubmit={save(form)} notConnected={save(form)?undefined:why} onClose={()=>setForm(null)}/>;})();
+  if(form==="planreview")s.fields=[{name:"plan",label:tr(l,["Plan","Plan"]),type:"select",required:true,options:(read.plans??[]).map(x=>[x.planId,x.label] as [string,string])},...s.fields];return <FormDialog title={s.title} intro={s.intro} ok={s.ok} fields={s.fields} lang={l} close={tr(l,["Close","Fermer"])} onSubmit={save(form)} notConnected={save(form)?undefined:why} onClose={()=>setForm(null)}
+   notice={(form==="dcplan"||form==="dcok")&&patientId&&encounter?<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>:undefined}/>;})();
  return <div lang={l} data-ward-view="record"><WardShell>
   <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={screenPath("M04-S04")}/>
   <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={(bed?tr(l,["Bed","Lit"])+" "+bed:"—")}/>

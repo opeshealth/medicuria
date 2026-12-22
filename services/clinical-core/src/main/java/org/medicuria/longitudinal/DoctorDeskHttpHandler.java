@@ -20,12 +20,14 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/orders/result-reviews   {commandId,source,sourceId,versionRef?,patientId,resultName,critical,actionCode?}
  *   GET  /api/v1/clinical/orders/desk-settings    the hospital's settings of both pages
  *   POST /api/v1/clinical/orders/desk-settings    {commandId,expectedVersion,reasonCode, and the settings to change} (clinical:workflow_rules)
+ *   GET  /api/v1/clinical/orders/open/{patientId}/{encounterId}   what is still open before a discharge is signed (information only)
  */
 final class DoctorDeskHttpHandler {
  static final String REVIEWS="/api/v1/clinical/orders/result-reviews",SETTINGS="/api/v1/clinical/orders/desk-settings";
- static boolean handles(String rawPath){return REVIEWS.equals(rawPath)||SETTINGS.equals(rawPath);}
+ static boolean handles(String rawPath){return REVIEWS.equals(rawPath)||SETTINGS.equals(rawPath)||OPEN.matcher(rawPath).matches();}
  private static final int MAX_BODY=8192;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private static final java.util.regex.Pattern OPEN=java.util.regex.Pattern.compile("^/api/v1/clinical/orders/open/("+U+")/("+U+")$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private final BearerAdmission bearer;private final OrderSearchHttpHandler.ScopedConnections connections;private final OrderSearchHttpHandler.Gates gates;private final Clock clock;
  DoctorDeskHttpHandler(BearerAdmission bearer,OrderSearchHttpHandler.ScopedConnections connections,OrderSearchHttpHandler.Gates gates,Clock clock){
@@ -66,7 +68,8 @@ final class DoctorDeskHttpHandler {
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath();
    if(!handles(path)||uri.getRawFragment()!=null){problem(x,404,"not_found",rid);return;}
-   boolean write="POST".equals(x.getRequestMethod());
+   var open=OPEN.matcher(path);
+   boolean write="POST".equals(x.getRequestMethod())&&!open.matches();
    if(!write&&!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
@@ -78,6 +81,10 @@ final class DoctorDeskHttpHandler {
    TrustedAccessContext a=identity.get();
    boolean reviews=REVIEWS.equals(path);
    try{
+    if(open.matches()){
+     UUID patient=UUID.fromString(open.group(1)),encounter=UUID.fromString(open.group(2));
+     ClinicalResponse.send(x,200,render(tx(a,c->OpenOrders.list(c,a,gates,patient,encounter))),rid);return;
+    }
     if(!write){
      if(!reviews&&!a.capabilities().contains(DoctorDeskSettings.CHANGE)&&!a.capabilities().contains("medication:read")&&DoctorResultReviews.READS.stream().noneMatch(a.capabilities()::contains))
       throw new DoctorDeskRefused("permission_denied");

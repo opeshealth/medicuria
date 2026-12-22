@@ -14,9 +14,9 @@ test("a clean order is authorised with the version and revision the prescriber j
   assert.deepEqual(f.calls.at(-1), { method: "POST", route: "authorize/o1", body: { commandId: "c1", ifVersion: 1, basisRevision: 7 } });
 });
 
-test("with no approved interaction list the acknowledgement the service asks for is sent, and only then", async () => {
+test("with no approved interaction list the acknowledgement is sent when the prescriber ticked it", async () => {
   const f = fake({ detail: draft, interactionScreen: ok({ acknowledgementRequired: true }), authorize: ok({}) });
-  await sendToPharmacy(f.call, "o1", "c1");
+  await sendToPharmacy(f.call, "o1", "c1", undefined, true);
   assert.equal(f.calls.at(-1).body.interactionAcknowledgement, INTERACTION_ACK);
   assert.equal(INTERACTION_ACK, readFileSync("apps/web/components/medication/InteractionPanel.tsx", "utf8").match(/export const INTERACTION_ACK="([A-Z_]+)"/)[1]);
 });

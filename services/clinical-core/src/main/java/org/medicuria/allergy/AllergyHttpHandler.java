@@ -42,7 +42,12 @@ public final class AllergyHttpHandler implements HttpHandler {
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final int MAX_BODY=8192,MAX_CONFIG_BODY=SafetyJson.MAX_BYTES;
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;
- public AllergyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate){
+ /** Told after an allergy change is saved, so that the patient's prescriptions can be assessed again. It never undoes the change. */
+ public interface AfterChange {void changed(TrustedAccessContext a,UUID command,UUID patient,Instant now);}
+ private final AfterChange after;
+ public AllergyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate){this(bearer,connections,clock,gate,(a,command,patient,now)->{});}
+ public AllergyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate,AfterChange after){
+  this.after=Objects.requireNonNull(after);
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.gate=Objects.requireNonNull(gate);
  }
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
@@ -167,16 +172,19 @@ public final class AllergyHttpHandler implements HttpHandler {
      case "record"->{
       UUID cmd=uuid(body.get("commandId"));
       var r=svc.record(a,cmd,id,entry(withoutCommand(body),true),now);
+      changed(a,cmd,id,now);
       send(x,r.replayed()?200:201,SafetyJson.render(resultMap(r)),rid);}
      case "correct"->{
       String im=h.getFirst("If-Match");
       if(im==null||!im.matches("\"[1-9][0-9]{0,8}\""))throw new IllegalArgumentException("If-Match");
       UUID cmd=uuid(body.get("commandId"));
       var r=svc.correct(a,cmd,id,Long.parseLong(im.substring(1,im.length()-1)),entry(withoutCommand(body),false),now);
+      changed(a,cmd,svc.patientOf(a,id),now);
       send(x,200,SafetyJson.render(resultMap(r)),rid);}
      case "assess"->{
       allow(body,Set.of("commandId","kind","sourceType"),Set.of("reasonCode","sourceRef"));
       var r=svc.assess(a,uuid(body.get("commandId")),id,req(body,"kind"),opt(body,"reasonCode"),req(body,"sourceType"),opt(body,"sourceRef"),now);
+      changed(a,uuid(body.get("commandId")),id,now);
       Map<String,Object> o=new LinkedHashMap<>();o.put("assessmentId",r.assessmentId().toString());o.put("listVersion",r.listVersion());o.put("safetyRevision",r.safetyRevision());o.put("assessmentState",r.assessmentState());o.put("replay",r.replayed());
       send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
      case "prepare"->{
@@ -195,6 +203,7 @@ public final class AllergyHttpHandler implements HttpHandler {
      default->{
       allow(body,Set.of("commandId","decision"),Set.of("reasonCode"));
       var r=svc.decideReconciliation(a,uuid(body.get("commandId")),id,req(body,"decision"),opt(body,"reasonCode"),now);
+      changed(a,uuid(body.get("commandId")),svc.patientOf(a,id),now);
       Map<String,Object> o=new LinkedHashMap<>();o.put("status",r.status());o.put("listVersion",r.listVersion());o.put("safetyRevision",r.safetyRevision());o.put("replay",r.replayed());
       send(x,200,SafetyJson.render(o),rid);}
     }
@@ -204,6 +213,10 @@ public final class AllergyHttpHandler implements HttpHandler {
     send(x,400,problem(400,"invalid_request"),rid);
    }
   }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
+ }
+ private void changed(TrustedAccessContext a,UUID command,UUID patient,Instant now){
+  if(patient==null)return;
+  try{after.changed(a,command,patient,now);}catch(RuntimeException left){/* the allergy is saved; the prescriptions wait in the doctor's list */}
  }
  static final int PATIENTS_PER_READ=50;
  /** Exactly patients=a,b with 1 to 50 different canonical ids. */

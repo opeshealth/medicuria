@@ -56,6 +56,8 @@ final class LabPgIntegrationTest {
   assertEquals("configuration_empty", refusal(() -> orders(clinician).createOrder(ca, UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null), Instant.now())));
   assertTrue(new LabConfigService(fx.kernel(ca)).list(ca, "TEST").isEmpty(), "ships empty");
   var m = fx.ctx(maker);
+  // the hospital asks for a second person (lab.managerMayApproveOwnProposal off)
+  fx.onePerson(maker, null, false);
   UUID id = new LabConfigService(fx.kernel(m)).propose(m, UUID.randomUUID(), "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN"), Instant.now()).id();
   assertEquals("self_review_refused", refusal(() -> new LabConfigService(fx.kernel(m)).review(m, UUID.randomUUID(), id, true, null, Instant.now())));
   assertEquals("configuration_empty", refusal(() -> orders(clinician).createOrder(ca, UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null), Instant.now())), "a PROPOSED test is not usable");
@@ -101,7 +103,8 @@ final class LabPgIntegrationTest {
   svc.collect(ta, UUID.randomUUID(), specimen, good, Instant.now());
   assertEquals("COLLECTED", scalar("SELECT status FROM lab_orders WHERE order_id=?", order));
   assertEquals("specimen_state", refusal(() -> svc.collect(ta, UUID.randomUUID(), specimen, good, Instant.now())), "collected once");
-  // separation of duties (R-W5-02): the collector cannot receive their own specimen; receipt is a second technician's check
+  // the hospital asks for a second person (lab.samePersonMayReceive off): the collector cannot receive their own specimen
+  fx.onePerson(maker, false, null);
   assertEquals("self_receipt_refused", refusal(() -> svc.receive(ta, UUID.randomUUID(), specimen, sp[1], true, Instant.now())));
   var bench = fx.ctx(UUID.randomUUID());
   var benchSvc = new LabOrderService(fx.kernel(bench));
@@ -154,6 +157,16 @@ final class LabPgIntegrationTest {
   var ta = fx.ctx(tech);
   UUID text = results(tech).enter(ta, UUID.randomUUID(), tr.specimen(), new LabResultService.Entry("SYN-T1", "SYN-A3", "TEXT", "synthetic text", null, null, Instant.now().minusSeconds(1)), Instant.now()).id();
   assertNull(scalar("SELECT interpretation FROM lab_results WHERE result_id=?", text));
+  // no critical limit was compared with these: the validator and the doctor are told why (HAZ-13)
+  assertEquals("NOT_EVALUATED|NO_LIMIT", criticalCheck(rr.order()), "no critical limit is set for the line");
+  assertEquals("NOT_EVALUATED|WORD_RESULT", criticalCheck(tr.order()));
+  fx.configure(maker, checker, "CRITICAL_LIMIT", LabFixture.interval("SYN-T1", "SYN-A2", "SYN-U", "1.0", "20.0"));
+  var checked = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  enter(tech, checked, "SYN-A2", "5.0", "SYN-U");
+  assertEquals("CHECKED|null", criticalCheck(checked.order()));
+  var unitOrder = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  enter(tech, unitOrder, "SYN-A2", "500", "SYN-OTHER-UNIT");
+  assertEquals("NOT_EVALUATED|OTHER_UNIT", criticalCheck(unitOrder.order()), "the limit in force is in another unit");
   // closed value shapes and ordering rules
   assertEquals("test_not_ordered", refusal(() -> results(tech).enter(ta, UUID.randomUUID(), tr.specimen(), quantity("SYN-NOT-ORDERED", "SYN-A1", "1", "SYN-U"), Instant.now())));
   assertEquals("invalid_result", refusal(() -> results(tech).enter(ta, UUID.randomUUID(), tr.specimen(), quantity("SYN-T1", "SYN-A1", "1e5", "SYN-U"), Instant.now())));
@@ -168,6 +181,17 @@ final class LabPgIntegrationTest {
   orders(tech).accept(ta, UUID.randomUUID(), order, Instant.now());
   UUID unreceived = UUID.fromString(specimenOf(order)[0]);
   assertEquals("specimen_not_received", refusal(() -> results(tech).enter(ta, UUID.randomUUID(), unreceived, quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now())));
+ }
+
+ /** criticalCheck and its reason, as the read of an order gives them; the waiting list must say the same. */
+ @SuppressWarnings("unchecked") private String criticalCheck(UUID order) throws Exception {
+  var a = fx.ctx(clinician);
+  var row = ((List<Map<String, Object>>) results(clinician).forOrder(a, order).get("results")).get(0);
+  var waiting = results(clinician).pending(a).stream().filter(m -> row.get("resultId").equals(m.get("resultId"))).findFirst().orElseThrow();
+  assertEquals(row.get("criticalCheck"), waiting.get("criticalCheck"));
+  assertEquals(row.get("criticalCheckReason"), waiting.get("criticalCheckReason"));
+  assertFalse(row.containsKey("criticalCompared") || row.containsKey("criticalOtherUnit"), "working columns are not sent");
+  return row.get("criticalCheck") + "|" + row.get("criticalCheckReason");
  }
 
  /** V1214: with the hospital setting on, the lab:verify job right stands in for a missing LAB_RESULT_VERIFIER entry; the second person and a revoked entry do not change. */
@@ -329,6 +353,59 @@ final class LabPgIntegrationTest {
   assertEquals(0L, count("SELECT count(*) FROM lab_result_verifications WHERE result_id=?", res));
   verify(verifier, res);
   assertEquals(1L, count("SELECT count(*) FROM lab_critical_notifications WHERE result_id=?", res));
+ }
+
+ private UUID acceptedOrder(UUID patient) {
+  var oc = fx.ctx(clinician);
+  UUID order = orders(clinician).createOrder(oc, UUID.randomUUID(), new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null), Instant.now()).id();
+  var lc = fx.ctx(tech);
+  orders(tech).accept(lc, UUID.randomUUID(), order, Instant.now());
+  return order;
+ }
+
+ /** V1221 defaults: the collector receives, and the manager approves their own proposal and their own retirement; each is stamped, checked and audited. */
+ @Test void oneLaboratoryPersonCollectsReceivesAndApprovesByDefault() throws Exception {
+  ready();
+  var m = fx.ctx(maker);
+  var config = new LabConfigService(fx.kernel(m));
+  UUID test = config.propose(m, UUID.randomUUID(), "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN"), Instant.now()).id();
+  assertEquals(true, config.list(m, "TEST").get(0).get("ownProposalAllowed"));
+  config.review(m, UUID.randomUUID(), test, true, null, Instant.now());
+  assertEquals("ACTIVE|true", scalar("SELECT status||'|'||self_review_allowed FROM lab_config_versions WHERE config_id=?", test));
+  assertEquals(2L, count("SELECT count(*) FROM lab_command_audit WHERE aggregate_id=?", test), "proposal and approval are both audited");
+
+  UUID order = acceptedOrder(fx.patient());
+  var ta = fx.ctx(tech);
+  var svc = orders(tech);
+  String[] sp = specimenOf(order);
+  UUID specimen = UUID.fromString(sp[0]);
+  svc.collect(ta, UUID.randomUUID(), specimen, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), sp[1], "EDTA_TUBE", Instant.now()), Instant.now());
+  assertEquals(true, svc.orderDetail(ta, order).get("mayReceiveOwn"));
+  assertEquals("label_mismatch", refusal(() -> svc.receive(ta, UUID.randomUUID(), specimen, "LABAAAAAAAAAA", true, Instant.now())), "the label check stays");
+  svc.receive(ta, UUID.randomUUID(), specimen, sp[1], true, Instant.now());
+  assertEquals("RECEIVED|true", scalar("SELECT status||'|'||same_person_receipt_allowed FROM lab_specimens WHERE specimen_id=?", specimen));
+  UUID result = enter(tech, new LabFixture.Received(null, order, specimen, sp[1]), "SYN-A1", "5.4", "SYN-U");
+  assertEquals("separation_of_duties", refusal(() -> verify(tech, result)), "nobody validates their own result");
+
+  UUID retirement = config.proposeRetirement(m, UUID.randomUUID(), test, "SYNTHETIC-SOURCE-0009", null, Instant.now()).id();
+  config.reviewRetirement(m, UUID.randomUUID(), retirement, true, null, Instant.now());
+  assertEquals("RETIRED", scalar("SELECT status FROM lab_config_versions WHERE config_id=?", test));
+ }
+
+ /** The database holds the setting too: direct SQL by the runtime role cannot receive one's own sample, nor set the stamp. */
+ @Test void theDatabaseRefusesOnesOwnReceiptWhenTheHospitalWantsASecondPerson() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  fx.onePerson(maker, false, null);
+  UUID order = acceptedOrder(fx.patient());
+  var ta = fx.ctx(tech);
+  String[] sp = specimenOf(order);
+  UUID specimen = UUID.fromString(sp[0]);
+  orders(tech).collect(ta, UUID.randomUUID(), specimen, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), sp[1], "EDTA_TUBE", Instant.now()), Instant.now());
+  assertEquals(false, orders(tech).orderDetail(ta, order).get("mayReceiveOwn"));
+  String own = attempt(ta, "UPDATE lab_specimens SET status='RECEIVED', version=version+1, received_by=?, received_at=now(), receive_label_readback=accession_no, condition_acceptable=true WHERE specimen_id=?", tech, specimen);
+  assertTrue(own.startsWith("23514") && own.contains("lab_specimens_receipt_two_people"), own);
+  assertTrue(attempt(ta, "UPDATE lab_specimens SET same_person_receipt_allowed=true WHERE specimen_id=?", specimen).startsWith("42501"), "the stamp is written by the database only");
  }
 
  /** lab.emptyResultLinesAllowed, changed through the settings service as an administrator does. */

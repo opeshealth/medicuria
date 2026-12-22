@@ -14,7 +14,7 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {handoffText,observationReason} from "../../lib/observations/source-reasons.mjs";
 
 /** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
- * The record service enforces who may decide (a different person decides). Denied roles see a neutral denied state. */
+ * The record service enforces who may decide (one or two people for a rule: workflow rule observation.policy_second_person). Denied roles see a neutral denied state. */
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"conflict"|"refused"|"unavailable"|"invalid";
 type Shown=Exclude<Phase,"idle"|"ready">;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
@@ -32,10 +32,10 @@ const t={
   resolutionCode:"Resolution code (capitals, digits, underscore)",release:"Release",discard:"Discard",
   relTitle:"Released, awaiting re-entry",relIntro:"A different person released these. Entering one again records it once as an unverified observation; it still needs independent verification.",
   reenter:"Enter the observation again",reentered:"Entered again once; verification is still required.",emptyRel:"No released value is waiting.",enc:"Visit",
-  pTitle:"Observation policy review",pIntro:"A rule is proposed with a cited source and takes effect only after a different person activates it. No rule exists by default.",
+  pTitle:"Observation policy review",pIntro:"A rule is proposed with a cited source and takes effect only once it is activated. Your hospital decides whether another person must activate it. No rule exists by default.",
   lookup:"Measurement code",history:"Show versions",kind:"Policy kind",lower:"Lower bound",upper:"Upper bound",maxAge:"Maximum age (seconds)",maxFuture:"Maximum future skew (seconds)",
   sourceRef:"Source reference (guideline or approval)",popNote:"Population note (optional)",propose:"Propose policy",version:"Version",status:"Status",activate:"Activate",rejectP:"Reject",retire:"Retire",
-  note:"Reviewer note",proposed:"Proposal recorded; a different person must activate it.",decided:"Decision recorded:",confirmTitle:"Confirm",confirmFor:"for",yes:"Confirm",current:"Current visit"},
+  note:"Reviewer note",proposed:"Proposal recorded; it takes effect once it is activated.",decided:"Decision recorded:",confirmTitle:"Confirm",confirmFor:"for",yes:"Confirm",current:"Current visit"},
  fr:{lang:"English",loading:"Chargement…",saving:"Enregistrement…",login:"Connectez-vous pour continuer.",
   denied:"Introuvable, ou votre rôle ne le permet pas.",conflict:"Non appliqué : une autre personne doit décider, ou le dossier a déjà changé.",
   refused:"Cette demande n’a pas été acceptée. Rien n’a été modifié.",unavailable:"Le dossier n’a pas pu être consulté à l’instant.",invalid:"Renseignez les champs obligatoires.",
@@ -44,10 +44,10 @@ const t={
   resolutionCode:"Code de résolution (majuscules, chiffres, souligné)",release:"Libérer",discard:"Écarter",
   relTitle:"Libérés, en attente de réinsertion",relIntro:"Une autre personne les a libérés. La nouvelle saisie enregistre l’élément une seule fois comme observation non vérifiée ; une vérification indépendante reste requise.",
   reenter:"Saisir de nouveau l’observation",reentered:"Saisie de nouveau une seule fois ; la vérification reste requise.",emptyRel:"Aucune valeur libérée en attente.",enc:"Séjour",
-  pTitle:"Révision des politiques d’observation",pIntro:"Une règle est proposée avec une source citée et ne prend effet qu’après activation par une autre personne. Aucune règle n’existe par défaut.",
+  pTitle:"Révision des politiques d’observation",pIntro:"Une règle est proposée avec une source citée et ne prend effet qu’une fois activée. Votre hôpital décide si une autre personne doit l’activer. Aucune règle n’existe par défaut.",
   lookup:"Code de la mesure",history:"Afficher les versions",kind:"Type de politique",lower:"Borne inférieure",upper:"Borne supérieure",maxAge:"Âge maximal (secondes)",maxFuture:"Décalage futur maximal (secondes)",
   sourceRef:"Référence de source (directive ou approbation)",popNote:"Note de population (facultatif)",propose:"Proposer la politique",version:"Version",status:"Statut",activate:"Activer",rejectP:"Rejeter",retire:"Retirer",
-  note:"Note du réviseur",proposed:"Proposition enregistrée ; une autre personne doit l’activer.",decided:"Décision enregistrée :",confirmTitle:"Confirmer",confirmFor:"pour",yes:"Confirmer",current:"Séjour en cours"}
+  note:"Note du réviseur",proposed:"Proposition enregistrée ; elle prend effet une fois activée.",decided:"Décision enregistrée :",confirmTitle:"Confirmer",confirmFor:"pour",yes:"Confirmer",current:"Séjour en cours"}
 };
 const post=(url:string,body:unknown)=>fetch(url,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(body)});
 /** Loading, sign-in, refusal and failure of a read, with a way to try again. Nothing is drawn while the list itself is on screen. */

@@ -30,7 +30,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Contract: contracts/openapi/medicuria-clinical-order-search-v1.json. Read only: no audit row (reads of these lists are not audited by their owners either).
  */
 @Controller
-@RequestMapping({"/api/v1/clinical/orders/search","/api/v1/clinical/orders/result-reviews","/api/v1/clinical/orders/desk-settings"})
+@RequestMapping({"/api/v1/clinical/orders/search","/api/v1/clinical/orders/result-reviews","/api/v1/clinical/orders/desk-settings","/api/v1/clinical/orders/open/{patientId}/{encounterId}"})
 public final class OrderSearchHttpHandler {
  /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
  public static boolean owns(String rawPath){return handles(rawPath);}

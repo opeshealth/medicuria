@@ -11,6 +11,8 @@ import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {SameNameNote} from "../dashboards/kit";
+import {sameNames} from "../../lib/registry/same-name";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {SpecPage,type PageSpec,type PageText} from "../drawn-work/DrawnWork";
 import {w14} from "../drawn-work/words14";
@@ -275,6 +277,8 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  })();return()=>{live=false;};},[l]);
  const list=Array.isArray(rows)?rows:[];
  const who=usePatientIdentities(list.map(r=>r.patientId));
+ // HAZ-24: two inpatients of the same name are both marked, also when a search shows only one of them.
+ const same=sameNames(list.map(r=>r.patientId),id=>who[id]);
  const shown=list.filter(r=>!q.trim()||(r.bed+" "+patientLabel(who[r.patientId],l)).toLowerCase().includes(q.trim().toLowerCase()));
  const ST:Record<string,[string,string]>={OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
  const open=(r:R)=>wardViewPath("record")+"?"+new URLSearchParams({patientId:r.patientId,bed:r.bed,...(r.encounterId?{encounter:r.encounterId}:{})}).toString();
@@ -285,7 +289,7 @@ function WardInpatients({l}:{l:"en"|"fr"}){
   <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
    <div className="list-rows-wrap"><table className="list-rows"><caption className="sr-only">{tw(l,["Inpatients","Patients hospitalisés"])}</caption>
     <thead><tr>{[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]].map(c=><th key={c[0]} scope="col">{tw(l,c as [string,string])}</th>)}<th scope="col"><span className="sr-only">{tw(l,["Open","Ouvrir"])}</span></th></tr></thead>
-    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}</td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
+    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}<SameNameNote is={same.get(r.patientId)} lang={l}/></td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
      <td data-action=""><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>

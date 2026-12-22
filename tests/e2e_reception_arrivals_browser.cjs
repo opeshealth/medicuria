@@ -193,7 +193,9 @@ async function addWalkIn(page, lang, s, name) {
   }
   await svc.selectOption(opts[0]);
   s.pointId = opts[0];
-  await pref(form.locator('[data-reception-field="reason"]'), fieldByLabel(form, t.visitReason)).fill("SYNTHETIC-E2E walk-in");
+  // The reason is asked for only where the consultation point has a written question to keep it in; otherwise the form says who asks it.
+  const reason = pref(form.locator('[data-reception-field="reason"]'), fieldByLabel(form, t.visitReason));
+  if (await reason.count()) await reason.fill("SYNTHETIC-E2E walk-in");
   const created = awaitResponse(page, r => isPost(r, /\/api\/clinical\/triage\/arrivals$/));
   await pref(form.locator("[data-reception-walk-in-add]"), form.getByRole("button", { name: t.add, exact: true })).click();
   const cr = await created; if (!okStatus(cr?.status())) throw new Error(`walk-in ${cr?.status()}`);

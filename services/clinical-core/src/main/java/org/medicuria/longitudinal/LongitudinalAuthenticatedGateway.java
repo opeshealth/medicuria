@@ -44,11 +44,20 @@ public final class LongitudinalAuthenticatedGateway {
   private final QuarantineSink quarantine;
   private final AlertSink alerts;
   private final NoteSigningPolicy signing;
-  /** The hospital's note second-review rule (V513), set by the composition root; null keeps the two-person route for every note. */
+  /** The hospital's workflow rules (V513, V1219), set by the composition root; null keeps the two-person route everywhere. */
   private org.medicuria.workflowrules.WorkflowRules.Reader secondReviewRules;
   /** Wires the facility's workflow-rule reader, as the triage gateway is wired; without it no note is ever stamped exempt. */
   public LongitudinalAuthenticatedGateway workflowRules(org.medicuria.workflowrules.WorkflowRules.Reader reader){
     this.secondReviewRules=Objects.requireNonNull(reader);return this;
+  }
+  /** Whether the hospital switched this second-person rule off. No reader, or a rule that cannot be read, keeps the second person. */
+  private boolean alone(TrustedAccessContext identity,org.medicuria.workflowrules.WorkflowRule rule){
+    return secondReviewRules!=null&&!org.medicuria.workflowrules.WorkflowRules.enforced(secondReviewRules,identity,rule);
+  }
+  private static final Set<String> DECIDES_MEASUREMENT=Set.of("observation.verify","observation.reject","observation.verify_correction");
+  /** What the note says to its reader: a note still open is not waiting for a review when its own author may sign it alone now. */
+  private static boolean reviewNeeded(Note n,UUID reader,boolean exempt){
+    return n.secondReviewRequired&&!(exempt&&!n.isImmutable()&&n.parent==null&&n.author.equals(reader));
   }
   /** Whether a new draft by this author is stamped exempt from the second review: the rule is off at this facility AND the author
    *  holds the separate single-sign capability (session and evidence intersection). An unreadable rule keeps the review. */
@@ -84,16 +93,17 @@ public final class LongitudinalAuthenticatedGateway {
   private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
                                     Map<String,String> inputs,Instant now,boolean reviewedRelease){
     // Drawing 21: a correction and its decision also go on the facility worklist, in the same transaction as the record (V962).
+    boolean alone=DECIDES_MEASUREMENT.contains(operation)&&alone(identity,org.medicuria.workflowrules.WorkflowRule.OBSERVATION_VERIFICATION_SECOND_PERSON);
     if(!guard.consults(operation))return ObservationActions.run(core,scope,actor,command,operation,inputs,new ObservationActions.SourceProof(){
         @Override public String device(Observation o){return ObservationActions.SourceProof.NONE.device(o);}
         @Override public void commitWith(java.sql.Connection transaction){
           ObservationCorrectionQueue.project(transaction,scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),actor.id(),command.id(),operation,inputs,now);
         }
-      },in->{});
+      },in->{},alone);
     // Rehearse the command and store nothing. It proves authority, revision and state before any peer is asked, yields the facts the peers need, and releases
     // the patient record: no lock is held across a network call. The real command below fails on any revision change, so it acts on the same facts.
     var rehearsed=new State[1];var validated=new ArrayList<Map<String,String>>();
-    Result rehearsal=ObservationActions.run(new ClinicalCaseCore(rehearsalOf(persistence,rehearsed)),scope,actor,command,operation,inputs,o->null,validated::add);
+    Result rehearsal=ObservationActions.run(new ClinicalCaseCore(rehearsalOf(persistence,rehearsed)),scope,actor,command,operation,inputs,o->null,validated::add,alone);
     if(rehearsal.replay())return rehearsal;
     var in=validated.getFirst();
     Observation subject=subjectOf(rehearsed[0],in);
@@ -132,7 +142,7 @@ public final class LongitudinalAuthenticatedGateway {
           if(raised!=null)alerts.record(transaction,identity,raised);
           ObservationCorrectionQueue.project(transaction,scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),actor.id(),command.id(),operation,inputs,now);
         }
-      },x->{});
+      },x->{},alone);
     }catch(ObservationAdmissionGuard.Quarantined q){
       if(quarantine==null)throw new ObservationAdmissionGuard.Refusal(q.decision().reasonCode());
       quarantine.quarantine(identity,new QuarantineRequest(command.id(),scope.patient(),scope.encounter(),operation,
@@ -175,7 +185,9 @@ public final class LongitudinalAuthenticatedGateway {
     Actor actor=authorize(identity,proof,scope,cap,serverNow);
     // The action timestamp must be supplied by the trusted server clock, not from a client request.
     if(!serverNow.equals(command.at()))throw new SecurityException("untrusted command timestamp");
-    if(operation.startsWith("encounter."))return EncounterActions.run(core,scope,actor,command,operation,inputs);
+    if(operation.startsWith("encounter."))return EncounterActions.run(core,scope,actor,command,operation,inputs,new EncounterActions.Alone(
+        operation.endsWith("_admission")&&alone(identity,org.medicuria.workflowrules.WorkflowRule.ENCOUNTER_ADMISSION_SECOND_PERSON),
+        operation.endsWith("_transfer")&&alone(identity,org.medicuria.workflowrules.WorkflowRule.ENCOUNTER_TRANSFER_SECOND_PERSON)));
     if(operation.startsWith("note.")){
       // Signature operations need positive registry authority for the AUTHENTICATED actor, checked before any state change; refusal is indistinguishable from not-found.
       if(!signing.permits(identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
@@ -229,7 +241,8 @@ public final class LongitudinalAuthenticatedGateway {
     Objects.requireNonNull(noteId);State s=read(caller,proof,scope,"note.read",now);
     Note n=ClinicalCaseCore.note(s,noteId);
     if(n.confidential)authorize(caller,proof,scope,"note.read.confidential",now);
-    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,n.signer,n.signedAt,n.requiresCosign&&n.cosigner==null,Map.copyOf(n.sections),n.secondReviewRequired);
+    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,n.signer,n.signedAt,n.requiresCosign&&n.cosigner==null,Map.copyOf(n.sections),
+      reviewNeeded(n,caller.actorId(),n.secondReviewRequired&&singleSignatureExempt(caller,authorize(caller,proof,scope,"note.read",now))));
   }
   /** Bounded note metadata listing; confidential notes must be omitted without explicit privilege. */
   public NoteIndexPage noteIndex(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
@@ -242,7 +255,8 @@ public final class LongitudinalAuthenticatedGateway {
       .filter(n->afterId==null||n.id.compareTo(afterId)>0).sorted(Comparator.comparing(n->n.id))
       .limit(limit+1L).toList();boolean more=candidates.size()>limit;
     List<Note> shown=more?candidates.subList(0,limit):candidates;
-    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential,n.parent,n.secondReviewRequired,n.author,n.signedAt)).toList(),
+    boolean exempt=shown.stream().anyMatch(n->n.secondReviewRequired)&&singleSignatureExempt(caller,authorize(caller,proof,scope,"note.read",now));
+    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential,n.parent,reviewNeeded(n,caller.actorId(),exempt),n.author,n.signedAt)).toList(),
       more?shown.get(shown.size()-1).id:null);
   }
   /** Patient-scoped correction history, including ancestors and descendants. No automatic interpretations. */

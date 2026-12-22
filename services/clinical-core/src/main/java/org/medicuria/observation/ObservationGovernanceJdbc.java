@@ -12,10 +12,12 @@ import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.observation.ObservationPorts.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M06 observation governance on PostgreSQL (V050 + R050): versioned reference-range / plausibility / critical / staleness policies with
- * maker-checker reviewed activation (the reviewer must differ from the proposer; a new activation retires the previous active version in the
+ * reviewed activation (the reviewer differs from the proposer when the hospital rule observation.policy_second_person is on, V1220; a new activation retires the previous active version in the
  * same transaction), and the quarantine store for untrusted measurements (resolved by a different person; the value is held only as an
  * envelope-sealed payload). There are NO built-in thresholds and no seeded rows. Every command is idempotent by command id and writes an
  * outbox event in the same transaction. Tenant, facility and actor come from the trusted context bound to the connection, never from arguments.
@@ -91,7 +93,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    if(p.lower()!=null&&p.upper()!=null&&p.lower().compareTo(p.upper())>0)throw new Refused("invalid_policy");
   }
  }
- /** Proposes the next version of a policy for a code/unit. It has no effect until a DIFFERENT person activates it. */
+ /** Proposes the next version of a policy for a code/unit. It has no effect until it is activated. */
  public Result propose(TrustedAccessContext a,UUID command,PolicyProposal p,Instant now){
   need(a,"observation:policy_propose");validate(p);
   return tx(c->{
@@ -127,13 +129,13 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    }
   }
  }
- /** Maker-checker: the reviewer must hold the review capability and differ from the proposer. Approval retires the previous ACTIVE version atomically. */
+ /** The reviewer must hold the review capability and, when the hospital rule asks for it (V1220), differ from the proposer. Approval retires the previous ACTIVE version atomically. */
  public void activate(TrustedAccessContext reviewer,UUID policyId,String note,Instant now){
   need(reviewer,"observation:policy_review");
   tx(c->{
    UUID[] proposer=new UUID[1];String[] key=new String[3];
    if(!"PROPOSED".equals(statusOf(c,policyId,proposer,key)))throw new Refused("policy_not_pending");
-   if(proposer[0].equals(reviewer.actorId()))throw new Refused("maker_checker");
+   if(proposer[0].equals(reviewer.actorId())&&WorkflowRules.on(c,reviewer,WorkflowRule.OBSERVATION_POLICY_SECOND_PERSON))throw new Refused("maker_checker");
    exec(c,"UPDATE observation_policy_versions SET status='RETIRED',retired_by=?,retired_at=? WHERE status='ACTIVE' AND policy_kind=? AND observation_code=? AND unit=?",
     reviewer.actorId(),now,key[0],key[1],key[2]);
    if(exec(c,"UPDATE observation_policy_versions SET status='ACTIVE',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
@@ -148,7 +150,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   tx(c->{
    UUID[] proposer=new UUID[1];String[] key=new String[3];
    if(!"PROPOSED".equals(statusOf(c,policyId,proposer,key)))throw new Refused("policy_not_pending");
-   if(proposer[0].equals(reviewer.actorId()))throw new Refused("maker_checker");
+   if(proposer[0].equals(reviewer.actorId())&&WorkflowRules.on(c,reviewer,WorkflowRule.OBSERVATION_POLICY_SECOND_PERSON))throw new Refused("maker_checker");
    if(exec(c,"UPDATE observation_policy_versions SET status='REJECTED',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
       reviewer.actorId(),now,note.strip(),policyId)!=1)throw new Refused("policy_not_pending");
    outbox(c,reviewer,"observation_policy",policyId,"observation_policy.rejected",UUID.randomUUID());

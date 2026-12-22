@@ -12,6 +12,7 @@ import {ArrowLeft,CircleDashed,ClipboardCheck,FlaskConical,HeartPulse,Pill,Print
 import {Dw2} from "../drawn/Dw2";
 import {showDate,showTime} from "../../lib/facility-profile";
 import {rowFacts} from "../../lib/consultation/queue-row-words.mjs";
+import {criticalGap} from "../../lib/lab/critical-check.mjs";
 import {printElement} from "../consultation/print-document";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -149,7 +150,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
    <section className={r.box} aria-label={t.lab}><h2><FlaskConical aria-hidden="true"/>{t.lab}</h2>
     {labs.phase!=="ready"?state(labs.phase):!visitLabs.length?<p className={r.state}>{t.none}</p>:
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.test}</th><th>{t.result}</th><th>{t.requestedBy}</th><th>{t.verifiedBy}</th></tr></thead>
-      <tbody>{visitLabs.flatMap(o=>{const res=results(o.orderId);return res&&res.length?res.map((x:LabResult,i)=><tr key={o.orderId+i}><td>{x.test}</td><td>{x.value}</td><td>{name(o.by)}</td><td>{name(x.by)}</td></tr>)
+      <tbody>{visitLabs.flatMap(o=>{const res=results(o.orderId);return res&&res.length?res.map((x:LabResult,i)=><tr key={o.orderId+i}><td>{x.test}</td><td>{x.value}{criticalGap(x.raw,lang)&&<small><br/>{criticalGap(x.raw,lang)!.words}</small>}</td><td>{name(o.by)}</td><td>{name(x.by)}</td></tr>)
        :[<tr key={o.orderId}><td>{o.tests}</td><td>{res===null?"—":words(o.status)}</td><td>{name(o.by)}</td><td>—</td></tr>];})}</tbody></table></div>}
    </section>
    <section className={r.box} aria-label={t.imaging}><h2><ScanLine aria-hidden="true"/>{t.imaging}</h2>

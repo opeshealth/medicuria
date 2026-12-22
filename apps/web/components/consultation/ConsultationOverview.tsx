@@ -1112,7 +1112,7 @@ export default function ConsultationOverview({
    onVitalsSaved={()=>afterSave("vitals","vitals")}
    onNoteSaved={note=>{setNotes(prev=>[note,...(prev??[])]);afterSave("note","notes");}}
    onDxSaved={dx=>{setDiagnoses(prev=>[dx,...prev]);setDxStatus("ready");afterSave("dx","notes");}}
-   onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev]);setMedStatus("ready");afterSave("rx","meds");}}
+   onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev.filter(x=>x.orderId!==rx.orderId)]);setMedStatus("ready");afterSave("rx","meds");}}
    onLabSaved={ord=>{setLabOrders(prev=>[{...ord,tests:ord.tests.map(code=>({code,name:""})),encounter:encounterId},...prev]);setLabStatus("ready");afterSave("lab","diagnostics");}}
    onImgSaved={req=>{setImgRequests(prev=>[{...req,encounter:encounterId},...prev]);setImgStatus("ready");afterSave("img","diagnostics");}}
   />

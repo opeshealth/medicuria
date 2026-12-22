@@ -68,10 +68,11 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
 
  /** The given order source with bedside verification and M30 content unintegrated: every dose is refused at the bedside and content checks until those adapters are reviewed. */
  public static DoseAdministrationPorts ordersOnly(DoseOrderPort orders){var u=unintegrated();return new DoseAdministrationPorts(orders,u.bedside(),u.formulary());}
- /** The M30 content and M36 bedside ports together, or neither: with only one of them configured M09 stays as closed as with none. */
+ /** Without M30 content M09 stays closed. With content but no M36 scanner service, a dose can still be checked by hand (a stated reason and a second person, V161):
+  *  the content check is the real one, every scan stays UNKNOWN and is refused, and DOWNTIME entry stays refused ({@link #bedsideAndContentIntegrated}). */
  public static DoseAdministrationPorts configured(DoseOrderPort orders,Optional<M30Content> content,Map<String,String> env,UUID cell,UUID tenant,Clock clock){
   if(content.isEmpty())return ordersOnly(orders);
-  return M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).map(b->new DoseAdministrationPorts(orders,b,new M30DoseContent(content.get()))).orElseGet(()->ordersOnly(orders)).withWitnessPin(env);
+  return new DoseAdministrationPorts(orders,M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).orElse(NO_BEDSIDE),new M30DoseContent(content.get())).withWitnessPin(env);
  }
  /** Adds the bedside witness PIN when MEDICURIA_M09_WITNESS_PROOF_KEY_FILE names a readable key; otherwise the ports stay as they are. */
  public DoseAdministrationPorts withWitnessPin(Map<String,String> env){

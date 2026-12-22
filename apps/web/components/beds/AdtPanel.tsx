@@ -9,7 +9,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -36,7 +36,7 @@ const dict={
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these figures.",unavailable:"The figures could not be loaded.",
   disposition:"Outcome and admission consent",recordOutcome:"Record an outcome",outcome:"Outcome",reason:"Reason (3 to 500 characters)",pending:"Outcomes waiting for confirmation",noPending:"No outcome is waiting for confirmation.",review:"Review",yours:"Your proposal: another person must confirm it.",proposedAt:"Proposed",patient:"Patient",action:"Action",more:"Only the 100 oldest proposals are shown.",consentTitle:"Admission consent evidence",lastConsent:"Latest consent evidence",noConsent:"No consent evidence recorded for this encounter.",consentUnread:"Consent evidence could not be read.",needStay:"Choose the patient and the stay.",needReason:"Enter a reason of at least 3 characters.",needEvidence:"Enter the consent record reference.",GRANTED:"Granted",REFUSED:"Refused",WITHDRAWN:"Withdrawn",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Legal representative",propose:"Propose outcome",
   confirm:"Confirm outcome",withdraw:"Withdraw proposal",
-  makerChecker:"An outcome is proposed by one person and confirmed by a different person; a death needs its own confirmation right. Confirmation ends the bed stay.",
+  makerChecker:"An outcome is recorded, then confirmed. The same person may do both, unless your hospital asks for a second person; a death needs its own confirmation right. Confirmation ends the bed stay.",
   consentDecision:"Consent decision",consentBasis:"Consent basis",evidence:"Consent record reference",recordConsent:"Record consent evidence",
   denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",current:"Current outcome",noOutcome:"No outcome recorded for this stay.",loading:"Loading…",confirmFor:"for",yes:"Confirm",
   openFolio:"Open patient folio",overrideDischarge:"Emergency override confirm",clearanceBlocked:"Discharge blocked pending financial clearance.",cleared:"Financially cleared",folioDue:"Outstanding balance",printDischarge:"Print discharge summary"},
@@ -47,7 +47,7 @@ const dict={
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir ces chiffres.",unavailable:"Les chiffres n'ont pas pu être chargés.",
   disposition:"Issue du séjour et consentement à l'admission",recordOutcome:"Enregistrer une issue",outcome:"Issue",reason:"Motif (3 à 500 caractères)",pending:"Issues en attente de confirmation",noPending:"Aucune issue n'attend de confirmation.",review:"Examiner",yours:"Votre proposition : une autre personne doit la confirmer.",proposedAt:"Proposée",patient:"Patient",action:"Action",more:"Seules les 100 propositions les plus anciennes sont affichées.",consentTitle:"Preuve de consentement à l'admission",lastConsent:"Dernière preuve de consentement",noConsent:"Aucune preuve de consentement enregistrée pour ce séjour.",consentUnread:"La preuve de consentement n'a pas pu être lue.",needStay:"Choisissez le patient et le séjour.",needReason:"Saisissez un motif d'au moins 3 caractères.",needEvidence:"Saisissez la référence du dossier de consentement.",GRANTED:"Accordé",REFUSED:"Refusé",WITHDRAWN:"Retiré",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Représentant légal",propose:"Proposer l'issue",
   confirm:"Confirmer l'issue",withdraw:"Retirer la proposition",
-  makerChecker:"Une issue est proposée par une personne et confirmée par une autre ; un décès exige un droit de confirmation distinct. La confirmation met fin au séjour en lit.",
+  makerChecker:"Une issue est enregistrée, puis confirmée. La même personne peut faire les deux, sauf si votre hôpital demande une seconde personne ; un décès exige un droit de confirmation distinct. La confirmation met fin au séjour en lit.",
   consentDecision:"Décision de consentement",consentBasis:"Fondement du consentement",evidence:"Référence du dossier de consentement",recordConsent:"Enregistrer la preuve de consentement",
   denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",current:"Issue actuelle",noOutcome:"Aucune issue enregistrée pour ce séjour.",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",
   openFolio:"Ouvrir le folio patient",overrideDischarge:"Confirmer par dérogation d’urgence",clearanceBlocked:"Sortie bloquée en attente du quitus financier.",cleared:"Quitus financier valide",folioDue:"Solde dû",printDischarge:"Imprimer le résumé de sortie"}
@@ -117,7 +117,7 @@ export function CensusPanel({lang}:{lang:Locale}){
  </div>;
 }
 
-/** Outcome (discharged / left against advice / deceased / admission cancelled) and admission-consent evidence (M04-S05). A different person must confirm; the record service enforces it. */
+/** Outcome (discharged / left against advice / deceased / admission cancelled) and admission-consent evidence (M04-S05). The record service refuses the proposer only when the hospital asks for a second person (rule encounter.outcome_second_person). */
 export function DispositionPanel({lang}:{lang:Locale}){
  useFacilityProfile();
  const t=dict[lang];
@@ -142,13 +142,17 @@ export function DispositionPanel({lang}:{lang:Locale}){
  },[]);
  useEffect(()=>{void loadPending();},[loadPending]);
  useAutoRefresh(loadPending,!busy);
+ // HAZ-23: the stay now on the form. An answer about the stay before, arriving late, is dropped: its outcome could otherwise be confirmed here.
+ const stayNow=useRef("");stayNow.current=f.encounter;
  const readOutcome=useCallback(async(encounter:string)=>{
   const r=await bff<Outcome>("beds","GET","outcome/"+encounter.toLowerCase());
+  if(stayNow.current!==encounter)return;
   if(r.ok){setCurrent(r.data);return;}
   setCurrent(null);setNotice(r.status===404?t.noOutcome:t.denied+serverMessage(r.error,lang));
  },[t,lang]);
  const readConsent=useCallback(async(encounter:string)=>{
   const r=await bff<Consent>("beds","GET","consent/"+encounter.toLowerCase());
+  if(stayNow.current!==encounter)return;
   setConsentNow(r.ok?t.lastConsent+": "+(t[r.data.decision as "GRANTED"]??"—")+" · "+(t[r.data.basis as "PATIENT"]??"—")+" · "+showTime(r.data.recordedAt):r.status===404?t.noConsent:t.consentUnread);
  },[t]);
  // A change of stay clears the earlier stay's outcome and consent before the new ones are read.

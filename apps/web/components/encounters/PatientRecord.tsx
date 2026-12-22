@@ -18,6 +18,7 @@ import {TransfusionRequestDrawer} from "../dashboards/doctor/drawn/TransfusionRe
 import {patientQrPayload,recordNumber} from "../../lib/consultation/patient-card.mjs";
 import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {plainCode} from "../../lib/dashboards/plain-code";
+import {criticalGap} from "../../lib/lab/critical-check.mjs";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {allergyCall} from "../../lib/allergies/client";
 import {allergyGapWords,allergyName,readAllergySummary,type AllergyReadingResult} from "../../lib/allergies/allergy-reading.mjs";
@@ -215,8 +216,8 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
      // One line per verified value; an order without one keeps its own line and says why there is no value.
      const v=LAB_WITH_VALUES.has(o.status.toUpperCase())?labValues(o.orderId):[],state=o.status?words(o.status):"—";
      const open={screen:"M11-S09",order:o.orderId,label:t.openResult};
-     if(Array.isArray(v)&&v.length)return v.map((x,i)=>{const flag=/^CRITICAL/.test(x.interpretation);
-      return <tr key={o.orderId+i} data-state={flag?"critical":undefined}><td>{x.test}</td><td>{flag?<Tag tone="urg" icon={AlertTriangle}>{x.value}</Tag>:x.value}</td><td>{when(x.at??o.at)}</td><td>{x.status?words(x.status):state}</td>
+     if(Array.isArray(v)&&v.length)return v.map((x,i)=>{const flag=/^CRITICAL/.test(x.interpretation),gap=criticalGap(x.raw,lang);
+      return <tr key={o.orderId+i} data-state={flag?"critical":undefined}><td>{x.test}</td><td>{flag?<Tag tone="urg" icon={AlertTriangle}>{x.value}</Tag>:x.value}{gap&&<small><br/>{gap.words}</small>}</td><td>{when(x.at??o.at)}</td><td>{x.status?words(x.status):state}</td>
        <td>{preview({title:x.test,rows:[[t.patient,name],[t.test,x.test],[t.result,x.value],...(x.interpretation&&x.interpretation!=="NOT_EVALUATED"?[[t.flag,plainCode(x.interpretation,lang)] as [string,ReactNode]]:[]),[t.verifiedAt,when(x.at)],[t.verifiedBy,x.by?staffName(staff,x.by,lang):"—"],[t.requested,when(o.at)]],open},x.test)}</td></tr>;});
      const said=v===null?(values[`/api/lab/proxy/orders/${o.orderId}/results`]?t.reading:t.valueUnread):v==="failed"?t.valueUnread:t.noResult;
      return [<tr key={o.orderId}><td>{o.tests}</td><td>{said}</td><td>{when(o.at)}</td><td>{state}</td>

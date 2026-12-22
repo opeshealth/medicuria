@@ -201,7 +201,7 @@ test("the test catalog: scientist proposes, manager approves, and the list print
  const members=job=>jobs.split("\n").find(l=>l.startsWith(job+"|")).split("|")[2].split(/[,;]/);
  assert.ok(members("joblaboratoryscientist").includes("labconfigmaker"));assert.ok(!members("joblaboratoryscientist").includes("labconfigchecker"));
  assert.ok(members("joblaboratorymanager").includes("labconfigchecker"));
- assert.match(pages,/r\.proposedByMe\?[^:]+:!may\.review\?/,"no approve button on the own proposal, nor without the right");
+ assert.match(pages,/r\.proposedByMe&&r\.ownProposalAllowed!==true\?[^:]+:!may\.review\?/,"no approve button on the own proposal, nor without the right");
  assert.match(pages,/"\/retirement",\{sourceRef:body\.sourceRef\}/,"a new unit removes the range in the old one");
  assert.match(read(web+"components/print/ListOutput.tsx"),/<PrintLetterhead model=\{model\}/);assert.match(out,/documentKind="LAB_TEST_LIST"/);
  assert.match(out,/\.\.\.\(prices\?\["prices" as const\]:\[\]\)/,"no price column without the billing right");

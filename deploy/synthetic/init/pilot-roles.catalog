@@ -1,11 +1,15 @@
 # SYNTHETIC pilot roles: extra permissions for the everyday jobs behind the login cards, applied only when MEDICURIA_SYNTHETIC_PILOT_ROLES=1.
 # A small hospital has one person doing what the test personas split across several, so each job below gets what its day needs.
-# What stays split: whoever enters something never also holds the permission that checks it (lab verify, imaging verify, medication
-# authorize and witness, nursing review, admission request and approval, billing approvals, configuration approvals).
+# What stays split: whoever enters something never also holds the permission that checks it (lab verify, imaging verify, the witness of a
+# controlled medicine, nursing review, billing approvals, configuration approvals). The doctor's own work is the exception: see the clinician line.
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
 # Doctor: names the responsible clinician (encounter.assign: assigning is not a check), orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||incident:report,incident:read,encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.single_sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:assess,triage:receive,nursing_plan:read,nursing_handover:read,nursing_handover:submit,nursing_handover:acknowledge,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform
+# Owner, 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment. So the doctor also holds the right of each closing step
+# (approve the admission, accept the transfer, confirm the outcome or the death, sign the prescription, confirm a reconciliation, mark a note as entered in error). Where a
+# hospital asks for a second person, the rule in clinical_workflow_rules (V1219) refuses the same person; the right alone never opens a colleague's step to its author.
+# May propose a critical limit for vital signs; approving it is the medical director's right.
+clinician|clinical||incident:report,incident:read,encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.single_sign,note.cosign,note.error.flag,observation.verify,observation.invalidate,encounter.discharge.authorize,encounter.admission.approve,encounter.transfer.accept,bed:assign,adt:outcome:confirm,adt:outcome:confirm-death,allergy:reconcile,allergy:reconcile:check,medication:authorize,medication:override,medication:reconcile:check,triage:read,triage:assess,triage:receive,nursing_plan:read,nursing_handover:read,nursing_handover:submit,nursing_handover:acknowledge,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,observation:policy_read,observation:policy_propose
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording, patient-safety incident reports.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments. Reads and records the day's arrivals (facility:view, consultation:arrival).
@@ -39,7 +43,7 @@ pharmtech|content||m30:formulary_read
 imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient
 # Imaging: the radiographer books the examination onto the imaging room appointment (imaging:schedule; it never holds report or verify). The radiologist and the
-# report verifier open the study in the PACS viewer (imaging:pacs-launch) to read it. Writing a report (imaging:report) and verifying it (imaging:verify) stay on two different people.
+# report verifier open the study in the PACS viewer (imaging:pacs-launch) to read it. Writing a report (imaging:report) and verifying it (imaging:verify) are two rights; the radiologist job holds both, and the rule imaging.report_second_reader decides whether one person may use both on one report.
 imagingtech|clinical||imaging:schedule,imaging:audit
 imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read
 imagingverifier|clinical||imaging:pacs-launch
@@ -102,7 +106,7 @@ medconfigchecker|clinical||triage:policy_review,triage:policy_read
 # (the service refuses a verifier who entered the credential), so the two halves stay with two people.
 credentialverifier|clinical||authority:grant
 # Second doctor for co-signature and review: the second physician can write, sign and co-sign notes and see the practitioner list. The author never co-signs their own note.
-prescriber|clinical|care|note.read,note.write,note.sign,note.cosign,authority:read,encounter.worklist,allergy:read
+prescriber|clinical|care|note.read,note.write,note.sign,note.single_sign,note.error.flag,note.cosign,authority:read,encounter.worklist,allergy:read
 # Doctor: reads the facility practitioner list (names only, read only) so a note reviewer or co-signer is chosen by name, not by typing a staff identifier.
 # Procurement officer: also places the order and receives the goods. Approving, matching, qualifying a supplier and closing stay with the purchase approver.
 procurement|operations||m21:order,m21:receive,m37:inbox,m22:read
@@ -227,7 +231,8 @@ financechecker|clinical|care|patient:read,patient:search
 surveillancemaker|clinical|care|patient:read,patient:search
 surveillancechecker|clinical|care|patient:read,patient:search
 # Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and confirms an emergency outcome as the second person.
-contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:assess,triage:confirm_outcome
+# Also proposes and approves the hospital's critical limits for vital signs (V1220): no limit exists until somebody enters one. One or two people: rule observation.policy_second_person.
+contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:assess,triage:confirm_outcome,observation:policy_read,observation:policy_propose,observation:policy_review
 # Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and, as the second person, confirms an
 # emergency outcome. triage:confirm_outcome allows that one record only; it does not allow assessing, treating or proposing an outcome.
 # Medication administration: whoever gives or witnesses a dose sees the patient's allergies first (read only).
@@ -237,7 +242,7 @@ transfusionnurse|clinical|care|patient:read,allergy:read
 # Patient documents (attachments): clinicians and nurses read them; clinicians register them; withdrawing consent for a document is a
 # clinician or privacy reviewer action. Virus-scan results stay with the scanning service. The clinician, ward nurse and prescriber rows above
 # also carry these, and the prescriber's worklist and allergy read (prescribing rights are unchanged).
-surgeon|clinical|care|attachment:read,attachment:register,maternity:caesarean_calls_read
+surgeon|clinical|care|note.single_sign,note.error.flag,attachment:read,attachment:register,maternity:caesarean_calls_read
 # Payer authorization: whoever drafts the request (insurance clerk, billing) never records the payer's decision; the claims reviewer records it.
 # Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
 # approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.
@@ -270,7 +275,8 @@ clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:sign,m31:print,m37:inbox
 # Triage nurse: records vital signs at triage; verification stays with another person. Reads allergies (drawing 3: check the name and allergies first).
-triagenurse|clinical||observation.read,observation.write,allergy:read
+# Sets the triage priority as well (22 December 2026): that is the triage nurse's work. A hospital that wants a second person switches the rule of the emergency settings on.
+triagenurse|clinical||observation.read,observation.write,allergy:read,triage:prioritize
 # Nursing supervisor: reads the ward roster and leave, reviews attendance (capture stays with the gate and roster staff).
 # Nurse, Team & roster (drawing 3): who is on duty now, the week roster and cover. Reading only; the ward manager keeps attendance and leave.
 wardnurse|hr||m24:roster_read

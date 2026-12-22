@@ -216,6 +216,69 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/orders/open/{patientId}/{encounterId}": {
+   "get": {
+    "operationId": "listOpenOrdersBeforeDischarge",
+    "summary": "What is still open for a patient before the discharge of this visit is signed: tests without a result, results nobody marked as read (every visit), and the medicines of this visit not signed or still running. Information only: a discharge never asks for it, is never refused because of it and needs no second person.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "medication:read | lab:read | lab:order | imaging:read | imaging:request (any one; a kind the caller may not read is named in unavailable)",
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The open orders, this visit first, then the newest; at most 100 of each kind.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OpenOrders"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "405": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -610,6 +673,112 @@
      },
      "replay": {
       "type": "boolean"
+     }
+    }
+   },
+   "OpenOrder": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "orderId",
+     "state",
+     "display",
+     "orderedAt",
+     "thisVisit"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "lab",
+       "imaging",
+       "medication"
+      ]
+     },
+     "orderId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "RESULT_AWAITED",
+       "RESULT_NOT_READ",
+       "MEDICINE_NOT_SIGNED",
+       "MEDICINE_ACTIVE"
+      ]
+     },
+     "display": {
+      "type": "string",
+      "description": "The tests, the examination or the medicine, in the hospital's words."
+     },
+     "orderedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "thisVisit": {
+      "type": "boolean"
+     }
+    }
+   },
+   "OpenOrders": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "patientId",
+     "encounterId",
+     "items",
+     "truncated",
+     "unavailable"
+    ],
+    "properties": {
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "encounterId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OpenOrder"
+      }
+     },
+     "truncated": {
+      "type": "boolean",
+      "description": "True when a kind has more than was read."
+     },
+     "unavailable": {
+      "type": "array",
+      "description": "Kinds that were not read. Nothing is said to be closed for them.",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "reason"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "lab",
+          "imaging",
+          "medication"
+         ]
+        },
+        "reason": {
+         "type": "string",
+         "enum": [
+          "forbidden",
+          "module_not_authorized"
+         ]
+        }
+       }
+      }
      }
     }
    }

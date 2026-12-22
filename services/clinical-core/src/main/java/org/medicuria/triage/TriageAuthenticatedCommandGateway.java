@@ -161,6 +161,10 @@ public final class TriageAuthenticatedCommandGateway {
    catch(RuntimeException e){System.err.println("consultation queue did not follow a signed triage: "+e.getClass().getSimpleName());}
    return result;
   }
+  // The alert event of an escalation is written in the escalation's own transaction: both are recorded, or neither; a repeat writes nothing.
+  var alert=escalationAlert;
+  if(alert!=null&&input.action().equals("ESCALATION_RAISED"))
+   return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action,(transaction,after)->alert.raise(transaction,actor,after,command.commandId()));
   boolean destination=input.action().equals("HANDOVER_DESTINATION");
   if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action);
   var changed=new TriageCase[1];
@@ -201,6 +205,10 @@ public final class TriageAuthenticatedCommandGateway {
   /** Stores the request to send on the transaction that records the signature: both are committed, or neither. */
   void record(java.sql.Connection signature,TrustedAccessContext actor,TriageCase signed,UUID pointId,java.time.Instant now) throws java.sql.SQLException;
  }
+ /** Tells people about a manual escalation (TriageEscalationRelay.raise), on the transaction that records it. */
+ @FunctionalInterface public interface EscalationAlert { void raise(java.sql.Connection escalation,TrustedAccessContext actor,TriageCase after,UUID command) throws java.sql.SQLException; }
+ private volatile EscalationAlert escalationAlert;
+ public TriageAuthenticatedCommandGateway alertingEscalations(EscalationAlert alert){this.escalationAlert=alert;return this;}
  private volatile SignDestination destination;
  public TriageAuthenticatedCommandGateway sendingSignedTo(SignDestination signDestination){this.destination=signDestination;return this;}
  private static void validateInput(Input input){
@@ -224,9 +232,9 @@ public final class TriageAuthenticatedCommandGateway {
   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE" -> "triage:intake";
   case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE","PAYMENT_CHECK" -> "triage:queue";
   case "SAFETY_HOLD","SAFETY_HOLD_RELEASE" -> "triage:manage";
-  case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED" -> "triage:assess";
+  case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED","ESCALATION_RAISED" -> "triage:assess";
   case "ASSESSMENT_ATTEST","ASSESSMENT_ADDENDUM" -> "triage:sign";
-  case "CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_REQUESTED","REASSESSMENT_STARTED","REASSESSMENT_DOCUMENTED","REASSESSMENT_SEND_TO","REASSESSMENT_COMPLETED","ESCALATION_RAISED","ESCALATION_ACKNOWLEDGED","ESCALATION_RESOLVED","PRIORITY_EVIDENCE_LINK" -> "triage:prioritize";
+  case "CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_REQUESTED","REASSESSMENT_STARTED","REASSESSMENT_DOCUMENTED","REASSESSMENT_SEND_TO","REASSESSMENT_COMPLETED","ESCALATION_ACKNOWLEDGED","ESCALATION_RESOLVED","PRIORITY_EVIDENCE_LINK" -> "triage:prioritize";
   case "CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT","HANDOVER_REQUEST","HANDOVER_NOTE","HANDOVER_FINALIZED","TRIAGE_CLOSED","HANDOVER_DESTINATION" -> "triage:handover";
   case "HANDOVER_ACCEPT","HANDOVER_REJECT","RECEIVER_ACKNOWLEDGEMENT" -> "triage:receive";
   default -> throw new IllegalArgumentException("unsupported triage action");

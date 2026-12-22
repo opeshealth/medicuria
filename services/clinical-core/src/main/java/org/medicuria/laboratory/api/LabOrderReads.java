@@ -42,4 +42,23 @@ public final class LabOrderReads {
    return out;
   }
  }
+ /** One order still open for a patient at discharge. version is the released report a doctor may have marked as read, null when none is out. */
+ public record OpenOrder(UUID orderId,UUID encounterId,String state,String display,Instant orderedAt,UUID version){}
+
+ /** The laboratory orders of one patient without a released report, or whose latest report nobody acknowledged. Newest first. */
+ public static List<OpenOrder> openFor(Connection c,UUID tenant,UUID facility,UUID patient,int limit)throws SQLException{
+  String sql="SELECT o.order_id,o.encounter_id,CASE WHEN rp.report_id IS NULL THEN 'RESULT_AWAITED' ELSE 'RESULT_NOT_READ' END,"
+   +"coalesce((SELECT string_agg(coalesce(v.display,i.test_code),', ' ORDER BY i.test_code) FROM lab_order_items i LEFT JOIN lab_config_versions v ON v.tenant_id=i.tenant_id AND v.facility_id=i.facility_id AND v.config_id=i.test_config_id"
+   +" WHERE i.tenant_id=o.tenant_id AND i.facility_id=o.facility_id AND i.order_id=o.order_id),''),o.requested_at,rp.report_id"
+   +" FROM lab_orders o LEFT JOIN LATERAL (SELECT x.report_id FROM lab_reports x WHERE x.tenant_id=o.tenant_id AND x.facility_id=o.facility_id AND x.order_id=o.order_id ORDER BY x.report_version DESC LIMIT 1) rp ON true"
+   +" WHERE o.tenant_id=? AND o.facility_id=? AND o.patient_id=? AND o.status<>'CANCELLED'"
+   +" AND NOT EXISTS (SELECT 1 FROM lab_report_acknowledgements k WHERE k.tenant_id=o.tenant_id AND k.facility_id=o.facility_id AND k.report_id=rp.report_id)"
+   +" ORDER BY o.requested_at DESC,o.order_id LIMIT ?";
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setQueryTimeout(10);p.setObject(1,tenant);p.setObject(2,facility);p.setObject(3,patient);p.setInt(4,limit);
+   List<OpenOrder> out=new ArrayList<>();
+   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new OpenOrder(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getTimestamp(5).toInstant(),r.getObject(6,UUID.class)));}
+   return out;
+  }
+ }
 }

@@ -22,6 +22,10 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
  static final Set<String> PERMISSIONS=Set.of("m37:create"),AGGREGATES=Set.of("lab_report","lab_critical","lab_notice");
  /** Who hears of an analyser fault. The people behind the role, and who is asked when nobody is on duty, are the hospital's M37 role route. */
  static final String MAINTENANCE_ROLE="role:MAINTENANCE_TEAM";
+ /** The first set-up named the ordering doctor as the escalation role: the person who has already not answered. Such a timer goes to the hospital's
+  * urgent-alert jobs instead (setting m37.urgentAlertJobs, by default the director and the administrator); any other role the laboratory chose is kept. */
+ static final String ORDERING_DOCTOR="ORDERING_CLINICIAN",URGENT_ALERT_JOBS="HOSPITAL_MANAGEMENT";
+ static String escalationRole(String chosen){return ORDERING_DOCTOR.equals(chosen)?URGENT_ALERT_JOBS:chosen;}
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000011a2");
  private static final System.Logger LOG=System.getLogger(LabNotificationRelay.class.getName());
  private static final Set<String> CRITICAL=Set.of("lab.critical.created","lab.critical.escalated");
@@ -50,7 +54,7 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
    case "lab.report.amended"->message(e,"Laboratory report amended",id(p,"recipientId"),"M11_REPORT_AMENDED","HIGH",order+"/report/"+id(p,"reportId")+"/v"+e.aggregateRevision());
    case "lab.critical.created"->message(e,"Critical laboratory result awaiting acknowledgement",id(p,"recipientId"),"M11_CRITICAL_RESULT","CRITICAL","m11:critical/"+id(p,"notificationId"));
    // The escalation names a role, not a person. M37 staff see it on the delivery queue; every holder of lab:critical_ack already sees the escalated alert on M11-S08.
-   case "lab.critical.escalated"->message(e,"Critical laboratory result escalated","role:"+Objects.requireNonNull(p.get("escalateToRoleCode")),"M11_CRITICAL_ESCALATED","CRITICAL","m11:critical/"+id(p,"notificationId"));
+   case "lab.critical.escalated"->message(e,"Critical laboratory result escalated","role:"+escalationRole(Objects.requireNonNull(p.get("escalateToRoleCode"))),"M11_CRITICAL_ESCALATED","CRITICAL","m11:critical/"+id(p,"notificationId"));
    // Hand-offs back to the ordering doctor. The words, reasons and results are read on the order itself, where the care scope applies.
    case "lab.notice.order_returned"->message(e,"Laboratory request returned to you",id(p,"recipientId"),"M11_ORDER_RETURNED","HIGH",order+"/returned");
    case "lab.notice.specimen_rejected"->message(e,"Laboratory sample rejected, a new sample is needed",id(p,"recipientId"),"M11_SPECIMEN_REJECTED","NORMAL",order+"/specimen/"+id(p,"specimenId"));

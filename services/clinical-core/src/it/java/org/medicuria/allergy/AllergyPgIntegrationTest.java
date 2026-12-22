@@ -272,6 +272,8 @@ final class AllergyPgIntegrationTest {
   // maker-checker: the maker cannot confirm or reject; a checker without the capability cannot either
   var noCheckCap=fx.who(Set.of("allergy:read","allergy:reconcile"));
   refused("permission_denied",()->svc(noCheckCap).decideReconciliation(noCheckCap,UUID.randomUUID(),prepared.reconciliationId(),"CONFIRM",null,fx.now));
+  // V1219: a second person is asked for only where the hospital switched the rule on.
+  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'allergy.reconciliation_second_person',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",fx.tenant,fx.fac);}
   var sameActorAsChecker=new TrustedAccessContext(fx.tenant,fx.fac,maker.actorId(),M07_CAPS,Set.of());
   refused("maker_checker_violation",()->svc(sameActorAsChecker).decideReconciliation(sameActorAsChecker,UUID.randomUUID(),prepared.reconciliationId(),"CONFIRM",null,fx.now));
   refused("maker_checker_violation",()->svc(sameActorAsChecker).decideReconciliation(sameActorAsChecker,UUID.randomUUID(),prepared.reconciliationId(),"REJECT","SYNTHETIC_REASON",fx.now));

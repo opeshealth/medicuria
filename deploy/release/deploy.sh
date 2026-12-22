@@ -285,6 +285,9 @@ if [ "$(cat "$PHASH_FILE" 2>/dev/null || true)" != "$phash" ]; then
   SWAPPED=$((SWAPPED+1))
   "${DC[@]}" up -d --no-build --no-deps --force-recreate oidc-issuer
   bash ./readiness.sh --wait 600 oidc-issuer || die "oidc-issuer did not become ready after the persona refresh"
+  # clinical-core reads its rights file once, at start: without this the new rights stay refused.
+  "${DC[@]}" up -d --no-build --no-deps --force-recreate clinical-core
+  bash ./readiness.sh --wait 600 clinical-core || die "clinical-core did not become ready after the persona refresh"
   echo "$phash" > "$PHASH_FILE"
 else
   echo "catalogs unchanged"
@@ -302,5 +305,7 @@ unhealthy=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --
 [ "$unhealthy" -eq 0 ] || die "$unhealthy unhealthy container(s)"
 
 # ---------------------------------------------------------------- 8. done
+# The director and the administrator receive every urgent alert. Repeatable, no accounts added; a refusal never fails the release.
+bash ./set-urgent-alert-receivers.sh --apply || echo "WARNING: the urgent alert receivers were not set. Run: bash deploy/synthetic/set-urgent-alert-receivers.sh --apply"
 step "8/8 done: $TARGET runs $SHA (swapped: ${CHANGED[*]:-none}); backup $BACKUP_FILE"
 trap - EXIT

@@ -21,7 +21,8 @@ test("pilot roles name known personas, one audience each, with well-formed permi
 
 test("nobody who enters something also holds the permission that checks it",()=>{
  const never={
-  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide","m17:configure","m17:approve_config","adt:outcome:confirm","adt:outcome:confirm-death","m16:authorize"],
+  // The doctor finishes their own work alone (owner, 22 December 2026, V1219): signing a prescription, approving the admission and confirming the outcome are theirs.
+  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:order:check","medication:witness","patient:merge-decide","m17:configure","m17:approve_config","m16:authorize"],
   wardnurse:["medication:witness","medication:authorize","nursing_plan:publish","nursing_plan:review","nursing_task:verify","nursing_policy:review","observation.verify","lab:verify","lab:result_enter","medication:prescribe"],
   registrar:["nursing_task:perform","nursing_task:create","nursing_task:assign","nursing_task:read","nursing_task:verify","nursing_task:cancel","patient:merge-decide","m02:slot_publish","m02:facility_settings","m02:override_request"],
   billing:["m19:config","m19:config_approve","m19:discount_approve","m19:refund_approve","m19:dispute_resolve","m19:shift_approve","m19:cancel_invoice","m19:coverage_approve","m19:payment_verify","m20:adjudicate","m20:adjudicate_confirm","m20:payer_activate","m20:settle"],

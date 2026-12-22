@@ -114,13 +114,13 @@ export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record
 }
 export const TEXT={
  en:{
-  hospitalName:"Hospital name",defaultCurrency:"Default currency (ISO code)",defaultLanguage:"Default language",dateFormat:"Date format",timeFormat:"Time format",address:"Address on prints",phone:"Telephone on prints",email:"Email on prints",
+  hospitalName:"Hospital name",defaultCurrency:"Default currency (ISO code)",defaultLanguage:"Default language",dateFormat:"Date format",timeFormat:"Time format",address:"Address on prints",phone:"Telephone on prints and in Help",email:"Email on prints",
   city:"City on the seal, for example Douala-CM",seal:"Your own seal (PNG with a transparent background, 64 KB at most)",sealBad:"Choose a PNG of 64 KB or less.",removeSeal:"Use the Medicuria seal",
   sealDefault:"No seal uploaded. Prints carry the Medicuria seal with your hospital name and city.",sealPreview:"Seal on prints",logo:"Logo (PNG or JPEG, 18 KB at most)",logoBad:"Choose a PNG or JPEG of 18 KB or less.",removeLogo:"Remove logo",
   notSet:"Not set",set:"Set",yes:"Yes",no:"No",
   none:"None",choose:"Choose"},
  fr:{
-  hospitalName:"Nom de l'hôpital",defaultCurrency:"Devise par défaut (code ISO)",defaultLanguage:"Langue par défaut",dateFormat:"Format de date",timeFormat:"Format de l'heure",address:"Adresse sur les impressions",phone:"Téléphone sur les impressions",email:"E-mail sur les impressions",
+  hospitalName:"Nom de l'hôpital",defaultCurrency:"Devise par défaut (code ISO)",defaultLanguage:"Langue par défaut",dateFormat:"Format de date",timeFormat:"Format de l'heure",address:"Adresse sur les impressions",phone:"Téléphone sur les impressions et dans l’aide",email:"E-mail sur les impressions",
   city:"Ville sur le sceau, par exemple Douala-CM",seal:"Votre propre sceau (PNG à fond transparent, 64 Ko au plus)",sealBad:"Choisissez un PNG de 64 Ko au plus.",removeSeal:"Utiliser le sceau Medicuria",
   sealDefault:"Aucun sceau téléversé. Les impressions portent le sceau Medicuria avec le nom et la ville de votre hôpital.",sealPreview:"Sceau sur les impressions",logo:"Logo (PNG ou JPEG, 18 Ko au plus)",logoBad:"Choisissez un PNG ou JPEG de 18 Ko au plus.",removeLogo:"Retirer le logo",
   notSet:"Non défini",set:"Défini",yes:"Oui",no:"Non",

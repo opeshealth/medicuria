@@ -71,6 +71,9 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
   const [check, setCheck] = useState('');
   const [ack, setAck] = useState(false);
   const [witness, setWitness] = useState('');
+  // Asked only after the service said that an allergy is on record.
+  const [askWhy, setAskWhy] = useState(false);
+  const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -116,8 +119,9 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       onChanged?.();
       await load();
     } catch (e) {
-      setError(pharmacyError(e, lang));
+      if (rx.refusalCode(e) === 'allergy_reason_required') setAskWhy(true);
       await load();
+      setError(pharmacyError(e, lang));
     } finally { setBusy(false); }
   }
 
@@ -159,7 +163,13 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
         ) : <AppText variant="secondary">{t.reserveNoGrant}</AppText>
       ) : null}
 
-      {st === 'RESERVED' ? (canRequest ? <Button label={t.requestRelease} loading={busy} disabled={busy} onPress={() => void run(() => rx.requestRelease(id))} /> : <AppText variant="secondary">{t.noGrant}</AppText>) : null}
+      {st === 'RESERVED' ? (canRequest ? (
+        <View style={{ gap: space(2) }}>
+          {askWhy ? <TextInput value={why} onChangeText={setWhy} placeholder={t.allergyWhy} accessibilityLabel={t.allergyWhy} multiline maxLength={600}
+            style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} /> : null}
+          <Button label={t.requestRelease} loading={busy} disabled={busy || (askWhy && why.trim().length < 3)} onPress={() => void run(() => rx.requestRelease(id, why))} />
+        </View>
+      ) : <AppText variant="secondary">{t.noGrant}</AppText>) : null}
 
       {st === 'RELEASE_REQUESTED' ? (
         canDispense ? (

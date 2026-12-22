@@ -5,6 +5,7 @@ import {Panel,StateMessage} from "../dashboards/kit";
 import {Field,FormError} from "../dashboards/kit/Form";
 import {call} from "../../lib/hr/client";
 import type {Result} from "../../lib/hr/client";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {COPY,day,errorText,Facts,KIND_LABEL,LoadFailure} from "./profile-ui";
 import type {Credential,Lang} from "./profile-ui";
 import {useSubmit} from "./use-submit";
@@ -24,14 +25,17 @@ const copy={en:{title:"Waiting for a second person",links:"Account link requests
 /** The checker's queue. Shown only to accounts the service lets read it; anyone else sees nothing here. */
 export function ProfileReviews({lang}:{lang:Lang}){
  const t=copy[lang];
+ // A job that may not decide these entries does not ask for them: the service would only refuse.
+ const may=useMayRead("hrProfileReviews");
  const [state,setState]=useState<Result<Queue>|null>(null);
  const [tick,setTick]=useState(0);
  const reload=useCallback(()=>setTick(n=>n+1),[]);
  useEffect(()=>{
+  if(!may)return;
   const control=new AbortController();
   void call<Queue>("GET","profile-reviews",{signal:control.signal}).then(r=>{if(!control.signal.aborted)setState(r);});
   return()=>control.abort();
- },[tick]);
+ },[tick,may]);
  if(!state)return null;
  if(!state.ok)return state.kind==="forbidden"||state.kind==="unauthorized"?null:<Panel title={t.title}><LoadFailure failure={state} lang={lang} onRetry={reload}/></Panel>;
  const {links,credentials}=state.data;

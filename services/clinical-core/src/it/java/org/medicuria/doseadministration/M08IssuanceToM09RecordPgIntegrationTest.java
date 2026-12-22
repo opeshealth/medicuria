@@ -204,6 +204,15 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   refused("order_review_required",()->administerFresh(a,second,o));
   assertEquals(0L,records(second),"an order M08 marks review-required gives no further dose");
  }
+ /** What the dose handler does after each saved dose (AfterChange): the nurse has no medication:assess, the next dose is given and no doctor is needed. */
+ @Test void afterTheAutomaticRecheckTheNextDoseIsGivenWithoutADoctor()throws Exception{
+  ready();setup(true);var o=authorized();UUID first=issue(o,0),second=issue(o,10);var a=m.nurse();assertFalse(a.capabilities().contains("medication:assess"));
+  administerFresh(a,first,o);refused("order_review_required",()->administerFresh(a,second,o));
+  orders(a).recheckOthers(a,UUID.randomUUID(),o.patient(),null,fx.now);
+  assertEquals("ADMINISTERED",administerFresh(a,second,o).outcome());
+  orders(a).recheckOthers(a,UUID.randomUUID(),o.patient(),null,fx.now);
+  assertNotNull(issue(o,20),"the doctor can issue the next doses too");
+ }
  private void advanceRevision(UUID p)throws Exception{
   var a=fx.who(Set.of());
   fx.inTx(a,c->{var l=PatientSafetyState.lock(c,a,p);PatientSafetyState.advance(c,a,l,new PatientSafetyState.SafetyInputChange("M07",INPUT,"allergy_list",p,rev(p)+1,"NO_KNOWN_ALLERGIES",fx.now,"SYNTHETIC",UUID.randomUUID(),AUTH),null,fx.now);return null;});

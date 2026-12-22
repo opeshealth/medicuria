@@ -13,7 +13,8 @@ import org.medicuria.security.TrustedAccessContext;
  * ({@link SigningAuthorityGate}) answers true only when an unrevoked, in-validity grant for exactly that practitioner and privilege exists in the
  * caller's scope; no row, expiry, revocation, a database error and an unconfigured gate all answer false. One hospital setting changes "no row":
  * authority.workByJobAllowed (V1214, off until switched on) lets the signing right of the job stand in for an entry nobody has recorded yet. The act is
- * then listed as "by job, registration not verified"; expiry, withdrawal and a rejected credential still refuse.
+ * then listed as "by job, registration not verified"; expiry, withdrawal and a rejected credential still refuse. For a NOTE the same is the default since
+ * V1219 (rule note.registration_before_signing, off): a doctor whose job is approved signs their own notes, unless the hospital recorded "no" to that setting.
  */
 public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
  /**
@@ -62,8 +63,9 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
   // person work by job, so it is told who that is, from the verified identity and for this transaction only.
   try(PreparedStatement s=writing.prepareStatement("SELECT set_config('app.actor_id',?,true)")){s.setQueryTimeout(5);s.setString(1,a.actorId().toString());s.execute();}
   try(PreparedStatement s=writing.prepareStatement("INSERT INTO professional_authority_job_uses (tenant_id,facility_id,practitioner_id,privilege_codes,operation,setting_version) "
-    +"SELECT x.t,x.f,x.p,x.codes,'note.signature',x.v FROM (SELECT q.*,professional_authority_by_job(q.t,q.f,q.p,q.codes) v FROM (SELECT ?::uuid t,?::uuid f,?::uuid p,ARRAY[?::text] codes) q) x "
-    +"WHERE x.v IS NOT NULL AND "+TRUSTED_TIME)){
+    // V1219: no version when it is the rule note.registration_before_signing (off) that lets the person sign, not authority.workByJobAllowed.
+    +"SELECT x.t,x.f,x.p,x.codes,'note.signature',x.v FROM (SELECT q.*,professional_authority_by_job(q.t,q.f,q.p,q.codes) v,professional_signature_by_job(q.t,q.f,q.p,q.codes) j FROM (SELECT ?::uuid t,?::uuid f,?::uuid p,ARRAY[?::text] codes) q) x "
+    +"WHERE (x.v IS NOT NULL OR x.j) AND "+TRUSTED_TIME)){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,practitioner);s.setString(4,code);s.setTimestamp(5,Timestamp.from(at));
    return s.executeUpdate()==1;
   }
@@ -163,7 +165,7 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
      s.setQueryTimeout(5);s.setObject(1,practitionerId);s.setString(2,privilegeCode);s.setTimestamp(3,Timestamp.from(at));s.setTimestamp(4,Timestamp.from(at));
      try(ResultSet rs=s.executeQuery()){if(rs.next())return true;}
     }
-    return signsByJob(a,practitionerId)&&WorkByJob.allows(c,a,List.of(privilegeCode));
+    return signsByJob(a,practitionerId)&&(WorkByJob.allows(c,a,List.of(privilegeCode))||WorkByJob.allowsSignature(c,a,List.of(privilegeCode)));
    });
   }catch(RuntimeException e){return false;}
  }

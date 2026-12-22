@@ -8,6 +8,8 @@ import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.safety.SafetyAudit;
 import org.medicuria.imaging.ImagingPorts.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M12 imaging / radiology workflow on PostgreSQL - DARK GATED BUILD (Issue #71): every public method first requires {@link ImagingModuleGate} to be open
@@ -619,14 +621,14 @@ public final class ImagingJdbc {
    return new Result(versionId,false);
   });
  }
- /** S07 verification: the verifier must differ from the author (here and in the database); a lost race on the same version admits exactly one verifier. */
+ /** S07 verification: the verifier differs from the author when the hospital asks for a second reader (here and in the database, V1219); a lost race on the same version admits exactly one verifier. */
  public Result verifyReport(TrustedAccessContext a,UUID command,UUID versionId,Integer expectedRowVersion,Instant now){
   need(a,"imaging:verify");
   return tx((c,ref)->{
    Ver v=lockVersion(c,versionId);
    if(seen(c,a,command,"REPORT_VERIFIED",v.requestId())!=null)return new Result(versionId,true);
    Req r=lockRequest(c,v.requestId());
-   if(a.actorId().equals(v.authorId()))throw new ImagingRefusal("separation_of_duties");
+   if(a.actorId().equals(v.authorId())&&WorkflowRules.on(c,a,WorkflowRule.IMAGING_REPORT_SECOND_READER))throw new ImagingRefusal("separation_of_duties");
    if(!"SUBMITTED".equals(v.status()))throw new ImagingRefusal(Set.of("VERIFIED","RETURNED").contains(v.status())?"report_already_decided":"illegal_state");
    if(expectedRowVersion==null||expectedRowVersion!=v.rowVersion())throw new ImagingRefusal("stale_version");
    int rv=v.rowVersion()+1;
@@ -666,7 +668,7 @@ public final class ImagingJdbc {
    Ver v=lockVersion(c,versionId);
    if(seen(c,a,command,"REPORT_RETURNED",v.requestId())!=null)return new Result(versionId,true);
    Req r=lockRequest(c,v.requestId());
-   if(a.actorId().equals(v.authorId()))throw new ImagingRefusal("separation_of_duties");
+   if(a.actorId().equals(v.authorId())&&WorkflowRules.on(c,a,WorkflowRule.IMAGING_REPORT_SECOND_READER))throw new ImagingRefusal("separation_of_duties");
    if(!"SUBMITTED".equals(v.status()))throw new ImagingRefusal(Set.of("VERIFIED","RETURNED").contains(v.status())?"report_already_decided":"illegal_state");
    if(expectedRowVersion==null||expectedRowVersion!=v.rowVersion())throw new ImagingRefusal("stale_version");
    int rv=v.rowVersion()+1;

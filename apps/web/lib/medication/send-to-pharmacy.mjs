@@ -9,12 +9,14 @@
  *  interaction_blocked    an interaction on the hospital's approved list stops the prescription
  *  interaction_override   an interaction needs a reason chosen from the hospital's list (done on the order's own page)
  *  allergies_not_acknowledged / allergies_changed   the allergies were not read, or changed after they were read
+ *  interaction_not_acknowledged   the hospital has no interaction list and the prescriber has not ticked that they checked the interactions
+ *  inputs_unknown   safety information is missing; `unknown` names it, and the same prescriber may go on by naming it back (options.acceptedUnknown)
  *  any service code       review_required, independent_check_required (high-alert medicine), rule_rejected, ...
  * `allergiesReadDigest` says which allergy list the prescriber read and confirmed (AllergyReading); the service compares it with the list as it is now.
  * `call(method,route,body)` is the medication client; `commandId` identifies this send, so a retry is the same command.
  */
 export const INTERACTION_ACK="SCREENING_NOT_CONFIGURED";
-export async function sendToPharmacy(call,orderId,commandId,allergiesReadDigest){
+export async function sendToPharmacy(call,orderId,commandId,allergiesReadDigest,interactionTicked=false,{acceptedUnknown=[],newId}={}){
  const detail=await call("GET","detail/"+orderId);
  if(!detail.ok)return {sent:false,reason:detail.error||"unavailable"};
  if(detail.data?.status==="AUTHORIZED")return {sent:true};
@@ -24,10 +26,17 @@ export async function sendToPharmacy(call,orderId,commandId,allergiesReadDigest)
  if(!screen.ok)return {sent:false,reason:screen.status===403?"not_permitted":screen.error||"unavailable"};
  if(screen.data?.blocked)return {sent:false,reason:"interaction_blocked"};
  if(screen.data?.overrideRequired)return {sent:false,reason:"interaction_override"};
- // With no approved interaction list the service asks the prescriber to say so. The form tells the prescriber this before sending.
- const body={commandId,ifVersion:version,basisRevision:revision,...(screen.data?.acknowledgementRequired?{interactionAcknowledgement:INTERACTION_ACK}:{}),...(allergiesReadDigest?{allergiesReadDigest}:{})};
+ // With no approved interaction list the prescriber says so with a tick. It is never sent on their behalf: without the tick the order waits as a draft.
+ if(screen.data?.acknowledgementRequired&&interactionTicked!==true)return {sent:false,reason:"interaction_not_acknowledged"};
+ const body={commandId,ifVersion:version,basisRevision:revision,...(screen.data?.acknowledgementRequired?{interactionAcknowledgement:INTERACTION_ACK}:{}),...(allergiesReadDigest?{allergiesReadDigest}:{}),...(acceptedUnknown.length?{acceptedUnknownInputs:[...acceptedUnknown]}:{})};
  const done=await call("POST","authorize/"+orderId,body);
  if(done.ok)return {sent:true};
+ // Something could not be checked: ask the service what exactly, so the prescriber can answer. It is never accepted on their behalf.
+ if(newId&&["safety_inputs_incomplete","review_required"].includes(done.error)){
+  const seen=await call("POST","assess/"+orderId,{commandId:newId(),ifVersion:version});
+  const unknown=seen.ok&&seen.data?.doctorMayProceed===true&&Array.isArray(seen.data.unknownInputs)?seen.data.unknownInputs:[];
+  if(unknown.some(id=>!acceptedUnknown.includes(id)))return {sent:false,reason:"inputs_unknown",unknown};
+ }
  return {sent:false,reason:done.status===403?"not_permitted":done.error||"unavailable"};
 }
 /** Units that measure a dose. The pharmacy counts what it hands over (box, tablet, bottle), so these never become the dispensing unit by default. */
@@ -39,11 +48,13 @@ export function notSentText(reason,fr){
  const text={
   not_permitted:["Saved as a draft. Your account can prescribe but not authorise; someone who can authorise must send it to the pharmacy.","Enregistrée comme brouillon. Votre compte peut prescrire mais pas autoriser ; une personne habilitée doit l’envoyer à la pharmacie."],
   interaction_blocked:["Saved as a draft, not sent: an interaction on the hospital's list stops this prescription.","Enregistrée comme brouillon, non envoyée : une interaction de la liste de l’hôpital arrête cette prescription."],
+  interaction_not_acknowledged:["Not sent yet: this hospital has no interaction list, so nothing was checked. Tick \"I checked the interactions with the patient's other medicines\", then send again. If the form is closed, open Orders and prescriptions.","Pas encore envoyée : l’hôpital n’a pas de liste d’interactions, rien n’a été vérifié. Cochez « J’ai vérifié les interactions avec les autres médicaments du patient », puis envoyez de nouveau. Si le formulaire est fermé, ouvrez Ordonnances et prescriptions."],
+  inputs_unknown:["Not sent yet: safety information is missing. Read the line that names it, tick it to go on, then send again. If the form is closed, open Orders and prescriptions.","Pas encore envoyée : une information de sécurité manque. Lisez la ligne qui la nomme, cochez-la pour poursuivre, puis envoyez de nouveau. Si le formulaire est fermé, ouvrez Ordonnances et prescriptions."],
   interaction_override:["Saved as a draft, not sent: an interaction needs a reason. Open Orders and prescriptions to choose it.","Enregistrée comme brouillon, non envoyée : une interaction exige un motif. Ouvrez Ordonnances et prescriptions pour le choisir."],
   independent_check_required:["Saved as a draft, not sent: this is a high-alert medicine and a second person must check it first.","Enregistrée comme brouillon, non envoyée : médicament à haut risque, une deuxième personne doit d’abord le vérifier."],
   review_required:["Saved as a draft, not sent: a safety rule needs a reason. Open Orders and prescriptions to give it.","Enregistrée comme brouillon, non envoyée : une règle de sécurité exige un motif. Ouvrez Ordonnances et prescriptions pour le donner."],
   rule_rejected:["Saved as a draft, not sent: a safety rule refuses this prescription. Change it or cancel it.","Enregistrée comme brouillon, non envoyée : une règle de sécurité refuse cette prescription. Modifiez-la ou annulez-la."],
-  allergies_not_acknowledged:["Saved as a draft, not sent: this patient has a recorded allergy. Open Orders and prescriptions, read the allergies and confirm.","Enregistrée comme brouillon, non envoyée : ce patient a une allergie enregistrée. Ouvrez Ordonnances et prescriptions, lisez les allergies et confirmez."],
+  allergies_not_acknowledged:["Saved as a draft, not sent: the patient's allergies were not confirmed. Open Orders and prescriptions, read the box Recorded allergies and tick its line.","Enregistrée comme brouillon, non envoyée : les allergies du patient n’ont pas été confirmées. Ouvrez Ordonnances et prescriptions, lisez le cadre Allergies enregistrées et cochez sa ligne."],
   allergies_changed:["Saved as a draft, not sent: the patient's allergies changed after you read them. Open Orders and prescriptions, read them again and confirm.","Enregistrée comme brouillon, non envoyée : les allergies du patient ont changé depuis votre lecture. Ouvrez Ordonnances et prescriptions, relisez-les et confirmez."],
   safety_inputs_incomplete:["Saved as a draft, not sent: the patient's safety information is incomplete. Open Allergies, record the allergy status (also when there is none), check the weight, then send it from Orders and prescriptions.","Enregistrée comme brouillon, non envoyée : les informations de sécurité du patient sont incomplètes. Ouvrez Allergies, enregistrez le statut allergique (même sans allergie), vérifiez le poids, puis envoyez-la depuis Ordonnances et prescriptions."],
   // A hospital that has not finished its set-up: trying again does not help, so the words name who completes it.

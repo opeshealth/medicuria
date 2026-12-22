@@ -247,10 +247,20 @@ public class FolioService {
  /** POST folios/{id}/deposits: an advance deposit on an open folio. */
  public Map<String,Object> collectDeposit(Cmd c,UUID accountId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
-  Body b=Body.of(raw,"amountMinor","tenderCode","externalRef","note");
-  long amount=b.minor("amountMinor");String tender=b.code("tenderCode");String ext=b.optText("externalRef",120);String note=b.optText("note",240);
+  Body b=Body.of(raw,"amountMinor","tenderCode","externalRef","note","businessKey");
+  long amount=b.minor("amountMinor");String tender=b.code("tenderCode");String ext=b.optText("externalRef",120);String note=b.optText("note",240);String key=b.optText("businessKey",120);
   if(amount<=0)throw BillingException.bad("invalid_amountMinor");
   return core.command(c,BillingCore.fingerprint("folio.deposit","id",accountId,"body",new TreeMap<>(raw)),()->{
+   // V1324: the same intention sent again (a lost answer, a page loaded again) gets the deposit already recorded, never a second one.
+   if(key!=null){
+    List<Map<String,Object>> had=core.jdbc.queryForList("SELECT deposit_id,account_id,tender_code,amount_minor,received_by FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND business_key=?",a.cell(),a.facility(),key);
+    if(!had.isEmpty()){
+     Map<String,Object> h=had.getFirst();
+     if(!accountId.equals(h.get("account_id"))||!tender.equals(h.get("tender_code"))||((Number)h.get("amount_minor")).longValue()!=amount||!a.actor().equals(h.get("received_by")))
+      throw BillingException.conflict("idempotency_collision");
+     return Map.of("deposit",core.jdbc.queryForMap(DEPOSIT_SQL+"WHERE d.cell_id=? AND d.facility_id=? AND d.deposit_id=?",a.actor(),a.cell(),a.facility(),h.get("deposit_id")));
+    }
+   }
    Map<String,Object> acc=openAccount(a,accountId);
    String currency=acc.get("currency").toString().trim();
    List<Map<String,Object>> tt=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",a.cell(),a.facility(),tender);
@@ -276,8 +286,10 @@ public class FolioService {
    UUID id=UUID.randomUUID();
    UUID journal=core.post(a,"DEPOSIT","DEPOSIT",id,currency,null,List.of(new Line(tenderAccount,amount,0),new Line(depositsAccount,0,amount)));
    long receipt=core.nextNumber(a,"DEPOSIT");
-   core.jdbc.update("INSERT INTO medicuria_operations.m19_folio_deposits(cell_id,facility_id,deposit_id,account_id,receipt_number,tender_code,amount_minor,currency,shift_id,external_ref,note,journal_id,received_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),id,accountId,receipt,tender,amount,currency,shift,ext,note,journal,a.actor());
+   try{
+    core.jdbc.update("INSERT INTO medicuria_operations.m19_folio_deposits(cell_id,facility_id,deposit_id,account_id,receipt_number,tender_code,amount_minor,currency,shift_id,external_ref,note,journal_id,received_by,business_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,accountId,receipt,tender,amount,currency,shift,ext,note,journal,a.actor(),key);
+   }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("idempotency_collision");}   // both sent at once: the first one is kept
    core.event(c,"DEPOSIT",id,"RECORDED",null,"HELD","m19.deposit.recorded",Map.of("accountId",accountId.toString(),"amountMinor",amount,"currency",currency,"tender",tender));
    Map<String,Object> dep=core.jdbc.queryForMap(DEPOSIT_SQL+"WHERE d.cell_id=? AND d.facility_id=? AND d.deposit_id=?",a.actor(),a.cell(),a.facility(),id);
    return Map.of("deposit",dep);
@@ -341,10 +353,10 @@ public class FolioService {
   */
  public Map<String,Object> directPayment(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
-  Body b=Body.of(raw,"patientRef","currency","amountMinor","tenderCode","chargeCode","sourceKind","description","receivedMinor","externalRef");
+  Body b=Body.of(raw,"patientRef","currency","amountMinor","tenderCode","chargeCode","sourceKind","description","receivedMinor","externalRef","businessKey");
   UUID patient=b.uuid("patientRef");String cur=b.currency("currency");long amount=b.minor("amountMinor");
   String tender=b.code("tenderCode");String ext=b.optText("externalRef",120);String desc=b.text("description",240);
-  b.optCode("chargeCode");b.optCode("sourceKind");b.optMinor("receivedMinor");
+  b.optCode("chargeCode");b.optCode("sourceKind");b.optMinor("receivedMinor");String key=b.optText("businessKey",120);
   if(amount<=0)throw BillingException.bad("invalid_amountMinor");
   return core.command(c,BillingCore.fingerprint("payment.direct","body",new TreeMap<>(raw)),()->{
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),cur)))
@@ -369,6 +381,7 @@ public class FolioService {
    }
    Map<String,Object> depBody=new LinkedHashMap<>(Map.of("amountMinor",amount,"tenderCode",tender,"note",desc));
    if(ext!=null)depBody.put("externalRef",ext);
+   if(key!=null)depBody.put("businessKey",key);   // recorded once per intention (V1324)
    Map<String,Object> dep=collectDeposit(new Cmd(a,derived(c.id(),"direct-deposit")),accountId,depBody);
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("accountId",accountId.toString());out.put("patientRef",patient.toString());

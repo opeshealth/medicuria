@@ -5,9 +5,9 @@ paths:
   /identity/health-id-links:
     get:
       operationId: hidIssuedLinks
-      summary: Issued Health IDs for a list of patients
-      description: Requires programmes:identity:read. Returns only requests OHN has ISSUED, in the caller's cell and facility (row-level security); the newest issue
-        per patient. Pending, failed or other facilities' rows are never returned. Read-only, no audit. Medicuria never makes up a Health ID.
+      summary: Health ID links for a list of patients
+      description: Requires programmes:identity:read. Returns the OHN Health ID link of each patient in the caller's cell and facility (row-level security). status is
+        LINKED once a second person approved the link (also while its removal waits) and PROPOSED while it waits; a refused or removed link is not returned. Read-only, no audit. Medicuria never makes up a Health ID.
       x-permission:
       - programmes:identity:read
       parameters:
@@ -32,7 +32,7 @@ paths:
           description: patientRef missing, malformed or more than 100
           content: *hidl001
         '200':
-          description: Issued links
+          description: Health ID links
           content:
             application/json:
               schema:
@@ -48,12 +48,18 @@ paths:
                       - patientRef
                       - healthId
                       - linkedAt
+                      - status
                       properties:
                         patientRef:
                           type: string
                           format: uuid
                         healthId:
                           type: string
+                        status:
+                          type: string
+                          enum:
+                          - PROPOSED
+                          - LINKED
                         linkedAt:
                           type: string
                           format: date-time

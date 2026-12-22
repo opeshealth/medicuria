@@ -20,7 +20,7 @@ export const TITLES:Record<Lang,Record<ImagingPage,[string,string]>>={
   "arrival-queue":["Arrival queue","To be scheduled, expected today and arrived"],
   "scanning-queue":["Scanning queue","Arrived, identity checked and safety cleared"],
   "reporting-queue":["Reporting queue","Images acquired, report not yet sent for verification"],
-  "verification-queue":["Verification queue","Reports waiting for a second reader"],
+  "verification-queue":["Verification queue","Reports waiting to be verified"],
   "critical-findings":["Critical findings","Telephone the doctor, record read-back, wait for acknowledgement"],
   "results-to-release":["Results to release","Verified reports to give to the doctor and the patient"],
   schedule:["Schedule","One column per room and machine"],

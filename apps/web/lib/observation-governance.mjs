@@ -196,9 +196,10 @@ export async function listAlerts(request,options={}){
  const p=[];if(after)p.push("afterId="+after.toLowerCase());if(limit)p.push("limit="+limit);if(observation)p.push("observationId="+observation.toLowerCase());
  const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-alerts"+(p.length?"?"+p.join("&"):""),scope.staff.bearer,scope.fetcher,{maxBytes:65536});
  if(r.status!==200)return mapRefusal(r.status);
- const b=r.body;
- if(Object.keys(b).sort().join(",")!=="items,nextCursor"||!Array.isArray(b.items)||b.items.length>50||!b.items.every(verifyAlert)||(observation!==null&&b.items.some(a=>a.observationId!==observation.toLowerCase()))||(b.nextCursor!==null&&!validUuid(b.nextCursor)))return reject(503,"invalid_source_record");
- return ok({facilityId:scope.staff.facilityId,items:b.items,nextCursor:b.nextCursor});
+ // criticalLimitsSet: false when the hospital has no critical limit in force; absent from an older record service.
+ const {criticalLimitsSet:limits,...b}=r.body;
+ if((limits!==undefined&&typeof limits!=="boolean")||Object.keys(b).sort().join(",")!=="items,nextCursor"||!Array.isArray(b.items)||b.items.length>50||!b.items.every(verifyAlert)||(observation!==null&&b.items.some(a=>a.observationId!==observation.toLowerCase()))||(b.nextCursor!==null&&!validUuid(b.nextCursor)))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,items:b.items,nextCursor:b.nextCursor,...(limits===undefined?{}:{criticalLimitsSet:limits})});
 }
 export async function changeAlert(request,alertId,action,options={}){
  if(!validUuid(alertId)||typeof action!=="string"||!Object.hasOwn(ALERT_ACTIONS,action))return reject(400,"invalid_request");

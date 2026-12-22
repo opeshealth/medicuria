@@ -65,7 +65,9 @@ export type FormProps={title:string;intro?:string;fields:FieldSpec[];ok:string;c
   /** Submit handler: returns an error line, or null when saved. Absent when the step has no service yet. */
   onSubmit?:(values:Record<string,string>)=>Promise<string|null>|string|null;
   /** Why the form cannot be saved yet (no service): the fields stay, disabled. */
-  notConnected?:string;onClose:()=>void};
+  notConnected?:string;onClose:()=>void;
+  /** Something to know before saving, above the fields. It never holds the form. */
+  notice?:ReactNode};
 
 /** Drawn dialog: the sheet over the page (#veil > #box), closes on Escape, keeps the focus inside, returns it on close. */
 export function DrawnDialog({label,onClose,children,wide}:{label:string;onClose:()=>void;children:ReactNode;wide?:boolean}){
@@ -111,6 +113,7 @@ export function DrawnForm(p:FormProps){
   return <form className="cx-form" noValidate onSubmit={submit}>
     <div className="ch"><h2>{p.title}</h2><button type="button" className="button-secondary b" onClick={p.onClose}><X aria-hidden="true"/><span>{p.close}</span></button></div>
     {p.intro?<p className="fnote">{p.intro}</p>:null}
+    {p.notice}
     {p.fields.map(f=>{
       const star=f.required?" *":"";const dis={disabled:off};
       if(f.type==="checkbox")return <label key={f.name} className="chk"><input type="checkbox" name={f.name} defaultChecked={f.value==="1"||f.value==="true"} {...dis}/> {f.label}</label>;

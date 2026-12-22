@@ -115,7 +115,7 @@ V="now()+interval '1 year'"
    INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$ADMIN',true,false,true,false,true,true,$V) ON CONFLICT DO NOTHING;"
   # The "IT administrator" job accounts prepare staff accounts as itadmin does. They cannot approve one: Human Resources do (or a second
   # administrator with the reviewer's authorities, when the hospital sets m33.staff.accountApprover so).
-  for k in jobitadministrator jobitadministrator2 hospitalreviewer; do
+  for k in jobitadministrator jobitadministrator2 hospitalreviewer hospitalreviewer3 hospitalreviewer4 hospitalreviewer5; do
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$a',true,false,false,true,$V) ON CONFLICT DO NOTHING;
    INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$a',true,false,true,false,true,true,$V) ON CONFLICT DO NOTHING;"
   done
@@ -132,7 +132,7 @@ V="now()+interval '1 year'"
   echo "UPDATE medicuria_identity.staff_request_people SET approves_staff_accounts=false WHERE cell_id='$CELL';"
   grep -v '^#' "$S/issuer/personas.txt" | awk -F'|' -v c="$CELL" -v f="$FAC" -v v="$V" -v q="'" '
     $3!="" && $2!="" && !seen[$3]++ { a=($7 ~ /(^|[=,])m33:staff_account_approve([,;]|$)/)?"true":"false";
-      if(a=="false" && $1!~/^(itadmin|identityreviewer|orgeditor|hospitalreviewer|jobitadministrator2?)$/) next;
+      if(a=="false" && $1!~/^(itadmin|identityreviewer|orgeditor|hospitalreviewer[345]?|jobitadministrator2?)$/) next;
       n=$2; gsub(q,q q,n);
       print "INSERT INTO medicuria_identity.staff_request_people VALUES(" q c q "," q f q "," q $3 q "," q n q "," a ",true," v ") ON CONFLICT(cell_id,facility_id,person_id) DO UPDATE SET display_name=EXCLUDED.display_name,approves_staff_accounts=EXCLUDED.approves_staff_accounts,valid_until=EXCLUDED.valid_until;" }'
   [ -n "$REVIEWER" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,true,true,$V) ON CONFLICT DO NOTHING;

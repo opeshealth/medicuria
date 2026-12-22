@@ -5,6 +5,7 @@
  * but its Save stays off. Nothing is shown that was not read.
  */
 import {useSavedNotice} from "../../ui/SavedNotice";
+import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
@@ -197,7 +198,8 @@ function RecordView({s,page,role,user,row,data,forms,preview,onBack,under}:{unde
     {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
    </>}/>
-  <Card title={t.details}><Kv rows={details} missing="—"/></Card></>}
+  <Card title={t.details}><Kv rows={details} missing="—"/>
+   {row.link&&<div className="cx-row"><Link className="button-secondary b" href={row.link.href}><Ico name="arrow-right"/><span>{row.link.label}</span></Link></div>}</Card></>}
   <Card title={t.attachments} extra={<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row,trail?.maxBytes)}/>}>
    {row.files.length||files.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{t.file}</th></tr></thead><tbody>
     {files.map(f=><tr key={f.id}><td><div><a href={fileHref(page,row.key,f.id)} download={f.name}>{f.name}</a> · {data.ctx.who(f.by)} · {showTime(f.at)}</div></td></tr>)}

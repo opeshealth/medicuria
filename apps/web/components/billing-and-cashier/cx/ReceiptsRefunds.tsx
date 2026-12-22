@@ -22,7 +22,7 @@ import {CAT_ICON,CATS,isToday,listOf,numv,shareByCategory,str,useFmt,useGet,useP
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
-import {WAITING_FOR_OPERATOR,refusal} from "./CashierDesk";
+import {WAITING_FOR_OPERATOR,moneyRefusal,refusal} from "./CashierDesk";
 import {askDepositRefundAct,depositRefusal,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
 import {usePrint} from "./Preview";
@@ -178,7 +178,7 @@ function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;r
   form:{title:w("Pay back an approved refund"),ok:w("Record refund paid"),info:w("Give the money, then record how it left the hospital."),
    fields:[{k:"how",label:w("Given back by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),optional:true,disabled:w("Not recorded yet: the billing service keeps only the reference of a paid refund.")},
     {k:"ref",label:w("Reference or signed slip number"),type:"text"}],
-   run:async v=>{if(!refund)return w("The billing service is not answering");const res=await call("POST","refunds/"+str(refund.refundId)+"/settle",{body:{settlementRef:v.ref.trim()}});if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
+   run:async v=>{if(!refund)return w("The billing service is not answering");const res=await call("POST","refunds/"+str(refund.refundId)+"/settle",{body:{settlementRef:v.ref.trim()}});if(!res.ok)return moneyRefusal(w,res);done(w("Saved"));return "";}}};
  const words=dec===null?"":frenchWords(Math.round(numv(r.amountMinor??p.amountMinor)/Math.pow(10,dec)));
  const no=str(r.receiptNumber??p.receiptNumber);
  // The amount in words names the franc in full, as drawn; any other currency keeps the hospital's own name for it.

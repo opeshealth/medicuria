@@ -60,6 +60,8 @@ public class Api {
  public ResponseEntity<Object> proposeSubstitution(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.NewSubstitution b,@AuthenticationPrincipal Jwt jwt){return out(dispense.proposeSubstitution(actor(jwt),key(k),order,req(b)));}
  @PostMapping("/substitutions/{id}/decision")
  public ResponseEntity<Object> decideSubstitution(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.Decide b,@AuthenticationPrincipal Jwt jwt){return out(dispense.decideSubstitution(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/substitutions/{id}/safety-check")
+ public ResponseEntity<Map<String,Object>> substituteCheck(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return ok(dispense.substituteCheck(actor(jwt),id));}
  @GetMapping("/substitutions")
  public ResponseEntity<List<Map<String,Object>>> substitutionList(@AuthenticationPrincipal Jwt jwt){return ok(dispense.substitutionList(actor(jwt)));}
  @PostMapping("/stops/{id}/confirmation")
@@ -79,7 +81,7 @@ public class Api {
 
  // ---- S03 release
  @PostMapping("/dispenses/{id}/release-request")
- public ResponseEntity<Object> requestRelease(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(dispense.requestRelease(actor(jwt),key(k),id));}
+ public ResponseEntity<Object> requestRelease(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody(required=false) DispenseService.ReleaseRequest b,@AuthenticationPrincipal Jwt jwt){return out(dispense.requestRelease(actor(jwt),key(k),id,b));}
  @PostMapping("/dispenses/{id}/release-consumption")
  public ResponseEntity<Object> consume(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(dispense.consume(actor(jwt),key(k),id));}
  @PostMapping("/dispenses/{id}/status-lookup")

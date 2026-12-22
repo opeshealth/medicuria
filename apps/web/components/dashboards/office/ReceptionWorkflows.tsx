@@ -346,7 +346,9 @@ type Detail={revision:number;legalName:string|null;dateOfBirth:string|null;estim
  history?:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string;supersededBy?:string}[]};
 export function useDetail(patientId:string){
  const [d,setD]=useState<Detail|null|"failed">(null);
- const read=async()=>{const r=await bff<Detail>("registry","GET","read/"+patientId);setD(r.ok?r.data:"failed");};
+ // HAZ-23: an answer about the patient chosen before, arriving late, is dropped.
+ const now=useRef("");now.current=patientId;
+ const read=async()=>{const r=await bff<Detail>("registry","GET","read/"+patientId);if(now.current===patientId)setD(r.ok?r.data:"failed");};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  useEffect(()=>{setD(null);void read();},[patientId]);
  return {d,read};

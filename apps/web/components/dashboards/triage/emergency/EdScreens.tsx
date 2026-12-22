@@ -192,7 +192,7 @@ export function ListView({kind}:{kind:ListKind}){
  // V710 stages: the latest recorded stage of a case still without an outcome; leaving lists cases moved to leaving or with an outcome today.
  const inStage=(r:{caseId:string},st:string)=>{const c=states.get(r.caseId);return !!c&&!c.outcome&&c.stage===st;};
  const isLeaving=(r:{caseId:string})=>{const c=states.get(r.caseId);return !!c&&(c.stage==="LEAVING"||!!c.outcome);};
- // Drawn "Leaving: to confirm": decided and not yet confirmed by a second person (an outcome moves the patient there; no separate step is recorded).
+ // Drawn "Leaving: to confirm": decided and not yet confirmed (an outcome moves the patient there; no separate step is recorded).
  const leavingToConfirm=(r:{caseId:string})=>toConfirm(states.get(r.caseId))||inStage(r,"LEAVING");
  const inChip=(r:typeof queue[number])=>chip==="all"?(kind!=="leaving"||isLeaving(r)):chip==="triage"?TRIAGE_STAGES.has(r.stage):chip==="being"?BEING_STAGES.has(r.stage):chip==="doctor"?WAITING_DOCTOR.has(r.stage):chip==="handed"?r.stage==="HANDED_OVER"
   :chip==="treat"?inStage(r,"TREATMENT"):chip==="obs"?inStage(r,"OBSERVATION"):chip==="leave"||chip==="confirm"?leavingToConfirm(r):false;
@@ -358,10 +358,10 @@ export function SettingsView(){
  const [at,setAt]=useState("levels");
  const boss=role==="charge"||role==="director";
  // V711: observation beds, arrival modes and common concerns of this hospital; a change is a new version (author, time, reason), refused by the
- // service without clinical:workflow_rules. Target times are the priority policy's; the second person for an outcome is not a stored setting yet.
+ // service without clinical:workflow_rules. Target times are the priority policy's; the second person for an outcome is the rule emergency.outcome_second_person in the hospital settings.
  const set=useEdSettings();const save=useSaveSettings();const forms=useForms();
  const cur=set.value&&typeof set.value==="object"?set.value:null;
- const off=cur?tr("Version ","Version ")+cur.version+(cur.changedAt?" · "+showTime(cur.changedAt):tr(" · install defaults"," · valeurs d’installation"))+". "+tr("Target times are set in the priority policy. The second person for an outcome is not connected.","Les délais cibles se règlent dans la politique de priorité. La seconde personne pour l’issue n’est pas reliée.")
+ const off=cur?tr("Version ","Version ")+cur.version+(cur.changedAt?" · "+showTime(cur.changedAt):tr(" · install defaults"," · valeurs d’installation"))+". "+tr("Target times are set in the priority policy. A second person for an outcome is set in the hospital settings.","Les délais cibles se règlent dans la politique de priorité. La seconde personne pour l’issue se règle dans les paramètres de l’hôpital.")
   :set.value===undefined?t.loading:t.unavailable;
  const lines=(v:string)=>v.split("\n").map(x=>x.trim()).filter(Boolean);
  const edit=()=>cur&&forms.open({title:tr("Change emergency settings","Modifier les paramètres des urgences"),submit:tr("Save","Enregistrer"),
