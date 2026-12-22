@@ -15,5 +15,6 @@ test("the laboratory and ImagingWorkbench open their settings from ?view=setting
  assert.match(img,/const settingsView=screen==="M12-S05"&&address\?\.get\("view"\)==="settings";/);
  assert.match(img,/settingsAllowed\?<ImagingSettings lang=\{lang\}\/>:<StateMessage kind="denied"/,"a role without access is refused, not shown the settings");
  const nav=read("apps/web/lib/app-shell/role-nav.json");
- for(const href of ["/workforce/laboratory/laboratory-orders?view=settings","/workforce/radiology/study-viewer-launch?view=settings"])assert.ok(nav.includes('"href": "'+href+'"'),href);
+ // Since 22 December 2026 (33234cd2b) the imaging settings have their drawn page; the old address above still opens for saved links.
+ for(const href of ["/workforce/laboratory/laboratory-orders?view=settings","/workforce/radiology/settings"])assert.ok(nav.includes('"href": "'+href+'"'),href);
 });

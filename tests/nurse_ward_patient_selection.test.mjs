@@ -98,7 +98,8 @@ test("menu: nurse and ward manager get My patients and Patients, opening the rol
  const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
  // The hospital areas link (My work group) is shared by several roles and checked in tests/hospital_areas.test.mjs.
  const links=role=>nav.roles[role].groups.flatMap(g=>g.links??[]).filter(l=>l.href!=="/workforce/hospital-areas");
- assert.deepEqual(links("R06").map(l=>l.href),["/workforce/nurse?view=my-patients","/workforce/nurse?view=patients"]);
+ // "Patients from theatre" (dc7a94593, 21 December 2026): the ward nurse receives the patient from recovery.
+ assert.deepEqual(links("R06").map(l=>l.href),["/workforce/nurse?view=my-patients","/workforce/surgery/recovery-and-handover","/workforce/nurse?view=patients"]);
  assert.deepEqual(links("R07").map(l=>l.href),["/workforce/ward-manager?view=my-patients","/workforce/ward-manager?view=patients"]);
  for(const l of [...links("R06"),...links("R07")])assert.ok(l.en&&l.fr);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");

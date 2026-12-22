@@ -3,6 +3,8 @@ import {DateInput} from "../ui/DateInput";
 import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
+import {StateMessage} from "../dashboards/kit";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -126,4 +128,13 @@ function Inner(){
   </div>
  </>;
 }
-export function Directory(){return <HrFrame screen="M24-S01" intro="dir.intro" drawn={9} icon={Users}><Inner/></HrFrame>;}
+/** A job with this page in its menu but without the right to staff records (the gate): it is told what it may open instead, and nothing is asked. */
+function NotForThisJob(){
+ const {t,lang}=useHr();
+ const fr=lang==="fr";
+ return <StateMessage kind="denied" lang={lang} title={t("state.forbidden")}
+  message={fr?"Les dossiers du personnel appartiennent aux Ressources humaines. Votre poste peut ouvrir le planning du personnel, qui montre qui travaille.":"Staff records belong to Human Resources. Your job can open the staff roster, which shows who is working."}
+  action={<Link className="button-primary b" href={screenPath("M24-S03")}><Users aria-hidden="true"/>{fr?"Ouvrir le planning":"Open the staff roster"}</Link>}/>;
+}
+function Content(){return useMayRead("hrStaff")?<Inner/>:<NotForThisJob/>;}
+export function Directory(){return <HrFrame screen="M24-S01" intro="dir.intro" drawn={9} icon={Users}><Content/></HrFrame>;}

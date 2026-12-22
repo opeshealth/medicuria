@@ -21,6 +21,7 @@ import {TheatreShell} from "./TheatreShell";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {uuid} from "../../lib/clinical-bff";
+import {mayRead} from "../../lib/app-shell/viewer-access";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import {Card,Chips,Empty,Head,Line,Pill,Table as DTable,type PillTone} from "../drawn-work/DrawnWork";
 import {DrawnDialog,FormDialog,Kv,PTabs,Profile,Stack,Timeline,type FieldSpec,type L} from "../drawn-work/DrawnKit";
@@ -163,15 +164,19 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   const optional=(path:string)=>call<Row[]>(path).catch((e:unknown)=>{if(errorKind(e)==="forbidden")return null;throw e;});
   let mine:Row[]|null=null;
   try{
+   // Only what this job may read is asked. Without the theatre record, a person who receives patients keeps the handovers; anyone else is told.
+   const record=mayRead("theatre");
+   if(!record&&screen!=="M14-S06"){setPhase("forbidden");return;}
    if(screen==="M14-S02"){
     // Read for anyone allowed to book; refused (no right) leaves the list hidden, never an error on the screen.
     const waitingRequests=await call<{items:Row[];truncated:boolean}>("theatre-requests").catch((e:unknown)=>{if(errorKind(e)==="forbidden")return null;throw e;});
     setSentIn(waitingRequests?waitingRequests.items:null);setSentInMore(waitingRequests?.truncated===true);
    }
    if(screen==="M14-S06"){
-    const [inbox,staff]=await Promise.all([optional("handovers/incoming"),optional("handovers/receivers")]);
+    const [inbox,staff]=await Promise.all([mayRead("theatreIncoming")?optional("handovers/incoming"):null,mayRead("theatreReceivers")?optional("handovers/receivers"):null]);
     mine=inbox;setIncoming(inbox??[]);setReceivers(staff);
    }
+   if(!record){setReceiverOnly(!!mine);setPhase(mine?"ready":"forbidden");return;}
    const [c,st,list]=await Promise.all([call<ConfigRow[]>("config"),call<Record<string,number>>("config/status"),
     call<CaseRow[]>("cases?limit=100")]);
    setConfig(c);setStatus(st);setCases(list);setReceiverOnly(false);setPhase("ready");

@@ -3,12 +3,14 @@
  * linked to an account, and the link of a new account to its staff file. HR owns all of it; a second person of HR decides each link (V1540).
  */
 import {call as hr,newKey,type Result} from "../hr/client";
+import {mayRead} from "../app-shell/viewer-access";
 import {loadOrg,loadStaffPage,type Org} from "../hr/people/source";
 import {decideAccount,decideJob,oneByOne,type HrPerson,type Request,type StaffAccount} from "./staff-accounts";
 
 export type HrStaff={people:HrPerson[];linked:Set<string>;org:Org};
 const PAGE=100;
 export async function loadHrStaff():Promise<Result<HrStaff>>{
+ if(!mayRead("hrStaff"))return {ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
  const [org,first,directory]=await Promise.all([loadOrg(),loadStaffPage({page:0,size:PAGE}),hr<{items:{id:string;userRef:string|null}[]}>("GET","staff-directory")]);
  if(!org.ok)return org;
  if(!first.ok)return first;
@@ -27,6 +29,8 @@ export const askHrLink=(staffFileId:string,userRef:string)=>hr<unknown>("POST","
 
 export type HrLink={id:string;userRef:string;version:number;own:boolean};
 export async function linksWaiting():Promise<Result<HrLink[]>>{
+ // Known not to be this job's list: answered as the service would, without asking.
+ if(!mayRead("hrProfileReviews"))return {ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
  const r=await hr<{links?:HrLink[]}>("GET","profile-reviews");
  return r.ok?{ok:true,status:r.status,data:r.data.links??[]}:r;
 }

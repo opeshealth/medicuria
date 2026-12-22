@@ -33,7 +33,9 @@ try{
  await writeFile(css,`const path=require("node:path"),fs=require("node:fs");module.exports=function(text){
   const module=/\\.module\\.css$/.test(this.resourcePath),prefix=path.basename(this.resourcePath).replace(/\\W/g,"_")+"__";
   let sheet=text.replace(/\\/\\*[\\s\\S]*?\\*\\//g,"").replace(/@import\\s+"([^"]+)";/g,(_,file)=>fs.readFileSync(path.resolve(path.dirname(this.resourcePath),file),"utf8"));
-  if(module)sheet=sheet.replace(/\\.(-?[A-Za-z_][\\w-]*)/g,"."+prefix+"$1");
+  // :global(...) is taken out as Next does; left in, the browser drops the whole rule (the drawn card title's wrapping was one of them).
+  if(module){const kept=[];sheet=sheet.replace(/:global\\(((?:[^()]|\\([^()]*\\))*)\\)/g,(_,inner)=>"\\u0000"+(kept.push(inner)-1)+"\\u0000")
+   .replace(/\\.(-?[A-Za-z_][\\w-]*)/g,"."+prefix+"$1").replace(/\\u0000(\\d+)\\u0000/g,(_,index)=>kept[Number(index)]);}
   return "const s=document.createElement('style');s.textContent="+JSON.stringify(sheet)+";document.head.appendChild(s);export default "+(module?"new Proxy({},{get:(_,name)=>typeof name==='string'?"+JSON.stringify(prefix)+"+name:undefined})":"{}")+";";
  }`);
  await writeFile(link,`const React=require("react");module.exports=function Link({children,onClick,onNavigate,prefetch,href,...props}){
@@ -117,7 +119,9 @@ try{
   const gate=page.locator("[data-finish-gates]");
   const gateContinue=gate.getByRole("button",{name:word("Continue","Continuer"),exact:true});
   // Finish opens the gate first; its Continue opens the question. The gate is a patient-safety check and must say its counts before Continue.
-  const openFinish=async()=>{await finish.click();await gate.getByText(word("Tests ordered for this visit: 1","Examens demandés pour cette consultation : 1")).waitFor();
+  const openFinish=async()=>{await finish.click();
+   await page.waitForFunction(()=>document.activeElement?.id==="cw-gate-h"); // the focus goes to "Before you finish" when it opens
+   await gate.getByText(word("Tests ordered for this visit: 1","Examens demandés pour cette consultation : 1")).waitFor();
    assert.equal(await gateContinue.isEnabled(),true,lang+": Continue is allowed with a test ordered and no critical result open");await gateContinue.click();};
   const resumes=page.getByRole("button",{name:word(/^Continue: /,/^Continuer : |^Continuer: /)});
   const noSidewaysScroll=async step=>{

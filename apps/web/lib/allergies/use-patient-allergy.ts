@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {allergyCall} from "./client";
 import {uuid} from "../clinical-bff";
+import {mayRead} from "../app-shell/viewer-access";
 import type {AllergyState} from "../../components/dashboards/kit";
 
 type AllergySummaryItem={
@@ -38,7 +39,8 @@ export function usePatientAllergyStatus(patientId?:string|null,lang:"en"|"fr"="e
  const [state,setState]=useState<AllergyState>({status:"unknown"});
 
  useEffect(()=>{
-  if(!valid){setState({status:"unknown"});return;}
+  // Without the right to read allergies nothing is asked and the state stays unknown, never "none".
+  if(!valid||!mayRead("allergies")){setState({status:"unknown"});return;}
   let live=true;
   setState({status:"unknown"});
   void allergyCall<AllergySummaryResponse>("GET","summary/"+encodeURIComponent(normalized)).then(r=>{

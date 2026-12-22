@@ -336,7 +336,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
   <PTabs tabs={RECORD_TABS.map(x=>({key:x.key,label:tr(l,x.label),icon:x.icon}))} active={tab} onChange={setTab} label={tr(l,["Inpatient record","Dossier d’hospitalisation"])}/>
   <Stack>
    {!read.connected&&!(T.key==="notes"&&Array.isArray(notes))&&!(T.key==="history"&&sd&&sd!=="unavailable")&&!(T.key==="summary"&&stay&&stay!=="none")&&<NotConnected lang={l} why={why}/>}
-   {T.key==="summary"&&<p className="cx-row"><WardFormButton k="action" l={l} ctx={{patient:patient||(patientId&&uuid.test(patientId)?patientLabel(idn[patientId],l):undefined)}}/></p>}
+   {T.key==="summary"&&<div className="cx-row"><WardFormButton k="action" l={l} ctx={{patient:patient||(patientId&&uuid.test(patientId)?patientLabel(idn[patientId],l):undefined)}}/></div>}
    {T.cards.map((c,i)=><Card key={i} id={"rec-"+T.key+"-"+i} title={tr(l,c.title)}
      actions={c.actions&&!(T.key==="docs"&&i===1&&ids)?<div className="cx-row">{c.actions.map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} onClick={()=>setForm(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>:undefined}>
     {c.kv&&<Kv rows={c.kv.map((k,j)=>[tr(l,k),((T.key==="dc"&&(j===6||j===7)||T.key==="move"&&j===2)&&read.kv?.[i]?.[j]&&uuid.test(read.kv[i][j])?staff(read.kv[i][j]):read.kv?.[i]?.[j])??(T.key==="summary"&&i===1?summaryLine(j,stay,bed,l,sd,staff):"—")] as [string,string])}/>}
@@ -434,8 +434,9 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
   <Head variant="stock" icon={Users} title={tr(l,kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"])}
    sub={tr(l,kind==="transfers"?["A transfer happens when the receiving ward accepts.","Le transfert a lieu quand le service accepte."]:["Planned by one person, authorised by another.","Préparées par l’un, autorisées par l’autre."])}/>
   {(stays==="denied"||stays==="unavailable")&&<NotConnected lang={l} why={readWhy}/>}
-  <p className="cx-row"><PrintListButton l={l} title={kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}
-   rows={Array.isArray(stays)?[...list,...leftList].map(x=>["—",patientLabel(who[x.patientId],l),"—",tr(l,x.label)]):undefined}/></p>
+  {/* div, not p: the preview is a dialog, which may not stand inside a paragraph */}
+  <div className="cx-row"><PrintListButton l={l} title={kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}
+   rows={Array.isArray(stays)?[...list,...leftList].map(x=>["—",patientLabel(who[x.patientId],l),"—",tr(l,x.label)]):undefined}/></div>
   {cards.map((c,i)=>{const live=i===0;const rows=rowsOf(live?list:leftList);const st=live?stays:left;
    return <Card key={i} id={kind+"-"+i} title={tr(l,c)}><Table caption={tr(l,c)} cols={cols} rows={rows}/>
     {!live&&(left==="denied"||left==="unavailable")&&<NotConnected lang={l} why={leftWhy}/>}
@@ -471,8 +472,8 @@ export function WardSettings(){
  return <div lang={l} data-ward-view="settings"><WardShell>
   <Head variant="stock" icon={Settings} title={tr(l,["Ward settings","Paramètres des services"])} sub={tr(l,["Chosen at installation; changed here afterwards. A second person approves.","Choisis à l’installation ; modifiables ici avec approbation."])}/>
   {(v==="denied"||v==="unavailable")&&<NotConnected lang={l} why={v==="denied"?tr(l,["your role may not read the ward settings.","votre rôle ne peut pas lire les paramètres des services."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."])}/>}
-  <p className="cx-row"><WardFormButton k="rule" l={l}/><RetireRuleButton l={l}/>
-   {cur&&!cur.pending&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><Settings aria-hidden="true"/>{tr(l,["Change","Modifier"])}</button>}</p>
+  <div className="cx-row"><WardFormButton k="rule" l={l}/><RetireRuleButton l={l}/>
+   {cur&&!cur.pending&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><Settings aria-hidden="true"/>{tr(l,["Change","Modifier"])}</button>}</div>
   {msg&&<p className="fnote" role="alert">{msg}</p>}
   {cur?.pending&&<Card id="ws-pending" title={tr(l,["Waiting for a second person","En attente d’une seconde personne"])}>
    <Kv rows={WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>OBS_KEY[r.k]).map(r=>[tr(l,r.label),showObs(r.k,cur.pending!.values[OBS_KEY[r.k]],l)+(r.unit?" "+r.unit:"")] as [string,string]))}/>

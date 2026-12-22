@@ -61,7 +61,8 @@ export function ReceiptsRefunds(){
  const rows:R[]=[...listOf(unknown.data),...listOf(sent.data),...listOf(pays.data),...deps.items.map(d=>({...d,isDeposit:true,paymentId:"DEP-"+str(d.depositId),createdAt:d.issuedAt}) as R)].sort((x,y)=>Date.parse(str(y.createdAt))-Date.parse(str(x.createdAt)));
  const stateOf=(p:R)=>p.isDeposit===true?depositState(p,drf):receiptState(p,rf);
  const rf=listOf(refunds.data);
- const names=usePatientNames(rows.map(p=>str(p.patientRef)));
+ // The registry is asked only for the rows the billing service sent without a name.
+ const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)));
  const nameOf=(p:R)=>str(p.patientName)||(p.patientRef?names(p.patientRef):"");
  const cols:Col<R>[]=[
   {t:w("Receipt"),f:p=><><b>{str(p.receiptNumber)||"—"}</b><small>{f.day(p.createdAt)} {f.time(p.createdAt)}</small></>,sort:p=>numv(p.receiptNumber)},

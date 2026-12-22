@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useState} from "react";
 import {COLLECTIONS,type Collection,type Field,type Role} from "../../../lib/hr/people/catalogue";
 import {fieldOpt,isWaitingAction,listed,offersFor,statusOf,type Lang} from "../../../lib/hr/people/model";
-import {isConnected,loadOrg,loadRows,type Loaded,type Org,type Row} from "../../../lib/hr/people/source";
+import {isConnected,mayReadList,loadOrg,loadRows,type Loaded,type Org,type Row} from "../../../lib/hr/people/source";
 import type {Failure} from "../../../lib/hr/client";
 import {localiseCurrency,useCurrencyCode} from "../../../lib/facility-currency";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
@@ -39,19 +39,21 @@ export function useOrg():Org|null{
 }
 
 export type Waiting={c:Collection;r:Row};
-/** Everything waiting for this role in the lists the HR service serves, oldest first. Lists it does not serve are counted, not guessed. */
+/** Everything waiting for this role in the lists the HR service serves, oldest first. Lists it does not serve are counted, not guessed.
+ * A list this job may not read is not asked, and one the service refuses is counted apart (notAllowed): neither is a list that did not answer. */
 export function useWaiting(role:Role){
- const [st,setSt]=useState<{phase:"loading"|"ready";items:Waiting[];failed:number}>({phase:"loading",items:[],failed:0});
+ const [st,setSt]=useState<{phase:"loading"|"ready";items:Waiting[];failed:number;notAllowed:number}>({phase:"loading",items:[],failed:0,notAllowed:0});
  const [tick,setTick]=useState(0);
  useEffect(()=>{
   const ctl=new AbortController();
-  const lists=COLLECTIONS.filter(c=>isConnected(c.key)&&listed(c,role));
+  const connected=COLLECTIONS.filter(c=>isConnected(c.key)&&listed(c,role)),lists=connected.filter(c=>mayReadList(c.key));
   setSt(s=>({...s,phase:"loading"}));
   void Promise.all(lists.map(async c=>({c,res:await loadRows(c.key,ctl.signal)}))).then(all=>{
    if(ctl.signal.aborted)return;
    const items=all.flatMap(({c,res})=>res.ok?res.data.rows.filter(r=>offersFor(c,r.status,role,role==="self").some(isWaitingAction)).map(r=>({c,r})):[]);
    items.sort((a,b)=>a.r.createdAt.localeCompare(b.r.createdAt));
-   setSt({phase:"ready",items,failed:all.filter(x=>!x.res.ok).length});
+   const refused=all.filter(x=>!x.res.ok&&x.res.kind==="forbidden").length;
+   setSt({phase:"ready",items,failed:all.filter(x=>!x.res.ok).length-refused,notAllowed:connected.length-lists.length+refused});
   });
   return()=>ctl.abort();
  },[role,tick]);

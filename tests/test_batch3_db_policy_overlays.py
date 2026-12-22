@@ -19,6 +19,7 @@ POLICY_FILES = (
     'services/operations-core/db/runtime-authority/R003__m31_template_definitions_policy_named_roles.sql',
     'services/portal-core/db/migration/V118__m18_policy_named_roles.sql',
     'services/privacy-core/db/runtime-authority/R002__m32_policy_named_roles.sql',
+    'services/privacy-core/db/runtime-authority/R003__m32_consent_followups_policy_named_roles.sql',
     'services/referrals-core/db/runtime-authority/R002__m16_policy_named_roles.sql',
     'services/scheduling-core/db/migration/V016__m02_policy_named_roles.sql',
 )
@@ -28,7 +29,9 @@ INDEX_FILES = (
     'services/cell-lifecycle-core/db/migration/V005__m39_foreign_key_indexes.sql',
     'services/clinical-content-core/db/migration/V010__m30_foreign_key_indexes.sql',
     'services/clinical-core/db/migration/V499__clinical_foreign_key_indexes.sql',
+    'services/clinical-core/db/migration/V1212__clinical_foreign_key_indexes_2.sql',
     'services/hr-payroll-core/db/migration/V503__m24_foreign_key_indexes.sql',
+    'services/hr-payroll-core/db/migration/V1541__m24_foreign_key_indexes_2.sql',
     'services/insurance-core/db/migration/V136__m20_foreign_key_indexes.sql',
     'services/integration-management-core/db/migration/V402__m35_foreign_key_indexes.sql',
     'services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql',

@@ -153,6 +153,9 @@ extraQuery.push({test:p=>p==="M21/procurement/forms",keys:["kind","subjectId"],v
  if(s!==null){if(!new RegExp("^"+uuid+"$").test(s))return "invalid_filter";url.searchParams.set("subjectId",s);}
  return null;
 }});
+// Drawn supplier category and supplier return steps, and the two printed buying documents (ProcurementOfficeApi; the service checks the permission).
+extraPost.push(new RegExp("^M21/procurement/office/(?:supplier-categories/"+uuid+"/state|supplier-returns/"+uuid+"/credit)$"));
+extraGet.push(new RegExp("^M21/procurement/office/documents/"+uuid+"/(?:purchase-requisition|request-for-quotation)$"));
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
@@ -272,6 +275,22 @@ extraQuery.push({test:p=>p==="M22/stores/office/supplier-balance",keys:["supplie
 }});
 // Supplier invoice with its lines (StockOfficeReadsApi POST /invoices/{itemId}; the service checks m21:order and the commandId).
 extraPost.push(new RegExp("^M22/stores/office/invoices/"+uuid+"$"));
+// Steps on the drawn stock pages (StockOfficeApi POST; the service checks the permission, the facility, the second person and the commandId):
+// use this batch first, donation decision, quarantine release or refusal, temperature excursion and its decision, recall close, count freeze.
+extraPost.push(new RegExp("^M22/stores/office/(?:lots/use-first|excursions|count-freezes|count-freezes/"+uuid+"/end|donations/"+uuid+"/decision|intake-holds/"+uuid+"/decision|recalls/"+uuid+"/(?:close|excursion-decision))$"));
+// Printed store documents and the movements of a month for the accounts (StockOfficeApi GET, m22:read).
+extraGet.push(/^M22\/stores\/office\/(?:print-document|periods\/export)$/);
+extraQuery.push({test:p=>p==="M22/stores/office/print-document",keys:["kind","key"],validate:(sp,url)=>{
+ const k=sp.get("kind"),r=sp.get("key");
+ if(k===null||!/^(?:STOCK_CARD|TEMPERATURE_LOG|RECALL_NOTICE|TRANSFER_NOTE|RETURN_NOTE|ADJUSTMENT|DISPOSAL_CERTIFICATE)$/.test(k))return "invalid_filter";
+ if(r===null||!/^[A-Za-z0-9_.:\/-]{1,160}$/.test(r))return "invalid_filter";
+ url.searchParams.set("kind",k);url.searchParams.set("key",r);return null;
+}});
+extraQuery.push({test:p=>/^M22\/stores\/office\/periods\/(?:checklist|export)$/.test(p),keys:["month"],validate:(sp,url)=>{
+ const m=sp.get("month");
+ if(m===null||!/^\d{4}-\d{2}(?:-\d{2})?$/.test(m))return "invalid_period";url.searchParams.set("month",m);return null;
+}});
+extraLimited.push(new RegExp("^M22/stores/lots/"+storesCode+"/trace$"));
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
 // M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports.
@@ -300,7 +319,7 @@ extraQuery.push({test:p=>p==="M23/maintenance/reports/availability",keys:["from"
 // M25 transport board and trip timeline (read-only).
 const m25Reads=new RegExp("^M25/transport/(?:board|trips/"+uuid+"/timeline)$");
 extraGet.push(m25Reads);
-extraLimited.push(m25Reads);
+extraLimited.push(m25Reads,/^M25\/transport\/reports\/utilization$/);
 extraQuery.push({test:p=>p==="M25/transport/board",keys:["staleAfterMinutes"]});
 // M25 execution and exceptions: driver dispatch response, trip event log, exception raise/resolve/list. The GPS callback is NOT proxied.
 const m25Trip="^M25/transport/trips/"+uuid+"/";
@@ -448,6 +467,10 @@ extraGet.push(m14Reads);
 extraPost.push(m14Writes,new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary(?:/signatures)?$"));
 extraGet.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary$"));
 extraLimited.push(/^M14\/cases$/);
+// Patients sent to theatre by the ward or the emergency department (M14WardLinkApi, contract medicuria-m14-ward-links-v1): the waiting
+// requests, and closing one. Sending a request and the ward's preparation are not called through this proxy, so they are not open here.
+extraGet.push(/^M14\/theatre-requests$/);
+extraPost.push(new RegExp("^M14/theatre-requests/"+uuid+"/close$"));
 // M14 theatre sterilisation (contracts/openapi/medicuria-m14-cssd-v1.json): sets, cycles, sterilisers, biological tests, the sets of a case, and the M14 facility settings.
 const m14CssdReads=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/(?:sets|cycles)/"+uuid+"$|"+m14Case+"/sets$|^M14/facility-settings$");
 const m14CssdWrites=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/sets/"+uuid+"/advance$|^M14/cssd/cycles/"+uuid+"/(?:values|release|recall)$|^M14/cssd/sterilisers/"+uuid+"/(?:daily-test|service)$|"+m14Case+"/sets$|^M14/facility-settings/[a-z][a-z0-9_]{2,59}$");
@@ -600,6 +623,8 @@ function allow(path:string,method:"GET"|"POST"|"PUT"){
 const MAX_PATH_SEGMENTS=9;
 // Stock and buying lists that answer page by page (ListPage in operations-core): a hospital has about 850 items and one call gives at most 200.
 const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
+// Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use).
+const wideLists=new RegExp("^(?:M27/registers|M22/stores/reports/returns-review|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
  if(!operationsSegmentAuthorized((await context.params).segments?.[0],process.env))return send("module_not_authorized",503);
@@ -620,7 +645,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>(pagedLists.test(path)?200:100)||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>(pagedLists.test(path)||wideLists.test(path)?200:100)||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }

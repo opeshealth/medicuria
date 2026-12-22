@@ -22,6 +22,7 @@ import {useStaffNames} from "../signing/Signatures";
 import {showTime} from "../../lib/facility-profile";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
+import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {failure,getRequestUnits,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 
 const fr=(t:PageText):PageText=>{
@@ -52,7 +53,7 @@ export function WardViewScreen({view}:{view:"patients"|"handover"|"orders"|"regi
  if(view==="stock")return <div lang={l} data-ward-view={view}><WardShell><WardStock l={l}/></WardShell></div>;
  if(view==="handover")return <div lang={l} data-ward-view={view}><WardShell>
   <Head variant="stock" icon={FileText} title={w14(l,"Ward handover")} sub={l==="fr"?SPECS.handover.fr.sub:SPECS.handover.en.sub}/>
-  <p className="cx-row"><WardFormButton k="handover" l={l}/></p><WardNotes l={l}/><HandoverDetail l={l}/></WardShell></div>;
+  <div className="cx-row"><WardFormButton k="handover" l={l}/></div><WardNotes l={l}/><HandoverDetail l={l}/></WardShell></div>;
  return <div lang={l} data-ward-view={view}><WardShell><SpecPage spec={SPECS[view]} lang={l} variant="stock" notBuilt={l==="fr"?"Non connecté : aucun service pour cette étape.":"Not connected: no service exists for this step yet."}/></WardShell></div>;
 }
 
@@ -164,6 +165,8 @@ function WardOrders({l}:{l:"en"|"fr"}){
   const pts=await wardPatients();
   if(!pts){if(live){setRows([]);setNotes([tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])]);}return;}
   const out:Row[]=[];const miss=new Set<string>();
+  const seesBlood=mayRead("bloodRequests");
+  if(!seesBlood)miss.add(tw(l,["Blood requests are not shown to your job. The blood bank and the doctor follow them.","Les demandes de sang ne sont pas montrées à votre poste. La banque de sang et le médecin les suivent."]));
   // Four patients at a time: one after another kept the page on "Loading" for a full ward.
   const queue=pts.slice(0,60);
   const onePatient=async(p:WardPatient)=>{
@@ -171,6 +174,7 @@ function WardOrders({l}:{l:"en"|"fr"}){
    const found=r&&r.status===200?parseOrderSearch(await r.json().catch(()=>null)):null;
    if(!found)miss.add(tw(l,["Laboratory and imaging orders could not be read for your role.","Les demandes de laboratoire et d’imagerie n’ont pas pu être lues pour votre rôle."]));
    for(const o of found??[])if(o.kind!=="rx")out.push({key:o.key,what:o.what??"—",where:tw(l,o.kind==="lab"?["Laboratory","Laboratoire"]:["Imaging","Imagerie"]),state:o.status,patientId:p.patientId,bed:p.bed,at:o.at??""});
+   if(!seesBlood)return;
    const b=await fetch("/api/blood-bank/proxy/requests?"+new URLSearchParams({patientRef:p.patientId,limit:"50"}).toString(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
    const blood=b&&b.status===200?await b.json().catch(()=>null) as {requestId?:string;product?:string;units?:number;status?:string;createdAt?:string}[]|null:null;
    if(!Array.isArray(blood))miss.add(tw(l,["Blood requests could not be read for your role.","Les demandes de sang n’ont pas pu être lues pour votre rôle."]));
@@ -183,7 +187,8 @@ function WardOrders({l}:{l:"en"|"fr"}){
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  return <>
   <Head variant="stock" icon={FlaskConical} title={w14(l,"Tests, imaging and blood")} sub={w14(l,"Ordered from the ward, with the result and its files.")}/>
-  <p className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/></p>
+  {/* div, not p: these buttons open a dialog, which may not stand inside a paragraph */}
+  <div className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/></div>
   {notes.map(n=><p key={n} className="fnote" role="status">{n}</p>)}
   <section className="cx-card cx-list" aria-label={w14(l,"Tests, imaging and blood")}>
    <Table caption={w14(l,"Tests, imaging and blood")} cols={[w14(l,"What"),w14(l,"Where"),w14(l,"State"),tw(l,["Patient","Patient"])]}
@@ -205,7 +210,7 @@ function WardRegisters({l}:{l:"en"|"fr"}){
  return <>
   <Head variant="stock" icon={ClipboardList} title={w14(l,"Registers and reports")} sub={w14(l,"Documents first, then figures.")}/>
   <div className="cx-grid2">
-   <Card id="wr-docs" title={w14(l,"Documents")}><p className="cx-row"><PrintListButton l={l} source="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></p></Card>
+   <Card id="wr-docs" title={w14(l,"Documents")}><div className="cx-row"><PrintListButton l={l} source="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></div></Card>
    <Card id="wr-ward" title={w14(l,"By ward")}>{failed??<Table caption={w14(l,"By ward")} cols={[tw(l,["Ward","Service"]),tw(l,["Beds","Lits"]),tw(l,["Occupied","Occupés"])]} numeric={[1,2]}
     rows={d!.byWard.map(x=>({key:x.wardId,cells:[x.ward,String(x.beds),String(x.occupied)]}))}/>}</Card>
    <Card id="wr-beds" title={w14(l,"Bed states")}>{failed??<Table caption={w14(l,"Bed states")} cols={[tw(l,["State","État"]),tw(l,["Beds","Lits"])]} numeric={[1]}
@@ -220,20 +225,22 @@ function WardRegisters({l}:{l:"en"|"fr"}){
  *  are checked by the server). New request opens the drawn form. Columns as drawn: Request, Item (number of lines), State. */
 function WardStock({l}:{l:"en"|"fr"}){
  const [rows,setRows]=useState<StockRequestSummary[]|null>(null);const [note,setNote]=useState<string|null>(null);
- useEffect(()=>{let live=true;void (async()=>{
+ const may=useMayRead("stockRequests");
+ useEffect(()=>{if(!may){setRows([]);setNote(tw(l,["Your job may not send or read stock requests. Ask the head of the stock office.","Votre poste ne peut ni envoyer ni lire les demandes de stock. Adressez-vous au responsable du magasin."]));return;}
+  let live=true;void (async()=>{
   try{
    const units=await getRequestUnits();const out:StockRequestSummary[]=[];
    for(const u of units.slice(0,20))out.push(...await listRequests({scope:"mine",unit:u.unitCode}));
    const seen=new Set<string>();
    if(live)setRows(out.filter(r=>!seen.has(r.requestNo)&&seen.add(r.requestNo)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
   }catch(e){const f=failure(e);if(live){setRows([]);setNote(f.kind==="denied"?tw(l,["Stock requests could not be read for your role.","Les demandes de stock n’ont pas pu être lues pour votre rôle."]):tw(l,["The stock office service did not answer.","Le service du magasin n’a pas répondu."]));}}
- })();return()=>{live=false;};},[l]);
+ })();return()=>{live=false;};},[l,may]);
  const ST:Record<string,[string,string]>={DRAFT:["Draft","Brouillon"],HEAD_APPROVAL:["Waiting for the head","Attente du chef"],SUBMITTED:["Sent","Envoyée"],APPROVED:["Approved","Approuvée"],REJECTED:["Refused","Refusée"],
   PICKED:["Picked","Préparée"],ISSUED:["Issued","Délivrée"],PART_ISSUED:["Part issued","Partiellement délivrée"],RECEIVED:["Received","Reçue"],CANCELLED:["Cancelled","Annulée"]};
  const state=(s:string)=>tw(l,ST[s]??[s,s]);
  return <>
   <Head variant="stock" icon={FileText} title={w14(l,"Stock requests")} sub={w14(l,"What the ward asks the stock office for.")}/>
-  <p className="cx-row"><WardFormButton k="stock" l={l}/></p>
+  {may&&<div className="cx-row"><WardFormButton k="stock" l={l}/></div>}
   {note&&<p className="fnote" role="status">{note}</p>}
   <section className="cx-card cx-list" aria-label={w14(l,"Stock requests")}>
    <Table caption={w14(l,"Stock requests")} cols={[w14(l,"Request"),w14(l,"Item"),w14(l,"State"),""]}

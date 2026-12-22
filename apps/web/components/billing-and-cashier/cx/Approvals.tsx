@@ -41,11 +41,11 @@ export function Approvals(){
   const tp=useGet<{total?:number}>("config/tariff-prices/page",{status:"DRAFT",limit:1},[tick]);const sv=useGet<{total?:number}>("config/service-tariffs/page",{status:"DRAFT",limit:1},[tick]);
   const [setupN,setSetupN]=useState<number|null>(null);
   useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>k==="print-templates"?call<unknown>("GET","print/templates"):call<unknown>("GET","config/"+k+"/page",{query:{status:"DRAFT",limit:1}})));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;const page=r.value.data as {total?:number}|R[];n+=Array.isArray(page)?page.filter(x=>str(x.status)==="DRAFT").length:numv(page.total);}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
- const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data)].map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
+ const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data)].filter(x=>!x.patientName).map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
  const rows:Req[]=[...listOf(a.data).map(r=>({...r,kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
-  ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
-  ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
-  ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
+  ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
+  ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
+  ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
   ...wo.rows.map(x=>({...x,refundId:x.claim_id,amountMinor:x.amount_minor,patientName:(()=>{const n=names(x.patient_ref);return n&&n!=="—"?n:"";})(),requestedBy:x.requested_by,requestedByMe:x.requested_by_me===true,decisionNote:x.decision_note,kind:"Write-off" as const,path:"claim-writeoff-decision/"+str(x.id)}))];
  const st=(r:R)=>stateWord(r.status);const dir=useStaffDirectory();
  const asker=(r:R)=>r.requestedByMe===true||r.capturedByMe===true?w("You"):dir.find(str(r.requestedBy))?.displayName?.trim()||"—";
@@ -106,7 +106,7 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();
  const pays=useGet<R[]>("payments",{status:"CONFIRMED"},[tick]);
  const rows=listOf(pays.data).filter(p=>p.verified===false);
- const names=usePatientNames(rows.map(p=>str(p.patientRef)).filter(Boolean));
+ const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)).filter(Boolean));
  const check=async(p:R)=>{const ref=str(p.externalRef)||str(p.receiptNumber);const r=await call("POST","payments/"+str(p.paymentId)+"/verification",{body:{evidenceRef:ref}});
   done(r.ok?w("Saved"):refusal(w,r.code));};
  return <Card title={w("Mobile money, card and bank payments to check")}>

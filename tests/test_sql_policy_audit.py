@@ -168,7 +168,7 @@ class Audit(unittest.TestCase):
           " CONSTRAINT child_ab FOREIGN KEY (a, b) REFERENCES app.parent (a, b)\n);\n"
           "CREATE INDEX child_indexed ON app.child (indexed_fk);\n"
           "CREATE INDEX child_second ON app.child (id, second_col_fk);\n"
-          "CREATE INDEX child_partial ON app.child (partial_fk) WHERE partial_fk IS NOT NULL;\n")
+          "CREATE INDEX child_partial ON app.child (partial_fk) WHERE a IS NOT NULL;\n")
 
     def uncovered(self, s):
         return sorted(tuple(f['columns']) for f in s['f_foreign_keys_without_leading_index'])
@@ -197,6 +197,13 @@ class Audit(unittest.TestCase):
             'migration/V002__b.sql': "DROP INDEX IF EXISTS app.child_indexed;\nALTER TABLE app.child DROP CONSTRAINT child_ab;\n"})
         self.assertEqual(s['f_foreign_keys'], 5)
         self.assertEqual(self.uncovered(s), [('indexed_fk',), ('inline_fk',), ('partial_fk',), ('second_col_fk',)])
+
+    def test_f_a_partial_index_covers_only_when_it_leaves_out_nothing_but_null_keys(self):
+        table = "CREATE TABLE app.p (id uuid PRIMARY KEY);\nCREATE TABLE app.c (id uuid PRIMARY KEY, state text, p_id uuid REFERENCES app.p(id));\n"
+        for where, left in (("p_id IS NOT NULL", []), ("state IS NOT NULL", [('p_id',)]), ("state = 'OPEN'", [('p_id',)]),
+                            ("p_id IS NOT NULL AND state = 'OPEN'", [('p_id',)])):
+            s = self.run_audit({'migration/V001__a.sql': table + f"CREATE INDEX c_part ON app.c (p_id) WHERE {where};\n"})
+            self.assertEqual(self.uncovered(s), left, where)
 
     def test_f_expression_and_gin_indexes_do_not_cover(self):
         s = self.run_audit({'migration/V001__a.sql':

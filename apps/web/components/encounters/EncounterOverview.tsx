@@ -39,6 +39,8 @@ import {parseWaitingQueue,pauseReason,setPause,startConsultation,type OwnTicket}
 type Phase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
 type Finish="idle"|"busy"|"gone"|"not-started"|"refused"|"no-reply"|"unread"|"login";
 const READ_TIMEOUT_MS=20000;
+/** Moves the focus to a heading when it appears (a stable ref, so later renders leave the focus alone): a keyboard or screen reader user lands on what opened. */
+const focusOnOpen=(heading:HTMLElement|null)=>{heading?.focus();};
 /** The consultation queue lives on the doctor's home; the chart returns there when the consultation is finished. */
 const QUEUE_HOME=roleHomes.M05;
 /** The question asked before finishing is shared with the doctor's queue row (FinishConsultationDialog); these are the chart's own words around it. */
@@ -293,7 +295,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    {pauseBusy&&<p role="status">{pt.pausing}</p>}
   </Drawer>}
   {gateOpen&&screen==="M05-S01"&&<section aria-labelledby="cw-gate-h" data-finish-gates="">
-    <h2 id="cw-gate-h">{g.title}</h2>
+    <h2 id="cw-gate-h" tabIndex={-1} ref={focusOnOpen}>{g.title}</h2>
     {gate.phase==="reading"&&<StateMessage kind="loading" message={g.readingGate}/>}
     {gate.phase==="failed"&&<><StateMessage kind="error" message={g.unread} onRetry={()=>setGateRetry(n=>n+1)} lang={lang}/></>}
     {gate.phase==="ready"&&<>

@@ -54,7 +54,8 @@ async function run() {
           assert.equal(final.searchParams.get("lang"), language);
           const marker = page.locator('#app-content [data-screen-id="' + screen.id + '"]:not(a)');
           await marker.waitFor({state: "visible"});
-          await page.locator('#app-content a[aria-current="page"][href="' + screen.route + '"]').waitFor({state: "visible"});
+          // One shell (32b074062): a page no longer repeats the menu, so the workstation has no link to itself and no second menu of its own.
+          assert.equal(await page.locator('#app-content a[aria-current="page"]').count(), 0, screen.id + " repeats the menu inside the page");
           assert.equal(await page.locator(".syn-route-lang").count(), 0, screen.id);
           await page.waitForFunction(lang => document.documentElement.lang === lang, language);
           const title = await page.locator("#app-content h1").first().innerText();

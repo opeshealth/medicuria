@@ -43,7 +43,7 @@ export function isSettingsChange(method: string, path: string): boolean {
  return method === "POST" && path.startsWith("settings/");
 }
 export function isSafeSegments(parts: unknown): parts is string[] {
- return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
+ return Array.isArray(parts) && parts.length >= 1 && parts.length <= 5 && // the longest route has five parts: invoices/{id}/allocations/{id}/settle
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
 const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "batch", "product", "patient", "dispense", "account", "item",

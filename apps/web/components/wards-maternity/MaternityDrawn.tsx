@@ -40,6 +40,7 @@ import {w14} from "../drawn-work/words14";
 import {maternityForm,type MaternityFormKey} from "./maternity-forms";
 import {maternity,refusal,type Birth,type Labour,type Newborn,type NewbornCare,type NewbornCareItem,type PostnatalCheck,type Pregnancy,type Reading,type Visit} from "../../lib/maternity/client";
 import {newIntentKey} from "../../lib/clinical-bff";
+import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import type {FieldSpec} from "../drawn-work/DrawnKit";
 import {WARD_ROUTES,type MaternityView} from "./ward-routes";
 import {WardShell} from "./WardShell";
@@ -119,6 +120,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [visits,setVisits]=useState<Visit[]>([]);
  const [labourSel,setLabourSel]=useState<string|null>(null);
  const [readings,setReadings]=useState<Reading[]>([]);
+ const mayMat=useMayRead("maternity");
  const [matErr,setMatErr]=useState<string|null>(null);
  const [birthSel,setBirthSel]=useState<string|null>(null);
  const [bedNote,setBedNote]=useState<string|null>(null);
@@ -133,6 +135,8 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  },[]);
  useEffect(()=>{void loadBirth(birthSel);},[birthSel,loadBirth]);
  const loadMat=useCallback(async(lang:"en"|"fr")=>{
+  // A job without the right to read maternity asks for nothing: the page says so, never "no record".
+  if(!mayRead("maternity")){setMatErr(lang==="fr"?"Votre poste ne peut pas lire les dossiers de maternité. L’équipe de maternité les tient.":"Your job may not read the maternity records. The maternity team keeps them.");return;}
   const [a,b,c,d]=await Promise.all([maternity<{items:Pregnancy[]}>("GET","pregnancies"),maternity<{items:Labour[]}>("GET","labours"),
    maternity<{items:Birth[]}>("GET","births"),maternity<{items:Newborn[]}>("GET","newborns")]);
   if(a.ok)setPreg(a.data.items??[]);if(b.ok)setLabours(b.data.items??[]);if(c.ok)setBirths(c.data.items??[]);if(d.ok)setNewborns(d.data.items??[]);
@@ -144,6 +148,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  },[]);
 
  const loadAnc=useCallback(async()=>{
+  if(!mayRead("specialty")){setAncPhase("denied");return;}
   setAncPhase("loading");
   const r=await api<EpisodeRow[]>("GET","list",{query:{limit:100,package:"OBGYN"}});
   if(r.ok){setEpisodes(Array.isArray(r.data)?r.data:[]);setAncPhase("ready");return;}
@@ -288,7 +293,7 @@ const w=(s:string)=>w14(locale,s);
     toConfirm.length===0?why("No record number waits for confirmation: the midwife checks the mother and the tag first.","Aucun numéro n'attend de confirmation : la sage-femme vérifie d'abord la mère et le bracelet."):
     why("The record number is issued by the service; confirm or correct the details.","Le numéro est délivré par le service ; confirmez ou corrigez les détails.");
    return <FormDialog title={s.title} intro={intro} ok={s.ok} fields={fieldsFor(form,s.fields)} lang={locale} close={w("Close")} notConnected={off} onSubmit={off?undefined:(v)=>submit(form,v)} onClose={()=>setForm(null)}/>;})();
-  const matError=matErr?<StateMessage kind="unavailable" message={matErr} lang={locale} onRetry={()=>void loadMat(locale)} retryLabel={t.retry}/>:null;
+  const matError=matErr?<StateMessage kind={mayMat?"unavailable":"denied"} message={matErr} lang={locale} onRetry={mayMat?()=>void loadMat(locale):undefined} retryLabel={t.retry}/>:null;
   const labourSelected=labours.find(x=>x.labourId===labourSel);
   const birthSelected=births.find(b=>b.birthId===birthSel);
   const checkMother=why("Check the mother now","Voir la mère maintenant");

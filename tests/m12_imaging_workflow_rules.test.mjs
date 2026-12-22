@@ -17,7 +17,7 @@ test("the four rules are facility settings with the same defaults in register, S
  assert.match(v870,/only_ordering_doctor_acknowledges boolean NOT NULL DEFAULT false/);
  assert.match(v870,/payment_before_scan boolean NOT NULL DEFAULT false/);
  assert.match(v870,/sonographer_preliminary_reports boolean NOT NULL DEFAULT true/);
- assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(true,false,false,true\)/);
+ assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(true,false,false,true,true\)/); // the fifth: a scan waits for the arrival (V1170)
  for(const r of register)assert.equal(r.writeApi,"POST /api/v1/imaging/settings");
 });
 
@@ -33,8 +33,9 @@ test("only-the-ordering-doctor is enforced in Java and again by the database tri
 });
 
 test("settings form saves the rules only when the service returned them (an older service is never reset)",()=>{
- assert.match(forms,/const hasRules=WORKFLOW_RULE_KEYS\.every/);
- assert.match(forms,/\.\.\.\(hasRules\?rules:\{\}\)/);
+ // A service without the fifth rule (before V1170) still saves its four; only a rule the service itself returned is ever sent.
+ assert.match(forms,/const shown=WORKFLOW_RULE_KEYS\.filter\(k=>typeof initial\[k\]==="boolean"\),hasRules=shown\.length>=4;/);
+ assert.match(forms,/\.\.\.\(hasRules\?Object\.fromEntries\(shown\.map\(k=>\[k,rules\[k\]\]\)\):\{\}\)/);
  assert.match(extras,/<SettingsExtras|export function SettingsExtras\(\{lang,values\}/);
  assert.match(pages,/<SettingsExtras lang=\{lang\} values=\{settings\}\/>/);
 });

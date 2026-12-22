@@ -128,6 +128,9 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
   <Head icon={s.icon} title={name} sub={bi(s.sub,lang)} acts={acts} id="admin-it-h"/>
   {s.note&&<div className="crit" role="alert"><Ico name="alert-triangle"/><div><b>{t.rule}</b><span>{bi(s.note,lang)}</span></div></div>}
   {phase==="none"&&<NotConnected lang={lang} text={t.notConnectedList} why={why}/>}
+  {ready&&data.reads[page]?.stepsUnread&&<p className="fnote" role="status">{data.reads[page].stepsUnread==="forbidden"
+   ?lang==="fr"?"Les étapes enregistrées à la main sur ces dossiers ne sont pas montrées à votre poste ; un état peut avoir changé depuis.":"Steps recorded by hand on these records are not shown to your job; a state may have changed since."
+   :lang==="fr"?"Les étapes enregistrées sur ces dossiers n’ont pas pu être lues ; un état peut avoir changé depuis.":"The steps recorded on these records could not be read; a state may have changed since."}</p>}
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
     {[["",t.all,rows.length] as const,...states.map(k=>[k,stateText(k,lang),rows.filter(r=>r.st===k).length] as const)].map(([k,l,n])=>

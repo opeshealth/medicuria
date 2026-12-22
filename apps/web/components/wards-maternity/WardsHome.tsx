@@ -28,6 +28,7 @@ import {useStaffNames} from "../signing/Signatures";
 import {PageMore} from "../dashboards/doctor/PageMore";
 import {askForAttendance} from "../app-shell/HomeOrWorkday";
 import {WARD_ROUTES} from "./ward-routes";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 
 import {wardRoleFor,type WardRole} from "./ward-routes";
 export {wardRoleFor,type WardRole};
@@ -82,23 +83,25 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   return()=>{live=false;};
  },[]);
  const requestWho=usePatientIdentities(role==="clerk"&&Array.isArray(requests)?requests.map(x=>x.patientId):[]);
+ // The clerk is never given the maternity lists; any other job only when it holds the right to read them. The page then says so instead of asking.
+ const mayMaternity=useMayRead("maternity"),readsMaternity=role!=="clerk"&&mayMaternity;
  /* Mothers to check now (blood loss at the limit, or placenta not complete) among today's births, for everyone who may read maternity. */
  const [mothers,setMothers]=useState<Birth[]>([]);
  const [mothersRead,setMothersRead]=useState<"off"|"read"|null>(null);
  useEffect(()=>{
-  if(role==="clerk")return;
+  if(!readsMaternity)return;
   let live=true;
   void maternity<{items:Birth[]}>("GET","births").then(r=>{if(!live)return;const items=r.ok&&Array.isArray(r.data?.items)?r.data.items:null;setMothers(items?items.filter(b=>b.motherAlert):[]);setMothersRead(items?"read":"off");});
   return()=>{live=false;};
- },[role]);
+ },[readsMaternity]);
  /* Women in labour (the midwife's list, and the danger signs under "Needs attention" for the nurse, the manager and the doctor), from the maternity service (V524/V900). A refusal or failure keeps the drawn place with one honest line. */
  const [labours,setLabours]=useState<Labour[]|"off"|null>(null);
  useEffect(()=>{
-  if(role==="clerk")return;
+  if(!readsMaternity){if(role!=="clerk")setLabours("off");return;}
   let live=true;
   void maternity<{items:Labour[]}>("GET","labours",{query:{state:"ACTIVE"}}).then(r=>{if(live)setLabours(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});
   return()=>{live=false;};
- },[role]);
+ },[role,readsMaternity]);
  const labourWho=usePatientIdentities([...(Array.isArray(labours)?labours.map(x=>x.patientId):[]),...mothers.map(b=>b.motherPatientId)]);
  const alertWho=usePatientIdentities(Array.isArray(alerts)?alerts.map(a=>a.patientId):[]);
  const occupied=useMemo(()=>beds.filter(b=>b.patientId&&b.assignmentId),[beds]);
@@ -129,8 +132,8 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const mothersToday=mothers.filter(b=>facilityDay(b.bornAt,profile.timeZone)===today);
  const labourDanger=Array.isArray(labours)?labours.filter(x=>x.lastAlert||x.theatreCalledAt):[];
  const overdue=occupied.filter(b=>b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now);
- // T8: "Nothing urgent" only when vital-sign alerts, women in labour and today's mothers were all read (a clerk is never given the maternity lists).
- const attn=alertVerdict([listState(alerts),unreadWards.length>0?"unread" as const:"ok" as const,...(role==="clerk"?[]:[listState(labours),mothersRead===null?"loading" as const:mothersRead==="off"?"unread" as const:"ok" as const])]);
+ // T8: "Nothing urgent" only when vital-sign alerts, women in labour and today's mothers were all read (maternity counts only for a job that may read it; the card says when it may not).
+ const attn=alertVerdict([listState(alerts),unreadWards.length>0?"unread" as const:"ok" as const,...(!readsMaternity?[]:[listState(labours),mothersRead===null?"loading" as const:mothersRead==="off"?"unread" as const:"ok" as const])]);
  const freeBeds=wards.reduce((n,x)=>n+x.free,0);
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=facilityDay(Date.now(),profile.timeZone).split("-").reverse().join("/");
@@ -193,7 +196,8 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
       action={<Link className="button-secondary b" href={WARD_ROUTES.maternity+"?view=births"}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>}/>)}
      {overdue.length===0&&labourDanger.length===0&&mothersToday.length===0&&!(Array.isArray(alerts)&&alerts.length>0)?(attn==="clear"?<Empty>{w("Nothing urgent.")}</Empty>:attn==="loading"?<StateMessage kind="loading" message={pick(l,"Loading…","Chargement…")} lang={l}/>:null):overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
      {Array.isArray(alerts)&&alerts.slice(0,8).map(a=><DueRow key={a.alertId} title={patientLabel(alertWho[a.patientId],l)} sub={pick(l,"Vital-sign alert","Alerte de constantes")+(a.reason?" · "+a.reason:"")}/>)}
-     {(labours==="off"||mothersRead==="off")&&<NotConnected lang={l} why={pick(l,"The danger signs of maternity could not be read. This does not mean there are none.","Les signes de danger de la maternité n'ont pas pu être lus. Cela ne signifie pas qu'il n'y en a pas.")}/>}
+     {role!=="clerk"&&!readsMaternity&&<p className="fnote">{pick(l,"The danger signs of maternity are not shown to your job. The maternity team follows them.","Les signes de danger de la maternité ne sont pas montrés à votre poste. L’équipe de maternité les suit.")}</p>}
+     {readsMaternity&&(labours==="off"||mothersRead==="off")&&<NotConnected lang={l} why={pick(l,"The danger signs of maternity could not be read. This does not mean there are none.","Les signes de danger de la maternité n'ont pas pu être lus. Cela ne signifie pas qu'il n'y en a pas.")}/>}
      {unreadWards.length>0&&<NotConnected lang={l} why={pick(l,"Overdue rounds could not be read on every ward.","Les tournées en retard n'ont pas pu être lues dans tous les services.")}/>}
      {alerts==="off"&&<NotConnected lang={l} why={pick(l,"Vital-sign alerts could not be read for your role; only overdue rounds are shown.","Les alertes de constantes n'ont pas pu être lues pour votre rôle ; seules les tournées en retard sont affichées.")}/>}
     </Card>

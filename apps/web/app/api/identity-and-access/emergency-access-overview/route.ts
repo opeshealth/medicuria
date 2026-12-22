@@ -1,12 +1,14 @@
 import {readFileSync} from "node:fs";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsConfig} from "../../../../lib/operations-auth";
+import {serviceBearer} from "../../../../lib/service-token";
 import {fetchIssuerJwks} from "../../../../lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "../../../../lib/app-shell/verified-claims.mjs";
 
 /**
  * Director "Emergency access" card: proxy only (contracts/openapi/medicuria-staff-signin-v1.yaml, GET /internal/emergency-access-overview).
- * The viewer, facility and permission come from the signature-checked session token, never from the browser. The identity database
+ * The viewer, facility and permission come from the operations token the session is exchanged for (as in the workforce route beside this
+ * one) and its signature is checked: the session token itself carries no facility and no permissions. Nothing comes from the browser. The identity database
  * checks the viewer's own authority again (bg_authorities.can_view_overview or can_review). No SQL and no business rule here.
  */
 export const dynamic="force-dynamic";
@@ -29,14 +31,17 @@ export async function GET(request:NextRequest){
  let config;
  try{config=opsConfig();}catch{return send({error:"not_configured"},503);}
  const channel=backChannel();
- if(!channel)return send({error:"not_configured"},503);
+ const audience=process.env.MEDICURIA_OPS_OIDC_AUDIENCE;
+ if(!channel||!audience)return send({error:"not_configured"},503);
  try{
   const token=request.cookies.get(OPS_COOKIE.token)?.value;
   if(!token)return send({error:"sign_in_required"},401);
-  const claims=verifiedClaims(token,{issuer:config.issuer,audience:config.clientId,jwks:await fetchIssuerJwks(config.issuer)}) as
-   {sub?:unknown;medicuria_facility?:unknown;facility_id?:unknown;medicuria_permissions?:unknown}|null;
+  const exchanged=await serviceBearer(token,"operations");
+  if(!exchanged.ok)return send({error:exchanged.error},exchanged.status);
+  const claims=verifiedClaims(exchanged.token,{issuer:config.issuer,audience,jwks:await fetchIssuerJwks(config.issuer)}) as
+   {sub?:unknown;medicuria_facility?:unknown;medicuria_permissions?:unknown}|null;
   if(!claims||typeof claims.sub!=="string"||!UUID_RE.test(claims.sub))return send({error:"sign_in_required"},401);
-  const facility=typeof claims.medicuria_facility==="string"?claims.medicuria_facility:typeof claims.facility_id==="string"?claims.facility_id:"";
+  const facility=typeof claims.medicuria_facility==="string"?claims.medicuria_facility:"";
   if(!UUID_RE.test(facility))return send({error:"identity_denied"},401);
   const perms=Array.isArray(claims.medicuria_permissions)?claims.medicuria_permissions:[];
   if(!perms.includes(PERMISSION))return send({error:"capability_denied"},403);

@@ -92,6 +92,7 @@ export function WorkHome(){
       w.items.length?<><WaitingTable items={w.items} limit={8}/>{w.items.length>8&&<Btn label={`${t("View all","Tout voir")} (${w.items.length})`} icon={Inbox} href={HR_PATH.waiting}/>}</>:
       <DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
      {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
+     {w.notAllowed>0&&<p className="fnote">{notAllowedWords(t,w.notAllowed)}</p>}
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
     {mine?<MyRequestsCard/>:<DecisionsCard/>}
@@ -111,6 +112,9 @@ export function WorkHome(){
  </>;
 }
 
+/** Lists another person of the hospital decides: said apart, because they did not fail. */
+const notAllowedWords=(t:(en:string,fr:string)=>string,n:number)=>n===1?t("1 list is not open to your job; other people decide it.","1 liste n’est pas ouverte à votre poste ; d’autres personnes la traitent."):t(`${n} lists are not open to your job; other people decide them.`,`${n} listes ne sont pas ouvertes à votre poste ; d’autres personnes les traitent.`);
+
 export function WaitingPage(){
  const {t,lang,role}=usePeople();
  const w=useWaiting(role);
@@ -125,6 +129,7 @@ export function WaitingPage(){
    {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
   </div>
   {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
+  {w.notAllowed>0&&<p className="fnote">{notAllowedWords(t,w.notAllowed)}</p>}
   {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} lists you can see have no service yet; their waiting items are not counted.`,`${w.unconnected} listes visibles n’ont pas encore de service ; leurs éléments en attente ne sont pas comptés.`)}/>}
   <UnconnectedLists role={role}/>
  </>;

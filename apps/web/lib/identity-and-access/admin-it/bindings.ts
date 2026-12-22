@@ -13,6 +13,7 @@ import {call as fleet} from "../../fleet/client";
 import {call as offline} from "../../offline/client";
 import {call as content} from "../../content/client";
 import {uuidV4} from "../../uuid";
+import {mayRead} from "../../app-shell/viewer-access";
 import {call as operations,OperationsError} from "../../facility-configuration/api";
 import {showDate,showTime} from "../../facility-profile";
 import {stateWord as word} from "../../../components/reliability/state-words";
@@ -22,7 +23,8 @@ import type {Bi} from "./spec-types.ts";
 import type {Lang,LogLine,Row} from "./model.ts";
 
 export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
-export type ReadResult={ok:true;items:unknown[]}|{ok:false;kind:Kind;code:string};
+/** stepsUnread: the list was read, but not the steps recorded on its records, so a state may be older than shown. */
+export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error"}|{ok:false;kind:Kind;code:string};
 export type Values=Record<string,string|boolean|File|null|undefined>;
 export type ActResult={ok:true;shown?:{label:string;value:string;note:string}}|{ok:false;code:string};
 export type Ctx={lang:Lang;who:(id:unknown)=>string;patient:(id:unknown)=>string};
@@ -795,12 +797,15 @@ function withSteps(register:string,b:Binding,o:{steps?:Record<string,{values?:st
   if(r.ok||!/unavailable|^5/.test(r.code))startRefs.delete(intent);return r;}}:b.create;
  const out:Binding={...b,why:o.why??b.why,acts,create,
   read:async()=>{
-   const [base,st]=await Promise.all([b.read(),operations<StepRow[]>("admin-registers/"+register+"/steps").catch(()=>[] as StepRow[])]);
+   // Recorded steps are read with m31:read only. Not asked without it, and never passed over in silence: the page says they are missing.
+   let stepsUnread:"forbidden"|"error"|undefined=mayRead("adminSteps")?undefined:"forbidden";
+   const [base,st]=await Promise.all([b.read(),stepsUnread?[] as StepRow[]:operations<StepRow[]>("admin-registers/"+register+"/steps")
+    .catch(e=>{stepsUnread=e instanceof OperationsError&&e.status===403?"forbidden":"error";return [] as StepRow[];})]);
    latest.clear();
    for(const x of st){const l=latest.get(x.recordRef)??[];l.push(x);latest.set(x.recordRef,l);}
    if(!base.ok)return base;
    const started=start?[...latest.values()].map(l=>l[l.length-1]).filter(x=>x.step==="start").map(x=>({_started:x})):[];
-   return {ok:true,items:[...base.items,...started]};
+   return {ok:true,items:[...base.items,...started],stepsUnread};
   },
   map:(raw,ctx)=>{
    const st=raw._started as StepRow|undefined;

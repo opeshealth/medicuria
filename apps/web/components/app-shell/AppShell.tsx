@@ -24,6 +24,7 @@ import {DrawnReception,DrawnSidebar,SidebarRoutes} from "./ShellControls";
 import {MORE_DRAWN_ICONS} from "./drawn-icons.mjs";
 import {DRAWN_LOGO} from "./drawn-logo.mjs";
 import {CurrentStaff} from "./CurrentStaff";
+import {ViewerAccess,setViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useMyDepartmentLink} from "./my-department-link";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
@@ -120,6 +121,7 @@ type MenuScreen={route:string;module:string;en:string;fr:string};
 /** The one shell of every staff page. Which menu and bar a person gets depends only on who they are (the profile the server confirmed, else the account's
  * title), never on the page that is open: a job has its drawn menu, any other account the same frame with a menu of the areas it may open. */
 export function AppShell({shell,state,size="large",children}:{shell:"workforce"|"platform";state:ShellState;size?:DisplaySize;children:ReactNode}){
+ setViewerAccess(state.signedIn?state.statuses:null); // before the page inside runs its reads
  const pathname=usePathname()||"/";
  const router=useRouter();
  const facility=useFacilityProfile().values;
@@ -365,9 +367,10 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   try{if(window.sessionStorage.getItem("medicuria.startPage.done"))return;window.sessionStorage.setItem("medicuria.startPage.done","1");
    if(decodePreferences(window.localStorage.getItem(PREFERENCE_KEY)).startPage==="queue")router.replace(screenPath("M03-S01"));}catch{/* storage unavailable: stay home */}
  },[state.signedIn,pathname,router]);
+ // The theatre settings need the right to read theatre work: without it they are not asked and the registered default applies.
  // Hospital settings that hide drawn items (DrawnItem.setting), read once per settings address for this sign-in's drawn menu.
  const [menuSettings,setMenuSettings]=useState<Record<string,string>>({});
- const settingReads=state.signedIn?[...new Set([...(state.person?[]:["/api/registry/proxy/reception-settings"]),...[...(drawn?.sections.flatMap(section=>section.items)??[]),...(drawn?.after??[])].flatMap(item=>item.setting?[item.setting.read]:[])])].sort().join("\n"):"";
+ const settingReads=state.signedIn?[...new Set([...(state.person?[]:["/api/registry/proxy/reception-settings"]),...[...(drawn?.sections.flatMap(section=>section.items)??[]),...(drawn?.after??[])].flatMap(item=>item.setting&&!(state.statuses["read.theatre"]==="role"&&item.setting.read.startsWith("/api/operations/proxy/M14/"))?[item.setting.read]:[])])].sort().join("\n"):"";
  useEffect(()=>{
   if(!settingReads)return;
   let live=true;
@@ -661,7 +664,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
      </div>
     </details>}
     {state.signedIn&&<button type="button" className={styles.barIcon} onClick={()=>void lockScreen()} aria-label={t.lock} title={t.lock} data-shell-lock data-lock-fallback={lockHref??undefined}><Lock size={24} aria-hidden="true"/></button>}
-    {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)} reception={reception}/>}
+    {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)} reception={reception} canRead={state.statuses["read.inbox"]!=="role"}/>}
     {state.signedIn&&notificationsHref&&!ownBar&&<span className={styles.barRule+" "+styles.afterBell} aria-hidden="true" data-bar-rule/>}
     {/* The pharmacy drawing's hospital button: the hospital of the profile. Only one hospital is set up for an account, so it changes nothing and says so. */}
     {state.signedIn&&drawnBar?.hospitalPicker&&hospital&&<button type="button" className={styles.hospitalPick} aria-disabled="true" aria-label={t.hospitalWord+": "+hospital+". "+t.oneHospital} title={t.oneHospital} data-shell-hospital onClick={event=>event.preventDefault()}><Hospital size={28} aria-hidden="true"/><span>{hospital}</span><ChevronDown size={16} aria-hidden="true"/></button>}
@@ -740,7 +743,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
     {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
-    <SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider>
+    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>
   {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}

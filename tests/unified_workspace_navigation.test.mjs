@@ -38,6 +38,7 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.includes("facility-profile"))return {useFacilityProfile:()=>({values:{hospitalName:"Synthetic facility"}})};
   if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
+  if(name.endsWith("/viewer-access"))return localTsx(path.join(root,"apps/web/lib/app-shell/viewer-access.ts"));
   if(name.endsWith("/service-names"))return localTsx(path.join(root,"apps/web/lib/service-names.ts"));
   if(name.endsWith("/print-branding"))return {usePrintBranding:()=>({})};
   if(name==="../brand/Brand"){

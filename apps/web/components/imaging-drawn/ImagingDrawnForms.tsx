@@ -12,6 +12,7 @@ import {useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Check,Phone,Save,Send,UserX} from "lucide-react";
 import {imaging,reason as reasonRe,type Result} from "../../lib/imaging/client";
 import {uuidV4} from "../../lib/uuid";
+import {mayRead} from "../../lib/app-shell/viewer-access";
 import {imagingMessage} from "../../lib/imaging/messages";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {call} from "../../lib/billing-and-cashier/client";
@@ -556,11 +557,17 @@ export function ConfigDraftForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:
 const str=(v:unknown)=>v===null||v===undefined?"":String(v);
 const rowsOf=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v as Record<string,unknown>[]
  :v&&typeof v==="object"&&Array.isArray((v as {items?:unknown}).items)?(v as {items:Record<string,unknown>[]}).items:[];
+/** The job may not read billing: nothing was asked. */
+export const MONEY_NOT_FOR_JOB="money_not_for_job";
+/** Why a price or an account is not shown, in words. */
+export const moneyFailure=(code:string|null|undefined,lang:Lang,t:ImagingText)=>code===MONEY_NOT_FOR_JOB
+ ?(lang==="fr"?"Les prix et les comptes ne sont pas montrés à votre poste. La facturation les tient.":"Prices and accounts are not shown to your job. Billing keeps them."):t.refused+(code??"");
 export type TariffLine={sourceCode:string;chargeCode:string;name:string;currency:string;minor:number|null;priceStatus:string};
 export type TariffRead={lines:TariffLine[]|null;decimals:DecimalsMap;failure:string|null};
 /** Imaging tariffs as finance keeps them: IMAGING service-tariff mappings joined to the active price of their charge code. Read-only.
  * The billing service gives only the imaging part of its price list (about 1,800 lines in all), a page at a time, and every page is read. */
 export async function readImagingTariffs():Promise<TariffRead>{
+ if(!mayRead("billing"))return {lines:null,decimals:{},failure:MONEY_NOT_FOR_JOB};
  const [maps,prices,currencies]=await Promise.all([
   everyPage<Record<string,unknown>>("config/service-tariffs/page",{q:"imaging"}),everyPage<PriceItem>("price-list",{sourceKind:"IMAGING",status:"ACTIVE"}),
   call<unknown>("GET","config/currencies")]);
@@ -590,6 +597,7 @@ export function formatMinor(minor:number|null|undefined,currency:string|undefine
 }
 export type BillingAccount={accountId:string;patientRef:string;encounterRef:string;currency:string;status:string;chargedMinor:number|null};
 export async function readBillingAccounts():Promise<{accounts:BillingAccount[]|null;failure:string|null}>{
+ if(!mayRead("billing"))return {accounts:null,failure:MONEY_NOT_FOR_JOB};
  const r=await call<unknown>("GET","accounts",{query:{limit:100}});
  if(!r.ok)return {accounts:null,failure:r.code};
  return {accounts:rowsOf(r.data).map(a=>({accountId:str(a.accountId??a.account_id),patientRef:str(a.patientRef??a.patient_ref),

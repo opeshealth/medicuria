@@ -1,0 +1,53 @@
+// A screen does not ask for what its viewer may not read, and a refused list is never counted as one that did not answer.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {featureStatuses} from "../apps/web/lib/app-shell/module-status.mjs";
+import {mayRead,setViewerAccess} from "../apps/web/lib/app-shell/viewer-access.ts";
+import {readNamesTogether} from "../apps/web/lib/registry/names-together.ts";
+
+const web=f=>fs.readFileSync(new URL("../apps/web/"+f,import.meta.url),"utf8");
+const answer=permissions=>({ok:true,permissions});
+/** The shell sets the rights in the browser only. */
+const as=(statuses,run)=>{globalThis.window??={};setViewerAccess(statuses);try{return run();}finally{setViewerAccess(null);}};
+
+test("a read is refused ahead only when the service said the right is missing",()=>{
+ const ward=featureStatuses({clinical:answer(["patient:read","bed:read"]),operations:answer(["m14:receive","m37:inbox"])});
+ assert.equal(ward["read.staffNames"],"role");
+ assert.equal(ward["read.patients"],"available");
+ assert.equal(ward["read.theatre"],"role");
+ assert.equal(ward["read.theatreIncoming"],"available");
+ // Not known (no answer, no permission list, service away): the screen asks and the service decides.
+ for(const x of [{},{clinical:answer(null)},{clinical:{ok:false,status:503}}])assert.equal(featureStatuses(x)["read.staffNames"],"check");
+ assert.equal(featureStatuses({clinical:{ok:false,status:403}})["read.staffNames"],"role");
+ // The older parts keep their rule: unknown is not offered.
+ assert.equal(featureStatuses({})["M21.approve"],"role");
+});
+
+test("a loader asks unless the right is known to be missing",()=>{
+ assert.equal(mayRead("inbox"),true);
+ as({"read.inbox":"role"},()=>assert.equal(mayRead("inbox"),false));
+ as({"read.inbox":"check"},()=>assert.equal(mayRead("inbox"),true));
+});
+
+test("patient names are not asked of the registry without the right",async()=>{
+ const id="11111111-1111-4111-8111-111111111111";let asked=0;const got={};
+ const get=async()=>{asked++;return {status:200,body:{items:[{patientId:id,legalName:"A"}]}};};
+ globalThis.window??={};setViewerAccess({"read.patients":"role"});
+ await readNamesTogether([id],a=>Object.assign(got,a),{get});
+ assert.equal(asked,0);assert.equal(got[id],null);
+ setViewerAccess(null);
+ await readNamesTogether([id],a=>Object.assign(got,a),{get});
+ assert.equal(asked,1);assert.equal(got[id].legalName,"A");
+});
+
+test("every name a screen asks for is one the server works out",()=>{
+ const known=new Set(Object.keys(featureStatuses({})).filter(k=>k.startsWith("read.")).map(k=>k.slice(5)));
+ const type=web("lib/app-shell/viewer-access.ts").match(/export type ReadName=([^;]+);/)[1];
+ assert.deepEqual([...type.matchAll(/"(\w+)"/g)].map(m=>m[1]).sort(),[...known].sort());
+});
+
+test("no dialog button stands inside a paragraph on the ward pages",()=>{
+ for(const f of ["WardScreens","InpatientRecord"])
+  assert.doesNotMatch(web("components/wards-maternity/"+f+".tsx"),/<p\b(?:(?!<\/p>)[\s\S])*?<(?:WardFormButton|PrintListButton|RetireRuleButton|FormDialog|DrawnDialog)\b/,f);
+});

@@ -129,7 +129,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const ask=async()=>{if(!link.file)return;setBusy(true);const r=await askHrLink(link.file,a.user_ref);setBusy(false);
   say(r.ok?t("Human Resources were asked to link the staff file.","Le lien avec le dossier a été demandé aux ressources humaines."):t("The link could not be asked for. Try again.","Le lien n’a pas pu être demandé. Réessayez."));void readLink();};
  const requests=requestsWaiting([a]),mine=requests.filter(canDecide),block=requests.map(blockOf).find(Boolean);
- const dept=(id:string|null|undefined)=>org?.departments.find(d=>d.id===id)?.name??"—";
+ const dept=(id:string|null|undefined)=>org?org.departments.find(d=>d.id===id)?.name??"—":id?t("Not shown","Non affiché"):"—";
  const open=a.account_status==="ACTIVE",state=accountState(lang,a.state),cols=[t("Job","Poste"),t("Department","Service"),t("From","Du"),t("Until","Au"),t("State","État")];
  const words:Record<LinkState,string>={linked:t("Linked: workday, roster and tasks work","Lié : journée, planning et tâches fonctionnent"),waiting:t("Waiting for Human Resources to accept (Waiting for me, Sign-in account links)","En attente d’acceptation par les ressources humaines (En attente pour moi, Comptes de connexion)"),
   none:t("Not linked yet","Pas encore lié"),no_file:t("No staff file carries this staff ID","Aucun dossier ne porte ce matricule"),unknown:t("Your job cannot read the staff file, or it did not answer","Votre poste ne peut pas lire le dossier, ou il n’a pas répondu")};
@@ -180,6 +180,7 @@ function AddJobDialog({a,jobs,org,lang,onClose,onDone}:{a:StaffAccount;jobs:Staf
   {job?.has_head_rights&&<label className="chk"><input type="checkbox" checked={head} onChange={e=>setHead(e.target.checked)}/> {t("Head of the department","Responsable du service")}</label>}
   {job&&<JobRights job={job} held={{...job,department_head:head}} lang={lang}/>}
   <label><span>{t("Department","Service")} *</span><select value={dept} onChange={e=>setDept(e.target.value)}><option value="">—</option>{(org?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+  {!org&&<p className="fnote">{t("The departments are kept by Human Resources and are not shown here: your job may not read them, or they did not answer.","Les services sont tenus par les ressources humaines et ne sont pas affichés ici : votre poste ne peut pas les lire, ou ils n’ont pas répondu.")}</p>}
   <label><span>{t("Starts (empty: at once)","Début (vide : tout de suite)")}</span><DateInput type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
   <label><span>{t("Ends (empty: no end)","Fin (vide : sans fin)")}</span><DateInput type="date" value={to} onChange={e=>setTo(e.target.value)}/></label>
   <p role="alert">{error}</p>

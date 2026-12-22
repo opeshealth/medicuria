@@ -10,6 +10,7 @@ import {Bell,CheckCheck,Settings,Eye,Mail} from "lucide-react";
 import {StateMessage} from "../kit";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {showTime} from "../../../lib/facility-profile";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import {Btn,Card,Crumb,Empty,Head,Pill,SetupPage,Table,useTr,type SetSection} from "./dw";
@@ -38,6 +39,7 @@ function parse(body:unknown):Item[]|null{
 }
 const kindLabel=(k:Kind,tr:(en:string,fr:string)=>string)=>k==="message"?tr("Message from a colleague","Message d’un collègue"):k==="alert"?tr("Alert","Alerte"):k==="result"?tr("Result","Résultat"):k==="task"?tr("Task","Tâche"):tr("Notice","Avis");
 const urgent=(i:Item)=>i.severity==="CRITICAL"||i.severity==="HIGH"||i.severity==="URGENT";
+/** A job without an inbox is told so; nothing is asked. */
 const INBOX="/api/operations/proxy/connectors/M37/inbox";
 
 export function useInbox(){
@@ -45,6 +47,7 @@ export function useInbox(){
  const [phase,setPhase]=useState<"loading"|"ready"|"denied"|"login"|"unavailable">("loading");
  const [tick,setTick]=useState(0);
  useEffect(()=>{
+  if(!mayRead("inbox")){setPhase("denied");return;}
   const c=new AbortController();
   void (async()=>{
    try{
@@ -87,7 +90,7 @@ export function NotificationsView({sub}:{sub?:string}){
   reload();
  };
  const state=phase==="loading"?{kind:"loading" as const,message:tr("Loading…","Chargement…")}
-  :phase==="denied"?{kind:"denied" as const,message:tr("You do not have access to your notifications.","Vous n’avez pas accès à vos notifications.")}
+  :phase==="denied"?{kind:"denied" as const,message:tr("Your job has no notification list, so nothing can be shown here.","Votre poste n’a pas de liste de notifications : rien ne peut être affiché ici.")}
   :phase==="login"?{kind:"login" as const,message:tr("Sign in to continue.","Connectez-vous pour continuer.")}
   :phase==="unavailable"?{kind:"unavailable" as const,message:tr("Your notifications could not be read. Nothing was changed.","Vos notifications n’ont pas pu être lues. Rien n’a été modifié."),onRetry:reload,retryLabel:tr("Try again","Réessayer")}:null;
 

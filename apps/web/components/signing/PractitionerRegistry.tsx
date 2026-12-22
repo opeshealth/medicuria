@@ -7,6 +7,7 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {say} from "../../lib/signing/strings";
 import {SigningError,clinical,operations} from "../../lib/signing/client";
 import {useSigning} from "./Signatures";
+import {mayRead} from "../../lib/app-shell/viewer-access";
 import actions from "../shared-pickers/actions.module.css";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDisclosure,RequiredNote,StaffPicker} from "../dashboards/kit";
 
@@ -56,6 +57,7 @@ export function PractitionerRegistry(){
  // R-W3-03: credentials that wait for the second person's check, across the registry (first 60 practitioners, read a few at a time).
  const [queue,setQueue]=useState<{person:Person;credential:Credential}[]|null>(null);
  const load=useCallback(async()=>{
+  if(!mayRead("staffNames")){setPeople(null);setRefused("noAccess");return;}
   try{setPeople((await clinical<{practitioners:Person[]}>("practitioners/all")).practitioners??[]);setRefused("");}
   catch(e){setPeople(null);setRefused(e instanceof SigningError&&e.status===403?"noAccess":"registryDown");}
  },[]);

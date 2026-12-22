@@ -1,6 +1,6 @@
 "use client";
 import {DateInput} from "../../ui/DateInput";
-import {useCallback,useEffect,useId,useMemo,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useId,useMemo,useState,useSyncExternalStore,type ReactNode} from "react";
 import {ChevronLeft,ChevronRight,Clock,RefreshCw,Search,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
@@ -112,6 +112,7 @@ export function formatFacilityDateTime(value?: string | Date | null, lang: "en" 
  }
 }
 
+const noChange = () => () => {};
 /**
  * Facility-timezone-aware Date/Time input replacing raw <DateInput type="datetime-local" />.
  * Emits either explicit-offset ISO strings (mode="iso") or facility local strings (mode="local")
@@ -147,13 +148,17 @@ export function FacilityDateTimeInput({
  lang?: "en" | "fr";
 }) {
  const profile = useFacilityProfile();
+ // Without the hospital's zone the default is this machine's own, and the server's differs from the browser's: such a zone is named only once the
+ // page is live, so the first picture is the same on both sides (React error 418).
+ const live = useSyncExternalStore(noChange, () => true, () => false);
+ const zoneKnown = live || !!(timeZone || profile.timeZone);
  const effectiveZone = timeZone || profile.timeZone || DEFAULT_FACILITY_TIMEZONE;
  const autoId = useId();
  const inputId = id ?? autoId;
  const [uncontrolled, setUncontrolled] = useState("");
  const currentVal = value !== undefined ? value : uncontrolled;
  const displayVal = useMemo(() => isoToFacilityInput(currentVal, effectiveZone), [currentVal, effectiveZone]);
- const zoneLabel = useMemo(() => getFacilityZoneLabel(effectiveZone), [effectiveZone]);
+ const zoneLabel = useMemo(() => (zoneKnown ? getFacilityZoneLabel(effectiveZone) : ""), [zoneKnown, effectiveZone]);
 
  const handleInput = (raw: string) => {
   const next = !raw ? "" : (mode === "iso" ? facilityInputToIso(raw, effectiveZone) : raw);
@@ -166,7 +171,7 @@ export function FacilityDateTimeInput({
    {label && (
     <label htmlFor={inputId} className={styles.dateTimeLabel}>
      <span>{label}</span>
-     <span className={styles.dateTimeZone} title={`${lang === "fr" ? "Fuseau de l’établissement" : "Facility timezone"}: ${effectiveZone}`}>
+     <span className={styles.dateTimeZone} title={`${lang === "fr" ? "Fuseau de l’établissement" : "Facility timezone"}: ${zoneKnown ? effectiveZone : ""}`}>
       <Clock size={16} aria-hidden="true" />
       <span>{zoneLabel}</span>
      </span>
@@ -187,7 +192,7 @@ export function FacilityDateTimeInput({
      className={styles.dateTimeInput}
     />
     {!label && (
-     <span className={styles.dateTimeZoneInline} title={`${lang === "fr" ? "Fuseau horaire" : "Timezone"}: ${effectiveZone}`}>
+     <span className={styles.dateTimeZoneInline} title={`${lang === "fr" ? "Fuseau horaire" : "Timezone"}: ${zoneKnown ? effectiveZone : ""}`}>
       {zoneLabel}
      </span>
     )}

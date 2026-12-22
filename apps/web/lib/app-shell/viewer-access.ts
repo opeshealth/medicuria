@@ -1,0 +1,24 @@
+"use client";
+/**
+ * What the signed-in person is known not to be allowed to read, from the statuses the server worked out for this page (module-status.mjs, READS).
+ * A screen asks here before a read, so it never sends one that can only be refused, and it says in words that the job may not see that part.
+ * A hint only: it grants nothing, the services decide. What is not known counts as allowed, and the service answers.
+ */
+import {createContext,useContext} from "react";
+
+export type ReadName="staffNames"|"patients"|"duplicates"|"allergies"|"maternity"|"imagingAudit"|"specialty"|"theatre"|"theatreIncoming"|"theatreReceivers"
+ |"bloodRequests"|"billing"|"stockRequests"|"accessRequests"|"adminSteps"|"inbox"|"hrStaff"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors";
+type Statuses=Readonly<Record<string,string>>;
+
+const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=="role";
+
+/** Given by the shell around every signed-in page. */
+export const ViewerAccess=createContext<Statuses|null>(null);
+/** For what a component draws: the same answer on the server and in the browser. */
+export function useMayRead(read:ReadName):boolean{return allowed(useContext(ViewerAccess),read);}
+
+// For loaders that are not components (they run in the browser only, after the shell has drawn).
+let current:Statuses|null=null;
+/** Called by the shell. Never kept on the server, where one process serves many people. */
+export function setViewerAccess(statuses:Statuses|null):void{if(typeof window!=="undefined")current=statuses;}
+export function mayRead(read:ReadName):boolean{return allowed(current,read);}

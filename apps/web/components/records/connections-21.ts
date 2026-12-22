@@ -9,6 +9,7 @@ import {MERGE_DECISION_REASONS} from "../../lib/registry/governed-codes";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "../support-clinics/register/text";
+import {mayRead} from "../../lib/app-shell/viewer-access";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
 import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
 import {showTime,facilityZone} from "../../lib/facility-profile";
@@ -252,6 +253,8 @@ const duplicates:Conn={
  actWhy:b("A pair is reported from the registry workbench, which shows both records side by side; judging two records as different people is recorded there too.","Une paire se signale depuis le poste du registre, qui montre les deux dossiers côte à côte ; juger qu'il s'agit de deux personnes différentes s'y enregistre aussi."),
  actFields:{a0:[evidenceField]},
  list:async()=>{
+  // The registry gives this list only to a person who reviews identities; anyone else is told, without asking.
+  if(!mayRead("duplicates"))return {ok:false,phase:phaseOf(403,"")};
   const r=await bff<{pairs:Pair[]}>("registry","GET","duplicate-pairs");
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.pairs))return {ok:false,phase:"unavailable"};

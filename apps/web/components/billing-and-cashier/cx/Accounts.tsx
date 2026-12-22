@@ -79,8 +79,10 @@ export function PatientAccounts(){
  const debt=useGet<{items?:R[]}>("worklists/patient-debt",{kind:"ALL",limit:200},[tick]);
  const cur=useGet<R[]>("config/currencies");const active=listOf(cur.data).filter(x=>str(x.status)==="ACTIVE");
  const byAcct=useMemo(()=>new Map(listOf(debt.data).map(d=>[str(d.accountId),d])),[debt.data]);
- const names=usePatientNames(accts.items.map(a=>str(a.patientRef)));
- const rowName=(a:R)=>str(byAcct.get(str(a.accountId))?.patientName)||names(a.patientRef);
+ // The registry is asked only for the accounts the billing service names nowhere.
+ const billedName=(a:R)=>str(a.patientName)||str(byAcct.get(str(a.accountId))?.patientName);
+ const names=usePatientNames(accts.items.filter(a=>!billedName(a)).map(a=>str(a.patientRef)));
+ const rowName=(a:R)=>billedName(a)||names(a.patientRef);
  const balance=(a:R)=>{const d=byAcct.get(str(a.accountId));return d?netOwed(d):null;};
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  const cols:Col<R>[]=[{t:w("Patient"),f:a=><Who n={rowName(a)} sub={short(a.patientRef)}/>,sort:a=>rowName(a)},

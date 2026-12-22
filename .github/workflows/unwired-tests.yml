@@ -174,7 +174,7 @@ jobs:
             tests/request_cache.test.mjs \
             tests/role_menu_grants.test.mjs \
             tests/saves_are_real.test.mjs \
-            tests/screen_server_route_parity.test.mjs \
+            tests/screen_server_route_parity.test.mjs tests/emergency_access_overview_route.test.mjs tests/viewer_read_rights.test.mjs \
             tests/send_to_pharmacy.test.mjs \
             tests/doctor_consultations_calls.test.mjs \
             tests/shell_top_bar_and_size.test.mjs \

@@ -54,7 +54,8 @@ test("the proxy allow-list exposes only the screens' routes and never the M20 le
   assert.ok(!policy.isAllowed("GET", p) && !policy.isAllowed("POST", p), p);
  assert.ok(!policy.isAllowed("DELETE", "accounts") && !policy.isAllowed("PUT", "accounts"));
  assert.ok(policy.isSafeSegments(["payments", U, "receipt", "print"]));
- assert.ok(!policy.isSafeSegments(["a", "b", "c", "d", "e"]) && !policy.isSafeSegments(["..", "x"]) && !policy.isSafeSegments(["a%2fb"]));
+ assert.ok(policy.isSafeSegments(["invoices", U, "allocations", U, "settle"]) && policy.isAllowed("POST", `invoices/${U}/allocations/${U}/settle`), "the longest route has five parts");
+ assert.ok(!policy.isSafeSegments(["a", "b", "c", "d", "e", "f"]) && !policy.isSafeSegments(["..", "x"]) && !policy.isSafeSegments(["a%2fb"]));
  assert.equal(policy.safeQuery(new URLSearchParams("status=OPEN&limit=50")).toString(), "status=OPEN&limit=50");
  assert.equal(policy.safeQuery(new URLSearchParams("evil=1")), null);
 });

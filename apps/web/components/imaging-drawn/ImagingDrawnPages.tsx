@@ -34,7 +34,8 @@ import stageCss from "./imaging-drawn.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {decimalsFor} from "../../lib/billing-and-cashier/amount";
-import {BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
+import {MONEY_NOT_FOR_JOB,moneyFailure,BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
+import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
 import {ChartExtras,HomeExtras,JumpBtn,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
@@ -83,6 +84,8 @@ function useImaging(sources:Source[]){
   const run=++turn.current;let refused:Gate|null=null;
   // Each list is shown as soon as it is read: a slow history never holds back the work queue (T37).
   await Promise.all(wanted.map(async s=>{
+   // The audit list is for auditors only: another job does not ask, and the page or card says so.
+   if(s==="audit"&&!mayRead("imagingAudit")){setLists(prev=>({...prev,audit:null}));if(wanted.length===1)refused="forbidden";return;}
    const r=await imaging<{items:unknown[]}>("GET",ROUTE[s]);
    if(run!==turn.current)return;
    const items=r.ok&&Array.isArray(r.data?.items)?r.data.items:null;
@@ -695,7 +698,7 @@ function TariffsPage(){
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={cx(css.card,css.flush)}>
    {tariffs===undefined?<Line>{t.loading}</Line>
-    :tariffs.lines===null?<StateMessage kind="unavailable" lang={lang} message={t.refused+(tariffs.failure??"")} onRetry={()=>void load()}/>
+    :tariffs.lines===null?<StateMessage kind={tariffs.failure===MONEY_NOT_FOR_JOB?"denied":"unavailable"} lang={lang} message={moneyFailure(tariffs.failure,lang,t)} onRetry={tariffs.failure===MONEY_NOT_FOR_JOB?undefined:()=>void load()}/>
     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:lang==="fr"?"Aucun tarif d'imagerie n'est encore relié aux examens.":"No imaging tariff is linked to an examination yet."}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((l,i)=>({key:l.chargeCode+"-"+i,cells:[
       <span key="c"><b>{l.sourceCode}</b><small className={css.sub}>{l.chargeCode}</small></span>,l.name,"—",formatMinor(l.minor,l.currency,tariffs.decimals),"—",<button key="a" type="button" className="b s" aria-haspopup="dialog" onClick={()=>setAsk(l)}><MessageSquare aria-hidden="true"/>{lang==="fr"?"Demander un changement aux finances":"Ask finance for a change"}</button>]}))}/>}
@@ -766,7 +769,7 @@ function PaymentPage(){
       <div><dt>{t.coverWord}</dt><dd>{formatMinor(picked.clearance.insuredMinor,picked.clearance.currency,decimals)}{picked.clearance.coverages?" · "+picked.clearance.coverages:""}</dd></div>
      </>}
      {picked.clearanceFailure&&<div><dt>{t.payment}</dt><dd>{t.refused+picked.clearanceFailure}</dd></div>}
-     {picked.accountFailure&&!picked.account&&<div><dt>{t.accountWord}</dt><dd>{t.refused+picked.accountFailure}</dd></div>}
+     {picked.accountFailure&&!picked.account&&<div><dt>{t.accountWord}</dt><dd>{moneyFailure(picked.accountFailure,lang,t)}</dd></div>}
     </dl>
     <GoButton href={recordPath("imagingRequest",picked.o.id)??screenPath("M12-S01")} icon={Eye} label={t.open}/>
    </>:<p>{t.selectRow}</p>}</aside>
@@ -915,6 +918,10 @@ function turnaroundOf(events:AuditRow[]|null|undefined,orders:Ord[]){
   byReq.set(e.requestId,m);});
  return orders.flatMap(o=>{const m=byReq.get(o.id);if(!m||(!m.acq&&!m.ver))return[];return [{o,scan:hoursBetween(m.req,m.acq),report:hoursBetween(m.acq,m.ver),total:hoursBetween(m.req,m.ver)}];});
 }
+/** Turnaround comes from the audit events: when they were not read, that is said, never an empty list. Null when they were read. */
+const turnaroundUnread=(events:AuditRow[]|null|undefined,lang:Lang)=>events?null:!mayRead("imagingAudit")
+ ?(lang==="fr"?"Les délais viennent du journal d’audit, qui n’est pas montré à votre poste.":"Turnaround comes from the audit history, which is not shown to your job.")
+ :(lang==="fr"?"Les délais n’ont pas pu être lus.":"Turnaround could not be read.");
 function dailyActivity(orders:Ord[]){
  const m=new Map<string,{n:number;scans:number;verified:number}>();
  orders.forEach(o=>{const d=dayOf(o.at);const r=m.get(d)??{n:0,scans:0,verified:0};r.n++;
@@ -952,7 +959,7 @@ function Registers(){
     o=>[when(o.at),o.acc,nameOf(o.patientId),o.exam,PRIORITY[lang][o.pri],stateLabel(o.screening,lang),STATUS[lang][o.st]]);
    case 3:{const ta=turnaroundOf(lists.audit,filteredOrders);
     return {head:[t.order,t.patient,t.exam,t.requestedWord,t.scanWord,t.reportWord,t.totalWord,t.action],printHead:[t.order,t.patient,t.exam,t.requestedWord,t.scanWord,t.reportWord,t.totalWord],
-     note:lang==="fr"?"Délais calculés depuis les événements d'audit lus (200 derniers).":"Turnaround computed from the audit events read (latest 200).",
+     note:turnaroundUnread(lists.audit,lang)??(lang==="fr"?"Délais calculés depuis les événements d'audit lus (200 derniers).":"Turnaround computed from the audit events read (latest 200)."),
      rows:ta.map(r=>({key:r.o.id,cells:[r.o.acc,<Who key="w" o={r.o} who={identities[r.o.patientId]} lang={lang}/>,r.o.exam,when(r.o.at),fmtHours(r.scan),fmtHours(r.report),fmtHours(r.total),<GoButton key="o" row href={openHref(r.o)} icon={Eye} label={t.open}/>],
       line:[r.o.acc,nameOf(r.o.patientId),r.o.exam,when(r.o.at),fmtHours(r.scan),fmtHours(r.report),fmtHours(r.total)],search:[r.o.acc,r.o.exam,nameOf(r.o.patientId)].join(" ").toLowerCase()}))};}
    case 4:{const rel=filteredOrders.filter(o=>o.releasedAt);
@@ -987,7 +994,7 @@ function Registers(){
      rows:ss.map(s=>({key:s.itemId,cells:[s.name,s.lot,s.expiryDate||"—",s.onHand,s.minimum,low(s)?t.lowStock:"OK"],
       line:[s.name,s.lot,s.expiryDate||"—",String(s.onHand),String(s.minimum),low(s)?t.lowStock:"OK"],search:[s.name,s.lot].join(" ").toLowerCase()}))};}
    case 12:{if(tariffs===undefined)return {head:[t.examCode,t.exam,t.cashPrice],printHead:[t.examCode,t.exam,t.cashPrice],rows:[]};
-    if(tariffs.lines===null)return {head:[t.examCode,t.exam,t.cashPrice],printHead:[t.examCode,t.exam,t.cashPrice],rows:[],note:t.refused+(tariffs.failure??"")};
+    if(tariffs.lines===null)return {head:[t.examCode,t.exam,t.cashPrice],printHead:[t.examCode,t.exam,t.cashPrice],rows:[],note:moneyFailure(tariffs.failure,lang,t)};
     return {head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],printHead:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,
      rows:tariffLines(tariffs,lang,t).map((l,i)=>({key:l.key,cells:l.cells,line:l.cells,search:l.cells.join(" ").toLowerCase()}))};}
    case 13:{const pr=payRows??[];
@@ -1052,7 +1059,7 @@ function Reports(){
   {name:t.docNamesFull[0],head:[t.date,t.orders,t.byModality,t.verified],lines:daily.map(([d,r],i)=>({key:d+i,cells:[d,String(r.n),String(r.scans),String(r.verified)]}))},
   {name:t.docNamesFull[1],head:[t.date,t.order,t.patient,t.exam,t.status],lines:(orders??[]).map(o=>({key:o.id,cells:[when(o.at),o.acc,nameOf(o.patientId),o.exam,STATUS[lang][o.st]]}))},
   {name:t.docNamesFull[2],head:[t.date,t.orders,t.reportTiles[1],t.verified,t.rejectsWord,t.criticalShort],lines:monthly.map(([d,r],i)=>({key:d+i,cells:[d,String(r.n),String(r.scans),String(r.ver),String(r.rej),String(r.crit)]}))},
-  {name:t.docNamesFull[3],head:[t.order,t.patient,t.exam,t.scanWord,t.reportWord,t.totalWord],note:lang==="fr"?"Délais calculés depuis les événements d'audit lus (200 derniers).":"Turnaround computed from the audit events read (latest 200).",
+  {name:t.docNamesFull[3],head:[t.order,t.patient,t.exam,t.scanWord,t.reportWord,t.totalWord],note:turnaroundUnread(lists.audit,lang)??(lang==="fr"?"Délais calculés depuis les événements d'audit lus (200 derniers).":"Turnaround computed from the audit events read (latest 200)."),
    lines:ta.map(r=>({key:r.o.id,cells:[r.o.acc,nameOf(r.o.patientId),r.o.exam,fmtHours(r.scan),fmtHours(r.report),fmtHours(r.total)]}))},
   {name:t.docNamesFull[4],head:[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,t.orderedBy],lines:(lists.repeats??[]).map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)]}))},
   {name:t.docNamesFull[5],head:[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord],lines:doseLines(lists.dose??[],nameOf,lang,t)},
@@ -1152,6 +1159,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const seal=useHomeSeal();
  const {lang,t}=useWords();const role=imagingRole(profile);
  const {lists,gate,load,reading}=useImaging(["requests","screening","acquisition","verification","alerts","audit"]);
+ const mayAudit=useMayRead("imagingAudit");
  const orders=useMemo(()=>lists.requests?withAlerts(lists.requests.map(fromRow),lists):null,[lists]);
  const work=useMemo(()=>orders?byPriority(orders.filter(o=>nextStep(o,role,t,t.notBuilt))).sort((a,b)=>Number(b.crit==="Not communicated")-Number(a.crit==="Not communicated")):null,[orders,role,t]);
  const identities=usePatientIdentities((orders??[]).map(o=>o.patientId));
@@ -1208,7 +1216,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
   <div className={css.grid}>
    <Card id="home-stage" icon={ChartColumn} title={t.byStage}>{orders?<div className={stageCss.stage}><Cols label={t.byStage} data={stages.map(s=>[STATUS[lang][s],orders.filter(o=>o.st===s).length])}/></div>:<Line>{lists.requests===undefined?t.loading:lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
    <Card id="home-mod" icon={ChartColumn} title={t.ordersByModality}>{orders?<Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/>:<Line>{lists.requests===undefined?t.loading:lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
-   <Card id="home-latest" icon={History} title={t.latest}>{lists.audit?<ul className={css.timeline}>{lists.audit.slice(0,5).map((a,i)=><li key={String(a.seq)+i}><b>{stateLabel(a.eventType,lang)}</b><small>{when(a.occurredAt)}{a.accessionNumber?" · "+a.accessionNumber:""}</small></li>)}</ul>:<Line>{lists.audit===undefined?t.loading:lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
+   <Card id="home-latest" icon={History} title={t.latest}>{lists.audit?<ul className={css.timeline}>{lists.audit.slice(0,5).map((a,i)=><li key={String(a.seq)+i}><b>{stateLabel(a.eventType,lang)}</b><small>{when(a.occurredAt)}{a.accessionNumber?" · "+a.accessionNumber:""}</small></li>)}</ul>:<Line>{lists.audit===undefined?t.loading:!mayAudit?(lang==="fr"?"Le journal n’est pas montré à votre poste.":"The history is not shown to your job."):lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
   </div>
    </div></ImagingShell></div>;
 }

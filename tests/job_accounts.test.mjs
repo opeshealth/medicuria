@@ -27,6 +27,9 @@ test("37 jobs, each with a unique key and at least one member", () => {
 // kitchen menus have staff self-service and stock requests). Anything else in two jobs is still refused.
 const SHARED = {
   analyticsviewer: ["jobdoctor", "jobstatistician"],
+  // Owner decision of 21 December 2026 (9b08b7846): the laboratory manager also enters and verifies results.
+  labtech: ["joblaboratorymanager", "joblaboratoryscientist"],
+  labverifier: ["joblaboratorymanager", "joblaboratoryscientist"],
   programmesclinician: ["jobdoctor", "jobspecialistdoctor"],
   rosterplanner: ["jobdoctor", "jobhrofficer"],
   staffselfservice: ["jobbloodbankscientist", "jobkitchenstaff", "jobnurse", "jobtheatrenurse"],

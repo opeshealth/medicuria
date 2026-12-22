@@ -531,11 +531,13 @@
   ],
   [
    "R41",
-   "m32:read"
+   "m32:read",
+   "!patient:register"
   ],
   [
    "R41",
-   "m32:directive_create"
+   "m32:directive_create",
+   "!patient:register"
   ],
   [
    "R41",

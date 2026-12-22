@@ -8,6 +8,7 @@
 import {useState} from "react";
 import {nursingCall} from "../../lib/nursing/client";
 import {bff,uuid} from "../../lib/clinical-bff";
+import {mayRead} from "../../lib/app-shell/viewer-access";
 import {createRequest,failure,getCatalogue,getRequestUnits} from "../../lib/stock-requests/api";
 import {Archive,Check,ClipboardPlus,Paperclip,Plus,Printer,Send,UserPlus,type LucideIcon} from "lucide-react";
 import {ConfirmSheet,FormDialog,type FieldSpec,type L} from "../drawn-work/DrawnKit";
@@ -149,9 +150,13 @@ export const WARD_DIALOGS={
    if(open.length!==1)return open.length?tr(l,["This patient has more than one open visit; admit from the visit.","Ce patient a plusieurs visites ouvertes ; admettez depuis la visite."]):tr(l,["This patient has no open visit to admit from.","Ce patient n’a aucune visite ouverte à partir de laquelle l’admettre."]);
    const e=open[0].encounterId.toLowerCase();
    const reason=(v.reason??"").trim().slice(0,1000);if(!reason)return tr(l,["Enter the reason.","Saisissez le motif."]);
+   // The doctor is checked against the staff register: a job that may not read it is told so, never that the name is wrong.
+   const noRegister=tr(l,["Your job may not read the staff register, so the doctor cannot be checked. Ask the doctor to request the admission.","Votre poste ne peut pas lire le registre du personnel : le médecin ne peut pas être vérifié. Demandez au médecin de faire la demande d’admission."]);
+   if(!mayRead("staffNames"))return noRegister;
    const pr=await bff<{practitioners?:{practitionerId:string;displayName:string}[]}>("diagnoses","GET","practitioners/all");
+   if(!pr.ok)return pr.status===401||pr.status===403?noRegister:tr(l,["The staff register did not answer; try again.","Le registre du personnel n’a pas répondu ; réessayez."]);
    const typed=(v.doctor??"").trim().toLowerCase();
-   const docs=pr.ok?(pr.data?.practitioners??[]).filter(x=>x.displayName.trim().toLowerCase()===typed&&uuid.test(x.practitionerId)):[];
+   const docs=(pr.data?.practitioners??[]).filter(x=>x.displayName.trim().toLowerCase()===typed&&uuid.test(x.practitionerId));
    if(docs.length!==1)return tr(l,["Write the doctor’s name exactly as in the staff register.","Écrivez le nom du médecin exactement comme dans le registre du personnel."]);
    const sum=await readEncounterSummary(who,e);
    if(!("revision" in sum))return tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);

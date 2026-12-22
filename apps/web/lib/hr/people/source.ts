@@ -1,6 +1,7 @@
 // What the HR service (M24) serves today for the drawn lists. A list that is not here is drawn in full but shows "Not connected":
 // nothing is made up. Responses are read defensively: a missing field is shown as a dash, never replaced by a guess.
 import {call,type Failure,type Page,type Result} from "../client";
+import {mayRead,type ReadName} from "../../app-shell/viewer-access";
 
 export type Row={id:string;ref:string;createdAt:string;status:string;staffId?:string;staffName?:string;staffNo?:string;version?:number;f:Record<string,string>};
 type Item=Record<string,any>;
@@ -150,10 +151,17 @@ export const isConnected=(key:string)=>connectedKeys.has(key);
 /** Lists the service takes writes for: the drawn command to the endpoint that carries it. Anything else is drawn with a disabled Save. */
 export const WRITES:Record<string,string[]>={leave:["create","head","hr","reject"]};
 
+/** Lists that not every person of the HR pages may read, with the right each one needs. */
+const NEEDS:Record<string,ReadName>={attendance:"hrAttendance","attendance-imports":"hrAttendanceImports",profile:"hrProfileReviews","account-links":"hrProfileReviews",
+ visitors:"hrVisitors",stock:"stockRequests",access:"accessRequests"};
+/** False when the job is known not to hold the right to this list: it is then neither asked nor counted. */
+export const mayReadList=(key:string)=>!NEEDS[key]||mayRead(NEEDS[key]);
+
 export type Loaded={rows:Row[];total:number;capped:boolean};
 export async function loadRows(key:string,signal?:AbortSignal,opts?:{staffId?:string}):Promise<Result<Loaded>>{
  const a=ADAPTERS[key];
  if(!a)return {ok:false,kind:"notconfigured",status:0,code:"not_connected",details:[]};
+ if(!mayReadList(key))return {ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
  const res=a.load?await a.load(signal):await call<any>("GET",a.path,{signal,query:{size:100,...(a.query??{}),staffId:opts?.staffId}});
  if(!res.ok)return res;
  const list=a.items?a.items(res.data):(res.data as Page<Item>)?.items??[];
@@ -164,10 +172,12 @@ export async function loadRows(key:string,signal?:AbortSignal,opts?:{staffId?:st
 }
 
 export type Org={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
-export const loadOrg=(signal?:AbortSignal)=>call<Org>("GET","organisation",{signal});
+/** Staff files and the departments with their positions are read with the right to staff records; a job without it does not ask. */
+const NOT_ALLOWED:Failure={ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
+export const loadOrg=async(signal?:AbortSignal):Promise<Result<Org>>=>mayRead("hrStaff")?call<Org>("GET","organisation",{signal}):NOT_ALLOWED;
 export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
-export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number},signal?:AbortSignal)=>
- call<Page<StaffRow>>("GET","staff",{signal,query:{q:q.q?.trim()||undefined,departmentId:q.departmentId||undefined,status:q.status||undefined,page:q.page,size:q.size}});
+export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number},signal?:AbortSignal):Promise<Result<Page<StaffRow>>>=>
+ mayRead("hrStaff")?call<Page<StaffRow>>("GET","staff",{signal,query:{q:q.q?.trim()||undefined,departmentId:q.departmentId||undefined,status:q.status||undefined,page:q.page,size:q.size}}):Promise.resolve(NOT_ALLOWED);
 export type Failed=Failure;
 
 /** A person's shifts in the most recent rosters (the service serves shifts per roster only). Read-only, newest rosters first. */

@@ -10,7 +10,7 @@ const GET_ROUTES = [
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
  // read-only lists for the drawn HR screens
  "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime",
- "visitors/on-site", "visitors/passes", "visitors/blocked",
+ "visitors/on-site", "visitors/passes", "visitors/passes/[A-Z0-9-]{4,32}", "visitors/blocked",
  // V510 staff records register (V535 adds the exit and HR-office lists); a person's own letter and data requests
  "staff-records", "me/staff-records",
  // payroll registers V525-V529
@@ -56,12 +56,12 @@ const POST_ROUTES = [
  // payroll registers V520-V522
  "bank-layouts", `bank-layouts/${uuid}/(?:decision|retire)`, `staff/${uuid}/payment-method`, "pay-grades", `pay-grades/${uuid}/(?:changes|decision)`,
  // V736 card issue and revoke; V737 a person's grade and step
- // V800 drawn steps; visitor passes (revoke by id, check-in and check-out by pass code)
+ // V800 drawn steps; visitor passes (issue, revoke by id, check-in and check-out by pass code)
  `positions/${uuid}/(?:freeze|unfreeze)`, `contracts/${uuid}/end`, `departments/${uuid}/close`, `domain-steps/${uuid}/decision`,
  `shift-templates/${uuid}/(?:retire|activate)`,
  // V801 remaining drawn steps
  `staff/${uuid}/onboarding`, `staff/${uuid}/onboarding/steps`, `roster-swaps/${uuid}/accept`, `shifts/${uuid}/overtime-(?:worked|paid)`, `payments/${uuid}/resend`,
- `changes/${uuid}/apply`, `advances/${uuid}/pay-out`, `contracts/${uuid}/renew`, `credentials/${uuid}/renew`, `periods/${uuid}/lock`, `visitors/passes/${uuid}/revoke`, "visitors/passes/[A-Z0-9-]{4,32}/check-(?:in|out)",
+ `changes/${uuid}/apply`, `advances/${uuid}/pay-out`, `contracts/${uuid}/renew`, `credentials/${uuid}/renew`, `periods/${uuid}/lock`, "visitors/passes", `visitors/passes/${uuid}/revoke`, "visitors/passes/[A-Z0-9-]{4,32}/check-(?:in|out)",
  `staff/${uuid}/card`, `staff/${uuid}/card/revoke`, `staff/${uuid}/profile`, "me/workspace", `staff/${uuid}/grade-assignments`, `grade-assignments/${uuid}/decision`,
  // V761 allowance types, overtime rates, declarations
  "allowance-types", `allowance-types/${uuid}/decision`, "overtime-rates", `overtime-rates/${uuid}/decision`, "declarations", `declarations/${uuid}/filing`

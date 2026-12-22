@@ -56,12 +56,41 @@ const FEATURES=Object.freeze({
  "M34.retention":["audit",["m34:retention_request","m34:retention_review"]],
  programmes:["programmes",["programmes:"]],
 });
-/** "available" only when the service's token carries the permission; anything else is "role" (not offered). */
+/**
+ * Reads that several screens make for more than one job, with the permission the service asks for. A screen does not send a read its viewer is
+ * known not to hold ("role"). Unlike the features above, an unknown answer stays "check": the screen then asks, and the service decides.
+ */
+const READS=Object.freeze({
+ "read.staffNames":["clinical",["authority:read"]],
+ "read.patients":["clinical",["patient:read"]],
+ "read.duplicates":["clinical",["patient:identity-review"]],
+ "read.allergies":["clinical",["allergy:read"]],
+ "read.maternity":["clinical",["maternity:read","maternity:write"]],
+ "read.imagingAudit":["clinical",["imaging:audit"]],
+ "read.specialty":["specialty",["m17:read"]],
+ "read.theatre":["operations",["m14:read"]],
+ "read.theatreIncoming":["operations",["m14:receive"]],
+ "read.theatreReceivers":["operations",["m14:handover"]],
+ "read.bloodRequests":["operations",["m15:read","m15:request"]],
+ "read.billing":["operations",["m19:read"]],
+ "read.stockRequests":["operations",["m22:request"]],
+ "read.adminSteps":["operations",["m31:read"]],
+ "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
+ "read.inbox":["operations",["m37:inbox"]],
+ "read.hrStaff":["hr",["m24:staff_read"]],
+ "read.hrAttendance":["hr",["m24:attendance_review"]],
+ "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
+ "read.hrProfileReviews":["hr",["m24:staff_approve"]],
+ "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
+});
+/** "available" only when the service's token carries the permission; anything else is "role" (not offered). The reads above may also be "check". */
 export function featureStatuses(exchange){
- return Object.fromEntries(Object.entries(FEATURES).map(([id,[service,prefixes]])=>{
+ const answer=([service,prefixes],unknown)=>{
   const result=exchange?.[service];
-  return [id,result?.ok&&Array.isArray(result.permissions)&&holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE];
- }));
+  if(result?.ok&&Array.isArray(result.permissions))return holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE;
+  return result?.status===403?STATUS.ROLE:unknown;
+ };
+ return Object.fromEntries([...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
 }
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */

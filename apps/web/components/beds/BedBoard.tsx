@@ -3,7 +3,7 @@ import {DateInput} from "../ui/DateInput";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {uuidV4} from "../../lib/uuid";
-import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,FolderOpen,HeartPulse,LayoutGrid,List,LogOut,Pill,Printer,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
+import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,ClipboardCheck,Clock,FileText,HeartPulse,LayoutGrid,List,LogOut,Pill,Printer,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -14,6 +14,7 @@ import {TransferCommandsPanel} from "../encounters/EncounterCommands";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {CareChartLink} from "../care-chart/CareChartLink";
+import {WardRecordLink} from "./WardRecordLink";
 import {readSavedWard,saveWard} from "../../lib/beds/ward-memory";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -132,8 +133,6 @@ const dict={
   confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service",
   folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient",overrideDischarge:"Libération d’urgence (dérogation)",clearanceBlocked:"Sortie suspendue en attente de règlement financier ou d’exonération."}
 } as const;
-/** The ward record's address: it needs the patient AND the stay, or it opens without data and no form can be saved. */
-const recordHref=(patient:string,encounter:string|null,bed:string)=>"/workforce/wards/views/record?"+new URLSearchParams({patientId:patient.toLowerCase(),bed,...(encounter?{encounter:encounter.toLowerCase()}:{})}).toString();
 /** Words for the refusal of a bed that is not cleaned yet (ward setting m04.wards.cleanBeforeReuse). */
 const NOT_CLEAN={en:"this bed is not cleaned yet. Mark it clean once it is ready.",fr:"ce lit n’est pas encore nettoyé. Marquez-le propre dès qu’il est prêt."};
 type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
@@ -446,7 +445,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     lang={lang}
    />
    <nav className="cx-row" aria-label={t.openFor}>
-    <Link className="button-primary b" href={recordHref(bed.patientId,bed.encounterId,bed.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
+    <WardRecordLink patient={bed.patientId} encounter={bed.encounterId} bed={bed.bed} lang={lang}/>
     {bedsideLink("M05-S01",bed.patientId,bed.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
     {bedsideLink("M06-S01",bed.patientId,bed.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
     {bedsideLink("M09-S01",bed.patientId,bed.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
@@ -520,7 +519,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   const wardDrawnTitle=fixedWard&&activeWard?wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name):current[lang];
   const viewChips=[{key:"table",label:t.table},{key:"grid",label:t.floorplan},...(screen==="M04-S04"?[{key:"rounds",label:t.roundsTab+(overdueRoundsCount>0?" ("+overdueRoundsCount+")":"")}]:[])];
   const bedLinks=(b:Bed)=>b.patientId?<div className="cx-row">
-   <Link className="button-primary b" href={recordHref(b.patientId,b.encounterId,b.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
+   <WardRecordLink patient={b.patientId} encounter={b.encounterId} bed={b.bed} lang={lang}/>
    {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
    {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
    {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}

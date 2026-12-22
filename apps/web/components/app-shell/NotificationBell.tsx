@@ -60,6 +60,7 @@ const T = {
   pending: "Action required",
   escalated: "Escalated",
   fallbackTitle: "Hospital notification",
+  notForJob: "Your job has no notification list, so nothing can be shown here.",
   loadFailed: "Notifications could not be loaded. Try again later.",
   ackFailed: "Not acknowledged: the service did not confirm. Try again.",
   readFailed: "Not marked read: the service did not confirm. Try again.",
@@ -84,6 +85,7 @@ const T = {
   pending: "Action requise",
   escalated: "Escaladée",
   fallbackTitle: "Notification de l’hôpital",
+  notForJob: "Votre poste n’a pas de liste de notifications : rien ne peut être affiché ici.",
   loadFailed: "Les notifications n’ont pas pu être chargées. Réessayez plus tard.",
   ackFailed: "Non acquittée : le service n’a pas confirmé. Réessayez.",
   readFailed: "Non marquée lue : le service n’a pas confirmé. Réessayez.",
@@ -96,6 +98,7 @@ export function NotificationBell({
  scopeKey,
  onNavigate,
  reception = false,
+ canRead = true,
 }: {
  href: string;
  lang: "en" | "fr";
@@ -103,6 +106,8 @@ export function NotificationBell({
  onNavigate?: (href: string) => void;
  /** The reception drawing's panel: the 5 newest with when, kind and urgency; an item opens the Notifications page on it, not the drawer. */
  reception?: boolean;
+ /** False when the job is known not to hold the right to an inbox: nothing is asked, and the open panel says so. */
+ canRead?: boolean;
 }) {
  const t = T[lang];
  const d = reception ? DRAWN[lang] : null;
@@ -117,6 +122,10 @@ export function NotificationBell({
  const btnRef = useRef<HTMLButtonElement>(null);
 
  const load = useCallback(async () => {
+  if (!canRead) {
+   setProblem(t.notForJob);
+   return;
+  }
   try {
    let res = await fetch("/api/operations/proxy/connectors/M37/inbox", {
     headers: { Accept: "application/json" },
@@ -168,7 +177,7 @@ export function NotificationBell({
   } catch {
    setProblem(t.loadFailed);
   }
- }, [t, reception]);
+ }, [t, reception, canRead]);
 
  useEffect(() => {
   setItems([]);
