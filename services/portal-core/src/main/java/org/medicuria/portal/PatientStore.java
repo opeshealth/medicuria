@@ -768,7 +768,7 @@ public class PatientStore {
    UUID sub=authorize(s,a,requested,SCOPE_MESSAGES,null,false);
    var t=owned("message_threads",a,thread,sub);
    if(mustBeOpen&&!"OPEN".equals(t.get("status")))throw new Problem("thread_closed");
-   return null;
+   return true; // scoped() refuses an empty answer
   });
  }
  public Map<String,Object> threadFiles(PatientSession s,UUID requested,UUID thread){

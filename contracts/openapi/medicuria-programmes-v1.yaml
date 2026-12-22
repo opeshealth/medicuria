@@ -2500,8 +2500,9 @@ paths:
     get:
       operationId: hidIssuedLinks
       summary: Health ID links for a list of patients
-      description: Requires programmes:identity:read. Returns the OHN Health ID link of each patient in the caller's cell and facility (row-level security). status is
-        LINKED once a second person approved the link (also while its removal waits) and PROPOSED while it waits; a refused or removed link is not returned. Read-only, no audit. Medicuria never makes up a Health ID.
+      description: Requires programmes:identity:read. Returns the OHN Health ID link of each patient in the caller's cell and facility (row-level security). status
+        is LINKED once a second person approved the link (also while its removal waits) and PROPOSED while it waits; a refused or removed link is not returned. Read-only,
+        no audit. Medicuria never makes up a Health ID.
       x-permission:
       - programmes:identity:read
       parameters:

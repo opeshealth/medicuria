@@ -9,7 +9,6 @@ import org.medicuria.safety.SafetyAudit;
 import org.medicuria.imaging.ImagingPorts.*;
 import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.workflowrules.WorkflowRule;
-import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M12 imaging / radiology workflow on PostgreSQL - DARK GATED BUILD (Issue #71): every public method first requires {@link ImagingModuleGate} to be open
@@ -628,7 +627,7 @@ public final class ImagingJdbc {
    Ver v=lockVersion(c,versionId);
    if(seen(c,a,command,"REPORT_VERIFIED",v.requestId())!=null)return new Result(versionId,true);
    Req r=lockRequest(c,v.requestId());
-   if(a.actorId().equals(v.authorId())&&WorkflowRules.on(c,a,WorkflowRule.IMAGING_REPORT_SECOND_READER))throw new ImagingRefusal("separation_of_duties");
+   if(a.actorId().equals(v.authorId())&&org.medicuria.workflowrules.WorkflowRules.on(c,a,WorkflowRule.IMAGING_REPORT_SECOND_READER))throw new ImagingRefusal("separation_of_duties");
    if(!"SUBMITTED".equals(v.status()))throw new ImagingRefusal(Set.of("VERIFIED","RETURNED").contains(v.status())?"report_already_decided":"illegal_state");
    if(expectedRowVersion==null||expectedRowVersion!=v.rowVersion())throw new ImagingRefusal("stale_version");
    int rv=v.rowVersion()+1;
@@ -668,7 +667,7 @@ public final class ImagingJdbc {
    Ver v=lockVersion(c,versionId);
    if(seen(c,a,command,"REPORT_RETURNED",v.requestId())!=null)return new Result(versionId,true);
    Req r=lockRequest(c,v.requestId());
-   if(a.actorId().equals(v.authorId())&&WorkflowRules.on(c,a,WorkflowRule.IMAGING_REPORT_SECOND_READER))throw new ImagingRefusal("separation_of_duties");
+   if(a.actorId().equals(v.authorId())&&org.medicuria.workflowrules.WorkflowRules.on(c,a,WorkflowRule.IMAGING_REPORT_SECOND_READER))throw new ImagingRefusal("separation_of_duties");
    if(!"SUBMITTED".equals(v.status()))throw new ImagingRefusal(Set.of("VERIFIED","RETURNED").contains(v.status())?"report_already_decided":"illegal_state");
    if(expectedRowVersion==null||expectedRowVersion!=v.rowVersion())throw new ImagingRefusal("stale_version");
    int rv=v.rowVersion()+1;

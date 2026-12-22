@@ -483,8 +483,6 @@ public final class DoseAdministrationJdbc {
  }
 
  // ------------------------------------------------------------------------------------------------ M09-S05 correction: a separate linked record, never an overwrite
- /** The patient of a recorded dose in the caller's tenant, or null. Only for the step after a saved correction. */
- UUID patientOf(TrustedAccessContext a,UUID dose){return tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->r.getObject(1,UUID.class),a.tenantId(),dose).orElse(null));}
  public CorrectionResult correct(TrustedAccessContext a,UUID command,UUID dose,long ifMatchSeq,CorrectionInput in,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);Objects.requireNonNull(dose);
   if(in==null||in.kind()==null||!DoseAdministrationModel.CORRECTION_KINDS.contains(in.kind())||in.reasonCode()==null||!DoseAdministrationModel.REASON.matcher(in.reasonCode()).matches()||ifMatchSeq<0
@@ -843,7 +841,7 @@ public final class DoseAdministrationJdbc {
   });
  }
 
- private UUID patientOf(TrustedAccessContext a,UUID dose){
+ UUID patientOf(TrustedAccessContext a,UUID dose){
   UUID p=tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->r.getObject(1,UUID.class),a.tenantId(),dose).orElse(null));
   if(p==null||!MedicationModel.inScope(a,p))throw new SafetyRefused("not_found");
   return p;
