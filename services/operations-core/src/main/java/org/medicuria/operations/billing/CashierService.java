@@ -381,6 +381,16 @@ public class CashierService {
     List<Map<String,Object>> of=categories.getOrDefault((UUID)r.get("invoiceId"),List.of());
     r.put("categories",of);r.put("orderCategory",BillCategories.main(of));
    }
+   // The name the billing office already keeps for the patient: a cashier has no right to the patient register, and a receipt under a code helps nobody.
+   // Who saw which names is recorded, as in the lists of deposits and accounts.
+   Object[] refs=rows.stream().map(r->r.get("patientRef")).filter(java.util.Objects::nonNull).distinct().toArray();
+   if(refs.length==0)return rows;
+   Map<Object,Object> names=new java.util.HashMap<>();
+   core.jdbc.query("SELECT patient_ref,display_name FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref::text=ANY(string_to_array(?,','))",
+    (java.sql.ResultSet x)->{names.put(x.getString(1),x.getString(2));},a.cell(),a.facility(),java.util.Arrays.stream(refs).map(Object::toString).collect(java.util.stream.Collectors.joining(",")));
+   for(Map<String,Object> r:rows)if(r.get("patientRef")!=null)r.put("patientName",names.get(r.get("patientRef").toString()));
+   List<String> named=names.keySet().stream().map(Object::toString).sorted().toList();
+   if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","PAYMENTS","patients",named));
    return rows;
   });
  }

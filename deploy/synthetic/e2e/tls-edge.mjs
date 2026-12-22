@@ -19,8 +19,11 @@ const STATIC_CACHE = process.env.MEDICURIA_EDGE_STATIC_CACHE_CONTROL || "public,
 const tlsOptions = { pfx: fs.readFileSync(dir + "tls.p12"), passphrase: fs.readFileSync(dir + "tls.pass", "utf8").trim() };
 // Read once: a synchronous disk read on every proxied request stalls the edge's single thread.
 const CA = fs.existsSync(dir + "ca.pem") ? fs.readFileSync(dir + "ca.pem") : undefined;
-const httpAgent = new http.Agent({ keepAlive: true, maxSockets: KEEPALIVE_SOCKETS, keepAliveMsecs: 15000 });
-const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: KEEPALIVE_SOCKETS, keepAliveMsecs: 15000, ca: CA });
+// The web app closes a connection that was idle for 5 s. The edge must let go of it first: a request sent on one that is just closing fails
+// and staff see an error (502). `timeout` closes idle connections only; a slow answer is not cut off.
+const UPSTREAM_IDLE_MS = Number(process.env.MEDICURIA_EDGE_UPSTREAM_IDLE_MS || "4000") || 4000;
+const httpAgent = new http.Agent({ keepAlive: true, maxSockets: KEEPALIVE_SOCKETS, keepAliveMsecs: 15000, timeout: UPSTREAM_IDLE_MS });
+const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: KEEPALIVE_SOCKETS, keepAliveMsecs: 15000, timeout: UPSTREAM_IDLE_MS, ca: CA });
 // Headers that belong to one connection: never forwarded, and forbidden in an HTTP/2 response.
 const HOP = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "http2-settings", "te"]);
 const clean = (h) => Object.fromEntries(Object.entries(h).filter(([k]) => !k.startsWith(":") && !HOP.has(k.toLowerCase())));

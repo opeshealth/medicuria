@@ -242,6 +242,11 @@ final class BillingPgTest {
   var again=f.pay(f.cashierA,inv,"CASH",1000,"BK-A","receivedMinor",1000);
   assertEquals(p.get("paymentId"),again.get("paymentId"));assertEquals(1,f.count("m19_receipts"));
   code("idempotency_collision",()->f.pay(f.cashierA,inv,"CASH",900,"BK-A","receivedMinor",900));
+  // the receipts list carries the name the billing office keeps, and records that it was shown; without one the row has no name
+  assertNull(f.cashier.payments(f.cashierA,inv,null).getFirst().get("patientName"));
+  UUID patient=admin().queryForObject("SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id WHERE i.cell_id=? AND i.invoice_id=?",UUID.class,f.cell,inv);
+  admin().update("INSERT INTO medicuria_operations.m19_patient_labels(cell_id,facility_id,patient_ref,display_name) VALUES(?,?,?,?)",f.cell,f.fac,patient,"Test Patient");
+  assertEquals("Test Patient",f.cashier.payments(f.cashierA,inv,null).getFirst().get("patientName"));
   // same key from two threads at once still yields one payment and one receipt
   ExecutorService ex=Executors.newFixedThreadPool(2);
   try{

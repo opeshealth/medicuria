@@ -3964,7 +3964,7 @@
     }
    },
    "get": {
-    "description": "Payments, newest first. categories [{category, amountMinor}] and orderCategory say what the paid bill is for, with the bill's own amounts.",
+    "description": "Payments, newest first. categories [{category, amountMinor}] and orderCategory say what the paid bill is for, with the bill's own amounts. patientName is the billing office's own label of the patient, or null; the names shown are recorded.",
     "operationId": "BillingApi_get_payments",
     "tags": [
      "BillingApi"
