@@ -76,7 +76,7 @@ final class ImagingHttpPgIntegrationTest {
    assertEquals(201,draft.statusCode(),draft.body());String v=field(draft.body(),"versionId");
    assertEquals(201,call("POST","/api/v1/imaging/reports/"+v+"/submit",tok("DOC1"),"{\"commandId\":\""+id()+"\",\"expectedRowVersion\":1}").statusCode());
   // V1219: a second person is asked for only where the hospital switched the rule on.
-   try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}
+   try(java.sql.Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}
    var self=call("POST","/api/v1/imaging/reports/"+v+"/verify",tok("DOC1"),"{\"commandId\":\""+id()+"\",\"expectedRowVersion\":2}");
    assertEquals(403,self.statusCode(),"the author cannot verify: "+self.body());assertTrue(self.body().contains("separation_of_duties"));
    assertEquals(1,call("GET","/api/v1/imaging/worklists/verification",tok("DOC2"),null).body().split("\"versionId\"",-1).length-1);
