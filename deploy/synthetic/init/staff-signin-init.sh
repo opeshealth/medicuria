@@ -133,6 +133,19 @@ if [ -s "$S/staff-signin/retired_subjects.txt" ]; then
   done
   rm -f "$S/staff-signin/retired_subjects.txt"
 fi
+# Login names of the job accounts (login-names.catalog), when this installation has an address ending. An account that already has a name keeps it, a
+# name somebody else holds is left with them, and an account made after this step gets its name on the next run.
+DOMAIN=$(printf '%s' "${MEDICURIA_SYNTHETIC_LOGIN_DOMAIN:-}" | tr 'A-Z' 'a-z')
+if printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9-]+(\.[a-z0-9-]+)+$'; then
+  { echo "SET ROLE medicuria_signin_owner; SELECT set_config('medicuria.signin_cell','$CELL',false);"
+    grep '^job' /init/login-names.catalog | tr -d '\r' | while IFS='|' read -r key name; do
+      for n in "" 2; do
+        sub=$(grep "^$key$n|" "$S/issuer/personas.txt" | cut -d'|' -f3); [ -n "$sub" ] || continue
+        echo "UPDATE medicuria_signin.credentials SET login_name='$name$n@$DOMAIN',updated_at=clock_timestamp() WHERE cell_id='$CELL' AND user_ref='$sub' AND login_name IS NULL AND NOT EXISTS(SELECT 1 FROM medicuria_signin.credentials o WHERE o.cell_id='$CELL' AND o.login_name='$name$n@$DOMAIN');"
+      done
+    done; } | $D >/dev/null
+  echo "login names: $($D -tA -c "SELECT set_config('medicuria.signin_cell','$CELL',false)" -c "SELECT count(*) FROM medicuria_signin.credentials WHERE login_name IS NOT NULL" | tail -1)"
+fi
 # The backup reader (read only, created by db-init.sh) must still reach this database after the PUBLIC connect right is removed.
 $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1   && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"
 echo "staff sign-in ready at $PUBLIC"

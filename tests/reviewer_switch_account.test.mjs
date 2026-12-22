@@ -15,6 +15,14 @@ test("every account the switch list offers is one the server opens, the second p
  for(const role of offered)assert.ok(demoRole(role.id),role.id);
  for(const id of ["job-pharmacist","job-pharmacist-2","job-laboratoryscientist","job-laboratoryscientist-2","job-receptionist"])assert.ok(offered.some(r=>r.id===id),id);
 });
+test("every job has one login name of its own, and no address ending is written in the code",()=>{
+ const rows=f=>read("deploy/synthetic/init/"+f).split(/\r?\n/).filter(l=>l.startsWith("job")).map(l=>l.split("|"));
+ const names=rows("login-names.catalog");
+ assert.deepEqual(names.map(r=>r[0]).sort(),rows("job-accounts.catalog").map(r=>r[0]).sort());
+ assert.equal(new Set(names.flatMap(r=>[r[1],r[1]+"2"])).size,names.length*2);
+ for(const [,name] of names)assert.match(name,/^[a-z]+$/);
+ assert.match(read("deploy/synthetic/compose.staff-signin.yaml"),/MEDICURIA_SYNTHETIC_LOGIN_DOMAIN:-\}/);
+});
 test("the reviewer account is built on the installation and holds no name; the retired job is gone",()=>{
  assert.match(read("deploy/synthetic/init/job-accounts.sh"),/^account hospitalreviewer "Hospital administrator" orgeditor$/m);
  assert.match(read("deploy/synthetic/init/job-accounts.sh"),/^account hospitalreviewer2 "Hospital director" jobhospitaldirector$/m);

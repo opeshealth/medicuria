@@ -16,6 +16,8 @@ services:
     environment:
       MEDICURIA_SYNTHETIC_DEMO_PERSONAS: ${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-1}
       MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: ${MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL:-}
+      # After the @ of the job accounts' login names (init/login-names.catalog); empty = staff IDs only.
+      MEDICURIA_SYNTHETIC_LOGIN_DOMAIN: ${MEDICURIA_SYNTHETIC_LOGIN_DOMAIN:-}
     volumes:
       - secrets:/secrets
       - ./init:/init:ro
