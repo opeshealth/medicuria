@@ -748,7 +748,7 @@ public class DispenseService {
  public Reply releaseHold(Actor a,UUID key,UUID id,ReleaseHold b){
   a.require(Perm.DISPENSE);
   String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,400,"invalid_text");
-  return db.command(a,key,"order.hold.release",List.of(id,b),()->{
+  return db.command(a,key,"order.hold.release",List.of(id,b==null?new ReleaseHold(null):b),()->{
    Map<String,Object> h=db.one("SELECT status,order_ref,held_by FROM "+S+"order_holds WHERE hold_id=? FOR UPDATE",id);
    if(!"ACTIVE".equals(h.get("status")))throw new Violation("invalid_transition");
    // A technician lifts only their own hold: another person's hold may be a clinical decision.

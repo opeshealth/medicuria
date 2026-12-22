@@ -16,7 +16,7 @@ const destinations = new Map(catalogScreens.map(screen => [screen.id, screen.rou
 const routerSource = readFileSync(new URL("../apps/web/app/workforce/clinical/[screenId]/page.tsx", import.meta.url), "utf8");
 // Existing document destinations are declared by the canonical router, not inferred from old implementation counts.
 const documentRedirects = new Map([...routerSource.matchAll(/if\(screenId==="([A-Z0-9-]+)"\)redirect\("([^"]+)"\)/g)].map(match => [match[1], match[2]]));
-assert.equal(registry.length, 261);
+assert.equal(registry.length, 273); // M39 and M40 joined the register after the first 261 screens
 for (const rows of [registry.map(screen => screen.id), routeRegister.map(screen => screen.screen_id), catalogScreens.map(screen => screen.id)]) {
   assert.equal(new Set(rows).size, registry.length);
   assert.deepEqual([...rows].sort(), registry.map(screen => screen.id).sort());

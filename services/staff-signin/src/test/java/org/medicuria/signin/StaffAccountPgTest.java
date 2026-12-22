@@ -318,6 +318,7 @@ class StaffAccountPgTest {
 
   /** staff_administrator_authority_v1.sql: the authority of a real IT administrator comes with the approved job and ends with it. */
   @Test void anApprovedItAdministratorAddsStaffAndEndsJobsButNeverTheirOwn() throws Exception {
+    owner("INSERT INTO medicuria_identity.permission_catalog(cell_id,permission) SELECT ?,unnest(ARRAY['m33:account_onboard','m33:grant_request']) ON CONFLICT DO NOTHING", cell);
     owner("UPDATE medicuria_identity.role_profiles SET permissions=ARRAY['m33:account_onboard','m33:grant_request','m33:read'] WHERE cell_id=? AND profile_code='JOB_IT'", cell);
     UUID hr = humanResources();
     var made = ok(create(maker, UUID.randomUUID(), "job", "JOB_IT"));
