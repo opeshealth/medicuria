@@ -61,7 +61,8 @@ createRoot(document.getElementById("root")).render(hosts[Number(new URL(location
   await page.locator("h1").first().waitFor();await page.waitForFunction(language=>document.documentElement.lang===language,lang);
   const h=page.locator("h1").first();assert.ok((await h.textContent()).trim());
   const header=h.locator('xpath=..');if(host<9)assert.equal(await header.locator("p").filter({hasText:/^Medicuria$/}).count(),0,"no duplicate brand-only eyebrow");assert.doesNotMatch(await header.textContent(),/M\d{2}(?:-S\d{2})?|G-S\d{2}/,"technical header code");
-  if(host===0){const tabs=page.locator('[role="tablist"] [role="tab"]');assert.equal(await tabs.count(),8);assert.doesNotMatch((await tabs.allTextContents()).join(' '),/S0[1-7]\s*·/);assert.equal(await page.locator('[data-screen-id="M19-S01"]').count(),1);}
+  // Billing is drawn pages only (22 December 2026): no strip of its own pages, no old screen; the menu opens them.
+  if(host===0){assert.equal(await page.locator('[data-screen-id="M19-S01"]').count(),0);assert.ok(await page.locator('.cx-head h1').count()>=1,"the drawn heading card");}
   else{
    const nav=page.locator('nav').first();assert.ok(await nav.getAttribute('aria-label'));const label=await nav.getAttribute('aria-label');if(host<9)assert.ok(lang==='fr'?/Tâches/.test(label):/tasks/.test(label));
    assert.doesNotMatch(await nav.textContent(),/M\d{2}-S\d{2}/);const links=nav.locator('a');assert.ok(await links.count()>=2);assert.equal(await nav.locator('a[aria-current="page"]').count(),1);

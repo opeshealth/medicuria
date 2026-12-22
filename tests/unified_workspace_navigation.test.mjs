@@ -206,9 +206,9 @@ test("existing HR, analytics and billing task navigation is not duplicated by th
   // 2026-12-08: the rail is the profile menu (home, at most seven entries, the open entry's own tasks); no frame task strip.
   assert.doesNotMatch(html,/class="taskNav"/);assert.match(sidebar(html),/data-role-menu=/);assert.doesNotMatch(html,/data-workspace-tabs/);
  }
- for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<h1 id="hr-heading">{screenLabel(screen,lang)}</h1>'],["apps/web/components/analytics/ui.tsx",'<h1>{screenLabel(SCREEN[active],lang)}</h1>'],["apps/web/components/billing-and-cashier/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
- // The billing strip never repeats a page the role menu already lists (page actions never duplicate the sidebar).
- assert.match(readFileSync(path.join(root,"apps/web/components/billing-and-cashier/BillingWorkbench.tsx"),"utf8"),/!sidebar\.includes\(tabPath\(x\)\)/);
+ for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<h1 id="hr-heading">{screenLabel(screen,lang)}</h1>'],["apps/web/components/analytics/ui.tsx",'<h1>{screenLabel(SCREEN[active],lang)}</h1>'],["apps/web/components/billing-and-cashier/BillingWorkbench.tsx",'const Page=PAGE[tab];']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
+ // Billing has no strip of its own: the drawn menu opens its pages (page actions never duplicate the sidebar).
+ assert.doesNotMatch(readFileSync(path.join(root,"apps/web/components/billing-and-cashier/BillingWorkbench.tsx"),"utf8"),/role="tablist"/);
 });
 
 test("workarea entry prefers confirmed destinations and retains active task context",()=>{

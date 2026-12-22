@@ -45,13 +45,33 @@ test("nobody decides their own request; a refusal needs its reason",()=>{
  assert.match(ap,/if\(v\.d==="REJECT"&&!v\.n\?\.trim\(\)\)return w\("Give the reason for refusing"\)/);
  const pl=read("PriceListPage.tsx");assert.match(pl,/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\}/);
 });
-test("the drawn page is the only UI on its route for the drawn jobs; the old Price list, Reports and Help are deleted",()=>{
- const bench=readFileSync(path.join(dir,"../BillingWorkbench.tsx"),"utf8");
- assert.match(bench,/S04:CashierDesk,S05:ReceiptsRefunds,S06:ReceiptsRefunds,S07:MyShift,verify:CheckDocument,prices:PriceListPage,reports:DrawnReports,help:DrawnHelp,approvals:DrawnApprovals/);
- assert.match(bench,/if\(DrawnPage\)return <BillingFlow\.Provider value=\{flow\}><DrawnPage\/><\/BillingFlow\.Provider>;/);
- for(const x of ["<PriceList/>","<ReportsScreen/>","<HelpScreen/>","<PriceInsight/>"])assert.ok(!bench.includes(x),x);
- const sc=readFileSync(path.join(dir,"../Screens.tsx"),"utf8");assert.doesNotMatch(sc,/export function PriceList\(/);
- const dp=readFileSync(path.join(dir,"../DrawnPages.tsx"),"utf8");assert.doesNotMatch(dp,/export function (ReportsScreen|HelpScreen)/);
+test("the drawn page is the only UI on every billing route; the older screens are deleted",()=>{
+ const old=path.join(dir,"..");const bench=readFileSync(path.join(old,"BillingWorkbench.tsx"),"utf8");
+ for(const [tab,page] of Object.entries({S01:"PatientAccounts",folios:"PatientAccounts",S02:"DrawnCharges",S03:"DrawnInvoices",S04:"CashierDesk",S05:"ReceiptsRefunds",S06:"ReceiptsRefunds",S07:"MyShift",approvals:"DrawnApprovals",
+  ledger:"DrawnLedger",expenses:"ExpensesOrReconciliation",verify:"CheckDocument",setup:"BillingSetup",prices:"PriceListPage",reports:"DrawnReports",help:"DrawnHelp",stock:"DrawnStock"}))assert.match(bench,new RegExp("[{,\\s]"+tab+":"+page+"[,}]"),tab);
+ assert.match(bench,/return <BillingFlow\.Provider value=\{flow\}><Page\/><\/BillingFlow\.Provider>;/);
+ assert.doesNotMatch(bench,/useDrawnSidebar|role="tablist"|HeadSlot/);
+ for(const f of ["Screens.tsx","ApprovalsScreen.tsx","ConsultationFeeQueue.tsx","DrawnInsights.tsx","DrawnKit.tsx","ExpensesReconciliationScreen.tsx","LedgerScreen.tsx","PatientFoliosScreen.tsx","PrintPreview.tsx","drawn-heads.ts","drawn.module.css"])
+  assert.ok(!existsSync(path.join(old,f)),f+" is deleted");
+});
+test("what only the older screens could do is on the drawn pages",()=>{
+ const acc=read("Accounts.tsx"),rr=read("ReceiptsRefunds.tsx"),setup=read("Setup.tsx");
+ // an open account without a visit is tied to one, once, by a person who may capture charges
+ assert.match(acc,/"accounts\/"\+id\+"\/visit",\{body:\{visitRef:ref\}\}/);assert.match(acc,/!linked&&link/);assert.match(acc,/str\(x\.patientId\)===patientRef/,"only this patient's visits are offered");
+ // a payment without an answer is listed, never counted as received, and asked about again
+ assert.match(rr,/status:"UNKNOWN_PENDING_LOOKUP"/);assert.match(rr,/status:"INITIATED"/);assert.match(rr,/"payments\/"\+str\(p\.paymentId\)\+"\/lookup"/);
+ assert.match(rr,/<ReceiptCharts rows=\{rows\.filter\(p=>stateOf\(p\)!=="Waiting"\)\}\/>/);
+ // services charged automatically: proposed, approved by another person, retired
+ assert.match(setup,/proposeForm\("service-tariffs"/);for(const op of ["approve","retire"])assert.ok(setup.includes('step(r,"'+op+'","service-tariffs")'),op);
+ // the record pages stay reachable
+ assert.match(acc,/recordPath\("invoice",id\)/);assert.match(rr,/recordPath\("payment",str\(p\.paymentId\)\)/);
+});
+test("the cashier is told money was received only when the payment is confirmed",()=>{
+ const desk=read("CashierDesk.tsx");
+ assert.match(desk,/if\(str\(res\.data\.status\)==="FAILED"\)return w\("The operator refused this payment\. Nothing was taken\."\)/);
+ assert.match(desk,/WAITING_FOR_OPERATOR=\["INITIATED","UNKNOWN_PENDING_LOOKUP"\]/);
+ assert.match(desk,/legs\.some\(l=>str\(l\.status\)!=="CONFIRMED"\)/);
+ assert.match(read("ReceiptsRefunds.tsx"),/if\(WAITING_FOR_OPERATOR\.includes\(str\(p\.status\)\)\)return "Waiting";/);
 });
 test("a drawn control without a backend stays drawn, disabled, with its reason for screen readers",()=>{
  const kit=read("Kit.tsx");assert.match(kit,/aria-describedby/);

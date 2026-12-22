@@ -17,7 +17,7 @@ import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {onQueueChanged,announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mjs";
-import type {PrintedDoc} from "../../billing-and-cashier/PrintPreview";
+import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";

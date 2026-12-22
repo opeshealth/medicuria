@@ -184,8 +184,9 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
     if(!res.ok)return refusal(w,res.code);bk.current=newKey();
     // Each part has its own answer. One the operator has not confirmed opens on Receipts & refunds; one that was not taken is still owed on this bill.
     const legs=listOf(res.data.legs),waiting=legs.find(l=>WAITING_FOR_OPERATOR.includes(str(l.status)));
-    if(waiting){done(w("Not confirmed yet: ask the operator again."),str(waiting.paymentId)||undefined);return "";}
-    if(legs.some(l=>str(l.status)!=="CONFIRMED")){done(w("Only a part was taken. The rest is still owed on this bill."));return "";}
+    // "keep": the form is closed here, so that these words are not replaced by "Saved".
+    if(waiting){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(waiting.paymentId)||undefined);return "keep";}
+    if(legs.some(l=>str(l.status)!=="CONFIRMED")){setOpen(null);done(w("Only a part was taken. The rest is still owed on this bill."));return "keep";}
     const p=(res.data.primary as Row|undefined)??{};done(w("Saved"),str(p.paymentId)||undefined);return "";
    }
    if(!isCash&&!tt?.requiresGateway&&(v.ref??"").trim().length<6)return w("Enter the full transaction number");
@@ -194,7 +195,8 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
    if(!res.ok)return refusal(w,res.code);bk.current=newKey();
    // Money is said to be received only when the payment is confirmed: the operator can refuse it, or not have answered yet.
    if(str(res.data.status)==="FAILED")return w("The operator refused this payment. Nothing was taken.");
-   done(WAITING_FOR_OPERATOR.includes(str(res.data.status))?w("Not confirmed yet: ask the operator again."):w("Saved"),str(res.data.paymentId)||undefined);return "";
+   if(WAITING_FOR_OPERATOR.includes(str(res.data.status))){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(res.data.paymentId)||undefined);return "keep";}
+   done(w("Saved"),str(res.data.paymentId)||undefined);return "";
   }}};
  const deposit:Act={id:"dep2",label:w("Take a deposit"),icon:<PiggyBank aria-hidden="true"/>,disabled:!accountId?w("This bill is not linked to a patient account yet, so a deposit cannot be recorded on it."):undefined,
   form:{title:w("Take a deposit"),ok:w("Record and print"),icon:<Printer aria-hidden="true"/>,
@@ -254,6 +256,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
 export function refusal(w:(s:string)=>string,code:string){
  const m:Record<string,string>={shift_not_open:"Open a shift first. A drawer already handed over takes no more money.",no_open_shift:"Open a shift first. A drawer already handed over takes no more money.",
   amount_exceeds_due:"The amount cannot be more than the balance",external_ref_reused:"That transaction number was already used",duplicate_external_ref:"That transaction number was already used",
+  shift_currency_mismatch:"Your open shift is in another currency. Nothing was changed.",
   visit_already_has_account:"This visit already has another account",visit_link_not_allowed:"This account is closed or already has its visit",
   gateway_not_configured:"The system is not connected to the operator, so it cannot ask",
   forbidden:"You do not have permission",self_approval:"You cannot approve your own request",offline:"No connection",

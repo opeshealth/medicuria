@@ -17,7 +17,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {dayWords} from "../../dashboards/cashier/finance-home";
 import {useBilling,useBillingFlow} from "../ui";
-import type {PrintedDoc} from "../PrintPreview";
+import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import {DOCS,DOC_PAGES,reportJob} from "../DrawnPages";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Form,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,useToast} from "./Kit";

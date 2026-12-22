@@ -995,6 +995,7 @@ export const FR:Record<string,string>={
  "The list of visits could not be read. Type the visit number.":"La liste des visites n'a pas pu être lue. Saisissez le numéro de la visite.",
  "No visit of this patient is waiting. Type the visit number.":"Aucune visite de ce patient n'est en attente. Saisissez le numéro de la visite.",
  "Choose the visit or type its number":"Choisissez la visite ou saisissez son numéro",
+ "Your open shift is in another currency. Nothing was changed.":"Votre poste ouvert est dans une autre devise. Rien n'a été modifié.",
 };
 /** The drawn words in the workspace language. */
 export function useW(){

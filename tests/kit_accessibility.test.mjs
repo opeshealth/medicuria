@@ -56,10 +56,9 @@ test('L-01, CSS-05, CSS-16: offline always shows its words, on phones too',()=>{
  assert.match(shell,/\.online:not\(\[data-online="false"\]\)/);
 });
 test('CSS-14, L-02/03: names and tab labels wrap instead of being cut off',()=>{
- const nurse=read('components/dashboards/nurse/nurse.module.css'),office=read('components/dashboards/office/office.module.css'),billing=read('components/billing-and-cashier/billing.module.css');
+ const nurse=read('components/dashboards/nurse/nurse.module.css'),office=read('components/dashboards/office/office.module.css');
  assert.match(nurse,/\.censusWardName\{[^}]*overflow-wrap:anywhere/);assert.doesNotMatch(nurse,/\.censusWardName\{[^}]*ellipsis/);
  assert.match(office,/\.tabs button\{[^}]*white-space:normal/);
- assert.match(billing,/\.queueTab\{[^}]*overflow-wrap:anywhere/);
 });
 test('L-09, L-16, L-04: dashboard tab buttons wrap; the tab strip wraps instead of scrolling the page',()=>{
  const dash=screenSheets.filter(({p})=>/[\/]components[\/]dashboards[\/]/.test(p));
@@ -143,9 +142,8 @@ test('CSS-06/07: consultation drawer: 44px close and inputs, 16px input text, 24
 test('CSS-09: no pulsing badges in the office dashboard or billing',()=>{
  for(const p of ['components/dashboards/office/office.module.css','components/billing-and-cashier/billing.module.css'])assert.doesNotMatch(read(p),/animation|@keyframes/,p);
 });
-test('L-18: on narrow screens a dashboard or cashier tab is at least 12rem and fills its row, never a tall narrow column',()=>{
+test('L-18: on narrow screens a dashboard tab is at least 12rem and fills its row, never a tall narrow column',()=>{
  for(const p of ['components/dashboards/office/office.module.css','components/dashboards/diagnostics/diagnostics.module.css']){const css=read(p);assert.match(css,/\.tabs button\{flex:1 1 12rem\}/,p);assert.doesNotMatch(css,/flex:1 1 45%/,p);}
- assert.match(read('components/billing-and-cashier/billing.module.css'),/@media \(max-width:600px\)\{\.queueTab\{flex:1 1 12rem\}\}/);
 });
 test('L-08: ?lang in the address sets the language of that view, read again for each new address',()=>{
  const sync=read('lib/app-shell/lang-sync.ts'),proxy=read('proxy.ts');

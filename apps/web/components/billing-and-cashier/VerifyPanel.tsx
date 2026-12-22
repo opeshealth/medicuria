@@ -4,7 +4,6 @@ import {Camera,CheckCircle2,QrCode,Search,ShieldAlert,ShieldX,Upload,X} from "lu
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
 import {styles,useBilling,useBillingFlow} from "./ui";
-import drawn from "./drawn-classes";
 
 /** The verification answer: the service's own field names (documentId, generatedAt, verificationCode, contentDigest) and the names this panel shows. */
 type VerifyResult = {
@@ -493,7 +492,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
       </section>
 
       {!publicMode && recent.length > 0 && (
-        <section className={drawn.card} aria-labelledby="vf-recent">
+        <section className={styles.panel} aria-labelledby="vf-recent">
           <div className={styles.row}>
             <QrCode aria-hidden="true" />
             <h2 id="vf-recent">{tx.recentTitle}</h2>
