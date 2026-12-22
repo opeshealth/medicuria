@@ -24,7 +24,7 @@ const PEOPLE = [
   ["nursechecker", "SYND-013", "Nursing Checker"], ["nurseplanner", "SYND-014", "Nurse Planner"], ["admissionapprover", "SYND-015", "Admission Approver"],
   ["wardclerk", "SYND-016", "Ward Clerk"], ["pharmtech", "SYND-017", "Pharmacy Technician"], ["dietitian", "SYND-018", "Dietitian"],
   // The hospital jobs (init/job-accounts.catalog): one staff record per job account, so the people who sign in by job have a name, a staff number and a shift.
-  ["jobaccessadministrator", "SYNK-001", "Access administrator"], ["jobanaesthetist", "SYNK-002", "Anaesthetist"], ["jobbillingandinsuranceofficer", "SYNK-003", "Billing officer"],
+  ["jobanaesthetist", "SYNK-002", "Anaesthetist"], ["jobbillingandinsuranceofficer", "SYNK-003", "Billing officer"],
   ["jobbiomedicalandfacilitiestechnician", "SYNK-004", "Biomedical and facilities technician"], ["jobbloodbankscientist", "SYNK-005", "Blood bank scientist"], ["jobcashier", "SYNK-006", "Cashier"],
   ["jobdietitian", "SYNK-007", "Dietitian"], ["jobdoctor", "SYNK-008", "Doctor"], ["jobdriverambulancecrew", "SYNK-009", "Driver / ambulance crew"],
   ["jobfinancemanager", "SYNK-010", "Finance manager"], ["jobgateattendant", "SYNK-011", "Gate attendant"], ["jobhrofficer", "SYNK-012", "HR officer"],

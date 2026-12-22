@@ -269,7 +269,7 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed office 
   ])
   assert.match(signIn(profile),new RegExp('data-office-dashboard="'+board+'"'),profile);
  // Drawing 15 (administration and IT): these jobs open the drawn My work on the role home address (G-S04), not the sysadmin office board.
- for(const profile of ["JOB-ACCESSADMINISTRATOR","JOB-ITADMINISTRATOR"])
+ for(const profile of ["JOB-ITADMINISTRATOR"])
   assert.match(signIn(profile),/data-own-home="\/workforce\/workspace\/role-home-and-task-hub"/,profile);
  // 2026-12-19 (drawing 12): the hospital director (R38, acting R38A, deputy R38D) opens the drawn director workspace, which replaced the
  // management office board on purpose. It renders inside a Suspense boundary (client address), so the server markup holds no office board.

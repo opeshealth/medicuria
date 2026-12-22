@@ -1,30 +1,5 @@
 {
  "roles": {
-  "JOB-ACCESSADMINISTRATOR": {
-   "name": "Access administrator",
-   "groups": [
-    {
-     "en": "My work",
-     "fr": "Mon travail",
-     "ids": [
-      "G-S04"
-     ]
-    },
-    {
-     "en": "Workforce accounts & access",
-     "fr": "Comptes et accès personnel",
-     "ids": [
-      "M33-S01",
-      "M33-S02",
-      "M33-S03",
-      "M33-S04",
-      "M33-S05",
-      "M33-S06",
-      "M33-S07"
-     ]
-    }
-   ]
-  },
   "JOB-ANAESTHETIST": {
    "name": "Anaesthetist",
    "groups": [
@@ -4935,8 +4910,6 @@
   }
  },
  "personas": {
-  "jobaccessadministrator": "JOB-ACCESSADMINISTRATOR",
-  "jobaccessadministrator2": "JOB-ACCESSADMINISTRATOR",
   "jobanaesthetist": "JOB-ANAESTHETIST",
   "jobanaesthetist2": "JOB-ANAESTHETIST",
   "jobbillingandinsuranceofficer": "JOB-BILLINGANDINSURANCEOFFICER",
@@ -5013,7 +4986,6 @@
   "jobwardmanager2": "JOB-WARDMANAGER"
  },
  "homes": {
-  "JOB-ACCESSADMINISTRATOR": "M33",
   "JOB-ANAESTHETIST": "M14",
   "JOB-BILLINGANDINSURANCEOFFICER": "M19",
   "JOB-INSURANCEOFFICER": "M20",
@@ -5059,7 +5031,6 @@
   "JOB-WARDMANAGER": "M04"
  },
  "like": {
-  "JOB-ACCESSADMINISTRATOR": "R43",
   "JOB-ANAESTHETIST": "R21",
   "JOB-BILLINGANDINSURANCEOFFICER": "R26",
   "JOB-INSURANCEOFFICER": "R27",

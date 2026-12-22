@@ -104,7 +104,7 @@ fi
 # Emergency access: doctors and nurses may ask; the access reviewer and the privacy reviewer review.
 ADMIN=$(sub itadmin); REVIEWER=$(sub identityreviewer); PRIVACY=$(sub privacyreviewer)
 # Emergency-access overview (see only, no review power): the hospital director and the acting director.
-DIRECTORS="$(sub hospitaldirector) $(sub actingdirector)"
+DIRECTORS="$(sub hospitaldirector) $(sub actingdirector) $(sub jobhospitaldirector) $(sub jobhospitaldirector2)"
 V="now()+interval '1 year'"
 {
   echo "SET ROLE medicuria_identity_owner; SELECT set_config('medicuria.cell','$CELL',false);"
@@ -112,22 +112,34 @@ V="now()+interval '1 year'"
    INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$ADMIN',true,false,true,false,true,true,$V) ON CONFLICT DO NOTHING;"
   # The "IT administrator" job accounts prepare staff accounts as itadmin does. They cannot approve one: Human Resources do (or a second
   # administrator with the reviewer's authorities, when the hospital sets m33.staff.accountApprover so).
-  for k in jobitadministrator jobitadministrator2; do
+  for k in jobitadministrator jobitadministrator2 hospitalreviewer; do
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$a',true,false,false,true,$V) ON CONFLICT DO NOTHING;
    INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$a',true,false,true,false,true,true,$V) ON CONFLICT DO NOTHING;"
   done
+  # Human Resources approve the extra rights and the clinical privileges IT asks for (there is no access administrator job). Approve only: they
+  # cannot ask, prepare or verify, and the database refuses a request about themselves.
+  for k in jobhrofficer jobhrofficer2; do
+    a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$a',false,true,false,true,$V) ON CONFLICT DO NOTHING;
+   INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$a',false,false,false,true,false,true,$V) ON CONFLICT DO NOTHING;"
+  done
+  # The retired job can no longer be given to anyone. Its rows stay: they are the history of who held it.
+  echo "UPDATE medicuria_identity.job_access SET active=false,updated_at=clock_timestamp() WHERE cell_id='$CELL' AND profile_code='JOB_ACCESS_ADMINISTRATOR' AND active;"
   # Staff account requests: the names of the installed accounts, for lists and messages, and which of them approve for Human Resources: those
   # whose job holds m33:staff_account_approve (pilot-roles.catalog). Written afresh on every run, so a right taken from a job ends here too.
   echo "UPDATE medicuria_identity.staff_request_people SET approves_staff_accounts=false WHERE cell_id='$CELL';"
   grep -v '^#' "$S/issuer/personas.txt" | awk -F'|' -v c="$CELL" -v f="$FAC" -v v="$V" -v q="'" '
     $3!="" && $2!="" && !seen[$3]++ { a=($7 ~ /(^|[=,])m33:staff_account_approve([,;]|$)/)?"true":"false";
-      if(a=="false" && $1!~/^(itadmin|identityreviewer|orgeditor|jobitadministrator2?)$/) next;
+      if(a=="false" && $1!~/^(itadmin|identityreviewer|orgeditor|hospitalreviewer|jobitadministrator2?)$/) next;
       n=$2; gsub(q,q q,n);
       print "INSERT INTO medicuria_identity.staff_request_people VALUES(" q c q "," q f q "," q $3 q "," q n q "," a ",true," v ") ON CONFLICT(cell_id,facility_id,person_id) DO UPDATE SET display_name=EXCLUDED.display_name,approves_staff_accounts=EXCLUDED.approves_staff_accounts,valid_until=EXCLUDED.valid_until;" }'
   [ -n "$REVIEWER" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,true,true,$V) ON CONFLICT DO NOTHING;
    INSERT INTO medicuria_identity.m33_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,false,true,false,true,$V) ON CONFLICT DO NOTHING;
    INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,true,$V) ON CONFLICT DO NOTHING;"
   [ -n "$PRIVACY" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$PRIVACY',false,true,true,$V) ON CONFLICT DO NOTHING;"
+  # The privacy and audit officer reviews emergency access afterwards, as their drawn page says. Review only: they cannot ask for it.
+  for k in jobprivacyandauditofficer jobprivacyandauditofficer2; do
+    a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',false,true,true,$V) ON CONFLICT DO NOTHING;"
+  done
   for k in clinician prescriber surgeon specialtyclinician wardnurse triagenurse marnurse theatrenurse; do
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',true,false,true,$V) ON CONFLICT DO NOTHING;"
   done

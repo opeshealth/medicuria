@@ -182,11 +182,26 @@ public final class CredentialStore {
   // ---- sign-in --------------------------------------------------------------------------------------------------------------
 
   /**
+   * The staff ID behind what the person typed: a staff ID as on the badge, or the login name (an email address, V437) of an account. Empty when it
+   * is neither; the caller then answers exactly as for a wrong password, so nobody can find out which addresses have an account.
+   */
+  private java.util.Optional<String> accountId(UUID cell, String typed) throws Exception {
+    if (typed == null || typed.indexOf('@') < 0) return StaffId.normalise(typed);
+    String name = typed.strip().toLowerCase(java.util.Locale.ROOT);
+    if (name.length() > 120) return java.util.Optional.empty();
+    try (Connection c = db.open(); var q = c.prepareStatement("SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND login_name=?")) {
+      q.setObject(1, cell);
+      q.setString(2, name);
+      try (var r = q.executeQuery()) { return r.next() ? java.util.Optional.of(r.getString(1)) : java.util.Optional.empty(); }
+    }
+  }
+
+  /**
    * @param pinAllowedForRole false for roles that must use a password (admin and platform powers, spec D6).
    */
   public Result signIn(UUID cell, String typedId, Method method, char[] secret, boolean pinAllowedForRole, Instant now) throws Exception {
     try {
-      var id = StaffId.normalise(typedId);
+      var id = accountId(cell, typedId);
       if (id.isEmpty() || secret == null || secret.length == 0 || secret.length > 256) {
         hasher.verifyAgainstNothing(secret == null ? new char[0] : secret);
         return refused();
@@ -295,7 +310,7 @@ public final class CredentialStore {
    */
   public SetResult changePin(UUID cell, String typedId, char[] password, char[] newPin, Instant now) throws Exception {
     try {
-      var id = StaffId.normalise(typedId);
+      var id = accountId(cell, typedId);
       if (id.isPresent()) {
         SetResult pinCheck = pinCheck(settings(cell), newPin, id.get());
         if (pinCheck != SetResult.OK) return pinCheck;
@@ -341,7 +356,7 @@ public final class CredentialStore {
 
   /** The account of a typed staff ID, for a PIN step-up of somebody other than the session's person (the witness of a dose). Empty when unknown or not well formed. */
   public java.util.Optional<UUID> userRefOf(UUID cell, String typedStaffId) throws Exception {
-    var id = StaffId.normalise(typedStaffId);
+    var id = accountId(cell, typedStaffId);
     if (id.isEmpty()) return java.util.Optional.empty();
     try (Connection c = db.open(); var q = c.prepareStatement("SELECT user_ref FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
       q.setObject(1, cell);
@@ -505,7 +520,7 @@ public final class CredentialStore {
    */
   public RecoverResult recover(UUID cell, String typedId, String typedCode, char[] newSecret, Instant now) throws Exception {
     try {
-      var id = StaffId.normalise(typedId);
+      var id = accountId(cell, typedId);
       String code = typedCode == null ? "" : typedCode.replaceAll("[\\s-]", "").toUpperCase(java.util.Locale.ROOT);
       if (id.isEmpty() || code.length() != 8 || newSecret == null || newSecret.length == 0 || newSecret.length > 256) {
         hasher.verifyAgainstNothing(newSecret == null ? new char[0] : newSecret);
@@ -630,7 +645,7 @@ public final class CredentialStore {
   public boolean recordSignInEvent(UUID cell, UUID userRef, String typedStaffId, boolean succeeded, String device, String address, String deviceHash, Instant at) throws Exception {
     try (var c = db.open()) {
       UUID ref = userRef;
-      var typed = typedStaffId == null ? java.util.Optional.<String>empty() : StaffId.normalise(typedStaffId);
+      var typed = typedStaffId == null ? java.util.Optional.<String>empty() : accountId(cell, typedStaffId);
       if (ref == null && typed.isPresent()) {
         try (var q = c.prepareStatement("SELECT user_ref FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
           q.setObject(1, cell);
@@ -660,7 +675,7 @@ public final class CredentialStore {
   /** A sign-in refused because its device is blocked: audited, never says why to the person. */
   public void auditBlockedDevice(UUID cell, String typedStaffId, Instant now) throws Exception {
     try (var c = tx()) {
-      String staff = typedStaffId == null ? null : StaffId.normalise(typedStaffId).orElse(null);
+      String staff = typedStaffId == null ? null : accountId(cell, typedStaffId).orElse(null);
       String known = null;
       if (staff != null) try (var q = c.prepareStatement("SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
         q.setObject(1, cell); q.setString(2, staff);

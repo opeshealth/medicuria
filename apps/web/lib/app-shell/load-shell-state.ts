@@ -11,6 +11,7 @@ import catalog from "./catalog.json";
 import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
 import {hiddenMenuEntries,resolveRoleProfile} from "./role-profile.mjs";
 import {demoLoginEnabled,demoRole} from "../demo-login.mjs";
+import {REVIEWER_PERSONA} from "./reviewer.mjs";
 import {readShellPerson,type ShellPerson} from "./shell-person";
 
 export type ShellState={
@@ -33,6 +34,8 @@ export type ShellState={
  staffId?:string|null;
  /** The viewer holds pharmacy.stock.approve (head of pharmacy): shows the supplier money tabs. Presentation only; services enforce. */
  pharmacyAccounts?:boolean;
+ /** The hospital administrator who reviews the platform, also inside a job account they opened: shows "Switch account". Presentation only. */
+ reviewer?:boolean;
  /** The viewer holds m21:match (supplier invoice matching and credit notes): shows the stock 360 money tabs. Presentation only; services enforce. */
  stockAccounts?:boolean;
 };
@@ -139,7 +142,8 @@ const readSession=cache(async():Promise<ShellState>=>{
  const roleProfile=signedIn?resolveRoleProfile({claims,demoMenu:demo?.menu??null,permissions:Object.values(known).flatMap(list=>list??[])}):null;
  // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
  const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false)};
+ const reviewer=signedIn&&demoLoginEnabled(process.env)&&(claims?.medicuria_persona===REVIEWER_PERSONA||jar.get(OPS_COOKIE.reviewer)?.value==="1");
+ return {reviewer,signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false)};
 });
 
 /** The session with the person's own name, position and department, read at the same time, so the first picture names the person and nothing is

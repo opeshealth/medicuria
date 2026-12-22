@@ -44,7 +44,7 @@ export function StaffSignInForm({locale,words}:{locale:"en"|"fr";words:Words}){
  };
  return <form method="post" onSubmit={submit} noValidate data-staff-sign-in>
   <label htmlFor="login-staff-id">{words.staffId}<span className="gfield">
-   <input ref={id} id="login-staff-id" name="staff_id" className="in" type="text" required autoComplete="username" autoCapitalize="characters" spellCheck={false} maxLength={40}
+   <input ref={id} id="login-staff-id" name="staff_id" className="in" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={120}
     aria-describedby={message?"login-message":undefined}/><IdCard aria-hidden="true"/></span></label>
   <label htmlFor="login-secret">{method==="PIN"?words.pin:words.password}<span className="gfield">
    <input ref={secret} id="login-secret" name="secret" className="in" type="password" inputMode={method==="PIN"?"numeric":"text"} required autoComplete="current-password" maxLength={256}

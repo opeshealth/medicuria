@@ -70,6 +70,12 @@ echo "export MEDICURIA_SIGNIN_BASE_PATH='$BASE_PATH'" >> "$S/staff-signin/servic
 printf '%s' "$PUBLIC" > "$S/issuer/staff_signin_url"
 printf '%s' "http://staff-signin:8095" > "$S/issuer/staff_signin_internal_url"
 printf '%s' "${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-1}" > "$S/issuer/demo_personas"
+# Job accounts that were here on the last run and are gone now (a retired job): their sign-in is locked below. Kept in a file until it is done.
+if [ -f "$S/staff-signin/personas.txt" ]; then
+  grep '^job' "$S/staff-signin/personas.txt" | while IFS='|' read -r key _ sub _; do
+    grep -q "^$key|" "$S/issuer/personas.txt" || echo "$sub"
+  done >> "$S/staff-signin/retired_subjects.txt"
+fi
 cp "$S/issuer/personas.txt" "$S/staff-signin/personas.txt"
 # The authority that signed the notification service's and the issuer's certificates (StaffNoticeSender). Not a secret.
 [ ! -f "$S/web/ca.pem" ] || cp "$S/web/ca.pem" "$S/staff-signin/ca.pem"
@@ -118,6 +124,15 @@ GRANT SELECT, INSERT ON medicuria_signin.one_time_password_issues TO medicuria_s
 GRANT SELECT, INSERT, UPDATE ON medicuria_signin.admin_settings TO medicuria_signin_runtime;
 GRANT SELECT, INSERT ON medicuria_signin.settings_proposals, medicuria_signin.settings_decisions TO medicuria_signin_runtime;
 SQL
+# Lock the sign-in of retired job accounts, with an audit line for each. The accounts and their history stay.
+if [ -s "$S/staff-signin/retired_subjects.txt" ]; then
+  for sub in $(sort -u "$S/staff-signin/retired_subjects.txt" | grep -E '^[0-9a-f-]{36}$'); do
+    $D -c "SET ROLE medicuria_signin_owner" -c "SELECT set_config('medicuria.signin_cell','$CELL',false)" -c "WITH l AS (UPDATE medicuria_signin.credentials SET admin_locked=true,updated_at=clock_timestamp()
+      WHERE cell_id='$CELL' AND user_ref='$sub' AND NOT admin_locked RETURNING staff_id)
+      INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,reason,occurred_at) SELECT '$CELL',staff_id,'ACCOUNT_LOCKED','the job was retired',clock_timestamp() FROM l" >/dev/null
+  done
+  rm -f "$S/staff-signin/retired_subjects.txt"
+fi
 # The backup reader (read only, created by db-init.sh) must still reach this database after the PUBLIC connect right is removed.
 $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1   && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"
 echo "staff sign-in ready at $PUBLIC"

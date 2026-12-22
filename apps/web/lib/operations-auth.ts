@@ -8,7 +8,9 @@ export const OPS_COOKIE={
   state:"__Host-synq_ops_oauth_state",
   verifier:"__Host-synq_ops_oauth_verifier",
   csrf:"__Host-synq_ops_csrf",
-  demoRole:"__Host-synq_ops_demo_role"
+  demoRole:"__Host-synq_ops_demo_role",
+  /** The person who opened this job account came from the reviewer account: shows "Switch account" in the menu. It grants nothing. */
+  reviewer:"__Host-synq_ops_reviewer"
 } as const;
 export type OpsConfig={issuer:string;clientId:string;webOrigin:string;apiOrigin:string;clientSecret?:string};
 function secureOrigin(value:string):string{

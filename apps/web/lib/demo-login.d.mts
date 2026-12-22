@@ -6,6 +6,7 @@ export const SIGN_IN_ROLES:readonly DemoRole[];
 export const PORTAL_ROLE:DemoRole;
 export type DrawnSignInGroup={drawing:string;en:string;fr:string;roles:readonly DemoRole[]};
 export const DRAWN_SIGN_IN_GROUPS:readonly DrawnSignInGroup[];
+export function withSecondPerson(roles:readonly DemoRole[]):DemoRole[];
 export const HIDDEN_SIGN_IN:Readonly<Record<string,string>>;
 export const PICKER_ROLES:readonly DemoRole[];
 export const DEMO_SIGN_IN_ROLES:readonly DemoRole[];

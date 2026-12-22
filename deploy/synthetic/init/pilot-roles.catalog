@@ -283,9 +283,10 @@ billingsupervisor|insurance||m20:read,m20:settle
 insuranceclerk|operations||m19:read
 # HR officer: reads workforce accounts; preparing them stays with the platform administrator.
 # Human Resources approve the staff accounts and jobs that an administrator prepared (owner decision, December 2026). This one right reads and
-# decides those requests and nothing else of account administration: no preparing, no one-time password, no suspending.
-hrofficer|operations||m33:read,m33:staff_account_approve,m37:inbox
-hrmanager|operations||m33:read,m33:staff_account_approve,m37:inbox
+# decides those requests: no preparing, no one-time password, no suspending. Since 22 December 2026 there is no access administrator job (owner:
+# IT and HR create the accounts): Human Resources also approve the extra rights and clinical privileges IT asks for, never their own.
+hrofficer|operations||m33:read,m33:staff_account_approve,m33:grant_approve,m33:privilege_approve,m37:inbox
+hrmanager|operations||m33:read,m33:staff_account_approve,m33:grant_approve,m33:privilege_approve,m37:inbox
 # Biomedical technician: reads the device fleet and runs gateway diagnostics; enrolment decisions stay with the device reviewer.
 biomedtech|operations||m36:read,m36:diagnose
 # Dietitian: reads food allergies and the encounter of the patients in care.
@@ -380,3 +381,17 @@ bloodbanktech|operations||documents:read,documents:attach
 bloodscreenreviewer|operations||documents:read,documents:attach
 bloodtech|operations||documents:read,documents:attach
 transfusionphysician|operations||documents:read,documents:attach
+# Rights the drawn pages of these jobs need (22 December 2026; the owner's rule: follow the drawing, carry on). Reading, own notifications and asking
+# only: nothing here approves, signs or gives a dose.
+wardmanager|operations||m22:request,m15:read,m15:request,m14:read
+wardmanager|clinical||authority:read,allergy:read,maternity:read
+hospitaldirector|operations||m37:inbox
+surgeon|operations||m37:inbox
+billing|operations||m37:inbox
+dietitian|operations||m37:inbox
+analyticsviewer|operations||m37:inbox
+identityadmin|clinical||patient:identity-review
+hrofficer|operations||m22:request
+hrofficer|hr||m24:visitor_read
+imagingtech|clinical||imaging:audit
+wardnurse|operations||m31:read,m31:print

@@ -42,7 +42,7 @@ final class Pages {
     if (error != null) b.append("<div class=\"alert\" role=\"alert\" id=\"err\">").append(I_ALERT).append("<span>").append(esc(error)).append("</span></div>");
     b.append("<form method=\"post\" action=\"/signin\" novalidate><input type=\"hidden\" name=\"csrf\" value=\"").append(esc(csrf)).append("\">");
     b.append("<div class=\"gx-field\"><label for=\"staff_id\">").append(Text.t(lang, "staff_id")).append(req(lang)).append("<span class=\"gfield\">")
-        .append("<input class=\"in\" type=\"text\" id=\"staff_id\" name=\"staff_id\" required autocomplete=\"username\" autocapitalize=\"characters\" spellcheck=\"false\" maxlength=\"40\" value=\"")
+        .append("<input class=\"in\" type=\"text\" id=\"staff_id\" name=\"staff_id\" required autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" maxlength=\"120\" value=\"")
         .append(esc(typedId)).append("\" aria-describedby=\"staff_id_hint").append(error != null ? " err" : "").append("\"")
         .append(error != null ? " aria-invalid=\"true\" autofocus" : " autofocus").append(">").append(I_ID).append("</span></label>")
         .append("<span class=\"hint\" id=\"staff_id_hint\">").append(Text.t(lang, "staff_id.hint")).append("</span></div>");
@@ -229,7 +229,7 @@ final class Pages {
       b.append("<div class=\"gx-field\"><label for=\"").append(name).append("\">").append(Text.t(lang, f[0])).append(req(lang)).append("<span class=\"gfield\">");
       boolean text = "id".equals(f[2]);
       b.append("<input class=\"in\" type=\"").append(text ? "text" : "password").append("\" id=\"").append(name).append("\" name=\"").append(name).append("\" required autocomplete=\"").append(f[3]).append("\"");
-      if (text) b.append(" autocapitalize=\"characters\" spellcheck=\"false\" maxlength=\"40\" value=\"").append(esc(values.getOrDefault(name, ""))).append("\"");
+      if (text) b.append(" autocapitalize=\"none\" spellcheck=\"false\" maxlength=\"120\" value=\"").append(esc(values.getOrDefault(name, ""))).append("\"");
       else if (pin) b.append(" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"").append(pinLength).append("\"");
       else b.append(" maxlength=\"256\"");
       if (!describedBy.isBlank()) b.append(" aria-describedby=\"").append(describedBy.strip()).append("\"");

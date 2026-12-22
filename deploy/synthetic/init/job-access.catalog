@@ -5,7 +5,6 @@
 # Clinical steps are what the person still needs before clinical work; other people record them in clinical-core, they are never given with the job:
 #  PRACTITIONER_REGISTRATION the practitioner registry entry and a verified credential; NOTE_SIGNING_AUTHORITY signs clinical notes;
 #  MEDICATION_AUTHORITY gives and witnesses doses; RESULT_AUTHORITY releases laboratory results; WARD_ASSIGNMENT placed on a ward.
-jobaccessadministrator|JOB_ACCESS_ADMINISTRATOR|OPERATIONS|Access administrator|Administrateur des accès|1|
 jobanaesthetist|JOB_ANAESTHETIST|CLINICAL|Anaesthetist|Anesthésiste|0|PRACTITIONER_REGISTRATION
 jobbillingandinsuranceofficer|JOB_BILLING_OFFICER|OPERATIONS|Billing officer|Agent de facturation|0|
 jobinsuranceofficer|JOB_INSURANCE_OFFICER|OPERATIONS|Insurance officer|Agent des assurances|0|

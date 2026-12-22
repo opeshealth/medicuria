@@ -330,7 +330,7 @@ public final class Issuer {
     Finish f = finishStaffSignin(q.get("code"), q.get("state"), Issuer::redeemOverBackChannel);
     if (f.persona() != null) { issueCode(x, f.persona(), f.pending().challenge(), f.pending().redirect(), f.pending().state(), f.pending().client(), null); return; }
     String body = switch (f.refusal()) {
-      case "no_access" -> "Your staff account has no access to Medicuria yet. Ask an access administrator. / Votre compte d’agent n’a pas encore accès à Medicuria. Demandez à un administrateur des accès.";
+      case "no_access" -> "Your staff account has no access to Medicuria yet. Ask the IT administrator. / Votre compte d’agent n’a pas encore accès à Medicuria. Demandez à l’administrateur informatique.";
       default -> "This sign-in has expired. Go back to Medicuria and sign in again. / Cette connexion a expiré. Revenez à Medicuria et connectez-vous à nouveau.";
     };
     send(x, f.refusal().equals("no_access") ? 403 : 400, "text/plain; charset=utf-8", body);

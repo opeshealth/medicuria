@@ -6,7 +6,6 @@
 # The member accounts stay in the stack for the automated tests; they are not removed here. SYNTHETIC stack only.
 # A member may be an earlier job (listed above it): the specialist doctor holds the doctor job, the radiologist the radiographer job, so a
 # small hospital's radiologist can scan (ultrasound) and report; a report is still verified by a second person (imaging service refuses self-verify).
-jobaccessadministrator|Access administrator|identityreviewer;
 jobanaesthetist|Anaesthetist|anaesthetist;
 jobbillingandinsuranceofficer|Billing officer|billingsupervisor,billingconfigmaker,billing;
 jobinsuranceofficer|Insurance officer|insuranceclerk,claimsadjudicator,payeradmin,claimsofficer;adjudicationchecker,claimsreviewer

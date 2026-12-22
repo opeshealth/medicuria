@@ -59,6 +59,8 @@ export async function GET(request:NextRequest){
    return landing;
   }
   const response=clear(NextResponse.redirect(redirectBase+(back??demo?.home??"/workforce"),303));
+  // Somebody signed in with their own account: what the reviewer left in this browser ends.
+  if(!demo)response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
   response.cookies.set(OPS_COOKIE.token,result.access_token,opsCookieOptions({sameSite:"strict",maxAge}));
   response.cookies.set(OPS_COOKIE.csrf,opsRandom(),opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));
   return response;

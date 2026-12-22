@@ -18,7 +18,7 @@
     {"drawing": "12-director.html", "en": "Director", "fr": "Direction", "roles": ["job-hospitaldirector", "acting-director"]},
     {"drawing": "13-theatre.html", "en": "Theatre", "fr": "Bloc opératoire", "roles": ["job-surgeon", "job-anaesthetist", "job-theatrenurse"]},
     {"drawing": "14-wards-maternity.html", "en": "Wards and maternity", "fr": "Services et maternité", "roles": ["job-wardmanager", "midwife"]},
-    {"drawing": "15-administration-it.html", "en": "Administration and IT", "fr": "Administration et informatique", "roles": ["job-itadministrator", "job-accessadministrator", "job-privacyandauditofficer"]},
+    {"drawing": "15-administration-it.html", "en": "Administration and IT", "fr": "Administration et informatique", "roles": ["job-itadministrator", "job-privacyandauditofficer"]},
     {"drawing": "16-blood-bank-mortuary.html", "en": "Blood bank and mortuary", "fr": "Banque de sang et morgue", "roles": ["job-bloodbankscientist", "job-mortuaryattendant"]},
     {"drawing": "17-insurance-referrals-transport.html", "en": "Insurance, referrals and transport", "fr": "Assurances, références et transport", "roles": ["job-insuranceofficer", "job-transportofficer", "job-driverambulancecrew"]},
     {"drawing": "18-support-services-clinics.html", "en": "Diets, equipment, specialty clinics and analytics", "fr": "Diététique, équipements, consultations spécialisées et statistiques", "roles": ["job-dietitian", "job-kitchenstaff", "job-biomedicalandfacilitiestechnician", "job-specialistdoctor", "job-statistician"]},

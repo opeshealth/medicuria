@@ -1,25 +1,5 @@
 [
  {
-  "id": "job-accessadministrator",
-  "persona": "jobaccessadministrator",
-  "area": "M33",
-  "menu": "JOB-ACCESSADMINISTRATOR",
-  "en": "Access administrator",
-  "fr": "Administrateur des accès",
-  "like": "access-approver",
-  "second": false
- },
- {
-  "id": "job-accessadministrator-2",
-  "persona": "jobaccessadministrator2",
-  "area": "M33",
-  "menu": "JOB-ACCESSADMINISTRATOR",
-  "en": "Access administrator, colleague",
-  "fr": "Administrateur des accès, collègue",
-  "like": "access-approver",
-  "second": true
- },
- {
   "id": "job-anaesthetist",
   "persona": "jobanaesthetist",
   "area": "M14",

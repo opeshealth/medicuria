@@ -250,6 +250,8 @@ const PRIMARY_ROLES=Object.freeze([...JOB_ROLES.filter(r=>!r.second),PORTAL_ROLE
 const byId=id=>SIGN_IN_ROLES.find(r=>r.id===id)??null;
 /** The sign-in page's list, grouped by drawing (owner 2026-12-19): only roles whose dashboard was drawn. */
 export const DRAWN_SIGN_IN_GROUPS=Object.freeze(drawnSignIn.drawings.map(d=>Object.freeze({drawing:d.drawing,en:d.en,fr:d.fr,roles:Object.freeze(d.roles.map(byId).filter(Boolean))})));
+/** The same roles, each job followed by its second person (an approval needs one). For "Switch account" of the reviewer. */
+export const withSecondPerson=roles=>roles.flatMap(r=>[r,JOB_ROLES.find(s=>s.second&&s.id===r.id+"-2")].filter(Boolean));
 /** Roles kept as accounts but not listed on the sign-in page, with the reason. */
 export const HIDDEN_SIGN_IN=Object.freeze({...drawnSignIn.hidden});
 /** What the sign-in page offers, in drawing order. */

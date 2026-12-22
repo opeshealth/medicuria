@@ -1,7 +1,7 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bilingualTitle} from "../../lib/app-shell/page-title";
 import Link from "next/link";
-import {DRAWN_SIGN_IN_GROUPS,demoLoginEnabled} from "../../lib/demo-login.mjs";
+import {DRAWN_SIGN_IN_GROUPS,demoLoginEnabled,withSecondPerson} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
@@ -26,7 +26,7 @@ export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion �
  * staff data). An administrator changes them there; without a profile the page shows Medicuria and its default seal.
  * The two fields are on this page when the sign-in service answers under this same web address; otherwise the button opens the service's page.
  */
-export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[]}>}){
+export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[];switch?:string|string[]}>}){
  const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
  const demo=demoLoginEnabled(process.env);
  const operations=params.workspace==="operations";
@@ -42,7 +42,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  };
  const [{identity:hospital}]=await Promise.all([readPublicIdentity(2000),check()]);
  const contact=[hospital.address,hospital.phone].filter(Boolean).join(" · ");
- const roleGroups=DRAWN_SIGN_IN_GROUPS.map(({drawing,en,fr,roles})=>({drawing,en,fr,roles:roles.map(({id,en,fr})=>({id,en,fr}))}));
+ const roleGroups=DRAWN_SIGN_IN_GROUPS.map(({drawing,en,fr,roles})=>({drawing,en,fr,roles:(params.switch==="1"?withSecondPerson(roles):roles).map(({id,en,fr})=>({id,en,fr}))}));
 
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>

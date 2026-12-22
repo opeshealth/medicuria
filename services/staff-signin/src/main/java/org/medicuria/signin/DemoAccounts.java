@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * Demo stack only (deploy/synthetic): gives every synthetic persona a sign-in account so the demo signs in with a staff ID like a
  * hospital would. user_ref is the persona's subject, which is how the synthetic issuer finds the persona again. Each new account
  * gets a random one-time password, returned once for the demo handout; accounts that already exist are left alone.
- * Never run against a real hospital: real accounts are created from HR's staff IDs by an access administrator.
+ * Never run against a real hospital: real accounts are created from HR's staff IDs by the IT administrator.
  */
 public final class DemoAccounts {
   public record Made(String staffId, String personaKey, String label, String oneTimePassword) {}
