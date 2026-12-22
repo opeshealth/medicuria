@@ -14,7 +14,7 @@ import org.medicuria.operations.domain.WorkflowViolation;
  */
 public record ListPage(int limit, int offset, String q) {
  static final int MAX_LIMIT = 200, MAX_OFFSET = 100_000, MAX_WORDS = 80;
- ListPage {
+ public ListPage {
   if (limit < 1 || limit > MAX_LIMIT) throw new WorkflowViolation("invalid_limit");
   if (offset < 0 || offset > MAX_OFFSET) throw new WorkflowViolation("invalid_range");
   if (q != null) q = q.strip();

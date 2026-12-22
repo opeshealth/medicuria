@@ -97,6 +97,7 @@ jobs:
             tests/doctor_home_queue_first.test.mjs \
             tests/page_print_not_blank.test.mjs \
             tests/page_shared_reads.test.mjs \
+            tests/home_reads_once.test.mjs \
             tests/pharmacy_names_and_reads.test.mjs \
             tests/reception_cashier_drawn_repairs.test.mjs \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
