@@ -33,3 +33,8 @@ billing|insurance|m20:cancel
 # Removed 20 December 2026: reception tasks use the narrow nursing_task:desk_perform; these two also opened patients' nursing tasks.
 registrar|clinical|nursing_task:create
 registrar|clinical|nursing_task:read
+# Left over from volumes made before 379248591 (22 December 2026): these are purposes of the consent check, not rights. The nutrition service
+# does not know them as rights and therefore refused every request of the dietitian and of the kitchen.
+dietplanner|nutrition|nutrition.patient.read
+dietchecker|nutrition|nutrition.patient.read
+kitchen|nutrition|nutrition.print.tray
