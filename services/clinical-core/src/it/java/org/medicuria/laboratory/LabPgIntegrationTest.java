@@ -170,6 +170,23 @@ final class LabPgIntegrationTest {
   assertEquals("specimen_not_received", refusal(() -> results(tech).enter(ta, UUID.randomUUID(), unreceived, quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now())));
  }
 
+ /** V1214: with the hospital setting on, the lab:verify job right stands in for a missing LAB_RESULT_VERIFIER entry; the second person and a revoked entry do not change. */
+ @Test void workByJobVerifiesWithoutAnEntryButNeverTheOwnResult() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  UUID res = enter(tech, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "5.0", "SYN-U");
+  assertEquals("verifier_not_qualified", refusal(() -> verify(unqualified, res)), "off until switched on");
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES (?,?,1,?,true,'HOSPITAL_POLICY',?)", fx.tenant, fx.fac, UUID.randomUUID(), UUID.randomUUID());
+   LabFixture.exec(c, "UPDATE professional_authority_grants SET revoked_at=now(), revoked_by=?, revoke_reason='SYNTHETIC_REVOKED' WHERE practitioner_id=? AND tenant_id=?", UUID.randomUUID(), verifier2, fx.tenant);
+  }
+  assertEquals("separation_of_duties", refusal(() -> verify(tech, res)), "the enterer still cannot verify");
+  assertEquals("verifier_not_qualified", refusal(() -> verify(verifier2, res)), "a revoked entry still refuses");
+  verify(unqualified, res);
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", res));
+  assertEquals("1", scalar("SELECT by_job_setting_version::text FROM lab_result_verifications WHERE result_id=?", res));
+  assertEquals(1L, count("SELECT count(*) FROM professional_authority_job_uses WHERE practitioner_id=? AND basis='JOB_REGISTRATION_NOT_VERIFIED'", unqualified));
+ }
  @Test void verificationIsSeparateQualifiedAndEnforcedInTheDatabase() throws Exception {
   ready();
   setUpTest("SYN-T1");

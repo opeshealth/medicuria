@@ -4,6 +4,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -161,6 +162,47 @@ public final class PractitionerRegistryJdbc {
     +"revoked_at AS \"revokedAt\",revoke_reason AS \"revokeReason\",CASE WHEN revoked_at IS NOT NULL THEN 'REVOKED' WHEN valid_until<=clock_timestamp() THEN 'EXPIRED' WHEN valid_from>clock_timestamp() THEN 'NOT_YET_VALID' ELSE 'ACTIVE' END AS status "
     +"FROM professional_authority_grants WHERE practitioner_id=? ORDER BY granted_at DESC,grant_id LIMIT 200",practitioner));
    return out;
+  });
+ }
+ // ---- authority.workByJobAllowed (V1214)
+ /** The rights the setting opens. Nobody grants something to themselves: a person whose job holds one of them may not switch it on. */
+ private static final Set<String> OPENED_BY_JOB=Set.of("note.sign","note.cosign","lab:verify","medication:check","medication:administer","medication:dose:outcome","medication:witness","medication:correct");
+ private static final String JOB_SETTING_AUTHORITY="medicuria:m05/work-by-job-setting";
+ private static Map<String,Object> jobSetting(Connection c,TrustedAccessContext a) throws SQLException {
+  try(PreparedStatement s=bind(c,"SELECT version,work_by_job,changed_by,changed_at FROM professional_authority_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",a.tenantId(),a.facilityId());ResultSet r=s.executeQuery()){
+   var out=new LinkedHashMap<String,Object>();boolean set=r.next();   // version 0: nobody has decided, which means off
+   out.put("version",set?r.getLong(1):0L);out.put("workByJobAllowed",set&&r.getBoolean(2));
+   out.put("changedBy",set?r.getString(3):null);out.put("changedAt",set?r.getTimestamp(4).toInstant().toString():null);
+   return out;
+  }
+ }
+ /** The setting, and the people who worked by job, latest first: their registration is still to be recorded and checked. */
+ public Map<String,Object> workByJob(TrustedAccessContext a){
+  need(a,"authority:read");
+  return tx(c->{
+   var out=jobSetting(c,a);
+   out.put("registrationNotVerified",rows(c,"SELECT practitioner_id AS \"practitionerId\",operation,count(*) AS acts,max(used_at) AS \"lastAt\" FROM professional_authority_job_uses "
+    +"GROUP BY 1,2 ORDER BY 4 DESC,1,2 LIMIT 500"));
+   return out;
+  });
+ }
+ /** Audited, versioned, idempotent by command id. The new choice applies to the next act; what was done keeps its stamp. */
+ public Map<String,Object> changeWorkByJob(TrustedAccessContext a,UUID command,long expected,boolean allowed,String reason){
+  need(a,"authority:grant");
+  if(no(CODE,reason))throw new Refused("invalid_reason");
+  if(allowed&&!Collections.disjoint(a.capabilities(),OPENED_BY_JOB))throw new Refused("self_grant_refused");
+  return tx(c->{
+   try(PreparedStatement s=bind(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))","work-by-job|"+a.tenantId()+"|"+a.facilityId())){s.execute();}
+   var prior=rows(c,"SELECT version,work_by_job,reason_code,changed_by FROM professional_authority_settings WHERE command_id=?",command);
+   if(!prior.isEmpty()){
+    var p=prior.getFirst();
+    if(!String.valueOf(allowed).equals(p.get("work_by_job"))||!reason.equals(p.get("reason_code"))||!a.actorId().toString().equals(p.get("changed_by"))||!String.valueOf(expected+1).equals(p.get("version")))throw new Refused("command_id_reused");
+    return jobSetting(c,a);
+   }
+   if((Long)jobSetting(c,a).get("version")!=expected)throw new Refused("conflict");
+   exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),expected+1,command,allowed,reason,a.actorId());
+   SafetyAudit.record(c,a,null,"M05","authority.work_by_job.change",command,JOB_SETTING_AUTHORITY,"OK",allowed?"switched_on":"switched_off");
+   return jobSetting(c,a);
   });
  }
  /** The caller's own current privilege codes in the caller's facility, read with the database clock, and that clock. */

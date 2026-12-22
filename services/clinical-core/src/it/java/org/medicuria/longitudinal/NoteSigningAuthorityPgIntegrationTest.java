@@ -115,6 +115,16 @@ final class NoteSigningAuthorityPgIntegrationTest {
   assertEquals("SIGNED",status(note),"parent not amended without authority");
  }
 
+ @Test void theSettingLetsTheJobSignAndListsTheSignatureAsNotVerified()throws Exception{
+  ready();activate();UUID note=UUID.randomUUID();readyNote(note);
+  assertThrows(SecurityException.class,()->run(AUTHOR,"note.sign",n(note)));
+  try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",scope.tenant(),scope.facility(),UUID.randomUUID(),CREDENTIALER);}
+  run(AUTHOR,"note.sign",n(note));assertEquals("SIGNED",status(note));
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT count(*),min(basis),min(setting_version) FROM professional_authority_job_uses WHERE practitioner_id=? AND operation='note.signature'")){
+   s.setObject(1,AUTHOR);try(ResultSet r=s.executeQuery()){r.next();assertEquals(1,r.getInt(1));assertEquals("JOB_REGISTRATION_NOT_VERIFIED",r.getString(2));assertEquals(1,r.getLong(3));}
+  }
+ }
+
  // ---- a privilege withdrawn while a signature is being made ----
  @FunctionalInterface private interface Step { void run()throws Exception; }
  private static void step(Step s){try{s.run();}catch(RuntimeException e){throw e;}catch(Exception e){throw new IllegalStateException(e);}}

@@ -8,6 +8,7 @@ import {say} from "../../lib/signing/strings";
 import {SigningError,clinical,operations} from "../../lib/signing/client";
 import {useSigning} from "./Signatures";
 import {mayRead} from "../../lib/app-shell/viewer-access";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import actions from "../shared-pickers/actions.module.css";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDisclosure,RequiredNote,StaffPicker} from "../dashboards/kit";
 
@@ -40,6 +41,23 @@ const QUEUE_TEXT={
  en:{title:"Credentials waiting for a check",loading:"Looking for credentials to check…",none:"No credential is waiting for a check.",open:"Open to check",partial:"Only the first 60 practitioners are searched; choose others from the list below."},
  fr:{title:"Titres en attente de contrôle",loading:"Recherche des titres à contrôler…",none:"Aucun titre n'attend de contrôle.",open:"Ouvrir pour contrôler",partial:"Seuls les 60 premiers praticiens sont parcourus ; choisissez les autres dans la liste ci-dessous."}
 } as const;
+const BY_JOB_TEXT={
+ en:{title:"Work by job, registration not yet verified",on:"The hospital lets staff work by their approved job. Nobody's licence was checked for the acts below: record each registration.",off:"Work by job is off. The acts below were done while it was on.",failed:"The list of work by job could not be read.",unknown:"Name not available",acts:"acts",last:"last",
+  ops:{"note.signature":"Note signature","lab.result.decide":"Laboratory result validation","medication.check":"Dose check","medication.witness":"Dose witness","medication.dose.record":"Dose record","medication.dose.correct":"Dose correction"} as Record<string,string>},
+ fr:{title:"Exercice selon le poste, inscription non encore vérifiée",on:"L'hôpital autorise le personnel à exercer selon son poste approuvé. Aucune autorisation d'exercer n'a été vérifiée pour les actes ci-dessous : enregistrez chaque inscription.",off:"L'exercice selon le poste est désactivé. Les actes ci-dessous ont été faits lorsqu'il était activé.",failed:"La liste de l'exercice selon le poste n'a pas pu être lue.",unknown:"Nom non disponible",acts:"actes",last:"dernier",
+  ops:{"note.signature":"Signature de note","lab.result.decide":"Validation de résultat de laboratoire","medication.check":"Contrôle de dose","medication.witness":"Témoin de dose","medication.dose.record":"Enregistrement de dose","medication.dose.correct":"Correction de dose"} as Record<string,string>}
+};
+type ByJob={workByJobAllowed:boolean;registrationNotVerified:{practitionerId:string;operation:string;acts:string;lastAt:string}[]};
+/** V1214: who worked by job. Shown to those who keep the register, so that each missing registration gets recorded; nothing here says that a licence is valid. */
+function WorkByJobList({lang}:{lang:"en"|"fr"}){
+ const c=BY_JOB_TEXT[lang],directory=useStaffDirectory();
+ const [data,setData]=useState<ByJob|null>(null),[failed,setFailed]=useState(false);
+ useEffect(()=>{let live=true;void clinical<ByJob>("settings/work-by-job").then(d=>{if(live)setData(d);}).catch(()=>{if(live)setFailed(true);});return()=>{live=false;};},[]);
+ if(failed)return <p role="alert">{c.failed}</p>;
+ if(!data||(!data.workByJobAllowed&&data.registrationNotVerified.length===0))return null;
+ return <section aria-labelledby="work-by-job-h"><h3 id="work-by-job-h">{c.title}</h3><p>{data.workByJobAllowed?c.on:c.off}</p>
+  <ul>{data.registrationNotVerified.map(u=><li key={u.practitionerId+u.operation}>{directory.find(u.practitionerId)?.displayName??c.unknown} · {c.ops[u.operation]??u.operation} · {u.acts} {c.acts} · {c.last} {showTime(u.lastAt)}</li>)}</ul></section>;
+}
 const uniq=(xs:(string|null|undefined)[])=>[...new Set(xs.filter((x):x is string=>!!x))].sort();
 /** A local date and time of the form as an instant, "" when empty, or null when it is not a date. */
 const instant=(v:string)=>{if(!v)return "";const d=new Date(v);return Number.isFinite(d.getTime())?d.toISOString():null;};
@@ -113,6 +131,7 @@ export function PractitionerRegistry(){
     <ul>{queue.map(q=><li key={q.credential.credentialId}>{q.person.displayName} · {q.credential.credentialCode} · {q.credential.issuingBody} · {when(q.credential.validFrom)}
      {" "}<button type="button" className={actions.secondary} disabled={busy} onClick={()=>{setNotice("");void open(q.person.practitionerId);}}><Check aria-hidden="true"/>{QUEUE_TEXT[lang].open}</button></li>)}</ul>}
    {people.length>60&&<p>{QUEUE_TEXT[lang].partial}</p>}</section>}
+  {people&&<WorkByJobList lang={lang}/>}
   {people&&<><Field label={t.practitioners} lang={locale}><select value={selected} disabled={busy} onChange={e=>{setNotice("");void open(e.target.value);}}><option value="">{people.length?t.select:t.noPractitioners}</option>
     {people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName} · {say(t,p.professionCode)}</option>)}</select></Field>
    <InFrontDisclosure label={t.register} icon={UserPlus} title={t.register} lang={lang} busy={busy} closeSignal={saved}>{inDialogNotice}<form className="form-stack" onSubmit={send("register/new",f=>{const fields=text(f,"practitionerId","displayName","professionCode");return fields.practitionerId?fields:null;})}><RequiredNote lang={locale}/><FormSection legend={t.register} columns={2}>

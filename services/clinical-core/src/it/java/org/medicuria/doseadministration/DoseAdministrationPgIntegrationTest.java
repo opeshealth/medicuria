@@ -402,6 +402,24 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",id));
  }
 
+ /** V1214: with the setting on, nurses without a register entry check, witness and give by job. The second person stays, and so does the entry of a revoked nurse. */
+ @Test void workByJobStandsInForAMissingEntryButNotForTheWitnessRule()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=fx.who(DoseAdministrationPgFixture.CAPS);var w=fx.who(DoseAdministrationPgFixture.CAPS);var o=m.dose(p,Set.of(FLAG));
+  refused("no_active_privilege",()->checked(a,o));
+  try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",fx.tenant,fx.fac,UUID.randomUUID(),UUID.randomUUID());}
+  var ck=checked(a,o);assertTrue(ck.witnessRequired());
+  refused("witness_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now));
+  refused("witness_same_as_actor",()->m.svc(a).witness(a,UUID.randomUUID(),new WitnessInput(o.doseId(),p,"ADMINISTRATION",ck.checkId()),fx.now));
+  UUID att=witnessFor(w,o,"ADMINISTRATION",ck.checkId());
+  assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),att,fx.now),fx.now).outcome());
+  assertEquals(1L,count("SELECT by_job_setting_version FROM medication_dose_records WHERE dose_id=?",o.doseId()));
+  assertEquals(2L,count("SELECT count(*) FROM professional_authority_job_uses WHERE practitioner_id=? AND basis='JOB_REGISTRATION_NOT_VERIFIED'",a.actorId()));
+  var registered=m.nurse();var o2=m.dose(p,Set.of());var ck2=checked(registered,o2);
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE check_id=? AND by_job_setting_version IS NOT NULL",ck2.checkId()),"a registered nurse is not stamped");
+  try(Connection c=admin()){exec(c,"UPDATE professional_authority_grants SET revoked_by=?,revoked_at=clock_timestamp(),revoke_reason='SYNTHETIC_REVOKED' WHERE practitioner_id=?",UUID.randomUUID(),registered.actorId());}
+  refused("no_active_privilege",()->checked(registered,m.dose(p,Set.of())));
+ }
+
  @Test void t15AuditIsHashLinkedAndFhirShapeIsCorrect()throws Exception{
   ready();m.setup(true);UUID p=assessed();var a=m.nurse();var w=m.nurse();var o=m.dose(p,Set.of(FLAG));var ck=checked(a,o);UUID att=witnessFor(w,o,"ADMINISTRATION",ck.checkId());
   var r=m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),att,fx.now),fx.now);

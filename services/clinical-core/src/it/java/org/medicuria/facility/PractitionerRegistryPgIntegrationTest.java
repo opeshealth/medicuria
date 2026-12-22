@@ -112,6 +112,41 @@ final class PractitionerRegistryPgIntegrationTest {
      tenant,fac,UUID.randomUUID(),UUID.randomUUID(),doctor,granter));}
   }finally{server.stop(0);}
  }
+ private static String jobSetting(UUID command,long expected,boolean on){return "{\"commandId\":\""+command+"\",\"expectedVersion\":"+expected+",\"workByJobAllowed\":"+on+",\"reasonCode\":\"HOSPITAL_POLICY\"}";}
+ /** V1214: off until a hospital switches it on; then the job right signs, listed as not verified; a withdrawn or rejected entry and another person never do. */
+ @Test void workByJobIsOffByDefaultAuditedAndNeverOutranksTheRegister()throws Exception{
+  ready();start();try{
+   SigningAuthorityGate gate=new SigningAuthorityGate(){
+    @Override public boolean maySign(TrustedAccessContext a,UUID p,String c,Instant t){return new ProfessionalAuthorityJdbc(scoped(a)).maySign(a,p,c,t);}};
+   var signer=who(doctor,"note.sign");
+   assertFalse(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()),"no setting row means off");
+   var before=call("GET","authority-settings",clerk,null);expect(200,"workByJobAllowed",before);assertTrue(before.body().contains("\"version\":0")&&before.body().contains("\"workByJobAllowed\":false"),before.body());
+   expect(403,"permission_denied",call("POST","authority-settings",clerk,jobSetting(UUID.randomUUID(),0,true)));
+   var self=who(granter,"authority:grant","lab:verify");
+   assertEquals("self_grant_refused",assertThrows(PractitionerRegistryJdbc.Refused.class,()->new PractitionerRegistryJdbc(scoped(self)).changeWorkByJob(self,UUID.randomUUID(),0,true,"HOSPITAL_POLICY")).code());
+   UUID command=UUID.randomUUID();
+   expect(200,"workByJobAllowed",call("POST","authority-settings",granter,jobSetting(command,0,true)));
+   expect(200,"workByJobAllowed",call("POST","authority-settings",granter,jobSetting(command,0,true)));
+   expect(409,"conflict",call("POST","authority-settings",granter,jobSetting(UUID.randomUUID(),0,false)));
+   assertEquals(1,count("SELECT count(*) FROM professional_authority_settings WHERE facility_id=?",fac),"a retry makes no second version");
+   assertEquals(1,count("SELECT count(*) FROM safety_command_audit WHERE command_id=? AND operation='authority.work_by_job.change' AND detail_code='switched_on'",command));
+   assertTrue(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()));
+   assertFalse(gate.maySign(who(doctor),doctor,"SYNTHETIC_SIGN",Instant.now()),"without the job right nothing opens");
+   assertFalse(gate.maySign(signer,clerk,"SYNTHETIC_SIGN",Instant.now()),"only the signed-in person");
+   // it creates no registration, credential, privilege or attestation
+   assertEquals(0,count("SELECT (SELECT count(*) FROM practitioner_registry WHERE practitioner_id=?)+(SELECT count(*) FROM professional_authority_grants WHERE practitioner_id=?)",doctor,doctor));
+   expect(409,"no_current_privilege",call("POST","signing-attestation",doctor,"{}"));
+   // the list cannot be forged or edited
+   try(Connection c=scoped(who(clerk)).open()){assertThrows(SQLException.class,()->exec(c,"INSERT INTO professional_authority_job_uses(tenant_id,facility_id,practitioner_id,privilege_codes,operation,setting_version) VALUES(?,?,?,ARRAY['SYNTHETIC_SIGN'],'note.signature',1)",tenant,fac,doctor));}
+   try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE professional_authority_settings SET work_by_job=false WHERE facility_id=?",fac));}
+   // the register has spoken: a withdrawn credential closes the way by job too
+   UUID credential;try(Connection c=admin()){credential=CredentialSeed.verified(c,tenant,fac,doctor);}
+   grant(credential,null);assertTrue(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()));
+   expect(200,null,call("POST","practitioner-credentials/"+credential+"/revocation",verifier,"{\"reasonCode\":\"LICENCE_WITHDRAWN\"}"));
+   assertFalse(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()));
+   assertTrue(call("GET","authority-settings",other,null).body().contains("\"version\":0"),"another facility is not affected");
+  }finally{server.stop(0);}
+ }
  @Test void theAttestationNamesOnlyTheCallersCurrentPrivilegesForOneMinute()throws Exception{
   ready();start();try{
    expect(409,"no_current_privilege",call("POST","signing-attestation",doctor,"{}"));

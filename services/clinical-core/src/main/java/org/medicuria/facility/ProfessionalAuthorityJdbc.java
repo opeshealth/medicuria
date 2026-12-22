@@ -4,13 +4,16 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.medicuria.facility.api.WorkByJob;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
  * M05 professional-authority registry and the fail-closed signing gate. The registry is EMPTY by default and this code defines no profession,
  * credential or privilege vocabulary: privilege codes are supplied by the hospital's credentialing process and only shape-checked. The gate
  * ({@link SigningAuthorityGate}) answers true only when an unrevoked, in-validity grant for exactly that practitioner and privilege exists in the
- * caller's scope; no row, expiry, revocation, a database error and an unconfigured gate all answer false.
+ * caller's scope; no row, expiry, revocation, a database error and an unconfigured gate all answer false. One hospital setting changes "no row":
+ * authority.workByJobAllowed (V1214, off until switched on) lets the signing right of the job stand in for an entry nobody has recorded yet. The act is
+ * then listed as "by job, registration not verified"; expiry, withdrawal and a rejected credential still refuse.
  */
 public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
  /**
@@ -42,11 +45,25 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
   if(writing==null||a==null||practitioner==null||at==null||code==null||!CODE.matcher(code).matches())return false;
   try(PreparedStatement s=writing.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE tenant_id=? AND facility_id=? AND practitioner_id=? AND privilege_code=? "
     +"AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) "
-    // trusted time: a signature time that differs from the database clock by more than five minutes is a clock fault and refuses
-    +"AND ? BETWEEN clock_timestamp()-interval '5 minutes' AND clock_timestamp()+interval '5 minutes' ORDER BY grant_id LIMIT 1 FOR SHARE")){
+    +"AND "+TRUSTED_TIME+" ORDER BY grant_id LIMIT 1 FOR SHARE")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,practitioner);s.setString(4,code);s.setTimestamp(5,Timestamp.from(at));s.setTimestamp(6,Timestamp.from(at));s.setTimestamp(7,Timestamp.from(at));
-   try(ResultSet rs=s.executeQuery()){return rs.next();}
+   try(ResultSet rs=s.executeQuery()){if(rs.next())return true;}
+   return signByJob(writing,a,practitioner,code,at);
   }catch(SQLException e){return false;}
+ }
+ /** The job right that signs a note: note.sign for a signature or an amendment, note.cosign for a co-signature; NoteActions asks for the exact one. */
+ private static boolean signsByJob(TrustedAccessContext a,UUID practitioner){
+  return practitioner.equals(a.actorId())&&(a.capabilities().contains("note.sign")||a.capabilities().contains("note.cosign"));
+ }
+ /** Lists the signature as work by job in the transaction that writes it; the V1214 trigger refuses the row when the setting or the register does not allow it. */
+ private static boolean signByJob(Connection writing,TrustedAccessContext a,UUID practitioner,String code,Instant at) throws SQLException {
+  if(!signsByJob(a,practitioner))return false;
+  try(PreparedStatement s=writing.prepareStatement("INSERT INTO professional_authority_job_uses (tenant_id,facility_id,practitioner_id,privilege_codes,operation,setting_version) "
+    +"SELECT x.t,x.f,x.p,x.codes,'note.signature',x.v FROM (SELECT q.*,professional_authority_by_job(q.t,q.f,q.p,q.codes) v FROM (SELECT ?::uuid t,?::uuid f,?::uuid p,ARRAY[?::text] codes) q) x "
+    +"WHERE x.v IS NOT NULL AND "+TRUSTED_TIME)){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,practitioner);s.setString(4,code);s.setTimestamp(5,Timestamp.from(at));
+   return s.executeUpdate()==1;
+  }
  }
  public static final class Refused extends RuntimeException {
   private final String code;
@@ -56,6 +73,8 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
  /** {@code credentialId} is the verified V177 credential the privilege rests on. The database refuses a privilege without one, or one that outlasts it. */
  public record Grant(UUID practitionerId,String privilegeCode,String evidenceRef,Instant validFrom,Instant validUntil,UUID credentialId){}
  public record Result(UUID grantId,boolean replayed){}
+ /** Trusted time: a signature time that differs from the database clock by more than five minutes is a clock fault and refuses. */
+ private static final String TRUSTED_TIME="? BETWEEN clock_timestamp()-interval '5 minutes' AND clock_timestamp()+interval '5 minutes'";
  private static final Pattern CODE=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private static final Pattern EVIDENCE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$");
  private final BedOccupancyJdbc.Connections connections;
@@ -139,8 +158,9 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
    return tx(c->{
     try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE practitioner_id=? AND privilege_code=? AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) LIMIT 1")){
      s.setQueryTimeout(5);s.setObject(1,practitionerId);s.setString(2,privilegeCode);s.setTimestamp(3,Timestamp.from(at));s.setTimestamp(4,Timestamp.from(at));
-     try(ResultSet rs=s.executeQuery()){return rs.next();}
+     try(ResultSet rs=s.executeQuery()){if(rs.next())return true;}
     }
+    return signsByJob(a,practitionerId)&&WorkByJob.allows(c,a,List.of(privilegeCode));
    });
   }catch(RuntimeException e){return false;}
  }

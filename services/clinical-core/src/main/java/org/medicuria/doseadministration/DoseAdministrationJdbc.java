@@ -10,6 +10,7 @@ import java.util.*;
 import java.util.function.Function;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.facility.api.PatientBedReads;
+import org.medicuria.facility.api.WorkByJob;
 import org.medicuria.doseadministration.DoseAdministrationModel.*;
 import org.medicuria.doseadministration.DoseAdministrationPorts.*;
 import org.medicuria.medication.MedicationModel;
@@ -144,6 +145,9 @@ public final class DoseAdministrationJdbc {
  private static void privilege(Connection c,TrustedAccessContext a,UUID practitioner,Policy p,Instant now) throws SQLException {
   for(String code:p.requiredPrivilegeCodes())
    if(SafetySql.one(c,"SELECT 1 FROM professional_authority_grants WHERE tenant_id=? AND facility_id=? AND practitioner_id=? AND privilege_code=? AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) LIMIT 1",r->1,a.tenantId(),a.facilityId(),practitioner,code,now,now).isPresent())return;
+  // authority.workByJobAllowed (V1214): the signed-in person's job (the capability was checked before) stands in for a missing register entry. A bedside
+  // witness is another person, whose job this session cannot see: they need the entry. The database repeats this rule, stamps the row and lists the act.
+  if(practitioner.equals(a.actorId())&&WorkByJob.allows(c,a,p.requiredPrivilegeCodes()))return;
   throw new SafetyRefused("no_active_privilege");
  }
  private DoseOrder order(Connection c,TrustedAccessContext a,UUID doseId,UUID patient,long expectedVersion) throws SQLException {

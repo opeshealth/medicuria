@@ -15035,6 +15035,58 @@
   }
  },
  {
+  "key": "authority.workByJobAllowed",
+  "module": "M33",
+  "labelEn": "Staff may work by their approved job before their registration is recorded",
+  "labelFr": "Le personnel peut exercer selon son poste approuvé avant l’enregistrement de son inscription professionnelle",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/authority-settings",
+  "writeApi": "POST /api/v1/clinical/authority-settings",
+  "screenId": "M33-S04",
+  "permission": "authority:grant",
+  "effect": "immediate",
+  "basis": "This check protects patients, so it stays on (0) until the hospital decides (AGENTS.md section 4). 0: signing a note, validating a laboratory result, and checking, giving, witnessing or correcting a dose need the person's own register entry with a credential a second person verified (V046, V092, V177). 1: for a person about whom the register says nothing, the rights of the job approved by Human Resources are enough; each act is listed as JOB_REGISTRATION_NOT_VERIFIED and the setting version is stamped on the row. A withdrawn, expired or rejected entry still refuses, a witness who types a PIN at the bedside still needs the entry, a person whose own job would gain cannot switch it on, and the second person, the witness of a controlled medicine and the allergy, interaction and dose checks do not change. Enforced by the database (V1214).",
+  "table": "professional_authority_settings",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "On: nobody's licence is checked by this. Acts are listed as done by job, registration not yet verified, until Human Resources record each registration. Off: only registered staff sign notes, validate results and give medicines.",
+  "helpFr": "Activé : aucune autorisation d’exercer n’est vérifiée pour autant. Les actes sont listés comme faits selon le poste, inscription non encore vérifiée, jusqu’à ce que les ressources humaines enregistrent chaque inscription. Désactivé : seul le personnel inscrit signe les notes, valide les résultats et administre les médicaments.",
+  "web": {
+   "read": "/api/diagnoses/proxy/settings/work-by-job",
+   "valuePath": "workByJobAllowed",
+   "write": {
+    "path": "/api/diagnoses/proxy/settings/work-by-job",
+    "command": true,
+    "fields": [
+     {
+      "name": "workByJobAllowed",
+      "labelEn": "Staff may work by their approved job (tick = on)",
+      "labelFr": "Le personnel peut exercer selon son poste approuvé (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
   "key": "retry_base_seconds",
   "module": "M35",
   "labelEn": "Seconds before the first delivery retry",

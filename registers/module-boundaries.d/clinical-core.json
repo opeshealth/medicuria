@@ -87,7 +87,7 @@
         "death_confirmations",
         "encounter_worklist_index",
         "practitioner_*",
-        "professional_authority_grants",
+        "professional_authority_*",
         "adt_ward_list_settings",
         "adt_fluid_balance_entries",
         "adt_stay_details",
