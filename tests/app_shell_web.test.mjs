@@ -123,7 +123,7 @@ test("claims are only returned for a token signed by the pinned issuer key",()=>
 
 test("the shell receives statuses only, never tokens or grants",()=>{
  const load=read("apps/web/lib/app-shell/load-shell-state.ts");
- assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses,scopeKey,sessionTag:sessionTag\(claims\?\.sub,claims\?\.auth_time\?\?claims\?\.iat\),roleProfile,hiddenMenu:signedIn\?hiddenMenuEntries\(known\):\[\],staffId:signedIn&&typeof claims\?\.sub==="string"\?claims\.sub:null,pharmacyAccounts:signedIn&&Object\.values\(known\)\.some\(l=>l\?\.includes\("pharmacy\.stock\.approve"\)\),stockAccounts:signedIn&&\(known\.operations\?\.includes\("m21:match"\)\?\?false\)\}/);
+ assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses,scopeKey,sessionTag:sessionTag\(claims\?\.sub,claims\?\.auth_time\?\?claims\?\.iat\),roleProfile,hiddenMenu:signedIn\?hiddenMenuEntries\(known\):\[\],staffId:signedIn&&typeof claims\?\.sub==="string"\?claims\.sub:null,pharmacyAccounts:signedIn&&Object\.values\(known\)\.some\(l=>l\?\.includes\("pharmacy\.stock\.approve"\)\),stockAccounts:signedIn&&\(known\.operations\?\.includes\("m21:match"\)\?\?false\),reviewer\}/);
  // pharmacyAccounts and stockAccounts are yes/no flags (stockAccounts from m21:match) that only show or hide drawn tabs; the service still checks the grant on every read.
  // The role menu profile and the hidden menu entries are names of menus and screens only, never a grant or a token.
  assert.doesNotMatch(load,/hiddenMenu:[^,]*permissions/);

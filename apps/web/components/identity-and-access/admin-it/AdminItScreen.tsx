@@ -34,7 +34,7 @@ export function AdminItScreen({page,role,record,user,below}:{page:string;role:Ro
 /** The same two pages for a job outside the drawing's five roles that may open M33-S01 or M33-S02: there is one way to add staff. The server decides what each person may do. */
 export function StaffPageFromAddress({page}:{page:"accounts"|"onboarding"}){
  const record=useSearchParams().get("record");
- return page==="accounts"?<StaffAccountsPage role="admin" record={record}/>:<StaffOnboardingPage staffId={record}/>;
+ return <div data-module-id="M33" data-screen-id={page==="accounts"?"M33-S01":"M33-S02"}>{page==="accounts"?<StaffAccountsPage role="admin" record={record}/>:<StaffOnboardingPage staffId={record}/>}</div>;
 }
 
 /** `profile` is the shell's role profile (R-code); `role` names the drawing's role directly. Either one is enough. */

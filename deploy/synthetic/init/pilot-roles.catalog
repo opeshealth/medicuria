@@ -19,11 +19,11 @@ registrar|clinical||facility:view,consultation:arrival,consultation:manage,patie
 admissionapprover|clinical||patient:read
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
-billing|operations||m22:request,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request,m21:read,m21:match
+billing|operations||m22:request,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request,m21:read,m21:match,m37:inbox
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
 # evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver; the ward manager does not hold it. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
 # Ward manager (head of department: ward manager, nurse in charge, matron) also directs nursing work: creates tasks for a patient or the ward and assigns and reassigns them to a named nurse on the roster (nursing_task:create, nursing_task:assign). Performing, verifying and cancelling stay with the nurses and the nursing checker.
-wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_assignment:manage
+wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_assignment:manage,authority:read,allergy:read,maternity:read
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue.
@@ -40,7 +40,7 @@ imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient
 # Imaging: the radiographer books the examination onto the imaging room appointment (imaging:schedule; it never holds report or verify). The radiologist and the
 # report verifier open the study in the PACS viewer (imaging:pacs-launch) to read it. Writing a report (imaging:report) and verifying it (imaging:verify) stay on two different people.
-imagingtech|clinical||imaging:schedule
+imagingtech|clinical||imaging:schedule,imaging:audit
 imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read
 imagingverifier|clinical||imaging:pacs-launch
 # Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
@@ -68,7 +68,7 @@ clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel,m16:es
 # Whoever drafts or approves a contract or pay account has to see it (m24:comp_read, read only); the roster planner has to pick staff by name.
 hrmanager|hr||m24:staff_approve,m24:contract_approve,m24:attendance_review,m24:comp_read
 # Payroll: the HR officer prepares (pay rules, runs, payment instructions, export, reconciliation); the HR approver approves rules and runs and confirms payments. The service also refuses the same person on both halves of one record.
-hrofficer|hr||m24:comp_read,m24:payroll_read,m24:payroll_prepare,m24:rules_manage,m24:payment_instruct,m24:reconcile,m24:export
+hrofficer|hr||m24:comp_read,m24:payroll_read,m24:payroll_prepare,m24:rules_manage,m24:payment_instruct,m24:reconcile,m24:export,m24:visitor_read
 hrapprover|hr||m24:comp_read,m24:payroll_read,m24:payroll_approve,m24:rules_approve,m24:payment_confirm
 rosterplanner|hr||m24:staff_read
 # Auditor: reads manifests and holds and asks for exports and retention reviews. Reviewing them stays with the audit reviewer.
@@ -91,8 +91,8 @@ itadmin|fleet||m39:fleet_read,m39:route_read
 # the same person reviewing their own replay request), and the M36 gateway console. Merged into the itadmin operations and integration rows above.
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
-wardnurse|operations||m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach
-wardmanager|operations||m37:inbox,documents:read,documents:attach
+wardnurse|operations||m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,m31:read,m31:print
+wardmanager|operations||m37:inbox,documents:read,documents:attach,m22:request,m15:read,m15:request,m14:read
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
@@ -132,7 +132,7 @@ pharmacychecker|pharmacy||pharmacy.exception.resolve
 # Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
 dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read
 # Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
-identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read
+identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read,patient:identity-review
 # Lab technician: amends an already verified result or report (owner decision 2026-12-06). The amendment is a NEW entry that a different person must verify (lab:verify stays with the result verifier), and the original stays until then.
 # lab:critical_call: the laboratory records its calls about a critical result and the read-back it heard (drawing 6-laboratory.html).
 labtech|clinical||lab:amend,lab:critical_call,nursing_task:read
@@ -150,7 +150,7 @@ analyticsengineer|analytics||m28:compute
 # approves them; a third records that a report was sent and may open a revision. Every grant is aggregates only, except the one line
 # marked below that lets the statistician alone open the patient records behind a figure.
 analyticsviewer|clinical|aggregate|statistics:read,statistics:detail
-analyticsviewer|operations||ops:statistics_read
+analyticsviewer|operations||ops:statistics_read,m37:inbox
 analyticsviewer|pharmacy||pharmacy.statistics_read
 analyticsviewer|scheduling||m02:statistics_read
 analyticsviewer|referrals||m16:statistics_read
@@ -173,7 +173,7 @@ analyticschecker|specialty||m17:statistics_read
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
 # Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
 hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage
-hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach
+hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,m37:inbox
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
 contentclinicalreviewer|operations||m29:emergency_declare
@@ -264,7 +264,7 @@ clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
 clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach
 # Surgeon: drafts, signs and prints operation letters and certificates.
-surgeon|operations||m31:read,m31:create,m31:sign,m31:print
+surgeon|operations||m31:read,m31:create,m31:sign,m31:print,m37:inbox
 # Triage nurse: records vital signs at triage; verification stays with another person.
 triagenurse|clinical||observation.read,observation.write
 # Nursing supervisor: reads the ward roster and leave, reviews attendance (capture stays with the gate and roster staff).
@@ -285,7 +285,7 @@ insuranceclerk|operations||m19:read
 # Human Resources approve the staff accounts and jobs that an administrator prepared (owner decision, December 2026). This one right reads and
 # decides those requests: no preparing, no one-time password, no suspending. Since 22 December 2026 there is no access administrator job (owner:
 # IT and HR create the accounts): Human Resources also approve the extra rights and clinical privileges IT asks for, never their own.
-hrofficer|operations||m33:read,m33:staff_account_approve,m33:grant_approve,m33:privilege_approve,m37:inbox
+hrofficer|operations||m33:read,m33:staff_account_approve,m33:grant_approve,m33:privilege_approve,m37:inbox,m22:request
 hrmanager|operations||m33:read,m33:staff_account_approve,m33:grant_approve,m33:privilege_approve,m37:inbox
 # Biomedical technician: reads the device fleet and runs gateway diagnostics; enrolment decisions stay with the device reviewer.
 biomedtech|operations||m36:read,m36:diagnose
@@ -383,15 +383,4 @@ bloodtech|operations||documents:read,documents:attach
 transfusionphysician|operations||documents:read,documents:attach
 # Rights the drawn pages of these jobs need (22 December 2026; the owner's rule: follow the drawing, carry on). Reading, own notifications and asking
 # only: nothing here approves, signs or gives a dose.
-wardmanager|operations||m22:request,m15:read,m15:request,m14:read
-wardmanager|clinical||authority:read,allergy:read,maternity:read
-hospitaldirector|operations||m37:inbox
-surgeon|operations||m37:inbox
-billing|operations||m37:inbox
 dietitian|operations||m37:inbox
-analyticsviewer|operations||m37:inbox
-identityadmin|clinical||patient:identity-review
-hrofficer|operations||m22:request
-hrofficer|hr||m24:visitor_read
-imagingtech|clinical||imaging:audit
-wardnurse|operations||m31:read,m31:print

@@ -85,7 +85,7 @@ try{
  await context.route(origin+"/**",async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:transport+url.pathname+url.search});await route.fulfill({response});});
  await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.message));
- await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor();
+ await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor({state:"attached"});
  assert.equal(await page.locator("#note-patient").inputValue(),P);assert.equal(await page.locator("#note-encounter").inputValue(),E);assert.equal(await page.locator("#note-id").inputValue(),N);
  assert.equal(await page.getByLabel("Title",{exact:true}).inputValue(),"Synthetic stored title");pass();
  assert.equal(await page.evaluate(()=>window.__taskContext.takeContext()),null,"actual takeContext consumed the handoff once under StrictMode");
