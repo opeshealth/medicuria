@@ -55,6 +55,16 @@ public final class Domain {
   public boolean has(String p){return grants.contains(p);}
   /** Human Resources: whoever writes or approves staff files. */
   public boolean humanResources(){return has(Perm.STAFF_MANAGE)||has(Perm.STAFF_APPROVE);}
+  /** Payroll work: any right beyond m24:payroll_read itself. A nurse holds payroll_read alone, for the own pay. */
+  public boolean payrollDesk(){
+   return has(Perm.COMP_READ)||has(Perm.PAYROLL_PREPARE)||has(Perm.PAYROLL_APPROVE)||has(Perm.PAYMENT_INSTRUCT)||has(Perm.PAYMENT_CONFIRM)||has(Perm.RECONCILE)||has(Perm.EXPORT)
+    ||has(Perm.RULES_MANAGE)||has(Perm.RULES_APPROVE);
+  }
+  /** May see what other people earn: payroll, Human Resources and the hospital director. */
+  public boolean readsPay(){return payrollDesk()||readsPrivate();}
+  public void requireOthersPay(){if(!readsPay())throw new Violation("permission_denied");}
+  /** The identity card number in full: Human Resources. An administrator who only prepares staff records sees the last three characters. */
+  public boolean readsIdentityCard(){return has(Perm.STAFF_APPROVE)||has(Perm.STAFF_MANAGE)&&has(Perm.STAFF_PRIVATE_READ);}
   /** May read the private part of another person's staff file. m24:staff_read alone (doctors, nurses, planners) may not. */
   public boolean readsPrivate(){return humanResources()||has(Perm.STAFF_PRIVATE_READ);}
  }

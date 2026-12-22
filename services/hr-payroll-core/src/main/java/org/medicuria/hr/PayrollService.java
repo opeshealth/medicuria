@@ -123,7 +123,7 @@ public class PayrollService {
  }
  /** Every adjustment posted in a period, so it can be decided before the run is calculated. */
  public Map<String,Object> listAdjustments(Actor a,UUID periodId){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    if(db.rows("SELECT 1 FROM medicuria_hr.pay_periods WHERE id=?",periodId).isEmpty())throw new Violation("not_found");
    return m("items",db.rows("SELECT x.id,x.staff_id,s.staff_number,s.family_name,x.kind,x.amount,x.reason,x.status,x.requested_by,x.approved_by,x.version,x.corrects_run_id FROM medicuria_hr.pay_adjustments x JOIN medicuria_hr.staff s ON s.id=x.staff_id WHERE x.period_id=? ORDER BY x.created_at,x.id",periodId));
@@ -348,7 +348,7 @@ public class PayrollService {
 
  // ---------------------------------------------------------------- reads and export
  public Map<String,Object> listRuns(Actor a,String status,int page,int size){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
    String w=status==null?"":" WHERE r.status=?";Object[] base=status==null?new Object[0]:new Object[]{status};
@@ -364,7 +364,7 @@ public class PayrollService {
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM medicuria_hr.pay_periods ORDER BY period_start DESC LIMIT 100")));
  }
  public Map<String,Object> getRun(Actor a,UUID id){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    Map<String,Object> r=runView(id,true);
    // True when the reader prepared or submitted this run; the approve button then shows "You prepared it." (approval is still refused on the server).
@@ -512,7 +512,7 @@ public class PayrollService {
    "reconciled",clean,"discrepancies",discrepancies,"lines",rows);
  }
  public Map<String,Object> getReconciliation(Actor a,UUID runId){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->reconciliation(runId));
  }
  /** Marks the run RECONCILED only when every payable employee has independently confirmed, exactly matching funds. */
@@ -530,13 +530,13 @@ public class PayrollService {
  }
  /** Payment instructions of every run in one status (FAILED for the drawn "Failed and cash payments" list), newest first. */
  public Map<String,Object> listPayments(Actor a,String status){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   if(status!=null&&!status.matches("[A-Z_]{1,20}"))throw new Violation("invalid_status");
   return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.run_id,i.staff_id,s.staff_number,s.given_name,s.family_name,i.reference,i.amount,i.currency,i.account_mask,i.status,i.failure_reason,i.version,i.created_at "+
    "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE (?::text IS NULL OR i.status=?) ORDER BY i.created_at DESC,i.id LIMIT 200",status,status)));
  }
  public Map<String,Object> listInstructions(Actor a,UUID runId){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.staff_id,s.staff_number,i.reference,i.amount,i.currency,i.account_mask,i.status,i.instructed_by,i.provider_ref,i.confirmed_amount,i.confirmed_by,i.confirmed_at,i.failure_reason,i.version "+
    "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE i.run_id=? ORDER BY s.staff_number,i.created_at",runId)));
  }

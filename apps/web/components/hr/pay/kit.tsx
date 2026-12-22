@@ -40,7 +40,8 @@ export function usePay():PayCtx{
  return c;
 }
 const PAYROLL_READ="m24:payroll_read";
-const PERMS=[...Object.values(M24),PAYROLL_READ];
+const COMP_READ="m24:comp_read";
+const PERMS=[...Object.values(M24),PAYROLL_READ,COMP_READ];
 
 /** Language, permissions, names, confirmation and toast for the payroll screens. It draws nothing of its own. */
 export function PayProvider({children}:{children:ReactNode}){
@@ -96,7 +97,9 @@ export function usePayRole():PayRoleName{
  if(caps.can(M24.payrollPrepare))return "officer";
  if(caps.can(M24.paymentInstruct)||caps.can(M24.paymentConfirm)||caps.can(M24.reconcile))return "accountant";
  if(caps.can(M24.payrollApprove))return "director";
- return "hr";
+ // m24:payroll_read alone (the nurse job) is for the own pay: the service refuses everybody else's.
+ if(caps.can(COMP_READ)||caps.can(M24.exportRun)||caps.can(M24.staffManage)||caps.can(M24.staffApprove)||caps.can(M24.rulesManage)||caps.can(M24.rulesApprove))return "hr";
+ return "staff";
 }
 
 /* ------------------------------------------------------------------ head, crumb, banners */

@@ -40,7 +40,7 @@ public class PayAttachmentService {
  }
 
  public Map<String,Object> list(Actor a,String register,String ref){
-  a.require(Perm.PAYROLL_READ);check(register,ref);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();check(register,ref);
   return db.scoped(a,()->{
    List<Map<String,Object>> items=db.rows("SELECT "+COLS+" FROM medicuria_hr.pay_record_attachments WHERE register_code=? AND record_ref=? ORDER BY attached_at DESC LIMIT 200",register,ref);
    db.audit(a,UUID.randomUUID(),"PAYATTACHMENT",UUID.nameUUIDFromBytes((register+"|"+ref).getBytes(StandardCharsets.UTF_8)),"READ",null,"READ",1,m("register",register,"count",items.size()));
@@ -78,7 +78,7 @@ public class PayAttachmentService {
 
  public record FileContent(String fileName,String contentType,byte[] content){}
  public FileContent file(Actor a,String register,String ref,UUID id){
-  a.require(Perm.PAYROLL_READ);check(register,ref);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();check(register,ref);
   return db.scoped(a,()->{
    List<FileContent> l=db.jdbc.query("SELECT file_name,content_type,content FROM medicuria_hr.pay_record_attachments WHERE register_code=? AND record_ref=? AND attachment_id=?",
     (rs,n)->new FileContent(rs.getString(1),rs.getString(2),rs.getBytes(3)),register,ref,id);

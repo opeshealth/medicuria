@@ -218,6 +218,7 @@ public class StaffService {
   a.require(Perm.STAFF_MANAGE);
   if(r==null)throw new Violation("invalid_field",List.of("body"));
   String given=opt(r.givenName(),120,"givenName"),family=opt(r.familyName(),120,"familyName"),nat=opt(r.nationality(),80,"nationality"),card=opt(r.idCard(),40,"idCard");
+  if(card!=null&&card.indexOf('•')>=0)throw new Violation("invalid_field",List.of("idCard"));   // a masked number sent back is not a number
   String sex=opt(r.sex(),6,"sex"),marital=opt(r.maritalStatus(),12,"maritalStatus");
   if(sex!=null&&!SEXES.contains(sex))throw new Violation("invalid_field",List.of("sex"));
   if(marital!=null&&!MARITAL.contains(marital))throw new Violation("invalid_field",List.of("maritalStatus"));
@@ -251,9 +252,13 @@ public class StaffService {
     UUID.randomUUID(),a.cell(),a.facility(),staffId,a.id(),db.encode(before),db.encode(after),v+1);
    // the audit names the fields changed, never their values (identity card numbers stay out of the audit trail)
    db.audit(a,cmd,"STAFF",staffId,"EDIT_DETAILS",String.valueOf(x.get("status")),String.valueOf(x.get("status")),v+1,m("fields",String.join(",",after.keySet())));
-   Map<String,Object> out=new LinkedHashMap<>(staff(a,staffId));out.put("identity",identity(staffId));
+   Map<String,Object> out=new LinkedHashMap<>(staff(a,staffId));out.put("identity",forReader(a,identity(staffId)));
    return new Reply(200,out);
   });
+ }
+ private static Map<String,Object> forReader(Actor a,Map<String,Object> idn){
+  if(idn!=null&&!a.readsIdentityCard())idn.computeIfPresent("idCard",(k,v)->masked((String)v));
+  return idn;
  }
  /** Only the last three characters. */
  static String masked(String v){return v.length()<=3?"•".repeat(v.length()):"•".repeat(Math.min(v.length()-3,8))+v.substring(v.length()-3);}
@@ -267,11 +272,10 @@ public class StaffService {
   return db.scoped(a,()->{
    Map<String,Object> s=new LinkedHashMap<>(staff(a,id));
    s.put("canManageBadge",a.has(Perm.STAFF_MANAGE));
-   // V536 identity: the person, Human Resources and m24:staff_private_read; the identity card number in full only for the first two.
+   // V536 identity: the person, Human Resources and m24:staff_private_read; the identity card number in full only for the first two (not for an administrator who prepares staff records).
    boolean own=db.ownRecord(id),shown=own||a.readsPrivate();
    Map<String,Object> idn=shown?identity(id):null;
-   if(idn!=null&&!own&&!a.humanResources())idn.computeIfPresent("idCard",(k,v)->masked((String)v));
-   s.put("privateShown",shown);s.put("identity",idn);
+   s.put("privateShown",shown);s.put("identity",own?idn:forReader(a,idn));
    if(shown&&!own)db.auditPrivateRead(a,id,"identity");
    // current grade: the latest approved promotion in the staff records register (read-only here; changed only by a promotion)
    List<Map<String,Object>> g=db.rows("SELECT fields->>'grade' AS grade,last_at AS since FROM medicuria_hr.staff_records WHERE staff_id=? AND kind='promotions' AND status='APPROVED' ORDER BY last_at DESC NULLS LAST LIMIT 1",id);

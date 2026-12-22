@@ -490,7 +490,7 @@ class HrPgIntegrationTest {
   // wrong role is refused; another facility sees no run
   assertEquals("permission_denied",code(()->payroll.getRun(a(UUID.randomUUID(),Perm.STAFF_READ),id(run))));
   assertEquals("permission_denied",code(()->payroll.listRuns(a(UUID.randomUUID(),Perm.STAFF_READ),null,0,10)));
-  Actor elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ));
+  Actor elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ,Perm.RECONCILE));
   assertEquals("not_found",code(()->payroll.getRun(elsewhere,id(run))));
   assertEquals(0,((Number)payroll.listRuns(elsewhere,null,0,10).get("total")).intValue());
  }
@@ -1135,7 +1135,7 @@ class HrPgIntegrationTest {
   String text=v.toString().toLowerCase();
   assertFalse(text.contains("threshold")||text.contains("percent")||text.contains("flag"));
   // another facility sees nothing of it
-  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ));
+  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ,Perm.RECONCILE));
   assertEquals("not_found",code(()->payroll.getRun(other,id(r2))));
  }
 
@@ -1816,13 +1816,13 @@ class HrPgIntegrationTest {
   assertEquals(2,((List<?>)methods.get("items")).size());
   // each instruction takes the method of the account it pays, and keeps it
   ok(payroll.instruct(instructor,k(),id(run),new PayrollService.Transition(ver(run))));
-  Map<String,Object> rm=reg.runMethods(reader,id(run));
+  Map<String,Object> rm=reg.runMethods(exporter,id(run));
   @SuppressWarnings("unchecked") List<Map<String,Object>> ins=(List<Map<String,Object>>)rm.get("instructions");
   assertEquals(Set.of("BANK","CASH"),ins.stream().map(i->(String)i.get("method")).collect(java.util.stream.Collectors.toSet()));
   assertEquals(2,((List<?>)rm.get("totals")).size());
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payment_instructions SET method='CASH' WHERE method='BANK'"));
   assertEquals("permission_denied",code(()->reg.listMethods(reader)));
-  assertEquals("not_found",code(()->reg.runMethods(new Actor(k(),cell,k(),reader.grants()),id(run))));
+  assertEquals("not_found",code(()->reg.runMethods(new Actor(k(),cell,k(),exporter.grants()),id(run))));
  }
  @Test void gradesAreApprovedByAnotherPersonAndAChangeSupersedesTheOldGrade(){
   PayRegisters reg=new PayRegisters(db);
@@ -1925,7 +1925,7 @@ class HrPgIntegrationTest {
  @Test void privateStaffFieldsAreForHumanResourcesTheDirectorAndThePerson(){
   ProfileService prof=new ProfileService(db);StaffRecordService records=new StaffRecordService(db);
   UUID s=activeStaff("PRV01","1000");
-  Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),director=a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ),self=a(k(),Perm.STAFF_READ,Perm.SELF_PROFILE);
+  Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),itAdmin=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ,Perm.CONTRACT_MANAGE),director=a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ),self=a(k(),Perm.STAFF_READ,Perm.SELF_PROFILE);
   ok(staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,"FEMALE",LocalDate.parse("1990-04-02"),"Cameroonian","CNI-7654321",null)));
   ok(prof.saveStaffProfile(hr,k(),s,new ProfileService.ProfileRequest(0,null,null,"+237 699 000 333",null,null,"Rue 9",null,null,null,"Next of kin",null,null,List.of(),List.of())));
   ok(records.create(hr,k(),new StaffRecordService.RecordRequest("note",s,Map.of("note","Confirm the licence"))));
@@ -1952,6 +1952,9 @@ class HrPgIntegrationTest {
   assertEquals(before+3,reads.getAsLong(),"each reading of another person is audited");
   assertEquals("permission_denied",code(()->staff.editDetails(director,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),"Other",null,null,null,null,null,null))),"reading is not changing");
   assertEquals("CNI-7654321",((Map<?,?>)staff.get(hr,s).get("identity")).get("idCard"));
+  Map<?,?> forAdmin=(Map<?,?>)staff.get(itAdmin,s).get("identity");
+  assertEquals("1990-04-02",forAdmin.get("birthDate"));assertEquals("••••••••321",forAdmin.get("idCard"),"the administrator sees the file, not the whole number");
+  assertEquals("invalid_field",code(()->staff.editDetails(itAdmin,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,null,null,null,"••••••••321",null))),"a masked number never replaces the real one");
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE details::text LIKE '%7654321%' OR details::text LIKE '%000 333%'",Long.class),"no value in the audit");
 
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",self.id(),s);
@@ -1961,6 +1964,43 @@ class HrPgIntegrationTest {
   assertEquals(0L,((Number)records.list(self,"dependants",s,null,0,25).get("total")).longValue(),"their own records stay open to them");
   assertEquals("permission_denied",code(()->records.list(self,"note",s,null,0,25)),"the notes of Human Resources do not");
   assertEquals(own,reads.getAsLong());
+ }
+
+ /** 22 December 2026: m24:payroll_read alone (the nurse job) reads the own pay; colleagues' pay needs a payroll, HR or director right. */
+ @Test void payrollReadAloneShowsOnlyTheOwnPay(){
+  StaffRecordService records=new StaffRecordService(db);PayRegisterService regs=new PayRegisterService(db);PayCatalogService cat=new PayCatalogService(db);PayRegisters reg=new PayRegisters(db);
+  UUID colleague=activeStaff("PAY01","300000"),mine=activeStaff("PAY02","300000");
+  Actor nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ,Perm.LEAVE_READ,Perm.LEAVE_REQUEST),billing=a(k(),Perm.PAYROLL_READ,Perm.RECONCILE),
+   officerPay=a(k(),Perm.PAYROLL_READ,Perm.COMP_READ,Perm.PAYROLL_PREPARE,Perm.STAFF_READ),director=a(k(),Perm.PAYROLL_READ,Perm.COMP_READ,Perm.PAYROLL_APPROVE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ);
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",nurse.id(),mine);
+  LocalDate month=LocalDate.parse("2026-08-01");
+  var other=body(ok(regs.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(colleague,"ADVANCE","100000","40000",month,null,"school fees"))));
+  var own=body(ok(regs.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(mine,"ADVANCE","50000","25000",month,null,"school fees"))));
+  for(UUID s:List.of(colleague,mine))ok(records.create(officer,k(),new StaffRecordService.RecordRequest("premiums",s,Map.of("kind","RISK","amount","15000","from","2026-08-01"))));
+
+  // the nurse: nothing of a colleague, everything of their own
+  UUID none=k();
+  for(org.junit.jupiter.api.function.Executable read:List.<org.junit.jupiter.api.function.Executable>of(()->payroll.listRuns(nurse,null,0,25),()->payroll.getRun(nurse,none),()->payroll.listPayments(nurse,null),
+    ()->payroll.listInstructions(nurse,none),()->payroll.listAdjustments(nurse,none),()->payroll.getReconciliation(nurse,none),()->reg.runMethods(nurse,none),()->cat.reportSummary(nurse,12),()->cat.journal(nurse,none),
+    ()->cat.declarationReturn(nurse,none,"CNPS"),()->cat.listDeclarations(nurse,null,0,25),()->reg.gradeAssignments(nurse,colleague),
+    ()->records.list(nurse,"premiums",colleague,null,0,25),()->records.list(nurse,"promotions,bonuses",null,null,0,25)))
+   assertEquals("permission_denied",assertThrows(Violation.class,read).code());
+  assertEquals("not_found",code(()->regs.getAdvance(nurse,id(other))));
+  assertEquals(id(own),regs.getAdvance(nurse,id(own)).get("id"));
+  assertEquals(List.of(id(own)),((List<?>)regs.listAdvances(nurse,null,null,0,25).get("items")).stream().map(x->((Map<?,?>)x).get("id")).toList());
+  assertEquals(0L,((Number)regs.listAdvances(nurse,colleague,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)regs.listPartMonth(nurse,colleague,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)regs.listSettlements(nurse,colleague,null,0,25).get("total")).longValue());
+  assertEquals(1L,((Number)records.list(nurse,"premiums",mine,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)records.list(nurse,null,colleague,null,0,25).get("total")).longValue(),"a general list leaves pay out");
+  assertNotNull(reg.gradeAssignments(nurse,mine).get("items"));
+
+  // every payroll job, billing and the director keep reading
+  for(Actor desk:List.of(billing,officerPay,director)){
+   assertNotNull(payroll.listRuns(desk,null,0,25).get("items"));assertNotNull(payroll.listPayments(desk,null).get("items"));assertNotNull(cat.reportSummary(desk,12));
+   assertEquals(1L,((Number)regs.listAdvances(desk,colleague,null,0,25).get("total")).longValue());
+  }
+  for(Actor desk:List.of(officerPay,director))assertEquals(1L,((Number)records.list(desk,"premiums,medical-cover",colleague,null,0,25).get("total")).longValue());
  }
 
  /** Owner decision 2026-12-19: with hr_occupational_health_visible_to_hr at its default (1), staff_read sees occupational-health
@@ -2044,7 +2084,8 @@ class HrPgIntegrationTest {
   assertEquals("APPROVED",st("staff_grade_assignments",id(p1)),"the old grade stays until the change is approved");
   ok(reg.decideGradeAssignment(approver2,k(),id(p2),new PayRegisters.Decision(ver(p2),true,null)));
   assertEquals("SUPERSEDED",st("staff_grade_assignments",id(p1)));
-  Map<String,Object> list=reg.gradeAssignments(reader,s);
+  assertEquals("permission_denied",code(()->reg.gradeAssignments(reader,s)),"the monthly base of a colleague");
+  Map<String,Object> list=reg.gradeAssignments(prep,s);
   assertEquals(id(p2),((Map<?,?>)list.get("current")).get("id"));
   assertEquals(2,((List<?>)list.get("items")).size());
   // the proposer may not propose for themselves
@@ -2053,7 +2094,7 @@ class HrPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.staff_grade_assignments SET step=9 WHERE id=?",id(p2)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.staff_grade_assignments"));
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='GRADE_ASSIGNMENT' AND action='SUPERSEDE'",Long.class));
-  assertEquals("not_found",code(()->reg.gradeAssignments(new Actor(k(),cell,k(),reader.grants()),s)));
+  assertEquals("not_found",code(()->reg.gradeAssignments(new Actor(k(),cell,k(),prep.grants()),s)));
  }
 
  /** Owner decision 2026-12-19: HR edits another person's contact details; versioned, retry-safe, never one's own record, no values in the audit. */

@@ -172,7 +172,7 @@ public class PayRegisterService {
  }
  public Map<String,Object> getAdvance(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
-  return db.scoped(a,()->getAdvanceBody(id));
+  return db.scoped(a,()->mineOrDesk(a,getAdvanceBody(id)));
  }
  public Map<String,Object> listAdvances(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
@@ -180,6 +180,7 @@ public class PayRegisterService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(staffId!=null){w.append(" AND v.staff_id=?");args.add(staffId);}
+   onlyMine(a,w,args,"v.staff_id");
    if(status!=null){w.append(" AND v.status=?");args.add(status);}
    long total=db.jdbc.queryForObject("SELECT count(*)"+ADV_FROM+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
@@ -243,7 +244,7 @@ public class PayRegisterService {
  }
  public Map<String,Object> getPartMonth(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
-  return db.scoped(a,()->partMonth(id));
+  return db.scoped(a,()->mineOrDesk(a,partMonth(id)));
  }
  public Map<String,Object> listPartMonth(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
@@ -251,6 +252,7 @@ public class PayRegisterService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(staffId!=null){w.append(" AND p.staff_id=?");args.add(staffId);}
+   onlyMine(a,w,args,"p.staff_id");
    if(status!=null){w.append(" AND p.status=?");args.add(status);}
    long total=db.jdbc.queryForObject("SELECT count(*)"+PM_FROM+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
@@ -365,7 +367,7 @@ public class PayRegisterService {
  }
  public Map<String,Object> getSettlement(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
-  return db.scoped(a,()->settlement(id));
+  return db.scoped(a,()->mineOrDesk(a,settlement(id)));
  }
  public Map<String,Object> listSettlements(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
@@ -373,6 +375,7 @@ public class PayRegisterService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(staffId!=null){w.append(" AND f.staff_id=?");args.add(staffId);}
+   onlyMine(a,w,args,"f.staff_id");
    if(status!=null){w.append(" AND f.status=?");args.add(status);}
    long total=db.jdbc.queryForObject("SELECT count(*)"+FS_FROM+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
@@ -389,6 +392,16 @@ public class PayRegisterService {
   *  somebody else entered it. Never a setting; V1536 refuses the same write in the database. */
  private void notSubject(Map<String,Object> x){
   self().ifPresent(own->{if(own.equals(x.get("staffId")))throw new Violation("decider_is_subject");});
+ }
+ /** One person's pay record: for payroll, HR and the director, or the person; to anybody else it does not exist. */
+ private Map<String,Object> mineOrDesk(Actor a,Map<String,Object> x){
+  if(!a.readsPay()&&!self().map(o->o.toString().equals(String.valueOf(x.get("staffId")))).orElse(false))throw new Violation("not_found");
+  return x;
+ }
+ /** Keeps a list to the caller's own records when payroll_read is all they hold; without a linked staff record nothing matches. */
+ private void onlyMine(Actor a,StringBuilder w,List<Object> args,String column){
+  if(a.readsPay())return;
+  w.append(" AND ").append(column).append("=?");args.add(self().orElse(new UUID(0,0)));
  }
  private Optional<UUID> self(){
   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
@@ -436,7 +449,7 @@ public class PayRegisterService {
   page(page,size);
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
-   if(!a.has(Perm.PAYROLL_READ)){
+   if(!a.has(Perm.PAYROLL_READ)||!a.readsPay()){
     UUID own=self().orElseThrow(()->new Violation("staff_record_not_linked"));
     w.append(" AND q.staff_id=?");args.add(own);
    }
@@ -450,7 +463,7 @@ public class PayRegisterService {
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{
    Map<String,Object> q=db.one("SELECT "+Q_COLS+Q_FROM+" WHERE q.id=?",id);
-   if(!a.has(Perm.PAYROLL_READ)&&!self().map(o->o.toString().equals(String.valueOf(q.get("staffId")))).orElse(false))throw new Violation("not_found");
+   if(!(a.has(Perm.PAYROLL_READ)&&a.readsPay())&&!self().map(o->o.toString().equals(String.valueOf(q.get("staffId")))).orElse(false))throw new Violation("not_found");
    return q;
   });
  }

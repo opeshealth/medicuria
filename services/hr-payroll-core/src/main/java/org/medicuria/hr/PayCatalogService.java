@@ -157,7 +157,7 @@ public class PayCatalogService {
  /* ------------------------------------------------------------ statutory declarations */
  private static final String D_COLS="id,kind,pay_month,amount,currency,run_id,status,prepared_by,note,single_person_allowed,filed_by,filed_at,receipt_ref,decision_note,version,created_at";
  public Map<String,Object> listDeclarations(Actor a,String status,int page,int size){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   page(page,size);
   if(status!=null&&!DECLARATION_STATUSES.contains(status))throw new Violation("invalid_status");
   return db.scoped(a,()->{
@@ -169,7 +169,7 @@ public class PayCatalogService {
   });
  }
  public Map<String,Object> getDeclaration(Actor a,UUID id){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    Map<String,Object> r=plain(new LinkedHashMap<>(db.one("SELECT "+D_COLS+" FROM medicuria_hr.statutory_declarations WHERE id=?",id)),"amount");
    r.put("history",history("DECLARATION",id));
@@ -234,7 +234,7 @@ public class PayCatalogService {
  /* ------------------------------------------------------------ report figures (read only) */
  /** Cost by department for the latest approved run, net and gross by month over the last {@code months} runs, and people per payment method. */
  public Map<String,Object> reportSummary(Actor a,int months){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   if(months<1||months>36)throw new Violation("invalid_field",List.of("months"));
   return db.scoped(a,()->{
    List<Map<String,Object>> latest=db.rows("SELECT r.id,p.period_start,r.currency FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
@@ -268,7 +268,7 @@ public class PayCatalogService {
   * (settings cnps_component_codes, tax_component_codes), the per-code totals, and the CNPS rates and ceiling in force.
   */
  public Map<String,Object> declarationReturn(Actor a,UUID runId,String kind){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   if(!"CNPS".equals(kind)&&!"TAX".equals(kind))throw new Violation("invalid_field",List.of("kind"));
   return db.scoped(a,()->{
    Map<String,Object> run=db.one("SELECT r.id,r.status,r.currency,r.staff_count,p.period_start,p.period_end,p.employer_code FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.pay_periods p ON p.id=r.period_id WHERE r.id=?",runId);
@@ -287,7 +287,7 @@ public class PayCatalogService {
  }
  /** The pay entry of an approved run in SYSCOHADA form: gross and employer charges debited, net, CNPS and tax withheld credited (accounts are settings). */
  public Map<String,Object> journal(Actor a,UUID runId){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    Map<String,Object> run=db.one("SELECT r.id,r.status,r.currency,p.period_start,p.period_end FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.pay_periods p ON p.id=r.period_id WHERE r.id=?",runId);
    if(!List.of("APPROVED","RECONCILED").contains(run.get("status")))throw new Violation("invalid_transition");

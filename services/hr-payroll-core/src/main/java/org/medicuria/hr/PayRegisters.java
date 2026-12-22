@@ -161,7 +161,7 @@ public class PayRegisters {
  }
  /** Per run: each instruction's method, and people and total per method (the drawn Bank / Mobile money / Cash cards). */
  public Map<String,Object> runMethods(Actor a,UUID runId){
-  a.require(Perm.PAYROLL_READ);
+  a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    if(db.rows("SELECT 1 FROM medicuria_hr.payroll_runs WHERE id=?",runId).isEmpty())throw new Violation("not_found");
    return m("instructions",db.rows("SELECT i.id,i.method,i.bank_layout_id,l.bank_name FROM medicuria_hr.payment_instructions i LEFT JOIN medicuria_hr.bank_file_layouts l ON l.id=i.bank_layout_id WHERE i.run_id=? ORDER BY i.created_at,i.id",runId),
@@ -273,10 +273,11 @@ public class PayRegisters {
   if(r.isEmpty())throw new Violation("not_found");
   return new LinkedHashMap<>(r.getFirst());
  }
- /** A person's current grade, any open proposal and the full history (HR sees everything about staff: staff_read or payroll_read). */
+ /** A person's current grade, any open proposal and the full history: payroll, HR, the director and the person. */
  public Map<String,Object> gradeAssignments(Actor a,UUID staffId){
   if(!a.has(Perm.STAFF_READ)&&!a.has(Perm.PAYROLL_READ))throw new Violation("permission_denied");
   return db.scoped(a,()->{
+   if(!a.readsPay()&&!db.ownRecord(staffId))throw new Violation("permission_denied");   // it shows the monthly base
    if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=?",staffId).isEmpty())throw new Violation("not_found");
    List<Map<String,Object>> all=db.rows("SELECT "+GA_COLS+" FROM medicuria_hr.staff_grade_assignments a JOIN medicuria_hr.pay_grades g ON g.id=a.grade_id WHERE a.staff_id=? ORDER BY a.created_at DESC,a.id",staffId);
    Map<String,Object> current=all.stream().filter(x->"APPROVED".equals(x.get("status"))).findFirst().orElse(null);

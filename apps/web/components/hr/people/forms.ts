@@ -384,7 +384,7 @@ export function editDetailsSpec(env:Env,own:boolean,ctx?:DetailsCtx):FormSpec{
     if(!r.ok||!identityChanged)return r;
    }
    return call("POST",`staff/${ctx.staffId}/details`,{key,body:{expectedVersion:ctx.staffVersion,givenName:v.given||null,familyName:v.family||null,
-    sex:v.sex||null,birthDate:v.born||null,nationality:v.nationality||null,idCard:v.idcard||null,maritalStatus:v.marital||null}});
+    sex:v.sex||null,birthDate:v.born||null,nationality:v.nationality||null,idCard:(v.idcard??"").trim()===idInit.idcard?null:v.idcard||null,maritalStatus:v.marital||null}});
   }:undefined,
   notConnected:t("Not connected: the staff record could not be read.","Non connecté : la fiche n’a pas pu être lue.")};
 }

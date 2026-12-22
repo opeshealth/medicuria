@@ -149,9 +149,8 @@ class PayRegistersPgIntegrationTest {
   // the stored figure cannot disagree with the rule, and content is immutable
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.part_month_pay SET pay_amount=1 WHERE id=?",id(fix)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.part_month_pay"));
-  assertEquals(2L,((Number)regs.listPartMonth(reader2(),s,null,0,25).get("total")).longValue());
+  assertEquals(2L,((Number)regs.listPartMonth(approver,s,null,0,25).get("total")).longValue());
  }
- Actor reader2(){return a(UUID.randomUUID(),Perm.PAYROLL_READ);}
 
  @Test void finalSettlementFollowsTheSettingsAndNeedsThreeDifferentPeople(){
   UUID s=activeStaff("FS1","300000");

@@ -758,9 +758,9 @@ paths:
       operationId: staffGet
       summary: Staff get
       description: Requires `m24:staff_read`. `identity` (sex, birth date, nationality, identity card, marital status) and the `reason` of a change
-        are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; the last reads the identity
-        card number with only its last three characters. Anybody else gets `identity` null and `privateShown` false. Each reading of another person's
-        private part writes an audit record.
+        are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; `m24:staff_private_read` alone
+        and `m24:staff_manage` alone read the identity card number with only its last three characters. Anybody else gets `identity` null and
+        `privateShown` false. Each reading of another person's private part writes an audit record.
       parameters:
       - name: id
         in: path
@@ -3784,7 +3784,8 @@ paths:
     get:
       operationId: adjustments
       summary: Adjustments
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -3872,7 +3873,8 @@ paths:
     get:
       operationId: runs
       summary: Runs
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: status
         in: query
@@ -3909,7 +3911,8 @@ paths:
     get:
       operationId: run
       summary: Run
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -4136,7 +4139,8 @@ paths:
     get:
       operationId: payments
       summary: Payments
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -4160,7 +4164,8 @@ paths:
     get:
       operationId: paymentList
       summary: Payment list
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: status
         in: query
@@ -4218,7 +4223,8 @@ paths:
     get:
       operationId: reconciliation
       summary: Reconciliation
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -4870,7 +4876,8 @@ paths:
       description: 'Requires `m24:staff_read`. Kinds medical, exposures and dosimetry are occupational-health records: they also require `m24:confidential_read`
         and are left out of a list that names no kind. Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the
         like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a
-        list that names no kind. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health
+        list that names no kind. Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or
+        are the caller''s own. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health
         kinds to `m24:staff_manage` and `m24:staff_approve`.'
       parameters:
       - name: kind
@@ -5254,7 +5261,8 @@ paths:
     get:
       operationId: runPaymentMethods
       summary: Run payment methods
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -5530,7 +5538,8 @@ paths:
     get:
       operationId: advances
       summary: Advances
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: staffId
         in: query
@@ -5601,7 +5610,8 @@ paths:
     get:
       operationId: advanceGet
       summary: Advance get
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: id
         in: path
@@ -5765,7 +5775,8 @@ paths:
     get:
       operationId: partMonthList
       summary: Part month list
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: staffId
         in: query
@@ -5836,7 +5847,8 @@ paths:
     get:
       operationId: partMonthGet
       summary: Part month get
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: id
         in: path
@@ -5895,7 +5907,8 @@ paths:
     get:
       operationId: settlements
       summary: Settlements
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: staffId
         in: query
@@ -5968,7 +5981,8 @@ paths:
     get:
       operationId: settlementGet
       summary: Settlement get
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: id
         in: path
@@ -6434,7 +6448,8 @@ paths:
     get:
       operationId: declarations
       summary: Declarations
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: status
         in: query
@@ -6499,7 +6514,8 @@ paths:
     get:
       operationId: declaration
       summary: Declaration
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -6558,7 +6574,8 @@ paths:
     get:
       operationId: declarationReturn
       summary: Declaration return
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -6582,7 +6599,8 @@ paths:
     get:
       operationId: payJournal
       summary: Pay journal
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -6606,7 +6624,8 @@ paths:
     get:
       operationId: payrollReportSummary
       summary: Payroll report summary
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: months
         in: query

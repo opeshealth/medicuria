@@ -264,8 +264,11 @@ public class StaffRecordService {
  static final Set<String> CONFIDENTIAL=Set.of("medical","exposures","dosimetry");
  /** Personal matters of a colleague: read by Human Resources and by m24:staff_private_read, refused to a plain staff_read and left out of its general list. */
  static final Set<String> PRIVATE=Set.of("note","attachment","documents","fam","edu","past","civil-changes","dependants","permits","probation","appraisals",
-  "improvement-plans","discipline","grievances","protected-reports","data-requests","letters","exit-interviews","redundancy","retirement","deaths","welfare","housing",
-  "medical-cover","claims","accidents","applications","interviews","preemployment","offers");
+  "improvement-plans","discipline","grievances","protected-reports","data-requests","letters","exit-interviews","redundancy","retirement","welfare","housing",
+  "claims","accidents","applications","interviews","preemployment","offers");
+ /** What a colleague earns, owes or is paid: payroll, Human Resources, the director and the person. */
+ static final Set<String> PAY=Set.of("promotions","premiums","bonuses","attachments","bonds","payment-issues","journals","cnps-registration","cnps-declarations","tax-declarations",
+  "annual-returns","medical-cover","deaths");
  /** Inputs a step may carry but does not require (the drawing's optional late fields). */
  private static final Map<String,Set<String>> OPTIONAL_INPUTS=Map.of("medical|record",Set.of("clinical"));
  /** V530 kinds a member of staff raises for themselves through POST /me/staff-records (the drawing's "self" create). */
@@ -432,15 +435,16 @@ public class StaffRecordService {
   for(String k:kinds){spec(k);guard(a,k);}
   return db.scoped(a,()->{
    confidentialRead(a,kinds,staff);
-   String seen=String.join(",",kinds.stream().filter(PRIVATE::contains).sorted().toList());
+   String seen=String.join(",",kinds.stream().filter(k->PRIVATE.contains(k)||PAY.contains(k)).sorted().toList());
    boolean own=staff!=null&&db.ownRecord(staff);
    // The person reads their own records, except the notes and protected reports Human Resources keeps.
-   if(!a.readsPrivate()&&!seen.isEmpty()&&(!own||kinds.contains("note")||kinds.contains("protected-reports")))throw new Violation("permission_denied");
-   if(a.readsPrivate()&&(kinds.isEmpty()||!seen.isEmpty())&&!own)db.auditPrivateRead(a,staff,kinds.isEmpty()?"records":seen);
+   if(!a.readsPrivate()&&kinds.stream().anyMatch(PRIVATE::contains)&&(!own||kinds.contains("note")||kinds.contains("protected-reports")))throw new Violation("permission_denied");
+   if(!a.readsPay()&&!own&&kinds.stream().anyMatch(PAY::contains))throw new Violation("permission_denied");
+   if(kinds.isEmpty()?a.readsPrivate()&&!own:!seen.isEmpty()&&!own)db.auditPrivateRead(a,staff,kinds.isEmpty()?"records":seen);
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(!kinds.isEmpty()){w.append(" AND r.kind = ANY(?)");args.add(kinds.toArray(new String[0]));}
    // occupational-health entries never appear on a general (unfiltered) list, even for the health service
-   else{Set<String> hidden=new TreeSet<>(CONFIDENTIAL);if(!a.readsPrivate())hidden.addAll(PRIVATE);w.append(" AND NOT (r.kind = ANY(?))");args.add(hidden.toArray(new String[0]));}
+   else{Set<String> hidden=new TreeSet<>(CONFIDENTIAL);if(!a.readsPrivate())hidden.addAll(PRIVATE);if(!a.readsPay())hidden.addAll(PAY);w.append(" AND NOT (r.kind = ANY(?))");args.add(hidden.toArray(new String[0]));}
    if(staff!=null){w.append(" AND r.staff_id=?");args.add(staff);}
    if(status!=null){w.append(" AND r.status=?");args.add(status);}
    String f=" FROM medicuria_hr.staff_records r LEFT JOIN medicuria_hr.staff s ON s.id=r.staff_id LEFT JOIN medicuria_hr.departments d ON d.id=s.department_id";

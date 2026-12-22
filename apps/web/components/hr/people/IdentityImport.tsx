@@ -68,6 +68,8 @@ export function IdentityImport({onClose}:{onClose:()=>void}){
    // One key per person and number, kept until an answer: sending again after a lost answer changes nothing twice.
    const key=keys.current.get(intent)??newKey();keys.current.set(intent,key);
    const a=await call("POST",`staff/${r.person!.id}/details`,{key,body:{expectedVersion:r.held!.version,idCard:r.card}});
+   // The number was already there (a job that sees it masked cannot tell before): nothing to do.
+   if(!a.ok&&a.details.includes("nothing_changed")){saved.set(r.person!.id,{version:r.held!.version,card:null});continue;}
    if(a.ok){saved.set(r.person!.id,{version:r.held!.version+1,card:null});continue;}
    if(a.status<400||a.status>=500||a.status===401||a.status===408||a.status===429){stopped=true;break;}
    keys.current.delete(intent);
