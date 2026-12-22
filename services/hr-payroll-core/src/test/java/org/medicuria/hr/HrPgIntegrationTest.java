@@ -1976,7 +1976,7 @@ class HrPgIntegrationTest {
   LocalDate month=LocalDate.parse("2026-08-01");
   var other=body(ok(regs.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(colleague,"ADVANCE","100000","40000",month,null,"school fees"))));
   var own=body(ok(regs.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(mine,"ADVANCE","50000","25000",month,null,"school fees"))));
-  for(UUID s:List.of(colleague,mine))ok(records.create(officer,k(),new StaffRecordService.RecordRequest("premiums",s,Map.of("kind","RISK","amount","15000","from","2026-08-01"))));
+  for(UUID s:List.of(colleague,mine))ok(records.create(officer,k(),new StaffRecordService.RecordRequest("premiums",s,Map.of("kind","NIGHT","amount","15000","from","2026-08-01"))));
 
   // the nurse: nothing of a colleague, everything of their own
   UUID none=k();
