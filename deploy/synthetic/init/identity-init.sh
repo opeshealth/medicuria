@@ -104,7 +104,7 @@ fi
 # Emergency access: doctors and nurses may ask; the access reviewer and the privacy reviewer review.
 ADMIN=$(sub itadmin); REVIEWER=$(sub identityreviewer); PRIVACY=$(sub privacyreviewer)
 # Emergency-access overview (see only, no review power): the hospital director and the acting director.
-DIRECTORS="$(sub hospitaldirector) $(sub actingdirector) $(sub jobhospitaldirector) $(sub jobhospitaldirector2)"
+DIRECTORS="$(sub hospitaldirector) $(sub actingdirector) $(sub jobhospitaldirector) $(sub jobhospitaldirector2) $(sub hospitalreviewer2)"
 V="now()+interval '1 year'"
 {
   echo "SET ROLE medicuria_identity_owner; SELECT set_config('medicuria.cell','$CELL',false);"
