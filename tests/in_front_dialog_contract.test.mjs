@@ -61,7 +61,7 @@ const converted=[
  "components/settings/ModuleSettingsPanel.tsx","components/nutrition/PrintPreview.tsx",
  // Section C: a chosen record opens in front of its list.
  "components/audit/AuditWorkbench.tsx","components/blood-bank/BloodBankWorkbench.tsx","components/patient-portal/PatientPortal.tsx","components/devices-and-gateways/M36Workbench.tsx",
- "components/insurance/InsuranceWorkbench.tsx","components/pharmacy/PharmacyWorkbench.tsx",
+ "components/pharmacy/PharmacyWorkbench.tsx",
  "components/lab/ExpectedResultWorklist.tsx","components/lab/LabResultSteps.tsx",
  "components/referrals/ReferralWorkbench.tsx",
 ];
@@ -146,7 +146,7 @@ test("a confirmation asked inside an open dialog is its inline bar, never a seco
  assert.match(read("components/settings/ModuleSettingsPanel.tsx"),/useInFrontConfirm\(\)/);
  assert.match(read("components/facility-configuration/SettingsRegister.tsx"),/useInFrontConfirm\(\)/);
  assert.match(read("components/identity-and-access/ScreensWorkbench.tsx"),/runDlg\(inFront\?\?ask\)/);
- for(const file of ["components/blood-bank/BloodBankWorkbench.tsx","components/devices-and-gateways/M36Workbench.tsx","components/surgery-and-theatre/M14Workbench.tsx","components/insurance/InsuranceWorkbench.tsx"])
+ for(const file of ["components/blood-bank/BloodBankWorkbench.tsx","components/devices-and-gateways/M36Workbench.tsx","components/surgery-and-theatre/M14Workbench.tsx"])
   assert.match(read(file),/useInFrontAwareConfirm\(/,file);
 });
 

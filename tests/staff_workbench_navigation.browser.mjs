@@ -23,7 +23,7 @@ try{
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {BillingWorkbench} from "@workbench/m19/BillingWorkbench.tsx";
-import {InsuranceWorkbench} from "@workbench/insurance/InsuranceWorkbench.tsx";
+import {DrawnInsurance} from "@workbench/billing-and-cashier/cx/InsuranceRoute.tsx";
 import {PrivacyWorkbench} from "@workbench/privacy/PrivacyWorkbench.tsx";
 import {ScreensWorkbench} from "@workbench/m33/ScreensWorkbench.tsx";
 import {GrantAdminWorkbench} from "@workbench/m33/GrantAdminWorkbench.tsx";
@@ -35,7 +35,7 @@ import {AnFrame} from "@workbench/analytics/ui.tsx";
 import {NutritionFrame} from "@workbench/nutrition/ui.tsx";
 const hosts=[
   <BillingWorkbench initial="S01"/>,
-  <InsuranceWorkbench screen="M20-S01"/>,
+  <DrawnInsurance page="cover"/>,
   <PrivacyWorkbench screen="M32-S01"/>,
   <ScreensWorkbench screen="M33-S01"/>,
   <GrantAdminWorkbench screen="M33-S03"/>,

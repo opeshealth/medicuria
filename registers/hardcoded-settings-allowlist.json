@@ -2695,6 +2695,14 @@
    "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
   },
   {
+   "file": "apps/web/app/layout.tsx",
+   "kind": "hospital_name",
+   "text": "Integrated Hospital",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Medicuria product descriptor in the page description (Integrated Hospital Information System), not the name of a hospital."
+  },
+  {
    "file": "apps/web/lib/brand/marks.mjs",
    "kind": "hospital_name",
    "text": "Integrated Hospital",
@@ -5037,6 +5045,46 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network limit for the answer with the hospital's public name and seal; the page shows without it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingService.java",
+   "kind": "duration",
+   "text": "interval '15 seconds'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "First wait before an unanswered closure of a sign-in is sent again; no hospital choice, the closure itself is always sent."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingService.java",
+   "kind": "duration",
+   "text": "interval '15 minutes'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait between two tries to close a sign-in."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Midnight at the end of the last working day, when the setting leaving_access_end_hour is 24."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the sign-in service; the order is sent again."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer of the sign-in service; the order is sent again."
   }
  ]
 }

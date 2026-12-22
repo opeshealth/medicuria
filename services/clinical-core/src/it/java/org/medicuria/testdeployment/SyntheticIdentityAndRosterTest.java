@@ -171,7 +171,7 @@ final class SyntheticIdentityAndRosterTest {
   assertTrue(r.forVerifiedIdentity(id.apply(nurse)).isEmpty()&&!r.current(id.apply(nurse),now));
   assertTrue(r.current(id.apply(actor),now),"the file does not depend on the identity database");
   // The four settings go together.
-  assertNull(IdentityStaffRights.configured(k->null));
-  assertThrows(SyntheticDeploymentRefused.class,()->IdentityStaffRights.configured(k->k.endsWith("DB_URL")?"jdbc:postgresql://127.0.0.1/none":null));
+  assertNull(SyntheticStaffRights.configured(k->null,java.util.Map.of()));
+  assertThrows(SyntheticDeploymentRefused.class,()->SyntheticStaffRights.configured(k->k.endsWith("DB_URL")?"jdbc:postgresql://127.0.0.1/none":null,java.util.Map.of()));
  }
 }

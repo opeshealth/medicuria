@@ -88,7 +88,7 @@ public final class SyntheticTestCompositionRoot {
   // Staff members added on screen (services/identity/db/staff_onboarding_v1.sql) are not in the file: with the four settings their approved jobs are read
   // from the identity database at each request. Without the settings the file stays the only source.
   var listed=withPatientDirectory(SyntheticRoster.load(cfg.rosterFile()),ds,directoryCache);
-  var staffRights=IdentityStaffRights.configured(env);
+  var staffRights=SyntheticStaffRights.configured(env,System.getenv());
   var roster=staffRights==null?listed:listed.withStaff(staffRights);
   var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(31)));
   BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);

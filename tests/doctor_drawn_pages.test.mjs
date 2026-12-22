@@ -111,7 +111,7 @@ test("a same-address task link on a drawn page opens the existing screen on its 
   assert.match(more, /if\(path!==window\.location\.pathname\)return;/);
   assert.match(more, /const taken=takeActivePatient\(\);\n  if\(!taken\)return;\n  handOffActivePatient\(/);
   assert.match(more, /setMode\("task"\);/);
-  assert.match(more, /content:<div onClick=\{sameAddressTask\}>\{drawn\}<\/div>/);
+  assert.match(more, /<div onClick=\{sameAddressTask\}>\{drawn\}<\/div>/);
 });
 test("a failed, refused or signed-out laboratory status read is reported, never shown as a complete list", () => {
   const orders = read("apps/web/components/dashboards/doctor/OrdersPage.tsx");
@@ -162,4 +162,17 @@ test("total-doctor-pages round 3: drawn profile tabs, record tokens and working 
  assert.match(pa,/handOffActivePatient\(\{patient,target:"care-chart"\}\)/,"Health record hands the patient to the care chart");
  const pts=read(DIR+"/DoctorPatients.tsx");
  assert.doesNotMatch(pts,/notBuilt/,"no Patients button is left as not built");
+});
+
+// Owner, 22 December 2026: no row of buttons above the heading, no "Other ... screens" block under the list.
+test("the pages' lesser actions and sibling pages are under one More button in the heading card",()=>{
+ const base="apps/web/components/dashboards/doctor/";
+ const more=read(base+"PageMore.tsx");
+ assert.match(more,/if\(all\.length===1\)return entry\(all\[0\],s\.button\);/);assert.match(more,/lang==="fr"\?"Plus":"More"/);assert.match(more,/e\.key==="Escape"/);
+ for(const f of ["OrdersPage.tsx","ResultsInbox.tsx","pages/ReferralsPage.tsx","pages/PatientsPage.tsx","drawn/DoctorInpatients.tsx"])assert.match(read(base+f),/<PageMore /,f);
+ assert.match(read("apps/web/components/nursing/NurseIdentityProfile.tsx"),/<PageMore /);
+ for(const f of ["DrawnMore.tsx","OrdersPage.tsx","ResultsInbox.tsx","pages/PageKit.tsx","pages/ReferralsPage.tsx","pages/PatientsPage.tsx","drawn/Kit.tsx","drawn/DoctorAppointments.tsx","drawn/DoctorFollowUps.tsx","drawn/DoctorInpatients.tsx"])
+  assert.doesNotMatch(read(base+f),/OtherScreens|MoreScreens|TopButtons|TabbedScreenStack|Other [a-z& -]* ?screens"|Autres écrans/,f);
+ // The task screen of Orders and of Results is still one press away.
+ assert.match(read(base+"DrawnMore.tsx"),/<TaskScreen\.Provider value=/);
 });

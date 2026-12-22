@@ -3,7 +3,7 @@
  * Inpatients and Ward & beds, exactly as drawn (2-doctor.html, menus "Inpatients" and "Ward & beds", 13 Dec 2026): the page buttons above
  * (Ward round; Theatre list, Death record; Admit or transfer, Discharge), the head with Admit a patient, the four tiles, the tabs My patients
  * / Ward & beds / Discharges, the list (Bed, Patient, MRN, Day, Diagnosis, Latest vitals, State, Action: Open), the bed tiles per ward with
- * the four counts, "Other inpatients screens" and the two charts; the drawers: the patient's bed (Item/Detail, Ward round note, Save ward
+ * the four counts, the head's More button and the two charts; the drawers: the patient's bed (Item/Detail, Ward round note, Save ward
  * round, Order or prescribe, Give a task, Transfer, Discharge, Full record), a free or reserved bed, Admit a patient, Transfer, Discharge.
  *
  * Reads (beds service, M04): the stays the doctor is responsible for (/api/beds/proxy/encounter-worklist-mine), each stay's bed

@@ -121,7 +121,6 @@
 .joint{width:10px;height:2px;background:var(--border-strong)}
 .joint[data-done]{background:var(--navy)}
 
-/* "Other n screens" (more()): margin-top 14px; the buttons flex wrap gap 6px, margin-top 5px. */
 
 /* Chart cards (data-doc_charts): grid auto-fit min 300px, gap 12, margin-top 12; card white 1px radius 9 padding 14px 16px. */
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:12px}

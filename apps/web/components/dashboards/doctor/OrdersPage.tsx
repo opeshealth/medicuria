@@ -18,7 +18,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {api as bloodApi,type Unit as BloodUnit} from "../../../lib/blood-bank/client";
 import Link from "next/link";
-import {ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,ScanLine,Send,Store,TestTube,User} from "lucide-react";
+import {ChevronRight,ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,ScanLine,Send,Store,TestTube,User} from "lucide-react";
 import {SOURCES,imagingState,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {LAB_ORDER_STATUSES} from "../../../lib/dashboards/diagnostics.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
@@ -217,7 +217,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
    actions={<>{newOrder&&<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>}
-    {inHead&&extras.map(({key,icon:I,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
+    {inHead&&extras.map(({key,icon:I=ChevronRight,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
      :<button key={key} type="button" className={"button-secondary "+drawn.headMinor} onClick={onClick}><I aria-hidden="true"/>{label}</button>)}
     <PageMore items={inHead?[units]:[...extras,units]} screens={ORDER_SCREENS} lang={lang}/></>}/>
   {toast}

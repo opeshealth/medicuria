@@ -48,7 +48,8 @@ class GeneratedFeedConfigTest {
  Run exec(ProcessBuilder b)throws Exception{
   Path o=Files.createTempFile(out,"out",""),e=Files.createTempFile(out,"err","");
   Process p=b.redirectOutput(o.toFile()).redirectError(e.toFile()).start();
-  if(!p.waitFor(120,TimeUnit.SECONDS)){p.destroyForcibly().waitFor();fail("process did not finish: "+Files.readString(e));}
+  // With no database answering, each source waits its pool's 10 seconds in turn, and there are more than 20 sources.
+  if(!p.waitFor(420,TimeUnit.SECONDS)){p.destroyForcibly().waitFor();fail("process did not finish: "+Files.readString(e));}
   return new Run(p.exitValue(),Files.readString(o),Files.readString(e));
  }
  /** A separate JVM through the image's own entry point, so each call is a worker restart. */

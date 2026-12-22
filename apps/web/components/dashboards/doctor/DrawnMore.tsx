@@ -5,8 +5,8 @@
  * the drawn page first only when no patient was handed to the screen. Every figure is what a read returned; nothing is invented.
  */
 import {startTransition,useEffect,useState,type ComponentType,type ReactNode,type SVGProps,type MouseEvent} from "react";
-import {CircleDashed} from "lucide-react";
-import {TabbedScreenStack} from "../../app-shell/TabbedScreenStack";
+import {ArrowLeft,CircleDashed} from "lucide-react";
+import {TaskScreen} from "./PageMore";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {cachedGetJson} from "../../../lib/request-cache.mjs";
 import {readTwice} from "../../../lib/read-again.mjs";
@@ -82,12 +82,12 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
 }
 
 /**
- * The drawn page first, the existing screen beside it, but only when the screen was opened from the menu. A patient handed over by a row,
- * an alert or a link (or an older address with a key) opens the existing screen straight away, so no task link ever lands on a list:
- * the hand-over is read here and handed on again, unchanged, to the screen that acts on it.
+ * The drawn page, and the task screen behind it. Opened from the menu, the drawn page shows alone; its More button opens the task screen, which
+ * then has a Back button. A patient handed over by a row, an alert or a link (or an older address with a key) opens the task screen straight
+ * away, so no task link ever lands on a list: the hand-over is read here and handed on again, unchanged, to the screen that acts on it.
  */
 export function DrawnFirst({drawn,existing,drawnLabel,existingLabel}:{drawn:ReactNode;existing:ReactNode;drawnLabel:{en:string;fr:string};existingLabel:{en:string;fr:string}}){
- const [mode,setMode]=useState<"unknown"|"task"|"menu">("unknown");
+ const [mode,setMode]=useState<"unknown"|"task"|"menu">("unknown"),[asked,setAsked]=useState(false),[lang]=useShellLanguage();
  useEffect(()=>{
   const keyed=typeof window!=="undefined"&&!!window.location.search&&new URLSearchParams(window.location.search).size>0;
   const taken=keyed?null:takeActivePatient();
@@ -109,11 +109,10 @@ export function DrawnFirst({drawn,existing,drawnLabel,existingLabel}:{drawn:Reac
   startTransition(()=>{setMode("task");});
  };
  if(mode==="unknown")return null;
+ const word=(w:{en:string;fr:string})=>lang==="fr"?w.fr:w.en;
  if(mode==="task")return <>{existing}</>;
- return <TabbedScreenStack tabs={[
-  {id:"drawn",labelEn:drawnLabel.en,labelFr:drawnLabel.fr,content:<div onClick={sameAddressTask}>{drawn}</div>},
-  {id:"screen",labelEn:existingLabel.en,labelFr:existingLabel.fr,content:existing},
- ]}/>;
+ if(asked)return <div className={s.behind} data-task-screen=""><button type="button" className={"button-secondary "+s.back} onClick={()=>startTransition(()=>setAsked(false))}><ArrowLeft aria-hidden="true"/>{(lang==="fr"?"Retour à : ":"Back to ")+word(drawnLabel)}</button>{existing}</div>;
+ return <TaskScreen.Provider value={{label:word(existingLabel),open:()=>startTransition(()=>setAsked(true))}}><div onClick={sameAddressTask}>{drawn}</div></TaskScreen.Provider>;
 }
 
 /** Minutes since a time, on the hospital's clock as the browser sees it; null for a missing or future time. */

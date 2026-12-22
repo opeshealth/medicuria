@@ -45,3 +45,8 @@
 .jumpSelect{min-height:44px;max-width:100%;border:1px solid var(--border-strong);border-radius:6px;padding:0 10px;font:inherit;background:var(--surface);color:var(--text)}
 .jumpSelect:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:767px){.jumpSelect{min-height:48px}}
+/* The task screen opened from More: its Back button, then the screen. */
+.behind{display:grid;gap:12px;min-width:0}
+.back.back{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.back svg{width:16px;height:16px;flex:none}
+@media(max-width:767px){.back.back{min-height:48px}}

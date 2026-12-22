@@ -67,10 +67,11 @@ const DRAWN = (() => {
 })();
 const sidebarItem = (page, lang) => page.locator("#app-sidebar").getByRole("link", {name: DRAWN[lang], exact: true});
 const screenRoot = (page, id) => page.locator(`#app-content section[data-screen-id="${id}"]`);
-// M08-S01 opened from the menu shows the drawn order list first (DrawnFirst); its second tab is the medication worklist itself.
+// M08-S01 opened from the menu shows the drawn order list first (DrawnFirst); its More button opens the medication worklist itself.
 async function openWorklistTab(page) {
   await page.locator("#app-content [data-drawn-orders]").first().waitFor({ timeout: 15000 });
-  await page.locator('#app-content [data-tabbed-screen-stack] [role="tab"]').nth(1).click();
+  await page.locator("#app-content [data-page-more] > summary").click();
+  await page.locator("#app-content [data-page-more]").getByRole("button", { name: /^(Medication worklist|Liste des médicaments)/ }).click();
 }
 async function assertActive(page, id, lang) {
   const screen = M08.screens.find(s => s.id === id);

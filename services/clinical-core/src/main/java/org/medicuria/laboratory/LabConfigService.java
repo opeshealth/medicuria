@@ -228,7 +228,7 @@ public final class LabConfigService {
  public List<Map<String, Object>> list(TrustedAccessContext a, String kind) {
   k.guard(a, "lab:read");
   if (!KINDS.contains(kind)) throw new Refused("invalid_config");
-  return k.tx(c -> query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 500", r -> {
+  List<Map<String, Object>> all = k.tx(c -> query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 10001", r -> {
    Map<String, Object> m = new LinkedHashMap<>();
    String[] names = {"configId", "kind", "testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "version", "sourceRef", "status", "proposedBy", "proposedAt", "reviewedBy", "reviewedAt", "reviewNote"};
    for (int i = 0; i < names.length; i++) {
@@ -248,6 +248,9 @@ public final class LabConfigService {
    m.put("proposedByMe", a.actorId().toString().equals(m.get("proposedBy")));
    return m;
   }, kind));
+  // Every version is given (83 tests, each with its reference and critical limits), or the read is refused: a cut catalogue would hide a test.
+  if (all.size() > 10_000) throw new Refused("list_too_long");
+  return all;
  }
 
  // ---- internal lookups used by the other services (inside their transaction) ----

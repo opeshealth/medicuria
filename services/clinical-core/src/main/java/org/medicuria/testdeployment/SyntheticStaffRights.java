@@ -11,20 +11,20 @@ import javax.sql.DataSource;
  * job stops the next request. The login may only take the NOLOGIN grant feed reader role, inside the transaction. The database decides; any failure
  * is no rights.
  */
-final class IdentityStaffRights implements SyntheticRoster.StaffRights {
+final class SyntheticStaffRights implements SyntheticRoster.StaffRights {
  static final String PREFIX="MEDICURIA_TEST_STAFF_IDENTITY_";
  private final DataSource source;private final UUID cell;
- IdentityStaffRights(DataSource source,UUID cell){this.source=Objects.requireNonNull(source);this.cell=Objects.requireNonNull(cell);}
+ SyntheticStaffRights(DataSource source,UUID cell){this.source=Objects.requireNonNull(source);this.cell=Objects.requireNonNull(cell);}
 
  /** DB_URL, DB_USER, DB_PASSWORD and CELL_ID together, written by init/identity-init.sh; null when none is set. A part of them is a mistake: refused at start. */
- static IdentityStaffRights configured(Function<String,String> env){
+ static SyntheticStaffRights configured(Function<String,String> env,Map<String,String> pool){
   List<String> v=new ArrayList<>();
   for(String k:List.of("DB_URL","DB_USER","DB_PASSWORD","CELL_ID")){String x=env.apply(PREFIX+k);v.add(x==null?"":x.strip());}
   if(v.stream().allMatch(String::isEmpty))return null;
   if(v.stream().anyMatch(String::isEmpty))throw new SyntheticDeploymentRefused("staff_identity_configuration");
   UUID cell;try{cell=UUID.fromString(v.get(3));}catch(IllegalArgumentException e){throw new SyntheticDeploymentRefused("staff_identity_configuration");}
   Properties p=new Properties();p.setProperty("user",v.get(1));p.setProperty("password",v.get(2));
-  return new IdentityStaffRights(org.medicuria.persistence.PooledDataSource.secondary("clinical-staff-identity",v.get(0),p,System.getenv(),"MEDICURIA_DB_POOL_SIZE_STAFF_IDENTITY",4),cell);
+  return new SyntheticStaffRights(org.medicuria.persistence.PooledDataSource.secondary("clinical-staff-identity",v.get(0),p,pool,"MEDICURIA_DB_POOL_SIZE_STAFF_IDENTITY",4),cell);
  }
 
  @Override public Optional<SyntheticRoster.Held> of(UUID actor,UUID tenant,UUID facility){

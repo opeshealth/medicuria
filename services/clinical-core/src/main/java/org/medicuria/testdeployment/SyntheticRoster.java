@@ -46,7 +46,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  public record Held(Set<String> capabilities,boolean patientScope){}
  private final StaffRights staff;
  private SyntheticRoster(Map<Key,Grant> grants,boolean facilityScope,PatientDirectory directory,StaffRights staff){this.grants=Map.copyOf(grants);this.facilityScope=facilityScope;this.directory=directory;this.staff=staff;}
- /** Adds the staff members of the identity database (IdentityStaffRights) to the file. */
+ /** Adds the staff members of the identity database (SyntheticStaffRights) to the file. */
  public SyntheticRoster withStaff(StaffRights s){return new SyntheticRoster(grants,facilityScope,directory,Objects.requireNonNull(s));}
  private Optional<Held> staff(Key k){
   if(staff==null||grants.containsKey(k))return Optional.empty();

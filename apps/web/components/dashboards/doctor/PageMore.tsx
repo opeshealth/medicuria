@@ -4,18 +4,23 @@
  * buttons stands above the heading or under the list. One entry alone is shown as a plain button. A page is listed only when the signed-in
  * menu can open it.
  */
-import {useRef,type ComponentType,type SVGProps} from "react";
+import {createContext,useContext,useRef,type ComponentType,type SVGProps} from "react";
 import Link from "next/link";
-import {ChevronRight,Ellipsis} from "lucide-react";
+import {usePathname} from "next/navigation";
+import {ChevronRight,Ellipsis,PanelsTopLeft} from "lucide-react";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import s from "./page-more.module.css";
 
 export type MoreItem={key:string;icon?:ComponentType<SVGProps<SVGSVGElement>>;label:string;onClick?:()=>void;href?:string};
+/** The task screen that stands behind a drawn page (DrawnFirst): offered first in More. */
+export const TaskScreen=createContext<{label:string;open:()=>void}|null>(null);
+
 export function PageMore({items=[],screens=[],lang}:{items?:readonly MoreItem[];screens?:readonly string[];lang:"en"|"fr"}){
- const sidebar=useSidebarRoutes(),box=useRef<HTMLDetailsElement>(null);
+ const sidebar=useSidebarRoutes(),box=useRef<HTMLDetailsElement>(null),task=useContext(TaskScreen),here=usePathname();
  const pages=screens.flatMap((id):MoreItem[]=>{try{const href=screenPath(id);return sidebar.includes(href)?[{key:id,label:screenLabel(id,lang),href}]:[];}catch{return [];}});
- const all=[...items,...pages];
+ // The screen of this very address is the drawn page itself, so its link would lead nowhere: the task entry takes its place.
+ const all:MoreItem[]=[...items,...(task?[{key:"task-screen",icon:PanelsTopLeft,label:task.label,onClick:task.open}]:[]),...pages.filter(x=>x.href!==here)];
  const close=()=>{if(box.current)box.current.open=false;};
  const entry=({key,icon:I=ChevronRight,label,onClick,href}:MoreItem,cls:string)=>href
   ?<Link key={key} className={cls} href={href} prefetch={false} onClick={close}><I aria-hidden="true"/>{label}</Link>

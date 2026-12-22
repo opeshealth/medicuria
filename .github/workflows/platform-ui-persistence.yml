@@ -79,7 +79,7 @@ on:
       - 'apps/web/components/lab/**'
       - 'apps/web/components/imaging/**'
       - 'apps/web/components/pharmacy/**'
-      - 'apps/web/components/insurance/InsuranceWorkbench.tsx'
+      - 'apps/web/components/billing-and-cashier/cx/Insurance.tsx'
       - 'apps/web/components/*/ui.tsx'
       - 'apps/web/lib/*/i18n.ts'
       - 'apps/web/lib/facility-configuration/hierarchy.ts'

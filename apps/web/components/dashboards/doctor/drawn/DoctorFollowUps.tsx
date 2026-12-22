@@ -2,7 +2,7 @@
 /**
  * Follow-ups, exactly as drawn (2-doctor.html, menu "Follow-ups", last layer): Book follow-up, the four tiles (Due today, Coming up,
  * Missed — call them, Done), the tabs Today / Upcoming / Missed / Done, the "<tab> follow-ups" list (Patient, Why, Due, Where it stands,
- * Action: Start, Call, Details), the panel "Follow-up · name" (the call, the new date, Mark done), "Other follow-ups screens" (Discharge
+ * Action: Start, Call, Details), the panel "Follow-up · name" (the call, the new date, Mark done), the head actions (Discharge
  * planning, Discharge authorisation) and "Where follow-ups stand".
  *
  * Read: the doctor's follow-ups (/api/scheduling/proxy/follow-ups, V100 and V569) and the scheduling waitlist (/api/scheduling/proxy/waitlist/page),

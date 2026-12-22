@@ -243,8 +243,6 @@ test("drawn page bodies: one list card per page, the drawn charts read real endp
  // nothing the screens could do disappeared: every write they sent is still there
  for(const w of ['"POST","accounts"','"POST","charges"','"POST","shifts"','payments/"+pay+"/refunds','print/daily-reports','invoices/"+sel+"/issue','folios/${r.accountId}/interim-bill',
   'call("POST",configPath(kind),{body})','${configPath(dlg!.kind)}/${encodeURIComponent(dlg!.key)}/${dlg!.op}','"print/shifts/"+printId','ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings"'])assert.ok(sc.includes(w),w);
- const m20=readFileSync(path.join(root,"apps/web/components/insurance/InsuranceWorkbench.tsx"),"utf8");
- assert.match(m20,/Cover & permission/);assert.match(m20,/Couverture et accord/);assert.match(m20,/className=\{drawn\.tabs\}/);
 });
 
 // Exact pass (13 Dec 2026): the deviations of the first drafts are gone. No tab strip under a drawn sidebar; drawn head actions; every list in

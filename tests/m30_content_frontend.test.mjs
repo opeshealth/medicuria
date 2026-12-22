@@ -156,7 +156,7 @@ test("every control is wired or disabled with a visible reason; no dead links", 
    assert.match(m[0], /type="button"|type=\{/, `${f}: button without type`);
    if (!/role="tab"/.test(m[0]) && !/aria-pressed/.test(m[0]) && f !== "ui.tsx") assert.match(m[0], /onClick=/, `${f}: button without handler: ${m[0].slice(0, 80)}`);
   }
-  for (const m of src.matchAll(/<ActionButton\b(?:[^>"]|"[^"]*"|\{[^}]*\})*?\/>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
+  for (const m of src.matchAll(/<ActionButton\b(?:[^>"{]|"[^"]*"|\{[^}]*\})*?\/>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
  }
  const ui = read("components/content/ui.tsx");
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
