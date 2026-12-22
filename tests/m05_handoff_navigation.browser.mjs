@@ -103,7 +103,7 @@ try{
   const asking=()=>[...document.querySelectorAll("dialog[open]")],settle=()=>new Promise(done=>setTimeout(done,0));
   const same=()=>JSON.stringify(api.takeContext())===JSON.stringify(prior);
   const handler=window.__handoffHandlers["M05-S02"];
-  const primary={button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,preventDefault(){prevented++;}};
+  const primary={currentTarget:document.querySelector("a[data-m05-target=\"M05-S02\"]")??document.createElement("a"),button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,preventDefault(){prevented++;}};
   const unchanged=[];
   for(const modifier of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}]){if(!api.handOff(prior))throw Error("Missing synthetic session");handler({...primary,...modifier});await settle();unchanged.push(same());}
   const modifiedPrompts=asking().length,modifiedPrevented=prevented;

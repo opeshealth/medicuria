@@ -73,6 +73,7 @@ final class ImagingDirectSqlPgIntegrationTest {
 
  @Test void reportVerificationSeparationOfDutiesHoldsInTheDatabase()throws Exception{
   ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID req=s.acquiredRequest("CT",p);UUID v=submittedReport(req);
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}   // V1219: a second reader only where the hospital asks for one
   // the author, bound as themselves, cannot verify (policy filters the row) and cannot stamp someone else as verifier
   assertTrue(blocked(rl(),VERIFY,s.radiologist,v));
   assertTrue(blocked(rl(),VERIFY,s.radiologist2,v),"authors cannot impersonate a verifier");
@@ -99,6 +100,7 @@ final class ImagingDirectSqlPgIntegrationTest {
 
  @Test void submittedAndVerifiedContentIsImmutableAndNothingIsDeleted()throws Exception{
   ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID req=s.acquiredRequest("CT",p);UUID v=submittedReport(req);
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}   // V1219: a second reader only where the hospital asks for one
   assertTrue(blocked(rl(),"UPDATE imaging_report_versions SET findings='edited after submission',row_version=row_version+1 WHERE version_id=?",v));
   assertEquals("ROWS:0",actorMsg(rl(),"UPDATE imaging_report_versions SET findings='edited after submission',row_version=row_version+1 WHERE version_id=?",v),"policy: only DRAFT rows are editable by their author");
   assertTrue(ownerMsg("UPDATE imaging_report_versions SET findings='edited after submission',row_version=row_version+1 WHERE version_id=?",v).contains("submitted report content is immutable"));

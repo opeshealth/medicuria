@@ -234,7 +234,7 @@ final class NoteSigningAuthorityPgIntegrationTest {
  }
 
  @Test void registryGrantsAreFacilityScopedSoAnotherFacilitiesGrantNeverSigns()throws Exception{
-  ready();activate();UUID note=UUID.randomUUID();readyNote(note);
+  ready();activate();registrationFirst();UUID note=UUID.randomUUID();readyNote(note);
   UUID otherFacility=UUID.randomUUID();
   try(Connection c=admin()){
    exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",scope.tenant(),cell,otherFacility,"S-"+otherFacility);
