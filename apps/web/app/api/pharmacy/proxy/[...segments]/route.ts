@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
-import {validSegments,policy,upstreamRoute,scopedQuery,pharmacyModuleState} from "../../../../../lib/pharmacy/proxy-policy";
+import {validSegments,policy,upstreamRoute,scopedQuery,pharmacyModuleState,answerLimit} from "../../../../../lib/pharmacy/proxy-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
 /** M13 pharmacy BFF. GATED BUILD (Issue #71): refuses with 503 module_not_authorized unless explicitly enabled AND authorised; 503 cell_not_integrated until a trusted origin exists. */
 type Context={params:Promise<{segments:string[]}>};
@@ -59,7 +59,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(![200,201,400,401,403,404,405,409,415,422,503].includes(res.status))
    return fail("pharmacy_upstream_unavailable",503);
   const raw=await res.text();
-  if(raw.length>1048576)return fail("response_too_large",503);
+  if(raw.length>answerLimit(route))return fail("response_too_large",503);
   let value;
   try{value=JSON.parse(raw);}catch{return fail("pharmacy_protocol_error",503);}
   return NextResponse.json(value,{status:res.status,headers:{

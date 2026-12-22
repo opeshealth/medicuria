@@ -86,3 +86,10 @@ export function validSegments(parts:unknown):parts is string[]{
 export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_ROUTES:POST_ROUTES).some(r=>r.test(route));}
 export function upstreamRoute(route:string){return PHARMACY_UPSTREAM_BASE+route;}
 export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
+
+/**
+ * The most characters one answer may have. The service sends some lists whole, never cut (Db.whole, at most 10,000 rows): the stock with every
+ * batch, and the active medicine reference. A hospital with a few thousand batches passes 1 MiB, and the home then said "could not be read".
+ */
+const WHOLE_LISTS=/^(?:stock|medicine-reference\/(?:pending|active)|config\/[A-Z_]{4,30})$/;
+export function answerLimit(route:string):number{return WHOLE_LISTS.test(route)?12*1048576:1048576;}
