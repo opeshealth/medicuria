@@ -51,6 +51,8 @@
 .cvw-primary:hover{background:var(--action-hover)}
 .cvw-secondary{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
 .cvw-secondary:hover{background:var(--surface-subtle)}
+/* A step's hidden "saved" label stays inside its step: without this it widened the whole page on a phone. */
+.cvw-step{position:relative}
 .cvw-table-wrap{overflow-x:auto;border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface)}
 .cvw-table{width:100%;border-collapse:collapse;font-size:var(--type-small)}
 .cvw-table th,.cvw-table td{padding:var(--space-3);text-align:left;border-bottom:1px solid var(--divider);vertical-align:top}
