@@ -2350,6 +2350,15 @@
      },
      "403": {
       "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
      }
     }
    }

@@ -85,7 +85,8 @@ class M19BillingContractTest(unittest.TestCase):
             "clearance": "PaymentClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
             "consultationFees": "ConsultationFeeService.java", "folios": "FolioService.java",
             "expenses": "ExpenseService.java", "adjustments": "InvoiceAdjustmentService.java", "ledgerReports": "LedgerReportService.java",
-            "deposits": "DepositService.java", "storesJournal": "StoresJournalImportService.java"}.items()}
+            "deposits": "DepositService.java", "storesJournal": "StoresJournalImportService.java",
+            "feeSetup": "ConsultationFeeSetup.java"}.items()}
         self.ops = {(m, p): o for p, ms in self.doc["paths"].items() for m, o in ms.items()}
 
     def java(self):
@@ -99,7 +100,7 @@ class M19BillingContractTest(unittest.TestCase):
             with self.subTest(route=f"{m.upper()} {p}"):
                 op = self.ops[(m, p)]
                 self.assertEqual(ctl, op["x-java-controller"])
-                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
                 if call is None:
                     self.assertNotIn("x-java-service-method", op)
                     self.assertEqual([], declared(op), "an operation with no service call declares no permission")
@@ -115,7 +116,7 @@ class M19BillingContractTest(unittest.TestCase):
                 continue
             with self.subTest(route=p):
                 op = self.ops[(m, p)]
-                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
                 src = "".join(bodies(self.svc[svc_key(ctl, call.group(1))], call.group(2))) + seg if call else seg
                 fields = sorted({f.strip().strip('"') for g in re.findall(r'Body\.of\((?:raw==null\?Map\.of\(\):raw|raw|body),([^)]*)\)', src) for f in g.split(",") if f.strip().startswith('"')})
                 self.assertEqual(fields, body_fields(op))
