@@ -3,7 +3,9 @@
  * Staff read them without it (owner, 22 December 2026). Only the exact wordings the set-up scripts wrote are changed, only in the named fields of an
  * answer that is read, never in what is saved, and never in a patient's name.
  */
-const KNOWN = [[/^SYNTHETIC-DEMO invented tariff - not/, "Invented price - not"], [/ \(SYNTHETIC-DEMO tariff\)$/, ""], [/^SYNTHETIC(?:-DEMO)? demo (?:value|use only) - not/, "Not"], [/^Demo use only - not/, "Not"],
+const KNOWN = [[/^SYNTHETIC-DEMO invented tariff - not.*$/, "Price to be confirmed by the hospital"], [/ \(SYNTHETIC-DEMO tariff\)$/, ""],
+  // The set-up never claims an approval: these values stand until the hospital confirms or replaces them.
+  [/^(?:SYNTHETIC(?:-DEMO)? demo (?:value|use only) - not|Demo use only - not|Not) clinically approved/, "Standard default, to be confirmed by the hospital"],
   [/^SYNTHETIC(?:-DEMO)?[ :]+(?=\S)/, ""]];
 export function plainLabel(text) {
   for (const [old, words] of KNOWN) if (old.test(text)) { const out = text.replace(old, words); return out && out[0].toUpperCase() + out.slice(1); }

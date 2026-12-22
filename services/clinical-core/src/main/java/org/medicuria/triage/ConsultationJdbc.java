@@ -279,9 +279,9 @@ public final class ConsultationJdbc {
    return new HomeSettingsOutcome(false,version);
   });
  }
- /** The facility staff register (M05 practitioner_registry): id, profession code in {@code role}, name. */
+ /** The facility staff register (M05 practitioner_registry): id, profession code in {@code role}, name (without the set-up marker of an older installation). */
  public List<Staff> staffRegister(){
-  return tx(c->SafetySql.query(c,"SELECT practitioner_id,profession_code,display_name FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 300",
+  return tx(c->SafetySql.query(c,"SELECT practitioner_id,profession_code,CASE WHEN display_name ~ '^SYNTHETIC +[^ ]' THEN upper(left(regexp_replace(display_name,'^SYNTHETIC +',''),1))||substr(regexp_replace(display_name,'^SYNTHETIC +',''),2) ELSE display_name END FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 300",
    r->new Staff(r.getObject(1,UUID.class),r.getString(2),r.getString(3))));
  }
  public void viewed(TrustedAccessContext a,UUID entryId,UUID patient,Instant now){

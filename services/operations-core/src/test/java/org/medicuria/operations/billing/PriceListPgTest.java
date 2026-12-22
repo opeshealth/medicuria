@@ -81,6 +81,25 @@ final class PriceListPgTest {
   assertEquals(List.of("PRO-1800","PRO-2800"),codes(last));   // the number is looked for in the code and in the name
  }
 
+ @Test void thePharmacyReadsMedicinePricesInForceAndNothingElseOfBilling(){
+  Fx f=fx();ground(f);
+  item(f,m("code","MED-101","description","Medicine one"),1500);add(f,"service-tariffs",m("sourceKind","DISPENSE","sourceCode","PROD-1","chargeCode","MED-101"));
+  item(f,m("code","LAB-101","description","A test"),700);add(f,"service-tariffs",m("sourceKind","LAB_TEST","sourceCode","TEST-1","chargeCode","LAB-101"));
+  // a proposed price is not a price yet
+  f.config().create(cmd(actor(maker,facility,"m19:config")),"tariff-prices",m("chargeCode","MED-101","currency","XTS","unitPriceMinor",1900,"effectiveFrom",Instant.now().plus(5,ChronoUnit.DAYS).toString(),"basisRef","TEST-TARIFF"));
+  var pharmacy=actor(UUID.randomUUID(),facility,"m19:medicine_price_read");
+  for(var a:List.of(pharmacy,reader())){
+   var rows=f.config().medicinePrices(a);assertEquals(1,rows.size());var one=rows.getFirst();
+   assertEquals(Set.of("productCode","amountMinor","currency","chargeCode"),one.keySet());
+   assertEquals("PROD-1",one.get("productCode"));assertEquals(1500L,((Number)one.get("amountMinor")).longValue());assertEquals("XTS",String.valueOf(one.get("currency")).trim());
+  }
+  assertTrue(f.config().medicinePrices(actor(UUID.randomUUID(),UUID.randomUUID(),"m19:medicine_price_read")).isEmpty(),"another facility sees nothing");
+  // the narrow grant opens no other read, and the laboratory's grant does not open this one
+  assertThrows(RuntimeException.class,()->f.config().labTestPrices(pharmacy));assertThrows(RuntimeException.class,()->f.config().tariffPrices(pharmacy));
+  assertThrows(RuntimeException.class,()->f.prices().page(pharmacy,q(null,null,null,null,null,12,null)));
+  for(String other:List.of("m19:lab_price_read","m22:read"))assertThrows(RuntimeException.class,()->f.config().medicinePrices(actor(UUID.randomUUID(),facility,other)),other);
+ }
+
  @Test void theSearchFindsCodeFrenchAndEnglishNamesWithoutAccentsAndNeverReadsAWildcard(){
   Fx f=fx();ground(f);var a=reader();
   item(f,m("code","IMA-101","description","Abdominal ultrasound","descriptionFr","\u00C9chographie de l\u2019abdomen","category","IMAGING","unit","EACH"),15000);

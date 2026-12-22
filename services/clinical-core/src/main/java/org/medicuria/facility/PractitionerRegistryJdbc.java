@@ -138,17 +138,22 @@ public final class PractitionerRegistryJdbc {
    return new Result(id,false);
   });
  }
+ /** Rows of this register are never edited; those an installation made before 22 December 2026 wrote carry the set-up marker, and staff read them without it. */
+ private static String shown(String column){
+  String plain="regexp_replace("+column+",'^SYNTHETIC +','')";
+  return "CASE WHEN "+column+" ~ '^SYNTHETIC +[^ ]' THEN upper(left("+plain+",1))||substr("+plain+",2) ELSE "+column+" END";
+ }
  public List<Map<String,Object>> list(TrustedAccessContext a){
   need(a,"authority:read");
-  return tx(c->rows(c,"SELECT practitioner_id AS \"practitionerId\",display_name AS \"displayName\",profession_code AS \"professionCode\",recorded_at AS \"recordedAt\" FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 500"));
+  return tx(c->rows(c,"SELECT practitioner_id AS \"practitionerId\","+shown("display_name")+" AS \"displayName\",profession_code AS \"professionCode\",recorded_at AS \"recordedAt\" FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 500"));
  }
  public Map<String,Object> details(TrustedAccessContext a,UUID practitioner){
   need(a,"authority:read");
   return tx(c->{
-   var p=rows(c,"SELECT practitioner_id AS \"practitionerId\",display_name AS \"displayName\",profession_code AS \"professionCode\",recorded_at AS \"recordedAt\" FROM practitioner_registry WHERE practitioner_id=?",practitioner);
+   var p=rows(c,"SELECT practitioner_id AS \"practitionerId\","+shown("display_name")+" AS \"displayName\",profession_code AS \"professionCode\",recorded_at AS \"recordedAt\" FROM practitioner_registry WHERE practitioner_id=?",practitioner);
    if(p.isEmpty())throw new Refused("not_found");
    var out=new LinkedHashMap<String,Object>(p.getFirst());
-   out.put("credentials",rows(c,"SELECT credential_id AS \"credentialId\",credential_code AS \"credentialCode\",issuing_body AS \"issuingBody\",credential_number AS \"number\",evidence_ref AS \"evidenceRef\",valid_from AS \"validFrom\","
+   out.put("credentials",rows(c,"SELECT credential_id AS \"credentialId\",credential_code AS \"credentialCode\","+shown("issuing_body")+" AS \"issuingBody\",credential_number AS \"number\",evidence_ref AS \"evidenceRef\",valid_from AS \"validFrom\","
     +"valid_until AS \"validUntil\",recorded_by AS \"recordedBy\",verified_by AS \"verifiedBy\",verified_at AS \"verifiedAt\",revoked_at AS \"revokedAt\",revoke_reason AS \"revokeReason\","
     +"CASE WHEN revoked_at IS NOT NULL THEN 'REVOKED' WHEN verification='REJECTED' THEN 'REJECTED' WHEN verification IS NULL THEN 'UNVERIFIED' WHEN valid_until<=clock_timestamp() THEN 'EXPIRED' "
     +"WHEN valid_from>clock_timestamp() THEN 'NOT_YET_VALID' ELSE 'VERIFIED' END AS status FROM practitioner_credentials WHERE practitioner_id=? ORDER BY recorded_at DESC,credential_id LIMIT 200",practitioner));

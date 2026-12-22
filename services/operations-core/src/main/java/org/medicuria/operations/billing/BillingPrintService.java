@@ -212,7 +212,7 @@ public class BillingPrintService {
    s.put("patientRef",String.valueOf(acct.get("patient_ref")));s.put("encounterRef",acct.get("encounter_ref")==null?null:acct.get("encounter_ref").toString());
    s.put("lines",core.jdbc.queryForList("SELECT line_no,description,quantity,unit_price_minor,discount_minor,net_minor,tax_minor FROM medicuria_operations.m19_invoice_lines "+
     "WHERE cell_id=? AND facility_id=? AND invoice_id=? ORDER BY line_no",a.cell(),a.facility(),p.get("invoice_id")));
-   s.put("journalLines",journal.isEmpty()?List.of():core.jdbc.queryForList("SELECT l.account_code,x.name,l.debit_minor,l.credit_minor FROM medicuria_operations.m19_journal_lines l "+
+   s.put("journalLines",journal.isEmpty()?List.of():core.jdbc.queryForList("SELECT l.account_code,"+LedgerAccountNames.shown("x.name")+" AS name,l.debit_minor,l.credit_minor FROM medicuria_operations.m19_journal_lines l "+
     "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
     "WHERE l.cell_id=? AND l.facility_id=? AND l.journal_id=? ORDER BY l.line_no",a.cell(),a.facility(),journal.getFirst()));
    return store(c,a,"P11","PAYMENT",paymentId,locale,t,s,null,null,dg,cur);
@@ -539,7 +539,7 @@ public class BillingPrintService {
    UUID snapId=UUID.nameUUIDFromBytes(("ledger-journal|"+a.facility()+"|"+core.encode(s)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return store(c,a,docCode,"LEDGER_SNAPSHOT",snapId,locale,t,s,from==null?null:Timestamp.from(from),until==null?null:Timestamp.from(until),2,"");
    }
-   List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT j.currency,l.account_code,x.name,x.account_type,sum(l.debit_minor) AS debit_minor,sum(l.credit_minor) AS credit_minor "+
+   List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT j.currency,l.account_code,"+LedgerAccountNames.shown("x.name")+" AS name,x.account_type,sum(l.debit_minor) AS debit_minor,sum(l.credit_minor) AS credit_minor "+
     "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
     "WHERE l.cell_id=? AND l.facility_id=? AND (?::text IS NULL OR j.currency=?) AND (?::text IS NULL OR l.account_code=?) GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",
@@ -698,7 +698,7 @@ public class BillingPrintService {
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.depositslip","id",shiftId,"loc",locale),()->{
    Map<String,Object> s=shiftSnapshot(a,shiftId);
-   List<Map<String,Object>> moved=core.jdbc.queryForList("SELECT t.from_account_code,f.name AS from_name,t.to_account_code,d.name AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
+   List<Map<String,Object>> moved=core.jdbc.queryForList("SELECT t.from_account_code,"+LedgerAccountNames.shown("f.name")+" AS from_name,t.to_account_code,"+LedgerAccountNames.shown("d.name")+" AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
     "JOIN medicuria_operations.m19_ledger_accounts f ON f.cell_id=t.cell_id AND f.facility_id=t.facility_id AND f.code=t.from_account_code "+
     "JOIN medicuria_operations.m19_ledger_accounts d ON d.cell_id=t.cell_id AND d.facility_id=t.facility_id AND d.code=t.to_account_code "+
     "WHERE t.cell_id=? AND t.facility_id=? AND t.shift_id=? AND t.kind='BANK_DEPOSIT' AND t.currency=?::bpchar ORDER BY t.moved_at",a.cell(),a.facility(),shiftId,String.valueOf(s.get("currency")));
@@ -715,7 +715,7 @@ public class BillingPrintService {
  public Map<String,Object> printTransferSlip(Cmd c,UUID transferId,String loc){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.transferslip","id",transferId,"loc",locale),()->{
-   List<Map<String,Object>> tr=core.jdbc.queryForList("SELECT t.kind,t.currency,t.shift_id,t.moved_by,t.from_account_code,f.name AS from_name,t.to_account_code,d.name AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
+   List<Map<String,Object>> tr=core.jdbc.queryForList("SELECT t.kind,t.currency,t.shift_id,t.moved_by,t.from_account_code,"+LedgerAccountNames.shown("f.name")+" AS from_name,t.to_account_code,"+LedgerAccountNames.shown("d.name")+" AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
     "JOIN medicuria_operations.m19_ledger_accounts f ON f.cell_id=t.cell_id AND f.facility_id=t.facility_id AND f.code=t.from_account_code "+
     "JOIN medicuria_operations.m19_ledger_accounts d ON d.cell_id=t.cell_id AND d.facility_id=t.facility_id AND d.code=t.to_account_code "+
     "WHERE t.cell_id=? AND t.facility_id=? AND t.transfer_id=?",a.cell(),a.facility(),transferId);

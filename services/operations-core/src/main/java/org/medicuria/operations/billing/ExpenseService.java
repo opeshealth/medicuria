@@ -24,7 +24,7 @@ public class ExpenseService {
 
  static final String SELECT="SELECT e.expense_id AS \"expenseId\",e.voucher_number AS \"voucherNumber\","+
   "COALESCE(e.bill_number,'EXP-'||e.voucher_number) AS \"billNumber\",e.bill_number AS \"vendorBillNumber\",e.vendor_name AS \"vendorName\","+
-  "e.category_code AS \"categoryCode\",l.name AS \"categoryName\",e.description,e.bill_date AS \"billDate\",e.due_date AS \"dueDate\","+
+  "e.category_code AS \"categoryCode\","+LedgerAccountNames.shown("l.name")+" AS \"categoryName\",e.description,e.bill_date AS \"billDate\",e.due_date AS \"dueDate\","+
   "e.net_minor AS \"netMinor\",e.tax_minor AS \"taxMinor\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.vat_mode AS \"vatMode\",e.vat_rate_bp AS \"vatRateBp\",e.currency,e.status,e.version,"+
   "e.created_by AS \"createdBy\",e.created_at AS \"createdAt\",e.approved_by AS \"approvedBy\",e.approved_at AS \"approvedAt\","+
   "e.paid_by AS \"paidBy\",e.paid_at AS \"paidAt\",e.paid_tender_code AS \"paidTenderCode\",e.payment_ref AS \"paymentRef\",e.journal_id AS \"journalId\",e.accrual_journal_id AS \"accrualJournalId\",e.accrued_by AS \"accruedBy\",e.accrued_at AS \"accruedAt\","+

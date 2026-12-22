@@ -240,6 +240,18 @@ public class BillingConfigService {
    "WHERE st.cell_id=? AND st.facility_id=? AND st.source_kind='LAB_TEST' AND st.status='ACTIVE' ORDER BY st.source_code, tp.effective_from DESC LIMIT "+(WHOLE_LIST+1),
    a.cell(),a.facility())));
  }
+ /** Selling prices of medicines only (no cost, margin or other billing data): the ACTIVE DISPENSE mapping joined to its price in force. The product
+  * code is the one the pharmacy dispenses by. The pharmacy has its own narrow grant, as the laboratory has; m19:read also reads. */
+ public List<Map<String,Object>> medicinePrices(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m19:medicine_price_read"))a.require("m19:read");
+  return core.scoped(a,()->whole(core.jdbc.queryForList(
+   "SELECT st.source_code AS \"productCode\", tp.unit_price_minor AS \"amountMinor\", tp.currency AS \"currency\", tp.charge_code AS \"chargeCode\" "+
+   "FROM medicuria_operations.m19_service_tariffs st JOIN medicuria_operations.m19_tariff_prices tp "+
+   "ON tp.cell_id=st.cell_id AND tp.facility_id=st.facility_id AND tp.charge_code=st.charge_code AND tp.status='ACTIVE' "+
+   "AND tp.effective_from<=clock_timestamp() AND (tp.effective_until IS NULL OR tp.effective_until>clock_timestamp()) "+
+   "WHERE st.cell_id=? AND st.facility_id=? AND st.source_kind='DISPENSE' AND st.status='ACTIVE' ORDER BY st.source_code, tp.effective_from DESC LIMIT "+(WHOLE_LIST+1),
+   a.cell(),a.facility())));
+ }
  /** Payment state of one ordered laboratory test, for the laboratory's Accept panel (drawing 6: "Payment: cleared"). The state only, never an amount.
   * Same narrow grant as the price read. Information, never a hold: the laboratory service does not ask for it before accepting. */
  public Map<String,Object> labPayment(OperationWorkflow.Actor a,UUID item){

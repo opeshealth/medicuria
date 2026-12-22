@@ -487,7 +487,7 @@ public class BillingService implements BillingLedgerPort {
    java.util.Set<String> prefixes=org.medicuria.operations.FacilitySettings.codes(core.jdbc,a.cell(),a.facility(),"M19","cash_bank_account_prefixes");
    if(prefixes.isEmpty())return List.<Map<String,Object>>of();
    String[] arr=prefixes.toArray(String[]::new);
-   return core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,sum(l.debit_minor)-sum(l.credit_minor) AS \"balanceMinor\" "+
+   return core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\","+LedgerAccountNames.shown("x.name")+" AS name,sum(l.debit_minor)-sum(l.credit_minor) AS \"balanceMinor\" "+
     "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
     "WHERE l.cell_id=? AND l.facility_id=? AND EXISTS(SELECT 1 FROM unnest(?::text[]) p WHERE l.account_code LIKE p||'%') "+
@@ -499,14 +499,14 @@ public class BillingService implements BillingLedgerPort {
  public List<Map<String,Object>> trialBalance(OperationWorkflow.Actor a,String from,String to){
   a.require("m19:read");
   LedgerSpan span=span(a,from,to);
-  if(span.from()!=null||span.until()!=null)return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,x.account_type AS \"accountType\","+
+  if(span.from()!=null||span.until()!=null)return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\","+LedgerAccountNames.shown("x.name")+" AS name,x.account_type AS \"accountType\","+
    (span.from()==null?"":"coalesce(sum(l.debit_minor) FILTER(WHERE j.posted_at<s.f),0) AS \"openingDebitMinor\",coalesce(sum(l.credit_minor) FILTER(WHERE j.posted_at<s.f),0) AS \"openingCreditMinor\",")+
    "coalesce(sum(l.debit_minor) FILTER(WHERE s.f IS NULL OR j.posted_at>=s.f),0) AS \"debitMinor\",coalesce(sum(l.credit_minor) FILTER(WHERE s.f IS NULL OR j.posted_at>=s.f),0) AS \"creditMinor\" "+
    "FROM (SELECT ?::timestamptz AS f,?::timestamptz AS u) s CROSS JOIN medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
    "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
    "WHERE l.cell_id=? AND l.facility_id=? AND (s.u IS NULL OR j.posted_at<s.u) GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",
    span.from(),span.until(),a.cell(),a.facility()));
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,x.account_type AS \"accountType\",sum(l.debit_minor) AS \"debitMinor\",sum(l.credit_minor) AS \"creditMinor\" "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\","+LedgerAccountNames.shown("x.name")+" AS name,x.account_type AS \"accountType\",sum(l.debit_minor) AS \"debitMinor\",sum(l.credit_minor) AS \"creditMinor\" "+
    "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
    "WHERE l.cell_id=? AND l.facility_id=? GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",a.cell(),a.facility()));
  }

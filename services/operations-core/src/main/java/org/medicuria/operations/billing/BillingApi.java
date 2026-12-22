@@ -41,6 +41,8 @@ public final class BillingApi {
  @GetMapping("/director-fees") public List<Map<String,Object>> directorFees(@AuthenticationPrincipal Jwt jwt){return config.directorFees(actor(jwt));}
  @GetMapping("/tariff-prices") public List<Map<String,Object>> tariffPrices(@AuthenticationPrincipal Jwt jwt){return config.tariffPrices(actor(jwt));}
  @GetMapping("/lab-test-prices") public List<Map<String,Object>> labTestPrices(@AuthenticationPrincipal Jwt jwt){return config.labTestPrices(actor(jwt));}
+ /** Selling price of each medicine, for the pharmacy's medicine list. Open to m19:medicine_price_read (a narrow grant for pharmacy jobs) or m19:read. */
+ @GetMapping("/medicine-prices") public List<Map<String,Object>> medicinePrices(@AuthenticationPrincipal Jwt jwt){return config.medicinePrices(actor(jwt));}
  /** Payment state of one ordered laboratory test (item: the order item id). */
  @GetMapping("/lab-payment") public Map<String,Object> labPayment(@RequestParam String item,@AuthenticationPrincipal Jwt jwt){return config.labPayment(actor(jwt),id(item));}
  /** Laboratory money report for a window (ISO instants, at most 366 days). */

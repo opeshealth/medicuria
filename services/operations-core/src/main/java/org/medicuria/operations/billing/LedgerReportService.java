@@ -67,7 +67,7 @@ public class LedgerReportService {
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("currency",cur);
    List<Map<String,Object>> bal=cur==null?List.of():core.jdbc.queryForList(
-    "SELECT x.code,x.name,x.account_type AS type,coalesce(sum(l.debit_minor),0) AS d,coalesce(sum(l.credit_minor),0) AS c,"+
+    "SELECT x.code,"+LedgerAccountNames.shown("x.name")+" AS name,x.account_type AS type,coalesce(sum(l.debit_minor),0) AS d,coalesce(sum(l.credit_minor),0) AS c,"+
     "coalesce(sum(l.debit_minor-l.credit_minor) FILTER(WHERE s.f IS NULL OR j.posted_at>=s.f),0) AS p "+
     "FROM (SELECT ?::timestamptz AS f,?::timestamptz AS u) s CROSS JOIN "+S+"m19_journal_lines l JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN "+S+"m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
@@ -252,7 +252,7 @@ public class LedgerReportService {
  // ------------------------------------------------------------------ reconciliations
  private static final String RECONCILABLE="x.status='ACTIVE' AND x.account_type='ASSET' AND (x.code LIKE '5%' OR EXISTS(SELECT 1 FROM "+S+"m19_tender_types t "+
   "WHERE t.cell_id=x.cell_id AND t.facility_id=x.facility_id AND t.ledger_account_code=x.code AND t.status='ACTIVE'))";
- private static final String REC_SQL="SELECT r.reconciliation_id::text AS \"reconciliationId\",r.account_code AS \"accountCode\",x.name AS \"accountName\","+
+ private static final String REC_SQL="SELECT r.reconciliation_id::text AS \"reconciliationId\",r.account_code AS \"accountCode\","+LedgerAccountNames.shown("x.name")+" AS \"accountName\","+
   "r.period_label AS \"periodLabel\",r.period_end::text AS \"periodEnd\",r.currency,r.book_balance_minor AS \"bookBalanceMinor\","+
   "r.statement_ending_minor AS \"statementEndingMinor\",r.difference_minor AS \"differenceMinor\",cardinality(r.cleared_entry_ids) AS \"clearedCount\","+
   // the entries ticked as cleared, and what they add up to on this account ("Ticked as cleared")
@@ -304,7 +304,7 @@ public class LedgerReportService {
   return core.scoped(a,()->Map.of(
    "items",core.jdbc.queryForList(REC_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.created_at DESC,r.reconciliation_id LIMIT 200",
     a.cell(),a.facility(),st,st).stream().map(LedgerReportService::recView).toList(),
-   "ledgerAccounts",core.jdbc.queryForList("SELECT x.code,x.name FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND "+RECONCILABLE+" ORDER BY x.code",
+   "ledgerAccounts",core.jdbc.queryForList("SELECT x.code,"+LedgerAccountNames.shown("x.name")+" AS name FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND "+RECONCILABLE+" ORDER BY x.code",
     a.cell(),a.facility())));
  }
 
