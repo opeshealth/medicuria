@@ -21,17 +21,21 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * GET /api/v1/content/formulary (contract medicuria-m30-content-v1) with the acting person's exchanged token, so M30 checks that person's own right to read the list.
  * Used only when {@value #BASE_URL_ENV} is configured, https only; the token exchange settings are the ones of the release authority.
- * The list holds no patient data. One whole reading is shared by the facility for a minute; a failed reading is tried again after 15 seconds.
+ * The list holds no patient data. One whole reading is shared by the facility. After a minute it is read again behind the page, once at a time, while
+ * the last whole reading still serves for at most five minutes: a hospital list has many pages, and nobody waits for them at the counter.
+ * Without a usable reading the caller waits; a failed reading is tried again after 15 seconds.
  */
 final class HttpMedicineList implements MedicineList {
  static final String BASE_URL_ENV="MEDICURIA_M13_M30_BASE_URL",AUDIENCE_ENV="MEDICURIA_M13_M30_AUDIENCE";
  private static final int PAGE=100,MAX_PAGES=400,MAX_BODY=4*1024*1024;
- private static final long KEEP_MILLIS=60_000,RETRY_MILLIS=15_000;
+ private static final long KEEP_MILLIS=60_000,SERVE_MILLIS=300_000,RETRY_MILLIS=15_000;
  private record Scope(UUID cell,UUID facility){}
- private record Held(List<MedicineCodes.Entry> entries,long until){}
+ /** until: read again after this. usable: never served after this. */
+ private record Held(List<MedicineCodes.Entry> entries,long until,long usable){}
 
  private final URI base;private final HttpClient client;private final ServiceTokenExchange exchange;private final Clock clock;private final JsonMapper json;
  private final Map<Scope,Held> held=new ConcurrentHashMap<>();
+ private final Set<Scope> reading=ConcurrentHashMap.newKeySet();
 
  HttpMedicineList(URI base,HttpClient client,ServiceTokenExchange exchange,Clock clock,JsonMapper json){this.base=base;this.client=client;this.exchange=exchange;this.clock=clock;this.json=json;}
 
@@ -55,6 +59,13 @@ final class HttpMedicineList implements MedicineList {
   long now=clock.millis();
   Held hit=held.get(scope);
   if(hit!=null&&hit.until()>now)return hit.entries();
+  if(hit!=null&&hit.entries()!=null&&hit.usable()>now){
+   if(reading.add(scope))try{Thread.ofVirtual().name("medicines-list").start(()->{try{fetch(scope,actor);}finally{reading.remove(scope);}});}catch(RuntimeException e){reading.remove(scope);}
+   return hit.entries();
+  }
+  return fetch(scope,actor);
+ }
+ private List<MedicineCodes.Entry> fetch(Scope scope,Actor actor){
   String token;
   // A person who may not read the list, or whose token cannot be exchanged, says nothing about the list itself: not remembered for the others.
   try{token=exchange.tokenFor(actor);}
@@ -67,7 +78,11 @@ final class HttpMedicineList implements MedicineList {
    System.getLogger(HttpMedicineList.class.getName()).log(System.Logger.Level.WARNING,"medicines_list_unavailable "+e.getClass().getSimpleName());
    list=null;
   }
-  held.put(scope,new Held(list,clock.millis()+(list==null?RETRY_MILLIS:KEEP_MILLIS)));
+  long at=clock.millis();
+  Held last=held.get(scope);
+  // A failed reading never shortens the life of the last whole one, and never lengthens it.
+  if(list==null&&last!=null&&last.entries()!=null&&last.usable()>at){held.put(scope,new Held(last.entries(),at+RETRY_MILLIS,last.usable()));return last.entries();}
+  held.put(scope,new Held(list,at+(list==null?RETRY_MILLIS:KEEP_MILLIS),at+(list==null?0:SERVE_MILLIS)));
   return list;
  }
  private static final class Refused extends RuntimeException {private static final long serialVersionUID=1L;}

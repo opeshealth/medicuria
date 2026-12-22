@@ -85,14 +85,20 @@ class MedicineCodesTest {
    assertEquals(101,entries.size());assertEquals("SYN_0",entries.getFirst().code(),"codes in capitals, as the pharmacy stores them");
    assertFalse(entries.getLast().inForceOnce(),"a draft was never in force");
    list.entries(actor);assertEquals(2,lists.get(),"kept");
-   now[0]=now[0].plusSeconds(61);total.set(102);
+   now[0]=now[0].plusSeconds(61);
+   assertSame(entries,list.entries(actor),"the last whole reading serves at once");
+   for(int i=0;i<200&&lists.get()<4;i++)Thread.sleep(25);
+   assertEquals(4,lists.get(),"and the list is read again behind it, once");
+   for(int i=0;i<200&&list.entries(actor)==entries;i++)Thread.sleep(25);
+   assertNotSame(entries,list.entries(actor),"the new reading takes its place");assertEquals(4,lists.get());
+   now[0]=now[0].plusSeconds(301);total.set(102);
    assertNull(list.entries(actor),"a part of the list is never used");
    now[0]=now[0].plusSeconds(16);total.set(101);
    assertNotNull(list.entries(actor),"tried again");
-   now[0]=now[0].plusSeconds(61);status.set(403);
+   now[0]=now[0].plusSeconds(301);status.set(403);
    assertNull(list.entries(actor));status.set(200);
    assertNotNull(list.entries(actor),"one person's refusal is not kept for the others");
-   now[0]=now[0].plusSeconds(61);facility[0]=UUID.randomUUID();
+   now[0]=now[0].plusSeconds(301);facility[0]=UUID.randomUUID();
    assertNull(list.entries(actor),"a token of another facility is not used");
   }finally{server.stop(0);}
  }
