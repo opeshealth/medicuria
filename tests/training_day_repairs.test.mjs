@@ -109,8 +109,9 @@ test("own workday: an account without a staff file never asks for it; a linked o
 });
 
 test("the rights added for drawn pages only read",()=>{
+ // Since 22 December the IT administrator also saves the clinical review settings (m30:governance_settings), as section 4 of AGENTS.md gives administrators.
  const c=read("deploy/synthetic/init/pilot-roles.catalog");
- for(const l of ["itadmin|content||m30:governance_read","payrollofficer|hr||m24:roster_read","payrollaccountant|hr||m24:staff_read,m24:roster_read"])assert.ok(c.includes("\n"+l+"\n"),l);
+ for(const l of ["itadmin|content||m30:governance_read,m30:governance_settings","payrollofficer|hr||m24:roster_read","payrollaccountant|hr||m24:staff_read,m24:roster_read"])assert.ok(c.includes("\n"+l+"\n"),l);
  const init=read("deploy/synthetic/init/identity-init.sh");
  assert.match(init,/for k in jobitadministrator jobitadministrator2; do\n.*can_view_queue\) VALUES\('\$CELL','\$FAC','\$a',false,false,true,\$V,true\)/);
  assert.match(read("apps/web/components/wards-maternity/WardsHome.tsx"),/if\(!mayOutcomes\)return;/);

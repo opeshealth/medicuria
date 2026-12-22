@@ -318,6 +318,7 @@
   "m30:formulary_approve",
   "m30:formulary_edit",
   "m30:formulary_read",
+  "m30:governance_settings",
   "m30:mapping_approve",
   "m30:mapping_propose",
   "m30:package_author",

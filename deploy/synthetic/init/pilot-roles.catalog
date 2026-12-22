@@ -55,7 +55,7 @@ orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat
 orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox,m15:read,m15:configure
 orgeditor|insurance||m20:read,m20:configure
 orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
-orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage
+orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage,m30:governance_settings
 orgeditor|audit||m34:read,m34:search,m34:timeline
 # Hospital administrator: may direct WARD-LEVEL nursing tasks to a named nurse (nursing_task:ward_assign: create, assign, reassign and follow the ones it assigned). It never reaches a patient task, a task list or patient data.
 # The staff file also counts a person's tasks for the administrator and the director (nursing_task:staff_totals: counts only, no title, no patient).
@@ -337,7 +337,7 @@ billingapprover|operations||m19:read,m19:post,m19:config,m19:finance_manager
 # IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
 itadmin|privacy||m32:read
 # IT administrator: reads the register of module competency on its drawn page (15-administration-it); recording, confirming and withdrawing stay with the content jobs.
-itadmin|content||m30:governance_read
+itadmin|content||m30:governance_read,m30:governance_settings
 # Receptionist: opens a consent follow-up when consent is "Not possible now" at registration, and reads the follow-up worklist (Tasks).
 registrar|privacy||m32:directive_create,m32:read
 # Consent for care (owner, 22 December 2026): the nurse or doctor with the patient in front of them may record it too. This right does nothing else:
@@ -387,6 +387,9 @@ pharmacychecker|content||m30:formulary_read
 # The pharmacist writes and validates (line of the pharmacist above), the head pharmacist does the policy review here, the medical director does the
 # clinical review and puts it in force. The shared rights stop counting when the hospital chooses the medical directors only; nobody reviews own work.
 medconfigchecker|content||m30:package_read,m30:review_policy_shared
+# The hospital director, the facility administrator and the IT administrator change that setting and the review periods (Hospital settings, Clinical).
+# The right opens the settings only: no competency, no review and no rule package. The two administrators have it in their content lines above.
+hospitaldirector|content||m30:governance_settings
 # 19 Dec (V613/V614): doctors give a task to a doctor or nurse colleague, follow what they gave, record what was given to them; reminders reach them in the M37 inbox.
 # Director overview (drawing 12-director, Quality and safety + Action follow-up): the director job reads the facility audit log (read only,
 # no export, review or hold) and runs the governance registers (complaints, follow-up actions, budgets). Acting director the same; the deputy

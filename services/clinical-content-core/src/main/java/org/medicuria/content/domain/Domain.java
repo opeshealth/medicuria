@@ -36,10 +36,12 @@ public final class Domain {
   /** The same steps for the pharmacist and the head pharmacist. They count only while the hospital setting shares the rule package between three jobs. */
   public static final String PKG_AUTHOR_SHARED="m30:package_author_shared", PKG_VALIDATE_SHARED="m30:package_validate_shared",
    REVIEW_POLICY_SHARED="m30:review_policy_shared";
+  /** For administrators: reads and saves the governance settings of the hospital, and nothing else. */
+  public static final String GOV_SETTINGS="m30:governance_settings";
   public static final Set<String> ALL=Set.of(TERM_READ,TERM_IMPORT,MAP_PROPOSE,MAP_APPROVE,FORM_READ,FORM_EDIT,FORM_APPROVE,
    PKG_READ,PKG_AUTHOR,PKG_VALIDATE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,ACT_READ,ACT_MANAGE,ROLLBACK,PKG_RETIRE,EXPIRY_SWEEP,
    GOV_READ,GOV_SUBMIT,COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,STOCK_MANAGE,CATALOGUE_READ,
-   PKG_AUTHOR_SHARED,PKG_VALIDATE_SHARED,REVIEW_POLICY_SHARED);
+   PKG_AUTHOR_SHARED,PKG_VALIDATE_SHARED,REVIEW_POLICY_SHARED,GOV_SETTINGS);
   /** Institutional clinical authority only; content editors and importers must never hold these. */
   public static final Set<String> CLINICAL_ONLY=Set.of(MAP_APPROVE,FORM_APPROVE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,PKG_RETIRE,
    COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,REVIEW_POLICY_SHARED);

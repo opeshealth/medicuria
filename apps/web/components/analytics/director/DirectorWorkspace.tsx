@@ -73,7 +73,7 @@ const LINKS:Partial<Record<View,Link[]>>={
  quality:[{label:["Emergency access review","Revue des accès d’urgence"],href:screenPath("M33-S07"),module:"M33"},{label:["Audit log","Journal d’audit"],href:screenPath("M34-S01"),module:"M34"},{label:["Privacy requests and incidents","Demandes et incidents de confidentialité"],href:screenPath("M32-S05"),module:"M32"}],
  reports:[{label:["Daily report","Rapport du jour"],href:screenPath("M28-S24"),module:"M28"},{label:["Activity report","Rapport d’activité"],href:screenPath("M28-S25"),module:"M28"},{label:["Reports waiting to be sent","Rapports à envoyer"],href:screenPath("M28-S27"),module:"M28"}],
  money:[{label:["Billing and finance","Facturation et finance"],href:screenPath("M19-S08"),module:"M19"}],
- settings:[{label:["Hospital settings (facility)","Paramètres de l’hôpital (établissement)"],href:screenPath("M29-S01"),module:"M29"},{label:["First-day clinical set-up","Mise en service clinique"],href:"/workforce/clinical/first-day-setup"},{label:["Price list","Tarifs"],href:screenPath("M19-S08"),module:"M19"}],
+ settings:[{label:["Hospital settings (facility)","Paramètres de l’hôpital (établissement)"],href:screenPath("M29-S01"),module:"M29"},{label:["Clinical rules and reviews","Règles et revues cliniques"],href:screenPath("M29-S01")+"?section=clinical",module:"M29"},{label:["First-day clinical set-up","Mise en service clinique"],href:"/workforce/clinical/first-day-setup"},{label:["Price list","Tarifs"],href:screenPath("M19-S08"),module:"M19"}],
 };
 const rowOf=(rows:FlatRow[],key:string)=>rows.find(r=>r.indicatorKey===key&&r.breakdown==="");
 const num=(r:FlatRow|undefined)=>r&&r.status==="OBSERVED"&&r.value!==""&&Number.isFinite(Number(r.value))?Number(r.value):null;

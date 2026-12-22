@@ -12,14 +12,27 @@ const SHARED=["m30:package_author_shared","m30:package_validate_shared","m30:rev
 test("the setting is registered once, with three jobs as the default, for the right that writes these settings",()=>{
  const all=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json")).filter(s=>s.key==="m30.rulePackageApproval");
  assert.equal(all.length,1);assert.equal(all[0].default,"THREE_JOBS");assert.deepEqual(all[0].options,["THREE_JOBS","MEDICAL_DIRECTORS"]);
- assert.equal(all[0].permission,"m30:competency_verify");assert.equal(all[0].labelFr.length>0,true);
+ assert.equal(all[0].permission,"m30:governance_settings");assert.equal(all[0].labelFr.length>0,true);
 });
 test("the jobs hold only their own shared rights and nobody in the pharmacy may change the setting",()=>{
  assert.deepEqual(grants("pharmacist").filter(p=>/package|review/.test(p)),["m30:package_read","m30:package_author_shared","m30:package_validate_shared"]);
  assert.deepEqual(grants("medconfigchecker"),["m30:package_read","m30:review_policy_shared"]);
  for(const who of ["pharmacist","pharmacychecker","pharmtech","medconfigmaker","medconfigchecker"])
-  for(const p of ["m30:competency_verify","m30:package_author","m30:package_validate","m30:review_policy","m30:review_clinical","m30:activation_manage"])assert.ok(!grants(who).includes(p),who+" "+p);
+  for(const p of ["m30:governance_settings","m30:competency_verify","m30:package_author","m30:package_validate","m30:review_policy","m30:review_clinical","m30:activation_manage"])assert.ok(!grants(who).includes(p),who+" "+p);
  for(const who of ["pharmacist","pharmacychecker","pharmtech","medconfigmaker"])assert.ok(!grants(who).includes("m30:review_policy_shared"),who);
+});
+test("the administrators save the setting from Hospital settings; their right opens nothing else",()=>{
+ for(const who of ["hospitaldirector","orgeditor","itadmin"]){assert.ok(grants(who).includes("m30:governance_settings"),who);
+  for(const p of ["m30:competency_verify","m30:governance_decide","m30:review_policy_shared","m30:package_read","m30:package_author_shared"])assert.ok(!grants(who).includes(p),who+" "+p);}
+ for(const who of ["contentauthor","contentclinicalreviewer","contentpolicyreviewer"])assert.ok(!grants(who).includes("m30:governance_settings"),who);
+ const service=read(J+"GovernanceService.java");
+ assert.equal(service.split("Perm.GOV_SETTINGS").length-1,2,"the read and the save of the settings only");
+ assert.match(service,/confirmCompetency\(Actor a[^{]*\{\s*a\.require\(Perm\.COMPETENCY_VERIFY\)/);
+ const m30=JSON.stringify(JSON.parse(read("apps/web/lib/app-shell/catalog.json"))).match(/"permissionPrefixes":\["m30:package"[^\]]*\]/)[0];
+ assert.ok(!JSON.parse(m30.slice(21)).some(p=>"m30:governance_settings".startsWith(p)),"the right does not open the clinical content module");
+ assert.match(read("apps/web/components/facility-configuration/SettingsArea.tsx"),/active==="clinical"&&<GovernanceSettingsForm/);
+ const form=read("apps/web/components/facility-configuration/GovernanceSettingsForm.tsx");assert.match(form,/expectedRevision:read\.revision/);assert.match(form,/stale_version/);
+ assert.match(read("apps/web/components/analytics/director/DirectorWorkspace.tsx"),/section=clinical/);
 });
 test("the database keeps the guards of the first migration and refuses a shared approval in the other mode",()=>{
  const sql=read("services/clinical-content-core/db/migration/V562__m30_rule_package_approval_setting.sql");
@@ -31,7 +44,7 @@ test("the service checks the setting for every shared step and keeps the indepen
  for(const [full,shared] of [["PKG_AUTHOR","PKG_AUTHOR_SHARED"],["PKG_VALIDATE","PKG_VALIDATE_SHARED"],["REVIEW_POLICY","REVIEW_POLICY_SHARED"]])assert.ok(p.includes(`rightFor(a,Perm.${full},Perm.${shared})`),shared);
  assert.match(p,/if\("CLINICAL"\.equals\(role\)\)a\.require\(Perm\.REVIEW_CLINICAL\);/);assert.match(p,/reviewer_must_be_independent/);
  assert.match(read(J+"domain/Domain.java"),/CLINICAL_ONLY=[^;]*REVIEW_POLICY_SHARED/);
- assert.match(read(J+"GovernanceService.java"),/putSettings\(Actor a[^{]*\{\s*a\.require\(Perm\.COMPETENCY_VERIFY\)/);
+ assert.match(read(J+"GovernanceService.java"),/putSettings\(Actor a[^{]*\{\s*if\(!a\.grants\(\)\.contains\(Perm\.COMPETENCY_VERIFY\)\)a\.require\(Perm\.GOV_SETTINGS\)/);
  for(const s of SHARED)assert.ok(read("contracts/openapi/medicuria-m30-content-v1.yaml").includes(s),s);
 });
 test("the pages offer the steps the service accepts, in both languages, and the page is reached without a menu line",()=>{

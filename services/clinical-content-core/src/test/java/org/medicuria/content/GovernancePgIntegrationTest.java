@@ -115,6 +115,17 @@ class GovernancePgIntegrationTest {
   assertEquals("invalid_validity",code(()->svc.decide(reviewer,k(),s,new DecisionRequest(digest,true,null,"x",List.of("e"),11))));
   svc.decide(reviewer,k(),s,new DecisionRequest(digest,true,null,"x",List.of("e"),10));
  }
+ @Test void anAdministratorSavesTheSettingsAndNothingElse(){
+  Actor admin1=a(UUID.randomUUID(),Perm.GOV_SETTINGS);
+  assertEquals("THREE_JOBS",svc.settings(admin1).get("rulePackageApproval"));
+  svc.putSettings(admin1,k(),new SettingsRequest(365,30,0,"MEDICAL_DIRECTORS"));
+  assertEquals("MEDICAL_DIRECTORS",svc.settings(admin1).get("rulePackageApproval"));
+  assertEquals("stale_version",code(()->svc.putSettings(admin1,k(),new SettingsRequest(365,30,0,"THREE_JOBS"))));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_content.audit_events WHERE aggregate_type='GOVERNANCE_SETTINGS' AND actor_id=?",Integer.class,admin1.id()));
+  assertEquals("permission_denied",code(()->svc.confirmCompetency(admin1,k(),comp(reviewerId,"M12"))),"no competency");
+  assertEquals("permission_denied",code(()->svc.submit(admin1,k(),sub("1.0",digest))));
+  assertEquals("permission_denied",code(()->svc.modules(admin1)));
+ }
  @Test void whoApprovesTheRulePackageIsSharedByDefaultAndEachChangeIsAudited(){
   assertEquals("THREE_JOBS",svc.settings(registrar).get("rulePackageApproval"));
   assertEquals("invalid_rule_package_approval",code(()->svc.putSettings(registrar,k(),new SettingsRequest(365,10,0,"NOBODY"))));

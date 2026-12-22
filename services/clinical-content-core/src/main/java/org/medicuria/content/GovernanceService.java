@@ -57,10 +57,10 @@ public class GovernanceService {
   return rulePackageApproval(db);
  }
  private static Map<String,Object> view(Limits l){return m("competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),"revision",l.revision());}
- public Map<String,Object> settings(Actor a){a.require(Perm.GOV_READ);return db.scoped(a,()->view(limits()));}
+ public Map<String,Object> settings(Actor a){if(!a.grants().contains(Perm.GOV_READ))a.require(Perm.GOV_SETTINGS);return db.scoped(a,()->view(limits()));}
  /** Applies to new records at once. Records already made keep their own dates. */
  public Reply putSettings(Actor a,UUID cmd,SettingsRequest r){
-  a.require(Perm.COMPETENCY_VERIFY);
+  if(!a.grants().contains(Perm.COMPETENCY_VERIFY))a.require(Perm.GOV_SETTINGS);
   return db.command(a,cmd,"GOV_SETTINGS",r,()->{
    if(r.competencyMaxDays()<1||r.competencyMaxDays()>1096||r.approvalMaxDays()<1||r.approvalMaxDays()>366)throw new Violation("invalid_validity");
    if(r.rulePackageApproval()!=null&&!THREE_JOBS.equals(r.rulePackageApproval())&&!MEDICAL_DIRECTORS.equals(r.rulePackageApproval()))throw new Violation("invalid_rule_package_approval");
