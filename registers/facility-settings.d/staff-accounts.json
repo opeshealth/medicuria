@@ -1,0 +1,52 @@
+[
+ {
+  "key": "m33.staff.oneTimePasswordHours",
+  "module": "M33",
+  "labelEn": "Hours a one-time password for the first sign-in works",
+  "labelFr": "Heures pendant lesquelles un mot de passe à usage unique de première connexion est valable",
+  "type": "integer",
+  "default": 72,
+  "min": 1,
+  "max": 336,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "POST /internal/workforce/staff-accounts/{accountId}/one-time-password",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_code",
+  "basis": "Owner order, 22 December 2026: staff are added on screen and sign in first with a one-time password. Three days cover a weekend between the handover and the first shift; a shorter time is safer. A password issued earlier keeps its own end. When it has ended an administrator issues a new one.",
+  "table": "medicuria_signin.settings.one_time_password_hours",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default 72). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (72 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.staff.accountIdPrefix",
+  "module": "M33",
+  "labelEn": "Letters before the staff IDs given by the sign-in service",
+  "labelFr": "Lettres placées avant les matricules attribués par le service de connexion",
+  "type": "string",
+  "default": "ACC",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "POST /internal/workforce/staff-accounts",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_code",
+  "basis": "Used only when the account is made without a staff ID from the HR file. It must differ from the HR prefix, so the two counters can never give the same staff ID to two people. Staff IDs already given never change.",
+  "table": "medicuria_signin.settings.staff_account_id_prefix",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default ACC). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (ACC par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ }
+]

@@ -167,11 +167,6 @@ export function Steps({steps,reached,word}:{steps:readonly {icon:Icon;label:stri
   <small>{word}</small></>;
 }
 
-/** more(): "Other … screens" and their buttons. */
-export function More({label,children}:{label:string;children:ReactNode}){
- return <nav className={s.more} aria-label={label}><small>{label}</small><div className={s.moreList}>{children}</div></nav>;
-}
-
 /** The chart cards under a list. */
 export function Charts({label,children}:{label:string;children:ReactNode}){return <section className={s.charts} aria-label={label}>{children}</section>;}
 export function Chart({icon,title,children}:{icon:Icon;title:string;children:ReactNode}){
@@ -198,7 +193,7 @@ export function Bars({rows,label}:{rows:readonly ChartRow[];label:string}){
 export function Cols({rows,label}:{rows:readonly ChartRow[];label:string}){
  const max=Math.max(1,...rows.map(r=>r.value));
  return <div className={s.cols} role="list" aria-label={label}>{rows.map(r=><div key={r.key} role="listitem" className={s.col}><b>{r.value}</b>
-  <svg width="70%" height={Math.round(r.value/max*110)} aria-hidden="true"><rect width="100%" height="100%" className={s.colBar}/></svg><span className={s.colWord}>{r.label}</span></div>)}</div>;
+  <svg width="70%" height={Math.round(r.value/max*110)} aria-hidden="true"><rect width="100%" height="100%" rx="3" className={s.colBar} data-tone={r.tone}/></svg><span className={s.colWord}>{r.label}</span></div>)}</div>;
 }
 
 /** side(): the drawer from the right over the dimmed page, its title and Close. Escape and the backdrop close it; focus returns. */

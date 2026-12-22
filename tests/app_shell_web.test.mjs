@@ -133,7 +133,7 @@ test("the shell receives statuses only, never tokens or grants",()=>{
 });
 
 // Owner 2026-12-12: personal settings and accessibility belong under the user profile. They are reached from the profile menu,
-// never from a sidebar, and their breadcrumb and tabs place them under My profile. The registered addresses do not change.
+// never from a sidebar, and the account menu holds them. The registered addresses do not change.
 test("personal settings and help sit under My profile, not in any sidebar",()=>{
  const nav=JSON.parse(readFileSync(new URL("../apps/web/lib/app-shell/role-nav.json",import.meta.url),"utf8"));
  const jobs=JSON.parse(readFileSync(new URL("../apps/web/lib/app-shell/job-nav.json",import.meta.url),"utf8"));
@@ -142,6 +142,6 @@ test("personal settings and help sit under My profile, not in any sidebar",()=>{
  const shell=readFileSync(new URL("../apps/web/components/app-shell/AppShell.tsx",import.meta.url),"utf8");
  assert.match(shell,/const ACCOUNT_SCREENS=\["G-S06","G-S11"\]/);
  assert.match(shell,/!ACCOUNT_SCREENS\.includes\(x\.id\)/,"a sidebar never shows them, whatever a menu file says");
- assert.match(shell,/accountPage\?\[\{label:homeLabel,href:home\},onProfile\?\{label:t\.myProfile,current:true\}:\{label:t\.myProfile,href:profilePath\}/,"breadcrumb: My work / My profile / page");
- assert.match(shell,/const workspaceTabs=ownPage\?\[\]:accountPage\?accountTabs:/,"tabs: My profile, Preferences, Help");
+ for(const word of ["myProfile","preferences","help"])assert.match(shell,new RegExp("<li><Link href=[^\\n]*\\{t\\."+word+"\\}</Link></li>"),"account menu: "+word);
+ assert.doesNotMatch(shell,/workspaceTabs|crumbs/,"no second navigation over the page");
 });

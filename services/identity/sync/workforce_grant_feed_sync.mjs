@@ -12,6 +12,8 @@
  * feed), because a later revocation would then be ignored as "not newer". Active operations rows the feed
  * does not know are only counted (onUnfed): an operator may have seeded a service principal. deactivateUnfed
  * also marks them inactive, and keeps the revision so that later M33 revisions are not blocked further.
+ * keepSourceRef: rows that somebody else writes on purpose (the synthetic stack's persona roster) are recognised by their exact source_ref in
+ * operations and left as they are; every other person of the feed is synchronised as usual. Off (null) in production.
  * A row with the same revision as the feed but other authority fails the pass (feed_revision_conflict):
  * apply_workforce_grant_feed_row treats it as a replay and would silently ignore the M33 decision.
  */
@@ -50,7 +52,7 @@ async function closeClinical(clinicalClient,fac,list,now){
  });
  return closed;
 }
-export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient=null,cells,onUnfed=()=>{},deactivateUnfed=false,now=Date.now}){
+export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient=null,cells,onUnfed=()=>{},deactivateUnfed=false,keepSourceRef=null,now=Date.now}){
  if(!feedClient||!writerClient||feedClient===writerClient)throw new Error("distinct_feed_and_writer_clients_required");
  if(clinicalClient&&(clinicalClient===feedClient||clinicalClient===writerClient))throw new Error("distinct_clinical_client_required");
  if(!Array.isArray(cells)||!cells.length||!cells.every(c=>typeof c==="string"&&UUID.test(c)))
@@ -70,14 +72,17 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalCl
     const {held,conflicts}=await inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
      await guc(writerClient,"medicuria.cell",cell);
      await guc(writerClient,"medicuria.facility",fac);
-     for(const g of list){
+     const kept=keepSourceRef===null?new Set():new Set((await writerClient.query("SELECT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=$1 AND facility_id=$2 AND source_ref=$3",[cell,fac,keepSourceRef])).rows.map(r=>r.actor_id));
+     const mine=list.filter(g=>!kept.has(g.actor_id));
+     total.read+=list.length-mine.length;total.skipped+=list.length-mine.length;
+     for(const g of mine){
       const r=await writerClient.query("SELECT medicuria_operations.apply_workforce_grant_feed_row($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS applied",
        [g.cell_id,g.facility_id,g.actor_id,g.grant_revision,g.permissions,g.active,g.shift_from,g.shift_until,g.valid_until,g.approved_by,g.source_ref,g.reviewed_at]);
       total.read++;
       if(r.rows[0].applied)total.applied++;else total.skipped++;
      }
-     const held=(await writerClient.query("SELECT actor_id,grant_revision::text,active FROM medicuria_operations.workforce_grants WHERE cell_id=$1 AND facility_id=$2",[cell,fac])).rows;
-     const conflicts=(await writerClient.query(CONFLICTS,[cell,fac,JSON.stringify(list)])).rows[0].n;
+     const held=(await writerClient.query("SELECT actor_id,grant_revision::text,active FROM medicuria_operations.workforce_grants WHERE cell_id=$1 AND facility_id=$2",[cell,fac])).rows.filter(h=>!kept.has(h.actor_id));
+     const conflicts=(await writerClient.query(CONFLICTS,[cell,fac,JSON.stringify(mine)])).rows[0].n;
      return {held,conflicts};
     });
     const fed=new Map(list.map(g=>[g.actor_id,BigInt(g.grant_revision)]));

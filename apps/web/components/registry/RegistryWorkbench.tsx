@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -67,7 +68,7 @@ type Birth=typeof BIRTH[number];
 const SEX=["male","female"] as const;
 type Sex=typeof SEX[number]|"";
 function Field({label,value,onChange,id,type="text"}:{label:string;value:string;onChange:(v:string)=>void;id:string;type?:string}){
- return <label className={styles.field} htmlFor={id}>{label}<input id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+ return <label className={styles.field} htmlFor={id}>{label}<DateInput id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function RegistryWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();

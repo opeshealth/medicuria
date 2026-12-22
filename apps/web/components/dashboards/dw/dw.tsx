@@ -5,6 +5,7 @@
  * The caller imports that sheet BEFORE this file so the overrides in dw.module.css win. Data and every command come from the screens; nothing
  * here invents a figure. A screen with no service says so ("Not connected", with the reason) and its action is disabled; it never shows a sample.
  */
+import {DateInput} from "../../ui/DateInput";
 import {createContext,useContext,useEffect,useId,useRef,useState,type ComponentType,type CSSProperties,type FormEvent,type ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
 import {CircleCheck,Info,X,Check} from "lucide-react";
@@ -166,7 +167,7 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
       {f.type==="textarea"?<textarea {...common} rows={3} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
        :f.type==="select"?<select {...common} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{(f.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
        :f.type==="file"?<input {...common} type="file"/>
-       :<input {...common} type={f.type??"text"} min={f.min} max={f.max} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
+       :<DateInput {...common} type={f.type??"text"} min={f.min} max={f.max} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
      </label>;
    })}
    {spec.note}
@@ -197,7 +198,7 @@ export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{titl
   if(r.type==="toggle")return <label className="su-sw"><input type="checkbox" checked={!!r.value} disabled aria-label={lab} readOnly/><span/><em>{r.value?tr("Yes","Oui"):tr("No","Non")}</em></label>;
   if(r.type==="chips")return <div className="su-chips">{(r.value as string[]??[]).map(x=><span key={x}>{x}</span>)}</div>;
   if(r.type==="select")return <select disabled aria-label={lab} value={String(r.value??"")}>{(r.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>;
-  return <div className="su-in"><input type={r.type} value={r.value==null?"":String(r.value)} disabled aria-label={lab} readOnly/>{r.unit&&<b>{r.unit}</b>}</div>;
+  return <div className="su-in"><DateInput type={r.type} value={r.value==null?"":String(r.value)} disabled aria-label={lab} readOnly/>{r.unit&&<b>{r.unit}</b>}</div>;
  };
  return <>
   <Head icon={I} title={title} sub={sub}/>

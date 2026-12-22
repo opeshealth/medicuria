@@ -1,7 +1,7 @@
 "use client";
 /**
  * Shared parts of the doctor's drawn menu pages (2-doctor.html, 13 Dec 2026) that DrawnPage.tsx and DrawnMore.tsx do not hold:
- * the shell language, the row of page buttons drawn above the head card, the generic page's tabs (each one a page of the menu item),
+ * the shell language, the page links for the head card, the generic page's tabs (each one a page of the menu item),
  * the "Today, 4 Dec 2026" chip, the patient cell, the status pill, a tile figure that has no read, and the line that says which read
  * failed or was refused. Nothing here reads data or invents a figure.
  */
@@ -15,6 +15,7 @@ import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {patientLabel,type PatientIdentity} from "../../../shared-pickers/pickers";
 import {facilityToday} from "../../../../lib/facility-profile";
 import {StateMessage} from "../../kit";
+import type {MoreItem} from "../PageMore";
 import {drawn} from "../DrawnPage";
 import {drawnMore,type ReadPhase} from "../DrawnMore";
 import k from "./page-kit.module.css";
@@ -38,19 +39,10 @@ export function useOpenable():(id:string)=>string|null{
 
 /** A page button: a registered screen (shown only when the person may open it), or a page of the app with its own address (it re-authorises itself). */
 export type PageButton={id:string;href?:string;label?:Words;icon:Icon};
-/**
- * The page buttons drawn above the head card at the right (for example Ward round, Theatre list, Death record on Inpatients): the first
- * navy, the others white with the 1px edge. Each opens an existing page and shows only when the person may open it.
- */
-export function TopButtons({items,lang,label}:{items:readonly PageButton[];lang:Lang;label:string}){
+/** The page's own links, for the More button of its heading card (PageMore). */
+export function usePageItems(items:readonly PageButton[],lang:Lang):MoreItem[]{
  const open=useOpenable();
- const shown=items.map(item=>({...item,href:item.href??open(item.id)})).filter((item):item is PageButton&{href:string}=>!!item.href);
- if(!shown.length)return null;
- return <nav className={k.top} aria-label={label} data-drawn-top="">
-  <ul>{shown.map((item,i)=>{const I=item.icon;return <li key={item.id}>
-   <Link href={item.href} prefetch={false} className={i===0?"button-primary "+k.topButton:"button-secondary "+k.topButton} data-first={i===0||undefined}>
-    <I aria-hidden="true"/>{item.label?item.label[lang]:screenLabel(item.id,lang)}</Link></li>;})}</ul>
- </nav>;
+ return items.flatMap(item=>{const href=item.href??open(item.id);return href?[{key:item.id,icon:item.icon,label:item.label?item.label[lang]:screenLabel(item.id,lang),href}]:[];});
 }
 
 export type GroupTab={id:string;label?:Words;icon:Icon};

@@ -8,6 +8,7 @@
  * A form whose command is not wired has its buttons disabled with the reason; a list with no read says it is not connected. No sample value
  * of the drawing is shown.
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useState,type ReactNode} from "react";
 import {CalendarDays,Check,Save,type LucideIcon} from "lucide-react";
 import {facilityToday} from "../../../../lib/facility-profile";
@@ -36,7 +37,7 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,ac
    <div className={cx.headText}><h1 id="gd-title">{fr?item.fr:item.en}</h1><p className={cx.g}>{(fr?v.fr:v.en)===(fr?item.fr:item.en)?(fr?v.lineFr:v.lineEn):(fr?v.fr:v.en)+" · "+(fr?v.lineFr:v.lineEn)}</p></div>
    <label className={cx.f}><span className={cx.why}>{fr?"Jour affiché":"Day shown"}</span>
     <span aria-hidden="true"><Ic icon={CalendarDays}/></span>
-    <input type="date" className={cx.in} value={day} max={facilityToday()} title={dayWords(lang,day)}
+    <DateInput type="date" className={cx.in} value={day} max={facilityToday()} title={dayWords(lang,day)}
      onChange={e=>{const v=e.target.value;setDay(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:facilityToday());}}/></label>
   </header>
   {actions}

@@ -33,14 +33,6 @@ export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr"
 export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:modules.find(m=>m.id===id))?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
 export function homePath(area){return Object.hasOwn(roleHomes,area??"")?roleHomes[area]:"/workforce";}
 export function homeArea(path){return byHome.get(path)??null;}
-// The role menu a browser last showed for this person. Presentation only: it grants nothing and every page re-authorises.
-export const ROLE_HINT_COOKIE="medicuria_role_home";
-export function roleHintValue(area,person){return Object.hasOwn(roleHomes,area??"")&&/^[a-f0-9]{16}$/.test(person??"")?area+"."+person:null;}
-/** The remembered role area, or null when the value is malformed, names no role home or belongs to another person. */
-export function roleHintArea(value,person){
- const [area,owner,...rest]=typeof value==="string"?value.split("."):[];
- return area&&owner&&!rest.length&&owner===person&&roleHintValue(area,person)?area:null;
-}
 export function moduleAnchor(id){return id==="SHARED"?"shared-workspace":homePath(id).replace(/^\/workforce\//,"");}
 function pathScreenId(path){return byPath.get(path)?.id??null;}
 // Compatibility for the existing alias pages, not permission grants or new screens.

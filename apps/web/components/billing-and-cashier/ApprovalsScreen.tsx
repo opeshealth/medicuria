@@ -73,12 +73,12 @@ export function ApprovalsScreen() {
  const drafts = useLoad<Row[]>(s => can("m19:issue") ? call("GET", "invoices", {signal: s, query: {status: "DRAFT", limit: 50}}) : none, [done, can]);
  const disputes = useLoad<Row[]>(s => can("m19:dispute_resolve") ? call("GET", "disputes", {signal: s}) : none, [done, can]);
  const toCheck = useLoad<Row[]>(s => can("m19:read") ? call("GET", "payments", {signal: s, query: {status: "UNKNOWN_PENDING_LOOKUP"}}) : none, [done, can]);
- const config = useLoad<Row[]>(async s => {
-  if (!can("m19:config_approve")) return none;
-  const parts = await Promise.all([...CONFIG_KINDS.map(k => call<Row[]>("GET", "config/" + k, {signal: s}).then(r => ({k, r}))), call<Row[]>("GET", "print/templates", {signal: s}).then(r => ({k: "print-templates", r}))]);
+ const config = useLoad<{kind: string; n: number}[]>(async s => {
+  if (!can("m19:config_approve")) return {ok: true as const, status: 200, data: []};
+  const parts = await Promise.all([...CONFIG_KINDS.map(k => call<{total: number} | Row[]>("GET", "config/" + k + "/page", {signal: s, query: {status: "DRAFT", limit: 1}}).then(r => ({k: k as string, r}))), call<{total: number} | Row[]>("GET", "print/templates", {signal: s}).then(r => ({k: "print-templates", r}))]);
   const failed = parts.find(p => !p.r.ok);
   if (failed && !failed.r.ok) return failed.r;
-  return {ok: true as const, status: 200, data: parts.flatMap(p => p.r.ok ? (p.r.data ?? []).filter(x => x.status === "DRAFT").map(x => ({...x, kind: p.k})) : [])};
+  return {ok: true as const, status: 200, data: parts.map(p => ({kind: p.k, n: !p.r.ok ? 0 : Array.isArray(p.r.data) ? p.r.data.filter(x => x.status === "DRAFT").length : p.r.data.total}))};
  }, [done, can]);
  const names = usePatientNames((discounts.data ?? []).map(d => d.patientRef));
  const asker = (id: unknown) => {const e = directory.find(typeof id === "string" ? id : ""); return e?.displayName?.trim() || "—";};
@@ -115,8 +115,8 @@ export function ApprovalsScreen() {
    ...(can("m19:shift_approve") ? [{key: "shifts", label: x.shifts + ": " + count(shifts, (shifts.data ?? []).filter(s => s.canClose !== false).length), onClick: () => go("S07")}] : []),
    ...(can("m19:issue") ? [{key: "drafts", label: x.drafts + ": " + count(drafts, (drafts.data ?? []).length), onClick: () => go("S03")}] : []),
    ...(can("m19:dispute_resolve") ? [{key: "disputes", label: x.disputes + ": " + count(disputes, openDisputes.length), onClick: () => go("S03")}] : []),
-   ...(can("m19:config_approve") ? [{key: "prices", label: x.prices + ": " + count(config, (config.data ?? []).filter(c => c.kind === "tariff-prices" || c.kind === "service-tariffs").length), onClick: () => go("setup")},
-    {key: "setup", label: x.setup + ": " + count(config, (config.data ?? []).filter(c => c.kind !== "tariff-prices" && c.kind !== "service-tariffs").length), onClick: () => go("setup")}] : [])]}/>
+   ...(can("m19:config_approve") ? [{key: "prices", label: x.prices + ": " + count(config, (config.data ?? []).filter(c => c.kind === "tariff-prices" || c.kind === "service-tariffs").reduce((n, c) => n + c.n, 0)), onClick: () => go("setup")},
+    {key: "setup", label: x.setup + ": " + count(config, (config.data ?? []).filter(c => c.kind !== "tariff-prices" && c.kind !== "service-tariffs").reduce((n, c) => n + c.n, 0)), onClick: () => go("setup")}] : [])]}/>
   {(shifts.failure || drafts.failure || disputes.failure || config.failure) && <FailureView failure={(shifts.failure ?? drafts.failure ?? disputes.failure ?? config.failure)!} onRetry={() => setDone(n => n + 1)}/>}
 
   {(can("m19:discount_approve") || can("m19:refund_approve")) && <DList id="approvals" label={x.list} query={query} onQuery={setQuery} shown={shown.length} total={items.length} chips={chips} chip={chip} onChip={setChip}>

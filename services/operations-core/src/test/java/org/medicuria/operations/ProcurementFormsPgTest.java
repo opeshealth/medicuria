@@ -83,6 +83,30 @@ final class ProcurementFormsPgTest {
   assertEquals(2L,count("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE subject_id=? AND form_kind='STATEMENT_TOTAL'",sup),"a new figure is a new row");
  }
 
+ @Test void anApprovedSupplierCanBeOrderedFromAndASuspensionNeedsAnotherPerson(){
+  ready();var s=svc();
+  var expired=s.registerSupplier(actor(maker,"m21:create"),new ProcurementFormsService.SupplierRequest("Synthetic Old Papers",null,null,null,null,null,null,null,"2020-01-01",UUID.randomUUID()));
+  UUID old=UUID.fromString(String.valueOf(expired.get("subjectId")));
+  assertEquals("supplier_documents_expired",assertThrows(WorkflowViolation.class,()->s.approveSupplier(actor(checker,"m21:qualify"),old,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID()))).getMessage());
+  var f=s.registerSupplier(actor(maker,"m21:create"),new ProcurementFormsService.SupplierRequest("Synthetic Supplies Two",null,null,null,null,null,null,null,"2040-01-01",UUID.randomUUID()));
+  UUID sup=UUID.fromString(String.valueOf(f.get("subjectId")));
+  s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID()));
+  String status="SELECT count(*) FROM medicuria_operations.items WHERE id=? AND status=?";
+  assertEquals(1L,count(status,sup,"SUPPLIER_QUALIFIED"));
+  var stop=new ProcurementFormsService.SupplierStatusRequest("SUPPLIER_SUSPENDED","late three times",UUID.randomUUID());
+  UUID third=UUID.randomUUID();
+  assertEquals("PENDING",s.requestSupplierStatus(actor(third,"m21:create"),sup,stop).get("state"));
+  s.requestSupplierStatus(actor(third,"m21:create"),sup,stop);
+  assertEquals(1L,count(status,sup,"SUPPLIER_QUALIFIED"),"nothing changes before the confirmation");
+  assertEquals("second_person_required",assertThrows(WorkflowViolation.class,()->s.decideSupplierChange(actor(third,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(true,null,UUID.randomUUID()))).getMessage());
+  s.decideSupplierChange(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(true,null,UUID.randomUUID()));
+  assertEquals(1L,count(status,sup,"SUPPLIER_SUSPENDED"));
+  s.requestSupplierStatus(actor(third,"m21:create"),sup,new ProcurementFormsService.SupplierStatusRequest("SUPPLIER_QUALIFIED","deliveries are on time",UUID.randomUUID()));
+  s.decideSupplierChange(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(true,null,UUID.randomUUID()));
+  assertEquals(1L,count(status,sup,"SUPPLIER_QUALIFIED"));
+  assertEquals(3L,count("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND action IN('SUPPLIER_APPROVED','SUPPLIER_SUSPENDED','SUPPLIER_REINSTATED')",sup));
+ }
+
  @Test void contractExtendsForwardOnlyAndEndsOnce(){
   ready();var s=svc();
   UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");

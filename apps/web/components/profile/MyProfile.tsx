@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Activity,BadgeCheck,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Settings,ShieldCheck,Trash2} from "lucide-react";
 import nextDynamic from "next/dynamic";
 import {useCallback,useEffect,useState} from "react";
@@ -195,7 +196,7 @@ export function ContactsForm({lang,profile,onDone}:{lang:Lang;profile:Contacts|n
  const [points,setPoints]=useState((profile?.consultationPoints??[]).join(", "));
  const {busy,failure,send}=useSubmit();
  const input=(k:TextKey,text:string,max:number,type="text",autoComplete="off"):ReactNode=><Field label={text} lang={lang}>
-  <input type={type} maxLength={max} autoComplete={autoComplete} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/></Field>;
+  <DateInput type={type} maxLength={max} autoComplete={autoComplete} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/></Field>;
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void send("me/profile",{expectedVersion:profile?.version??0,...values,languages:split(languages),consultationPoints:split(points)},onDone);}}>
   <FormSection legend={t.contacts} columns={2}>
    {input("preferredName",t.preferredName,120)}
@@ -250,8 +251,8 @@ export function Credentials({lang,items,onDone}:{lang:Lang;items:Credential[];on
     <Field label={t.title} lang={lang} required error={need(true,draft.title)}><input value={draft.title} maxLength={160} onChange={set("title")}/></Field>
     <Field label={t.number} lang={lang} required={needsNumber} error={need(needsNumber,draft.number)}><input value={draft.number} maxLength={80} onChange={set("number")}/></Field>
     <Field label={t.issuer} lang={lang} required={needsIssuer} error={need(needsIssuer,draft.issuer)}><input value={draft.issuer} maxLength={160} onChange={set("issuer")}/></Field>
-    <Field label={t.issuedOn} lang={lang}><input type="date" value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
-    <Field label={t.expiresOn} lang={lang}><input type="date" value={draft.expiresOn} min={draft.issuedOn||undefined} onChange={set("expiresOn")}/></Field>
+    <Field label={t.issuedOn} lang={lang}><DateInput type="date" value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
+    <Field label={t.expiresOn} lang={lang}><DateInput type="date" value={draft.expiresOn} min={draft.issuedOn||undefined} onChange={set("expiresOn")}/></Field>
     <Field label={t.documentRef} lang={lang}><input value={draft.documentRef} maxLength={120} onChange={set("documentRef")}/></Field>
    </FormSection>
    <FormError message={add.failure?errorText(add.failure,lang):null}/>

@@ -25,7 +25,8 @@ import {StateMessage,type StateProps} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {drawnMore} from "../dashboards/doctor/DrawnMore";
-import {GroupTabs,Pill,TodayChip,TopButtons,fill,usePageLang,type Lang,type Tone} from "../dashboards/doctor/pages/PageKit";
+import {PageMore} from "../dashboards/doctor/PageMore";
+import {GroupTabs,Pill,TodayChip,usePageItems,fill,usePageLang,type Lang,type Tone} from "../dashboards/doctor/pages/PageKit";
 import {PATIENT_TABS,PATIENT_TOP} from "../dashboards/doctor/pages/PatientsPage";
 
 type Detail={patientId:string;identityStatus:string;mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;
@@ -37,7 +38,7 @@ type Row={key:string;field:string;icon?:typeof Clock;value:string;source:string;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NURSE_TOP=PATIENT_TOP.filter(b=>b.id!=="M01-S02");
 export const IDENTITY_TEXT={
- en:{title:"Patients",line:"Patient identity profile · Who the patient is, from registration",top:"Patient pages",tabs:"Patients pages",card:"Patient identity profile",
+ en:{title:"Patients",line:"Patient identity profile · Who the patient is, from registration",tabs:"Patients pages",card:"Patient identity profile",
   searchPatient:"Search patient or MRN",viewHistory:"View history",searchList:"Search this list",ofN:"{a} of {b}",all:"All",verified:"Verified",active:"Active",
   field:"Field",value:"Value",source:"Source",state:"State",action:"Action",showing:"Showing {a}–{b} of {n}",more:"More",moreWhy:"No further action on one identity detail yet.",
   name:"Name",mrn:"MRN",dob:"Date of birth",phone:"Phone",registration:"Registration",hospital:"Hospital",identityCard:"Identity card",stated:"Stated by the patient",patientSrc:"Patient",
@@ -46,7 +47,7 @@ export const IDENTITY_TEXT={
   pick:"Open record",loading:"Opening the patient record…",login:"Sign in to open patient records.",denied:"This record is not available to your role.",
   unavailable:"The patient record could not be read. Try again in a moment.",phoneUnread:"Phone could not be read.",
   historyTitle:"Earlier versions of these details",noHistory:"No earlier versions.",none:"No detail matches this search."},
- fr:{title:"Patients",line:"Profil d’identité du patient · Qui est le patient, d’après l’enregistrement",top:"Pages des patients",tabs:"Pages des patients",card:"Identité du patient",
+ fr:{title:"Patients",line:"Profil d’identité du patient · Qui est le patient, d’après l’enregistrement",tabs:"Pages des patients",card:"Identité du patient",
   searchPatient:"Nom du patient ou dossier",viewHistory:"Voir l’historique",searchList:"Rechercher dans cette liste",ofN:"{a} sur {b}",all:"Tous",verified:"Vérifié",active:"Actif",
   field:"Champ",value:"Valeur",source:"Source",state:"État",action:"Action",showing:"Affichage de {a} à {b} sur {n}",more:"Plus",moreWhy:"Aucune autre action sur un détail d’identité pour l’instant.",
   name:"Nom",mrn:"N° de dossier",dob:"Date de naissance",phone:"Téléphone",registration:"Enregistrement",hospital:"Hôpital",identityCard:"Carte d’identité",stated:"Déclaré par le patient",patientSrc:"Patient",
@@ -58,7 +59,7 @@ export const IDENTITY_TEXT={
 } as const;
 
 export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
- const lang=usePageLang(asked),t=IDENTITY_TEXT[lang];
+ const lang=usePageLang(asked),t=IDENTITY_TEXT[lang],links=usePageItems(NURSE_TOP,lang);
  const [sel,setSel]=useState<Detail|null>(null),[state,setState]=useState<StateProps|null>(null);
  const [phone,setPhone]=useState<"on"|"none"|"unread"|null>(null);
  const [showHistory,setShowHistory]=useState(false);
@@ -113,8 +114,7 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
  const shown=rows.filter(r=>(chip==="all"||r.state===chip)&&(!lq||[r.field,r.value,r.source,r.stateWord].join(" ").toLocaleLowerCase(lang).includes(lq)));
  const searching=query.length>=2;
  return <Dw2Page data-drawn-patients="identity" data-total-nurse-2="">
-  <TopButtons items={NURSE_TOP} lang={lang} label={t.top}/>
-  <DrawnHead icon={Users} title={t.title} line={t.line} id="pi-title" actions={<TodayChip lang={lang}/>}/>
+  <DrawnHead icon={Users} title={t.title} line={t.line} id="pi-title" actions={<><TodayChip lang={lang}/><PageMore lang={lang} items={links}/></>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S03" lang={lang} label={t.tabs}/>
   <DrawnCard icon={IdCard} title={t.card+(sel?" ("+rows.length+")":"")} titleId="pi-list-h"
    actions={<><input className={drawn.search} type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={t.searchPatient} aria-label={t.searchPatient}/>

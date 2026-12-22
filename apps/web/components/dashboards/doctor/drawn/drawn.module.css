@@ -122,8 +122,6 @@
 .joint[data-done]{background:var(--navy)}
 
 /* "Other n screens" (more()): margin-top 14px; the buttons flex wrap gap 6px, margin-top 5px. */
-.more{margin-top:14px}
-.moreList{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;list-style:none}
 
 /* Chart cards (data-doc_charts): grid auto-fit min 300px, gap 12, margin-top 12; card white 1px radius 9 padding 14px 16px. */
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:12px}
@@ -139,11 +137,18 @@
 .sum tbody td:last-child{font-weight:700}
 .sum tfoot th,.sum tfoot td{border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
 .barRow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
-.track{background:var(--neutral-bg);border-radius:4px;height:10px}
+.track{background:var(--neutral-bg);border-radius:4px;height:10px;overflow:hidden}
 .fill{display:block;height:10px;border-radius:4px}
 .cols{display:flex;gap:8px;align-items:flex-end;height:150px}
 .col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}
-.colBar{width:70%;background:var(--chart-blue);border-radius:3px 3px 0 0}
+/* The bars are SVG rectangles: their colour is fill (without it the browser paints them black). */
+.colBar{fill:var(--chart-blue)}
+.colBar[data-tone="navy"]{fill:var(--navy)}
+rect.ringPart{stroke:none;fill:var(--chart-blue)}
+rect.ringPart[data-tone="navy"]{fill:var(--navy)}
+rect.ringPart[data-tone="green"]{fill:var(--chart-green)}
+rect.ringPart[data-tone="amber"]{fill:var(--chart-amber)}
+rect.ringPart[data-tone="red"]{fill:var(--danger)}
 .colWord{white-space:nowrap;overflow:hidden;max-width:100%}
 
 /* Task / item cards (Tasks): flex wrap gap 12, centre, 1px #D9E0E7, radius 9, white, 12px 14px, margin-bottom 8. */

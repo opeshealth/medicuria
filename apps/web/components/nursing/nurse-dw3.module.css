@@ -44,6 +44,8 @@
 .root.root table:global(.list-rows) tr[data-urgent] td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
 .root.root table:global(.list-rows) tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
 .root.root table:global(.list-rows) tr[data-urgent] td:last-child{border-right-color:var(--danger)}
+/* On a phone the row is one card (globals.css): the red edge is the card's, not each cell's. */
+@media(max-width:767px){.root.root table:global(.list-rows) tr[data-urgent] td:first-child{border-left:0}}
 
 /* The drawn alert bar (.cx-note.urg) and the quiet bar beside the home's large actions. */
 .root.root :global(.cx-note)>div,.root.root :global(.cx-note)>span{flex:1;min-width:0}

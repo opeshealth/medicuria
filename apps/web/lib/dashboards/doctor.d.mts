@@ -71,6 +71,7 @@ export const QUICK_ACTION_LIMIT:number;
 export function quickActions(statuses:Record<string,string|undefined>|undefined,workArea?:string):{id:QuickActionId;screen:string}[];
 export function pool<T,R>(items:T[],limit:number,job:(item:T,index:number)=>Promise<R>):Promise<R[]>;
 export function patientsToName(groups:({patientId?:string|null}[]|undefined)[],cap?:number):string[];
+export function nameState(detail:PatientName|"denied"|"unavailable"|undefined,connected:boolean):{state:"named";name:string}|{state:"reading"|"unread"|"unrecorded";name:null};
 export function shortRef(id:string|null|undefined):string;
 export function codeLabel(code:string|null|undefined,lang?:"en"|"fr"):string;
 type Text=Record<string,string>;

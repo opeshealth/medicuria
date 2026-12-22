@@ -5,6 +5,7 @@
 // No clinical, security or acceptance claim is made. No patient data is put in URLs or logs: only page addresses and HTTP statuses.
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
+const { waitUntil } = require("./wait-until.cjs");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const shellControls = require("./shell-controls.cjs");
@@ -72,7 +73,8 @@ async function run(cfg) {
     await title.waitFor({ timeout: 15000 }).catch(() => { throw new Error("the page has no title (h1)"); });
     if (!((await title.textContent()) || "").trim()) throw new Error("the page title is empty");
     if (await page.locator('[data-domain-state="unintegrated"]').count()) throw new Error("the unintegrated placeholder is rendered");
-    if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawn menu has none");
+    // The account menu keeps the entry (AppShell.tsx, role-nav.json "allAreas"); on the page and the drawn sidebar it is never shown, in either language.
+    if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).locator("visible=true").count()) throw new Error("All work areas is shown; the drawn menu has none");
   }
   async function assertActive(page, label) {
     const active = sidebar(page).locator('a[aria-current="page"]');
@@ -135,7 +137,7 @@ async function run(cfg) {
       });
       await check(id, lang, "locale", async () => {
         await page.goto(WEB + href, { waitUntil: "domcontentloaded" });
-        await page.waitForFunction(l => document.documentElement.lang === l && document.querySelector("main")?.closest("[lang]")?.getAttribute("lang") === l, lang, { timeout: 10000 })
+        await waitUntil(page, l => document.documentElement.lang === l && document.querySelector("main")?.closest("[lang]")?.getAttribute("lang") === l, lang, 10000)
           .catch(() => { throw new Error(`the page did not follow the shell language ${lang}`); });
         await assertActive(page, item[lang]);
       });

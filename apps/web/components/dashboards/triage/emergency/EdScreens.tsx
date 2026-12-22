@@ -12,7 +12,7 @@ import {CriticalAlert,StateMessage} from "../../kit";
 import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Due,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {SCREENS,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {failure,getRequest,listRequests,type Failure,type StockRequest,type StockRequestSummary} from "../../../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TONE} from "../../../../lib/stock-requests/labels";
 import {EmergencyIntakeWorkbench} from "../../../triage/EmergencyIntakeWorkbench";
@@ -25,6 +25,7 @@ import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
 import {MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
 import {BEING_STAGES,DOCTOR_STAGES,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
+import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
 import {MENUS,PAGE} from "./ed-config";
 import type {EmText} from "./emergency-text";
 
@@ -56,6 +57,8 @@ export function HomeView(){
  const title=role==="triage"?t.toTriage:role==="doctor"?t.waitingDoctor:role==="director"?tr("Outcomes to confirm","Issues à confirmer"):t.inDept;
  const clinical=role==="nurse"||role==="doctor"||role==="charge";
  const q4=(v:number)=>queueState?"—":v;
+ // The triage queue is read; the patients already past triage are still on their way: no empty list and no total is claimed for them yet.
+ const laterWaiting=!!loaded.queue?.waiting;
  const figures=urgentFigures(loaded);const fview=urgentView(figures);
  const attention=fview.shown.filter(x=>x.count!==undefined&&x.count>0);
  const attentionKey:Record<string,keyof EmText>={emergency:"uEmergency",reassess:"uReassess",holds:"uHolds",handovers:"uHandovers"};
@@ -75,6 +78,10 @@ export function HomeView(){
  // 10-H10: observation reviews past their time, for the people who do them. 10-H5: ambulances announced and not here yet, for everyone.
  const late=clinical?[...states.values()].filter(c=>reviewOverdue(c,now)):[];
  const pre=usePreAlerts();
+ // T8: the tick only when every list behind the card was read; the observation board and the resuscitations count for those who act on them.
+ const attnStates=[...attentionStates(loaded),...(clinical?[obsBoard.value,resusList].filter(v=>v!=="denied").map(listState):[])];
+ const clear=(states:ListState[])=>{const v=alertVerdict(states);return v==="clear"?<Empty>{t.nothingUrgent}</Empty>
+  :v==="loading"?<StateMessage kind="loading" message={t.loading} lang={L}/>:<StateMessage kind="unavailable" message={UNREAD_ALERTS[L]} lang={L} onRetry={ed.reload} retryLabel={t.retry}/>;};
  const coming=Array.isArray(pre.value)?pre.value.filter(p=>!p.outcome):[];
  const outWord=(o:string)=>o==="DISCHARGED"?tr("Discharge","Sortie"):o==="LEFT_AGAINST_ADVICE"?tr("Left against advice","Sortie contre avis médical"):o==="DECEASED"?tr("Death","Décès"):o==="ADMISSION_CANCELLED"?tr("Admission cancelled","Admission annulée"):o;
  return <>
@@ -83,12 +90,12 @@ export function HomeView(){
     href={canArrival?"/workforce/emergency?view=arrival":undefined} actionLabel={canArrival?t.uOpen:undefined}/>)}</Alerts>}
   <div className="hero">
    <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span suppressHydrationWarning>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {showTime(now.toISOString())}</span></div>
-   {next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?t.unavailable:t.nothingWaiting}/>}
+   {next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?queueState.message:laterWaiting&&role!=="triage"?t.loading:t.nothingWaiting}/>}
    {canArrival?<Btn icon={UserPlus} label={t.newArrival} onClick={()=>go("arrival")}/>:<Btn icon={Search} label={t.findPatient} onClick={()=>go("patients")}/>}
    <Btn icon={History} label={tr("Resume","Reprendre")} onClick={()=>resumeRow&&go("patients",{case:resumeRow.caseId,patient:resumeRow.patientId})} why={resumeRow?undefined:tr("Nothing to resume","Rien à reprendre")}/>
   </div>
   <Kpis items={[
-   {label:t.kInDept,value:q4(inDept.length),icon:Users,go:()=>go("patients")},
+   {label:t.kInDept,value:laterWaiting?"—":q4(inDept.length),icon:Users,go:()=>go("patients")},
    {label:t.kTriage,value:q4(toTriage.length),icon:ClipboardList,tone:toTriage.length?"warn":undefined,go:()=>go("patients")},
    {label:t.kResus,value:resusRunning===undefined?"—":resusRunning,icon:HeartPulse,tone:resusRunning===undefined?"off":resusRunning?"warn":undefined,hint:resusRunning===undefined?t.notConnected:undefined,go:clinical?()=>go("resus"):undefined},
    {label:t.kObs,value:obsBoard.value&&typeof obsBoard.value==="object"?obsBoard.value.observationBedsInUse:"—",icon:BedDouble,tone:obsBoard.value&&typeof obsBoard.value==="object"?undefined:"off",hint:obsBoard.value&&typeof obsBoard.value==="object"?undefined:obsBoard.value===undefined?t.loading:t.unavailable,go:clinical?()=>go("obs"):undefined},
@@ -100,7 +107,7 @@ export function HomeView(){
      {role==="director"?(Array.isArray(outcomes)?(outcomes.length===0?confirmable.length>0?null:<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,tr("Outcome","Issue"),tr("Proposed","Proposée"),""]} rows={outcomes.slice(0,8).map(o=>({key:o.outcomeId,cells:[ed.nameOf(o.patientId),outWord(o.outcome),showTime(o.proposedAt),<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} href={screenRoute("M04-S07")}/>]}))}/>)
       :<NcTable cols={[t.patient,t.priority,t.waiting,""]} why={outcomes===null?t.loading:outcomes==="denied"?tr("Your role may not read the outcomes waiting for confirmation.","Votre rôle ne peut pas lire les issues en attente de confirmation."):tr("The outcomes could not be read. Try again later.","Les issues n’ont pas pu être lues. Réessayez plus tard.")}/>)
-      :queueState?<StateMessage {...queueState}/>:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
+      :queueState?<StateMessage {...queueState}/>:main.length===0&&laterWaiting&&role!=="triage"?<StateMessage kind="loading" message={t.loading} lang={L}/>:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,t.priority,t.waiting,""]} rows={main.slice(0,8).map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,<OpenCase key="o" r={r}/>]}))}/>}
     </Card>
     {role==="doctor"&&confirmable.length>0&&<Card title={tr("Outcomes to confirm","Issues à confirmer")} id="em-confirm">{confirmTable}</Card>}
@@ -112,13 +119,15 @@ export function HomeView(){
    <div>
     <Card title={t.attention} id="em-attn">
      {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?(role==="clerk"&&provisional!=="denied"&&provisional!=="unavailable"&&provisional?.total!==undefined?provisional.total:list.length+(role==="director"?confirmable.length:0)):role==="director"?confirmable.length:0; // clerk: uncapped total
-      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={role==="director"&&confirmable.length>0?"/workforce/emergency?view=leaving":screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:<Empty>{t.nothingUrgent}</Empty>;})()}
+      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={role==="director"&&confirmable.length>0?"/workforce/emergency?view=leaving":screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:typeof list==="string"?null:clear(role==="clerk"?[listState(provisional)]:[listState(outcomes),listState(obsBoard.value)]);})()}
       {(role==="clerk"?provisional:outcomes)==="denied"||(role==="clerk"?provisional:outcomes)==="unavailable"?<NotConnected why={role==="clerk"?tr("Identities left to complete could not be read for your role.","Les identités à compléter n’ont pas pu être lues pour votre rôle."):tr("Outcomes to confirm could not be read for your role.","Les issues à confirmer n’ont pas pu être lues pour votre rôle.")}/>:null}
       {role==="director"&&<NotConnected why={tr("Emergency accesses to review are on the access review screen.","Les accès d’urgence à revoir sont sur l’écran de revue des accès.")}/>}</>
 
       :fview.allLocked?<StateMessage kind="denied" message={t.denied} lang={L}/>:attention.length>0?
        <Alerts label={t.attention}>{attention.map(x=><CriticalAlert key={x.key} id={x.key} title={(x.more?"+":"")+x.count+" "+t[attentionKey[x.key]]} href={screenRoute(x.screen)} actionLabel={t.uOpen}/>)}</Alerts>
-       :queueState&&queueState.kind!=="loading"?<StateMessage {...queueState}/>:<Empty>{t.nothingUrgent}</Empty>}
+       :late.length>0||(clinical&&(resusRunning??0)>0)?null:queueState&&queueState.kind!=="loading"?<StateMessage {...queueState}/>:clear(attnStates)}
+     {/* Some lists gave alerts and another could not be read: said under the alerts, so the card never looks complete. */}
+     {role!=="clerk"&&role!=="director"&&!fview.allLocked&&(attention.length>0||late.length>0||(clinical&&(resusRunning??0)>0))&&alertVerdict(attnStates)==="unread"&&<NotConnected why={UNREAD_ALERTS[L]}/>}
      {late.length>0&&<Alerts label={t.attention}>{late.map(c=><CriticalAlert key={c.caseId} id={"obs-"+c.caseId} title={tr("Observation review overdue: ","Revue d’observation en retard : ")+ed.nameOf(c.patientId)} detail={[c.observationBed,tr("Due ","Prévue ")+showTime(c.reviewDueAt!)].filter(Boolean).join(" · ")} href={"/workforce/emergency?view=patients&case="+c.caseId+"&patient="+c.patientId+"&tab=obs"} actionLabel={t.uOpen}/>)}</Alerts>}
      {clinical&&(resusRunning??0)>0&&<Alerts label={t.attention}><CriticalAlert id="ed-resus-running" title={resusRunning+" "+tr("resuscitations running","réanimations en cours")} href="/workforce/emergency?view=resus" actionLabel={t.uOpen}/></Alerts>}
     </Card>

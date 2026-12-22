@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {FormSection,RequiredNote,CheckField} from "../dashboards/kit/Form";
 import {TabList,TabPanel} from "../dashboards/kit";
@@ -90,8 +91,8 @@ function Inner(){
   <TabPanel idPrefix="at" tabKey="attendance" active={tab==="attendance"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.tab.attendance")}>
     <div className={styles.filters}>
-     <Field id="af-f" label={t("common.from")}><input id="af-f" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(0);}}/></Field>
-     <Field id="af-t" label={t("common.to")}><input id="af-t" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(0);}}/></Field>
+     <Field id="af-f" label={t("common.from")}><DateInput id="af-f" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(0);}}/></Field>
+     <Field id="af-t" label={t("common.to")}><DateInput id="af-t" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(0);}}/></Field>
     </div>
     <TabList idPrefix="at-status" label={t("common.status")} active={status} onChange={x=>{setStatus(x);setPage(0);}}
      tabs={[{key:"",label:t("common.any")},...ATT_STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"att",x),count:attCounts[x],urgent:x==="DISPUTED"&&(attCounts[x]??0)>0}))]}/>
@@ -130,7 +131,7 @@ function Inner(){
    <section className={styles.panel} aria-label={t("at.capture")}>
     {!cap.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.capture")} columns={2}>
-     <Field id="ca-d" required label={t("common.date")}><input id="ca-d" disabled={busy} type="date" value={cap.date} onChange={e=>{if(capturePending.current)return;setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field>
+     <Field id="ca-d" required label={t("common.date")}><DateInput id="ca-d" disabled={busy} type="date" value={cap.date} onChange={e=>{if(capturePending.current)return;setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field>
      <Field id="ca-i" required label={t("at.in")}><FacilityDateTimeInput id="ca-i" disabled={busy} required lang={lang} value={cap.inn} onChange={val=>{if(capturePending.current)return;setCap({...cap,inn:val});k1.current=newKey();}}/></Field>
      <Field id="ca-o" label={t("at.out")}><FacilityDateTimeInput id="ca-o" disabled={busy} lang={lang} value={cap.out} onChange={val=>{if(capturePending.current)return;setCap({...cap,out:val});k1.current=newKey();}}/></Field>
     </FormSection>
@@ -172,8 +173,8 @@ function Inner(){
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.leaveNew")} columns={2}>
      <Field id="lv-t" required label={t("at.leaveType")} wide><select id="lv-t" value={lv.type} onChange={e=>{setLv({...lv,type:e.target.value});k2.current=newKey();}}>
       <option value="">—</option>{(policy.data?.leaveTypes??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
-     <Field id="lv-f" required label={t("at.leaveFrom")}><input id="lv-f" type="date" value={lv.from} onChange={e=>{setLv({...lv,from:e.target.value});k2.current=newKey();}}/></Field>
-     <Field id="lv-e" required label={t("at.leaveTo")}><input id="lv-e" type="date" value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
+     <Field id="lv-f" required label={t("at.leaveFrom")}><DateInput id="lv-f" type="date" value={lv.from} onChange={e=>{setLv({...lv,from:e.target.value});k2.current=newKey();}}/></Field>
+     <Field id="lv-e" required label={t("at.leaveTo")}><DateInput id="lv-e" type="date" value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
     </FormSection>
     <div className={styles.actions}><ActionButton need={M24.leaveRequest} icon={Send} label={t("at.leaveRequest")} reason={leaveReason} busy={busy}
      onClick={()=>void run(()=>call("POST","leave-requests",{key:k2.current,body:{staffId:lv.staff,leaveTypeId:lv.type,fromDate:lv.from,toDate:lv.to}}),()=>{k2.current=newKey();setDone(t("at.leaveRequest"));})}/></div></form>
@@ -188,7 +189,7 @@ function Inner(){
     {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
     <ul className={styles.list}>{(policy.data?.holidays??[]).map((h:any)=><li key={h.holidayDate} className={styles.card}>{fmtDay(h.holidayDate)} · {h.name}</li>)}</ul>
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.addHoliday")} columns={2}>
-     <Field id="hd-d" required label={t("common.date")}><input id="hd-d" type="date" value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
+     <Field id="hd-d" required label={t("common.date")}><DateInput id="hd-d" type="date" value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
      <Field id="hd-n" required label={t("at.holidayName")}><input id="hd-n" maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>
     </FormSection>
     <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div></form>

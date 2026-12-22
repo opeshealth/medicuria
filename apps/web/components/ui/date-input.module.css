@@ -1,0 +1,12 @@
+/* The platform's date box (DateInput.tsx): the typed date with a calendar button inside its right end. The box itself keeps the class of the
+   form it stands in, so height, border and text follow the page. */
+.date{position:relative;display:flex;flex-wrap:wrap;align-items:center;min-width:min(100%,9.5rem);max-width:100%}
+.date[data-date-input="datetime-local"]{min-width:min(100%,13.5rem)}
+:where(.text){flex:1 1 auto;width:100%;min-width:0}
+.date>input.text{padding-inline-end:44px;font-variant-numeric:tabular-nums}
+.date>button.open{flex:none;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;min-height:0;margin:0 0 0 -44px;padding:0;border:0;background:transparent;color:var(--navy);cursor:pointer}
+.date>button.open:disabled{color:var(--on-action-disabled);cursor:not-allowed}
+.date>button.open:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.date>button.open svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.error{flex:none;width:0;min-width:100%;margin-top:var(--space-1);color:var(--danger);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;overflow-wrap:anywhere}
+@media(max-width:767px){.date>input.text{min-height:var(--control-height-touch)}.date>button.open{width:48px;min-width:48px;margin-inline-start:-48px}.date>input.text{padding-inline-end:48px}}

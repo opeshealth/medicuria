@@ -229,6 +229,9 @@ public final class ProcurementOfficeService {
     // V980 drawn forms: registration approval (PENDING until a second person approves) and a supplier change waiting confirmation.
     + "(SELECT f.state FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_REGISTRATION') AS \"approvalState\","
     + "EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_EDIT' AND f.state='PENDING') AS \"changePending\","
+    + "(SELECT f.fields->>'to' FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_STATUS' AND f.state='PENDING') AS \"statusRequested\","
+    + "(SELECT f.fields->>'reason' FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_STATUS' AND f.state<>'REFUSED' ORDER BY f.recorded_at DESC LIMIT 1) AS \"statusReason\","
+    + "(SELECT count(*) FROM medicuria_operations.procurement_orders o JOIN medicuria_operations.items w ON w.cell_id=o.cell_id AND w.facility_id=o.facility_id AND w.id=o.item_id WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text AND w.status='ORDERED') AS \"openOrders\","
     + "(SELECT f.amount_minor FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='STATEMENT_TOTAL' ORDER BY f.recorded_at DESC LIMIT 1) AS \"statementTotalMinor\""
     + " FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='SUPPLIER'"
     + " ORDER BY i.fields->>'title',i.id LIMIT ?", soon, a.cell(), a.facility(), limit);

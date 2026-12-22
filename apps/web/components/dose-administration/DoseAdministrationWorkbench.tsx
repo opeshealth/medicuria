@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,ClipboardList,FileText,ChevronRight,ClipboardCheck,List,Pill,Play,Printer,RefreshCw,Save,ScanBarcode,Send,UserCheck} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -57,7 +58,7 @@ function codedOf(system:string,code:string){return system.trim()||code.trim()?{s
 
 function Text({id,text,value,set,lang,required,type,numeric,hint}:{id:string;text:string;value:string;set:(v:string)=>void;lang:Lang;required?:boolean;type?:string;numeric?:boolean;hint?:string}){
  if(type==="datetime-local")return <Field label={text} lang={lang} required={required} hint={hint}><FacilityDateTimeInput id={id} lang={lang} required={required} step={1} value={value} onChange={set}/></Field>;
- return <Field label={text} lang={lang} required={required} hint={hint}><input id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>set(e.target.value)}/></Field>;
+ return <Field label={text} lang={lang} required={required} hint={hint}><DateInput id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>set(e.target.value)}/></Field>;
 }
 function Choice({id,text,value,set,options,render,empty,lang,required}:{id:string;text:string;value:string;set:(v:string)=>void;options:readonly string[];render:(v:string)=>string;empty:string;lang:Lang;required?:boolean}){
  return <Field label={text} lang={lang} required={required}><select id={id} value={value} onChange={e=>set(e.target.value)}><option value="">{empty}</option>{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></Field>;

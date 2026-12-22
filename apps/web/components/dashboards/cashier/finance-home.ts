@@ -53,7 +53,8 @@ const SOURCES:Record<Job,Source[]>={
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),INS("payers","payers?limit=100")],
  finance:[B("currencies","config/currencies"),B("settings","settings"),B("payments","payments"),B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests"),B("coverages","worklists/coverage-requests",{status:"REQUESTED"}),
   B("debt","worklists/patient-debt",{limit:100}),B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
-  B("trial","ledger/trial-balance"),B("disputes","disputes"),B("tariffs","config/tariff-prices"),B("serviceTariffs","config/service-tariffs"),
+  B("trial","ledger/trial-balance"),B("disputes","disputes"),// Only how many wait for approval (total): the price list has about 1,800 lines and this page refreshes itself.
+  B("tariffs","config/tariff-prices/page",{status:"DRAFT",limit:1}),B("serviceTariffs","config/service-tariffs/page",{status:"DRAFT",limit:1}),
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100")]
 };
 async function readInsurance(path:string,signal:AbortSignal):Promise<Src>{

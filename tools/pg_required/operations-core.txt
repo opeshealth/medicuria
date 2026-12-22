@@ -80,3 +80,4 @@ TransportRegisterPgTest
 DocumentStorePgTest
 StockRequestDraftReceiptPgTest
 ReceptionArrivalChargesPgTest
+StockLifecyclePgTest

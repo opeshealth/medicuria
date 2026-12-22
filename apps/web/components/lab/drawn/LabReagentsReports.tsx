@@ -9,6 +9,7 @@
  * universal letterhead like the bench worklist and exported as CSV from the same read. Money stays in billing:
  * its report carries the verified-test counts and says amounts are not in the laboratory service.
  */
+import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import Link from "next/link";
@@ -133,7 +134,7 @@ export function Reagents({t}:{t:LabPageText}){
   }catch(e){if(!noAnswer(e))cmds.done("request",body);setRqErr(refusal(e));}finally{setBusy(false);}
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
-  <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+  <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
  const lotSelect=(id:string)=> <div><label htmlFor={id}>{t.rgLot}</label>
   <select id={id} className={css.input} value={lotKey} onChange={e=>setLotKey(e.target.value)}>
    <option value="">{lang==="fr"?"Choisir…":"Choose…"}</option>
@@ -205,7 +206,7 @@ export function Reagents({t}:{t:LabPageText}){
     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void submitDiscard()}><Trash2 aria-hidden="true"/>{t.rgDiscardSave}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setForm(null)}>{t.cancel}</button></div>
   </div>}
-  {!stock.lots?<EmptyLine>{stock.failed?lt.listFailedTitle:lt.loading}</EmptyLine>
+  {!stock.lots?<div className={css.formBox}><EmptyLine>{stock.failed?lt.listFailedTitle:lt.loading}</EmptyLine></div>
    :lots.length?<div>{lots.map(l=>{
     const [tone,word]=statusOf(l,t),key=l.itemId+"|"+l.lot+"|"+l.bin;
     return <DrawnRow key={key} c="1fr 120px 130px 110px 130px 150px" children={[
@@ -218,7 +219,7 @@ export function Reagents({t}:{t:LabPageText}){
       ?<button key="a" type="button" className={css.chip} disabled={busy} onClick={()=>open("discard",key)}><Trash2 aria-hidden="true"/>{t.rgDiscard}</button>
       :<button key="a" type="button" className={css.chip} disabled={busy} aria-haspopup="dialog" onClick={()=>ask(l.itemId)}><Send aria-hidden="true"/>{t.rgRequestMore}</button>]} />;
    })}</div>
-   :<EmptyLine>{stock.failed?lt.listFailedTitle:t.rgNoStock}</EmptyLine>}
+   :<div className={css.formBox}><EmptyLine>{stock.failed?lt.listFailedTitle:t.rgNoStock}</EmptyLine></div>}
   {stock.failed&&stock.lots&&<EmptyLine>{lt.refreshFailed}</EmptyLine>}
  </div>;
 }
@@ -350,8 +351,8 @@ export function Reports({t}:{t:LabPageText}){
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.repWindow}>
    {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={!ranged&&period===p} onClick={()=>{setPeriod(p);setRange({from:"",to:"",sec:""});}}>{t.periods[p]}</button>)}
-   <input type="date" className={css.input} aria-label={lang==="fr"?"Du":"From"} max={facilityToday()} value={range.from} onChange={e=>setRange({...range,from:e.target.value})}/>
-   <input type="date" className={css.input} aria-label={lang==="fr"?"Au":"To"} min={range.from||undefined} value={range.to} onChange={e=>setRange({...range,to:e.target.value})}/>
+   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Du":"From"} max={facilityToday()} value={range.from} onChange={e=>setRange({...range,from:e.target.value})}/>
+   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Au":"To"} min={range.from||undefined} value={range.to} onChange={e=>setRange({...range,to:e.target.value})}/>
    <select className={css.input} aria-label={t.cols.section} value={range.sec} onChange={e=>setRange({from:range.from||facilityToday(),to:range.to||facilityToday(),sec:e.target.value})}>
     <option value="">{lang==="fr"?"Toutes les sections":"All sections"}</option>{(Array.isArray(data?.sections)?data.sections as string[]:range.sec?[range.sec]:[]).map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</select>
    <span className={css.spacer}/>

@@ -7,6 +7,8 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Coins,HeartHandshake,Hourglass,PiggyBank,ShieldCheck,Banknote,Bed,CheckCheck,ClipboardList,DoorOpen,FileText,FolderPlus,Lock,MessageSquareWarning,Pencil,Plus,Printer,Send,Split,Undo2,X,Clock,Percent,FileMinus} from "lucide-react";
 import {call,newKey} from "../../../lib/billing-and-cashier/client";
+import {itemName} from "../../../lib/billing-and-cashier/price-list";
+import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {api as insApi} from "../../../lib/insurance/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
@@ -126,23 +128,24 @@ export function PatientAccounts(){
  </Page>;
 }
 function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const opt=useOptionLabel();const pr=usePrint();
+ const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const opt=useOptionLabel();const pr=usePrint();
  const [tick,setTick]=useState(0);const id=str(a.accountId);
  const d=useGet<R>("accounts/"+id,undefined,[tick]).data??{};const stay=useGet<R>("folios/"+id,undefined,[tick]).data;
  // The folio's figures are in its "metrics" part, the bed of an admitted patient in "bedInfo".
  const folio=stay?.metrics as R|undefined;const chargeKey=useRef(newKey());
- const prices=useGet<R[]>("config/tariff-prices");const codes=useGet<R[]>("config/charge-codes");
  const payers=usePayers();
- const cname=useMemo(()=>new Map(listOf(codes.data).map(x=>[str(x.code),str(x.description)])),[codes.data]);
  const cur=str(a.currency);const dec=decimalsFor(digits,cur);const charges=listOf(d.charges);
  const posted=charges.filter(x=>["POSTED","INVOICED"].includes(str(x.status)));
  const bal=folio?netOwed(folio):null;const owed=folio?numv(folio.outstandingDebtMinor):null;
  // The statement adds up: charges before discount, then the discount, the insurers, the deposits held and what was paid on the invoices.
  const discount=posted.reduce((n,x)=>n+numv(x.discountMinor),0);const paid=d.invoices===undefined?null:listOf(d.invoices).filter(x=>str(x.status)!=="CANCELLED").reduce((n,x)=>n+numv(x.paidMinor),0);
  const closed=str(a.status)==="CLOSED";const ok=(m:string)=>{setTick(x=>x+1);done(m);};
+ // The price list is searched on the service while typing (it has about 1,800 lines): prices that can be charged now, in the account's currency.
+ const findItem=async(q:string)=>{const r=await call<Paged<PriceItem>>("GET","price-list",{query:{q:q||undefined,currency:cur,inForce:"true",sort:"name",limit:50}});
+  return r.ok?{total:r.data.total,options:r.data.items.map(p=>({v:p.chargeCode,l:(itemName(p,lang)||p.chargeCode)+" · "+f.money(p.unitPriceMinor,p.currency)}))}:null;};
  const chg:Act={id:"chg",label:w("Add charge"),icon:<Plus aria-hidden="true"/>,disabled:flow.can("m19:capture")?undefined:w("Your job does not capture charges."),
   form:{title:w("Add a charge"),ok:w("Capture charge"),fields:[
-   {k:"n",label:w("Item from the price list"),type:"select",options:listOf(prices.data).filter(p=>str(p.status)==="ACTIVE"&&str(p.currency)===cur).map(p=>({v:str(p.charge_code),l:cname.get(str(p.charge_code))||str(p.charge_code)}))},
+   {k:"n",label:w("Item from the price list"),type:"find",find:findItem},
    {k:"q",label:w("How many"),type:"text",def:"1"},{k:"src",label:w("Source"),type:"select",options:SOURCES.map(s=>({v:s,l:opt(s)}))},
    {k:"sref",label:w("Source reference"),type:"text",optional:true},{k:"n2",label:w("Notes"),type:"area",optional:true}],
    run:async v=>{const q=Number(v.q);if(!Number.isInteger(q)||q<1)return w("Fill in:")+" "+w("How many");

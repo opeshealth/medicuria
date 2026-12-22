@@ -16,11 +16,15 @@ public final class MedicationPorts {
  /** A resolved M30 formulary entry. highAlert follows the ISMP convention as a configuration flag owned by M30, never decided here. */
  public record ResolvedDrug(String display,String formSystem,String formCode,boolean highAlert,boolean active){}
 
+ public record EntryRoutes(String entryRoute,List<Coding> choices){}
+
  /** Drugs and codes are held by reference and validated by M30. M08 keeps no vocabulary. */
  public interface DrugReferencePort {
   ResolvedDrug resolve(TrustedAccessContext a,UUID formularyEntryId,long formularyVersion);
   /** kind is DOSE_UNIT, ROUTE, FREQUENCY, DURATION_UNIT, DISPENSE_UNIT or WEIGHT_UNIT. Refuses when the code is not accepted. */
   void validateCoding(TrustedAccessContext a,String kind,String system,String code);
+  /** The route written on this entry, and the routes an order for it may carry. Empty choices: it cannot be prescribed yet. Never a suggestion: the prescriber chooses. */
+  default EntryRoutes routes(TrustedAccessContext a,UUID formularyEntryId,long formularyVersion){throw new SafetyRefused("formulary_unavailable");}
   /** One consistent view of the content for one command. */
   default DrugReferencePort forDecision(TrustedAccessContext a){return this;}
  }

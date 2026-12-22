@@ -2,15 +2,15 @@
 /** The staff register (9-hr.html, staffList()): one file per person, from the HR service's own staff list. */
 import {Plus,Printer,UserPlus} from "lucide-react";
 import {useRouter} from "next/navigation";
-import {useCallback,useEffect,useMemo,useState} from "react";
-import {call,type Failure,type Page} from "../../../lib/hr/client";
+import {useEffect,useMemo,useState} from "react";
+import type {Failure,Page} from "../../../lib/hr/client";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {loadStaffPage,type StaffRow} from "../../../lib/hr/people/source";
 import {pick} from "../../../lib/hr/people/model";
 import {DwBar,DwChips,DwEmpty,DwHead,DwPages,DwSelect,DwTable,DwWho} from "../dw/Dw";
 import {Btn,Crumb,Pill} from "./blocks";
 import {createSpec} from "./forms";
-import type {FormSpec} from "./Frame";
+import {DepartmentRoleDialog} from "./DepartmentRole";
 import {usePeople} from "./Frame";
 import {col} from "../../../lib/hr/people/model";
 import {icon} from "./icons";
@@ -34,18 +34,8 @@ export function StaffRegister(){
  const rows=(state.data?.items??[]).filter(r=>!job||r.positionTitle===job);
  const jobs=useMemo(()=>[...new Set((state.data?.items??[]).map(r=>r.positionTitle).filter(Boolean))],[state.data]);
  const canAdd=role==="officer"||role==="manager";
- const addStaff=useCallback(()=>{
-  const f=(k:string,label:string,type:"text"|"date"|"select"|"dept",req=false,opts?:[string,string][])=>({k,label,type,req,opts});
-  const spec:FormSpec={title:t("Add staff member","Ajouter un employé"),ok:t("Save","Enregistrer"),
-   fields:[f("given",t("Given name","Prénom"),"text",true),f("family",t("Family name","Nom"),"text",true),f("dept",t("Department","Service"),"dept",true),
-    f("pos",t("Position","Poste"),"select",true,(org?.positions??[]).map(x=>[x.id,`${x.title} · ${org?.departments.find(d=>d.id===x.departmentId)?.name??""}`] as [string,string])),
-    f("hire",t("Hired on","Embauché le"),"date",true),f("cls",t("Classification","Classification"),"select",true,[["STANDARD",t("Standard","Standard")],["CONFIDENTIAL",t("Confidential","Confidentiel")]]),
-    f("number",t("Staff ID (empty: generated)","Matricule (vide : généré)"),"text")],
-   initial:{cls:"STANDARD",hire:new Date().toISOString().slice(0,10)},
-   run:(v,key)=>call("POST","staff",{key,body:{staffNumber:v.number||null,givenName:v.given.trim(),familyName:v.family.trim(),departmentId:v.dept,positionId:v.pos,hireDate:v.hire,classification:v.cls,userRef:null}}),
-   onDone:()=>setTick(x=>x+1)};
-  p.openForm(spec);
- },[org,p,t]);
+ // The form asks for the department, the position and the role in the department (member, head, assistant).
+ const [adding,setAdding]=useState(false);
  const statusLabel=(s:string)=>pick((STAFF_STATUS[s]?.l??[s,s]) as [string,string],lang);
  const header=[t("Employee","Employé"),t("Department","Service"),t("Hired","Embauché le"),t("Status","Statut"),""];
  const deptName=(code:string)=>org?.departments.find(d=>d.code===code)?.name??code;
@@ -66,7 +56,8 @@ export function StaffRegister(){
   <Crumb>{pick(["Staff","Personnel"],lang)}</Crumb>
   <DwHead title={t("Staff register","Registre du personnel")} sub={t("One file per person.","Un dossier par personne.")} icon={icon("Users")}
    acts={canAdd?<><Btn kind="p" label={t("Record a hire","Enregistrer une embauche")} icon={UserPlus} onClick={()=>p.openForm(createSpec(hire,{lang,t,role,openForm:p.openForm,say:p.say}))}/>
-    <Btn label={t("Add staff member","Ajouter un employé")} icon={Plus} onClick={addStaff}/></>:undefined}/>
+    <Btn label={t("Add staff member","Ajouter un employé")} icon={Plus} onClick={()=>setAdding(true)}/></>:undefined}/>
+  {adding&&<DepartmentRoleDialog onClose={()=>setAdding(false)} onSaved={()=>setTick(x=>x+1)}/>}
   {state.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{state.failure?.kind==="forbidden"?t("Your job cannot read the staff register.","Votre poste ne peut pas lire le registre du personnel."):state.failure?.kind==="unauthorized"?t("Sign in again to read the register.","Reconnectez-vous pour lire le registre."):t("The HR service did not answer.","Le service RH n’a pas répondu.")}</b> <button type="button" className="lnk" onClick={()=>setTick(x=>x+1)}>{t("Try again","Réessayer")}</button></div>}
   <div className="listtools">
    <Btn label={t("Export","Exporter")} icon={icon("Download")} onClick={()=>void exportAll()} disabled={!state.data?.items.length} title={t("Nothing to export","Rien à exporter")}/>

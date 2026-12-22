@@ -123,6 +123,12 @@ public final class SignInServer {
         && MessageDigest.isEqual(authorization.substring(7).getBytes(StandardCharsets.UTF_8), config.unlockSecret().getBytes(StandardCharsets.UTF_8));
   }
 
+  /** The sign-in issuer, by its redeem secret: the only caller of /internal/entitlements (StaffAccountController). */
+  boolean issuerCaller(String authorization) {
+    return !config.redeemSecret().isEmpty() && authorization != null && authorization.startsWith("Bearer ")
+        && MessageDigest.isEqual(authorization.substring(7).getBytes(StandardCharsets.UTF_8), config.redeemSecret().getBytes(StandardCharsets.UTF_8));
+  }
+
   // ---- routing (the paths and methods are mapped in SignInController) ------------------------------------------------------
 
   /** One request: the servlet request and response the controller was handed. */

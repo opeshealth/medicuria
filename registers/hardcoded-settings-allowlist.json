@@ -5013,6 +5013,30 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Calendar week: the end of the week before the period (seven days back, exclusive); not a hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/HospitalIdentity.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the sign-in page keeps the hospital's public name and seal before reading them again; a cache, not a hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/HospitalIdentity.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the service that answers the hospital's public name and seal."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/HospitalIdentity.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer with the hospital's public name and seal; the page shows without it."
   }
  ]
 }

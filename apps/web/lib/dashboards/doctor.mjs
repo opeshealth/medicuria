@@ -408,6 +408,14 @@ export function patientsToName(groups,cap=LIMITS.names){
  for(const rows of groups)for(const r of rows??[])if(r?.patientId&&!seen.has(r.patientId)){seen.add(r.patientId);if(seen.size>=cap)return [...seen];}
  return [...seen];
 }
+/**
+ * What a line may say about whose result it is. The name; or that it is being read, could not be read or was never recorded. The short record number is
+ * shown beside it in every case, never in place of the name. `connected`: this session may read the patient register.
+ */
+export function nameState(detail,connected){
+ if(detail&&typeof detail==="object")return detail.name?{state:"named",name:detail.name}:{state:"unrecorded",name:null};
+ return {state:detail===undefined&&connected?"reading":"unread",name:null};
+}
 export const shortRef=id=>typeof id==="string"?id.slice(0,8).toUpperCase():"";
 
 // Workflow codes shown as short words. Unknown codes are shown humanised, never dropped.
@@ -456,7 +464,7 @@ export const DOCTOR_TEXT=Object.freeze({
   theatre:"Theatre list today",theatreHint:"Cases scheduled to start today.",
   triage:"Triage queue",triageHint:"Patients waiting in the emergency department, escalations first.",
   patient:"Patient",location:"Location",stay:"Stay",flags:"Flags",time:"Time",status:"Status",result:"Result",waiting:"Waiting",kind:"Task",order:"Order",side:"Responsibility",urgency:"Urgency",procedure:"Procedure",room:"Room",arrived:"Arrived",stage:"Stage",clinicResource:"Clinic",
-  ref:"Ref.",provisional:"Provisional identity",nameUnavailable:"Name not available",outpatient:"No bed",bed:"Bed",h:"{n} h",d:"{n} d",
+  ref:"Ref.",provisional:"Provisional identity",nameUnavailable:"Name not available",nameReading:"Reading the name…",nameUnread:"Name could not be read",nameUnrecorded:"Name not recorded",outpatient:"No bed",bed:"Bed",h:"{n} h",d:"{n} d",
   allergy:"Allergy",allergyHigh:"High-risk allergy",nka:"No known allergies",allergyOpen:"Open allergies and record one",notAssessed:"Allergies not assessed",allergyUnknown:"Allergies unavailable",alert:"Observation alert",critical:"Critical",
   lab:"Laboratory",imaging:"Imaging",criticalLab:"Critical value",verified:"Verified",escalated:"Escalated",
   SIGN:"Sign",COSIGN:"Co-sign",review:"Review required",stop:"Open stop",reassess:"Reassess",
@@ -502,7 +510,7 @@ export const DOCTOR_TEXT=Object.freeze({
   theatre:"Programme opératoire du jour",theatreHint:"Interventions prévues aujourd’hui.",
   triage:"File de triage",triageHint:"Patients en attente aux urgences, escalades d’abord.",
   patient:"Patient",location:"Emplacement",stay:"Séjour",flags:"Alertes",time:"Heure",status:"Statut",result:"Résultat",waiting:"Attente",kind:"Tâche",order:"Prescription",side:"Responsabilité",urgency:"Urgence",procedure:"Intervention",room:"Salle",arrived:"Arrivée",stage:"Étape",clinicResource:"Consultation",
-  ref:"Réf.",provisional:"Identité provisoire",nameUnavailable:"Nom non disponible",outpatient:"Sans lit",bed:"Lit",h:"{n} h",d:"{n} j",
+  ref:"Réf.",provisional:"Identité provisoire",nameUnavailable:"Nom non disponible",nameReading:"Lecture du nom…",nameUnread:"Le nom n’a pas pu être lu",nameUnrecorded:"Nom non renseigné",outpatient:"Sans lit",bed:"Lit",h:"{n} h",d:"{n} j",
   allergy:"Allergie",allergyHigh:"Allergie à haut risque",nka:"Aucune allergie connue",allergyOpen:"Ouvrir les allergies et en enregistrer une",notAssessed:"Allergies non évaluées",allergyUnknown:"Allergies indisponibles",alert:"Alerte de constantes",critical:"Critique",
   lab:"Laboratoire",imaging:"Imagerie",criticalLab:"Valeur critique",verified:"Validé",escalated:"Escaladé",
   SIGN:"Signer",COSIGN:"Contre-signer",review:"Lecture requise",stop:"Arrêt en cours",reassess:"À réévaluer",

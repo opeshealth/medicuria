@@ -17,6 +17,7 @@ import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consult
 import {bff} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {serviceName} from "../../lib/scheduling/client";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
 import {showTime} from "../../lib/facility-profile";
 import {PatientTaskLink,patientTaskHref} from "../encounters/PatientTaskLink";
@@ -52,7 +53,7 @@ type LabResult={resultId:string;testCode:string;analyteCode:string;value:string;
 type ImagingReq={requestId:string;encounter:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
 type ImagingRes={id:string;requestId:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string|null;kind:string};
 type ReferralRow={id:string;status:string;urgency:string;side:string;updatedAt:string|null};
-type AppointmentRow={id:string;status:string;startsAt:string|null;resourceCode:string};
+type AppointmentRow={id:string;status:string;startsAt:string|null;resource:{resource_code:string;name_en:string;name_fr:string}};
 type VisitRow={encounterId:string;stage:string;startedAt:string|null;updatedAt:string|null};
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
@@ -590,7 +591,7 @@ export default function ConsultationOverview({
      id:str(x.appointmentId)||str(x.id),
      status:str(x.status)||"—",
      startsAt:str(x.starts_at)||str(x.startsAt)||null,
-     resourceCode:str(x.resource_code)||str(x.resourceCode)||str(x.clinicCode)||"—"
+     resource:{resource_code:str(x.resource_code)||str(x.resourceCode)||str(x.clinicCode),name_en:str(x.resource_name_en)||str(x.resourceNameEn),name_fr:str(x.resource_name_fr)||str(x.resourceNameFr)}
     })));
     setApptStatus("ready");
    });
@@ -675,7 +676,7 @@ export default function ConsultationOverview({
    results:Array.isArray(res)?res.map(r=>`${r.analyteCode||r.testCode} ${r.value}${r.unit?" "+r.unit:""}`).join("; "):""};}):null,
   imaging:imgStatus==="ready"?imgRequests.map(r=>({study:r.procedureDisplay,state:stateLabel(r.lifecycleState,locale),critical:imgResults.some(x=>x.requestId===r.requestId&&x.criticalFinding)})):null,
   referrals:refStatus==="ready"?referrals.map(r=>({urgency:stateLabel(r.urgency,locale),status:stateLabel(r.status,locale),side:stateLabel(r.side,locale),at:r.updatedAt?showTime(r.updatedAt):""})):null,
-  appointments:apptStatus==="ready"?appointments.map(a=>({when:a.startsAt?showTime(a.startsAt):"",status:stateLabel(a.status,locale),where:a.resourceCode})):null,
+  appointments:apptStatus==="ready"?appointments.map(a=>({when:a.startsAt?showTime(a.startsAt):"",status:stateLabel(a.status,locale),where:serviceName(a.resource,locale)})):null,
  }),[done,tiles,notes,labStatus,labOrders,labResults,testNames,imgStatus,imgRequests,imgResults,refStatus,referrals,apptStatus,appointments,locale]);
  const drawerPatient:DrawerPatient=useMemo(()=>({
   record,
@@ -1047,7 +1048,7 @@ export default function ConsultationOverview({
       <thead><tr><th scope="col">{t.colWhen}</th><th scope="col">{t.colResource}</th><th scope="col">{t.status}</th></tr></thead>
       <tbody>{appointments.map(a=><tr key={a.id}>
        <td data-label={t.colWhen}>{a.startsAt?showTime(a.startsAt):"—"}</td>
-       <td data-label={t.colResource}>{a.resourceCode}</td>
+       <td data-label={t.colResource}>{serviceName(a.resource,locale)||"—"}</td>
        <td data-label={t.status}><Badge>{stateLabel(a.status,locale)}</Badge></td>
       </tr>)}</tbody>
      </table></div>}

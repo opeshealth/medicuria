@@ -1,5 +1,6 @@
 "use client";
 
+import {DateInput} from "../ui/DateInput";
 import { useState } from "react";
 import { CheckCircle2, ClipboardList, ClipboardPlus, Info, Plus, Trash2 } from "lucide-react";
 import type { Locale, Stage } from "../../lib/specialty/package-screens";
@@ -88,7 +89,7 @@ function MeasurementTool({ setKey, stage, lang, disabled, onInsertSummary }: { s
           return (
             <label key={field.key} className={styles.field} htmlFor={id}>
               {field.label[lang]}{field.unit ? ` (${field.unit})` : ""}
-              <input
+              <DateInput
                 id={id}
                 type={field.type === "date" ? "date" : "text"}
                 inputMode={field.type === "number" ? "decimal" : undefined}

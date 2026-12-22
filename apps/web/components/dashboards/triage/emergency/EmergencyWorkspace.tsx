@@ -47,7 +47,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  // Patients the doctor already took over are no longer in the triage queue, but still in the department: the board names them.
  const board=useBoard();
  const states=useMemo(()=>caseStates(board.value),[board.value]);
- const known=useMemo(()=>loaded.queue&&loaded.queue.phase!=="loading"?new Set(triageRows.map(r=>r.caseId)):null,[loaded.queue]); // eslint-disable-line react-hooks/exhaustive-deps
+ const known=useMemo(()=>loaded.queue&&loaded.queue.phase!=="loading"&&!loaded.queue.waiting?new Set(triageRows.map(r=>r.caseId)):null,[loaded.queue]); // eslint-disable-line react-hooks/exhaustive-deps
  const boardRows=useBoardRows(states,known);
  const queue=[...triageRows,...boardRows];
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];

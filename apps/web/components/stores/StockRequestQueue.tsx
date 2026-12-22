@@ -6,6 +6,7 @@
  * with the Back-order pill, one worded action with its icon) and the drawn page buttons. Rows come only from the stock request service (scope=queue for the
  * office, scope=mine for a department). The row action names the next step; the record page does it and the server checks it.
  */
+import {DateInput} from "../ui/DateInput";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,Check,CheckCheck,CirclePlus,ClipboardList,Inbox,PackageCheck,Repeat,ShoppingBasket,Truck,X,Zap,type LucideIcon} from "lucide-react";
@@ -107,8 +108,8 @@ export function StockRequestQueue({view}:{view:QueueView}){
     <SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/>
     <label className={css.filter}>{w.category}<select className={css.select} value={cat} onChange={e=>{setCat(e.target.value);setPage(1);}}><option value="">{w.all}</option>{cats.map(c=><option key={c} value={c}>{stockClassName(c,lang)}</option>)}</select></label>
     {office&&<label className={css.filter}>{w.department}<select className={css.select} value={unit} onChange={e=>{setUnit(e.target.value);setPage(1);}}><option value="">{w.all}</option>{units.map(u=><option key={u} value={u}>{unitLabel(u)}</option>)}</select></label>}
-    <label className={css.filter}>{w.from}<input className={css.select} type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}}/></label>
-    <label className={css.filter}>{w.to}<input className={css.select} type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}}/></label>
+    <label className={css.filter}>{w.from}<DateInput className={css.select} type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}}/></label>
+    <label className={css.filter}>{w.to}<DateInput className={css.select} type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}}/></label>
     <span className={css.count} aria-live="polite">{t.of(shown.length,base.length)}</span>
    </div>
    <Chips label={t.status} items={chips} active={chip} onChange={c=>{setChip(c);setPage(1);}}/>

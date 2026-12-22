@@ -1126,9 +1126,608 @@
     }
    }
   },
+  "/api/v1/operations/M19/billing/price-list": {
+   "get": {
+    "operationId": "listPriceListPage",
+    "summary": "One page of the price list: every price of every charge code, searched by code, English or French name, filtered by group and state, with the counts of the filter buttons and a cursor.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "prices.page",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "description": "Words to find; every word must be found. Accents and capitals are ignored."
+     },
+     {
+      "name": "group",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "CONSULTATION",
+        "LABORATORY",
+        "IMAGING",
+        "PHARMACY",
+        "PROCEDURES",
+        "WARD",
+        "THEATRE",
+        "MATERNITY",
+        "OTHER"
+       ]
+      },
+      "description": "Only this group."
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "DRAFT",
+        "ACTIVE",
+        "RETIRED"
+       ]
+      },
+      "description": "Only this state."
+     },
+     {
+      "name": "chargeCode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Only the prices of this charge code."
+     },
+     {
+      "name": "sourceKind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "REGISTRATION",
+        "CONSULTATION",
+        "LAB_TEST",
+        "IMAGING",
+        "DISPENSE",
+        "BED",
+        "TRIAGE_ARRIVAL",
+        "BED_DAY",
+        "EMAR_DOSE",
+        "WARD_ROUND",
+        "PROCEDURE"
+       ]
+      },
+      "description": "Only charge codes that an ACTIVE service mapping of this kind uses."
+     },
+     {
+      "name": "currency",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z]{3}$"
+      },
+      "description": "Only this currency."
+     },
+     {
+      "name": "inForce",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "Only prices that can be charged now: ACTIVE price and charge code, within the effective dates."
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "code",
+        "name",
+        "price",
+        "state"
+       ],
+       "default": "code"
+      },
+      "description": "Order."
+     },
+     {
+      "name": "dir",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "default": "asc"
+      },
+      "description": "Direction."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      },
+      "description": "Rows a page."
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "nextCursor of the page before. Send the same filters and sort with it."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "total",
+          "hasMore",
+          "nextCursor",
+          "counts"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "priceId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "chargeCode": {
+              "type": "string"
+             },
+             "description": {
+              "type": "string"
+             },
+             "descriptionFr": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "group": {
+              "type": "string",
+              "enum": [
+               "CONSULTATION",
+               "LABORATORY",
+               "IMAGING",
+               "PHARMACY",
+               "PROCEDURES",
+               "WARD",
+               "THEATRE",
+               "MATERNITY",
+               "OTHER"
+              ],
+              "description": "What the hospital recorded, else the group of the service mapped to the code, else the group its code starts with (LAB-101), else OTHER."
+             },
+             "unit": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "enum": [
+               "EACH",
+               "PER_DAY",
+               "PER_UNIT",
+               null
+              ]
+             },
+             "taxCode": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "taxRateBp": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "revenueAccountCode": {
+              "type": "string"
+             },
+             "chargeCodeStatus": {
+              "type": "string"
+             },
+             "currency": {
+              "type": "string"
+             },
+             "unitPriceMinor": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "status": {
+              "type": "string"
+             },
+             "effectiveFrom": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "effectiveUntil": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "basisRef": {
+              "type": "string"
+             },
+             "createdBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "proposedByMe": {
+              "type": "boolean"
+             },
+             "sourceCodes": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              },
+              "description": "Only with sourceKind: the services of that kind charged with this code (test or examination codes)."
+             }
+            }
+           }
+          },
+          "total": {
+           "type": "integer",
+           "description": "All rows that match, not only this page."
+          },
+          "hasMore": {
+           "type": "boolean"
+          },
+          "nextCursor": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Null on the last page."
+          },
+          "counts": {
+           "type": "object",
+           "properties": {
+            "byGroup": {
+             "type": "object",
+             "additionalProperties": {
+              "type": "integer"
+             },
+             "description": "Rows a group, for the chosen search and state."
+            },
+            "byState": {
+             "type": "object",
+             "additionalProperties": {
+              "type": "integer"
+             },
+             "description": "Rows a state, for the chosen search and group."
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid filter, sort, limit (1 to 200) or cursor (invalid_cursor: the cursor is not in this list)."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/price-list/new-item": {
+   "get": {
+    "operationId": "getNewPriceListItem",
+    "summary": "What a new item of a group would get: the next free code, the usual income account (null: the person must choose) and an item that already has this name.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "prices.newItem",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "group",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "CONSULTATION",
+        "LABORATORY",
+        "IMAGING",
+        "PHARMACY",
+        "PROCEDURES",
+        "WARD",
+        "THEATRE",
+        "MATERNITY",
+        "OTHER"
+       ]
+      },
+      "description": "The group of the new item."
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 240
+      },
+      "description": "The name typed, in either language."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "nextCode": {
+           "type": "string"
+          },
+          "revenueAccountCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "sameName": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "chargeCode": {
+             "type": "string"
+            },
+            "currency": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "hasPrice": {
+             "type": "boolean"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid filter, sort, limit (1 to 200) or cursor (invalid_cursor: the cursor is not in this list)."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/config/{kind}/page": {
+   "get": {
+    "operationId": "listConfigurationPage",
+    "summary": "One page of a configuration list, with the same rows as GET /config/{kind}; a tariff price and a service mapping also carry charge_description, the name of their charge code. status=DRAFT and limit=1 give the number waiting for approval in total.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "prices.configPage",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "description": "Words to find; every word must be found. Accents and capitals are ignored."
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "DRAFT",
+        "ACTIVE",
+        "RETIRED"
+       ]
+      },
+      "description": "Only this state."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      },
+      "description": "Rows a page."
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "nextCursor of the page before. Send the same filters and sort with it."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "total",
+          "hasMore",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "total": {
+           "type": "integer",
+           "description": "All rows that match, not only this page."
+          },
+          "hasMore": {
+           "type": "boolean"
+          },
+          "nextCursor": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Null on the last page."
+          },
+          "counts": {
+           "type": "object",
+           "description": "byState: rows a state, for the chosen search.",
+           "properties": {"byState": {"type": "object", "additionalProperties": {"type": "integer"}}}
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid filter, sort, limit (1 to 200) or cursor (invalid_cursor: the cursor is not in this list)."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
   "/api/v1/operations/M19/billing/config/{kind}": {
    "get": {
     "operationId": "BillingApi_get_config_kind",
+    "summary": "Every row of a configuration list, never cut. Above 10,000 rows it answers 409 list_too_long_use_paging: read /config/{kind}/page (or /price-list) instead.",
     "tags": [
      "BillingApi"
     ],
@@ -1228,12 +1827,22 @@
          "accountCode": {},
          "accountType": {},
          "basisRef": {},
+         "category": {
+          "type": "string",
+          "enum": ["CONSULTATION", "LABORATORY", "IMAGING", "PHARMACY", "PROCEDURES", "WARD", "THEATRE", "MATERNITY", "OTHER"],
+          "description": "charge-codes only, optional: the group on the price list."
+         },
          "chargeCode": {},
          "code": {},
          "codeSystem": {},
          "creditCurrency": {},
          "currency": {},
          "description": {},
+         "descriptionFr": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "charge-codes only, optional: the French name."
+         },
          "effectiveFrom": {},
          "effectiveUntil": {},
          "kind": {},
@@ -1251,6 +1860,11 @@
          "sourceCode": {},
          "sourceKind": {},
          "taxCode": {},
+         "unit": {
+          "type": "string",
+          "enum": ["EACH", "PER_DAY", "PER_UNIT"],
+          "description": "charge-codes only, optional."
+         },
          "unitPriceMinor": {}
         },
         "additionalProperties": false
@@ -10382,7 +10996,7 @@
   "/api/v1/operations/M19/billing/tariff-prices": {
    "get": {
     "operationId": "listTariffPrices",
-    "summary": "The price list in force: each ACTIVE charge code with its ACTIVE, currently effective tariff price. Read-only; open to m19:config_read (a configuration viewer such as the hospital director) or m19:read.",
+    "summary": "The price list in force: each ACTIVE charge code with its ACTIVE, currently effective tariff price. Read-only; open to m19:config_read (a configuration viewer such as the hospital director) or m19:read. Never cut: above 10,000 rows it answers 409 list_too_long_use_paging.",
     "security": [
      {
       "hospitalWorkforceBearer": []

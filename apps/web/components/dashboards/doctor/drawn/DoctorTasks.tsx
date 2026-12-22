@@ -10,6 +10,7 @@
  * the same service (V496/V519/V600). The assignee is reminded automatically before the due time (V613, facility setting m10.tasks.reminderLeadMinutes,
  * delivered to the M37 inbox); the drawer shows when. "Remind" still sends an extra message at once (M37 compose).
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {AlertTriangle,ArrowLeftRight,Check,CircleCheck,Clock,Eye,FlaskConical,HeartPulse,History,Inbox,ListChecks,MessageSquare,OctagonAlert,Pencil,Phone,Pill as PillIcon,Plus,Send,Signature,User,X,Bell,ClipboardCheck} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
@@ -282,7 +283,7 @@ export function NewTask({lang,people,prefill,onClose,onDone}:{lang:Lang;people:{
   {active.length>1&&<Field id="nt-kind" label={t.category}><select id="nt-kind" className={cx.in} value={policy} onChange={e=>setPolicy(e.target.value)}>
    <option value="">—</option>{active.map(p=><option key={String(p.policyId)} value={String(p.policyId)}>{String(p.categoryDisplay??p.categoryCode??"")}</option>)}</select></Field>}
   {policies&&!active.length&&<span className={cx.why}>{policies.failed?t.policyDown:t.noPolicy}</span>}
-  <Field id="nt-due" label={t.dueAt}><input id="nt-due" type="datetime-local" className={cx.in} value={due} onChange={e=>setDue(e.target.value)}/></Field>
+  <Field id="nt-due" label={t.dueAt}><DateInput id="nt-due" type="datetime-local" className={cx.in} value={due} onChange={e=>setDue(e.target.value)}/></Field>
   <Field id="nt-pri" label={t.priority}><select id="nt-pri" className={cx.in} value={pri} onChange={e=>setPri(e.target.value)}>
    {["ROUTINE","URGENT","ASAP","STAT"].map(c=><option key={c} value={c}>{priorityLabel(c,lang)}</option>)}</select></Field>
   <Field id="nt-often" label={t.howOften}><select id="nt-often" className={cx.in} value={often} onChange={e=>setOften(e.target.value)}><option value="ONCE">{t.once}</option><option value="DAILY">{t.daily}</option><option value="WEEKLY">{t.weekly}</option></select></Field>

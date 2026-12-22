@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
@@ -129,7 +130,7 @@ function lineBody(l:Line):Record<string,unknown>|null{
 }
 const priorityTone=(priority:string)=>urgency(priority)<2?"urgent" as const:urgency(priority)===2?"warning" as const:undefined;
 function Field({id,label:text,value,onChange,type,lang,required,numeric,wide}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Lang;required?:boolean;numeric?:boolean;wide?:boolean}){
- return <KitField label={text} lang={lang} required={required} wide={wide}><input id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
+ return <KitField label={text} lang={lang} required={required} wide={wide}><DateInput id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 function Select({id,label:text,value,options,onChange,show,lang,required}:{id:string;label:string;value:string;options:string[];onChange:(v:string)=>void;show:(v:string)=>string;lang:Lang;required?:boolean}){
  return <KitField label={text} lang={lang} required={required}><select id={id} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o} value={o}>{show(o)}</option>)}</select></KitField>;

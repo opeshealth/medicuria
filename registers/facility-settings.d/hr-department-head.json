@@ -2,8 +2,8 @@
  {
   "key": "department_head_two_person",
   "module": "M24",
-  "labelEn": "A second person must approve a new head of department (1 = yes, 0 = no)",
-  "labelFr": "Une seconde personne doit approuver un nouveau chef de service (1 = oui, 0 = non)",
+  "labelEn": "A second person must approve a new head of department or assistant (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne doit approuver un nouveau chef de service ou adjoint (1 = oui, 0 = non)",
   "type": "INTEGER",
   "default": 0,
   "min": 0,

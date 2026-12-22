@@ -1,6 +1,7 @@
 // Switch the signed-in shell language the way a person does on the current screens:
 // the top bar's language menu (summary "EN"/"FR", then English or Français), or, where a
 // drawn top bar has no language menu, the account menu's EN/FR buttons.
+const { waitUntil } = require("./wait-until.cjs");
 async function setShellLanguage(page, lang, timeout = 10000) {
   if (await page.evaluate(() => document.documentElement.lang).catch(() => "") === lang) return;
   const header = page.locator("header");
@@ -13,8 +14,10 @@ async function setShellLanguage(page, lang, timeout = 10000) {
     const profile = header.locator("details[data-shell-profile]").first();
     if (!(await profile.evaluate(d => d.open))) await profile.locator(":scope > summary").click();
     await profile.locator("[data-menu-lang]").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
+    // The account menu stays open after a choice; on a phone it lies over the page, so it is closed the way a person closes it.
+    if (await profile.evaluate(d => d.open)) await profile.locator(":scope > summary").click();
   }
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout });
+  await waitUntil(page, l => document.documentElement.lang === l, lang, timeout);
 }
 
 module.exports = { setShellLanguage };

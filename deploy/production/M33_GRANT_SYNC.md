@@ -61,7 +61,9 @@ Then approve a grant for a test account on M33-S03, see it work in an operations
 
 ## Synthetic stack
 
-The synthetic stack has an operations database but no identity database, so this worker does not run there. `seed.sh` writes its `workforce_grants`. Its clinical-core uses the TEST-ONLY `SyntheticRoster` file. Neither shows how a real grant or revocation behaves.
+With `compose.identity.yaml` the stack has an identity database and runs this worker as `m33-grant-sync`. `init/identity-init.sh` creates the two logins and applies the operations authority script. `seed.sh` still writes the grants of the built-in accounts, with `source_ref` `SYNTHETIC-ROSTER-NOT-REAL`. `MEDICURIA_GRANT_SYNC_KEEP_SOURCE_REF` names that value, so the worker leaves those rows alone and synchronises everybody else. The setting is empty in the chart: a hospital has no such rows.
+
+Its clinical-core reads the people of the TEST-ONLY `SyntheticRoster` file first. Anybody else gets the rights of their approved jobs, read live from the identity database.
 
 ## Other authority tables without a feed
 

@@ -223,6 +223,8 @@ public final class FacilitySettings {
    // Drawn procurement forms (V980): approvals are made by a second person unless the hospital allows one person (stamped on each row).
    SettingSpec.number("procurement_forms_single_person_allowed","One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves)",
     "Une même personne peut saisir et approuver le même formulaire d'achat (1 = oui, 0 = non : une seconde personne approuve)",0,0,1),
+   SettingSpec.number("supplier_approval_opens_orders","Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed)","L'approbation d'un fournisseur l'ouvre aux commandes (1 = oui, 0 = non : une preuve de qualification distincte est aussi nécessaire)",1,0,1),
+   SettingSpec.number("supplier_approval_needs_valid_documents","Refuse to approve a supplier whose documents have expired (1 = yes, 0 = no)","Refuser d'approuver un fournisseur dont les documents sont expirés (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("supplier_change_confirmation","A change to a supplier's details waits for a second person's confirmation (1 = yes, 0 = no)",
     "Une modification des coordonnées d'un fournisseur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("quotation_validity_days","Days a quotation entered on the comparison stays valid","Jours de validité d'un devis saisi dans la comparaison",30,1,365),
@@ -275,6 +277,7 @@ public final class FacilitySettings {
     SettingSpec.number("stores_journal_consumption_account","Stores journal: consumption by departments (SYSCOHADA 6033, change in stock of other supplies)","Journal du magasin : consommation des services (SYSCOHADA 6033, variation des stocks d'autres approvisionnements)",6033,1,99_999_999),
     SettingSpec.number("stores_journal_write_off_account","Stores journal: stock written off, disposed of or lost (SYSCOHADA 6588)","Journal du magasin : stock sorti, détruit ou perdu (SYSCOHADA 6588)",6588,1,99_999_999),
     SettingSpec.number("stores_journal_adjustment_gain_account","Stores journal: stock found on count (SYSCOHADA 7588)","Journal du magasin : stock retrouvé à l'inventaire (SYSCOHADA 7588)",7588,1,99_999_999),
+    SettingSpec.number("retire_with_stock_allowed","Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first)","Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (1 = oui, le reste est épuisé, retourné ou sorti ; 0 = non, il doit être à zéro)",1,0,1),
     SettingSpec.number("stores_journal_requires_signed_period","Post the stores journal only after the closed month is signed by a second person (1 = yes, 0 = no: closing is enough)","N'envoyer le journal du magasin qu'après la signature du mois clôturé par une seconde personne (1 = oui, 0 = non : la clôture suffit)",1,0,1),
     // Reasons recorded against what a ward used above or below its expected consumption (drawn ward consumption page).
     SettingSpec.codes("ward_consumption_reasons","Reasons recorded for a ward's consumption variance","Motifs enregistrés pour un écart de consommation d'un service",24,Set.of(),

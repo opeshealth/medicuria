@@ -66,7 +66,7 @@ final class FacilityDisplayAccessTest {
   // the REAL admission: a token without a module permission is refused before it asks the database anything
   @Bean WorkforceAdmission admission(){return new WorkforceAdmission(mock(JdbcTemplate.class),mock(PlatformTransactionManager.class));}
   @Bean FacilityProfileService service(){return service;}
-  @Bean FacilityDisplayApi display(FacilityProfileService s){return new FacilityDisplayApi(s);}
+  @Bean FacilityDisplayApi display(FacilityProfileService s){return new FacilityDisplayApi(s,"Africa/Douala");}
   @Bean FacilityProfileApi profile(WorkforceAdmission a,FacilityProfileService s){return new FacilityProfileApi(a,s);}
  }
 
@@ -104,6 +104,8 @@ final class FacilityDisplayAccessTest {
     .header("Authorization","Bearer member"))
    .andExpect(status().isOk())
    .andExpect(jsonPath("$.configured").value(true)).andExpect(jsonPath("$.values.hospitalName").value("Synthetic Hospital"))
+   // without the M02 connection the screens still get the installed hospital time zone (My reports waited for it for ever, 22 December)
+   .andExpect(jsonPath("$.timeZone").value("Africa/Douala"))
    .andExpect(jsonPath("$.values.city").value("Synthetic-City")).andExpect(jsonPath("$.values.defaultLanguage").value("fr"))
    // who changed the profile, when, and its version are not display values
    .andExpect(jsonPath("$.version").doesNotExist()).andExpect(jsonPath("$.changedBy").doesNotExist()).andExpect(jsonPath("$.changedAt").doesNotExist());

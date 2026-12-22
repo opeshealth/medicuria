@@ -85,7 +85,11 @@ public final class SyntheticTestCompositionRoot {
   SyntheticDeploymentConfig.requireSyntheticIssuer(cfg);
   verifyDatabase(ds);
   final DirectoryCache directoryCache=new DirectoryCache();
-  var roster=withPatientDirectory(SyntheticRoster.load(cfg.rosterFile()),ds,directoryCache);
+  // Staff members added on screen (services/identity/db/staff_onboarding_v1.sql) are not in the file: with the four settings their approved jobs are read
+  // from the identity database at each request. Without the settings the file stays the only source.
+  var listed=withPatientDirectory(SyntheticRoster.load(cfg.rosterFile()),ds,directoryCache);
+  var staffRights=IdentityStaffRights.configured(env);
+  var roster=staffRights==null?listed:listed.withStaff(staffRights);
   var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(31)));
   BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);
   var evidence=roster.evidence(clock);
@@ -148,7 +152,9 @@ public final class SyntheticTestCompositionRoot {
   org.medicuria.nursing.NursingHttpHandler.ScopedShifts nursingShifts=peers
     ?org.medicuria.nursing.M24PublishedRoster.configured(prefixed(env,"MEDICURIA_M10_ROSTER_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,moduleClock)
     :caller->org.medicuria.nursing.ShiftAuthority.UNAVAILABLE;
-  var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
+  // The same settings say who leads a department; without them directing department tasks answers department_leads_unavailable.
+  var departmentLeads=peers?org.medicuria.nursing.DepartmentLeads.configured(prefixed(env,"MEDICURIA_M10_ROSTER_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,moduleClock):org.medicuria.nursing.DepartmentLeads.UNAVAILABLE;
+  var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,departmentLeads,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));

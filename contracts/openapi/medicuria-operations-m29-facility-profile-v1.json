@@ -357,7 +357,7 @@
        "string",
        "null"
       ],
-      "description": "IANA time zone of the facility, read live from M02 and never stored here. Null while M02 is not connected or cannot be read."
+      "description": "IANA time zone of the facility, never stored here: M02's setting when M02 is connected, otherwise the install default. Null when neither is known."
      }
     }
    }

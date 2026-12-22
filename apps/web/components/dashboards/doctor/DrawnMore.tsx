@@ -1,17 +1,15 @@
 "use client";
 /**
  * The parts of the doctor's drawn list pages (2-doctor.html, 13 Dec 2026) that DrawnPage.tsx does not hold: the one-line "not connected yet"
- * note, the "Other … screens" row, the chart cards under the list (count rows and ring), the read of one JSON list, and the wrapper that shows
+ * note, the chart cards under the list (count rows and ring), the read of one JSON list, and the wrapper that shows
  * the drawn page first only when no patient was handed to the screen. Every figure is what a read returned; nothing is invented.
  */
 import {startTransition,useEffect,useState,type ComponentType,type ReactNode,type SVGProps,type MouseEvent} from "react";
-import Link from "next/link";
-import {ChevronRight,CircleDashed} from "lucide-react";
-import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
-import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {CircleDashed} from "lucide-react";
 import {TabbedScreenStack} from "../../app-shell/TabbedScreenStack";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {cachedGetJson} from "../../../lib/request-cache.mjs";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {handOffActivePatient,takeActivePatient} from "../../../lib/patient-context/active-patient";
 import s from "./drawn-more.module.css";
 
@@ -21,27 +19,6 @@ export type Lang="en"|"fr";
 /** A drawn block with no read behind it: one short grey line in the block, never a banner and never a zero. */
 export function NotConnected({children}:{children:ReactNode}){
  return <p className={s.none} data-not-connected=""><CircleDashed aria-hidden="true"/>{children}</p>;
-}
-
-/** Drawn "Other … screens": the menu item's other pages, each only when the signed-in menu can open it. */
-export type ScreenGroup={en:string;fr:string;ids:readonly string[]};
-export function OtherScreens({label,ids,lang,groups}:{label:string;ids:readonly string[];lang:Lang;groups?:readonly ScreenGroup[]}){
- const sidebar=useSidebarRoutes();
- const open=ids.filter(id=>{try{return sidebar.includes(screenPath(id));}catch{return false;}});
- if(!open.length)return null;
- // 2-doctor.html "mc-more" (17 Dec): many extra screens fold into one closed "More screens (n)" list, grouped in columns.
- if(groups){
-  const cols=groups.map(g=>({g,ids:open.filter(id=>g.ids.includes(id))})).filter(c=>c.ids.length);
-  return <details className={s.more} data-drawn-other="">
-   <summary>{(lang==="fr"?"Autres écrans":"More screens")+" ("+open.length+")"}</summary>
-   <div className={s.moreGrid}>{cols.map(({g,ids:list})=><div key={g.en}><h3>{lang==="fr"?g.fr:g.en}</h3>
-    <ul>{list.map(id=><li key={id}><Link className={s.otherLink} href={screenPath(id)} prefetch={false}><ChevronRight aria-hidden="true"/>{screenLabel(id,lang)}</Link></li>)}</ul></div>)}</div>
-  </details>;
- }
- return <nav className={s.other} aria-label={label} data-drawn-other="">
-  <small>{label}</small>
-  <ul>{open.map(id=><li key={id}><Link className={s.otherLink} href={screenPath(id)} prefetch={false}><ChevronRight aria-hidden="true"/>{screenLabel(id,lang)}</Link></li>)}</ul>
- </nav>;
 }
 
 /** Drawn chart row: the cards side by side (two or three), one under the other on a phone. */
@@ -82,12 +59,13 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
  const [state,setState]=useState<{phase:ReadPhase;data:T|null}>({phase:url?"reading":"off",data:null});
  useEffect(()=>{
   if(!url){setState({phase:"off",data:null});return;}
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  const left=new AbortController();
   let live=true;
   setState(previous=>({phase:"reading",data:previous.data}));
   void (async()=>{
    try{
-    const r=await cachedGetJson(url,{signal:controller.signal,ttlMs:0,sameMoment:true});
+    // Ten seconds for one answer, and one more try: a page opened while the server was busy used to say "could not be read" until it was opened again.
+    const r=await readTwice(()=>cachedGetJson(url,{signal:AbortSignal.any([left.signal,AbortSignal.timeout(10000)]),ttlMs:0,sameMoment:true}),{stopped:()=>!live});
     if(!live)return;
     if(r.status===401){setState({phase:"login",data:null});return;}
     if(r.status===403||r.status===404){setState({phase:"denied",data:null});return;}
@@ -97,9 +75,8 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
     const data=parse(r.body);
     if(live)setState(data===null?{phase:"failed",data:null}:{phase:"ready",data});
    }catch{if(live)setState({phase:"failed",data:null});}
-   finally{clearTimeout(timer);}
   })();
-  return()=>{live=false;controller.abort();clearTimeout(timer);};
+  return()=>{live=false;left.abort();};
  },[url,parse,again]);
  return state;
 }

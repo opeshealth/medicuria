@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -66,7 +67,7 @@ function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|null{
 }
 
 function Field({id,label:text,value,onChange,hint,lang,required,type,max}:{id:string;label:string;value:string;onChange:(v:string)=>void;hint?:string;lang:Lang;required?:boolean;type?:string;max?:number}){
- return <KitField label={text} lang={lang} required={required} hint={hint}><input id={id} type={type} maxLength={max} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
+ return <KitField label={text} lang={lang} required={required} hint={hint}><DateInput id={id} type={type} maxLength={max} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 function Select({id,label:text,value,onChange,options,render,allowEmpty,emptyLabel,disabled,lang,required}:{id:string;label:string;value:string;onChange:(v:string)=>void;options:string[];render:(v:string)=>string;allowEmpty?:boolean;emptyLabel?:string;disabled?:boolean;lang:Lang;required?:boolean}){
  return <KitField label={text} lang={lang} required={required}><select id={id} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{allowEmpty&&<option value="">{emptyLabel}</option>}{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></KitField>;

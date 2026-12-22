@@ -119,12 +119,12 @@ test("exact drawing: test catalog, reports and team toolbars and words",()=>{
  assert.match(rr,/reports\//,"reports read real aggregates for the period");assert.match(rr,/t\.reportTiles\[0\]/,"report tiles are drawn from the read totals");
  assert.match(team,/aria-label=\{t\.setShift\}/,"set-a-shift is a working form on the draft roster");
 });
-test("exact drawing: the laboratory wordmark MEDICURIA LAB with its round icon",()=>{
+// Updated 2026-12-22 (owner: one shell): the laboratory has the same bar and logo as everybody; only its search, with the scan button, is its own.
+test("the laboratory uses the one bar, with its own search and scan box",()=>{
  const nav=JSON.parse(read(web+"lib/app-shell/role-nav.json"));
- assert.deepEqual(nav.drawn.R15.brand,{en:"LAB",fr:"LABO",icon:"Microscope"});
- const shell=read(web+"components/app-shell/AppShell.tsx");
- assert.match(shell,/MEDICURIA\{drawn\?\.brand&&<> <span className=\{styles\.wordmarkSuffix\}>\{drawn\.brand\[lang\]\}<\/span><\/>\}/);
- assert.match(read(web+"components/app-shell/app-shell.module.css"),/\.wordmarkSuffix\{color:var\(--nav-selected\)\}/);
+ assert.equal(nav.drawn.R15.brand,undefined);assert.equal(nav.drawn.R15.bar.sideLogo,undefined);
+ assert.ok(nav.drawn.R15.bar.search.fr&&nav.drawn.R15.bar.scanEvent);
+ assert.match(read(web+"components/app-shell/AppShell.tsx"),/ownBar=drawnBar\?\.sideLogo\?drawnBar:null/);
 });
 test("exact drawing: the home KPI words and the dashes where no read exists",()=>{
  const home=read(web+"components/dashboards/diagnostics/DiagnosticsDashboard.tsx");

@@ -5,6 +5,7 @@ import type {ReactNode} from "react";
 import {Baby,Bandage,Bed,Ellipsis,FlaskConical,Pill,Radiation,Scissors,Siren,Stethoscope} from "lucide-react";
 import {call} from "../../../lib/billing-and-cashier/client";
 import type {Failure} from "../../../lib/billing-and-cashier/client";
+import type {Page} from "../../../lib/billing-and-cashier/price-list";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useBilling,useOptionLabel} from "../ui";
@@ -88,6 +89,28 @@ export function usePaged(path:string,query:Record<string,string|number|undefined
    setS({loading:false,items,total});})();
   return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),busy:s.loading},reload:useCallback(()=>setTick(x=>x+1),[])};
+}
+/**
+ * One page at a time of a list the service pages by cursor. The words typed are searched on the service after a short pause; a new search, filter or
+ * order starts again at the first page. The cursor of each page already seen is kept, so "Previous" goes back.
+ */
+export function useCursorList<T=Row>(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],per=12){
+ const [typed,setTyped]=useState("");const [q,setQ]=useState("");
+ useEffect(()=>{const t=setTimeout(()=>setQ(typed.trim()),250);return()=>clearTimeout(t);},[typed]);
+ const key=JSON.stringify([path,query,q,per]);
+ const [at,setAt]=useState<{key:string;page:number;cursors:string[]}>({key,page:0,cursors:[""]});
+ const here=at.key===key?at:{key,page:0,cursors:[""]};
+ const [s,setS]=useState<{key:string;path:string|null;busy:boolean;data?:Page<T>;failure?:Failure}>({key:"",path:null,busy:true});
+ useEffect(()=>{if(!path)return;const ctl=new AbortController();setS(o=>({...o,busy:true}));
+  void call<Page<T>>("GET",path,{signal:ctl.signal,query:{...query,q:q||undefined,limit:per,after:here.cursors[here.page]||undefined}}).then(r=>{if(ctl.signal.aborted)return;
+   // The row a page started after is no longer in the list: start again rather than show an empty page.
+   if(!r.ok&&r.code==="invalid_cursor"&&here.page>0){setAt({key,page:0,cursors:[""]});return;}
+   setS(r.ok?{key,path,busy:false,data:r.data}:{key,path,busy:false,failure:r});});
+  return()=>ctl.abort();},[key,here.page,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+ // The rows of the same list stay on screen while the next answer is read; their cursor is not used for it.
+ const fresh=s.key===key;const data=s.path===path?s.data:undefined;
+ const onPage=(n:number)=>{const next=fresh?data?.nextCursor:null;if(n>here.page&&!next)return;setAt({key,page:n,cursors:n>here.page?[...here.cursors.slice(0,here.page+1),next!]:here.cursors});};
+ return {rows:data?.items??[],counts:data?.counts,failure:fresh?s.failure:undefined,typed,setTyped,page:here.page,onPage,total:data?.total??0,hasNext:fresh&&!!data?.hasMore,busy:s.busy||!fresh||typed.trim()!==q};
 }
 export const listOf=(d:unknown):Row[]=>Array.isArray(d)?d as Row[]:Array.isArray((d as {items?:unknown})?.items)?(d as {items:Row[]}).items:[];
 

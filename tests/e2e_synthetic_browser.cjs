@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // SYNTHETIC-DATA ONLY end-to-end runner: drives a real browser (system Chrome) through deploy/synthetic (compose.yaml + compose.e2e.yaml) and checks that each
 // write reached the real database. No acceptance, clinical or security claim is made. A step that cannot run reports BLOCKED with the exact reason, never a pass.
 // Usage: node tests/e2e_synthetic_browser.cjs [--lang en|fr|both] [--steps M01,M02,...]
@@ -32,11 +33,11 @@ function sql(db, query) {
 const T = {
   en: { register: "Register provisional patient", cleared: "I have reviewed possible duplicates and none matches", name: "Legal name", language: "Language", registered: "Registered", birth: "Birth information",
     addResource: "Register resource", resourceCode: "Resource code", resourceType: "Resource type", publish: "Publish availability", book: "Book appointment", proof: "Independent patient proof ID", slot: "Available slot ID", resource: "Resource ID", done: "Action accepted by the service", wardsTitle: "Wards and occupancy", create: "Create record", refresh: "Refresh",
-    intakeSubmit: "Register provisional patient and open triage case", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation",
+    intakeSubmit: "Register emergency arrival", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation",
     provisionBtn: "Create encounter", loadEnc: "Load encounter", checkin: "Check in", activate: "Activate encounter", requestAdm: "Request admission", approveAdm: "Approve admission", proposeBed: "Propose bed", createBed: "Create bed", grantWard: "Grant ward privilege", showList: "Show recorded observations" },
   fr: { register: "Enregistrer un patient provisoire", cleared: "J'ai vérifié les doublons possibles et aucun ne correspond", name: "Nom légal", language: "Langue", registered: "Enregistré", birth: "Information de naissance",
     addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resourceType: "Type de ressource", publish: "Publier la disponibilité", book: "Réserver le rendez-vous", proof: "Identifiant de preuve d'identité indépendante", slot: "Identifiant du créneau disponible", resource: "Identifiant de la ressource", done: "Action acceptée par le service", wardsTitle: "Services et occupation", create: "Créer", refresh: "Actualiser",
-    intakeSubmit: "Enregistrer le patient provisoire et ouvrir le dossier de triage", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation",
+    intakeSubmit: "Enregistrer l’arrivée en urgence", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation",
     provisionBtn: "Créer la consultation", loadEnc: "Charger la consultation", checkin: "Enregistrer l'arrivée", activate: "Activer la consultation", requestAdm: "Demander l'admission", approveAdm: "Approuver l'admission", proposeBed: "Proposer le lit", createBed: "Créer le lit", grantWard: "Accorder le droit sur le service", showList: "Afficher les observations enregistrées" },
 };
 
@@ -60,12 +61,12 @@ async function signIn(page, persona) {
 async function setLang(page, lang) {
   // The top bar's language menu or the account menu switches the shell language (tests/helpers/shell-lang.cjs).
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.documentElement.lang === l, lang, 10000);
 }
 async function openWithShellLanguage(page, screen, lang) {
   await page.goto(WEB + "/workforce/clinical/" + screen, { waitUntil: "domcontentloaded" });
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.documentElement.lang === l && document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.documentElement.lang === l && document.querySelector("main")?.lang === l, lang, 10000);
 }
 async function open(page, screen, lang) {
   await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
@@ -77,22 +78,29 @@ async function open(page, screen, lang) {
 const uniq = Date.now().toString(36);
 const state = {};
 
+const { fieldByLabel } = require("./helpers/field-by-label.cjs");
 async function M01(page, lang) {
-  const t = T[lang], name = `SYNTHETIC-E2E ${lang} ${uniq}`;
+  // The receptionist's drawn Register patient page (4-reception.html): family and given names, sex and consent are asked for.
+  const family = `SYNTHETIC-E2E ${uniq}`, reg = page.locator("[data-reception-register]"), field = key => fieldByLabel(reg, (lang === "fr"
+    ? { fn: "Nom de famille *", gn: "Prénoms *", bk: "La date de naissance est *", dob: "Date de naissance (jour/mois/année)", sex: "Sexe *", lg: "Langue *" }
+    : { fn: "Family name *", gn: "Given names *", bk: "Date of birth is *", dob: "Date of birth (day/month/year)", sex: "Sex *", lg: "Language *" })[key]);
   await signIn(page, "registrar");
   await open(page, "M01-S02", lang);
-  await page.locator("#rg-name").fill(name);
-  await page.locator("#rg-dob").fill("1980-01-01"); // synthetic
-  await page.locator("#rg-cleared").check();
+  await field("fn").fill(family);
+  await field("gn").fill(`Journey ${lang}`);
+  await field("bk").selectOption("KNOWN");
+  await field("dob").fill("01/01/1980"); // synthetic
+  await field("sex").selectOption("female");
+  await field("lg").selectOption(lang);
+  await reg.locator("[data-reception-consent]").selectOption("notpossible");
   const post = awaitResponse(page, r => r.url().includes("/api/registry/proxy/register") && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.register }).click();
+  await reg.locator("[data-reception-save-patient]").click();
   const resp = await post;
   if (resp.status() !== 201) throw new Error(`register answered ${resp.status()}: ${(await resp.text()).slice(0, 200)}`);
   const id = (await resp.json()).patientId;
-  await page.getByText(t.registered).first().waitFor({ timeout: 10000 });
   const n = sql("clinical_synthetic_test", `SELECT count(*) FROM patient_master_index WHERE patient_id='${id}'`);
   if (n !== "1") throw new Error(`patient ${id} not found in patient_master_index (count=${n})`);
-  state[lang] = { patient: id, patientName: name };
+  state[lang] = { patient: id, patientName: sql("clinical_synthetic_test", `SELECT legal_name FROM patient_registration_demographics WHERE patient_id='${id}'`) };
 }
 
 async function M02(page, lang) {
@@ -133,7 +141,7 @@ async function M02(page, lang) {
   await page.getByRole("button", {name: lang === "fr" ? "Vérifier le patient" : "Verify patient", exact: true}).click();
   const verified = await selection;
   if (verified.status() !== 200 || (await verified.json()).patientRef !== state[lang].patient) throw new Error("booking patient proof was not verified");
-  await page.waitForFunction(patient => document.querySelector("#bk-patient")?.textContent.includes(patient), state[lang].patient);
+  await waitUntil(page, patient => document.querySelector("#bk-patient")?.textContent.includes(patient), state[lang].patient, 30000);
   await page.getByLabel(t.slot).first().fill(slotId);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.book }).click();
@@ -146,10 +154,10 @@ async function M02(page, lang) {
 async function M04(page, lang) {
   const t = T[lang];
   await signIn(page, "wardclerk");
+  // The drawn board has no Refresh button: it reads the occupancy when it opens and again by itself.
+  const g = awaitResponse(page, r => /\/api\/beds\/proxy\/occupancy/.test(r.url())).catch(() => null);
   await open(page, "M04-S04", lang);
   await page.getByRole("heading", { name: t.wardsTitle }).first().waitFor({ timeout: 8000 });
-  const g = awaitResponse(page, r => /\/api\/beds\/proxy\/occupancy/.test(r.url())).catch(() => null);
-  await page.getByRole("button", { name: t.refresh }).first().click();
   const r = await g;
   if (!r || r.status() !== 200) throw new Error(`occupancy read answered ${r ? r.status() : "no response"}${r ? ": " + (await r.text()).slice(0, 160) : ""}`);
   await page.getByText("SYN-W1").first().waitFor({ timeout: 8000 });
@@ -340,7 +348,8 @@ async function M03(page, lang) {
   const res = await posted;
   if (res.status() !== 200) throw new Error(`emergency intake answered ${res.status()}: ${(await res.text()).slice(0, 200)}`);
   const b = await res.json();
-  await page.getByText(b.caseId, { exact: true }).waitFor({ timeout: 10000 });
+  // The page confirms the arrival in words; it shows no case code.
+  await page.locator('[aria-labelledby="ei-result"] [role="status"]').first().waitFor({ timeout: 10000 });
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM patient_master_index WHERE patient_id='${b.patientId}'`) !== "1") throw new Error("intake patient not in database");
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_triage_secure_cases_quarantine WHERE case_id='${b.caseId}'`) !== "1") throw new Error("triage case not in database");
 }
@@ -399,7 +408,7 @@ async function M21(page, lang) {
   await page.goto(WEB + "/workforce/procurement/requisition-editor", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1200);
   // The operations workbench takes its language from the browser locale (fr-FR context) or its own switch; verify rather than assume.
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.documentElement.lang === l, lang, 10000);
   const input = page.locator('input[name="title"]').first();
   await input.waitFor({ timeout: 10000 });
   await input.fill(title);

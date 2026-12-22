@@ -61,7 +61,9 @@ final class MedicationContentBindingPgIntegrationTest {
  }
  private UUID draft(UUID p,String dose,String route,String priority){return UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),input(p,dose,route,priority),fx.now).get("orderId"));}
  private UUID draft(UUID p){return draft(p,"7","R1","routine");}
- private Map<String,Object> authorize(UUID order,UUID p,String override)throws SQLException{return orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),override,"SCREENING_NOT_CONFIGURED",null,fx.now);}
+ private Map<String,Object> authorize(UUID order,UUID p,String override)throws SQLException{return orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),override,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);}
+ /** What a prescriber who read the patient's allergies sends: nothing when none is recorded. */
+ private String allergiesRead(UUID p){var m=orders(prescriber).allergyCheck(prescriber,p);return ((List<?>)m.get("allergies")).isEmpty()?null:(String)m.get("allergyListDigest");}
  private record Dose(UUID order,int version,UUID patient,UUID dose){}
  @SuppressWarnings("unchecked") private Dose dose()throws Exception{
   UUID p=assessed(),o=draft(p);int v=((Long)authorize(o,p,null).get("version")).intValue();
@@ -122,6 +124,21 @@ final class MedicationContentBindingPgIntegrationTest {
   new AllergyJdbc(fx.scoped(nurse),m07).record(nurse,UUID.randomUUID(),q,allergy(null,"free text substance"),fx.now);
   refused("review_required",()->call(()->authorize(free,q,null)));
   assertEquals("OVERRIDDEN",authorize(free,q,"SYNTH_OVERRIDE").get("outcome"));
+ }
+ /** A formulary entry written with a group of routes (the hospital's list says PARENTERAL): the prescriber says which one, and that one is stored. */
+ @Test @SuppressWarnings("unchecked") void anEntryWrittenWithARouteGroupTakesTheRouteThePrescriberChose()throws Exception{
+  ready();setup();UUID p=assessed();
+  peers.definition=peers.definition.replace("\"rules\":[","\"routeGroups\":{\"G1\":[\"R1\",\"R2\"]},\"rules\":[");peers.entryRoute="G1";
+  var offered=orders(prescriber).entryRoutes(prescriber,peers.entry,1);
+  assertEquals("G1",offered.get("entryRoute"));
+  assertEquals(List.of("R1","R2"),((List<Map<String,Object>>)offered.get("choices")).stream().map(x->x.get("code")).toList(),"both are offered and none is marked as chosen");
+  UUID o=draft(p,"7","R2","routine");assertEquals("AUTHORIZED",authorize(o,p,null).get("status"));
+  assertEquals("R2",str("SELECT route_code FROM medication_order_versions WHERE order_id=? ORDER BY version DESC LIMIT 1",o),"the route the prescriber chose, not the group");
+  refused("invalid_order",()->draft(p,"7","G1","routine"));   // the name of a group does not say how to give the medicine
+  peers.entryRoute="R1";UUID other=draft(p,"7","R2","routine");
+  refused("rule_rejected",()->call(()->authorize(other,p,null)));   // an entry with one route still refuses any other
+  peers.definition=peers.definition.replace("[\"R1\",\"R2\"]","[]");peers.entryRoute="G1";UUID broken=draft(p,"7","R1","routine");
+  refused("rule_evaluator_unconfigured",()->call(()->authorize(broken,p,null)));   // a broken list never opens every route
  }
  /** An active allergy recorded without a substance code is read by the prescribing path itself (MedicationJdbc.patientFacts, not the allergy feed) and is never skipped: the evaluation carries UNCODED_ALLERGY_NOT_EVALUATED as a WARNING, so authorization needs a reviewed override. */
  @Test void anActiveUncodedAllergyIsReportedAndNeverSilentlySkipped()throws Exception{

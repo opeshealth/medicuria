@@ -178,7 +178,7 @@ jobs:
           tests/m12_imaging_web.test.mjs
           tests/m04_clinical_entry.test.mjs tests/ops_lang_parity.test.mjs
           tests/m07_allergies_web.test.mjs tests/m09_medication_web.test.mjs
-          tests/account_stylesheets_lazy.test.mjs tests/alert_outcome.test.mjs tests/transparent_png.test.mjs
+          tests/account_stylesheets_lazy.test.mjs tests/alert_outcome.test.mjs tests/transparent_png.test.mjs tests/style_recovery.test.mjs
           tests/m10_nursing_web.test.mjs
           tests/m23_no_duplicate_transitions.test.mjs tests/m24_hr_frontend.test.mjs
           tests/staff_entry_workflow_routes.test.mjs tests/operations_directory_navigation.test.mjs

@@ -159,6 +159,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const [gateOpen,setGateOpen]=useState(false),[gateNoTests,setGateNoTests]=useState(false),[gateRetry,setGateRetry]=useState(0);
  const [gate,setGate]=useState<{phase:"reading"|"ready"|"failed";tests:number;criticalOpen:number}>({phase:"reading",tests:0,criticalOpen:0});
  useEffect(()=>{setGateNoTests(false);setGateOpen(false);},[visit.patient,visit.encounter]);
+ // Every opening starts as "reading": the answer of an earlier opening is never shown, nor lets Continue be pressed, before the new one arrives.
+ const openGate=()=>{setGate({phase:"reading",tests:0,criticalOpen:0});setGateOpen(true);};
  useEffect(()=>{if(!gateOpen||!uuid.test(visit.patient)||!uuid.test(visit.encounter))return;
   const c=new AbortController();setGate({phase:"reading",tests:0,criticalOpen:0});
   void (async()=>{
@@ -334,7 +336,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
      <li className="cvw-step"><CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang} className="cvw-secondary"/></li>
      {sidebar.includes(screenPath("M31-S04"))&&<li className="cvw-step"><PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="cvw-secondary"><FileText aria-hidden="true"/>{t.documents}</PatientTaskLink></li>}
     </>:undefined}
-    finishAction={screen==="M05-S01"&&fromQueue?<button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||who[visit.patient]?.loading===true} onClick={()=>setGateOpen(true)}><CheckCheck aria-hidden="true"/>{f.finish}</button>:undefined}
+    finishAction={screen==="M05-S01"&&fromQueue?<button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||who[visit.patient]?.loading===true} onClick={openGate}><CheckCheck aria-hidden="true"/>{f.finish}</button>:undefined}
     triageReason={triage&&triage.patient===visit.patient
      ?<QueueTriageRecord key={"re"+triage.entry} entryId={triage.entry} patientId={visit.patient} lang={lang} part="reason"/>
      :<QueueTriageRecord key={"rv"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang} part="reason"/>}

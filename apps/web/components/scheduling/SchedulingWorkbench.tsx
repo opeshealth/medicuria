@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -664,7 +665,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&screen==="M02-S01"&&<div className={styles.panel+" "+rd.card}>
    <h2>{t.day}</h2>
    <div className={styles.dayToolbar}>
-    <div className="form-stack"><Field label={t.dayDate} lang={lang}><input type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
+    <div className="form-stack"><Field label={t.dayDate} lang={lang}><DateInput type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
     <div className={styles.viewSwitch} role="group" aria-label={lang==="fr"?"Vue du calendrier":"Calendar view"}>
      <button type="button" className={act.secondary} aria-pressed={dayView==="grid"} onClick={()=>setDayView("grid")}><LayoutGrid size={16} aria-hidden="true"/>{lang==="fr"?"Grille horaire":"Time grid"}</button>
      <button type="button" className={act.secondary} aria-pressed={dayView==="table"} onClick={()=>setDayView("table")}><List size={16} aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
@@ -1004,8 +1005,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><input type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
       <Field label={t.ruleDuration} lang={lang} required error={errors.ruleDuration}><input type="number" min={5} max={1440} step={1} value={form.ruleDuration} onChange={e=>change("ruleDuration")(e.target.value)}/></Field>
       <Field label={t.ruleDays} lang={lang} required error={errors.ruleDays}><input value={form.ruleDays} autoComplete="off" onChange={e=>change("ruleDays")(e.target.value)}/></Field>
-      <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><input type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>
-      <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><input type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>
+      <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><DateInput type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>
+      <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><DateInput type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>
      </FormSection>
      <FormActions primary={t.expand} icon={<Repeat aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     <RosterPanel lang={lang} resources={resources} staff={staff} online={online} when={when}/>

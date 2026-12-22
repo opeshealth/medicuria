@@ -1,5 +1,6 @@
 package org.medicuria.operations;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -15,10 +16,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/operations/M29")
 public final class FacilityDisplayApi {
  private final FacilityProfileService service;
- private final FacilityZones zones=FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_","",java.time.Clock.systemUTC());
- /** The saved display values with the live M02 time zone. Null time zone while M02 is not connected or cannot be read. */
+ private final FacilityZones zones;
+ /** The saved display values with the hospital time zone: M02's setting when M02 is connected, else the install default (medicuria.ops.facility-zone),
+  * the same rule as billing and stores. Null only when no default is installed, or while a connected M02 was never read. */
  public record Display(boolean configured,FacilityProfileService.Values values,String timeZone){}
- public FacilityDisplayApi(FacilityProfileService service){this.service=service;}
+ public FacilityDisplayApi(FacilityProfileService service,@Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  this.service=service;this.zones=FacilityZones.operations(facilityZone);
+ }
  @GetMapping("/facility-profile/display")
  public ResponseEntity<Display> display(@AuthenticationPrincipal Jwt jwt){
   var member=FacilityMembership.fromVerifiedJwt(jwt);var p=service.current(member);

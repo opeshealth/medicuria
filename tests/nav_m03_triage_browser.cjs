@@ -37,7 +37,7 @@ const LANES = [
     ] },
   { role: "R01", persona: "clinician", lane: "doctor",
     pages: [
-      { en: "Patient queue", fr: "File des patients", marker: '[data-drawn-doctor="patient-queue"]', api: "/api/clinical/triage/consultation/queue", action: /^(Open|Ouvrir|Attend|Recevoir)$/ },
+      { en: "Patient queue", fr: "File d’attente", marker: '[data-drawn-doctor="patient-queue"]', api: "/api/clinical/triage/consultation/queue", action: /^(Open|Ouvrir|Attend|Recevoir)$/ },
       { en: "Consultations", fr: "Consultations", marker: "[data-drawn-consultations]", api: "/api/clinical/triage/consultation/queue?scope=mine-in-consultation" },
     ] },
   { role: "R05", persona: "triagenurse", lane: "emergency",
@@ -85,7 +85,8 @@ async function resolvePages(lane) {
 }
 async function drawn(page, p, lang) {
   await page.locator(p.marker).first().waitFor({ timeout: 20000 }).catch(() => { throw new Broken(`the drawn page ${p.en} is not rendered`); });
-  if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Broken("All work areas is shown; the drawing has none");
+  // The account menu keeps the entry (AppShell.tsx, role-nav.json "allAreas"); on the page and the drawn sidebar it is never shown, in either language.
+  if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).locator("visible=true").count()) throw new Broken("All work areas is shown; the drawing has none");
   if (await page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').count()) throw new Broken("the older shell breadcrumb is shown on a drawn page");
 }
 async function active(page, p, lang) {

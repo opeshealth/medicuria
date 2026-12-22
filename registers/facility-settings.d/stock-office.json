@@ -380,5 +380,23 @@
   "permission": "m22:configure",
   "effect": "immediate",
   "basis": "Segregation of duties for stock counts, write-offs and destruction (WHO/MSH Managing Access to Medicines ch. 44; OHADA internal control); stamped on each form row"
+ },
+ {
+  "key": "retire_with_stock_allowed",
+  "module": "M22",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "labelEn": "Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first)",
+  "labelFr": "Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (1 = oui, le reste est épuisé, retourné ou sorti ; 0 = non, il doit être à zéro)",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Owner request, 22 December 2026: what is left on the shelf stays visible and is used up, transferred, returned or written off. 0 is the stricter rule drawn in 7-stock-office.html (Issue or adjust it to zero first)."
  }
 ]

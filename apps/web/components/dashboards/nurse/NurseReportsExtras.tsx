@@ -6,6 +6,7 @@
  * export is a spreadsheet file of the same figures the dashboard already counted — nothing is fetched for the export
  * that is not already on the page, and a figure with no read behind it stays "—".
  */
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useState} from "react";
 import {FileSpreadsheet} from "lucide-react";
 import {medicationCall} from "../../../lib/medication/client";
@@ -20,6 +21,7 @@ import {NurseSheetButton} from "../../nursing/NursePrintSheet";
 import {downloadCsv,type Sheet} from "../office/ReceptionOutputs";
 import {workflowText} from "../office/ReceptionWorkflows";
 import {facilityToday} from "../../../lib/facility-profile";
+import {inDayCount,priorityCounts} from "../../../lib/dashboards/nurse-day.mjs";
 import {MORE_TEXT} from "./NurseMorePages";
 
 type Lang="en"|"fr";
@@ -30,7 +32,7 @@ type Label={code:string;labelEn:string;labelFr:string};
 
 /** "Priority given": signed triage cases by the priority the service recorded, named by the acuity labels. */
 export function PriorityGivenChart({lang}:{lang:Lang}){
- const w=MORE_TEXT[lang];
+ const w=MORE_TEXT[lang],d=DAY_TEXT[lang];
  const signed=useSignedCases(true);
  const [labels,setLabels]=useState<Label[]|null>(null);
  const [labelsFailed,setLabelsFailed]=useState(false);
@@ -41,19 +43,12 @@ export function PriorityGivenChart({lang}:{lang:Lang}){
   return()=>{live=false;};},[]);
  const rows:ChartRow[]=useMemo(()=>{
   if(signed.read?.state!=="ready")return [];
-  const counts=new Map<string,number>();
-  for(const r of signed.read.rows){
-   const code=r.priorityCode??(r.emergency?"EMERGENCY":null);
-   if(!code)continue;
-   const lab=labels?.find(l=>l.code===code);
-   const label=lab?(lang==="fr"?lab.labelFr:lab.labelEn):code;
-   counts.set(label,(counts.get(label)??0)+1);
-  }
-  return [...counts.entries()].sort((a,b)=>b[1]-a[1]) as ChartRow[];
+  return priorityCounts(signed.read.rows,labels??[],lang) as ChartRow[];
  },[signed.read,labels,lang]);
- if(signed.read===null||labels===null&&!labelsFailed)return <p role="status">{w.figureNotYet}</p>;
- if(signed.read.state!=="ready"||labelsFailed)return <p role="status">{w.notConnected}</p>;
- return <Bars rows={rows} empty={w.figureNotYet}/>;
+ // The counts come from the signed cases. A hospital without approved priority names (or a failed read of them) sees the recorded codes, not an empty card.
+ if(signed.read===null||labels===null&&!labelsFailed)return <p role="status">{d.reading}</p>;
+ if(signed.read.state!=="ready")return <p role="status">{signed.read.state==="hidden"?w.notConnected:d.signedUnread}</p>;
+ return <Bars rows={rows} empty={d.noPriority}/>;
 }
 
 /** "Orders" and "Samples" charts of the Orders and samples tab, from the two lists the nurse already reads. */
@@ -121,9 +116,9 @@ export function CarePlansChart({lang,label,empty,failed}:{lang:Lang;label:string
 
 /* ---------- 3-nurse.html: the day chooser ("Today, 4 Dec 2026") and the day figures of Reports ---------- */
 const DAY_TEXT={
- en:{choose:"Choose the day",today:"Today",given:"given",of:"of",byRoute:"Doses by route",noDoses:"No dose recorded on this day.",unspecified:"Route not recorded",
+ en:{reading:"Reading…",signedUnread:"The signed assessments could not be read. This does not mean there are none.",noPriority:"No priority given yet.",choose:"Choose the day",today:"Today",given:"given",of:"of",byRoute:"Doses by route",noDoses:"No dose recorded on this day.",unspecified:"Route not recorded",
   dayNote:"Arrivals and triaged count the patients still in the triage lists for this day. Samples sent count the samples waiting at the laboratory now (today only)."},
- fr:{choose:"Choisir le jour",today:"Aujourd’hui",given:"données",of:"sur",byRoute:"Doses par voie",noDoses:"Aucune dose enregistrée ce jour.",unspecified:"Voie non renseignée",
+ fr:{reading:"Lecture…",signedUnread:"Les évaluations signées n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a pas.",noPriority:"Aucune priorité attribuée pour l’instant.",choose:"Choisir le jour",today:"Aujourd’hui",given:"données",of:"sur",byRoute:"Doses par voie",noDoses:"Aucune dose enregistrée ce jour.",unspecified:"Voie non renseignée",
   dayNote:"Les arrivées et les triés comptent les patients encore dans les listes de triage pour ce jour. Les prélèvements envoyés comptent ceux en attente au laboratoire maintenant (aujourd’hui seulement)."},
 } as const;
 export const dayText=(lang:Lang)=>DAY_TEXT[lang];
@@ -141,7 +136,7 @@ export function NurseDayPicker({lang,day,today,onDay,label}:{lang:Lang;day:strin
  const d=DAY_TEXT[lang];
  return <label className="button-secondary" data-nurse-day-picker="">
   <span>{day===today?d.today+", ":""}{label}</span>
-  <input type="date" aria-label={d.choose} value={day} max={today} onChange={e=>{const v=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v<=today)onDay(v);}}/>
+  <DateInput type="date" aria-label={d.choose} value={day} max={today} onChange={e=>{const v=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v<=today)onDay(v);}}/>
  </label>;
 }
 
@@ -172,15 +167,14 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
   void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{if(!live)return;
    setSamples(r.ok?list(r.data.orders).filter(o=>str(o.status)==="COLLECTED").length:"failed");});
   return()=>{live=false;};},[day,today]);
- const inDay=(at:string|null|undefined)=>!!at&&!!from&&at>=from&&at<to;
  const sRows=signed.read?.state==="ready"?signed.read.rows:null;
- const triaged=sRows?new Set(sRows.filter(r=>inDay(r.arrivedAt)).map(r=>r.caseId)):null;
- const arrivals=sRows&&queue?new Set([...(triaged??[]),...queue.filter(q=>inDay(q.arrivedAt)).map(q=>q.caseId)]):null;
- const signedFailed=!!signed.read&&signed.read.state!=="ready";
+ // No day limits (the hospital time zone is not known): the count is not known either. It used to read 0.
+ const triaged=sRows?inDayCount(sRows,from,to):null,arrivals=sRows&&queue?inDayCount([...sRows,...queue],from,to):null;
+ const signedFailed=!from||!!signed.read&&signed.read.state!=="ready";
  const d=DAY_TEXT[lang];
  return {
-  arrivals:arrivals?{value:arrivals.size}:{failed:signedFailed,loading:!signedFailed},
-  triaged:triaged?{value:triaged.size}:{failed:signedFailed,loading:!signedFailed},
+  arrivals:arrivals!==null?{value:arrivals}:{failed:signedFailed,loading:!signedFailed},
+  triaged:triaged!==null?{value:triaged}:{failed:signedFailed,loading:!signedFailed},
   given:doses===null?{loading:true}:doses==="failed"?{failed:true}:{value:doses.given,of:day===today&&dueNow!==null?doses.given+dueNow:undefined},
   samples:day!==today?{}:samples===null?{loading:true}:samples==="failed"?{failed:true}:{value:samples},
   byRoute:doses===null?null:doses==="failed"?"failed":Object.entries(doses.byRoute).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==="UNSPECIFIED"?d.unspecified:stateLabel(k,lang),v] as ChartRow),

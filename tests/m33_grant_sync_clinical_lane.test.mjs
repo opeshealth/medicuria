@@ -34,3 +34,17 @@ test("without the clinical lane the pass is unchanged, and a clinical failure fa
  const same=writer();
  await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed(),writerClient:same,clinicalClient:same,cells:[cell]}),/distinct_clinical_client_required/);
 });
+
+test("rows with the kept source stay as they are; the same feed still reaches everybody else",async()=>{
+ const seen=[];
+ // Operations holds the synthetic roster's own row for "live", at another revision and with other rights than the feed.
+ const ops={async query(text,values){seen.push({text,values});
+  if(/source_ref=\$3/.test(text))return {rows:values[2]==="SEED"?[{actor_id:live}]:[]};
+  if(/apply_workforce_grant_feed_row/.test(text))return {rows:[{applied:true}]};
+  if(/count\(\*\)/.test(text))return {rows:[{n:0}]};
+  if(/grant_revision::text/.test(text))return {rows:[{actor_id:live,grant_revision:"9",active:true}]};
+  return {rows:[]};}};
+ assert.deepEqual(await syncWorkforceGrantFeed({feedClient:feed(),writerClient:ops,cells:[cell],keepSourceRef:"SEED"}),{read:3,applied:2,skipped:1});
+ assert.deepEqual(seen.filter(q=>/apply_workforce/.test(q.text)).map(q=>q.values[2]),[revoked,expired],"a revocation always passes");
+ await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed(),writerClient:ops,cells:[cell]}),/feed_behind_operations/,"without the setting nothing changes");
+});

@@ -55,6 +55,8 @@ final class BedProjectionStatusPgIntegrationTest {
  private UUID patient()throws SQLException{UUID p=UUID.randomUUID();try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,p,fac);}return p;}
  private TrustedAccessContext who(UUID f){return new TrustedAccessContext(tenant,f,UUID.randomUUID(),Set.of("bed:manage","bed:assign","bed:read"),Set.of());}
  private BedOccupancyJdbc svc(TrustedAccessContext a){return new BedOccupancyJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;});}
+ /** A bed a patient has left is "To clean"; the ward marks it clean before the next patient (setting m04.wards.cleanBeforeReuse, on at installation). */
+ private void cleaned(TrustedAccessContext a,UUID bed){new WardBoardJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}).setMarkers(a,bed,new WardBoardJdbc.Markers(1,"CLEAN","NONE","ANY","STANDARD",null),now);}
  private ClinicalOutboxRunner runner(ClinicalOutboxDispatcher.Connections c){return BedProjectionOutbox.runner(RUNTIME,c,clock);}
 
  @Test void aPausedDispatcherIsReportedUntilItCatchesUpWithOneOccupantPerBed()throws Exception{
@@ -81,6 +83,7 @@ final class BedProjectionStatusPgIntegrationTest {
   loop.close();
   assertEquals("bed_occupied",assertThrows(BedOccupancyJdbc.Refused.class,()->s.assign(a,UUID.randomUUID(),b1,UUID.randomUUID(),rival,now)).code());
   s.transfer(a,UUID.randomUUID(),enc,b2,"TRANSFERRED",now);
+  cleaned(a,b1);
   s.assign(a,UUID.randomUUID(),b1,UUID.randomUUID(),rival,now);
   clock.offset=Duration.ofSeconds(120);
   var paused=status.facility(a,s);

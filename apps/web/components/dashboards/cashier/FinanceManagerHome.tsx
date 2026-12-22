@@ -34,7 +34,9 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const bills=rows(src.expenses)??[],overdue=bills.filter(e=>str(e.dueDate)&&str(e.dueDate)<todayDay);
  const recs=(rows(src.reconciliations)??[]).filter(r=>r.status!=="CLOSED");
  const shifts=rows(src.shifts)??[];
- const prices=[...(rows(src.tariffs)??[]),...(rows(src.serviceTariffs)??[])].filter(p=>p.status==="DRAFT").length;
+ // The service counts what waits for approval; the price list itself is not read here.
+ const waitingIn=(s:Src|undefined)=>s?.phase==="ready"?Number((s.data as {total?:number}|null)?.total??0):0;
+ const prices=waitingIn(src.tariffs)+waitingIn(src.serviceTariffs);
  const disputes=(rows(src.disputes)??[]).filter(d=>d.status==="OPEN").length;
  const claims=(rows(src.claims)??[]).filter(c=>c.status==="SUBMITTED").length,auths=(rows(src.auths)??[]).filter(a=>a.status==="SUBMITTED").length;
  const attention=[src.disputes?.phase==="ready"&&fill(t.disputedInvoice,disputes),src.claims?.phase==="ready"&&fill(t.claimAwaiting,claims),

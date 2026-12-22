@@ -22,7 +22,7 @@ public final class HandoffProbe {
  static void set(String field,Object value)throws Exception{Field f=Class.forName("Issuer").getDeclaredField(field);f.setAccessible(true);f.set(null,value);}
  public static void main(String[] args)throws Exception{
   Class<?> persona=Class.forName("Issuer$Persona");
-  var make=persona.getDeclaredConstructors()[0];make.setAccessible(true);
+  var make=persona.getDeclaredConstructor(String.class,String.class,String.class,String.class,String.class,String.class,Map.class);make.setAccessible(true);
   Map<String,Object> ps=new LinkedHashMap<>();
   ps.put("clinician",make.newInstance("clinician","SYNTHETIC clinician","aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","t","f","c",Map.of()));
   set("personas",ps);set("issuer","https://app.example.org/oidc");
@@ -35,6 +35,9 @@ public final class HandoffProbe {
   BiFunction<String,String,String> redeem=(code,secret)->code.equals("good")?"{\"staff_id\":\"DEMO-000001-3\",\"user_ref\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\"}":
    code.equals("stranger")?"{\"staff_id\":\"DEMO-000002-6\",\"user_ref\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"}":null;
   Class<?>[] t=new Class<?>[]{String.class,String.class,BiFunction.class};
+  // Rights of people who are not in the personas file: the sign-in service's answer, by subject; nothing for anybody else.
+  Map<String,String> rights=new HashMap<>();Object[] asked={0};
+  set("staffRights",(UnaryOperator<String>)sub->{asked[0]=(Integer)asked[0]+1;String v=rights.get(sub);if("down".equals(v))throw new IllegalStateException("down");return v;});
   System.out.println("BADCODE "+call("finishStaffSignin",t,"bad",key,redeem));
   System.out.println("UNKNOWNSTATE "+call("finishStaffSignin",t,"good","no-such-state",redeem));
   String key2=((String)call("startStaffSignin",new Class<?>[]{Map.class},q)).replaceAll(".*state=([^&]+).*","$1");
@@ -42,6 +45,33 @@ public final class HandoffProbe {
   String key3=((String)call("startStaffSignin",new Class<?>[]{Map.class},q)).replaceAll(".*state=([^&]+).*","$1");
   System.out.println("GOOD "+call("finishStaffSignin",t,"good",key3,redeem));
   System.out.println("REPLAY "+call("finishStaffSignin",t,"good",key3,redeem));
+  System.out.println("ASKED "+asked[0]);
+  // A staff member added on screen: signs in with the answered rights, and only while the answer is good.
+  String nurse="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",ids="|cccccccc-cccc-4ccc-8ccc-cccccccccccc|dddddddd-dddd-4ddd-8ddd-dddddddddddd|eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee|";
+  long soon=java.time.Instant.now().getEpochSecond()+300;
+  String line="jobnurse|Test Nurse|"+nurse+ids+"svc-clinical=;svc-operations=m22:read,m22:create|7|"+soon;
+  var pair=java.security.KeyPairGenerator.getInstance("RSA");pair.initialize(2048);var keys=pair.generateKeyPair();
+  set("key",keys.getPrivate());set("publicKey",keys.getPublic());set("kid","k");set("clinicalAudience","svc-clinical");set("clientId","web");
+  Class<?>[] one={String.class};
+  rights.put(nurse,line);
+  String key4=((String)call("startStaffSignin",new Class<?>[]{Map.class},q)).replaceAll(".*state=([^&]+).*","$1");
+  System.out.println("STAFF "+call("finishStaffSignin",t,"stranger",key4,redeem));
+  Object member=call("person",one,nurse);
+  String session=(String)call("session",new Class<?>[]{persona,String.class,String.class},member,"web",null);
+  Class<?>[] two={String.class,String.class};
+  System.out.println("SESSION "+(call("sessionPersona",two,session,"web")!=null));
+  Class<?>[] m={persona,String.class};
+  String ops=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,member,"svc-operations")).split("\\.")[1]));
+  System.out.println("OPERATIONS "+ops.contains("\"medicuria_permissions\":[\"m22:read\",\"m22:create\"]")+" "+ops.contains("\"medicuria_grant_revision\":7,")+" "+ops.contains("\"medicuria_grant_expires\":"+soon)+" "+ops.contains("\"exp\":"+soon));
+  String care=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,member,"svc-clinical")).split("\\.")[1]));
+  System.out.println("CLINICAL "+care.contains("permissions")+" "+care.contains("\"exp\":"+soon));
+  String filed=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"))),"svc-operations")).split("\\.")[1]));
+  System.out.println("FILED "+filed.contains("\"medicuria_grant_revision\":1,"));
+  // The next token asks again: suspended (no answer), service down, somebody else's line, expired, malformed right, short line.
+  StringBuilder out=new StringBuilder();
+  for(String bad:new String[]{null,"down",line.replace(nurse,"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),line.replace("|"+soon,"|1000"),line.replace("m22:read","*"),line.substring(0,line.lastIndexOf('|')),"{\"error\":\"unavailable\"}"}){
+   rights.put(nurse,bad);out.append(call("sessionPersona",two,session,"web")==null?"refused ":"ADMITTED ");}
+  System.out.println("LATER "+out.toString().strip());
   set("staffSigninUrl",null);
   System.out.println("OFF "+call("startStaffSignin",new Class<?>[]{Map.class},q));
  }
@@ -83,6 +113,19 @@ class StaffSigninHandoff(unittest.TestCase):
         self.assertEqual(self.lines["BADCODE"], "REFUSED code")
         self.assertEqual(self.lines["UNKNOWNSTATE"], "REFUSED expired")
         self.assertEqual(self.lines["STRANGER"], "REFUSED no_access", "a staff account with no Medicuria persona gets nothing")
+
+    def test_a_persona_of_the_file_never_asks_for_rights(self):
+        self.assertEqual(self.lines["ASKED"], "1", "only the stranger was looked up")
+        self.assertEqual(self.lines["FILED"], "true", "the file's personas keep revision 1")
+
+    def test_a_staff_member_gets_the_rights_of_the_approved_jobs(self):
+        self.assertEqual(self.lines["STAFF"], "GRANT jobnurse https://app.example.org/cb web-state-1")
+        self.assertEqual(self.lines["SESSION"], "true")
+        self.assertEqual(self.lines["OPERATIONS"], "true true true true", "permissions, revision, and an end no later than the job's")
+        self.assertEqual(self.lines["CLINICAL"], "false true", "the clinical token carries no permission, as for a persona")
+
+    def test_no_good_answer_means_no_access_at_the_next_token(self):
+        self.assertEqual(self.lines["LATER"], " ".join(["refused"] * 7))
 
     def test_switched_off_means_no_hand_off(self):
         self.assertEqual(self.lines["OFF"], "null")

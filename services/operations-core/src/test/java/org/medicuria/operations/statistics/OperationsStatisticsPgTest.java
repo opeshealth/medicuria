@@ -165,6 +165,9 @@ final class OperationsStatisticsPgTest {
   s.recordChecklist(a,done,cmd("phase","SIGN_IN","itemCode","SI1","result","CONFIRMED"));
   s.confirmReadiness(a,done,cmd("identityConfirmed",true,"confirmedLaterality","LEFT","consentProofId",proof.toString(),"expectedVersion",2));
   s.recordChecklist(a,done,cmd("phase","TIME_OUT","itemCode","TO1","result","CONFIRMED"));
+  // V1315: the team is named and the first count made before the start
+  s.recordIntraop(a,done,cmd("eventKind","TEAM_MEMBER","staffId",surgeon.toString(),"value","ASSISTANT"));
+  s.recordIntraop(a,done,cmd("eventKind","COUNT","countPhase","FIRST","itemCode","CNT1","countBefore",4,"countAfter",4));
   s.startProcedure(a,done,cmd("expectedVersion",3));
   s.recordIntraop(a,done,cmd("eventKind","COUNT","itemCode","CNT1","countBefore",4,"countAfter",4));
   s.recordChecklist(a,done,cmd("phase","SIGN_OUT","itemCode","SO1","result","CONFIRMED"));

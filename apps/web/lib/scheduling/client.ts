@@ -1,4 +1,5 @@
 import {clientIntents,requestIntent} from "../uuid.ts";
+import {knownService,serviceWords} from "../service-words.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export type Result<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
@@ -9,9 +10,10 @@ export type Row={id:string;status:string;version:number;created_at:string;starts
  proof_id?:string;offered_slot_id?:string;appointment_id?:string;recurrence_rule_id?:string;
  roster_required?:boolean;required_qualification?:string;priority?:number;preferred_from?:string|null;
  preferred_until?:string|null;offer_expires_at?:string|null;block_reason?:string|null};
-/** The name of a service (scheduling resource) in the page language; its code when it has no name in that language; "" when neither is known. */
+/** The name of a service (scheduling resource) in the page language; without one, the words of its
+ * code, then its name in the other language. Never the raw code; "" when nothing is known. */
 export const serviceName=(r:{resource_code?:string|null;name_en?:string|null;name_fr?:string|null;resource_name_en?:string|null;resource_name_fr?:string|null}|null|undefined,lang:"en"|"fr"):string=>
- (lang==="fr"?r?.resource_name_fr??r?.name_fr:r?.resource_name_en??r?.name_en)||r?.resource_code||"";
+ (lang==="fr"?r?.resource_name_fr??r?.name_fr:r?.resource_name_en??r?.name_en)||(knownService(r?.resource_code)?"":r?.resource_name_en??r?.name_en??r?.resource_name_fr??r?.name_fr)||serviceWords(r?.resource_code,lang);
 function csrf(){
  if(typeof document==="undefined")return "";
  const part=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));

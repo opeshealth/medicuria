@@ -86,9 +86,9 @@ public class ClinicalCoreApplication {
   return value.isEmpty()||value.equals("spring");
  }
 
- /** A started host. Closing it stops the web server. */
+ /** A started host. Closing it stops the web server, then the outbox relays started with it. */
  public record Listening(int port,ConfigurableApplicationContext context) implements AutoCloseable {
-  @Override public void close(){context.close();}
+  @Override public void close(){try{context.close();}finally{org.medicuria.events.ClinicalOutboxRunner.stopAll();}}
  }
 
  /**

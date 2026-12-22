@@ -1182,12 +1182,18 @@
          },
          "interactionOverrideReasonCode": {
           "type": "string"
+         },
+         "allergiesReadDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The prescriber's confirmation of having read the patient's allergies: allergyListDigest of the list that was shown."
          }
         }
        }
       }
      }
-    }
+    },
+    "description": "When the patient has a recorded active allergy and the hospital setting is on, allergiesReadDigest is required: without it the answer is 409 allergies_not_acknowledged; with the digest of an older list it is 409 allergies_changed and the list must be read again. The confirmation is stored on the order version with the allergies as they read, and is returned as allergiesRead on the order detail."
    }
   },
   "/api/v1/medication/orders/{orderId}/interaction-screen": {
@@ -2764,6 +2770,187 @@
      }
     }
    }
+  },
+  "/api/v1/medication/formulary/{entryId}/versions/{version}/routes": {
+   "get": {
+    "operationId": "get_formulary_entry_routes",
+    "x-capability": "medication:prescribe",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "formularyEntryId",
+          "formularyVersion",
+          "entryRoute",
+          "choices"
+         ],
+         "properties": {
+          "formularyEntryId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "formularyVersion": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "entryRoute": {
+           "type": "string",
+           "description": "The route written on the formulary entry. It may be a group, such as PARENTERAL."
+          },
+          "choices": {
+           "type": "array",
+           "description": "The routes an order for this entry may carry. Empty: the entry has no usable route yet and cannot be prescribed.",
+           "items": {
+            "$ref": "#/components/schemas/Coding"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "entryId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "description": "The routes a prescriber may choose for one formulary entry, from the ACTIVE reviewed rule package: its ROUTE codeRefs and its routeGroups (for example PARENTERAL allows IV, IM and SC). The service never picks one: the prescriber always chooses, and the choice is stored on the order. A group name is never a route of an order. The rule check on assess and authorize applies the same list."
+   }
+  },
+  "/api/v1/medication/patients/{patientId}/allergy-check": {
+   "get": {
+    "operationId": "get_patient_allergy_check",
+    "x-capability": "medication:read",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "patientId",
+          "allergies",
+          "confirmationRequired",
+          "allergyListDigest"
+         ],
+         "properties": {
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "allergies": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RecordedAllergy"
+           }
+          },
+          "confirmationRequired": {
+           "type": "boolean",
+           "description": "True when the patient has a recorded allergy and the hospital setting prescription.allergies_read_before_signing is on (the default)."
+          },
+          "allergyListDigest": {
+           "type": "string",
+           "pattern": "^[0-9a-f]{64}$",
+           "description": "Identifies exactly this list. Send it back as allergiesReadDigest on authorize."
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "description": "The patient's active recorded allergies in words, for the prescriber to read before signing. The medicine is NOT compared with these allergies: neither the formulary nor the allergy record carries an active ingredient that could be matched."
+   }
   }
  },
  "components": {
@@ -2832,6 +3019,60 @@
      },
      "code": {
       "type": "string"
+     }
+    }
+   },
+   "RecordedAllergy": {
+    "type": "object",
+    "required": [
+     "allergyId",
+     "version",
+     "substance",
+     "type",
+     "verificationStatus",
+     "coded"
+    ],
+    "properties": {
+     "allergyId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "substance": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "allergy",
+       "intolerance"
+      ]
+     },
+     "criticality": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "low",
+       "high",
+       "unable-to-assess",
+       null
+      ]
+     },
+     "verificationStatus": {
+      "type": "string",
+      "enum": [
+       "unconfirmed",
+       "presumed",
+       "confirmed"
+      ]
+     },
+     "coded": {
+      "type": "boolean"
      }
     }
    }

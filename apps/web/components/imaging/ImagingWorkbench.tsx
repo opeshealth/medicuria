@@ -1,5 +1,7 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {serviceWords} from "../../lib/service-words";
+import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
 import {serverMessage as generalMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -592,9 +594,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <RequiredNote lang={lang}/>
     {!screeningDone(chosen)&&<StateMessage kind="unavailable" message={serverMessage("screening_pending",lang)} action={<div className={"row "+styles.actions}>{stepLink("M12-S02",chosen.requestId,t.reviewScreening,<ClipboardCheck {...I}/>)}</div>}/>}
     <FormSection legend={t.bookings} columns={2}>
-     <Field label={t.day} lang={lang}><input id="im-day" type="date" value={f.day} onChange={e=>void loadSlots(e.target.value,chosen.patientId.toLowerCase())}/></Field>
+     <Field label={t.day} lang={lang}><DateInput id="im-day" type="date" value={f.day} onChange={e=>void loadSlots(e.target.value,chosen.patientId.toLowerCase())}/></Field>
      <Field label={t.slot} lang={lang} required error={need("book",uuid.test(f.appointment.trim()))}><select id="im-slot" value={slots?.some(x=>x.appointmentId===f.appointment)?f.appointment:""} disabled={!slots?.length} onChange={e=>set("appointment")(e.target.value)}><option value="">—</option>
-      {slots?.map(x=><option key={x.appointmentId} value={x.appointmentId}>{showTime(x.startsAt)} · {x.resourceCode} · {stateLabel(x.status,lang)}</option>)}</select></Field>
+      {slots?.map(x=><option key={x.appointmentId} value={x.appointmentId}>{showTime(x.startsAt)} · {serviceWords(x.resourceCode,lang)} · {stateLabel(x.status,lang)}</option>)}</select></Field>
      <NcField lang={lang} kind="check" label={["Preparation explained to the patient","Préparation expliquée au patient"]} why={NO_STORE_WHY}/>
      {f.day&&!slots&&!slotsFailure&&<StateMessage kind="loading" message={t.loading}/>}{slots&&!slots.length&&<StateMessage kind="empty" message={t.noSlot}/>}
      {slotsFailure&&<StateMessage kind={isOutage(slotsFailure)?"unavailable":"error"} message={t.slotsFailed} action={<button type="button" className={secondary} onClick={()=>void loadSlots(f.day,chosen.patientId.toLowerCase())}><RefreshCw {...I}/>{t.tryAgain}</button>}/>}

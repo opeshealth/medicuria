@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarPlus,Copy,FolderOpen,ListChecks,Pencil,Plus,Save,Send,ShieldCheck,Trash2,X} from "lucide-react";
 import {StaffPicker} from "./StaffPicker";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
@@ -72,8 +73,8 @@ function Inner(){
     <h3>{t("ro.new")}</h3>
     <DwField required label={t("common.department")}><select value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
      <option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
-    <DwField required label={t("ro.periodStart")}><input type="date" value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></DwField>
-    <DwField required label={t("ro.periodEnd")}><input type="date" value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></DwField>
+    <DwField required label={t("ro.periodStart")}><DateInput type="date" value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></DwField>
+    <DwField required label={t("ro.periodEnd")}><DateInput type="date" value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></DwField>
     <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} tone="primary" label={t("ro.create")} reason={newReason} busy={busy}
      onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setSel(d.id);setDone(t("ro.create"));})}/></DwRow>
    </form>
@@ -156,7 +157,7 @@ function Inner(){
      <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
       <h3>{t("ro.addShift")}</h3>
       <DwField required label={t("ro.template")}><select value={sh.template} onChange={e=>setSh({...sh,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
-      <DwField required label={t("common.date")}><input type="date" value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></DwField>
+      <DwField required label={t("common.date")}><DateInput type="date" value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></DwField>
       <StaffPicker key={sel} id="as-q" label={t("ro.staffOpt")} status="ACTIVE" value={sh.staff} onQuery={()=>setSh(x=>({...x,staff:""}))} onPick={x=>setSh(v=>({...v,staff:x.id}))}/>
       <DwField label={t("ro.isOvertime")}><input type="checkbox" checked={sh.ot} onChange={e=>setSh({...sh,ot:e.target.checked})}/></DwField>
       <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} label={t("ro.add")} reason={shiftReason} busy={busy}

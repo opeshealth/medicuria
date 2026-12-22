@@ -81,6 +81,8 @@ class StaffAdminController {
     return answer(status, Map.of("error", code));
   }
 
+  /** True when the identity database's screens login is configured (also for StaffAccountController). */
+  boolean configured() { return !url.isBlank() && !user.isBlank(); }
   @FunctionalInterface interface Work { String run(Connection c) throws SQLException; }
 
   /** One transaction under the screens runtime role, scoped to the cell and the caller's facility. */

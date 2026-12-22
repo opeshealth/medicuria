@@ -2,7 +2,11 @@ export type Lang="en"|"fr";
 export type Phase="loading"|"ready"|"empty"|"denied"|"login"|"off"|"unavailable";
 export type SourceKey="queue"|"reassess"|"holds"|"handovers";
 export type QueueRow={caseId:string;patientId:string;stage:string;arrivedAt:string;emergency:boolean;firstLook:"EMERGENCY"|"NO_EMERGENCY_SIGNS"|null;paymentState:string|null;paymentCheckedAt:string|null;safetyHold:boolean;paused:boolean;manualEscalation:boolean;assigned:boolean;stationSet:boolean;priorityCode:string|null;consultationPoint:string|null;arrivalChannel?:"WALK_IN"|"AMBULANCE"|"APPOINTMENT"|"REFERRAL"|"TRANSFER"|null};
-export type Read={phase:Phase;rows?:QueueRow[];more?:boolean};
+export type Read={phase:Phase;rows?:QueueRow[];more?:boolean;
+ /** Set when the last refresh failed and these are the rows of the read before it. */failed?:Phase;
+ /** Set while later views of the department list are still being read. */waiting?:boolean};
+export function attentionStates(loaded:Partial<Record<SourceKey,Read>>):("ok"|"loading"|"unread")[];
+export function mergeDepartment(first:Read,later:readonly (Read|undefined)[]):Read;
 export type Figure={key:string;screen:string;count?:number;more?:boolean;phase?:Phase};
 export type RefreshState={lastOk:number|null;misses:number};
 

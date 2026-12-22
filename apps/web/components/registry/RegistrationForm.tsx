@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
@@ -156,7 +157,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
  };
  const text=(k:Exclude<keyof Values,"birth"|"cleared">,label:string,opts:{required?:boolean;max?:number;type?:string;hint?:string;wide?:boolean}={})=>
   <Field label={label} lang={lang} required={opts.required} error={errors[k]} hint={opts.hint} wide={opts.wide}>
-   <input id={"rg-"+k} type={opts.type??"text"} value={v[k]} maxLength={opts.max??200} max={opts.type==="date"?today:undefined} inputMode={k==="age"?"numeric":undefined} autoComplete="off" spellCheck={false} onChange={e=>set(k)(e.target.value)}/></Field>;
+   <DateInput id={"rg-"+k} type={opts.type??"text"} value={v[k]} maxLength={opts.max??200} max={opts.type==="date"?today:undefined} inputMode={k==="age"?"numeric":undefined} autoComplete="off" spellCheck={false} onChange={e=>set(k)(e.target.value)}/></Field>;
  const choice=(k:"idCode"|"use",label:string,list:GovernedCode[],required:boolean)=>
   <Field label={label} lang={lang} required={required} error={errors[k]}>
    <select id={"rg-"+k} value={v[k]} onChange={e=>set(k)(e.target.value)}><option value="">{t.choose}</option>{list.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>;

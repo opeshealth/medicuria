@@ -539,6 +539,8 @@ public final class StockRequestService {
     + "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' "
     + "AND (i.fields->>'medication' IS NULL OR i.fields->>'medication'='false') "
     + "AND (i.fields->>'stockClass' IS NULL OR i.fields->>'stockClass' IN (" + CLASSES_SQL + ")) "
+    // An item out of use (V1316) is not offered for a new request.
+    + "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL) "
     + "AND (?::text IS NULL OR i.fields->>'sku' ILIKE ? OR i.fields->>'title' ILIKE ?) "
     + "ORDER BY i.fields->>'sku',i.fields->>'title',i.id LIMIT ?",
     a.cell(), a.facility(), pattern, pattern, pattern, limit));

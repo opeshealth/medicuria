@@ -5001,7 +5001,8 @@
       "read": "/api/billing-and-cashier/proxy/settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "JOB-PHARMACIST": {
    "allAreas": false,
@@ -5153,7 +5154,7 @@
     }
    ]
   },
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default).",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open.",
   "R01": {
    "home": {
     "en": "My work",
@@ -5390,7 +5391,8 @@
       "M22-S03"
      ]
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R06": {
    "role": "nurse",
@@ -5601,7 +5603,8 @@
       "M22-S03"
      ]
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R08": {
    "home": {
@@ -5880,7 +5883,8 @@
       "read": "/api/registry/proxy/reception-settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R15": {
    "allAreas": false,
@@ -5901,11 +5905,6 @@
     },
     "topBrand": true,
     "scanEvent": true
-   },
-   "brand": {
-    "en": "LAB",
-    "fr": "LABO",
-    "icon": "Microscope"
    },
    "help": false,
    "sections": [
@@ -6322,7 +6321,8 @@
       "read": "/api/billing-and-cashier/proxy/settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R26": {
    "home": {
@@ -6405,7 +6405,8 @@
       "read": "/api/billing-and-cashier/proxy/settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "JOB-FINANCEMANAGER": {
    "home": {
@@ -6565,7 +6566,8 @@
       "read": "/api/billing-and-cashier/proxy/settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R17": {
    "home": {
@@ -13850,6 +13852,523 @@
         "G-S11"
        ],
        "href": "/workforce/surgery/help"
+      }
+     ]
+    }
+   ]
+  },
+  "R12": {
+   "role": "pharmacy",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "LayoutDashboard"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, prescription, medicine, or scan barcode...",
+     "fr": "Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner un code-barres"
+    },
+    "hospitalPicker": true,
+    "sideLogo": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Prescription Queue",
+       "fr": "File des ordonnances",
+       "icon": "FileText",
+       "ids": [
+        "M13-S01"
+       ],
+       "count": "pharmacyQueue"
+      },
+      {
+       "en": "Stock & Expiry",
+       "fr": "Stock et péremption",
+       "icon": "Clock",
+       "ids": [
+        "M13-S06"
+       ]
+      },
+      {
+       "en": "Returns & Waste",
+       "fr": "Retours et pertes",
+       "icon": "Undo2",
+       "ids": [
+        "M13-S07"
+       ]
+      },
+      {
+       "en": "Stores",
+       "fr": "Magasin",
+       "icon": "Warehouse",
+       "ids": [
+        "M22-S01"
+       ]
+      },
+      {
+       "en": "Procurement",
+       "fr": "Achats",
+       "icon": "ShoppingCart",
+       "ids": [
+        "M21-S01"
+       ]
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "ids": [
+        "M22-S03"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R13": {
+   "role": "laboratory",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "House"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, sample, test, or barcode...",
+     "fr": "Chercher patient, échantillon, analyse ou code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner le code-barres"
+    },
+    "topBrand": true,
+    "scanEvent": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Laboratory orders",
+       "fr": "Demandes de laboratoire",
+       "icon": "ClipboardList",
+       "ids": [
+        "M11-S01",
+        "M11-S02"
+       ]
+      },
+      {
+       "en": "Sample reception",
+       "fr": "Réception des échantillons",
+       "icon": "TestTube",
+       "ids": [
+        "M11-S04"
+       ]
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "User",
+       "ids": [
+        "M01-S01"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R14": {
+   "role": "laboratory",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "House"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, sample, test, or barcode...",
+     "fr": "Chercher patient, échantillon, analyse ou code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner le code-barres"
+    },
+    "topBrand": true,
+    "scanEvent": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Laboratory orders",
+       "fr": "Demandes de laboratoire",
+       "icon": "ClipboardList",
+       "ids": [
+        "M11-S01"
+       ]
+      },
+      {
+       "en": "Sample collection",
+       "fr": "Prélèvements",
+       "icon": "TestTube",
+       "ids": [
+        "M11-S03"
+       ]
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "User",
+       "ids": [
+        "M01-S01"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R16": {
+   "role": "laboratory",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "House"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, sample, test, or barcode...",
+     "fr": "Chercher patient, échantillon, analyse ou code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner le code-barres"
+    },
+    "topBrand": true,
+    "scanEvent": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Results to release",
+       "fr": "Résultats à valider",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M11-S07"
+       ]
+      },
+      {
+       "en": "Critical results",
+       "fr": "Résultats critiques",
+       "icon": "OctagonAlert",
+       "ids": [
+        "M11-S08"
+       ],
+       "count": "critical"
+      },
+      {
+       "en": "Corrected results",
+       "fr": "Résultats corrigés",
+       "icon": "FileText",
+       "ids": [
+        "M11-S09"
+       ]
+      },
+      {
+       "en": "Worklist",
+       "fr": "Liste de travail",
+       "icon": "ListChecks",
+       "ids": [
+        "M11-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Réglages",
+       "icon": "Settings",
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "area": "M11"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R50": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Staff roster",
+       "fr": "Planning du personnel",
+       "icon": "CalendarClock",
+       "ids": [
+        "M24-S03"
+       ]
+      },
+      {
+       "en": "Staff directory",
+       "fr": "Annuaire du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R59": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Notification inbox",
+       "fr": "Boîte de notifications",
+       "icon": "Inbox",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Message templates and routing",
+       "fr": "Modèles et acheminement",
+       "icon": "MessageSquare",
+       "ids": [
+        "M37-S03"
+       ]
+      },
+      {
+       "en": "Delivery failures",
+       "fr": "Échecs d’envoi",
+       "icon": "MailWarning",
+       "ids": [
+        "M37-S04"
+       ]
+      },
+      {
+       "en": "Message monitor",
+       "fr": "Messages échangés",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M35-S04"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R61": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Settings to approve",
+       "fr": "Paramètres à approuver",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M29-S04"
+       ]
+      },
+      {
+       "en": "Hospital settings",
+       "fr": "Paramètres de l’hôpital",
+       "icon": "Hospital",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Prices and payers",
+       "fr": "Tarifs et assureurs",
+       "icon": "Tags",
+       "ids": [
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Document templates",
+       "fr": "Modèles de documents",
+       "icon": "FileText",
+       "ids": [
+        "M31-S03"
+       ]
+      },
+      {
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire",
+       "icon": "SlidersHorizontal",
+       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "area": "M14"
+      },
+      {
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire",
+       "icon": "FlaskConical",
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "area": "M11"
+      },
+      {
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie",
+       "icon": "Settings",
+       "href": "/workforce/radiology/settings",
+       "area": "M12"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
       }
      ]
     }

@@ -8,6 +8,7 @@
  * witness, hideReporter). One command id per report intent:
  * a retry after a lost answer replays, never a second report. A list that cannot be read says so.
  */
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import {CircleAlert,Eye,Info,RefreshCw,Save,X} from "lucide-react";
 import {facilityInputToIso} from "../kit/index";
@@ -99,7 +100,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
    <div className="cx-fields">{field("inc-kind",t.kind,<select className="in" id="inc-kind" aria-labelledby="inc-kind-l" aria-invalid={bad==="kind"||undefined} aria-required="true" value={kind} onChange={e=>setKind(e.target.value)}>
     <option value="">{t.kind}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
    <>
-    {field("inc-when",t.when,<input className="in" id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
+    {field("inc-when",t.when,<DateInput className="in" id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
     {field("inc-where",t.where,<select className="in" id="inc-where" aria-labelledby="inc-where-l" value={where} onChange={e=>setWhere(e.target.value)}>
      {t.places.map(p=><option key={p} value={p}>{p}</option>)}</select>)}
    </>

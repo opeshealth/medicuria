@@ -1,0 +1,45 @@
+# The jobs an administrator may give on the "add a staff member" screen: job account key|code|category|English name|French name|password only|clinical steps.
+# What each job may do is NOT written here: init/job-access.sh copies it from the job account of init/job-accounts.catalog (issuer entitlements per
+# service and the clinical roster), so the job a person is given and the job account of the same name always hold the same rights.
+# category: CLINICAL or OPERATIONS. password only = 1: administrator powers, the person signs in with the password and never the PIN.
+# Clinical steps are what the person still needs before clinical work; other people record them in clinical-core, they are never given with the job:
+#  PRACTITIONER_REGISTRATION the practitioner registry entry and a verified credential; NOTE_SIGNING_AUTHORITY signs clinical notes;
+#  MEDICATION_AUTHORITY gives and witnesses doses; RESULT_AUTHORITY releases laboratory results; WARD_ASSIGNMENT placed on a ward.
+jobaccessadministrator|JOB_ACCESS_ADMINISTRATOR|OPERATIONS|Access administrator|Administrateur des accès|1|
+jobanaesthetist|JOB_ANAESTHETIST|CLINICAL|Anaesthetist|Anesthésiste|0|PRACTITIONER_REGISTRATION
+jobbillingandinsuranceofficer|JOB_BILLING_OFFICER|OPERATIONS|Billing officer|Agent de facturation|0|
+jobinsuranceofficer|JOB_INSURANCE_OFFICER|OPERATIONS|Insurance officer|Agent des assurances|0|
+jobbiomedicalandfacilitiestechnician|JOB_BIOMEDICAL_TECHNICIAN|OPERATIONS|Biomedical and facilities technician|Technicien biomédical et maintenance|0|
+jobbloodbankscientist|JOB_BLOOD_BANK_SCIENTIST|CLINICAL|Blood bank scientist|Technicien de banque de sang|0|
+jobcashier|JOB_CASHIER|OPERATIONS|Cashier|Caissier|0|
+jobdietitian|JOB_DIETITIAN|CLINICAL|Dietitian|Diététicien|0|PRACTITIONER_REGISTRATION
+jobdoctor|JOB_DOCTOR|CLINICAL|Doctor|Médecin|0|PRACTITIONER_REGISTRATION,NOTE_SIGNING_AUTHORITY
+jobdriverambulancecrew|JOB_DRIVER|OPERATIONS|Driver / ambulance crew|Chauffeur / équipage d'ambulance|0|
+jobfinancemanager|JOB_FINANCE_MANAGER|OPERATIONS|Finance manager|Responsable financier|0|
+jobgateattendant|JOB_GATE_ATTENDANT|OPERATIONS|Gate attendant|Agent d'accueil à l'entrée|0|
+jobhrofficer|JOB_HR_OFFICER|OPERATIONS|HR officer|Agent des ressources humaines|0|
+jobhospitaldirector|JOB_HOSPITAL_DIRECTOR|OPERATIONS|Hospital director|Directeur de l'hôpital|0|
+jobitadministrator|JOB_IT_ADMINISTRATOR|OPERATIONS|IT administrator|Administrateur informatique|1|
+jobkitchenstaff|JOB_KITCHEN_STAFF|OPERATIONS|Kitchen staff|Personnel de cuisine|0|
+joblaboratorymanager|JOB_LABORATORY_MANAGER|CLINICAL|Laboratory manager|Responsable du laboratoire|0|PRACTITIONER_REGISTRATION,RESULT_AUTHORITY
+joblaboratoryscientist|JOB_LABORATORY_SCIENTIST|CLINICAL|Laboratory scientist|Technicien de laboratoire|0|PRACTITIONER_REGISTRATION,RESULT_AUTHORITY
+jobmedicaldirector|JOB_MEDICAL_DIRECTOR|CLINICAL|Medical director|Directeur médical|0|PRACTITIONER_REGISTRATION
+jobmedicalrecordsofficer|JOB_RECORDS_OFFICER|OPERATIONS|Medical records officer|Agent des dossiers médicaux|0|
+jobmortuaryattendant|JOB_MORTUARY_ATTENDANT|OPERATIONS|Mortuary attendant|Agent de la morgue|0|
+jobnurse|JOB_NURSE|CLINICAL|Nurse|Infirmier|0|PRACTITIONER_REGISTRATION,MEDICATION_AUTHORITY,WARD_ASSIGNMENT
+jobpayrollofficer|JOB_PAYROLL_OFFICER|OPERATIONS|Payroll officer|Agent de paie|0|
+jobpharmacist|JOB_PHARMACIST|CLINICAL|Pharmacist|Pharmacien|0|PRACTITIONER_REGISTRATION
+jobpharmacytechnician|JOB_PHARMACY_TECHNICIAN|OPERATIONS|Pharmacy technician|Préparateur en pharmacie|0|
+jobprivacyandauditofficer|JOB_PRIVACY_AUDIT_OFFICER|OPERATIONS|Privacy and audit officer|Agent de confidentialité et d'audit|0|
+jobprocurementofficer|JOB_PROCUREMENT_OFFICER|OPERATIONS|Procurement officer|Agent des achats|0|
+jobradiographer|JOB_RADIOGRAPHER|CLINICAL|Radiographer|Manipulateur en radiologie|0|PRACTITIONER_REGISTRATION
+jobradiologist|JOB_RADIOLOGIST|CLINICAL|Radiologist|Radiologue|0|PRACTITIONER_REGISTRATION
+jobreceptionist|JOB_RECEPTIONIST|OPERATIONS|Receptionist|Réceptionniste|0|
+jobspecialistdoctor|JOB_SPECIALIST_DOCTOR|CLINICAL|Specialist doctor|Médecin spécialiste|0|PRACTITIONER_REGISTRATION,NOTE_SIGNING_AUTHORITY
+jobstatistician|JOB_STATISTICIAN|OPERATIONS|Statistician|Statisticien|0|
+jobstorekeeper|JOB_STOREKEEPER|OPERATIONS|Storekeeper|Magasinier|0|
+jobsurgeon|JOB_SURGEON|CLINICAL|Surgeon|Chirurgien|0|PRACTITIONER_REGISTRATION,NOTE_SIGNING_AUTHORITY
+jobtheatrenurse|JOB_THEATRE_NURSE|CLINICAL|Theatre nurse|Infirmier de bloc|0|PRACTITIONER_REGISTRATION
+jobtransportofficer|JOB_TRANSPORT_OFFICER|OPERATIONS|Transport officer|Responsable du transport|0|
+jobtriagenurse|JOB_TRIAGE_NURSE|CLINICAL|Triage nurse|Infirmier de triage|0|PRACTITIONER_REGISTRATION
+jobwardmanager|JOB_WARD_MANAGER|CLINICAL|Ward manager|Responsable de service|0|PRACTITIONER_REGISTRATION,WARD_ASSIGNMENT

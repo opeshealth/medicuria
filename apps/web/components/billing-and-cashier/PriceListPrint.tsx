@@ -24,9 +24,9 @@ type Paper=(typeof PAPERS)[number];
 
 export type PriceLine={key:string;cells:string[]};
 
-export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";label:string;title:string;head:string[];lines:PriceLine[]}){
+export function PriceListPrint({lang,label,title,head,load,empty}:{lang:"en"|"fr";label:string;title:string;head:string[];/** Every line of the list, read when it is needed; null when it could not be read to its end. */load:()=>Promise<PriceLine[]|null>;empty:boolean}){
  const w=useW();
- const [openedAt,setOpenedAt]=useState("");
+ const [openedAt,setOpenedAt]=useState("");const [lines,setLines]=useState<PriceLine[]>([]);const [reading,setReading]=useState(false);const [cut,setCut]=useState(false);
  const [view,setView]=useState<"paper"|"screen">("paper");
  const [printing,setPrinting]=useState(false);
  // Drawn preview bar (drawing drawPreview()): Paper, Language and Excel. Paper sizes as drawn; the language sets the letterhead, title and footer.
@@ -59,7 +59,10 @@ export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";lab
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.billingPrint;};
  },[printing]);
  // The numbered copy the billing service stores (full letterhead with the tax and authorisation numbers) is shown first; only when the service refuses, the list as read is previewed here.
- const open=async()=>{if(!(await pr.print("print/price-lists",title)))return;setOpenedAt(new Date().toISOString());};
+ const open=async()=>{setCut(false);if(!(await pr.print("print/price-lists",title)))return;
+  setReading(true);const all=await load().catch(()=>null);setReading(false);
+  // A list that stopped part-way is not printed as if it were the whole price list.
+  if(!all){setCut(true);return;}setLines(all);setOpenedAt(new Date().toISOString());};
  const date=openedAt?showTime(openedAt):"";
  const table=<table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
   <tbody>{lines.map(l=><tr key={l.key}>{l.cells.map((cell,i)=><td key={i}>{cell}</td>)}</tr>)}</tbody></table>;
@@ -69,7 +72,8 @@ export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";lab
   <PrintFooter model={model} lang={docLang} printedAt={date}/>
  </article>;
  return <>
-  <button type="button" className="button-secondary" disabled={lines.length===0||!!openedAt||pr.busy} onClick={()=>void open()}><Printer aria-hidden="true"/>{label}</button>
+  <button type="button" className="button-secondary" disabled={empty||reading||!!openedAt||pr.busy} onClick={()=>void open()}><Printer aria-hidden="true"/>{label}</button>
+  {cut&&<span role="alert">{w("The whole price list could not be read. Try again.")}</span>}
   {openedAt&&typeof document!=="undefined"&&createPortal(<Dw1><div id="cx-preview" role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box} lang={docLang}>
    <div className="pv-bar"><b>{title}</b><span className="pv-tag">{w("Price list")} · {w("in platform")}</span>
     <label>{w("Paper")}<select value={paper} onChange={e=>setPaper(e.target.value as Paper)}>{PAPERS.map(x=><option key={x} value={x}>{x}</option>)}</select></label>

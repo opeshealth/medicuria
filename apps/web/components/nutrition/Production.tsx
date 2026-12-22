@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {SettingProposals} from "../operations/SettingProposals";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
@@ -87,7 +88,7 @@ function Inner(){
       <Field id="pr-ward" label={t("pr.ward")}><input id="pr-ward" className={styles.input} list="pr-wards" value={form.ward} maxLength={32} onChange={e=>editForm({ward:e.target.value})}/><datalist id="pr-wards">{wards.map(w=><option key={w} value={w}/>)}</datalist></Field>
       <Field id="pr-meal" label={t("pr.meal")}><select id="pr-meal" className={styles.input} value={form.meal} onChange={e=>editForm({meal:e.target.value})}>
        {MEALS.map(m=><option key={m} value={m}>{enumLabel(lang,"meal",m)}</option>)}</select></Field>
-      <Field id="pr-date" label={t("pr.date")}><input id="pr-date" type="date" className={styles.input} value={form.date} onChange={e=>editForm({date:e.target.value})}/></Field>
+      <Field id="pr-date" label={t("pr.date")}><DateInput id="pr-date" type="date" className={styles.input} value={form.date} onChange={e=>editForm({date:e.target.value})}/></Field>
       <Field id="pr-cutoff" label={t("pr.cutoff")}><FacilityDateTimeInput id="pr-cutoff" lang={lang} value={cutoff} onChange={val=>editForm({cutoff:val})}/></Field>
      </div>
      <div className={styles.actions}><ActionButton icon={Plus} label={t("pr.create")} need={M26.planManage} onClick={()=>void create()} reason={createReason} busy={busy}/></div>

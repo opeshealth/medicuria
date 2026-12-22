@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {CalendarPlus,Check,Play,RotateCw,Save,X} from "lucide-react";
 import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -164,7 +165,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
      <button type="button" className={secondary} disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"COMPLETED"})}><Check aria-hidden="true"/>{t.completed}</button>{" "}
      <button type="button" className={secondary} disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"MISSED"})}><X aria-hidden="true"/>{t.missed}</button></>}</li>)}</ul>
     {!refused&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();schedule();}}><FormSection legend={t.schedule} columns={2}>
-     <Field label={t.due} lang={lang} required><input type="date" value={due} onChange={e=>setDue(e.target.value)}/></Field>
+     <Field label={t.due} lang={lang} required><DateInput type="date" value={due} onChange={e=>setDue(e.target.value)}/></Field>
      <Field label={t.purpose} lang={lang} required><input value={purpose} spellCheck={false} autoComplete="off" onChange={e=>setPurpose(e.target.value)}/></Field></FormSection>
      <FormActions primary={t.schedule} icon={<CalendarPlus aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>}
    </>}

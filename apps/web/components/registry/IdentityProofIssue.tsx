@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useEffect,useRef,useState} from "react";
@@ -80,7 +81,7 @@ export function IdentityProofIssue({id,lang,purpose,initialPatient,onProof}:{id:
   if(!r.ok||r.data.patientRef!==patient||!uuid.test(r.data.proofId)){setNote(t.issued+(r.ok?t.unavailable:why(r.status,r.error)));return;}
   setF(blank);setNote(t.done+t.levels[p.data.assurance]);onProof(r.data.proofId,r.data.patientRef);
  };
- const input=(k:keyof typeof blank,label:string,type="text")=><label className={styles.field} htmlFor={id+"-"+k}>{label}<input id={id+"-"+k} type={type} value={f[k]} maxLength={200} autoComplete="off" spellCheck={false} onChange={set(k)}/></label>;
+ const input=(k:keyof typeof blank,label:string,type="text")=><label className={styles.field} htmlFor={id+"-"+k}>{label}<DateInput id={id+"-"+k} type={type} value={f[k]} maxLength={200} autoComplete="off" spellCheck={false} onChange={set(k)}/></label>;
  return <fieldset data-identity-proof={purpose}><legend>{t.title}</legend><p className={styles.muted}>{t.note}{rules&&" "+t.minutes+rules.intakeMinutes+"."}</p>
   <div className={styles.grid}>
    <PatientPicker id={id+"-patient"} lang={lang} label={t.patient} value={patient} onChange={choose}/>

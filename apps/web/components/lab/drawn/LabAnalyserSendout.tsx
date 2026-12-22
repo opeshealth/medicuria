@@ -6,6 +6,7 @@
  * Machine messages without a known sample come from GET analyser-messages (matched or rejected by a person). Analyser results waiting for review are read from GET results/submissions (wired 19 Dec);
  * Sent out tests read and write the send-out record and the outside laboratory register (V620: GET/POST sendouts, outside-labs; 19 Dec).
  */
+import {DateInput} from "../../ui/DateInput";
 import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
@@ -44,7 +45,7 @@ function DrawnDialog({lang,title,fields,save,why,onClose,children,extra}:{lang:"
   <h3 id={id}>{title}</h3>{children}
   {fields?.map(x=><div key={x.id} className={f.f}><label htmlFor={id+x.id}>{lang==="fr"?x.fr:x.en}</label>
    {x.kind==="select"?<select id={id+x.id} className={f.in} disabled><option value="">—</option>{x.options?.map(o=><option key={o[0]}>{lang==="fr"?o[1]:o[0]}</option>)}</select>
-    :<input id={id+x.id} className={f.in} type={x.kind??"text"} disabled/>}</div>)}
+    :<DateInput id={id+x.id} className={f.in} type={x.kind??"text"} disabled/>}</div>)}
   {why&&<NotConnected lang={lang} title={title} reason={why}/>}
   {save&&<div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled>{save}</button>
    <button type="button" className={css.chip} onClick={onClose}>{lang==="fr"?"Annuler":"Cancel"}</button></div>}
@@ -292,7 +293,7 @@ export function SentOutTests(){
   return {...base,warning:null,table:{columns:base.table!.columns,rows:rowsK}};
  };
  const step=SO_DLG[dlg];const st=str(cur?.status);
- const inp=(k:keyof typeof sf,label:string,extra:Record<string,unknown>={})=><Fld id={"so-"+k} label={label}><input id={"so-"+k} className={f.in} value={sf[k]} onChange={e=>setSf({...sf,[k]:e.target.value})} {...extra}/></Fld>;
+ const inp=(k:keyof typeof sf,label:string,extra:Record<string,unknown>={})=><Fld id={"so-"+k} label={label}><DateInput id={"so-"+k} className={f.in} value={sf[k]} onChange={e=>setSf({...sf,[k]:e.target.value})} {...extra}/></Fld>;
  return <div className={css.page}>
   {cur&&dlg==="open"&&<LiveDialog lang={l} title={SO_DLG.open!.title[i]} busy={busy} onClose={()=>{setCur(null);close();}}>
    <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,str(cur.resultDueOn)||"—"],
@@ -325,7 +326,7 @@ export function SentOutTests(){
    <Fld id="so-new-test" label={i?"Examen":"Test"}><input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/></Fld>
    <Fld id="so-new-lab" label={i?"Laboratoire extérieur":"Outside laboratory"}><select id="so-new-lab" className={f.in} value={nf.lab} onChange={e=>setNf({...nf,lab:e.target.value})}><option value="">—</option>{activeLabs.map(x=><option key={str(x.outsideLabId)} value={str(x.outsideLabId)}>{str(x.name)}</option>)}</select></Fld>
    <Fld id="so-new-why" label={i?"Motif":"Reason"}><select id="so-new-why" className={f.in} value={nf.why} onChange={e=>setNf({...nf,why:e.target.value})}><option value="">—</option>{SO_REASONS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
-   <Fld id="so-new-due" label={i?"Résultat attendu":"Result expected"}><input id="so-new-due" type="date" className={f.in} value={nf.due} onChange={e=>setNf({...nf,due:e.target.value})}/></Fld>
+   <Fld id="so-new-due" label={i?"Résultat attendu":"Result expected"}><DateInput id="so-new-due" type="date" className={f.in} value={nf.due} onChange={e=>setNf({...nf,due:e.target.value})}/></Fld>
    <Fld id="so-new-cost" label={(i?"Prix annoncé au patient":"Price told to the patient")+(money?` (${money})`:"")}><input id="so-new-cost" type="number" min={0} step="0.01" inputMode="decimal" className={f.in} value={nf.cost} onChange={e=>setNf({...nf,cost:e.target.value})}/></Fld>
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}

@@ -33,7 +33,7 @@ public final class ProcurementExtService {
 
  public List<Map<String,Object>> recordQuotation(OperationWorkflow.Actor actor,UUID itemId,QuotationRequest r){
   try{return quotation(actor,itemId,r);}
-  catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private List<Map<String,Object>> quotation(OperationWorkflow.Actor actor,UUID itemId,QuotationRequest r){
   actor.require("m21:create");
@@ -79,7 +79,7 @@ public final class ProcurementExtService {
 
  public List<Map<String,Object>> declareConflict(OperationWorkflow.Actor actor,UUID itemId,ConflictRequest r){
   try{return conflict(actor,itemId,r);}
-  catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private List<Map<String,Object>> conflict(OperationWorkflow.Actor actor,UUID itemId,ConflictRequest r){
   actor.require("m21:approve");
@@ -114,7 +114,7 @@ public final class ProcurementExtService {
 
  public Map<String,Object> recordReturn(OperationWorkflow.Actor actor,UUID itemId,ReturnRequest r){
   try{return ret(actor,itemId,r);}
-  catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private Map<String,Object> ret(OperationWorkflow.Actor actor,UUID itemId,ReturnRequest r){
   actor.require("m21:receive");
@@ -167,7 +167,7 @@ public final class ProcurementExtService {
  }
  public List<Map<String,Object>> recordSupplierDocument(OperationWorkflow.Actor actor,UUID supplierId,SupplierDocRequest r){
   try{return supplierDoc(actor,supplierId,r);}
-  catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private List<Map<String,Object>> supplierDoc(OperationWorkflow.Actor actor,UUID supplierId,SupplierDocRequest r){
   actor.require("m21:qualify");

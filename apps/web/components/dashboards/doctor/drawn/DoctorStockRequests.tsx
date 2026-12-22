@@ -11,6 +11,7 @@
 import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ArrowRight,CalendarDays,Hash,ListChecks,MousePointerClick,Package,Plus,Tag} from "lucide-react";
+import {serviceWords} from "../../../../lib/service-words";
 import {failure,listRequests,type RequestStatus,type StockRequestSummary} from "../../../../lib/stock-requests/api";
 import {Btn,Head,Page,RowActs,Table,cx,matches,useLang,type Lang} from "./Kit";
 
@@ -46,7 +47,7 @@ export function DoctorStockRequests({lang:asked}:{lang?:Lang}){
   <div className={cx.gap10}/>
   <div className={cx.card} data-phase={read.phase}>{ready
    ?<Table lang={lang} caption={t.list} empty={!shown.length} cols={[{icon:Hash,label:t.number},{icon:Tag,label:t.unit},{icon:CalendarDays,label:t.needed},{icon:ListChecks,label:t.lines},{icon:ListChecks,label:t.state},{icon:MousePointerClick,label:t.action}]}>
-     {shown.map(r=><tr key={r.requestNo}><td data-primary=""><Link href={DEPT_BASE+"/"+encodeURIComponent(r.requestNo)} prefetch={false}>{r.requestNo}</Link></td><td>{r.unitCode}</td><td>{r.neededBy}</td><td>{r.lineCount}</td><td>{stateWord(r.status)}</td>
+     {shown.map(r=><tr key={r.requestNo}><td data-primary=""><Link href={DEPT_BASE+"/"+encodeURIComponent(r.requestNo)} prefetch={false}>{r.requestNo}</Link></td><td>{serviceWords(r.unitCode,lang)}</td><td>{r.neededBy}</td><td>{r.lineCount}</td><td>{stateWord(r.status)}</td>
       <td data-action=""><RowActs><Btn icon={ArrowRight} href={DEPT_BASE+"/"+encodeURIComponent(r.requestNo)}>{t.open}</Btn></RowActs></td></tr>)}
     </Table>
    :<p className={cx.empty} id="sr-why" role="status">{read.phase==="reading"?t.reading:read.phase==="denied"?t.denied:t.none}</p>}</div>

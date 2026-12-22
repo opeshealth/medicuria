@@ -16,6 +16,7 @@
  * The discharge summary is written as a note draft on the visit (M05) before the
  * discharge is authorised.
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import {BedDouble,Check,ClipboardPlus,LogOut,Send,X} from "lucide-react";
 import {confirmAccessible} from "../../kit";
@@ -225,7 +226,7 @@ export function DischargePlanningDrawn({lang:asked}:{lang?:Lang}){
  return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded.slice(0,4096)},t.planSaved);}}>
   {e.pickers}
   <div className={cx.formGrid}>
-   <Field id="dp-date" label={t.expectedDate}><input id="dp-date" type="date" className={cx.in} value={date} onChange={ev=>setDate(ev.target.value)}/></Field>
+   <Field id="dp-date" label={t.expectedDate}><DateInput id="dp-date" type="date" className={cx.in} value={date} onChange={ev=>setDate(ev.target.value)}/></Field>
    <Field id="dp-follow" label={t.followVisit}><input id="dp-follow" className={cx.in} value={follow} onChange={ev=>setFollow(ev.target.value)}/></Field>
    <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
    <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} value={meds} onChange={ev=>setMeds(ev.target.value)}/></Field></div>

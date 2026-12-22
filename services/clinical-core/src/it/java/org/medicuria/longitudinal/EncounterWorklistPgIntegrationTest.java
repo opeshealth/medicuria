@@ -96,9 +96,10 @@ final class EncounterWorklistPgIntegrationTest {
   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT column_name,data_type FROM information_schema.columns WHERE table_name='encounter_worklist_index'");ResultSet r=s.executeQuery()){
    while(r.next()){columns.add(r.getString(1));if(r.getString(2).contains("char")||r.getString(2).equals("text"))assertEquals("stage",r.getString(1),"the only text column is the CHECK-bound stage");}
   }
-  // V480 adds two closed booleans for pending ADT steps; V492 the responsible clinician and care team (identifiers); still no column that could hold clinical text.
+  // V480 adds two closed booleans for pending ADT steps; V492 the responsible clinician and care team (identifiers); V1176 the proposed bed and V1182
+  // the ward of an accepted transfer (identifiers); still no column that could hold clinical text.
   assertEquals(Set.of("tenant_id","facility_id","patient_id","encounter_id","stage","revision","started_at","updated_at","admission_awaiting_approval","transfer_awaiting_acceptance",
-    "responsible_clinician","care_team"),columns);
+    "responsible_clinician","care_team","proposed_bed_id","transfer_accepted_ward_id"),columns);
   try(Connection c=admin()){
    assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,patient_id,encounter_id,stage,revision,updated_at) VALUES(?,?,?,?,'free text',0,now())",tenant,fac,p1,UUID.randomUUID())).getSQLState());
   }

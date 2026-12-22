@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
@@ -88,7 +89,7 @@ function Inner(){
   <DwCard title={t("dir.onboard")}>
    <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <DwField label={t("dir.oldNumber")} hint={t("dir.idHint")}><input className={styles.mono} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></DwField>
-    <DwField required label={t("dir.hire")}><input type="date" value={f.hire} onChange={e=>edit({hire:e.target.value})}/></DwField>
+    <DwField required label={t("dir.hire")}><DateInput type="date" value={f.hire} onChange={e=>edit({hire:e.target.value})}/></DwField>
     <DwField required label={t("dir.given")}><input value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></DwField>
     <DwField required label={t("dir.family")}><input value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></DwField>
     <DwField required label={t("common.department")}><select value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>

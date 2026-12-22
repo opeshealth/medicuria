@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {AlertOctagon,RotateCcw,ArrowLeft,ArrowRight,ArrowRightLeft,Banknote,Bell,Calendar,ChartColumn,Check,CheckCheck,CircleCheck,CircleHelp,Clock,Download,Eraser,Eye,FileText,Folder,Folders,Hourglass,IdCard,ListChecks,Lock,LockOpen,MailOpen,MessagesSquare,Pencil,Play,Plus,Printer,Search,Send,ShieldCheck,TriangleAlert,Tv,UserCheck,UserPlus,UserRoundSearch,UserX,Users,UsersRound,X} from "lucide-react";
@@ -65,7 +66,7 @@ const P={
   arrivals:"Arrivals",arrivalsSub:"to handle · from QR codes, the desk and appointments",walkIn:"Add walk-in",printRegister:"Print arrivals register",confirm:"Confirm identity",
   cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",payLaterNeed:"Pay later needs an emergency visit and a reason",choosePay:"Choose how this visit is paid",chooseService:"Choose the service",sentCashier:"Sent to cashier",joinedQueue:"{n} joined the triage queue",
   calling:"Calling {n}",callingTo:"Calling {n} to Door {d}",calledAgain:"{n} called again. Shown on the waiting room screen.",
-  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
+  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
   record:"Record",notLinked:"Not linked yet",reason:"Reason",where:"Where",notChosen:"Not chosen",none:"None",
   walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",add:"Add",walkNeed:"Enter the name, service and reason",
   removeTitle:"Remove {n} from the queue",reasons:["Patient left","Registered twice","Sent to emergency","Other"],movedPoint:"Sent to another check-in point",
@@ -132,7 +133,7 @@ const P={
   arrivals:"Arrivées",arrivalsSub:"à traiter · QR codes, guichet et rendez-vous",walkIn:"Ajouter sans rendez-vous",printRegister:"Imprimer le registre des arrivées",confirm:"Confirmer l’identité",
   cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",payLaterNeed:"Le paiement différé exige une visite d’urgence et un motif",choosePay:"Choisissez comment cette visite est payée",chooseService:"Choisissez le service",sentCashier:"Envoyé à la caisse",joinedQueue:"{n} est dans la file du triage",
   calling:"Appel de {n}",callingTo:"Appel de {n} à la porte {d}",calledAgain:"Nouvel appel : {n}. Affiché sur l’écran de la salle d’attente.",
-  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
+  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
   record:"Dossier",notLinked:"Pas encore lié",reason:"Motif",where:"Où",notChosen:"Non choisi",none:"Aucun",
   walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",
   removeTitle:"Retirer {n} de la file",reasons:["Patient parti","Enregistré deux fois","Envoyé aux urgences","Autre"],movedPoint:"Envoyé à un autre point d’accueil",
@@ -205,7 +206,7 @@ function Go({href,icon:I,children,primary,data}:{href?:string;icon:LucideIcon;ch
 export function NotYet({icon:I,label,t,primary}:{icon:LucideIcon;label:string;t:{notYet:string};primary?:boolean}){
  return <button type="button" className={primary?"button-primary":"button-secondary"} disabled title={t.notYet} data-not-available><I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.notYet})</span></button>;
 }
-const why=(t:T,phase:string)=>phase==="loading"?t.loading:phase==="denied"||phase==="off"?t.denied:t.failed;
+const why=(t:T,phase:string)=>phase==="loading"?t.loading:phase==="denied"||phase==="off"?t.denied:phase==="unlinked"?t.stUnlinked:t.failed;
 const grid=(...c:ReactNode[])=><div className="cx-grid2">{c}</div>;
 const time=(v:unknown)=>typeof v==="string"&&v?showTime(v,{part:"time"}):"—";
 const fill=(s:string,v:Record<string,string>)=>s.replace(/\{(\w)\}/g,(_,k:string)=>v[k]??"");
@@ -816,7 +817,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"kph"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
   // A switched-off field says why in visible text, linked with aria-describedby (a title alone is not announced or shown on touch).
-  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><input className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
+  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
  return <UnsavedScope lang={ctx.lang}><div data-reception-register>
   <Head icon={UserPlus} title={t.register} sub={t.registerSub}/>
   <Card data="who"><h2>{t.who}</h2><div className="cx-fields">
@@ -1510,7 +1511,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
 function StateCard({phase:read,signedOut,t,retry}:{phase:string;signedOut?:boolean;t:T;retry:()=>void}){
  const phase=signedOut?"signedout":read;
  const [I,title,sub]:[LucideIcon,string,string]=phase==="loading"?[LoaderCircle,t.loading,t.stLoading]:phase==="signedout"?[Lock,t.stOut,t.stOutSub]
-  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:[WifiOff,t.stOffline,t.stOfflineSub];
+  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:phase==="unlinked"?[UsersRound,t.stUnlinked,t.stUnlinkedSub]:[WifiOff,t.stOffline,t.stOfflineSub];
  return <div className="cx-card cx-empty" role={phase==="loading"?"status":"alert"} data-reception-state={phase}><I aria-hidden="true"/><b>{title}</b><span>{sub}</span>
   <button type="button" className="button-primary" onClick={retry}><RefreshCw aria-hidden="true"/><span>{t.stRetry}</span></button></div>;
 }
@@ -2065,7 +2066,7 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const vacant=useVacancies(date,ctx.timeZone,teamExtended&&(ctx.can?.("M24")??false));
  return <>
   <Head icon={UsersRound} title={t.team} sub={t.teamSub}/>
-  {teamExtended&&<Row><Field label={t.date}><input className="in" type="date" value={date} onChange={e=>setDate(e.target.value||today)} data-reception-team-date/></Field></Row>}
+  {teamExtended&&<Row><Field label={t.date}><DateInput className="in" type="date" value={date} onChange={e=>setDate(e.target.value||today)} data-reception-team-date/></Field></Row>}
   {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} retry={()=>void read()}/>
    :<List rows={rows} cols={cols} rowKey={s=>s.shiftId+":"+s.staffId} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.displayName,s.staffNumber,s.role,s.shiftCode,word(s.state)].join(" ")}
      chips={[["on",t.onDutyS],["off",t.offDuty]]} chipOf={s=>onDutyNow(s.state)?"on":"off"}/>}

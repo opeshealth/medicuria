@@ -26,7 +26,10 @@ public enum WorkflowRule {
  /** An emergency visit confirmed at reception (visit type EMERGENCY or payment intent EMERGENCY_PAY_LATER) does not wait for the cashier (V1152).
   *  Off by default. Triage is never bypassed by this rule. The database stamps the rule on the arrival when identity is confirmed, so a later
   *  change never rewrites a visit; the gate reads the stamp, not this enum. */
- RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",false);
+ RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",false),
+ /** A prescriber confirms having read the patient's recorded allergies before signing a prescription (V1211). Asked only when an allergy is recorded.
+  *  The database stamps the rule on the reading, so a later change never rewrites it. */
+ PRESCRIPTION_ALLERGIES_READ_BEFORE_SIGNING("prescription.allergies_read_before_signing",true);
 
  private final String key;private final boolean defaultOn;
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}

@@ -137,6 +137,11 @@ const OFFICE:Record<string,[string,string]>={
  complaint_not_open:["This complaint is not open.","Cette réclamation n’est pas ouverte."],
  loan_not_open:["This loan is not open.","Ce prêt n’est pas ouvert."],
  recall_already_open:["A recall is already open for this lot.","Un rappel est déjà ouvert pour ce lot."],
+ item_retired:["This item is out of use: it cannot be ordered, requested or received.","Cet article est inactif : il ne peut être ni commandé, ni demandé, ni réceptionné."],
+ bin_retired:["This store or bin is out of use.","Ce magasin ou ce casier est inactif."],
+ item_stock_remains:["Stock remains. Issue or adjust it to zero first.","Il reste du stock. Sortez-le ou ajustez-le à zéro d’abord."],
+ open_work_confirm_required:["Stock, requests or purchases are still open: confirm that you have seen them.","Du stock, des demandes ou des achats sont encore en cours : confirmez que vous les avez vus."],
+ already_retired:["Already out of use. Reload the page.","Déjà inactif. Rechargez la page."],not_retired:["Already in use. Reload the page.","Déjà en service. Rechargez la page."],
  stores_journal_already_posted:["This journal is already posted.","Ce journal est déjà comptabilisé."],
 };
 export function officeRefusal(lang:Lang,problem:string):string{

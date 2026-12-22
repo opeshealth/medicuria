@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Bookmark,BookmarkPlus,Eye,Play,RefreshCw,Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,dimLabel,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
@@ -88,8 +89,8 @@ function Body(){
   <section className={styles.panel} aria-labelledby="run-h">
    <h2 id="run-h">{t("rp.run")}{report?`: ${nm(report)}`:""}</h2>
    <div className={styles.formGrid}>
-    <Field id="rp-from" label={t("rp.periodStart")}><input id="rp-from" type="date" className={styles.input} value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></Field>
-    <Field id="rp-to" label={t("rp.periodEnd")}><input id="rp-to" type="date" className={styles.input} value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></Field>
+    <Field id="rp-from" label={t("rp.periodStart")}><DateInput id="rp-from" type="date" className={styles.input} value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></Field>
+    <Field id="rp-to" label={t("rp.periodEnd")}><DateInput id="rp-to" type="date" className={styles.input} value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></Field>
    </div>
    <div className={styles.filters}>
     <Field id="rp-preset" label={lang==="fr"?"Nom de la période à garder":"Name for this saved period"}>

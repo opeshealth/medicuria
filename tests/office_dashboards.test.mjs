@@ -480,7 +480,7 @@ test("reception is a total replacement: drawn workflows on the real services, no
  assert.match(flows,/idempotencyKey:key/);assert.match(flows,/"Idempotency-Key":k/);
 });
 
-test("reception reaches no old page: every catalogued page of the receptionist opens its drawn page, and All work areas is not offered",()=>{
+test("reception reaches no old page: every catalogued page of the receptionist opens its drawn page, and All my pages is not offered",()=>{
  const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8")),jobs=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8"));
  const plan=nav.drawn.R08;assert.equal(plan.allAreas,false);
  const find=o=>o&&typeof o==="object"?(o["JOB-RECEPTIONIST"]??Object.values(o).map(find).find(Boolean)):undefined;
@@ -488,7 +488,7 @@ test("reception reaches no old page: every catalogued page of the receptionist o
  for(const id of ids)assert.match(plan.replaces[id]??"",/^\/workforce(\?desk=[a-z]+)?$/,id);
  const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
  // The words searched for (?q=) go along; without them the drawn page opens as it is.
- assert.match(shell,/router\.replace\(q\?drawnReplacement\+\(drawnReplacement\.includes\("\?"\)\?"&":"\?"\)\+"q="\+encodeURIComponent\(q\):drawnReplacement\)/);assert.match(shell,/drawn\.allAreas!==false&&canListAreas/);
+ assert.match(shell,/router\.replace\(q\?drawnReplacement\+\(drawnReplacement\.includes\("\?"\)\?"&":"\?"\)\+"q="\+encodeURIComponent\(q\):drawnReplacement\)/);assert.match(shell,/drawn\?\.allAreas!==false;[\s\S]*\{canListAreas&&<li>/);
 });
 
 // The reception appointments-day read uses the hospital's day (facility zone), not the browser's.

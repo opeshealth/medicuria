@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {ArrowRight,Check,Clock,CreditCard,Plus,Printer} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -453,10 +454,10 @@ export function ExpensesReconciliationScreen() {
                   </select>
                 </Field>
                 <Field id="exp-bdate" label={tx.billDate}>
-                  <input id="exp-bdate" type="date" className={styles.input} value={billDate} onChange={(e) => setBillDate(e.target.value)} required />
+                  <DateInput id="exp-bdate" type="date" className={styles.input} value={billDate} onChange={(e) => setBillDate(e.target.value)} required />
                 </Field>
                 <Field id="exp-ddate" label={tx.dueDate}>
-                  <input id="exp-ddate" type="date" className={styles.input} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
+                  <DateInput id="exp-ddate" type="date" className={styles.input} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
                 </Field>
                 <Field id="exp-desc" label={tx.description}>
                   <input id="exp-desc" className={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} required />

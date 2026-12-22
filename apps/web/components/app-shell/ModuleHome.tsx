@@ -109,7 +109,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  // A job whose drawn sidebar is another profile's ("@R37": the medical records officer) opens that profile's drawn home, not the home of the menu it behaves as.
  const drawnAlias=((roleNav as {drawn?:Record<string,unknown>}).drawn??{})[state.roleProfile??""];
  const profile=typeof drawnAlias==="string"&&drawnAlias.startsWith("@")?drawnAlias.slice(1):dashboardProfile(state.roleProfile);
- const userRole=(state.user??"").toLowerCase();
+ const userRole=(state.account??state.user??"").toLowerCase();
  const hasPhysicianCaps=state.statuses.M05==="available"&&state.statuses.M08==="available";
  const isPhysicianUser=profile?PHYSICIAN_PROFILES.has(profile):hasPhysicianCaps||/\b(dr\.?|doctor|physician|surgeon|specialist|médecin|chirurgien|clinician)\b/.test(userRole);
  const isClerkOrAdmission=(profile?!PHYSICIAN_PROFILES.has(profile)&&!NURSING_PROFILES.has(profile):true)&&((workArea==="M04"&&state.statuses.M01==="available"&&state.statuses.M10!=="available")||/clerk|secrétaire|admission/.test(userRole));
@@ -149,7 +149,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
   :wardRole?<WardRoleHome role={wardRoleFor(profile)} user={state.user}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>
   :director?<DirectorWorkspace state={state}/>:stockHome?<StockOfficeHome user={state.user} area={stockHome} profile={state.roleProfile??null}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>
   :diagnostics==="imaging"?<ImagingHome user={state.user} profile={state.roleProfile??null}/>
-  :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} user={state.user} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>
+  :diagnostics?<DiagnosticsDashboard role={diagnostics} lang={lang} user={state.user} person={state.person} sessionKey={[state.scopeKey,state.user,state.facility].join("|")} closed={closed}/>
    :supportHome?<SupportHome workArea={supportKey} user={state.user}/>:null;
  // The generic home: status rows of the role's own lists. Not read when a dedicated home is shown.
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);

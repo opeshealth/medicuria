@@ -81,7 +81,7 @@ class M19BillingContractTest(unittest.TestCase):
         self.doc = json.loads((OPENAPI / "medicuria-operations-m19-billing-v1.json").read_text(encoding="utf-8"))
         self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi")}
         self.svc = {k: (M19 / f).read_text(encoding="utf-8") for k, f in {
-            "config": "BillingConfigService.java", "billing": "BillingService.java", "cashier": "CashierService.java", "print": "BillingPrintService.java",
+            "config": "BillingConfigService.java", "prices": "PriceListService.java", "billing": "BillingService.java", "cashier": "CashierService.java", "print": "BillingPrintService.java",
             "clearance": "PaymentClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
             "consultationFees": "ConsultationFeeService.java", "folios": "FolioService.java",
             "expenses": "ExpenseService.java", "adjustments": "InvoiceAdjustmentService.java", "ledgerReports": "LedgerReportService.java",
@@ -99,7 +99,7 @@ class M19BillingContractTest(unittest.TestCase):
             with self.subTest(route=f"{m.upper()} {p}"):
                 op = self.ops[(m, p)]
                 self.assertEqual(ctl, op["x-java-controller"])
-                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
                 if call is None:
                     self.assertNotIn("x-java-service-method", op)
                     self.assertEqual([], declared(op), "an operation with no service call declares no permission")
@@ -115,7 +115,7 @@ class M19BillingContractTest(unittest.TestCase):
                 continue
             with self.subTest(route=p):
                 op = self.ops[(m, p)]
-                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
                 src = "".join(bodies(self.svc[svc_key(ctl, call.group(1))], call.group(2))) + seg if call else seg
                 fields = sorted({f.strip().strip('"') for g in re.findall(r'Body\.of\((?:raw==null\?Map\.of\(\):raw|raw|body),([^)]*)\)', src) for f in g.split(",") if f.strip().startswith('"')})
                 self.assertEqual(fields, body_fields(op))

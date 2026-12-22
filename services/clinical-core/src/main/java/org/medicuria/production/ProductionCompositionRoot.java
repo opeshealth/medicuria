@@ -374,7 +374,7 @@ public final class ProductionCompositionRoot {
 
   // Read the current published M24 roster for the authenticated caller's facility.
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
-  var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock);
+  var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,org.medicuria.nursing.DepartmentLeads.configured(env,cfg.cell(),cfg.tenant(),clock),new NursingModuleGate(env::get),clock);
   var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock);
   var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock);
 

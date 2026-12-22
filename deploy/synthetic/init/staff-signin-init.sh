@@ -98,6 +98,8 @@ GRANT SELECT, INSERT, UPDATE ON medicuria_signin.recovery_codes TO medicuria_sig
 GRANT SELECT, INSERT ON medicuria_signin.settings_history, medicuria_signin.audit TO medicuria_signin_runtime;
 -- V430 sign-in history and V431 device blocks: append-only, so read and add only.
 GRANT SELECT, INSERT ON medicuria_signin.sign_in_events, medicuria_signin.device_block_events TO medicuria_signin_runtime;
+-- V435: who issued a one-time password, never its value.
+GRANT SELECT, INSERT ON medicuria_signin.one_time_password_issues TO medicuria_signin_runtime;
 SQL
 # The backup reader (read only, created by db-init.sh) must still reach this database after the PUBLIC connect right is removed.
 $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1   && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"

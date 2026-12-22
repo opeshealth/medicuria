@@ -7,7 +7,7 @@ const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-cod
 const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- `config/${kind}`, "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
+ `config/${kind}`, `config/${kind}/page`, "price-list", "price-list/new-item", "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
  "worklists/(?:unpaid|uninvoiced|unpriced|patient-debt|consultation-fees|cancellation-requests|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
  "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "credit-notes", "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export)", "print/documents", `print/documents/${uuid}`, "lab-test-prices", "tariff-prices", "director-fees", "lab-money", "lab-payment",
  // Pharmacy batch cost and margin (PharmacyBatchCostApi, contract medicuria-operations-m19-batch-cost-v1); m19:read.
@@ -46,11 +46,13 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "batch", "product", "patient", "dispense", "account", "item"]);
+const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "batch", "product", "patient", "dispense", "account", "item",
+ // Price list and paged configuration lists: the search, its filters and its cursor.
+ "q", "group", "chargeCode", "sourceKind", "inForce", "sort", "dir", "after", "name"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {
-  if (!QUERY_KEYS.has(k) || v.length > 80 || /[\u0000-\u001f]/.test(v)) return null;
+  if (!QUERY_KEYS.has(k) || v.length > (k === "name" ? 240 : 80) || /[\u0000-\u001f]/.test(v)) return null;
   out.append(k, v);
  }
  return out;

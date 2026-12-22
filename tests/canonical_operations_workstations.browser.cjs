@@ -4,8 +4,10 @@ const {chromium} = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright");
 const catalog = require("../apps/web/lib/app-shell/catalog.json");
 const origin = new URL(process.env.MEDICURIA_UI_BASE_URL || "http://127.0.0.1:3000");
 assert.equal(origin.hostname, "127.0.0.1");
-const screens = catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens)).filter(screen => screen.legacyRoute);
-assert.equal(screens.length, 44);
+// Old addresses with a path of their own. The 16 billing and portal ones choose a tab with "?screen=" and are checked by
+// tests/human_readable_workforce_routes.browser.mjs and tests/legacy_coded_redirect_matrix.test.mjs.
+const screens = catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens)).filter(screen => screen.legacyRoute && !screen.legacyRoute.includes("?"));
+assert.equal(screens.length, 45);
 const api = ["/api/blood-bank/proxy/units", "/api/specialty/proxy/list", "/api/insurance/proxy/claims", "/api/devices-and-gateways/proxy/devices", "/api/identity-and-access/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
 
 async function run() {
@@ -59,7 +61,7 @@ async function run() {
         await page.getByText(language === "fr" ? "Aucune session du personnel n’a été trouvée dans ce navigateur." : "No staff session was found in this browser.").waitFor();
         assert.deepEqual(writes, []);
         assert.deepEqual(errors, []);
-        console.log(language + " passed: 44 canonical workstations, 44 single redirects with query, unknown screens refused, old episode links scrubbed, eight service refusals, unsigned session lock");
+        console.log(language + " passed: 45 canonical workstations, 45 single redirects with query, unknown screens refused, old episode links scrubbed, eight service refusals, unsigned session lock");
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }

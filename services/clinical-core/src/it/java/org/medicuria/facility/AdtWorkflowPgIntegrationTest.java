@@ -259,12 +259,15 @@ final class AdtWorkflowPgIntegrationTest {
   refused("not_found",()->adt(elsewhere,g).confirmOutcome(elsewhere,UUID.randomUUID(),lama.outcomeId(),now));
  }
 
+ /** A bed a patient has left is "To clean"; the ward marks it clean before the next patient (setting m04.wards.cleanBeforeReuse, on at installation). */
+ private void cleaned(TrustedAccessContext a,UUID bed){new WardBoardJdbc(scoped(a)).setMarkers(a,bed,new WardBoardJdbc.Markers(1,"CLEAN","NONE","ANY","STANDARD",null),now);}
  @Test void censusThroughputAndLengthOfStayAreScopedProjectionsOfTheLedger()throws Exception{
   ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr));var g=new FakeGateway();var s=adt(mgr,g);
   Instant t0=now.minus(48,ChronoUnit.HOURS);
   UUID p1=patient(mgr),p2=patient(mgr),p3=patient(mgr),e1=UUID.randomUUID(),e2=UUID.randomUUID(),e3=UUID.randomUUID();
   beds.assign(mgr,UUID.randomUUID(),w.b1(),e1,p1,t0.plus(1,ChronoUnit.HOURS));
   var moved=beds.transfer(mgr,UUID.randomUUID(),e1,w.b2(),"BED_CHANGE",t0.plus(3,ChronoUnit.HOURS));
+  cleaned(mgr,w.b1());
   var s2=beds.assign(mgr,UUID.randomUUID(),w.b1(),e2,p2,t0.plus(4,ChronoUnit.HOURS));
   beds.release(mgr,UUID.randomUUID(),s2.assignmentId(),"DECEASED",t0.plus(6,ChronoUnit.HOURS));
   beds.release(mgr,UUID.randomUUID(),moved.assignmentId(),"DISCHARGED",t0.plus(7,ChronoUnit.HOURS));

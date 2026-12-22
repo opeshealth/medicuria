@@ -376,3 +376,12 @@
 @media (min-width:701px){.dw-1 .cx-home .cx-kpi{height:72px;box-sizing:border-box}}
 .dw-1 .cx-tb td .button-primary,.dw-1 .cx-tb td .button-secondary{white-space:nowrap}
 .dw-1 .cx-tb td .cx-cat svg{width:14px;height:14px}
+/* A form field that searches a long list on the service: the words, the matches, and how many there are. */
+.dw-1 .cx-fields .cx-find {
+    display: flex;
+    flex-direction: column;
+    gap: 4px
+}
+.dw-1 .cx-fields .cx-find small {
+    color: var(--muted)
+}

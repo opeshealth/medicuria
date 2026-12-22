@@ -1,5 +1,6 @@
 "use client";
 
+import {DateInput} from "../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,type Result} from "../../lib/hr/client";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
@@ -64,8 +65,8 @@ function Body({lang}:{lang:Lang}){
    <div className={styles.inline}>
     <Field label={t.type} lang={lang} required><select value={form.type} onChange={e=>{setForm({...form,type:e.target.value});key.current=newKey();}}>
      <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
-    <Field label={t.from} lang={lang} required><input type="date" value={form.from} onChange={e=>{setForm({...form,from:e.target.value});key.current=newKey();}}/></Field>
-    <Field label={t.to} lang={lang} required><input type="date" value={form.to} onChange={e=>{setForm({...form,to:e.target.value});key.current=newKey();}}/></Field>
+    <Field label={t.from} lang={lang} required><DateInput type="date" value={form.from} onChange={e=>{setForm({...form,from:e.target.value});key.current=newKey();}}/></Field>
+    <Field label={t.to} lang={lang} required><DateInput type="date" value={form.to} onChange={e=>{setForm({...form,to:e.target.value});key.current=newKey();}}/></Field>
    </div>
    {note&&<p className={note.ok?undefined:"field-error"} role={note.ok?"status":"alert"}>{note.text}</p>}
    <div className={styles.actions}><button type="submit" className="button-primary" disabled={busy}><Send aria-hidden="true"/>{t.send}</button></div>

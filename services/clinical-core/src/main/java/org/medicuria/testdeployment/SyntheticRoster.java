@@ -27,6 +27,9 @@ import org.medicuria.security.*;
  * Optional {@code patientScope=facility-registered}: a grant that lists at least one patient also covers every patient registered at its
  * facility, read from the registry at each request, so a patient registered after start can be cared for. A grant that lists no patient stays
  * without clinical scope. The default, {@code listed}, keeps the file as the only source.
+ * <p>A person who is not in the file may be a staff member an administrator added on screen: with {@link #withStaff} their rights come from
+ * their approved, running jobs in the identity database, read at each request. The file always wins: a person it lists, revoked or not, is
+ * never looked up elsewhere.
  */
 public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeSource,SessionEpochFence,org.medicuria.registration.PatientRegistryHttpHandler.Posture {
  private record Key(UUID actor,UUID tenant,UUID facility){}
@@ -37,10 +40,22 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  /** Patients registered at a facility. A failure is thrown, and the listed patients are then all the grant covers. */
  @FunctionalInterface public interface PatientDirectory { Set<UUID> registered(UUID tenant,UUID facility,UUID actor); }
  private final Map<Key,Grant> grants;private final boolean facilityScope;private final PatientDirectory directory;
- private SyntheticRoster(Map<Key,Grant> grants,boolean facilityScope,PatientDirectory directory){this.grants=Map.copyOf(grants);this.facilityScope=facilityScope;this.directory=directory;}
+ /** The clinical rights of a staff member who is not in the file; empty when there are none now or they cannot be read. */
+ @FunctionalInterface public interface StaffRights { Optional<Held> of(UUID actor,UUID tenant,UUID facility); }
+ /** patientScope: the job works with the patients registered at the facility. */
+ public record Held(Set<String> capabilities,boolean patientScope){}
+ private final StaffRights staff;
+ private SyntheticRoster(Map<Key,Grant> grants,boolean facilityScope,PatientDirectory directory,StaffRights staff){this.grants=Map.copyOf(grants);this.facilityScope=facilityScope;this.directory=directory;this.staff=staff;}
+ /** Adds the staff members of the identity database (IdentityStaffRights) to the file. */
+ public SyntheticRoster withStaff(StaffRights s){return new SyntheticRoster(grants,facilityScope,directory,Objects.requireNonNull(s));}
+ private Optional<Held> staff(Key k){
+  if(staff==null||grants.containsKey(k))return Optional.empty();
+  try{return staff.of(k.actor(),k.tenant(),k.facility()).filter(h->!h.capabilities().isEmpty()&&h.capabilities().stream().allMatch(c->CAP.matcher(c).matches()));}
+  catch(RuntimeException e){return Optional.empty();}   // unreadable: no access
+ }
  /** True when the file asks for {@code patientScope=facility-registered}; it has an effect only once a directory is attached. */
  public boolean facilityScope(){return facilityScope;}
- public SyntheticRoster withDirectory(PatientDirectory d){return new SyntheticRoster(grants,facilityScope,Objects.requireNonNull(d));}
+ public SyntheticRoster withDirectory(PatientDirectory d){return new SyntheticRoster(grants,facilityScope,Objects.requireNonNull(d),staff);}
  private static SyntheticDeploymentRefused bad(String why){return new SyntheticDeploymentRefused("roster_invalid:"+why);}
 
  public static SyntheticRoster load(Path file){
@@ -76,15 +91,23 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
    Grant grant=new Grant(caps,pats,bool(g.get("facilityActive")),bool(g.get("shiftActive")),bool(g.get("revoked")));
    if(out.putIfAbsent(key,grant)!=null)throw bad("duplicate_actor");
   }
-  return new SyntheticRoster(out,"facility-registered".equals(scope),null);
+  return new SyntheticRoster(out,"facility-registered".equals(scope),null,null);
  }
  private static UUID id(String s){if(!UUID_RE.matcher(s).matches())throw bad("uuid");return UUID.fromString(s);}
  private static boolean bool(String s){if(s.equals("true"))return true;if(s.equals("false"))return false;throw bad("boolean");}
  public int size(){return grants.size();}
 
  @Override public Optional<TrustedSessionAdmission.Privileges> forVerifiedIdentity(TrustedSessionAdmission.VerifiedIdentity i){
-  Grant g=grants.get(new Key(i.actor(),i.tenant(),i.facility()));
-  if(g==null||g.revoked())return Optional.empty();
+  Key key=new Key(i.actor(),i.tenant(),i.facility());Grant g=grants.get(key);
+  if(g==null){
+   var held=staff(key);
+   if(held.isEmpty())return Optional.empty();
+   Set<UUID> registered=Set.of();
+   if(held.get().patientScope()&&facilityScope&&directory!=null)
+    try{registered=directory.registered(i.tenant(),i.facility(),i.actor());}catch(RuntimeException e){registered=Set.of();}   // registry unreadable: no patient
+   return Optional.of(new TrustedSessionAdmission.Privileges(held.get().capabilities(),registered,true,true));
+  }
+  if(g.revoked())return Optional.empty();
   Set<UUID> patients=g.patients();
   if(facilityScope&&directory!=null&&!patients.isEmpty()){
    try{Set<UUID> all=new HashSet<>(patients);all.addAll(directory.registered(i.tenant(),i.facility(),i.actor()));patients=all;}
@@ -94,10 +117,13 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  }
  /** A revoked or unlisted actor fails the fence even with a perfectly signed token. */
  @Override public boolean current(TrustedSessionAdmission.VerifiedIdentity i,Instant now){
-  Grant g=grants.get(new Key(i.actor(),i.tenant(),i.facility()));return g!=null&&!g.revoked();
+  Key key=new Key(i.actor(),i.tenant(),i.facility());Grant g=grants.get(key);return g!=null?!g.revoked():staff(key).isPresent();
  }
  /** M01 registry posture from the synthetic roster: an unlisted or revoked actor fails every check. */
- private Grant grantFor(TrustedAccessContext a){return grants.get(new Key(a.actorId(),a.tenantId(),a.facilityId()));}
+ private Grant grantFor(TrustedAccessContext a){
+  Key key=new Key(a.actorId(),a.tenantId(),a.facilityId());Grant g=grants.get(key);
+  return g!=null?g:staff(key).map(h->new Grant(h.capabilities(),Set.of(),true,true,false)).orElse(null);
+ }
  @Override public boolean facilityActive(TrustedAccessContext a){Grant g=grantFor(a);return g!=null&&!g.revoked()&&g.facilityActive();}
  @Override public boolean shiftValid(TrustedAccessContext a,Instant now){Grant g=grantFor(a);return g!=null&&!g.revoked()&&g.shiftActive();}
  @Override public boolean grantsCurrent(TrustedAccessContext a,Instant now){Grant g=grantFor(a);return g!=null&&!g.revoked();}

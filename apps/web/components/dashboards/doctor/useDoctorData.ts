@@ -75,12 +75,23 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
   setRequestCacheScope(scope);
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
   if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});setSettled(false);}
+  // Names are read once per refresh. On the home the names behind a critical or ready result are asked for as soon as that list arrives: they used
+  // to wait for the slowest of all lists, and a critical result stood there without its patient.
+  const asked=new Set<string>();
+  const readNames=(ids:string[])=>pool(ids.filter(id=>!asked.has(id)&&!!asked.add(id)),LIMITS.concurrency,async id=>{
+   const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:NAME_TTL_MS,fresh});
+   const v=r.status===200?parseName(r.body)??"unavailable":failed(r.status);
+   if(!signal.aborted)setNames(n=>({...n,[id]:v}));
+  });
+  const early:Promise<unknown>[]=[];
   void (async()=>{
    const results=await Promise.all(sources.map(async source=>{
     const {status,body}=await getJson(sourceUrl(source,now),signal);
     const rows=status>=200&&status<300?source.parse(body):null;
     const phase=readPhase(status,rows);
     if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
+    if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="labResults"))
+     early.push(readNames(patientsToName(homePatients({[source.id]:rows} as Data))));
     return [source.id,rows] as const;
    }));
    if(signal.aborted)return;
@@ -89,7 +100,7 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
    // The visits assigned to this clinician come first, so their beds, names and allergies are read even in a large census.
    const seenVisit=new Set<string>();
    const active=[...(got.assigned??[]),...(got.encounters??[])].filter(e=>(e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED")&&!seenVisit.has(e.encounterId)&&!!seenVisit.add(e.encounterId)).slice(0,LIMITS.patients);
-   const jobs:Promise<unknown>[]=[];
+   const jobs:Promise<unknown>[]=[...early];
    // Beds: one placement read per active encounter in care scope. 404 = no active bed; any other failure is unknown, never "no bed".
    jobs.push(pool(active,LIMITS.concurrency,async e=>{
     const r=await cachedGetJson("/api/beds/proxy/placement/"+e.encounterId,{signal,ttlMs:PLACEMENT_TTL_MS,fresh});
@@ -105,11 +116,7 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
    }
    if(namesConnected){
     const ids=patientsToName(view==="home"?homePatients(got):[active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
-    jobs.push(pool(ids,LIMITS.concurrency,async id=>{
-     const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:NAME_TTL_MS,fresh});
-     const v=r.status===200?parseName(r.body)??"unavailable":failed(r.status);
-     if(!signal.aborted)setNames(n=>({...n,[id]:v}));
-    }));
+    jobs.push(readNames(ids));
    }
    await Promise.all(jobs);
    if(!signal.aborted)setSettled(true);

@@ -143,7 +143,7 @@ const SELECTORS = {
   chartNoteTitles: { owner: F.chart, css: ".cvw-note-title" },
   chartNotesTab: { owner: F.chart, role: "tab", name: /^(Notes and diagnoses|Notes et diagnostics)/ },
   noteTitle: { owner: F.drawers, role: "textbox", name: /^(Note title|Titre de la note)/ },
-  noteSubjective: { owner: F.drawers, role: "textbox", name: /^(Subjective|Subjectif)\b/ },
+  noteSubjective: { owner: F.drawers, role: "textbox", name: /^(History — starts from the triage answers|Anamnèse — part des réponses du triage)/ },
   noteSave: { owner: F.drawers, role: "button", name: /^(Save SOAP Note|Enregistrer la note SOAP)$/ },
   noteSaved: { owner: F.drawers, css: '[role="status"]', text: /(Note saved as a draft in the patient's chart\.|Note enregistrée comme brouillon dans le dossier du patient\.)/ },
 };

@@ -44,8 +44,12 @@ public final class PatientMergeReversal {
   new Source("ward_rounds","round_id::text","recorded_at"),
   // A clinician's statement that a released laboratory report was read. One per report version, so the report names it.
   new Source("lab_report_acknowledgements","report_id::text","acknowledged_at"),
+  // What a doctor did after reading a result of the patient (V1172): one row per doctor and result version.
+  new Source("doctor_result_reviews","review_id::text","reviewed_at"),
   // The interaction screening that let a prescription through, with its findings and any override reason. Kept for good, unlike a dose check.
   new Source("medication_interaction_screens","screen_id::text","screened_at"),
+  // The allergies a prescriber read before signing a prescription (V1211), as they stood then.
+  new Source("medication_allergy_readings","reading_id::text","read_at"),
   // Round-2 records of care. Each is something staff recorded about one person, so a reversed merge asks which patient it is about.
   // Discharge plan, stay details and transfer details: one revision per encounter, written by the ward team.
   new Source("adt_discharge_plan_lines","encounter_id::text||':'||revision","recorded_at"),new Source("adt_stay_details","encounter_id::text||':'||revision","recorded_at"),
@@ -134,6 +138,9 @@ public final class PatientMergeReversal {
    s.setQueryTimeout(5);s.setString(1,patient.toString());s.setString(2,encounter==null?"":encounter.toString());s.executeQuery().close();
   }
  }
+ private static void reversalOf(Connection c,String patient) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT set_config('app.merge_reversal_patient_id',?,true)")){s.setQueryTimeout(5);s.setString(1,patient);s.executeQuery().close();}
+ }
  private static List<UUID> encounters(Connection c,UUID patient) throws SQLException {
   List<UUID> out=new ArrayList<>();
   try(PreparedStatement s=c.prepareStatement("SELECT encounter_id FROM encounter_worklist_index WHERE patient_id=? UNION SELECT encounter_id FROM bed_assignments WHERE patient_id=?"
@@ -155,7 +162,10 @@ public final class PatientMergeReversal {
  private static List<Item> collect(Connection c,UUID patient,Timestamp from,Timestamp until) throws SQLException {
   List<Item> out=new ArrayList<>();
   scope(c,patient,null);
+  // R1210: every doctor's result reviews of this patient are readable here, for this read only; elsewhere a doctor sees their own.
+  reversalOf(c,patient.toString());
   for(Source x:RECORDS)read(c,x,patient,from,until,out);
+  reversalOf(c,"");
   for(UUID e:encounters(c,patient)){scope(c,patient,e);read(c,ENCOUNTER,patient,from,until,out);}
   return out;
  }

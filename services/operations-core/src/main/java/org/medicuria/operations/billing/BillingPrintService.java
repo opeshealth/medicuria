@@ -894,9 +894,10 @@ public class BillingPrintService {
    Map<String,Object> t=activeTemplate(a,"DOC-M19-30",locale);
    List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT tp.charge_code,cc.description,tp.currency,tp.unit_price_minor,tp.effective_from::text AS effective_from,tp.effective_until::text AS effective_until "+
     "FROM medicuria_operations.m19_tariff_prices tp JOIN medicuria_operations.m19_charge_codes cc ON cc.cell_id=tp.cell_id AND cc.facility_id=tp.facility_id AND cc.code=tp.charge_code "+
-    "WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='ACTIVE' ORDER BY tp.currency,tp.charge_code LIMIT 1001",a.cell(),a.facility()));
-   boolean truncated=rows.size()>1000;if(truncated)rows=new ArrayList<>(rows.subList(0,1000));
-   Map<String,Object> s=new LinkedHashMap<>();s.put("rows",rows);s.put("truncated",truncated);
+    "WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='ACTIVE' ORDER BY tp.currency,tp.charge_code LIMIT "+(BillingConfigService.WHOLE_LIST+1),a.cell(),a.facility()));
+   // The printed list is the whole list (about 1,800 lines in a real hospital) or it is refused: a paper that stops part-way would be read as complete.
+   if(rows.size()>BillingConfigService.WHOLE_LIST)throw BillingException.conflict("list_too_long_use_paging");
+   Map<String,Object> s=new LinkedHashMap<>();s.put("rows",rows);s.put("truncated",false);
    UUID snapId=UUID.nameUUIDFromBytes(("price-list|"+a.facility()+"|"+core.encode(rows)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return store(c,a,"DOC-M19-30","FACILITY_PERIOD",snapId,locale,t,s,null,null,2,"");
   });

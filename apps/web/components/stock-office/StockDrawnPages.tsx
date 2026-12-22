@@ -13,9 +13,10 @@
  * carries no unit cost) stays an honest line, never a made-up number. Writes carry a commandId;
  * the server re-checks permission, person and state, and its refusal is shown.
  */
+import {DateInput} from "../ui/DateInput";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ArrowRight,CircleCheck,Printer} from "lucide-react";
+import {ArrowRight,CircleCheck,Printer,SlidersHorizontal} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
@@ -25,7 +26,8 @@ import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
 import {Bars,Chips,Cols,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {StockShell} from "./StockShell";
-import {StockFormBar} from "./StockDrawnForms";
+import {StockFormBar,StockFormButton,SupplierSteps} from "./StockDrawnForms";
+import {LifecycleButton,StoresPanel} from "./StockLifecycle";
 import {FinancePostingButton} from "./StockFinancePosting";
 import {STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
@@ -90,7 +92,7 @@ const statePill = (text: string, good: boolean | null) => pill(text, good === tr
 /** S318: the drawn state word for a stock line, worked out from available, minimum and reorder point (never the raw code). */
 function stockWord(r: Row, lang: Lang): ReactNode {
  const fr = lang === "fr"; const avail = num(r.available) ?? 0; const min = num(r.minimum ?? r.minimumLevel); const rop = num(r.reorderPoint);
- if (r.active === false || str(r.status) === "INACTIVE" || str(r.status) === "RETIRED") return pill(fr ? "Inactif" : "Inactive");
+ if (r.retired === true || r.active === false || str(r.status) === "INACTIVE" || str(r.status) === "RETIRED") return pill(fr ? "Inactif" : "Inactive");
  if (avail <= 0) return pill(fr ? "Rupture" : "Out of stock", "crit");
  if (min != null && avail < min) return pill(fr ? "Sous le minimum" : "Below minimum", "urg");
  if (rop != null && avail <= rop) return pill(fr ? "À commander" : "Reorder", "warn");
@@ -114,7 +116,7 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    num(r.available) ?? "—", stockWord(r, lang)],
   detailHref: r => "/workforce/stores/items/" + str(r.itemId)},
  "stores-and-bins": {path: OFFICE + "stores-bins?limit=100",
-  cells: r => [str(r.bin), num(r.batches) ?? "—", num(r.items) ?? "—"]},
+  cells: (r, w, lang) => [<span key="b"><b>{str(r.bin)}</b><small className={css.sub}>{[str(r.store), r.retired === true || r.storeRetired === true ? (lang === "fr" ? "Inactif" : "Inactive") : ""].filter(Boolean).join(" · ")}</small></span>, num(r.batches) ?? "—", num(r.items) ?? "—"]},
  "cold-chain": {path: OFFICE + "temperature?limit=100",
   cells: (r, w, lang) => [dayOf(r.recordedAt, lang), str(r.unitCode), (str(r.temperatureCelsius) || "—") + " °C", str(r.recordedBy).slice(0, 8),
    statePill(str(r.result), str(r.result) === "OK" ? true : false)],
@@ -502,7 +504,7 @@ function RegisterForm({page, lang, w, onDone, onClose}: {page: StockSpecPage; la
     : f.kind === "items" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{lang === "fr" ? "Choisir…" : "Choose…"}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.title)} · {str(r.sku)}</option>)}</select>
     : f.kind === "suppliers" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{lang === "fr" ? "Choisir…" : "Choose…"}</option>{items.map(r => <option key={str(r.supplierId)} value={str(r.supplierId)}>{str(r.title)}</option>)}</select>
     : f.kind === "orders" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{lang === "fr" ? "Choisir…" : "Choose…"}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.purchaseRef)} · {str(r.title)}</option>)}</select>
-    : <input className={css.select} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"} value={vals[f.key] ?? ""} onChange={set(f.key)} required/>}
+    : <DateInput className={css.select} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"} value={vals[f.key] ?? ""} onChange={set(f.key)} required/>}
   </label>)}</div>
   <div className={css.bar}><button type="button" className={cx("button-primary", css.btn)} disabled={busy} onClick={() => void submit()}>{w.create}</button></div>
  </section>;
@@ -578,7 +580,9 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const kpis = cfg?.kpis && data.state === "ok" && spec.kpis ? spec.kpis.map((label, i) => ({key: label, icon: STOCK_ICON[page], label, value: cfg.kpis!(rows, w, lang)[i] ?? "—"})) : null;
  // S289/S290: the drawn head buttons are real buttons; on pages with a create form they open it in the drawn pop-up
  // (same request as before). Pages without a form keep the words as plain text rather than a dead button.
- const actionButtons = spec.actions?.length ? spec.actions.map(a => FORMS[page]
+ const actionButtons = page === "items" ? <><StockFormButton page="items" id="newitem" lang={lang} label={lang === "fr" ? "Nouvel article" : "New item"} primary onSaved={() => setTick(t => t + 1)}/>
+  <button type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}><SlidersHorizontal aria-hidden="true"/>{lang === "fr" ? "Réglages d’un article" : "Item settings"}</button></>
+  : spec.actions?.length ? spec.actions.map(a => FORMS[page]
   ? <button key={a} type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}>{a}</button>
   : <span key={a} className={css.line}>{a}</span>) : undefined;
  return <StockShell>
@@ -613,10 +617,13 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
      })}/>}
    {pages > 1 && <div className={css.pages}>{Array.from({length: pages}, (_, i) => <button key={i} type="button" aria-current={at === i + 1 ? "page" : undefined} onClick={() => setPg(i + 1)}>{i + 1}</button>)}</div>}
   </section>
-  <StockFormBar page={page} lang={lang} row={sel ?? undefined}/>
+  <StockFormBar page={page} lang={lang} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
   {page === "reports" && <FinancePostingButton lang={lang}/>}
   {sel && <DetailPanel row={sel} lang={lang} w={w} kind={spec.title} onClose={() => setSel(null)}>
-   <StockFormBar page={page} lang={lang} record row={sel} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>
+   {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar page={page} lang={lang} record row={sel} onSaved={() => setTick(t => t + 1)} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
+   {page === "items" && sel.retired === true && <p className={css.line} role="status">{(lang === "fr" ? "Article inactif. Motif : " : "Item out of use. Reason: ") + str(sel.retiredReason)}</p>}
+   {page === "items" && str(sel.itemId) && <div className={css.actions}><LifecycleButton kind="items" refId={str(sel.itemId)} name={str(sel.title)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}
+   {page === "stores-and-bins" && str(sel.bin) && <div className={css.actions}><LifecycleButton kind="bins" refId={str(sel.bin)} name={str(sel.bin)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}
    {page === "returns" && str(sel.movementId) && <ReturnActions movementId={str(sel.movementId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "loans-and-consignment" && <LoanActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "donations" && str(sel.status) === "RECEIVED" && <DecisionButtons label={lang === "fr" ? "Approuver le don" : "Approve donation"} path={OFFICE + "donations/" + str(sel.donationId) + "/decision"} lang={lang} onDone={() => setTick(t => t + 1)}/>}
@@ -653,6 +660,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {page === "receiving-queue" && <><ReceivingSecondList lang={lang} w={w}/><ReceivingForm lang={lang} onDone={() => setTick(t => t + 1)}/><IntakePanel lang={lang} onDone={() => setTick(t => t + 1)}/></>}
   {page === "recall-and-quarantine" && <RecallsPanel lang={lang} onDone={() => setTick(t => t + 1)}/>}
   {page === "cold-chain" && <ExcursionPanel lang={lang} onDone={() => setTick(t => t + 1)}/>}
+  {page === "stores-and-bins" && <StoresPanel lang={lang} reload={tick} onDone={() => setTick(t => t + 1)}/>}
   {page === "stores-and-bins" && <RestrictedAreasPanel lang={lang}/>}
   {page === "suppliers" && <SupplierPerformancePanel lang={lang}/>}
   {page === "reports" && <KpiPanel lang={lang}/>}
@@ -695,8 +703,9 @@ function CupboardAction({parId, lang, onDone}: {parId: string; lang: Lang; onDon
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!/^\d+$/.test(qty.trim())} onClick={async () => { try { await post(OFFICE + "par-levels/" + parId + "/cupboard", {quantity: Number(qty), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Enregistrer" : "Record"}</button></div>;
 }
 function CategoryAction({id, state, lang, onDone}: {id: string; state: string; lang: Lang; onDone: () => void}) {
- return <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={async () => { try { await post(BUY + "supplier-categories/" + id + "/state", {state: state === "ACTIVE" ? "RETIRED" : "ACTIVE", commandId: uuidV4()}); onDone(); } catch { onDone(); } }}>
-  {state === "ACTIVE" ? (lang === "fr" ? "Retirer (statut)" : "Retire (status)") : (lang === "fr" ? "Réactiver" : "Reactivate")}</button>;
+ const [problem, setProblem] = useState("");
+ return <>{problem && <p className={css.crit} role="alert">{officeRefusal(lang, problem)}</p>}<button type="button" className={cx("button-secondary", css.rowBtn)} onClick={async () => { try { await post(BUY + "supplier-categories/" + id + "/state", {state: state === "ACTIVE" ? "RETIRED" : "ACTIVE", commandId: uuidV4()}); setProblem(""); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>
+  {state === "ACTIVE" ? (lang === "fr" ? "Retirer (statut)" : "Retire (status)") : (lang === "fr" ? "Réactiver" : "Reactivate")}</button></>;
 }
 // S329: return condition and decision codes shown as words; the code is still what is sent.
 const RETURN_CONDITION: [string, string, string][] = [["SERVICEABLE", "Fit for use", "Utilisable"], ["DAMAGED", "Damaged", "Endommagé"], ["EXPIRED", "Expired", "Périmé"],
@@ -997,7 +1006,7 @@ function ReceivingForm({lang, onDone}: {lang: Lang; onDone: () => void}) {
   <label key={key} className={kind === "check" ? "c" : undefined}>{label}
    {kind === "check" ? <input type="checkbox" checked={vals[key] === "true"} onChange={set(key)}/>
     : kind === "select" ? <select className={css.select} value={vals[key] ?? (options?.[0]?.[0] ?? "")} onChange={set(key)}>{(options ?? []).map(o => <option key={o[0]} value={o[0]}>{optWord(o, fr)}</option>)}</select>
-    : <input className={css.select} type={kind === "date" ? "date" : kind === "number" ? "number" : "text"} value={vals[key] ?? ""} onChange={set(key)}/>}</label>;
+    : <DateInput className={css.select} type={kind === "date" ? "date" : kind === "number" ? "number" : "text"} value={vals[key] ?? ""} onChange={set(key)}/>}</label>;
  return <section className={css.card} aria-label={L.title}>
   <div className={css.cardHead}><h2>{L.title}</h2></div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {fr ? "Enregistré." : "Recorded."}</p>}

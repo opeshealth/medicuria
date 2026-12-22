@@ -9787,6 +9787,50 @@
   }
  },
  {
+  "key": "supplier_approval_opens_orders",
+  "module": "M21",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "labelEn": "Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed)",
+  "labelFr": "L'approbation d'un fournisseur l'ouvre aux commandes (1 = oui, 0 = non : une preuve de qualification distincte est aussi nécessaire)",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Drawing 7-stock-office.html: a supplier approved by a second person can be ordered from. 0 keeps the separate evidence record (supplier_qualified) as an extra condition.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M21/facility-settings"
+  }
+ },
+ {
+  "key": "supplier_approval_needs_valid_documents",
+  "module": "M21",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "labelEn": "Refuse to approve a supplier whose documents have expired (1 = yes, 0 = no)",
+  "labelFr": "Refuser d'approuver un fournisseur dont les documents sont expirés (1 = oui, 0 = non)",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Drawing 7-stock-office.html: approval is refused while a supplier document has expired; WHO/MSH MDS-3 supplier prequalification.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M21/facility-settings"
+  }
+ },
+ {
   "key": "match_tolerance_percent",
   "module": "M21",
   "labelEn": "Three-way match tolerance (percent of the order value)",
@@ -10578,6 +10622,28 @@
   }
  },
  {
+  "key": "retire_with_stock_allowed",
+  "module": "M22",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "labelEn": "Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first)",
+  "labelFr": "Permettre de retirer un article, un magasin ou un casier alors qu'il reste du stock (1 = oui, le reste est épuisé, retourné ou sorti ; 0 = non, il doit être à zéro)",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Owner request, 22 December 2026: what is left on the shelf stays visible and is used up, transferred, returned or written off. 0 is the stricter rule drawn in 7-stock-office.html (Issue or adjust it to zero first).",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
   "key": "request_head_approval_required",
   "module": "M22",
   "labelEn": "Department head approves a stock request before the stock office sees it (1 = yes, 0 = no)",
@@ -11088,8 +11154,8 @@
  {
   "key": "department_head_two_person",
   "module": "M24",
-  "labelEn": "A second person must approve a new head of department (1 = yes, 0 = no)",
-  "labelFr": "Une seconde personne doit approuver un nouveau chef de service (1 = oui, 0 = non)",
+  "labelEn": "A second person must approve a new head of department or assistant (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne doit approuver un nouveau chef de service ou adjoint (1 = oui, 0 = non)",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -11103,6 +11169,122 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "Shortest real path (AGENTS §4): the director names the head and it applies; a hospital that wants a second signature switches it on. Self-approval is refused either way (database check V1520).",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "department_roster_approver",
+  "module": "M24",
+  "labelEn": "Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER",
+  "labelFr": "Qui approuve le planning d’un service : DIRECTOR (directeur de l’hôpital), REVIEWER (vérificateur des plannings aux ressources humaines) ou EITHER (l’un ou l’autre)",
+  "type": "TEXT",
+  "default": "DIRECTOR",
+  "min": 6,
+  "max": 8,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner request, 22 December 2026: the head of department makes the roster and the hospital director approves it. DIRECTOR is the holder of m24:department_head_manage (hospital director and acting director). Whoever prepared or submitted a roster can never approve it, whatever the setting (Java and database, V1538).",
+  "allowed": "Pattern DIRECTOR|REVIEWER|EITHER",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "department_assistant_prepares_roster",
+  "module": "M24",
+  "labelEn": "The assistant head may prepare and submit the department roster (1 = yes, 0 = no)",
+  "labelFr": "L’adjoint du chef de service peut préparer et soumettre le planning du service (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner request, 22 December 2026: the head always has an assistant who helps with the roster.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "department_assistant_acts_for_head",
+  "module": "M24",
+  "labelEn": "The assistant acts as head while the head is on approved leave or marked absent (1 = yes, 0 = no)",
+  "labelFr": "L’adjoint remplace le chef de service pendant son congé approuvé ou son absence signalée (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Usual practice: the assistant stands in, so the department is never without somebody to prepare the roster. Away means approved leave, an absence recorded for the day, or a head who is not active.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "department_roster_needs_assistant",
+  "module": "M24",
+  "labelEn": "A department must have an assistant head before its roster can be submitted (1 = yes, 0 = no)",
+  "labelFr": "Un service doit avoir un adjoint avant de pouvoir soumettre son planning (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Off by default so a small department is not blocked.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "department_head_decides_swaps",
+  "module": "M24",
+  "labelEn": "The head may approve shift swaps in the own department after publication, never their own swap (1 = yes, 0 = no)",
+  "labelFr": "Le chef de service peut approuver les échanges de poste de son service après publication, jamais le sien (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Shortest real path (AGENTS section 4): the head knows the department. Nobody ever decides a swap they take part in (Java and database, V1538).",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -11337,6 +11519,76 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "5 MiB holds a scanned page or a phone photo of a receipt; same default as the administration attachments (operations V1240).",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "leaving_second_person_required",
+  "module": "M24",
+  "labelEn": "A second person must approve that somebody leaves (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne doit approuver un départ (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "The rule in force before (V001): the end of employment is decided by a person other than the one who asked. The choice is stamped on each request and the database checks it (V1539). Never a setting: nobody records or approves their own leaving, and an urgent removal of access waits for nobody.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "leaving_access_end_hour",
+  "module": "M24",
+  "labelEn": "Hour the sign-in closes on the last working day (24 = end of the day, hospital time)",
+  "labelFr": "Heure de fermeture de l’accès le dernier jour (24 = fin de la journée, heure de l’hôpital)",
+  "type": "INTEGER",
+  "default": 24,
+  "min": 1,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "24 lets the last shift of the day finish its records. Read in the hospital's own time zone. The sign-in closes at this hour even when a step is still open.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "leaving_required_steps",
+  "module": "M24",
+  "labelEn": "Steps that must be confirmed before a leaving can be completed (codes separated by commas: TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS)",
+  "labelFr": "Étapes à confirmer avant de clore un départ (codes séparés par des virgules : TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS)",
+  "type": "TEXT",
+  "default": "TASKS,ROSTER,HEAD_ROLE,CLINICAL_WORK,FINAL_PAY,EQUIPMENT,DOCUMENTS",
+  "min": 5,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner request, 22 December 2026: a clear way to offboard a member of staff. All seven steps by default. The confirmed closure of the sign-in is always required and is not in this list.",
+  "allowed": "Pattern (STEP)(,STEP)* with the step codes TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -14468,6 +14720,56 @@
   "clinical": false,
   "gapEn": "Stored in the sign-in service (default 5). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
   "gapFr": "Enregistré dans le service de connexion (5 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.staff.oneTimePasswordHours",
+  "module": "M33",
+  "labelEn": "Hours a one-time password for the first sign-in works",
+  "labelFr": "Heures pendant lesquelles un mot de passe à usage unique de première connexion est valable",
+  "type": "integer",
+  "default": 72,
+  "min": 1,
+  "max": 336,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "POST /internal/workforce/staff-accounts/{accountId}/one-time-password",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_code",
+  "basis": "Owner order, 22 December 2026: staff are added on screen and sign in first with a one-time password. Three days cover a weekend between the handover and the first shift; a shorter time is safer. A password issued earlier keeps its own end. When it has ended an administrator issues a new one.",
+  "table": "medicuria_signin.settings.one_time_password_hours",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default 72). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (72 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.staff.accountIdPrefix",
+  "module": "M33",
+  "labelEn": "Letters before the staff IDs given by the sign-in service",
+  "labelFr": "Lettres placées avant les matricules attribués par le service de connexion",
+  "type": "string",
+  "default": "ACC",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "POST /internal/workforce/staff-accounts",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_code",
+  "basis": "Used only when the account is made without a staff ID from the HR file. It must differ from the HR prefix, so the two counters can never give the same staff ID to two people. Staff IDs already given never change.",
+  "table": "medicuria_signin.settings.staff_account_id_prefix",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default ACC). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (ACC par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
   "web": {
    "read": ""
   }

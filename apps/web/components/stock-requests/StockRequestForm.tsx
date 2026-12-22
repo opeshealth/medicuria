@@ -5,6 +5,7 @@
  * or Save draft. The catalogue, the available figures, the request number and every check come from the server.
  */
 // The reception sheet before reception-kit, whose overrides must come after it.
+import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw4";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -179,7 +180,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
      <input className={cx(css.input,css.qty)} data-stock-qty type="number" min={1} step={1} inputMode="numeric" value={l.quantity||""} onChange={e=>setQty(i,e.target.value)} aria-label={t.quantityOf(l.title)}/>
      <button type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>setLines(ls=>ls.filter((_,n)=>n!==i))} aria-label={t.remove(l.title)}><X aria-hidden="true"/></button>
     </div>):<div className={css.empty}>{t.addFromList}</div>}
-    <label className={css.field}>{t.neededBy}<input className={css.input} type="date" min={today} value={neededBy} onChange={e=>setNeededBy(e.target.value)} required/></label>
+    <label className={css.field}>{t.neededBy}<DateInput className={css.input} type="date" min={today} value={neededBy} onChange={e=>setNeededBy(e.target.value)} required/></label>
     <label className={css.field}>{t.priority}<select className={cx(css.input,css.select)} value={priority} onChange={e=>setPriority(e.target.value as Priority)}>
      {PRIORITIES.map(p=><option key={p} value={p}>{PRIORITY[lang][p]}</option>)}</select></label>
     <label className={css.field}>{t.reason}<textarea className={cx(css.input,css.textarea)} rows={3} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} required data-stock-reason/></label>

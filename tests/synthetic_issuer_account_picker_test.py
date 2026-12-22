@@ -36,7 +36,7 @@ import java.lang.reflect.*;import java.util.*;
 public final class PickerProbe {
  public static void main(String[] args)throws Exception {
   Class<?> type=Class.forName("Issuer"),persona=Class.forName("Issuer$Persona");
-  var constructor=persona.getDeclaredConstructors()[0];constructor.setAccessible(true);
+  var constructor=persona.getDeclaredConstructor(String.class,String.class,String.class,String.class,String.class,String.class,Map.class);constructor.setAccessible(true);
   Map<String,Object> values=new LinkedHashMap<>();
   var keys=new ArrayList<>(List.of("clinician","nurseplanner","pharmacist","labtech","billing","itadmin"));
   for(int i=0;i<61;i++)keys.add("other"+i);

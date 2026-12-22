@@ -192,6 +192,19 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
  table.list-rows td:not([data-label])::before{content:none}
  table.list-rows td[data-time],table.list-rows td[data-action]{inline-size:auto;white-space:normal}
  table.list-rows td[data-action] :is(a,button){min-block-size:var(--control-height-touch)}
+ /* Everything after the label stands under the first value, never back under the label; a chip keeps its own width. */
+ table.list-rows td[data-label]>*{grid-column:2;justify-self:start;min-inline-size:0;max-inline-size:100%}
+ /* The drawn lists carry both classes. The drawing's phone rule (.dw-n .cx-tb td: plain blocks) met the labelled card above: the label ran into
+    the value ("WhyEmergency"), the row edges showed inside the card and the row button shrank to a sliver. One card on every account: who first
+    and the row's buttons last, across the full width, the rest as label and value. */
+ table.list-rows.cx-tb.cx-tb tr{padding:var(--space-2) 0;border:1px solid var(--border);border-radius:var(--radius-card)}
+ table.list-rows.cx-tb.cx-tb :is(td,td:first-child,td:last-child){display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:var(--space-1) var(--space-3);align-items:center;inline-size:auto;padding:var(--space-1) var(--space-3);border:0;border-radius:0;text-align:start;white-space:normal;overflow-wrap:break-word}
+ table.list-rows.cx-tb.cx-tb :is(td:not([data-label]),td[data-action],td:has(>.cx-who)){grid-template-columns:minmax(0,1fr)}
+ table.list-rows.cx-tb.cx-tb :is(td:not([data-label]),td[data-action],td:has(>.cx-who))::before{content:none}
+ table.list-rows.cx-tb.cx-tb :is(td:not([data-label]),td[data-action],td:has(>.cx-who))>*{grid-column:1;justify-self:stretch}
+ table.list-rows.cx-tb.cx-tb td>.pill{justify-self:start}
+ table.list-rows.cx-tb.cx-tb td[data-action] :is(a,button){min-block-size:var(--control-height-touch);inline-size:auto;max-inline-size:100%;justify-content:center}
+ table.list-rows.cx-tb.cx-tb tr[data-urgent]:not([data-urgent="false"]){border-color:var(--danger)}
 }
 button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="true"],.button-secondary[aria-disabled="true"],.button-danger[aria-disabled="true"]{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
 .button-quiet:disabled{background:none;border-color:transparent}

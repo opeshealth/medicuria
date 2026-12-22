@@ -3,6 +3,7 @@
  * The drawn form of 19-health-programmes (docs/drawings/19-health-programmes.html: #veil #box .cx-form): title and Close, an optional line of help, the fields in the
  * drawn order and words, one error line, one wide submit button. A form whose step has no service yet shows the drawn fields, says why in one line and cannot be sent.
  */
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useId,useRef,useState,type FormEvent} from "react";
 import {Check,X} from "lucide-react";
 import type {Field} from "../../../lib/programmes/drawn/spec.generated.ts";
@@ -55,7 +56,7 @@ export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:
   const name=id+f.k,v=vals[f.k]??"";
   if(f.type==="select")return <select id={name} name={f.k} value={v} required={f.req} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{f.opts.map(o=><option key={o} value={o}>{L2(o,lang)}</option>)}</select>;
   if(f.type==="area")return <textarea id={name} name={f.k} rows={3} value={v} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}/>;
-  return <input id={name} name={f.k} type={f.type==="number"?"number":f.type==="date"?"date":"text"} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"decimal":undefined} value={v} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}/>;
+  return <DateInput id={name} name={f.k} type={f.type==="number"?"number":f.type==="date"?"date":"text"} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"decimal":undefined} value={v} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}/>;
  };
  return <div id="veil" style={{display:"block"}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div id="box" className="page cx" role="dialog" aria-modal="true" aria-labelledby={id+"t"} ref={box}>

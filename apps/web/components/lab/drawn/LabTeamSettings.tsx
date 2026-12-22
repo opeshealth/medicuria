@@ -9,6 +9,8 @@
  * from the facility profile, and the second-person safety rules shown always on, never as a switch.
  * Stock requests: the laboratory's own requests in the real M22 stock-request system, linked and listed.
  */
+import {serviceWords} from "../../../lib/service-words";
+import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {CalendarPlus,Check,Plus,Send} from "lucide-react";
@@ -83,7 +85,7 @@ function LabTasks({t}:{t:LabPageText}){
     <label htmlFor="lt-kind">{t.teamCategory}</label><select id="lt-kind" className={css.input} value={v.kind} onChange={e=>setV({...v,kind:e.target.value})}>{TASK_KINDS.map(x=><option key={x[0]} value={x[0]}>{x[i+1]}</option>)}</select>
     <label htmlFor="lt-prio">{lt.priority}</label><select id="lt-prio" className={css.input} value={v.prio} onChange={e=>setV({...v,prio:e.target.value})}>{["ROUTINE","URGENT","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?p:plainCode(p,lang)}</option>)}</select></>}
    <label htmlFor="lt-who">{t.teamTechnician}</label><select id="lt-who" className={css.input} value={v.who} onChange={e=>setV({...v,who:e.target.value})}><option value="">{t.teamNobody}</option>{directory.entries.filter(e=>e.userRef).map(e=><option key={e.id} value={e.userRef!}>{e.displayName}{e.role?" - "+e.role:""}</option>)}</select>
-   <label htmlFor="lt-due">{t.teamTaskDue}</label><input id="lt-due" type="datetime-local" className={css.input} value={v.due} onChange={e=>setV({...v,due:e.target.value})}/>
+   <label htmlFor="lt-due">{t.teamTaskDue}</label><DateInput id="lt-due" type="datetime-local" className={css.input} value={v.due} onChange={e=>setV({...v,due:e.target.value})}/>
    {!task&&<><label htmlFor="lt-note">{t.teamNote}</label><input id="lt-note" className={css.input} maxLength={300} value={v.note} onChange={e=>setV({...v,note:e.target.value})}/></>}
    {err&&<p className={css.err} role="alert">{err}</p>}
    <div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void save()}><Check aria-hidden="true"/>{t.teamAssignSave}</button><button type="button" className={css.chip} onClick={()=>setForm(null)}>{t.cancel}</button></div></>}
@@ -128,7 +130,7 @@ export function Team({t}:{t:LabPageText}){
   cmds.done("lab-create",req);setSaved(true);setAssigning(false);void loadTasks();
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
-  <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+  <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
 
  // --- timetable (M24 roster read) ---
  const today=facilityToday();
@@ -282,7 +284,7 @@ export function Team({t}:{t:LabPageText}){
    </div>}
    {!tasks?<EmptyLine>{tasksFailed?lt.listFailedTitle:lt.loading}</EmptyLine>
     :tasks.length?tasks.map(taskRow)
-    :<EmptyLine>{t.teamMyTasksEmpty}</EmptyLine>}
+    :<div className={css.formBox}><EmptyLine>{t.teamMyTasksEmpty}</EmptyLine></div>}
    {givenState!=="denied"&&<section aria-label={lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}>
     <h3 className={css.secTitle}>{lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}</h3>
     {!given?<EmptyLine>{givenState==="failed"?(lang==="fr"?"Les tâches que vous avez attribuées n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.":"The tasks you assigned could not be read. This does not mean there are none."):lt.loading}</EmptyLine>
@@ -403,7 +405,7 @@ export function Settings({t}:{t:LabPageText}){
  };
  const pill=(text:string,tone?:string)=><span className={css.pill+(tone?" "+tone:"")}>{text}</span>;
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
-  <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+  <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
  const changeBtn=(row:"timer"|"stat"|"qc")=><button type="button" className={css.chip} disabled={busy} aria-expanded={openRow===row}
   onClick={()=>{setOpenRow(openRow===row?null:row);setErr("");setStale(false);}}>{t.change}</button>;
  const reasonField=input("set-reason",t.setReason,reason,e=>setReason(e.target.value));
@@ -468,7 +470,7 @@ export function Settings({t}:{t:LabPageText}){
 // ---------------- Stock requests bridge ----------------
 const STOCK_TABS:[string,string|null][]=[["All",null],["Draft","DRAFT"],["Submitted","SUBMITTED"],["Approved","APPROVED"],["Picking","PICKED"],["Issued","ISSUED"],["Part issued","PART_ISSUED"],["Received","RECEIVED"],["Rejected","REJECTED"],["Cancelled","CANCELLED"]];
 export function StockRequests({t}:{t:LabPageText}){
- const {t:lt}=useLab();
+ const {t:lt,lang}=useLab();
  const [tab,setTab]=useState(0),[query,setQuery]=useState("");
  const [list,setList]=useState<StockRequestSummary[]|null>(null),[failed,setFailed]=useState(false);
  useEffect(()=>{let live=true;
@@ -493,10 +495,10 @@ export function StockRequests({t}:{t:LabPageText}){
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
   {!list?<EmptyLine>{failed?lt.listFailedTitle+" "+t.stockManageNote:lt.loading}</EmptyLine>
    :shown.length?<div>{shown.map(r=><DrawnRow key={r.requestNo} c="180px 1fr 140px 150px 120px" children={[
-    <b key="n">{r.requestNo}<small>{r.unitCode}</small></b>,
+    <b key="n">{r.requestNo}<small>{serviceWords(r.unitCode,lang)}</small></b>,
     <span key="w">{when(r.createdAt)}</span>,
     <span key="l">{r.lineCount}</span>,
-    <span key="s" className={css.pill}>{plainCode(r.status)}</span>,
+    <span key="s" className={css.pill}>{plainCode(r.status,lang)}</span>,
     <Link key="a" className={css.chip} href={"/workforce/stock-requests/"+r.requestNo}>{t.open}</Link>]}/>)}</div>
    :<EmptyLine>{query||tab?lt.noMatch:t.noRows}</EmptyLine>}
  </div>;

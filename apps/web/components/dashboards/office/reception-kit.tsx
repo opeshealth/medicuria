@@ -5,6 +5,7 @@ import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import "./reception-overrides.css";
+import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 
 /**
@@ -18,11 +19,12 @@ export type KitText={retry:string;total:string;nothing:string};
 
 /* Same-origin reads and commands. A read answers ready, denied (401/403/404) or failed; never an invented empty list. */
 /** signedOut: the refusal was a 401, so a page can say "You are signed out" instead of "Not allowed". */
-export type ReadState<T>={phase:"off"|"loading"|"denied"|"failed";signedOut?:boolean}|{phase:"ready";data:T};
-export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;status:number}>{
+/** unlinked: human resources answered that this account has no staff record; it is not a lost connection. */
+export type ReadState<T>={phase:"off"|"loading"|"denied"|"failed"|"unlinked";signedOut?:boolean}|{phase:"ready";data:T};
+export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;status:number;code?:string}>{
  try{
   const res=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
-  if(!res.ok)return {ok:false,status:res.status};
+  if(!res.ok){const e=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return {ok:false,status:res.status,code:String(e?.code??e?.error??"")};}
   return {ok:true,data:await res.json() as T};
  }catch{return {ok:false,status:0};}
 }
@@ -43,7 +45,7 @@ export function useRead<T>(url:string|null,every=0,accept:(v:unknown)=>v is T=(v
  const read=useCallback(async()=>{
   if(!url){setState({phase:"off"});return;}
   const r=await getJson<unknown>(url);
-  setState(r.ok?(accept(r.data)?{phase:"ready",data:r.data}:{phase:"failed"}):r.status===401||r.status===403||r.status===404?{phase:"denied",signedOut:r.status===401}:{phase:"failed"});
+  setState(r.ok?(accept(r.data)?{phase:"ready",data:r.data}:{phase:"failed"}):deskReadPhase(r.status,r.code??""));
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[url]);
  useEffect(()=>{void read();},[read]);
@@ -170,8 +172,8 @@ export function countBy<R>(rows:R[],key:(r:R)=>string):[string,number][]{
  const m=new Map<string,number>();for(const r of rows){const k=key(r);m.set(k,(m.get(k)??0)+1);}return [...m];
 }
 
-const LT={en:{openRow:"Open details",search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
- fr:{openRow:"Ouvrir le détail",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
+const LT={en:{openRow:"Open details",search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",nothing:"Nothing here",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
+ fr:{openRow:"Ouvrir le détail",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",nothing:"Rien ici",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
 /** One column: its heading, its cell and, when the drawing sorts by it, the sort key. */
 export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
 /**
@@ -180,8 +182,8 @@ export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
  * instead of filtering the rows on screen. The chosen row can be held by the page (`sel`/`onSel`) so a row button can open it.
  */
 /** rowIds: put data-row=<key> on every row even without a side panel (stable test hook).
- *  empty: the page's own words for an empty list; without it the list says "Nothing matches", as drawn. emptyIsState: those words say
- *  loading, failed or not available, so the drawn second line ("Change the search or the filter.") is left out.
+ *  empty: the page's own words for an empty list; without it an unsearched list says "Nothing here" and a searched one "Nothing matches", as drawn. emptyIsState: those words say
+ *  loading, failed or not available, so the drawn second line ("Change the search or the filter.") is left out. It is also left out when nobody searched or filtered.
  *  noMatch: the page's own words when rows exist but the search or chip leaves none. initialQ: the words already in the search box on opening.
  *  chipTotals: the whole register's count per chip ("all" included) for a list that has only read its first rows; onChip then asks the server. */
 export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,emptyIsState,lang,per=8,data,panel,sel,onSel,onSearch,total,rowIds,noMatch,initialQ,chipTotals,onChip}:{noMatch?:string;initialQ?:string;chipTotals?:Record<string,number>;onChip?:(c:string)=>void;rowIds?:boolean;emptyIsState?:boolean;rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;urgent?:(r:R)=>boolean;
@@ -202,7 +204,7 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,empty
    <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);onSearch?.(e.target.value);}} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
     <span className="cx-count">{shown.length} {t.of} {total??rows.length}</span></div>
    {chips&&chipOf&&<div className="cx-chips">{[["all",t.all] as [string,string],...chips].map(([c,label])=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);onChip?.(c);}}>{label}<em>{n(c)}</em></button>)}</div>}
-   {part.length===0?<div className="cx-empty"><Meh aria-hidden="true"/><b>{rows.length?noMatch??t.noMatch:empty||t.noMatch}</b>{!emptyIsState&&<span>{t.changeSearch}</span>}</div>
+   {part.length===0?<div className="cx-empty"><Meh aria-hidden="true"/><b>{rows.length?noMatch??t.noMatch:empty||(q||chip!=="all"?t.noMatch:t.nothing)}</b>{!emptyIsState&&(q||chip!=="all")&&<span>{t.changeSearch}</span>}</div>
     :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} scope="col" aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
      ?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
      <tbody>{part.map(r=><tr key={rowKey(r)} className={(rowKey(r)===chosen?"on":"")+(urgent?.(r)?" rurg":"")||undefined} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel||rowIds?rowKey(r):undefined} tabIndex={panel?0:undefined} aria-label={panel?t.openRow+": "+search(r).replace(/\s+/g," ").trim():undefined}

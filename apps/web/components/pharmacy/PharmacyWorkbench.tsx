@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -8,6 +9,8 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {readTwice} from "../../lib/read-again.mjs";
+import {readAllPages} from "../../lib/pharmacy/formulary-pages.mjs";
 import Link from "next/link";
 import {useCallback,useContext,useEffect,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
@@ -109,7 +112,7 @@ type Err=Record<string,string>;
 type Option={value:string;label:string};
 type InputProps={t:T;id:string;label:string;value:string;onChange:(v:string)=>void;required?:boolean;error?:string;hint?:string;type?:string;list?:string[]};
 function Input({t,id,label:text,value,onChange,required,error,hint,type,list}:InputProps){
- return <div><Field lang={langOfT(t)} label={text} required={required} error={error} hint={hint}><input id={id} type={type} value={value} list={list?id+"-list":undefined} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></Field>{list&&<datalist id={id+"-list"}>{list.map(v=><option key={v} value={v}/>)}</datalist>}</div>;
+ return <div><Field lang={langOfT(t)} label={text} required={required} error={error} hint={hint}><DateInput id={id} type={type} value={value} list={list?id+"-list":undefined} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></Field>{list&&<datalist id={id+"-list"}>{list.map(v=><option key={v} value={v}/>)}</datalist>}</div>;
 }
 /** A list to pick from. options null means the list was not read: that is said, never shown as "none". A value outside the list stays selected. */
 function Pick({t,id,label:text,value,onChange,options,required,error,hint}:{t:T;id:string;label:string;value:string;onChange:(v:string)=>void;options:Option[]|null;required?:boolean;error?:string;hint?:string}){
@@ -231,14 +234,12 @@ function readMedicines(){
   // Every status is read, not only APPROVED: an order or batch keeps the formulary entry id it was written with, and once that entry is
   // superseded by a newer version an APPROVED-only read left it as "Medicine name unavailable". Each id names exactly one version.
   type Page={items?:{id:string;status?:string;productCode?:string;productDisplayEn?:string;formulation?:string}[];total?:number};
-  const v:{items:NonNullable<Page["items"]>}={items:[]};
-  for(let page=0;page<50;page++){
-   const r=await fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-   const p=r.ok?await r.json() as Page:null;
-   if(!p||!Array.isArray(p.items)){medicineRead=null;return null;}
-   v.items.push(...p.items);
-   if(p.items.length<100||(typeof p.total==="number"&&v.items.length>=p.total))break;
-  }
+  const v=await readAllPages<NonNullable<Page["items"]>[number]>(async page=>{
+   const r=await readTwice(()=>fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)}).catch(()=>new Response(null,{status:503})));
+   return r.ok?await r.json() as Page:null;});
+  // An incomplete list still names what it holds, and is read again the next time a page asks.
+  if(!v.complete)medicineRead=null;
+  if(!v.items.length&&!v.complete)return null;
   return Object.fromEntries(v.items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];}));
  }catch{medicineRead=null;return null;}})();
  return medicineRead;
@@ -246,7 +247,7 @@ function readMedicines(){
 function useMedicineNames(t:T):((code:unknown)=>string)&{ids:string[]}{
  const [names,setNames]=useState<Record<string,string>|null>(null);
  useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});const onReset=()=>{if(live)setNames(null);};window.addEventListener("medicuria:session-reset",onReset);return()=>{live=false;window.removeEventListener("medicuria:session-reset",onReset);};},[]);
- return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),langOfT(t));}return uuid.test(k)?(names===null?"…":t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase())});
+ return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),langOfT(t));}return uuid.test(k)?(names===null?(langOfT(t)==="fr"?"Lecture du nom…":"Reading the name…"):t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase())});
 }
 function useDispenseOptions(t:T,get:Props["get"]){
  const [rows,load]=useList(get,"dispenses");
@@ -489,7 +490,7 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  if(!rows)return failed?(outage?null:<StateMessage kind="error" title={t.queueFailedTitle} message={t.queueFailed} action={retry}/>):<StateMessage kind="loading" message={t.queueLoading}/>;
  return <>
   {failed&&!outage&&<StateMessage kind="error" message={t.queueStale} action={retry}/>}
-  <DrawnBar lang={lang} items={[{icon:Play,en:"Take next prescription",fr:"Prendre l’ordonnance suivante",primary:true,href:nextUp?screenPath("M13-S02"):undefined,onGo:nextUp?()=>stashOrder(nextUp):undefined,off:!nextUp},
+  <DrawnBar lang={lang} items={[{icon:Play,en:"Take next prescription",fr:"Prendre l’ordonnance suivante",primary:true,href:nextUp?screenPath("M13-S02"):undefined,onGo:nextUp?()=>stashOrder(nextUp):undefined,off:!nextUp,why:lang==="fr"?"Aucune ordonnance n’attend d’être vérifiée.":"No prescription is waiting to be verified."},
    {icon:Barcode,en:"Scan barcode",fr:"Scanner le code-barres",onClick:()=>setScanOpen(true)}]}/>
   <div className={styles.search}><Field lang={lang} label={t.queueSearch}><input id="pq-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/></Field></div>
   <TabList idPrefix="pharmacy-queue" label={t.names["M13-S01"]} active={tab} onChange={setTab} tabs={STAGES.map(k=>({key:k,label:t.stages[k],count:count(k),urgent:k==="exception"&&count(k)>0}))}/>
@@ -520,13 +521,13 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  * A bar of the drawing's buttons. A drawn action that a screen of the app already does links there; one with no service yet is shown at
  * its drawn size, disabled, with the drawing's "to be built" tag saying "Not available yet" (owner: "Not available yet" at drawn size).
  */
-type Drawn={icon:LucideIcon;en:string;fr:string;href?:string;onGo?:()=>void;onClick?:()=>void;primary?:boolean;off?:boolean};
+type Drawn={icon:LucideIcon;en:string;fr:string;href?:string;onGo?:()=>void;onClick?:()=>void;primary?:boolean;off?:boolean;why?:string};
 function DrawnBar({lang,items}:{lang:Locale;items:Drawn[]}){
  const notYet=lang==="fr"?"Pas encore disponible":"Not available yet";
  return <div className={drawn.bar+" "+drawn.barDrawn} data-drawn-bar="">{items.map(a=>{const cls=drawn.b+(a.primary?" "+drawn.p:""),text=lang==="fr"?a.fr:a.en,Icon=a.icon;
   return a.href&&!a.off?<Link key={a.en} className={cls} href={a.href} onClick={a.onGo}><Icon aria-hidden="true"/><span>{text}</span></Link>
    :a.onClick&&!a.off?<button key={a.en} type="button" className={cls} onClick={a.onClick}><Icon aria-hidden="true"/><span>{text}</span></button>
-   :<span key={a.en} className={drawn.item}><button type="button" className={cls} disabled><Icon aria-hidden="true"/><span>{text}</span></button>{!a.off&&<span className={drawn.new}>{notYet}</span>}</span>;})}</div>;
+   :<span key={a.en} className={drawn.item}><button type="button" className={cls} disabled><Icon aria-hidden="true"/><span>{text}</span></button>{a.off?a.why&&<span className={drawn.why}>{a.why}</span>:<span className={drawn.new}>{notYet}</span>}</span>;})}</div>;
 }
 /** A name that opens its record page (the drawing's prescription and drug detail pages); plain text when the reference is not valid. */
 function DetailLink({href,children}:{href:string|undefined;children:ReactNode}){return href?<Link className={styles.recordLink} href={href}>{children}</Link>:<>{children}</>;}

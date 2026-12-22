@@ -14,6 +14,8 @@ const GET_ROUTES=[
  "tasks-assigned-by-me",
  // V1158: the tasks the caller created, also those given to a department and not to a person
  "tasks-created-by-me",
+ // V1209: the tasks of a department (its head or assistant) and the ones the caller holds
+ "departments/"+U+"/tasks","my-department-tasks",
  // V1159: reception's own department tasks that nobody has started
  "desk-tasks",
  // V1175: the signed-in person's own handover draft
@@ -46,6 +48,8 @@ const POST_ROUTES=[
  "doses/"+U+"/effect-checks","death-reports",
  // V496: a ward-level task directed by the head of department or an administrator
  "wards/"+U+"/tasks",
+ // V1209: department tasks, directed by the head or assistant and done by the person who holds them
+ "departments/"+U+"/tasks","department-tasks/"+U+"/(?:assign|start|complete|cancel|stop-repeating)",
  // V1175: keep or empty the signed-in person's own handover draft
  "handover-draft","handover-draft/clear",
  "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)",
@@ -117,12 +121,15 @@ export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchPar
   }
   return out;
  }
- if(method!=="GET"||!PAGED.some(r=>r.test(route)))return null;
+ // V1209 department tasks: the paging parameters and open or finished
+ const department=method==="GET"&&/^(?:departments\/[^/]+\/tasks|my-department-tasks)$/i.test(route);
+ if(!department&&(method!=="GET"||!PAGED.some(r=>r.test(route))))return null;
  const out=new URLSearchParams();
  for(const [k,v] of search.entries()){
   if(out.has(k))return null;
   if(k==="limit"&&/^[1-9][0-9]{0,2}$/.test(v)&&Number(v)<=100)out.set(k,v);
   else if(k==="after"&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
+  else if(department&&k==="scope"&&/^(open|finished)$/.test(v))out.set(k,v);
   else return null;
  }
  return out;

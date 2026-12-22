@@ -5,6 +5,7 @@
  * paper of a list or a record (Print preview first, then On screen). Nothing is invented: a screen whose service does not give the
  * register shows the drawn layout with a "Not connected" line and its steps disabled; a step with no service says why and never changes a row.
  */
+import {DateInput} from "../../ui/DateInput";
 import Link from "next/link";
 import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState,type ComponentType,type FormEvent,type ReactNode} from "react";
@@ -298,7 +299,7 @@ function FieldInput({f,lang,value}:{f:Field;lang:Lang;value?:string}){
  if(f.t==="select")return <label>{label}<select name={f.k} defaultValue={value??""}><option value="">—</option>{(f.o??[]).map(o=><option key={o.v} value={o.v}>{o.l[lang]}</option>)}</select></label>;
  if(f.t==="area")return <label>{label}<textarea name={f.k} rows={3} defaultValue={value??""}/></label>;
  if(f.t==="check")return <label className="chk"><input type="checkbox" name={f.k} defaultChecked={value==="true"}/> {f.l[lang]}</label>;
- return <label>{label}<input name={f.k} type={f.t==="number"?"number":f.t} defaultValue={value??""} {...(f.t==="number"?{min:0,step:"any"}:{})}/></label>;
+ return <label>{label}<DateInput name={f.k} type={f.t==="number"?"number":f.t} defaultValue={value??""} {...(f.t==="number"?{min:0,step:"any"}:{})}/></label>;
 }
 
 

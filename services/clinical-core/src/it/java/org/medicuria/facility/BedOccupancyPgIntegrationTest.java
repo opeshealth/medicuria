@@ -40,6 +40,8 @@ final class BedOccupancyPgIntegrationTest {
   return p;
  }
  private static void refused(String code,Runnable r){var e=assertThrows(BedOccupancyJdbc.Refused.class,r::run);assertEquals(code,e.code());}
+ /** A bed a patient has left is "To clean"; the ward marks it clean before the next patient (setting m04.wards.cleanBeforeReuse, on at installation). */
+ private void cleaned(TrustedAccessContext a,UUID bed){new WardBoardJdbc(scoped(a)).setMarkers(a,bed,new WardBoardJdbc.Markers(1,"CLEAN","NONE","ANY","STANDARD",null),now);}
  private record Ward(UUID ward,UUID b1,UUID b2,UUID b3){}
  private Ward ward(TrustedAccessContext a){
   var s=svc(a);UUID w=s.createWard(a,"W"+Integer.toHexString(new Random().nextInt()&0xffffff).toUpperCase(),"General Medicine",now);
@@ -93,7 +95,8 @@ final class BedOccupancyPgIntegrationTest {
   UUID rel=UUID.randomUUID();assertFalse(s.release(a,rel,asg,"DISCHARGED",now));assertTrue(s.release(a,rel,asg,"DISCHARGED",now),"replay");
   refused("already_released",()->s.release(a,UUID.randomUUID(),asg,"DISCHARGED",now));
   refused("not_found",()->s.placementOf(a,enc));
-  var again=s.assign(a,UUID.randomUUID(),w.b3(),UUID.randomUUID(),patient(a),now);assertFalse(again.replayed());
+  UUID next=patient(a);refused("bed_not_clean",()->s.assign(a,UUID.randomUUID(),w.b3(),UUID.randomUUID(),next,now));cleaned(a,w.b3());
+  var again=s.assign(a,UUID.randomUUID(),w.b3(),UUID.randomUUID(),next,now);assertFalse(again.replayed());
  }
  private String nstr(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getString(1);}}}
 

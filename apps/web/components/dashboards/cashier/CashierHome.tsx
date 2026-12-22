@@ -65,6 +65,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
   ...(src.shifts?.phase==="ready"&&!myShift?[{key:"shift",icon:Lock,title:t.shiftClosed,sub:t.shiftClosedSub,href:shiftHref,tone:"warn" as const}]:[]),
   ...(toCheck?[{key:"check",icon:Smartphone,title:plural(t.toCheckOne,t.toCheck,toCheck),sub:t.toCheckSub,href:receiptHref,tone:"warn" as const}]:[]),
   ...(mine?[{key:"mine",icon:Clock,title:plural(t.requestWaiting,t.requestsWaiting,mine),sub:t.withSupervisor,href:refundHref}]:[])];
+ const alertsPhase=joined(src.unpaid,src.shifts,src.payments);
  const cats=unpaid.filter(r=>str(r.orderCategory)),cur=mainCurrency(unpaid);
  const byCat=[...cats.reduce((m,r)=>{const c=catName(str(r.orderCategory));m.set(c,(m.get(c)??0)+num(r.patientDueMinor));return m;},new Map<string,number>())].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
  const how=(r:Row)=>words(r.tenderCode);
@@ -101,7 +102,9 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
       :<><p className={styles.g}>{t.noShift}</p>{shiftHref&&<NavLink href={shiftHref} className="button-primary" data="open-shift"><LockOpen aria-hidden="true" className="icon-sm"/>{t.openShift}</NavLink>}</>)}
     </Card>
     <Card id="alerts" title={t.alerts} t={t}>
-     {joined(src.shifts,src.payments)==="loading"?<ReadState phase="loading" t={t} onRetry={refresh}/>:<Tiles items={alerts} empty={t.nothingFollow}/>}
+     {joined(src.shifts,src.payments)==="loading"?<ReadState phase="loading" t={t} onRetry={refresh}/>
+      /* T8: "Nothing to follow up" only when the unpaid list, the shift and the payments were all read. */
+      :<>{(alerts.length>0||alertsPhase==="ready")&&<Tiles items={alerts} empty={t.nothingFollow}/>}<ReadState phase={alertsPhase} t={t} onRetry={refresh}/></>}
     </Card>
    </div>
   </div>

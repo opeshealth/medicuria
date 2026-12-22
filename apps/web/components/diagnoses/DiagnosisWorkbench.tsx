@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -166,7 +167,7 @@ export function DiagnosisWorkbench(){
     <Field lang={lang} label={t.role} required><select id="dg-role" value={f.role} onChange={e=>set("role")(e.target.value as typeof ROLES[number])}>{ROLES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     <Field lang={lang} label={t.differential}><select id="dg-diff" value={f.differential} disabled={f.certainty!=="SUSPECTED"} onChange={e=>set("differential")(e.target.value)}>
      <option value="">{t.none}</option>{active.map(r=><option key={r.diagnosisId} value={r.diagnosisId}>{r.code} · {r.display}</option>)}</select></Field>
-    <Field lang={lang} label={t.onset} hint={t.onsetHint} error={f.onset>today()?t.onsetError:null}><input id="dg-onset" type="date" max={today()} value={f.onset} onChange={e=>set("onset")(e.target.value)}/></Field>
+    <Field lang={lang} label={t.onset} hint={t.onsetHint} error={f.onset>today()?t.onsetError:null}><DateInput id="dg-onset" type="date" max={today()} value={f.onset} onChange={e=>set("onset")(e.target.value)}/></Field>
     <NotePicker id="dg-evi" lang={lang} label={t.evidence} patient={f.patient} encounter={f.encounter} value={f.evidence} onChange={set("evidence")}/>
     <FormActions primary={t.record} icon={<FilePlus2 className="icon-md" aria-hidden="true"/>} primaryClassName="button" disabled={busy||!loaded||loadedFor!==currentScope}
      secondary={<button type="button" className={act.secondary} disabled={!canAct} onClick={correct}><PenLine className="icon-md" aria-hidden="true"/>{t.correct}</button>}/>

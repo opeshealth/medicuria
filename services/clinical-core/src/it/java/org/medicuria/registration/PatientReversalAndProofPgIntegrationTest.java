@@ -107,6 +107,16 @@ final class PatientReversalAndProofPgIntegrationTest {
   try(Connection c=admin()){var e=assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_reversal_items WHERE item_id=?",item));assertEquals("23514",e.getSQLState());}
  }
 
+ /** A doctor sees only their own result reviews (R1172); a reversal still counts every doctor's, or it would leave records out (R1210). */
+ @Test void theReversalCountsResultReviewsOfEveryDoctor()throws Exception{
+  start();UUID s=register("Review Source"),t=register("Review Target");merge(s,t,t0.plusSeconds(60));
+  try(Connection c=admin()){for(int i=0;i<2;i++)exec(c,"INSERT INTO doctor_result_reviews(tenant_id,facility_id,review_id,command_id,source,source_id,patient_id,result_name,critical,reviewed_by,reviewed_at) VALUES(?,?,?,?,'LAB',?,?,'synthetic result',false,?,?)",
+   tenant,fac,UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),t,UUID.randomUUID(),t0.plusSeconds(90+i));}
+  assertEquals("[{recordType=doctor_result_reviews, count=2}]",rev(checker).preview(checker,s).get("ambiguous").toString());
+  try(Connection c=scoped(checker).open();PreparedStatement q=c.prepareStatement("SELECT count(*) FROM doctor_result_reviews WHERE patient_id=?")){
+   q.setObject(1,t);try(ResultSet r=q.executeQuery()){r.next();assertEquals(0L,r.getLong(1),"outside a reversal another doctor's reviews stay hidden");}c.rollback();}
+ }
+
  private void allergy(UUID id,UUID patient,Instant at)throws SQLException{
   try(Connection c=admin()){exec(c,"INSERT INTO allergy_intolerance_versions(tenant_id,facility_id,allergy_id,version,command_id,patient_id,intolerance_type,clinical_status,verification_status,substance_text,source_type,recorded_by,recorded_at,list_version,authorization_ref) VALUES(?,?,?,1,?,?,'allergy','active','confirmed','synthetic substance','PATIENT',?,?,1,'synthetic-auth-ref')",
    tenant,fac,id,UUID.randomUUID(),patient,UUID.randomUUID(),at);}

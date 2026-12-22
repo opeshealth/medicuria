@@ -19,12 +19,18 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
  // ---------------------------------------------------------------- formulary and codes
  @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long version){return forDecision(a).resolve(a,id,version);}
  @Override public void validateCoding(TrustedAccessContext a,String kind,String system,String code){forDecision(a).validateCoding(a,kind,system,code);}
+ @Override public EntryRoutes routes(TrustedAccessContext a,UUID id,long version){return forDecision(a).routes(a,id,version);}
  @Override public DrugReferencePort forDecision(TrustedAccessContext a){
   var session=content.open(a);var rules=session.rules().orElseThrow(()->new SafetyRefused("formulary_unavailable"));
   return new DrugReferencePort(){
    @Override public ResolvedDrug resolve(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
     return new ResolvedDrug(e.display(),null,null,e.highAlert(),true);
+   }
+   @Override public EntryRoutes routes(TrustedAccessContext x,UUID id,long version){
+    var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
+    try{return new EntryRoutes(e.route(),MedicationRoutes.choices(rules.definition(),e.route()));}
+    catch(IllegalArgumentException malformed){throw new SafetyRefused("rule_evaluator_unconfigured");}
    }
    @Override public void validateCoding(TrustedAccessContext x,String kind,String system,String code){
     if(!(rules.definition().get("codeRefs") instanceof List<?> refs)||refs.stream().noneMatch(r->r instanceof Map<?,?> m&&kind.equals(m.get("kind"))&&system.equals(m.get("system"))&&code.equals(m.get("code"))))throw new SafetyRefused("invalid_order");
@@ -56,7 +62,11 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
    if(!entry.id().equals(order.in().formularyEntryId())||entry.pin().subjectVersion()!=order.in().formularyVersion())throw new SafetyRefused("stale_version");
    List<Finding> findings=new ArrayList<>();boolean hard=false,soft=false,unknown=false;
    String ref="m30:"+active.pin().subjectKey()+"/"+active.pin().subjectVersion()+"/";
-   if(!entry.route().equals(order.in().route().code())){hard=true;findings.add(new Finding("ROUTE_NOT_IN_FORMULARY_ENTRY","CRITICAL","m30:"+entry.pin().subjectKey()+"/"+entry.pin().subjectVersion()));}
+   // An entry written PARENTERAL accepts the routes the reviewed package lists for it; every other entry accepts only its own route.
+   boolean routeAllowed;
+   try{routeAllowed=MedicationRoutes.codes(active.definition(),entry.route()).contains(order.in().route().code());}
+   catch(IllegalArgumentException malformed){throw new SafetyRefused("rule_evaluator_unconfigured");}
+   if(!routeAllowed){hard=true;findings.add(new Finding("ROUTE_NOT_IN_FORMULARY_ENTRY","CRITICAL","m30:"+entry.pin().subjectKey()+"/"+entry.pin().subjectVersion()));}
    if(patient.uncodedAllergy()){soft=true;findings.add(new Finding("UNCODED_ALLERGY_NOT_EVALUATED","WARNING","m07:allergy-list"));}
    List<M30RuleEngine.Result> results;
    try{results=M30RuleEngine.evaluate(active.definition(),facts(order,snapshot,patient));}

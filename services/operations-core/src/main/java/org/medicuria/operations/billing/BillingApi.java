@@ -47,6 +47,17 @@ public final class BillingApi {
  @GetMapping("/lab-money") public List<Map<String,Object>> labMoney(@RequestParam String from,@RequestParam String to,@AuthenticationPrincipal Jwt jwt){
   try{return config.labMoney(actor(jwt),java.time.Instant.parse(from),java.time.Instant.parse(to));}catch(java.time.format.DateTimeParseException e){throw BillingException.bad("invalid_window");}
  }
+ // The price list and the long configuration lists by page: search, filters, a cursor, and the number of lines.
+ @org.springframework.beans.factory.annotation.Autowired private PriceListService prices;
+ /** One page of the price list. {@code q}: words of the code, the English or the French name, accents ignored. {@code after}: nextCursor of the page before. */
+ @GetMapping("/price-list") public Map<String,Object> priceList(@RequestParam(required=false) String q,@RequestParam(required=false) String group,@RequestParam(required=false) String status,
+  @RequestParam(required=false) String chargeCode,@RequestParam(required=false) String sourceKind,@RequestParam(required=false) String currency,@RequestParam(defaultValue="false") boolean inForce,
+  @RequestParam(required=false) String sort,@RequestParam(required=false) String dir,@RequestParam(defaultValue="50") int limit,@RequestParam(required=false) String after,@AuthenticationPrincipal Jwt jwt){
+  return prices.page(actor(jwt),new PriceListService.Query(q,group,status,chargeCode,sourceKind,currency,inForce,sort,dir,limit,after));}
+ /** The next code, the usual income account and an item of the same name, for a new item of a group. */
+ @GetMapping("/price-list/new-item") public Map<String,Object> newItem(@RequestParam String group,@RequestParam(required=false) String name,@AuthenticationPrincipal Jwt jwt){return prices.newItem(actor(jwt),group,name);}
+ @GetMapping("/config/{kind}/page") public Map<String,Object> configPage(@PathVariable String kind,@RequestParam(required=false) String q,@RequestParam(required=false) String status,
+  @RequestParam(defaultValue="50") int limit,@RequestParam(required=false) String after,@AuthenticationPrincipal Jwt jwt){return prices.configPage(actor(jwt),kind,q,status,limit,after);}
  @GetMapping("/config/{kind}") public List<Map<String,Object>> listConfig(@PathVariable String kind,@AuthenticationPrincipal Jwt jwt){return config.list(actor(jwt),kind);}
  @PostMapping("/config/{kind}") public Map<String,Object> createConfig(@PathVariable String kind,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.create(cmd(jwt,k),kind,body);}
  @PostMapping("/config/{kind}/{key}/approve") public Map<String,Object> approveConfig(@PathVariable String kind,@PathVariable String key,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.approve(cmd(jwt,k),kind,key);}

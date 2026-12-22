@@ -7,6 +7,7 @@
  * second person to receive and to validate, critical results told to the doctor and acknowledged with a read-back, verified results only
  * ever corrected by a new version.
  */
+import {DateInput} from "../../ui/DateInput";
 import {Fragment,useCallback,useEffect,useState,useSyncExternalStore,type CSSProperties,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {AlertTriangle,Check,CircleCheck,ClipboardCheck,FileText,IdCard,Info,Languages,Phone,PhoneMissed,Plus,Printer,QrCode,RefreshCw,Send,Users,X} from "lucide-react";
@@ -256,7 +257,7 @@ function Collect({order,problem}:P){
   {IDENTITY.map((c,i)=><label key={c} className={f.check}><input type="checkbox" checked={checks.includes(c)} onChange={e=>setChecks(x=>e.target.checked?[...x,c]:x.filter(y=>y!==c))}/>{say(...([["Full name","Nom complet"],["Date of birth","Date de naissance"],["Hospital number","Numéro d’hôpital"],["National identity number","Numéro d’identité nationale"]] as [string,string][])[i])}</label>)}
   <label htmlFor="lc-type">{say("Sample type","Type d’échantillon")}</label><select id="lc-type" className={f.in} value={type} onChange={e=>setType(e.target.value)}><option value="">{say("Confirm the type…","Confirmez le type…")}</option><option value="ok">{typeName}</option></select>
   <label htmlFor="lc-cont">{say("Container used","Contenant utilisé")}</label><input id="lc-cont" className={f.in} value={container} onChange={e=>setContainer(e.target.value)}/>
-  <label htmlFor="lc-at">{say("Collection time","Heure du prélèvement")}</label><input id="lc-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
+  <label htmlFor="lc-at">{say("Collection time","Heure du prélèvement")}</label><DateInput id="lc-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
   {chosen&&<div className={f.m+" "+f.code}><b aria-hidden="true">||||| || |||| |||</b><small>{s(chosen.accessionNo)} · {patient} · {typeName}</small></div>}
   <label htmlFor="lc-read">{say("Specimen number read from the label","Numéro d’échantillon lu sur l’étiquette")}</label><input id="lc-read" className={f.in} value={readback} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value)}/>
   {cancelling&&<><label htmlFor="lc-why">{say("Reason for cancelling","Motif de l’annulation")}</label><input id="lc-why" className={f.in} value={cancelWhy} onChange={e=>setCancelWhy(e.target.value)}/></>}
@@ -346,7 +347,7 @@ function Enter({order,results,problem}:P){
   {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyzer is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   <label htmlFor="le-m">{say("Method","Méthode")}</label><input id="le-m" className={f.in} value={method} placeholder={say("optional","facultatif")} onChange={e=>setMethod(e.target.value)}/>
-  <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><input id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
+  <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><DateInput id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
   <Problem text={err||problem}/>
   <div className={f.acts}><Act primary onClick={()=>void submit()}><Send aria-hidden="true"/>{say("Submit for verification","Envoyer pour vérification")}</Act></div></>;
 }

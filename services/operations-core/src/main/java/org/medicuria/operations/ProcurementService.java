@@ -155,7 +155,7 @@ public final class ProcurementService {
  /** Goods receipt note against an ORDERED purchase order: no over-receipt, immutable, replay-safe by receiptRef. */
  public Map<String,Object> recordReceipt(OperationWorkflow.Actor actor,UUID itemId,ReceiptRequest request){
   try{return recordReceiptOnce(actor,itemId,request);}
-  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private Map<String,Object> recordReceiptOnce(OperationWorkflow.Actor actor,UUID itemId,ReceiptRequest request){
   actor.require("m21:receive");
@@ -354,7 +354,7 @@ public final class ProcurementService {
  /** Supplier invoice entry (procurement officer); one invoice per order, invoice numbers unique per facility. */
  public Map<String,Object> recordInvoice(OperationWorkflow.Actor actor,UUID itemId,InvoiceRequest request){
   try{return recordInvoiceOnce(actor,itemId,request);}
-  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private Map<String,Object> recordInvoiceOnce(OperationWorkflow.Actor actor,UUID itemId,InvoiceRequest request){
   actor.require("m21:order");

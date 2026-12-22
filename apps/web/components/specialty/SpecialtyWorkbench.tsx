@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Archive,Ban,CalendarPlus,Check,FolderOpen,Link2,Pause,Play,Plus,RefreshCw,RotateCw,Save,Send,UserPlus,X} from "lucide-react";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -78,7 +79,7 @@ const dictionary={
   noneYet:"Rien d’enregistré.",tryAgain:"Réessayer"}
 } as const;
 function Text({label,value,onChange,type,lang,required,hint,error}:{label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Locale;required?:boolean;hint?:string;error?:string|null}){
- return <Field label={label} lang={lang} required={required} hint={hint} error={error}><input value={value} type={type??"text"} spellCheck={false}
+ return <Field label={label} lang={lang} required={required} hint={hint} error={error}><DateInput value={value} type={type??"text"} spellCheck={false}
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></Field>;
 }
 /** Modules that can own a record linked to an episode. The owning service still has to confirm the record. */

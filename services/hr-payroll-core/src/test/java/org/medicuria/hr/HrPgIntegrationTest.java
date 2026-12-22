@@ -62,7 +62,8 @@ class HrPgIntegrationTest {
   officerConf=a(officerId,Perm.STAFF_MANAGE,Perm.CONTRACT_MANAGE,Perm.STAFF_READ,Perm.COMP_READ,Perm.CONFIDENTIAL_READ);
   manager=a(managerId,Perm.STAFF_APPROVE,Perm.CONTRACT_APPROVE,Perm.STAFF_READ,Perm.COMP_READ,Perm.LEAVE_DECIDE,Perm.LEAVE_READ,Perm.CONFIDENTIAL_READ);
   rosterMgr=a(rosterMgrId,Perm.ROSTER_MANAGE,Perm.ROSTER_READ,Perm.LEAVE_REQUEST,Perm.LEAVE_READ);
-  rosterRev=a(rosterRevId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ,Perm.OVERTIME_AUTHORIZE);
+  // the hospital director approves rosters by default (department_roster_approver); m24:department_head_manage is the director's permission
+  rosterRev=a(rosterRevId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ,Perm.OVERTIME_AUTHORIZE,Perm.DEPARTMENT_HEAD_MANAGE);
   prep=a(prepId,Perm.PAYROLL_PREPARE,Perm.PAYROLL_READ);
   accountant=a(accountantId,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
   approver=a(approverId,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
@@ -2366,5 +2367,154 @@ class HrPgIntegrationTest {
   assertEquals(0L,((Number)time.listRosters(elsewhere,null,null,0,10).get("total")).longValue(),"another facility lists no rosters");
   assertEquals("not_found",code(()->time.unitShifts(elsewhere,day.toString(),"WARD1")),"another facility cannot read the unit's shifts");
   assertEquals("permission_denied",code(()->time.myWorkday(elsewhere,day)),"the same person signed in at another facility has no workday here");
+ }
+ // ---------------------------------------------------------------- V1538 department heads, assistants and their rosters
+ /** An active person of WARD1 with a sign-in, holding only the self-service permission every staff member has. */
+ Actor member(String number,UUID staffId){
+  UUID ref=k();admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",ref,staffId);
+  return a(ref,Perm.SELF_PROFILE);
+ }
+ void setting(String key,Object value){
+  var fs=new FacilitySettings(db);
+  @SuppressWarnings("unchecked") List<Map<String,Object>> all=(List<Map<String,Object>>)fs.view(rosterMgr).get("settings");
+  long v=((Number)all.stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow().get("version")).longValue();
+  ok(fs.change(rosterMgr,k(),key,new FacilitySettings.Change(value,v,"synthetic change")));
+ }
+ @Test void aHeadPreparesOnlyTheOwnDepartmentAndTheDirectorPublishes(){
+  UUID h=activeStaff("H1","1000"),n=activeStaff("N1","1000");
+  Actor head=member("H1",h),nurse=member("N1",n),director=rosterRev;
+  UUID other=id(body(ok(staff.createDepartment(officer,k(),new DeptRequest("WARD2","Ward 2")))));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  assertEquals("permission_denied",code(()->time.createRoster(head,k(),new RosterRequest(dept,mon,mon))),"no post yet");
+  ok(staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(h,"synthetic")));
+  assertEquals("permission_denied",code(()->time.createRoster(head,k(),new RosterRequest(other,mon,mon))),"another department stays closed");
+  assertEquals("permission_denied",code(()->time.createRoster(nurse,k(),new RosterRequest(dept,mon,mon))));
+  Map<String,Object> ro=body(ok(time.createRoster(head,k(),new RosterRequest(dept,mon,mon))));
+  assertEquals("HEAD",ro.get("createdAs"));
+  ok(time.addShift(head,k(),id(ro),new ShiftRequest(tpl,n,mon,false)));
+  assertEquals("NO_ERROR",code(()->time.getRoster(head,id(ro))));
+  assertEquals("permission_denied",code(()->time.getRoster(nurse,id(ro))),"a draft is not shown to members");
+  // the leave of the own department is readable to plan the week; a member and another department stay closed
+  assertEquals("NO_ERROR",code(()->time.listLeave(head,null,null,0,25)));
+  assertEquals("permission_denied",code(()->time.listLeave(nurse,null,null,0,25)));
+  Map<String,Object> sub=body(ok(time.submit(head,k(),id(ro),new TimeService.Transition(1))));
+  assertEquals(head.id().toString(),String.valueOf(sub.get("submittedBy")));
+  var decision=new TimeService.Decision(ver(sub),true,null);
+  assertEquals("permission_denied",code(()->time.review(a(k(),Perm.ROSTER_REVIEW),k(),id(sub),decision)),"the hospital has chosen the director");
+  Actor headAsDirector=a(head.id(),Perm.DEPARTMENT_HEAD_MANAGE);
+  assertEquals("reviewer_must_be_independent",code(()->time.review(headAsDirector,k(),id(sub),decision)));
+  assertTrue(asRuntime(head.id(),"UPDATE medicuria_hr.rosters SET status='PUBLISHED',reviewed_by='"+head.id()+"',reviewed_at=now(),version=version+1 WHERE id='"+id(sub)+"'").contains("m24_maker_checker"),"the database refuses it too");
+  var departments=new DepartmentService(db);
+  assertEquals(1,((List<?>)departments.awaitingApproval(director).get("items")).size());
+  assertTrue(((List<?>)departments.awaitingApproval(headAsDirector).get("items")).isEmpty(),"never one's own");
+  // returned with a reason, corrected from the returned copy, then published
+  assertEquals("reason_required",code(()->time.review(director,k(),id(sub),new TimeService.Decision(ver(sub),false,null))));
+  Map<String,Object> back=body(ok(time.review(director,k(),id(sub),new TimeService.Decision(ver(sub),false,"add a second nurse"))));
+  Map<String,Object> again=body(ok(time.revise(head,k(),id(back),new TimeService.Transition(ver(back)))));
+  assertEquals(2,((Number)again.get("revision")).intValue());
+  Map<String,Object> sub2=body(ok(time.submit(head,k(),id(again),new TimeService.Transition(1))));
+  assertEquals("PUBLISHED",body(ok(time.review(director,k(),id(sub2),new TimeService.Decision(ver(sub2),true,null)))).get("status"));
+ }
+ @Test void aPersonWhoFilledTheRosterCannotPublishItEvenIfSomebodyElseSubmittedIt(){
+  UUID n=activeStaff("N1","1000");LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon))));
+  Actor helper=a(k(),Perm.ROSTER_MANAGE,Perm.DEPARTMENT_HEAD_MANAGE);
+  ok(time.addShift(helper,k(),id(ro),new ShiftRequest(tpl,n,mon,false)));
+  Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
+  assertEquals("reviewer_must_be_independent",code(()->time.review(helper,k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
+  assertTrue(asRuntime(helper.id(),"UPDATE medicuria_hr.rosters SET status='PUBLISHED',reviewed_by='"+helper.id()+"',reviewed_at=now(),version=version+1 WHERE id='"+id(sub)+"'").contains("prepared or submitted"));
+ }
+ @Test void theAssistantIsNamedReplacedAndEndedAndStandsInWhileTheHeadIsAway(){
+  var departments=new DepartmentService(db);Actor director=rosterRev;
+  UUID h=activeStaff("H1","1000"),x=activeStaff("A1","1000"),y=activeStaff("A2","1000");
+  Actor assistant=member("A1",x);
+  ok(staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(h,null)));
+  assertEquals("invalid_department_assistant",code(()->departments.nameAssistant(director,k(),dept,new DepartmentService.AssistantChange(h,null))),"not both");
+  assertEquals("decider_is_subject",code(()->departments.nameAssistant(a(assistant.id(),Perm.DEPARTMENT_HEAD_MANAGE),k(),dept,new DepartmentService.AssistantChange(x,null))));
+  assertEquals("permission_denied",code(()->departments.nameAssistant(assistant,k(),dept,new DepartmentService.AssistantChange(x,null))));
+  UUID cmd=k();var first=departments.nameAssistant(director,cmd,dept,new DepartmentService.AssistantChange(x,null));
+  assertEquals(String.valueOf(body(first).get("id")),String.valueOf(body(departments.nameAssistant(director,cmd,dept,new DepartmentService.AssistantChange(x,null))).get("id")),"a retry adds nothing");
+  assertEquals("invalid_department_head",code(()->staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(x,null))));
+  @SuppressWarnings("unchecked") java.util.function.Supplier<Map<String,Object>> mine=()->((List<Map<String,Object>>)departments.mine(assistant).get("items")).getFirst();
+  assertEquals("ASSISTANT",mine.get().get("role"));assertEquals(true,mine.get().get("canPrepareRoster"));assertEquals(false,mine.get().get("actingHead"));
+  setting("department_assistant_prepares_roster",0);
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  assertEquals("permission_denied",code(()->time.createRoster(assistant,k(),new RosterRequest(dept,mon,mon))));
+  // the head is marked absent today: the assistant acts as head
+  LocalDate today=LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC);
+  ok(new StaffRecordService(db).create(officer,k(),new StaffRecordService.RecordRequest("absences",h,Map.of("date",today.toString(),"kind","ABS"))));
+  assertEquals(true,mine.get().get("actingHead"));
+  assertEquals("ACTING_HEAD",body(ok(time.createRoster(assistant,k(),new RosterRequest(dept,mon,mon)))).get("createdAs"));
+  Actor service=a(k(),Perm.SHIFT_AUTHORITY_READ);
+  assertEquals(true,((Map<?,?>)((List<?>)departments.leadsOf(service,assistant.id(),"WARD1").get("items")).getFirst()).get("actsAsHead"));
+  assertTrue(((List<?>)departments.leadsOf(service,assistant.id(),"WARD9").get("items")).isEmpty());
+  // asked by HR staff id: the account reference comes back; exactly one id is accepted, and an unknown person has none
+  var byStaff=departments.leadsOf(service,null,x,null);
+  assertEquals(String.valueOf(assistant.id()),String.valueOf(byStaff.get("actorId")));assertEquals(1,((List<?>)byStaff.get("items")).size());
+  var nobody=departments.leadsOf(service,null,k(),null);
+  assertNull(nobody.get("actorId"));assertTrue(((List<?>)nobody.get("items")).isEmpty());
+  assertEquals("invalid_field",code(()->departments.leadsOf(service,assistant.id(),x,null)));
+  // replaced, then ended
+  ok(departments.nameAssistant(director,k(),dept,new DepartmentService.AssistantChange(y,"rotation")));
+  assertEquals("MEMBER",mine.get().get("role"));
+  assertEquals("reason_required",code(()->departments.endAssistant(director,k(),dept,new DepartmentService.AssistantEnd(" "))));
+  ok(departments.endAssistant(director,k(),dept,new DepartmentService.AssistantEnd("left the ward")));
+  assertEquals(1,departments.gaps(director).get("noAssistant"));
+  assertEquals(4,((List<?>)departments.history(director,dept).get("items")).size());
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.department_assistant_changes"),"history is never deleted");
+ }
+ @Test void onboardingChoosesDepartmentAndPostWithoutBypassingApproval(){
+  Actor director=rosterRev;
+  UUID ward2=id(body(ok(staff.createDepartment(officer,k(),new DeptRequest("WARD2","Ward 2")))));
+  UUID pos2=id(body(ok(staff.createPosition(officer,k(),new PositionRequest("NURSE2","Nurse",ward2)))));
+  UUID fresh=id(body(ok(staff.onboard(officer,k(),new OnboardRequest("F1","Given","Family",dept,pos,HIRE,"STANDARD",null)))));
+  assertEquals("invalid_transfer",code(()->staff.setDepartmentRole(officer,k(),fresh,new StaffService.DepartmentRole(ward2,null,null,null,null,null))));
+  // the HR officer may not name a head: the choice waits for the director
+  UUID cmd=k();var choice=new StaffService.DepartmentRole(ward2,pos2,"HEAD",null,null,null);
+  Reply r=staff.setDepartmentRole(officer,cmd,fresh,choice);
+  assertEquals(202,r.status());
+  Map<?,?> role=(Map<?,?>)body(r).get("role");
+  assertEquals("CHANGED",((Map<?,?>)body(r).get("department")).get("status"));assertEquals("WAITING_APPROVAL",role.get("status"));
+  assertEquals(202,staff.setDepartmentRole(officer,cmd,fresh,choice).status(),"retry");
+  assertEquals("WAITING_APPROVAL",((Map<?,?>)body(staff.setDepartmentRole(officer,k(),fresh,choice)).get("role")).get("status"),"asking again adds nothing");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.department_head_changes"));
+  UUID change=UUID.fromString(String.valueOf(role.get("changeId")));
+  var yes=new StaffService.StepDecision(1,true,null);
+  assertEquals("permission_denied",code(()->staff.decideDepartmentHead(manager,k(),change,yes)),"m24:staff_approve alone cannot make a head");
+  ok(staff.decideDepartmentHead(director,k(),change,yes));
+  // the post is taken: refused unless replacing is asked for
+  UUID second=activeStaff("S2","1000");
+  Reply transfer=staff.setDepartmentRole(officer,k(),second,new StaffService.DepartmentRole(ward2,pos2,null,null,null,null));
+  assertEquals(202,transfer.status());
+  UUID moved=UUID.fromString(String.valueOf(((Map<?,?>)body(transfer).get("department")).get("changeId")));
+  assertEquals("invalid_transition",code(()->staff.setDepartmentRole(officer,k(),second,new StaffService.DepartmentRole(ward2,pos2,"HEAD",null,null,null))),"transfer first");
+  ok(staff.decideChange(manager,k(),moved,new StaffService.Decision(1,true,null)));
+  assertEquals("department_head_exists",code(()->staff.setDepartmentRole(director,k(),second,new StaffService.DepartmentRole(ward2,null,"HEAD",null,null,null))));
+  Reply replaced=staff.setDepartmentRole(director,k(),second,new StaffService.DepartmentRole(ward2,null,"HEAD",true,null,"new head"));
+  assertEquals(200,replaced.status());assertEquals("APPLIED",((Map<?,?>)body(replaced).get("role")).get("status"));
+ }
+ @Test void theHeadDecidesSwapsAfterPublicationButNeverTheirOwn(){
+  Actor director=rosterRev;
+  UUID h=activeStaff("H1","1000"),n=activeStaff("N1","1000"),c=activeStaff("C1","1000");
+  Actor head=member("H1",h),nurse=member("N1",n);
+  ok(staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(h,null)));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(head,k(),new RosterRequest(dept,mon,mon))));
+  UUID nurseShift=id(body(ok(time.addShift(head,k(),id(ro),new ShiftRequest(tpl,n,mon,false))))),headShift=id(body(ok(time.addShift(head,k(),id(ro),new ShiftRequest(tpl,h,mon,false)))));
+  Map<String,Object> swap=body(ok(time.requestSwap(nurse,k(),new SwapRequest(n,nurseShift,c,"family event"))));
+  var yes=new TimeService.Decision(1,true,null);
+  assertEquals("permission_denied",code(()->time.decideSwap(head,k(),id(swap),yes)),"not before publication");
+  Map<String,Object> sub=body(ok(time.submit(head,k(),id(ro),new TimeService.Transition(1))));
+  ok(time.review(director,k(),id(sub),new TimeService.Decision(ver(sub),true,null)));
+  Map<String,Object> own=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(h,headShift,c,"asked by the office"))));
+  assertEquals("decider_is_subject",code(()->time.decideSwap(head,k(),id(own),yes)));
+  assertTrue(asRuntime(head.id(),"UPDATE medicuria_hr.roster_swap_requests SET status='REJECTED',decided_by='"+head.id()+"',decided_at=now(),decision_note='x',version=version+1 WHERE id='"+id(own)+"'").contains("m24_decider_is_subject"));
+  setting("department_head_decides_swaps",0);
+  assertEquals("permission_denied",code(()->time.decideSwap(head,k(),id(swap),yes)));
+  setting("department_head_decides_swaps",1);
+  ok(time.decideSwap(head,k(),id(swap),yes));
  }
 }

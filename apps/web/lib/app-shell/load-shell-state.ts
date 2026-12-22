@@ -11,10 +11,16 @@ import catalog from "./catalog.json";
 import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
 import {hiddenMenuEntries,resolveRoleProfile} from "./role-profile.mjs";
 import {demoLoginEnabled,demoRole} from "../demo-login.mjs";
+import {readShellPerson,type ShellPerson} from "./shell-person";
 
 export type ShellState={
  signedIn:boolean;identityReady:boolean;
+ /** The person's own name from their staff record, else the account's name: one name for the bar and every welcome card. */
  user:string|null;facility:string|null;
+ /** The account's name from the sign-in token (for job sign-ins the job, "Doctor"), when user is the person's own name. */
+ account?:string|null;
+ /** The signed-in person's words, read on the server; null when they could not be read in time (the bar then reads them in the browser). */
+ person?:ShellPerson|null;
  statuses:Record<string,ModuleStatus>;
  scopeKey?:string|null;
  /** One-way tag of this sign-in. It only says whose remembered role menu the browser holds. */
@@ -102,7 +108,7 @@ async function exchangeResult(token:string,service:ServiceName,issuer:string,jwk
 }
 
 /** Server only. Reads the HttpOnly session and turns real signals into module statuses; no token or grant reaches the browser. */
-export const loadShellState=cache(async():Promise<ShellState>=>{
+const readSession=cache(async():Promise<ShellState>=>{
  let config:ReturnType<typeof opsConfig>|null=null;
  try{config=opsConfig();}catch{/* identity is not configured */}
  const identityReady=!!config?.clientSecret;
@@ -134,4 +140,12 @@ export const loadShellState=cache(async():Promise<ShellState>=>{
  // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
  const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
  return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false)};
+});
+
+/** The session with the person's own name, position and department, read at the same time, so the first picture names the person and nothing is
+ * replaced afterwards. The record is used only for a session the token check accepted. */
+export const loadShellState=cache(async():Promise<ShellState>=>{
+ const token=(await cookies()).get(OPS_COOKIE.token)?.value;
+ const [state,person]=await Promise.all([readSession(),token?readShellPerson(token):Promise.resolve(null)]);
+ return state.signedIn&&person?{...state,person,account:state.user,user:person.name??state.user}:state;
 });

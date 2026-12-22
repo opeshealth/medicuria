@@ -1316,6 +1316,34 @@ export function handleM19Get(path, url, jsonRes) {
   if (sub === "config/ledger-accounts") return jsonRes(st.ledgerAccounts);
   if (sub === "config/system-accounts") return jsonRes(st.systemAccounts);
   if (sub === "config/tax-rates") return jsonRes(st.taxRates);
+  // The price list and the long lists by page, as the service answers them (contract GET /price-list, /price-list/new-item, /config/{kind}/page).
+  const fold = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const pageOf = (rows, keyOf) => {
+    const words = fold(url.searchParams.get("q")).split(/\s+/).filter(Boolean), limit = Number(url.searchParams.get("limit") ?? 50), after = url.searchParams.get("after");
+    const found = rows.filter((r) => words.every((x) => fold(Object.values(r).join(" ")).includes(x)));
+    const count = (list, f) => list.reduce((m, r) => ({...m, [f(r)]: (m[f(r)] ?? 0) + 1}), {});
+    const kept = found.filter((r) => (!url.searchParams.get("status") || r.status === url.searchParams.get("status")) && (!url.searchParams.get("group") || r.group === url.searchParams.get("group")));
+    const at = after ? kept.findIndex((r) => String(keyOf(r)) === after) + 1 : 0;
+    const items = kept.slice(at, at + limit), hasMore = at + limit < kept.length;
+    return jsonRes({items, total: kept.length, hasMore, nextCursor: hasMore ? String(keyOf(items.at(-1))) : null, counts: {byState: count(found, (r) => r.status), byGroup: count(found, (r) => r.group)}});
+  };
+  const groupOf = (code) => ({CONS: "CONSULTATION", LAB: "LABORATORY", IMG: "IMAGING", PHARM: "PHARMACY", BED: "WARD", HOSP: "WARD"})[String(code).split(/[_-]/)[0]] ?? "OTHER";
+  if (sub === "price-list") return pageOf(st.tariffPrices.map((p) => {
+    const cc = st.chargeCodes.find((c) => c.code === p.charge_code) ?? {};
+    return {priceId: p.price_id, chargeCode: p.charge_code, description: cc.description ?? "", descriptionFr: null, group: cc.category ?? groupOf(p.charge_code), unit: cc.unit ?? null, taxCode: null,
+      chargeCodeStatus: cc.status ?? "ACTIVE", currency: p.currency, unitPriceMinor: p.unitPriceMinor, status: p.status, effectiveFrom: p.effectiveFrom, proposedByMe: false};
+  }).filter((r) => !url.searchParams.get("chargeCode") || r.chargeCode === url.searchParams.get("chargeCode")), (r) => r.priceId);
+  if (sub === "price-list/new-item") {
+    const same = st.chargeCodes.find((c) => url.searchParams.get("name") && fold(c.description) === fold(url.searchParams.get("name")));
+    return jsonRes({nextCode: String(url.searchParams.get("group")).slice(0, 3) + "-" + (100 + st.chargeCodes.length), revenueAccountCode: st.chargeCodes[0]?.revenueAccountCode ?? null,
+      sameName: same ? {chargeCode: same.code, currency: same.currency, status: same.status, hasPrice: st.tariffPrices.some((p) => p.charge_code === same.code)} : null});
+  }
+  const paged = /^config\/([a-z-]+)\/page$/.exec(sub);
+  if (paged) {
+    const rows = {"currencies": st.currencies, "ledger-accounts": st.ledgerAccounts, "system-accounts": st.systemAccounts, "tax-rates": st.taxRates, "charge-codes": st.chargeCodes, "tariff-prices": st.tariffPrices,
+      "service-tariffs": st.serviceTariffs, "tender-types": st.tenderTypes, "clearance-policies": st.clearancePolicies}[paged[1]];
+    return rows ? pageOf(rows, (r) => r.code ?? r.role ?? r.price_id ?? r.mapping_id ?? r.policy_id) : jsonRes({error: "notfound"}, 404);
+  }
   if (sub === "config/charge-codes") return jsonRes(st.chargeCodes);
   if (sub === "config/tariff-prices") return jsonRes(st.tariffPrices);
   if (sub === "config/service-tariffs") return jsonRes(st.serviceTariffs);

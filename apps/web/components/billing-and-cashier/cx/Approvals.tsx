@@ -37,9 +37,10 @@ export function Approvals(){
  const invAll=useGet<R[]>("invoices",{limit:100},[tick]);const invById=new Map(listOf(invAll.data).map(x=>[str(x.invoiceId),x]));
   // The drawn shortcut row (PAGES["Approvals"], after the head): shifts counted, draft invoices, disputes, price changes and setup proposals, each counted from its own read and opening its page. A count that could not be read shows a dash, never a number.
   const sh=useGet<R[]>("shifts",{status:"SUBMITTED"},[tick]);const inv=useGet<R[]>("invoices",{status:"DRAFT",limit:100},[tick]);const dsp=useGet<R[]>("disputes",undefined,[tick]);
-  const tp=useGet<R[]>("config/tariff-prices",undefined,[tick]);const sv=useGet<R[]>("config/service-tariffs",undefined,[tick]);
+  // Waiting entries are counted by the service: the price list itself is never read here.
+  const tp=useGet<{total?:number}>("config/tariff-prices/page",{status:"DRAFT",limit:1},[tick]);const sv=useGet<{total?:number}>("config/service-tariffs/page",{status:"DRAFT",limit:1},[tick]);
   const [setupN,setSetupN]=useState<number|null>(null);
-  useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>call("GET",k==="print-templates"?"print/templates":"config/"+k)));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;n+=listOf(r.value.data).filter(x=>str(x.status)==="DRAFT").length;}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
+  useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>k==="print-templates"?call<unknown>("GET","print/templates"):call<unknown>("GET","config/"+k+"/page",{query:{status:"DRAFT",limit:1}})));if(!live)return;let n=0,ok=0;for(const r of rs)if(r.status==="fulfilled"&&r.value.ok){ok++;const page=r.value.data as {total?:number}|R[];n+=Array.isArray(page)?page.filter(x=>str(x.status)==="DRAFT").length:numv(page.total);}setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
  const names=usePatientNames([...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data)].map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
  const rows:Req[]=[...listOf(a.data).map(r=>({...r,kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
   ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
@@ -77,7 +78,7 @@ export function Approvals(){
  const shN=sh.failure||sh.data===undefined?null:listOf(sh.data).length;
  const invN=inv.failure||inv.data===undefined?null:listOf(inv.data).length;
  const dspN=dsp.failure||dsp.data===undefined?null:listOf(dsp.data).filter(x=>str(x.status)==="OPEN").length;
- const prN=tp.failure||sv.failure||tp.data===undefined||sv.data===undefined?null:[...listOf(tp.data),...listOf(sv.data)].filter(x=>str(x.status)==="DRAFT").length;
+ const prN=tp.failure||sv.failure||tp.data===undefined||sv.data===undefined?null:numv(tp.data.total)+numv(sv.data.total);
  return <Page>
   <Head icon={<CheckCheck/>} title={w("Approvals")} sub={w("Discounts, credit, exemptions, cancellations and refunds")}/>
    <Row>

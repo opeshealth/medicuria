@@ -1,0 +1,11 @@
+/* The "More" button of a heading card and its list: the drawn small button, a flat white list with a 1px edge. */
+.box{position:relative}
+.button.button.button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;list-style:none}
+.button.button.button::-webkit-details-marker{display:none}
+.button svg,.item svg{width:16px;height:16px;flex:none}
+.list{position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:20;margin:0;padding:4px;list-style:none;min-width:260px;max-height:min(420px,60vh);overflow:auto;background:var(--surface);border:1px solid var(--border-strong);border-radius:5px}
+.item.item.item{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:4px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:start;text-decoration:none;cursor:pointer}
+.button:hover,.item.item.item:hover{background:var(--surface-subtle)}
+.button:focus-visible,.item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+/* On a phone the list opens in the card itself, under the button. */
+@media(max-width:767px){.box{width:100%}.button.button.button,.item.item.item{min-height:48px}.list{position:static;margin-top:4px}}

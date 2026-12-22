@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // SYNTHETIC-DATA ONLY browser evidence for the drawn Reception queue pages (docs/drawings/4-reception.INTEGRATION.md; ReceptionDesk.tsx,
 // ReceptionPages.tsx, ReceptionWorkflows.tsx, ReceptionOutputs.tsx, components/check-in/SelfRegistration.tsx). Journeys:
 //  - Today's queue (/workforce?desk=queue): by service, Call next, print the queue list preview -> M31 print-release row.
@@ -82,7 +83,7 @@ async function signIn(page, persona) {
 }
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.querySelector("main")?.lang === l, lang, 10000);
 }
 async function open(page, lang, p) {
   await page.goto(WEB + desk(p), { waitUntil: "domcontentloaded" });
@@ -161,7 +162,9 @@ async function ensurePlaces(page) {
 // slot (API), registrar books it through the drawn form (the booking needs the desk's identity proof, which only the form makes).
 async function ensureAppointment(page, lang, s) {
   const t = AP[lang];
-  await signIn(page, "registrar");
+  // The triage nurse registers: whoever registered a provisional patient may not also prove that patient's identity
+  // (PatientIdentityProofService, second_person_required), and the receptionist proves it in the booking form below.
+  await signIn(page, "triagenurse");
   s.legalName = `SYNTHETIC-E2E docs ${s.label}`;
   const cid = newUuid();
   const reg = await bffPost(page, "/api/registry/proxy/register", { commandId: cid, legalName: s.legalName, dateOfBirth: DOB, estimatedAgeYears: null,
@@ -332,7 +335,7 @@ async function editPoint(page, lang, s) {
   // Walk to the review step; a step the wizard refuses (door already used, no doctor) is reported with its own words.
   for (let k = 0; k < 4; k++) {
     // The saved block, floor and door arrive after the wizard opens: typing before that would replace the point's own door.
-    if (k === 1) await page.waitForFunction(() => { const i = document.querySelector('[data-point-wizard-step="1"] input'); return !!i && !!i.value; }, null, { timeout: 10000 })
+    if (k === 1) await waitUntil(page, () => { const i = document.querySelector('[data-point-wizard-step="1"] input'); return !!i && !!i.value; }, null, 10000)
       .catch(() => { throw new Error("the edit wizard did not show the point's saved door"); });
     await fillStep(card, `edit ${k}`);
     await card.locator("[data-point-wizard-next]").click();
@@ -557,7 +560,7 @@ async function patientsList(page, lang) {
   const more = page.locator("[data-patients-more]");
   if (await more.count()) {
     await more.click();
-    await page.waitForFunction(n => document.querySelectorAll("main table.list-rows tbody tr").length > n, n0, { timeout: 15000 })
+    await waitUntil(page, n => document.querySelectorAll("main table.list-rows tbody tr").length > n, n0, 15000)
       .catch(() => { throw new Error("Show more added no rows"); });
   } else missing.add(`[data-patients-more] (${t.showMore})`);
   // Health ID shows "—" unless OHN issued one; never an invented id.

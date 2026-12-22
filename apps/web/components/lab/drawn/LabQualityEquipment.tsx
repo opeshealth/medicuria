@@ -6,6 +6,7 @@
  * (V512: qc-runs, analyzers, analyzers/{id}/fault|service|return) through the same /api/lab/proxy connection;
  * the outcome of a control with value, target and tolerance is derived by the service, never here.
  */
+import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ClipboardCheck,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
 import {useLab,rows,s,when,type Row} from "../lab-kit";
@@ -91,7 +92,7 @@ export function QualityControl({t}:{t:LabPageText}){
  const set=(k:keyof QcForm)=>(e:{target:{value:string}})=>setForm(f=>f?{...f,[k]:e.target.value}:f);
  const field=(id:string,label:string,node:ReactNode)=><div key={id}><label htmlFor={id}>{label}</label>{node}</div>;
  const input=(id:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
-  <input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/>;
+  <DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/>;
  const targetFields=form&&<>
   {field("qc-tg",t.qcTarget,input("qc-tg",form.target,set("target"),{inputMode:"decimal"}))}
   {field("qc-tol",t.qcTolerance,input("qc-tol",form.tolerance,set("tolerance"),{inputMode:"decimal"}))}
@@ -232,7 +233,7 @@ export function Equipment({t}:{t:LabPageText}){
   if(await post("analyzers/"+id+"/"+route,body)){setAction(null);void load();}
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
-  <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+  <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
  return <div className={css.page}>
   <Tiles values={tiles}/>
   <div className={css.bar}><span className={css.spacer}/>

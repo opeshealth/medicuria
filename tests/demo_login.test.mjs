@@ -132,7 +132,7 @@ test("the patient persona is portal-only and gets no staff session",()=>{
  assert.doesNotMatch(portal,/OPS_COOKIE\.token|OPS_COOKIE\.csrf/);
  assert.match(portal,/serviceBearer\(result\.access_token,"portal"\)/);
 });
-test("issuer honours login_hint only for a known persona, on the same code path, and the page has no password field",()=>{
+test("issuer honours login_hint only for a known persona, on the same code path, and the page itself holds no password field",()=>{
  const issuer=read("deploy/synthetic/oidc-issuer/Issuer.java");
  assert.match(issuer,/hinted == null \|\| q\.get\("state"\) == null\) \{ send\(x, 400/);
  // Three places issue a code: login_hint, the persona form, and the return from staff sign-in (staff ID with password or PIN).
@@ -145,7 +145,14 @@ test("issuer honours login_hint only for a known persona, on the same code path,
  assert.match(fn("session"),/role == null \? "" : ",\\"medicuria_role\\":" \+ q\(role\)/);
  for(const name of ["mint","platform"])assert.doesNotMatch(fn(name),/medicuria_persona|medicuria_role/,name);
  assert.match(issuer,/role != null && role\.matches\("\[a-z\]\[a-z-\]\{0,47\}"\) \? role : null/,"only a plain card slug is signed in");
- assert.doesNotMatch(read("apps/web/app/login/page.tsx"),/password/i);
+ // The drawn page (22 December) shows the two staff fields only when the staff sign-in service answers under the same web address. The page itself
+ // holds no field and checks nothing; the form hands what was typed to that service by POST and never puts it in an address, storage or the log.
+ const page=read("apps/web/app/login/page.tsx"),form=read("apps/web/app/login/StaffSignInForm.tsx");
+ assert.doesNotMatch(page,/<input|type="password"/i);
+ assert.match(page,/fieldsHere=!operations&&new URL\(found\.authorization_endpoint\)\.origin===new URL\(config\.webOrigin\)\.origin/);
+ assert.match(form,/form\.method="post";form\.action=SERVICE\+"\/signin"/);assert.match(form,/const SERVICE="\/staff-signin"/);
+ assert.doesNotMatch(form,/localStorage|sessionStorage|document\.cookie|console\./);
+ assert.equal((form.match(/typed/g)||[]).length,3,"the typed secret is read once, checked for being empty and posted, nothing else");
 });
 test("triage officer is least privilege, scoped to care patients, and clinician owns priority and receipt",()=>{
  const lines=seed.split("\n");

@@ -10,6 +10,8 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,ShieldCheck,Siren,Users} from "lucide-react";
 import {announceQueueChanged,onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call,newKey} from "../../../lib/billing-and-cashier/client";
+import {itemName} from "../../../lib/billing-and-cashier/price-list";
+import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {bff} from "../../../lib/clinical-bff";
@@ -250,9 +252,13 @@ const DIRECT_CATS:[string,string][]=[["CONSULTATION","Consultation"],["LAB_TEST"
 
 /** The drawn parts under the desk list (EXTRA and INSIGHT["Cashier desk"]): new-since note, Discharge clearance, Other payment, then the two charts. */
 function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:boolean;shiftOpen:boolean;settleRow:(account:string,row:string)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits,currencyName}=useBilling();const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");const tenders=useTenders();const curs=listOf(useGet<Row[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
- const chargeCodes=listOf(useGet<Row[]>("config/charge-codes").data).filter(x=>str(x.status)==="ACTIVE");
- const tariffs=listOf(useGet<Row[]>("config/tariff-prices").data).filter(x=>str(x.status)==="ACTIVE");
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits,currencyName,lang}=useBilling();const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");const tenders=useTenders();const curs=listOf(useGet<Row[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
+ // "Common charge": the hospital's charge codes, searched on the service while typing (a price list has about 1,800 lines). The rows found are kept
+ // for the one chosen; its price in force is read then.
+ const foundCodes=useRef(new Map<string,Row>());const lastPick=useRef("");
+ const findCharge=async(q:string)=>{const r=await call<Paged<Row>>("GET","config/charge-codes/page",{query:{q:q||undefined,status:"ACTIVE",limit:50}});if(!r.ok)return null;
+  for(const x of r.data.items)foundCodes.current.set(str(x.code),x);
+  return {total:r.data.total,options:r.data.items.map(x=>({v:str(x.code),l:str(x.code)+" "+itemName({description:str(x.description),descriptionFr:str(x.description_fr)},lang)}))};};
  const [manPreset,setManPreset]=useState("");const [manDesc,setManDesc]=useState("");const [manAmt,setManAmt]=useState("");const [manCur,setManCur]=useState("");
  // Direct payment: the patient is found by name, phone number or the short record number, in the registry search the shell uses. An answer to
  // earlier words is dropped; "run" also names the list field, so an earlier choice is never sent for a newer search.
@@ -279,10 +285,11 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
   settleRow(id,rowOf(bill));};
  const direct:Act={id:"direct",label:w("Direct payment"),icon:<Banknote aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
   form:{title:w("Direct payment (no invoice)"),ok:w("Record payment"),info:w("Money received before any invoice exists. It is recorded as an advance on the patient's account and applied to a bill later."),
-   onChange:(key,v)=>{if(key==="p"){findPatient(v);return;}if(key!=="pre")return;setManPreset(v);const cc=chargeCodes.find(x=>str(x.code)===v);if(!cc)return;setManDesc(str(cc.description)||v);
-    const ccCur=str(cc.currency);if(ccCur)setManCur(ccCur);const tp=tariffs.find(p=>(str(p.charge_code)===v||str(p.chargeCode)===v)&&str(p.currency)===(ccCur||manCur));
-    if(tp){const dd=decimalsFor(digits,str(tp.currency));if(dd!==null)setManAmt(minorToMajorInput(numv(tp.unit_price_minor??tp.unitPriceMinor),dd));}},
-   fields:[{k:"p",label:w("Patient name or number"),type:"text"},...(find.ids.length?[{k:pick,label:w("Patient"),type:"select" as const,options:find.ids.map(x=>({v:x,l:foundNames(x)})),def:find.ids.length===1?find.ids[0]:undefined}]:[]),{k:"pre",label:w("Common charge"),type:"select",options:chargeCodes.map(x=>({v:str(x.code),l:str(x.code)+" "+str(x.description)})),optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
+   onChange:(key,v)=>{if(key==="p"){findPatient(v);return;}if(key!=="pre")return;setManPreset(v);lastPick.current=v;const cc=foundCodes.current.get(v);if(!cc)return;setManDesc(str(cc.description)||v);setManAmt("");
+    const ccCur=str(cc.currency);if(ccCur)setManCur(ccCur);void call<Paged<PriceItem>>("GET","price-list",{query:{chargeCode:v,currency:ccCur||manCur||undefined,inForce:"true",limit:1}}).then(r=>{
+     // Another item chosen while the price was read: the late answer is dropped.
+     const tp=r.ok&&lastPick.current===v?r.data.items[0]:undefined;if(!tp)return;const dd=decimalsFor(digits,tp.currency);if(dd!==null)setManAmt(minorToMajorInput(tp.unitPriceMinor,dd));});},
+   fields:[{k:"p",label:w("Patient name or number"),type:"text"},...(find.ids.length?[{k:pick,label:w("Patient"),type:"select" as const,options:find.ids.map(x=>({v:x,l:foundNames(x)})),def:find.ids.length===1?find.ids[0]:undefined}]:[]),{k:"pre",label:w("Common charge"),type:"find",find:findCharge,optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
     {k:"d",label:w("Description"),type:"text",def:manDesc||undefined},{k:"cur",label:w("Currency"),type:"select",options:curs.map(x=>({v:str(x.code),l:str(x.code)})),def:manCur||(curs.length===1?str(curs[0].code):undefined)},{k:"amt",label:w("Amount"),type:"money",def:manAmt||undefined},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},
     {k:"got",label:w("Cash received"),type:"money",optional:true},{k:"ref",label:w("Reference"),type:"text",optional:true}],
    live:()=>find.state==="failed"?<Note tone="warn">{w("The patient search is not answering")}</Note>:find.state==="done"&&!find.ids.length?<Note tone="warn">{w("No patient matches")}</Note>:null,

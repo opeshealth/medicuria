@@ -92,8 +92,13 @@ final class M14SurgeryPgTest {
    roster(p2,-1,1,"m14:receive");roster(p4,-1,1,"m14:receive");return id;
   }
   long count(String table,String where,Object...args){return admin().queryForObject("SELECT count(*) FROM medicuria_operations."+table+" WHERE cell_id='"+cell+"' AND "+where,Long.class,args);}
+  /** V1315, both settings on at installation: the team is named and every count item is counted before the operation starts. */
+  void teamAndFirstCount(UUID id){
+   s.recordIntraop(A(),id,cmd("eventKind","TEAM_MEMBER","staffId",p3.toString(),"value","ASSISTANT"));
+   s.recordIntraop(A(),id,cmd("eventKind","COUNT","countPhase","FIRST","itemCode","CNT1","countBefore",4,"countAfter",4));
+  }
   UUID toRecovery(){
-   UUID id=toPreOp();check(id,"TIME_OUT","TO1");s.startProcedure(A(),id,cmd("expectedVersion",3));
+   UUID id=toPreOp();check(id,"TIME_OUT","TO1");teamAndFirstCount(id);s.startProcedure(A(),id,cmd("expectedVersion",3));
    s.recordIntraop(A(),id,cmd("eventKind","COUNT","itemCode","CNT1","countBefore",4,"countAfter",4));
    check(id,"SIGN_OUT","SO1");
    s.recordOutcome(A(),id,cmd("completedAt",Instant.now().toString(),"summary","synthetic outcome","expectedVersion",4));
@@ -210,11 +215,14 @@ final class M14SurgeryPgTest {
  @Test void recordConsentMakesAProofTheReadinessCheckAcceptsAndReplaysOnRetry(){
   ready();var e=new Env();e.fullConfig();
   UUID id=e.book("PROC1","LEFT","ELECTIVE");
-  var body=cmd("formRef","CONSENT-FORM-001","expectedVersion",1);
+  var body=cmd("formRef","CONSENT-FORM-001","givenBy","PATIENT","expectedVersion",1);
   var first=e.s.recordConsent(e.A(),id,body);
   assertEquals(first.get("proofId"),e.s.recordConsent(e.A(),id,body).get("proofId"),"retry replays");
-  assertEquals("invalid_consent",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","","expectedVersion",1))));
-  assertEquals("stale_version",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","expectedVersion",9))));
+  assertEquals("invalid_consent",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","","givenBy","PATIENT","expectedVersion",1))));
+  // V1315: who gave consent is said every time; the next of kin is named with their relationship.
+  assertEquals("invalid_consent_giver",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","expectedVersion",1))));
+  assertEquals("invalid_consent_giver",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","givenBy","NEXT_OF_KIN","expectedVersion",1))));
+  assertEquals("stale_version",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","givenBy","PATIENT","expectedVersion",9))));
   assertEquals("capability_denied",code(()->e.s.recordConsent(e.a(e.p1,"m14:read"),id,cmd("formRef","X","expectedVersion",1))));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_consent_proofs WHERE case_id=? AND recorded_by IS NOT NULL",Long.class,id));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_audit_events WHERE case_id=? AND action='CONSENT_RECORDED'",Long.class,id));
@@ -358,14 +366,18 @@ final class M14SurgeryPgTest {
   assertEquals("m14_monitoring_field_not_configured",code(()->e.s.recordAnaesthesia(e.A(),id,cmd("entryKind","ASSESSMENT","fieldCode","FX","value","v","observedAt",Instant.now().toString()))));
   assertEquals("m14_gate_time_out_not_complete",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
   e.check(id,"TIME_OUT","TO1");
+  assertEquals("m14_team_missing",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
+  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","ASSISTANT"));
+  assertEquals("m14_first_count_missing",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
+  e.s.recordIntraop(e.A(),id,cmd("eventKind","COUNT","countPhase","FIRST","itemCode","CNT1","countBefore",4,"countAfter",4));
   e.s.startProcedure(e.A(),id,cmd("expectedVersion",3));
   assertEquals("IN_PROCEDURE",e.state(id));
   assertEquals("invalid_case_state",code(()->e.s.cancel(e.A(),id,cmd("reason","r","expectedVersion",4))));
   e.s.recordAnaesthesia(e.A(),id,cmd("entryKind","RECORD","fieldCode","F1","value","during","observedAt",Instant.now().toString()));
-  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","ASSISTANT"));
+  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p2.toString(),"value","ASSISTANT"));
   assertEquals("m14_team_role_not_configured",code(()->e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","role-x"))));
   e.s.recordIntraop(e.A(),id,cmd("eventKind","SPECIMEN","value","specimen label","note","to lab"));
-  // counts: none yet, then a discrepancy needs a note, then fine
+  // counts: the first count is not a closing count, then a discrepancy needs a note, then fine
   assertEquals("m14_counts_incomplete",code(()->e.s.recordOutcome(e.A(),id,cmd("completedAt",Instant.now().toString(),"summary","s","expectedVersion",4))));
   assertEquals("count_discrepancy_note_required",code(()->e.s.recordIntraop(e.A(),id,cmd("eventKind","COUNT","itemCode","CNT1","countBefore",4,"countAfter",3))));
   assertEquals("m14_count_item_not_configured",code(()->e.s.recordIntraop(e.A(),id,cmd("eventKind","COUNT","itemCode","ZZ","countBefore",1,"countAfter",1))));

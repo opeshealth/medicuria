@@ -5,6 +5,7 @@
 #  - creates identity_synthetic_test, a no-login owner role, the restricted runtime roles and three logins
 #  - applies services/identity/db in the order of deploy/production/M33_AUTHORITY_COMMISSIONING.md
 #  - names the demo's access administrator, reviewer and the staff who may ask for emergency access (synthetic people only)
+#  - installs the jobs an administrator can give (job-access.sh), and lets clinical-core and operations-core follow the people given them
 #  - writes the two connection settings the web app reads into web/service.env
 set -eu
 S=/secrets
@@ -12,7 +13,7 @@ H=${MEDICURIA_IDENTITY_DB_HOST:-postgres}
 DB=identity_synthetic_test
 hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 mkdir -p "$S/identity"
-for n in admin screens roster overview; do [ -s "$S/identity/$n.pw" ] || hex > "$S/identity/$n.pw"; done
+for n in admin screens roster overview grantwriter; do [ -s "$S/identity/$n.pw" ] || hex > "$S/identity/$n.pw"; done
 chmod 600 "$S"/identity/*.pw
 row() { grep -v '^#' "$S/issuer/personas.txt" | awk -F'|' -v k="$1" '$1==k{print;exit}'; }
 sub() { row "$1" | cut -d'|' -f3; }
@@ -43,7 +44,7 @@ $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_id
 # It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
 $D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
 for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
-         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1; do
+         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1; do
   $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
 done
 $D <<SQL
@@ -51,6 +52,40 @@ REVOKE ALL ON DATABASE $DB FROM PUBLIC;
 GRANT CONNECT ON DATABASE $DB TO medicuria_identity_web_admin, medicuria_identity_web_screens, medicuria_identity_roster, medicuria_identity_overview;
 SQL
 $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1 && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"
+
+# The jobs an administrator can give, with the rights of the job accounts installed on this stack (docs/specs/SPEC-job-roles.md). When a job
+# account is missing nothing of the list changes, and the rest of this script still runs: adding staff then answers unknown_job.
+JOBS=$(mktemp)
+if sh /init/job-access.sh "$S" /init/job-access.catalog > "$JOBS" && $D -1 -c "SET ROLE medicuria_identity_owner" -f "$JOBS" >/dev/null; then echo "jobs installed"
+else echo "WARNING: the list of jobs was not installed; new staff cannot be added until job-access.sh succeeds" >&2; fi
+rm -f "$JOBS"
+
+# operations-core reads its own copy of the workforce grants. The m33-grant-sync service (compose.identity.yaml) copies the approved jobs there with
+# two logins that can do nothing else (deploy/production/M33_GRANT_SYNC.md).
+OPS=operations_synthetic_test
+if $P -d "$OPS" -tAc "SELECT to_regclass('medicuria_operations.workforce_grants') IS NOT NULL" 2>/dev/null | grep -q t; then
+  role medicuria_operations_grant_sync "NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+  login medicuria_operations_grant_writer grantwriter
+  $P -c "GRANT medicuria_operations_grant_sync TO medicuria_operations_grant_writer WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+  $P -c "GRANT CONNECT ON DATABASE $OPS TO medicuria_operations_grant_writer"
+  OPSOWNER=$($P -d "$OPS" -tAc "SELECT tableowner FROM pg_tables WHERE schemaname='medicuria_operations' AND tablename='workforce_grants'")
+  $P -d "$OPS" -c "SET ROLE \"$OPSOWNER\"" -f /services/identity/db/operations_workforce_grants_sync_authority_v1.sql
+else echo "WARNING: no operations grants table yet; run identity-init again after db-init, or new staff cannot use the operations screens" >&2; fi
+# The worker's own folder (node, uid 1000): the authority that signed the database certificate and its two passwords, nothing else.
+mkdir -p "$S/grant-sync"
+cp "$S/web/ca.pem" "$S/grant-sync/ca.pem"; cp "$S/identity/roster.pw" "$S/grant-sync/feed.pw"; cp "$S/identity/grantwriter.pw" "$S/grant-sync/operations.pw"
+printf "export MEDICURIA_GRANT_SYNC_CELLS='%s'\n" "$CELL" > "$S/grant-sync/service.env"
+chown -R 1000:1000 "$S/grant-sync"; chmod 500 "$S/grant-sync"; chmod 400 "$S"/grant-sync/*
+
+# clinical-core reads the clinical rights of the people added on screen at each request, with the login that may only read grants. The people of the
+# roster file keep the file. clinical-core reads these settings when it starts.
+if [ -f "$S/clinical-core/service.env" ]; then
+  f="$S/clinical-core/service.env"; t=$(mktemp)
+  grep -v 'MEDICURIA_TEST_STAFF_IDENTITY_' "$f" > "$t" || true
+  { echo "export MEDICURIA_TEST_STAFF_IDENTITY_DB_URL='jdbc:postgresql://$H:5432/$DB' MEDICURIA_TEST_STAFF_IDENTITY_DB_USER='medicuria_identity_roster'";
+    echo "export MEDICURIA_TEST_STAFF_IDENTITY_DB_PASSWORD='$(cat "$S/identity/roster.pw")' MEDICURIA_TEST_STAFF_IDENTITY_CELL_ID='$CELL'"; } >> "$t"
+  cat "$t" > "$f"; rm -f "$t"   # written in place: owner and mode stay as they were
+fi
 
 # Who may do what on the demo. Synthetic people only; a hospital names its own through the commissioning procedure.
 # Emergency access: doctors and nurses may ask; the access reviewer and the privacy reviewer review.

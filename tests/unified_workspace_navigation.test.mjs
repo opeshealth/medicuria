@@ -22,10 +22,12 @@ function localTsx(file){
  new Function("require","module","exports",js)(n=>n.endsWith(".css")?{__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})}:n==="react"||n.startsWith("react/")?appRequire(n):n.includes("clinical-bff")?{csrfHeader(){return {};},uuid:/^[0-9a-f-]{36}$/i}:n.includes("lang-sync")?{useShellLanguage:()=>["en",()=>{}],useShellLangSync(){},setShellLang(){}}:n==="next/link"?{__esModule:true,default:({children,...p})=>appRequire("react").createElement("a",p,children)}:n==="next/navigation"?{usePathname:()=>"/workforce",useRouter:()=>({push(){},refresh(){}})}:n.startsWith(".")&&localFile(file,n)?localTsx(localFile(file,n)):req(n),mod,mod.exports);
  return mod.exports;
 }
+// The shell is transpiled once for all renders of this file.
+let shellJs=null;
 function render({route="/workforce",language="en",statuses={},shell="workforce",observed,extra={}}={}){
  const file=path.join(root,"apps/web/components/app-shell/AppShell.tsx");
  const from=createRequire(file),module={exports:{}};
- const compiled=ts.transpileModule(source,{fileName:file,reportDiagnostics:true,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+ const compiled=shellJs??=ts.transpileModule(source,{fileName:file,reportDiagnostics:true,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  assert.deepEqual((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
  const Link=React.forwardRef(function Link({href,children,...props},ref){observed?.links.push({href,onClick:props.onClick});return React.createElement("a",{...props,href,ref},children);});
  new Function("require","module","exports",compiled.outputText)(name=>{
@@ -54,18 +56,40 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
  return renderToStaticMarkup(React.createElement(module.exports.AppShell,{shell,state:{signedIn:true,identityReady:true,user:"Synthetic reviewer",facility:"Synthetic facility",statuses,...extra}},React.createElement("h1",null,"Existing workspace")));
 }
 function sidebar(html){return html.match(/<aside[^>]*>([\s\S]*?)<\/aside>/)?.[1]||"";}
-test("Home returns with only the current navigable work area",()=>{
+// Updated 2026-12-22 (owner: one shell, the old one removed): Home belongs to the person, never to the page that is open. A confirmed profile has its
+// own home on every page and in both spaces; an account without a job opens the general home.
+test("Home is the person's own home, the same on every page",()=>{
  for(const id of ["M05","M09","M11","M13"]){
   const route=screenPath(id+"-S01");
-  const rail=sidebar(render({route,statuses:{[id]:"check"}}));
-  assert.ok(rail.includes('href="'+homePath(id)+'#app-content"'));
-  const denied=sidebar(render({route,statuses:{[id]:"role"}}));
-  assert.ok(denied.includes('href="/workforce"'));
-  assert.ok(!denied.includes("?area="));
+  assert.ok(sidebar(render({route,statuses:{[id]:"check"}})).includes('href="/workforce"'),id);
+  const own=sidebar(render({route,statuses:{[id]:"check"},extra:{roleProfile:"R59"}}));
+  assert.ok(own.includes('href="'+homePath("M37")+'#app-content"'),id+": the communications officer's home");
+  assert.ok(!own.includes("?area="));
  }
- const platform=sidebar(render({route:"/workforce/reliability/service-health-and-capacity",shell:"platform",statuses:{M40:"available"}}));
- assert.ok(platform.includes('href="/platform"'));
- assert.ok(!platform.includes("?area="));
+ const platform=sidebar(render({route:"/workforce/reliability/service-health-and-capacity",shell:"platform",statuses:{M40:"available"},extra:{roleProfile:"R59"}}));
+ assert.ok(platform.includes('href="'+homePath("M37")+'#app-content"'));
+});
+// Added 2026-12-22: the same person has the same menu and bar on every page, in both spaces.
+test("the page that is open never changes the menu or the bar",()=>{
+ const frame=(html)=>[html.match(/<div class="shell"[^>]*>/)[0],html.match(/<header[\s\S]*?<\/header>/)[0],sidebar(html)].join("").replace(/ aria-current="page"/g,"");
+ const statuses=allAvailable();
+ for(const extra of [{roleProfile:"JOB-DOCTOR"},{roleProfile:"JOB-NURSE"},{roleProfile:"R15"},{roleProfile:"JOB-PHARMACIST"},{roleProfile:"R59"},{user:"Hospital administrator"},{user:"Synthetic reviewer"}]){
+  const first=frame(render({route:"/workforce",statuses,extra}));
+  for(const id of ["M01-S03","M05-S01","M13-S01"])assert.equal(frame(render({route:screenPath(id),statuses,extra})),first,JSON.stringify(extra)+" "+id);
+  assert.equal(frame(render({route:"/platform",shell:"platform",statuses,extra})).replace(/<nav class="spaces"[\s\S]*?<\/nav>/,""),first.replace(/<nav class="spaces"[\s\S]*?<\/nav>/,""),JSON.stringify(extra)+" platform");
+ }
+});
+// Added 2026-12-22: every job account and every designed profile of the staff has a drawn menu; the old general menu is gone from the code.
+test("every job has a drawn menu and nothing of the old shell is left",()=>{
+ for(const card of JSON.parse(readFileSync(path.join(root,"apps/web/lib/job-cards.json"),"utf8")))assert.ok(resolveDrawn(card.menu),card.menu+" has a drawn menu");
+ for(const profile of ["R12","R13","R14","R16","R50","R59","R61"]){
+  assert.ok(resolveDrawn(profile),profile);
+  // Every page of the role's list is on its drawn menu.
+  const items=resolveDrawn(profile).sections.flatMap(x=>x.items),ids=new Set(items.flatMap(i=>i.ids??[])),hrefs=new Set(items.map(i=>i.href));
+  for(const group of nav.roles[profile].groups){for(const id of group.ids)if(id!=="G-S04")assert.ok(ids.has(id),profile+": "+id);for(const link of group.links??[])assert.ok(hrefs.has(link.href),profile+": "+link.href);}
+ }
+ assert.doesNotMatch(source,/workspaceTabs|allAreasToggle|railToggle|wordmark|crumbs|roleHint|ROLE_HINT_COOKIE/);
+ assert.doesNotMatch(css,/workspaceTabs|allAreasToggle|railToggle|wordmark|crumbs|rail-expanded|backdrop-filter/);
 });
 test("the sidebar contains primary work areas while existing module choices remain in the right workspace",()=>{
  const statuses=Object.fromEntries(catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]));
@@ -73,28 +97,26 @@ test("the sidebar contains primary work areas while existing module choices rema
  // Updated 2026-12-18: the appointment officer now has a drawing (21-records-corrections), so the communications officer stands in.
  const rail=sidebar(render({statuses,extra:{roleProfile:"R59"}}));
  const modules=catalog.groups.flatMap(g=>g.modules.filter(m=>g.id!=="platform"||m.id==="M28")).filter(m=>m.screens.some(s=>!s.route.startsWith("/portal/")));
- assert.ok((rail.match(/<a /g)||[]).length<=8,"home plus at most seven primary areas");
- // 2026-12-08 (v2.2): the rail is the signed-in profile's menu. Its only buttons are the rail collapse toggle and the
- // "All work areas" disclosure; it never lists every module as a <details> tree or catalogue labels.
+ assert.ok((rail.match(/<a /g)||[]).length<=8,"home and at most seven rows");
+ // The menu is the signed-in profile's and has no buttons (2026-12-22); it never lists every module as a <details> tree or catalogue labels.
  assert.match(rail,/data-role-menu="R\d{2}[A-Z]?"/);
- assert.deepEqual([...rail.matchAll(/<button[^>]*class="([^"]+)"/g)].map(m=>m[1]).sort(),["allAreasToggle","railToggle"]);
+ assert.doesNotMatch(rail,/<button/);
  assert.doesNotMatch(rail,/<details|<summary|Clinical notes and diagnoses|Nursing care|Observations and vitals/);
  for(const module of modules){
   // 2026-12-08: the rail is the profile menu, so a module is reachable from the menu of someone who holds it (only that
   // module available), on its staff page (M18's first page is the patient portal, which has its own shell).
   const screen=module.screens.find(s=>!s.route.startsWith("/portal/"));
   const page=render({route:screen.route,statuses:{[module.id]:"available"}}),own=sidebar(page);
-  // A drawn sidebar lists only what the owner drew (e.g. no allergies on the nurse's); its other work areas open from All work areas in the account menu.
-  // Reception (owner order 13 December 2026, total replacement): its drawing replaces every old page and it has no All work areas.
+  // A drawn sidebar lists only what the owner drew (e.g. no allergies on the nurse's); its other work areas open from All my pages in the account menu.
+  // Reception (owner order 13 December 2026, total replacement): its drawing replaces every old page and it has no All my pages.
   const drawnRole=own.match(/data-role-menu="([^"]+)" data-drawn-menu/)?.[1];
   if(drawnRole&&nav.drawn[drawnRole==="JOB-RECEPTIONIST"?"R08":drawnRole]?.allAreas===false){assert.doesNotMatch(page,/data-shell-all-areas/,module.id);continue;}
-  // 2026-12-13 (owner: total replacement for the nurse): the nurse's drawn menu has no All work areas; an undrawn area is not reachable for her.
+  // 2026-12-13 (owner: total replacement for the nurse): the nurse's drawn menu has no All my pages; an undrawn area is not reachable for her.
   if(/data-drawn-menu/.test(own)&&/>(Triage queue|Medication round|My workday)</.test(own)){continue;}
-  if(/data-drawn-menu/.test(own)&&!module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`))){assert.match(page.match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/,module.id+" remains reachable from All work areas");continue;}
+  if(/data-drawn-menu/.test(own)&&!module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`))){assert.match(page.match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/,module.id+" remains reachable from All my pages");continue;}
   assert.ok(module.screens.some(s=>own.includes(`href="${s.route.replaceAll("&","&amp;")}"`)),module.id+" remains reachable");
  }
  assert.doesNotMatch(rail,/data-status=|aria-disabled=|M\d{2}-S\d{2}<|Needs setup|Needs access/);
- assert.match(rail,/<p class="sideLabel">Workspace<\/p>/);
 });
 test("denied, missing, disabled and unavailable statuses never create module links",()=>{
  for(const status of [undefined,"setup","role","off","unreachable","signin"]){const rail=sidebar(render({statuses:{M05:status}}));for(const id of ["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"])assert.ok(!rail.includes('href="'+screenPath(id)+'"'));assert.doesNotMatch(rail,/Clinical notes and diagnoses/);}
@@ -113,8 +135,8 @@ test("the page frame does not repeat sidebar navigation with a task strip or wor
  }
 });
 test("French labels, platform scoping, route intent and security controls survive the presentation change",()=>{
- assert.match(render({language:"fr",statuses:{M05:"available"}}),/Espaces de travail/);
- const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available",M39:"available"}}));assert.match(platform,/data-role-menu="R47"/);assert.ok(platform.includes('href="/platform"'));assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
+ assert.match(render({language:"fr",statuses:{M05:"available"}}),/Menu principal/);
+ const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available",M39:"available"}}));assert.match(platform,/data-role-menu="own"/);assert.ok(platform.includes('href="'+screenPath("M39-S01")+'"'));assert.ok(platform.includes('href="'+screenPath("M05-S01")+'"'),"the same menu as on the staff pages");
  for(const contract of ["resolveScreenId(catalog,currentHref)","medicuria:navigation-intent","popstate","hashchange","csrfHeader()",'credentials:"same-origin"',"menuButton.current?.focus()","firstLink.current?.focus()"] )assert.ok(source.includes(contract),contract);
  assert.doesNotMatch(source,/STATUS_LABEL|data-status=|styles\.unavailable/);
 });
@@ -138,7 +160,7 @@ test("no workspace chooser is rendered beside the content (sidebar is the naviga
 
 test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
  const html=render({route:screenPath("M40-S01"),statuses:{M40:"available",M05:"role"}});
- const rail=sidebar(html);assert.match(rail,/data-role-menu="R45"/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/service-health-and-capacity")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
+ const rail=sidebar(html);assert.match(rail,/data-role-menu="own"/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/service-health-and-capacity")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
  const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
 });
 
@@ -178,18 +200,17 @@ test("modified or already prevented link clicks never mutate the current workspa
 test("existing HR, analytics and billing task navigation is not duplicated by the generic shell",()=>{
  for(const id of ["M19","M24","M28"]){
   const module=catalog.groups.flatMap(group=>group.modules).find(module=>module.id===id);
-  const html=render({shell:id==="M28"?"platform":"workforce",route:module.screens[0].route,statuses:{[id]:"available",...(id==="M28"?{M39:"available"}:{})}});
+  const html=render({shell:id==="M28"?"platform":"workforce",route:module.screens[0].route,statuses:{[id]:"available"},extra:{roleProfile:{M19:"R26",M24:"R31",M28:"R38S"}[id]}});
   // 2026-12-08: the rail is the profile menu (home, at most seven entries, the open entry's own tasks); no frame task strip.
-  assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.match(sidebar(html),/data-role-menu=/);assert.ok((sidebar(html).match(/<a /g)||[]).length<=(id==="M24"?nav.drawn.R31.sections.flatMap(s=>s.items).length+2:12));
+  assert.doesNotMatch(html,/class="taskNav"/);assert.match(sidebar(html),/data-role-menu=/);assert.doesNotMatch(html,/data-workspace-tabs/);
  }
  for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<h1 id="hr-heading">{screenLabel(screen,lang)}</h1>'],["apps/web/components/analytics/ui.tsx",'<h1>{screenLabel(SCREEN[active],lang)}</h1>'],["apps/web/components/billing-and-cashier/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
  // The billing strip never repeats a page the role menu already lists (page actions never duplicate the sidebar).
  assert.match(readFileSync(path.join(root,"apps/web/components/billing-and-cashier/BillingWorkbench.tsx"),"utf8"),/!sidebar\.includes\(tabPath\(x\)\)/);
- assert.doesNotMatch(css.match(/\.crumbs\{[^}]*\}/)?.[0]||"",/font-size/,"breadcrumbs inherit the 16px body size");
 });
 
 test("workarea entry prefers confirmed destinations and retains active task context",()=>{
- const cases=[{statuses:{M11:"check",M12:"check",M13:"available"},expected:"/workforce/pharmacy/dispensing-queue"},{statuses:{M05:"check",M10:"available"},expected:"/workforce/nurse?view=my-patients"},{statuses:{M11:"available",M13:"check"},expected:"/workforce/laboratory/laboratory-orders"}];
+ const cases=[{statuses:{M11:"check",M12:"check",M13:"available"},expected:"/workforce/pharmacy/dispensing-queue"},{statuses:{M05:"check",M10:"available"},expected:screenPath("M10-S01")},{statuses:{M11:"available",M13:"check"},expected:"/workforce/laboratory/laboratory-orders"}];
  for(const item of cases){const rail=sidebar(render(item));assert.ok(rail.includes('href="'+item.expected.replaceAll("&","&amp;")+'"'),item.expected);}
  // The menu follows the profile: for the pharmacist (pharmacy available) the open pharmacy page is the current entry.
  const rail=sidebar(render({route:"/workforce/pharmacy/clinical-release-review",statuses:{M13:"available"}}));assert.match(rail,/<a(?=[^>]*href="\/workforce\/pharmacy\/clinical-release-review")(?=[^>]*aria-current="page")/);
@@ -203,21 +224,17 @@ test("identity and bed workbenches keep their own task menus now that the frame 
 });
 
 // Owner 2026-12-12: personal settings and accessibility appear under the user profile. Rendered shell, English and French.
-// Updated 2026-12-13 (doctor and nurse drawings): Help is the one link at the foot of the sidebar; Preferences stays off the sidebar.
-test("personal settings and help render under My profile; Help is only the sidebar's foot link",()=>{
+// Updated 2026-12-22: the account menu alone holds My profile, Preferences and Help; the breadcrumb and the row of page links are gone with the old shell.
+test("My profile, Preferences and Help are in the account menu, with no row of links over the page",()=>{
  for(const [language,profile,prefs,help] of [["en","My profile","Preferences","Help"],["fr","Mon profil","Préférences","Aide"]]){
   for(const route of [screenPath("G-S06"),screenPath("G-S11"),"/workforce/my-profile"]){
-   // A drawn menu has no breadcrumb or page-link row (as drawn); an undrawn menu (the communications officer, R59) keeps both.
    const html=render({language,route,statuses:{M05:"available"},extra:{roleProfile:"R59"}});
-   const crumbs=html.match(/<nav[^>]*aria-label="(Breadcrumb|Fil d’Ariane)"[^>]*>[\s\S]*?<\/nav>/)?.[0]??"";
-   assert.match(crumbs,new RegExp(profile),route+" "+language+": breadcrumb names "+profile);
-   const tabs=html.match(/<nav[^>]*data-workspace-tabs[^>]*>[\s\S]*?<\/nav>/)?.[0]??"";
-   for(const label of [profile,prefs,help])assert.match(tabs,new RegExp(">"+label+"<"),route+" "+language+": tab "+label);
-   assert.match(tabs,/aria-current="page"/,route+": the open page is the current tab");
+   const menu=html.match(/<div class="profileMenu">[\s\S]*?<\/details>/)?.[0]??"";
+   for(const [label,href] of [[profile,"/workforce/my-profile"],[prefs,screenPath("G-S06")],[help,screenPath("G-S11")]])assert.match(menu,new RegExp('<a[^>]*href="'+href+'"[^>]*>[\\s\\S]*?</svg>'+label+'</a>'),route+" "+language+": "+label);
+   assert.doesNotMatch(html,/data-workspace-tabs|Breadcrumb|Fil d’Ariane/);
    const rail=sidebar(html);
    assert.ok(!rail.includes('href="'+screenPath("G-S06")+'"'),route+": no sidebar link to Preferences");
-   assert.equal(rail.split('href="'+screenPath("G-S11")+'"').length-1,1,route+": Help once, at the sidebar foot");
-   assert.match(rail,new RegExp('<div class="sideFoot"[^>]*><a(?=[^>]*data-shell-help)(?=[^>]*href="'+screenPath("G-S11")+'")[^>]*>[\\s\\S]*?<span>'+help+'</span>'));
+   assert.equal(rail.split('href="'+screenPath("G-S11")+'"').length-1,1,route+": Help once on the sidebar");
   }
  }
 });
@@ -227,9 +244,8 @@ test("the clinical workspace opens clean: no row of sibling screen links above t
   const route=screenPath("M05-S01");
   const html=render({language,route,statuses:{M04:"available",M05:"available",M06:"available",M07:"available"}});
   assert.ok(!/data-workspace-tabs/.test(html),language+": no screen-link row on "+route);
-  // A drawn menu (the doctor's) never shows the row; an undrawn menu (R59) keeps it on the other clinical-notes screens.
   const other=render({language,route:screenPath("M05-S02"),statuses:{M04:"available",M05:"available",M06:"available",M07:"available"},extra:{roleProfile:"R59"}});
-  assert.match(other,/data-workspace-tabs/,language+": other clinical-notes screens keep their row");
+  assert.doesNotMatch(other,/data-workspace-tabs/,language+": nor on any other screen");
  }
 });
 
@@ -241,7 +257,7 @@ const allAvailable=()=>Object.fromEntries([...catalog.groups.flatMap(g=>g.module
 const sectionLabels=rail=>[...rail.matchAll(/<div data-menu-section="[^"]*"[^>]*><p class="sideLabel">([^<]*)<\/p>/g)].map(m=>m[1]);
 const menuLabels=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&amp;","&").replaceAll("&#x27;","'"));
 // Updated 2026-12-13 (owner: sidebars "exactly as drawn"): a job with a drawing shows only the drawn sections, items and order (role-nav.json "drawn");
-// a job menu uses the drawing of the designed menu it behaves as. Undrawn pages stay reachable through All work areas (account menu) and search.
+// a job menu uses the drawing of the designed menu it behaves as. Undrawn pages stay reachable through All my pages (account menu) and search.
 const drawnItems=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li[^>]*><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&amp;","&").replaceAll("&#x27;","'").replaceAll("&quot;","\""));
 test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finance sidebars are exactly as drawn, in English and French",()=>{
  for(const [profile,drawing] of [["R01","R01"],["JOB-DOCTOR","R01"],["JOB-DOCTOR-2","R01"],["R06","R06"],["JOB-NURSE","R06"],["R08","R08"],["JOB-RECEPTIONIST","R08"],["R15","R15"],["JOB-LABORATORYSCIENTIST","R15"],["R11","R11"],["JOB-PHARMACIST","JOB-PHARMACIST"],
@@ -254,7 +270,7 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
    assert.deepEqual(drawnItems(rail),[...plan.sections.flatMap(s=>s.items.filter(i=>!i.setting?.showWhen).map(i=>i[language])),...(plan.after??[]).map(i=>i[language])],profile+" "+language+": drawn items in the drawn order, then those drawn below Help");
    assert.ok(rail.includes("<span>"+plan.home[language]+"</span>"),profile+" "+language+": drawn home label");
    assert.equal(/data-shell-help/.test(rail),plan.help,profile+": Help at the foot only where drawn");
-   assert.doesNotMatch(rail,/class="allAreasToggle"/,"All work areas is in the account menu, not on the drawn sidebar");
+   assert.doesNotMatch(rail,/<button(?![^>]*>[\s\S]*data-phone-tools)[^>]*data-shell-all-areas/,"All my pages is in the account menu, not on the sidebar");
   }
  }
  // The owner's nurse drawing, word for word: Reports in My department, Help, then Stock requests below Help.
@@ -281,13 +297,10 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  // A drawn item this session may not open is not shown (a menu grants nothing).
  const narrow=drawnItems(sidebar(render({statuses:{M05:"available"},extra:{roleProfile:"R01"}})));
  assert.ok(narrow.includes("Consultations")&&!narrow.includes("Ward & beds"),narrow.join());
- // All work areas, from the account menu, lists every permitted work area under the drawn menu.
+ // All my pages, from the account menu, lists every permitted work area under the drawn menu.
  assert.match(render({statuses:allAvailable(),extra:{roleProfile:"R06"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
- // The doctor's drawing is the doctor's whole UI (owner, 13 Dec 2026: "a total swap"): no All work areas.
+ // The doctor's drawing is the doctor's whole UI (owner, 13 Dec 2026: "a total swap"): no All my pages.
  assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}).match(/<header[\s\S]*?<\/header>/)[0],/data-shell-all-areas/);
- // A menu without a drawing keeps its groups and its one "Workspace" label.
- // Updated 2026-12-18: the appointment officer has a drawing now (21-records-corrections); the communications officer stands in.
- assert.deepEqual(sectionLabels(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R59"}}))),["Workspace"]);
  // Ward nursing tasks are no longer on the doctor's designed menu; they stay on the nurse's.
  const ids=role=>nav.roles[role].groups.flatMap(g=>g.ids);
  assert.ok(!ids("R01").includes("M10-S01")&&ids("R06").includes("M10-S01"));
@@ -348,7 +361,7 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
    assert.match(html,/<div class="shell"[^>]*data-drawn-set="b"/,profile+": the shell carries the drawn set");
    assert.deepEqual(drawnItems(rail),plan.sections.flatMap(s=>s.items.filter(shown).map(i=>i[language])),profile+" "+language+": drawn items in the drawn order");
    assert.ok(rail.includes("<span>"+plan.home[language]+"</span>"),profile+" "+language+": drawn home label");
-   assert.doesNotMatch(rail,/data-shell-help|class="allAreasToggle"/,profile);
+   assert.doesNotMatch(rail,/data-shell-help|data-shell-all-areas/,profile);
   }
  }
  // Items whose pages other work built open the drawn addresses; the drawn views and pages are reached by their own address.
@@ -368,7 +381,6 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
  assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar a\{[^}]*min-height:34px;padding:0 12px;gap:14px;font-size:14\.5px/);
  assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar svg\{width:20px;height:20px\}/);
  assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar\{padding:6px 11px 10px\}/);
- assert.match(css,/\.shell\[data-drawn-set="b"\] \.wordmark\{[^}]*font-size:27px/);
  assert.match(css,/\.shell\[data-drawn-set="b"\] \.search\{[^}]*max-width:470px;height:44px;margin-left:30px/);
 });
 // Added 2026-12-18 (wiring of the pages the frontend agents drew): every drawn item of drawings 9 to 21 opens a real route, and the profiles below open the exact addresses.
@@ -432,8 +444,8 @@ test("top bar: lock-screen button (PIN screen lock, session-lock fallback), seal
   assert.match(bar,new RegExp('<span class="profileName">Synthetic Clinician</span><span class="profileTitle" data-shell-job-title="true">'+title+'</span>'));
   assert.match(bar,/data-shell-lock-menu/);
   assert.match(sidebar(html),/class="sideFoot"[^>]*><a[^>]*data-shell-help/);
-  // The drawn bar: wordmark, divider, search text and shortcut, server state, language menu, lock, notifications, the person; sign-out in the account menu.
-  assert.match(bar,/<a class="brand"(?=[^>]*aria-label="Medicuria")[^>]*><span class="wordmark" aria-hidden="true">MEDICURIA<\/span><\/a><span class="barRule"/);
+  // The drawn bar: logo, divider, search text and shortcut, server state, language menu, lock, notifications, the person; sign-out in the account menu.
+  assert.match(bar,/<a class="brand"(?=[^>]*aria-label="Medicuria")[^>]*><img class="drawnLogo"[^>]*\/><\/a><span class="barRule"/);
   assert.match(bar,language==="en"?/>Search patient \(name, MRN, phone, or visit\)<[\s\S]*<kbd>Ctrl \+ K<\/kbd>/:/>Rechercher un patient \(nom, n° de dossier, téléphone ou visite\)</);
   assert.match(bar,language==="en"?/<span class="onlineWord">Server: Online<\/span>/:/<span class="onlineWord">Serveur : En ligne<\/span>/);
   assert.match(bar,new RegExp('<details class="langMenu" data-bar-lang="true"><summary[^>]*>'+language.toUpperCase()+'<svg'));
@@ -467,7 +479,7 @@ test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode but
    assert.match(bar,new RegExp('<div class="barSearch" data-drawn-search="true"><button type="button" class="barSearchOpen"[^>]*data-shell-search="true"[^>]*><svg[\\s\\S]*?</svg><span>'+words.replace(/[.?()]/g,"\\$&")+'</span></button>'));
    assert.match(bar,new RegExp('<button type="button" class="barScan" aria-disabled="true" aria-label="'+scan+'"'),"the barcode button says why it does nothing");
    assert.match(bar,/<button type="button" class="hospitalPick" aria-disabled="true" aria-label="(?:Hospital|Hôpital): Synthetic facility\. [^"]+"[^>]*data-shell-hospital="true"><svg[\s\S]*?<\/svg><span>Synthetic facility<\/span><svg/);
-   assert.match(bar,/<span class="avatar" aria-hidden="true" data-drawn-avatar=""><svg/);
+   assert.match(bar,/<span class="avatar" aria-hidden="true"><svg/);
    assert.match(bar,/<span class="profileName">Synthetic Pharmacist<\/span><span class="profileTitle" data-shell-job-title="true">/);
    // Still reachable from the account menu: language, lock, the server state and sign-out.
    assert.match(bar,new RegExp('data-menu-lang[\\s\\S]*aria-label="'+lang+'"'));
@@ -486,8 +498,8 @@ test("the critical-results count is read only when its page is on the menu, and 
  assert.match(source,/const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="\/api\/lab\/proxy\/critical\/open";/);
  assert.match(source,/if\(!criticalGroup\)\{setCriticalCount\(null\);return;\}/);
  assert.match(source,/\.catch\(\(\)=>\{if\(live\)setCriticalCount\(null\);\}\)/);
- assert.match(source,/count>0&&<b className=\{styles\.navBadge\} aria-hidden="true" data-nav-count>/);
- assert.match(source,/<span className="visually-hidden">, \{count\} \{t\.criticalWaiting\}<\/span>/);
+ assert.match(source,/count>0&&<b className=\{item\.queue\?styles\.navBadge\+" "\+styles\.navBadgePill:styles\.navBadge\} aria-hidden="true" data-nav-count>/);
+ assert.match(source,/<span className="visually-hidden">, \{shown\} \{item\.queue\?t\.queueWaiting:t\.criticalWaiting\}<\/span>/);
  // Server-side render: no count before the read, never a zero badge.
  assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}),/data-nav-count/);
  // Lucide only: no other icon set in the shell.
@@ -512,9 +524,9 @@ test("pharmacy sidebar: the queue count is read only when its item is on the men
  // The administration drawing (15) shares four screens between two pages each; those items choose their page with ?view= and are the only ones that match exactly.
  for(const role of ["R39","R41"])for(const item of nav.drawn[role].sections.flatMap(s=>s.items))if(item.match==="exact")assert.match(item.href,/\?view=(competency|requests|erasure|settings)$/,role+": "+item.en);
 });
-// Updated 2026-12-13: widths and heights copied from the owner's drawings (sidebar 254, bar 68); the rail stays 72.
-test("shell widths follow the drawings: sidebar 254, bar 68, rail 72, the bar across the full width above the sidebar",()=>{
- assert.match(css,/--side-width:254px;--rail-width:72px;/);
+// Updated 2026-12-13: widths and heights copied from the owner's drawings (sidebar 254, bar 68). 2026-12-22: no icon rail; between 1024 and 1279 px every menu keeps its labels at 204.
+test("shell widths follow the drawings: sidebar 254 (204 on a small desktop), bar 68, the bar across the full width above the sidebar",()=>{
+ assert.match(css,/--side-width:254px;/);assert.match(css,/@media\(min-width:1024px\) and \(max-width:1279px\)\{\s*\.shell\{--side-width:204px;/);
  assert.match(css,/\.top\{min-height:68px;/);
  assert.match(css,/@media\(min-width:1280px\)\{[^@]*\.top\{grid-column:1\/-1;grid-row:1\}/);
  assert.match(css,/\.sideFoot\{margin-top:auto;/);assert.match(css,/\.sideFoot\[data-drawn-foot\]\{margin-top:calc\(1px \+ var\(--item-gap,0px\)\);/);

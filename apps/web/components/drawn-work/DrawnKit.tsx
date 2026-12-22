@@ -5,6 +5,7 @@
  * They emit the drawings' own class names (.hero .greet .crumb .profile .ptabs .cx-kv .tl .cx-form #veil #box) and decide nothing.
  * A form whose step has no service yet keeps its drawn fields, shows them disabled and says why on one line (never a fake save).
  */
+import {DateInput} from "../ui/DateInput";
 import Link from "next/link";
 import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Check,X} from "lucide-react";
@@ -116,7 +117,7 @@ export function DrawnForm(p:FormProps){
       return <label key={f.name}><span>{f.label+star}</span>
         {f.type==="select"?<select name={f.name} defaultValue={f.value??""} {...dis}><option value="">-</option>{f.options?.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
          :f.type==="textarea"?<textarea name={f.name} rows={3} defaultValue={f.value} {...dis}/>
-         :<input name={f.name} type={f.type??"text"} defaultValue={f.value} min={f.min} max={f.max} {...dis}/>}
+         :<DateInput name={f.name} type={f.type??"text"} defaultValue={f.value} min={f.min} max={f.max} {...dis}/>}
         {f.hint?<small>{f.hint}</small>:null}</label>;
     })}
     {p.notConnected?<NotConnected lang={p.lang} why={p.notConnected}/>:null}

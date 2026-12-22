@@ -47,3 +47,31 @@ test("device block (V431): only BLOCK or UNBLOCK of a named person's device, wit
   assert.deepEqual(formBody("/internal/workforce/devices/block", {commandId: id, kind: "BLOCK", ownerRef: id, reason: "x"}, me), {error: "invalid_request"});
   assert.deepEqual(formBody("/internal/workforce/devices/block", {commandId: id, kind: "BLOCK", ownerRef: id, reason: "Phone lost", actor_ref: id}, me), {error: "forbidden_field"});
 });
+
+test("staff accounts: only the contract's calls; name, department and jobs pass, rights and identity never do", () => {
+  assert.equal(target("GET", ["staff-jobs"]), "/internal/workforce/staff-jobs");
+  assert.equal(target("GET", ["staff-accounts", id]), `/internal/workforce/staff-accounts/${id}`);
+  assert.equal(target("GET", ["staff-accounts", id, "one-time-password"]), null);
+  assert.equal(target("GET", ["staff-accounts", "x"]), null);
+  assert.equal(target("POST", ["staff-accounts"]), "/internal/workforce/staff-accounts");
+  assert.equal(target("POST", ["staff-accounts", id]), null);
+  for (const step of ["decision", "one-time-password", "jobs"]) assert.equal(target("POST", ["staff-accounts", id, step]), `/internal/workforce/staff-accounts/${id}/${step}`);
+  assert.equal(target("POST", ["staff-job-assignments", id, "end"]), `/internal/workforce/staff-job-assignments/${id}/end`);
+  assert.equal(target("POST", ["entitlements"]), null, "the issuer's call is not reachable from a browser");
+
+  const create = "/internal/workforce/staff-accounts";
+  const person = {commandId: id, givenName: "Test", familyName: "Nurse", departmentId: id, jobs: [{code: "JOB_NURSE", head: true}, {code: "JOB_MIDWIFE"}], startsAt: "2026-12-23T08:00:00+01:00", permissions: "everything"};
+  const ok = formBody(create, person, me).form;
+  assert.deepEqual(ok.getAll("job"), ["JOB_NURSE:head", "JOB_MIDWIFE"]);
+  assert.equal(ok.get("actor_ref"), me.adminId);
+  assert.equal(ok.get("given_name"), "Test");
+  assert.equal(ok.has("permissions"), false);
+  assert.deepEqual(formBody(create, {...person, jobs: []}, me), {error: "job_required"});
+  assert.deepEqual(formBody(create, {...person, jobs: [{code: "admin"}]}, me), {error: "unknown_job"});
+  assert.deepEqual(formBody(create, {...person, givenName: " "}, me), {error: "name_required"});
+  assert.deepEqual(formBody(create, {...person, actor_ref: id}, me), {error: "forbidden_field"});
+  assert.deepEqual(formBody(`${create}/${id}/jobs`, {commandId: id, job: {code: "JOB_NURSE"}, departmentId: id}, me).form.getAll("job"), ["JOB_NURSE"]);
+  assert.deepEqual([...formBody(`${create}/${id}/one-time-password`, {commandId: id, one_time_password: "x"}, me).form.keys()], ["actor_ref", "facility_id", "command_id"]);
+  assert.equal(formBody(`${create}/${id}/decision`, {commandId: id, approve: true}, me).form.get("approve"), "true");
+  assert.deepEqual(formBody(`/internal/workforce/staff-job-assignments/${id}/end`, {commandId: id, reason: "x"}, me), {error: "reason_required"});
+});

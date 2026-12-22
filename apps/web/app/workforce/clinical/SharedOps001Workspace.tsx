@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../../../components/ui/DateInput";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {CalendarDays,FolderOpen,House,KeyRound,LifeBuoy,LogIn,LogOut,ShieldCheck,UserRoundSearch,X} from "lucide-react";
@@ -154,7 +155,7 @@ function PatientLookup({locale}:{locale:Locale}){
      error={status==="invalid"?t(locale,"Enter a name, a record number, a date of birth or a phone number.","Saisissez un nom, un numéro de dossier, une date de naissance ou un téléphone."):null}>
      <input type="search" value={query} maxLength={120} autoCapitalize="off" spellCheck={false} onChange={e=>{ctrl.current?.abort();setQuery(e.target.value);setStatus("idle");}}/>
     </Field>
-    <Field label={t(locale,"Date of birth","Date de naissance")} lang={locale} optional><input type="date" value={dob} onChange={e=>{setDob(e.target.value);setStatus("idle");}}/></Field>
+    <Field label={t(locale,"Date of birth","Date de naissance")} lang={locale} optional><DateInput type="date" value={dob} onChange={e=>{setDob(e.target.value);setStatus("idle");}}/></Field>
     <Field label={t(locale,"Phone number","Téléphone")} lang={locale} optional><input type="tel" value={phone} onChange={e=>{setPhone(e.target.value);setStatus("idle");}}/></Field>
     <FormActions primary={t(locale,"Search","Rechercher")} icon={<UserRoundSearch aria-hidden="true"/>} busy={status==="loading"} busyLabel={t(locale,"Searching","Recherche")}
      secondary={<Button icon={X} onClick={erase}>{t(locale,"Clear","Effacer")}</Button>}/>

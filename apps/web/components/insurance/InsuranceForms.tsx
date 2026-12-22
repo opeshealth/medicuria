@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {useEffect,useState,type FormEvent,type ReactNode} from "react";
 import {Ban,Banknote,CalendarX,Check,CheckCheck,ClipboardCheck,FilePlus2,Gavel,PencilLine,Send,ShieldPlus,TimerOff} from "lucide-react";
 import {hex,ident,parseEvidence,parseServices,uuid,type Row} from "../../lib/insurance/client";
@@ -85,8 +86,8 @@ export function CoverageForm({x}:{x:FormContext}){
    <Field label={t.policy} lang={lang} required error={f.errors.policyRef}><input value={v.policyRef} maxLength={80} autoComplete="off" onChange={f.set("policyRef")}/></Field>
    <Field label={t.member} lang={lang} required error={f.errors.memberRef}><input value={v.memberRef} maxLength={80} autoComplete="off" onChange={f.set("memberRef")}/></Field>
    <Field label={t.holder} lang={lang}><input value={v.holderRef} maxLength={80} autoComplete="off" onChange={f.set("holderRef")}/></Field>
-   <Field label={t.from} lang={lang} required error={f.errors.coverageFrom}><input type="date" value={v.coverageFrom} onChange={f.set("coverageFrom")}/></Field>
-   <Field label={t.to} lang={lang} error={f.errors.coverageTo}><input type="date" value={v.coverageTo} min={v.coverageFrom||undefined} onChange={f.set("coverageTo")}/></Field>
+   <Field label={t.from} lang={lang} required error={f.errors.coverageFrom}><DateInput type="date" value={v.coverageFrom} onChange={f.set("coverageFrom")}/></Field>
+   <Field label={t.to} lang={lang} error={f.errors.coverageTo}><DateInput type="date" value={v.coverageTo} min={v.coverageFrom||undefined} onChange={f.set("coverageTo")}/></Field>
   </FormSection>
   {!payers.ready&&<ListNote read={payers} empty={t.noActivePayer}/>}
   <FormError message={f.refusal}/>
@@ -114,8 +115,8 @@ export function EligibilityForm({x,coverage}:{x:FormContext;coverage:Row}){
    <Field label={t.decision} lang={lang} required error={f.errors.decision}><select value={v.decision} onChange={f.set("decision")}><option value="">{t.choose}</option>
     {["ELIGIBLE","NOT_ELIGIBLE","INCONCLUSIVE"].map(k=><option key={k} value={k}>{insuranceCodeLabel(k,lang)}</option>)}</select></Field>
    <Field label={t.validUntil} lang={lang} required error={f.errors.validUntil}><FacilityDateTimeInput required lang={lang} value={v.validUntil} onChange={val=>f.put("validUntil",val)}/></Field>
-   <Field label={t.confirmedFrom} lang={lang} required={eligible} error={f.errors.confirmedFrom}><input type="date" value={v.confirmedFrom} onChange={f.set("confirmedFrom")}/></Field>
-   <Field label={t.confirmedTo} lang={lang} error={f.errors.confirmedTo}><input type="date" value={v.confirmedTo} onChange={f.set("confirmedTo")}/></Field>
+   <Field label={t.confirmedFrom} lang={lang} required={eligible} error={f.errors.confirmedFrom}><DateInput type="date" value={v.confirmedFrom} onChange={f.set("confirmedFrom")}/></Field>
+   <Field label={t.confirmedTo} lang={lang} error={f.errors.confirmedTo}><DateInput type="date" value={v.confirmedTo} onChange={f.set("confirmedTo")}/></Field>
    <Field label={t.exclusions} lang={lang} wide><textarea rows={3} maxLength={1000} value={v.exclusions} onChange={f.set("exclusions")}/></Field>
   </FormSection>
   <FormError message={f.refusal}/>
@@ -133,7 +134,7 @@ export function EndCoverageForm({x,coverage}:{x:FormContext;coverage:Row}){
  };
  return <Form title={t.endCover} onSubmit={save} lang={lang}>
   <FormSection legend={coverageLabel(coverage,x)}>
-   <Field label={t.endDate} lang={lang} required error={f.errors.endDate}><input type="date" value={f.v.endDate} min={start||undefined} onChange={f.set("endDate")}/></Field>
+   <Field label={t.endDate} lang={lang} required error={f.errors.endDate}><DateInput type="date" value={f.v.endDate} min={start||undefined} onChange={f.set("endDate")}/></Field>
   </FormSection>
   <FormError message={f.refusal}/>
   <FormActions primary={t.endCover} primaryClassName={actions.secondary} icon={<CalendarX size={18} aria-hidden="true"/>} busy={x.busy}/>
@@ -171,8 +172,8 @@ export function AuthorizationForm({x}:{x:FormContext}){
     <select value={v.eligibilityId} disabled={!coverage} onChange={f.set("eligibilityId")}><option value="">{t.choose}</option>
      {usable.map(c=><option key={c.id} value={c.id}>{text(c.source_response_ref)} · {x.day(c.confirmed_from)}{c.confirmed_to?" – "+x.day(c.confirmed_to):""}</option>)}</select></Field>
    <VisitField id="m20-auth-visit" patient={text(coverage?.patient_ref)} value={v.encounterRef} onChange={id=>f.put("encounterRef",id)} lang={lang} error={f.errors.encounterRef}/>
-   <Field label={t.reqFrom} lang={lang} required error={f.errors.from}><input type="date" value={v.from} onChange={f.set("from")}/></Field>
-   <Field label={t.reqTo} lang={lang} required error={f.errors.to}><input type="date" value={v.to} min={v.from||undefined} onChange={f.set("to")}/></Field>
+   <Field label={t.reqFrom} lang={lang} required error={f.errors.from}><DateInput type="date" value={v.from} onChange={f.set("from")}/></Field>
+   <Field label={t.reqTo} lang={lang} required error={f.errors.to}><DateInput type="date" value={v.to} min={v.from||undefined} onChange={f.set("to")}/></Field>
   </FormSection>
   <ListNote read={coverages} empty={t.noCoverage}/>
   {coverage&&!checks.ready&&<ListNote read={checks} empty={t.noEligibility}/>}
@@ -282,7 +283,7 @@ export function ClaimForm({x}:{x:FormContext}){
     <select value={v.coverageId} onChange={e=>{f.put("coverageId",e.target.value);f.put("encounterRef","");setAuths([]);}}><option value="">{t.choose}</option>
      {coverages.rows.map(c=><option key={c.id} value={c.id}>{coverageLabel(c,x)}{c.status==="ENDED"?" · "+t.ended:""}</option>)}</select></Field>
    <VisitField id="m20-claim-visit" patient={text(coverage?.patient_ref)} value={v.encounterRef} onChange={id=>f.put("encounterRef",id)} lang={lang} error={f.errors.encounterRef}/>
-   <Field label={t.serviceDate} lang={lang}><input type="date" value={v.serviceDate} onChange={f.set("serviceDate")}/></Field>
+   <Field label={t.serviceDate} lang={lang}><DateInput type="date" value={v.serviceDate} onChange={f.set("serviceDate")}/></Field>
   </FormSection>
   <ListNote read={coverages} empty={t.noCoverage}/>
   <AuthorizationChoices x={x} coverageId={v.coverageId} chosen={auths} onChange={setAuths}/>

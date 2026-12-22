@@ -202,14 +202,61 @@ final class MedicationPgIntegrationTest {
   assertEquals(1,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND aggregate_type='medication_order'",o),"only the draft event");
  }
 
+ // ------------------------------------------------------------------------------------------------ allergies read before signing (V1211)
+ /** What a prescriber who read the patient's allergies sends: nothing when none is recorded. */
+ private String allergiesRead(TrustedAccessContext a,UUID p){var m=s.svc(a).allergyCheck(a,p);return ((List<?>)m.get("allergies")).isEmpty()?null:(String)m.get("allergyListDigest");}
+ @Test @SuppressWarnings("unchecked") void aRecordedAllergyIsReadInWordsBeforeSigningAndTheReadingIsKept()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);
+  var none=s.svc(a).allergyCheck(a,p);assertEquals(List.of(),none.get("allergies"));assertEquals(false,none.get("confirmationRequired"));
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("W1"),s.now());
+  UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);
+  var seen=s.svc(a).allergyCheck(a,p);assertEquals(true,seen.get("confirmationRequired"));
+  assertEquals("Synthetic W1",((List<Map<String,Object>>)seen.get("allergies")).get(0).get("substance"));String digest=(String)seen.get("allergyListDigest");
+  // the coded allergy gives no finding of its own: without the reading nothing would have been said
+  refused("allergies_not_acknowledged",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()));
+  refused("allergies_changed",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,"b".repeat(64),s.now()));
+  refused("invalid_request",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,"yes",s.now()));
+  assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));assertEquals(0,n("SELECT count(*) FROM medication_allergy_readings WHERE order_id=?",o));
+  UUID cmd=UUID.randomUUID();
+  assertEquals("AUTHORIZED",s.svc(a).authorize(a,cmd,o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,digest,s.now()).get("status"));
+  assertEquals(true,s.svc(a).authorize(a,cmd,o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,digest,s.now()).get("replay"));
+  assertEquals(1,n("SELECT count(*) FROM medication_allergy_readings WHERE order_id=?",o),"a repeated command keeps one reading");
+  var kept=(Map<String,Object>)s.svc(a).detail(seeing(a,p),o).get("allergiesRead");
+  assertEquals(true,kept.get("confirmed"));assertEquals(true,kept.get("confirmationRequired"));assertEquals(2L,kept.get("orderVersion"));assertEquals(a.actorId().toString(),kept.get("readBy"));
+  assertEquals("Synthetic W1",((List<Map<String,Object>>)kept.get("allergies")).get(0).get("substance"));
+ }
+ @Test void anAllergyAddedAfterTheReadingMakesItVoid()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("W2"),s.now());String old=allergiesRead(a,p);
+  UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("W3"),s.now());long r=rev(p);   // the page re-read the revision, but not the list
+  refused("allergies_changed",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,old,s.now()));
+  assertEquals("AUTHORIZED",s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,allergiesRead(a,p),s.now()).get("status"));
+ }
+ @Test void theSettingTurnsTheConfirmationOffAndTheDatabaseHoldsItWhileOn()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("W4"),s.now());
+  UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
+  // straight SQL as the runtime role: a signing without the confirmation is refused by the row itself, even when it claims none was needed
+  assertEquals("23514",txSqlState(()->s.fx.inTx(a,c->{unconfirmed(c,a,o,p);return null;})));
+  var admin=s.fx.who(Set.of(org.medicuria.workflowrules.WorkflowRules.CHANGE));
+  s.fx.inTx(admin,c->org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),"prescription.allergies_read_before_signing",0L,false,"HOSPITAL_POLICY",s.now()));
+  assertEquals(false,s.svc(a).allergyCheck(a,p).get("confirmationRequired"));
+  long r=rev(p);assertEquals("AUTHORIZED",s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now()).get("status"));
+  assertEquals(1,n("SELECT count(*) FROM medication_allergy_readings WHERE order_id=? AND NOT confirmed AND NOT confirmation_required",o),"the order says that nobody confirmed and that the hospital did not ask");
+ }
+ private static void unconfirmed(java.sql.Connection c,TrustedAccessContext a,UUID order,UUID p)throws java.sql.SQLException{
+  SafetySql.exec(c,"INSERT INTO medication_allergy_readings (tenant_id,facility_id,reading_id,command_id,order_id,order_version,patient_id,allergies,confirmed,confirmation_required,read_by,read_at,authorization_ref) VALUES (?,?,?,?,?,2,?,'[{}]'::jsonb,false,false,?,?,?)",a.tenantId(),a.facilityId(),UUID.randomUUID(),UUID.randomUUID(),order,p,a.actorId(),Instant.parse("2026-12-22T08:00:00Z"),AUTH);
+ }
+
  // ------------------------------------------------------------------------------------------------ R01
  /** Architecture R01: same patient, 100 paired allergy-update and order submissions, released by a barrier. Every assessment uses a valid serialized revision; a stale decision is never presented as current; later changes queue a review. */
  @Test void r01HundredPairedAllergyUpdatesAndOrderAuthorizations()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);var pool=Executors.newFixedThreadPool(2);
   int authorizedFirst=0,allergyFirst=0;
   for(int i=0;i<100;i++){
-   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);var b=new CyclicBarrier(2);String code="R"+i;
-   var auth=pool.submit(()->{b.await(10,TimeUnit.SECONDS);try{s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
+   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);var b=new CyclicBarrier(2);String code="R"+i,read=allergiesRead(a,p);
+   var auth=pool.submit(()->{b.await(10,TimeUnit.SECONDS);try{s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,read,s.now());return "ok";}catch(SafetyRefused x){return x.code();}});
    final int pair=i;
    var allergy=pool.submit(()->{b.await(10,TimeUnit.SECONDS);if(pair%2==0)Thread.sleep(25);return s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy(code),s.now()).safetyRevision();});
    String outcome=auth.get(60,TimeUnit.SECONDS);long allergyRev=allergy.get(60,TimeUnit.SECONDS);

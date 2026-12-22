@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {ChevronDown,Search as SearchIcon} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -81,7 +82,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
   <div className={css.search}>
    <label htmlFor={id+"-name"} className={css.label}>{t.name}<input id={id+"-name"} value={name} maxLength={200} autoComplete="off" onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void search();}}}/></label>
-   <label htmlFor={id+"-dob"} className={css.label}>{t.dob}<input id={id+"-dob"} type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
+   <label htmlFor={id+"-dob"} className={css.label}>{t.dob}<DateInput id={id+"-dob"} type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
    <button type="button" className="button-secondary" disabled={busy||!name.trim()} aria-busy={busy||undefined} onClick={()=>void search()}><SearchIcon aria-hidden="true"/>{t.search}</button>
   </div>
   {note&&<p className={css.note} role="status" aria-live="polite">{note}</p>}

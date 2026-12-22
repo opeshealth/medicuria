@@ -75,16 +75,16 @@ async function scheduling() {
   const day = d => d.toISOString().slice(0, 10);
   const from = new Date(Date.now() + 86400000), until = new Date(Date.now() + 28 * 86400000);
   // One bookable resource per kind the demo workflows need: the clinic room and the imaging room (M12 booking links an IMAGING appointment).
-  for (const [label, code, type, starts] of [
-    ["clinic", "SYNTHETIC_GENERAL_CLINIC", "CLINIC", ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30"]],
-    ["imaging", "SYNTHETIC_IMAGING_ROOM", "IMAGING", ["08:00", "09:00", "10:00", "11:00", "14:00", "15:00"]],
+  for (const [label, code, type, starts, nameEn, nameFr] of [
+    ["clinic", "SYNTHETIC_GENERAL_CLINIC", "CLINIC", ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30"], "General clinic", "Consultation générale"],
+    ["imaging", "SYNTHETIC_IMAGING_ROOM", "IMAGING", ["08:00", "09:00", "10:00", "11:00", "14:00", "15:00"], "Imaging room", "Salle d’imagerie"],
   ]) {
     let resource;
     await step(`M02 ${label} resource`, async () => {
       const list = must(await s.get(base + "resources"), "list");
       resource = list.find(x => x.resource_code === code);
       if (resource) return "already present";
-      const made = must(await s.post(base + "resources", {resourceCode: code, resourceType: type, rosterRequired: false}), "create");
+      const made = must(await s.post(base + "resources", {resourceCode: code, resourceType: type, rosterRequired: false, nameEn, nameFr}), "create");
       resource = {id: made.id}; return "created";
     });
     if (!resource) continue;

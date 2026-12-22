@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {Check,Monitor,Printer,Smartphone,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -20,7 +21,7 @@ export function PreviewField({field,lang,value,onChange,idPrefix}:{field:Templat
   {field.type==="select"?<select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value=""></option>{(field.options||[]).map(o=><option key={o.value} value={o.value}>{o.label[lang]}</option>)}</select>:
    field.type==="textarea"?<textarea id={id} rows={3} value={value} onChange={e=>onChange(e.target.value)}/>:
    field.type==="datetime"?<FacilityDateTimeInput id={id} lang={lang} required={required} value={value} onChange={onChange}/>:
-   <input id={id} type={field.type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/>}
+   <DateInput id={id} type={field.type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/>}
  </Field>;
 }
 /** M31-S03: desktop, mobile and print previews of the saved definition, followed by the approval decisions. */

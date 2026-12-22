@@ -609,6 +609,142 @@
       ]
      }
     }
+   },
+   "DepartmentTask": {
+    "type": "object",
+    "description": "V1209: a task of a hospital department. It never names a patient, a stay or a ward and is never critical. Names of people are not returned: assignedStaffId is the HR staff id (GET /api/v1/hr/departments/{id}/staff gives the name to the head and the assistant).",
+    "required": [
+     "taskId",
+     "departmentId",
+     "description",
+     "instructions",
+     "priority",
+     "status",
+     "dueAt",
+     "overdue",
+     "overdueSeconds",
+     "assignedStaffId",
+     "assignedTo",
+     "mine",
+     "startedAt",
+     "doneAt",
+     "doneNote",
+     "repeatInterval",
+     "repeatTotal",
+     "repeatIndex",
+     "repeatStopped",
+     "version"
+    ],
+    "properties": {
+     "taskId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "departmentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "description": {
+      "type": "string"
+     },
+     "instructions": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "priority": {
+      "enum": [
+       "ROUTINE",
+       "URGENT",
+       "ASAP",
+       "STAT"
+      ]
+     },
+     "status": {
+      "enum": [
+       "PLANNED",
+       "ASSIGNED",
+       "PERFORMED",
+       "CANCELLED"
+      ],
+      "description": "PLANNED: nobody holds it. ASSIGNED: held; started when startedAt is set. PERFORMED: done."
+     },
+     "dueAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "overdue": {
+      "type": "boolean",
+      "description": "Computed on the database clock, no grace."
+     },
+     "overdueSeconds": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "assignedStaffId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "assignedTo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "Account reference of the holder."
+     },
+     "mine": {
+      "type": "boolean"
+     },
+     "startedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "doneAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "doneNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "repeatInterval": {
+      "enum": [
+       "DAILY",
+       "WEEKLY",
+       null
+      ]
+     },
+     "repeatTotal": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "repeatIndex": {
+      "type": "integer"
+     },
+     "repeatStopped": {
+      "type": "boolean"
+     },
+     "version": {
+      "type": "integer"
+     }
+    }
    }
   }
  },
@@ -7190,23 +7326,48 @@
          },
          "criticalResultBy": {
           "type": "string",
-          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+          "enum": [
+           "AT_ONCE",
+           "TODAY",
+           "END_OF_SHIFT",
+           "HOSPITAL_POLICY"
+          ]
          },
          "overdueTaskBy": {
           "type": "string",
-          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+          "enum": [
+           "AT_ONCE",
+           "TODAY",
+           "END_OF_SHIFT",
+           "HOSPITAL_POLICY"
+          ]
          },
          "unsignedDocumentBy": {
           "type": "string",
-          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+          "enum": [
+           "AT_ONCE",
+           "TODAY",
+           "END_OF_SHIFT",
+           "HOSPITAL_POLICY"
+          ]
          },
          "openConsultationBy": {
           "type": "string",
-          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+          "enum": [
+           "AT_ONCE",
+           "TODAY",
+           "END_OF_SHIFT",
+           "HOSPITAL_POLICY"
+          ]
          },
          "incidentBy": {
           "type": "string",
-          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+          "enum": [
+           "AT_ONCE",
+           "TODAY",
+           "END_OF_SHIFT",
+           "HOSPITAL_POLICY"
+          ]
          },
          "reasonCode": {
           "type": "string",
@@ -7862,6 +8023,741 @@
      },
      "503": {
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/departments/{departmentId}/tasks": {
+   "get": {
+    "operationId": "listDepartmentTasks",
+    "summary": "V1209: every task of one hospital department for its head or assistant. Open tasks earliest due first, finished ones latest due first. No permission is needed: the HR service says whether the caller leads the department.",
+    "x-kind": "dept.tasks",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "departmentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "open",
+        "finished"
+       ],
+       "default": "open"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "tasks",
+          "nextAfter",
+          "counts"
+         ],
+         "properties": {
+          "tasks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/DepartmentTask"
+           }
+          },
+          "nextAfter": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "counts": {
+           "type": "object",
+           "required": [
+            "open",
+            "overdue",
+            "unassigned"
+           ],
+           "properties": {
+            "open": {
+             "type": "integer"
+            },
+            "overdue": {
+             "type": "integer"
+            },
+            "unassigned": {
+             "type": "integer"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createDepartmentTask",
+    "summary": "V1209: the head or the assistant writes a task for the own department and may give it at once to a member of that same department. No patient, no ward and no shift is involved.",
+    "x-kind": "dept.create",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "departmentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "description",
+         "priority",
+         "dueAt"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         },
+         "priority": {
+          "enum": [
+           "ROUTINE",
+           "URGENT",
+           "ASAP",
+           "STAT"
+          ]
+         },
+         "dueAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "instructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+         },
+         "assigneeStaffId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "HR staff id of a member of this department who has an account."
+         },
+         "repeatInterval": {
+          "enum": [
+           "DAILY",
+           "WEEKLY"
+          ]
+         },
+         "repeatTotal": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 366,
+          "description": "How many times in all. The next one is created when the present one is done."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same commandId: {taskId, status, version, replay}"
+     },
+     "201": {
+      "description": "Saved: {taskId, status, version, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/my-department-tasks": {
+   "get": {
+    "operationId": "listMyDepartmentTasks",
+    "summary": "V1209: the department tasks the caller holds, or finished. Any signed-in staff member; nobody else can be named.",
+    "x-kind": "dept.mine",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "open",
+        "finished"
+       ],
+       "default": "open"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "tasks",
+          "nextAfter"
+         ],
+         "properties": {
+          "tasks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/DepartmentTask"
+           }
+          },
+          "nextAfter": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/department-tasks/{taskId}/assign": {
+   "post": {
+    "operationId": "assignDepartmentTask",
+    "summary": "V1209: head or assistant gives an open task to a member of the own department, or to somebody else of it. A new holder starts again from the beginning.",
+    "x-kind": "dept.assign",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "assigneeStaffId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "assigneeStaffId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same commandId: {taskId, status, version, replay}"
+     },
+     "201": {
+      "description": "Saved: {taskId, status, version, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/department-tasks/{taskId}/start": {
+   "post": {
+    "operationId": "startDepartmentTask",
+    "summary": "V1209: the person who holds the task starts it.",
+    "x-kind": "dept.start",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same commandId: {taskId, status, version, replay}"
+     },
+     "201": {
+      "description": "Saved: {taskId, status, version, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/department-tasks/{taskId}/complete": {
+   "post": {
+    "operationId": "completeDepartmentTask",
+    "summary": "V1209: the person who holds the task records it as done. A repeating task creates its next round in the same transaction.",
+    "x-kind": "dept.complete",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same commandId: {taskId, status, version, replay}"
+     },
+     "201": {
+      "description": "Saved: {taskId, status, version, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/department-tasks/{taskId}/cancel": {
+   "post": {
+    "operationId": "cancelDepartmentTask",
+    "summary": "V1209: head or assistant withdraws an open task, with a reason code. The task and its history are kept.",
+    "x-kind": "dept.cancel",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same commandId: {taskId, status, version, replay}"
+     },
+     "201": {
+      "description": "Saved: {taskId, status, version, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/department-tasks/{taskId}/stop-repeating": {
+   "post": {
+    "operationId": "stopRepeatingDepartmentTask",
+    "summary": "V1209: head or assistant ends a repeating series; the present round stays as it is.",
+    "x-kind": "dept.stopRepeating",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same commandId: {taskId, status, version, replay}"
+     },
+     "201": {
+      "description": "Saved: {taskId, status, version, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "not_department_lead: the caller is not head or assistant of this department; not_assignee: only the person who holds the task may do this"
+     },
+     "404": {
+      "description": "Not found among the department tasks of the verified caller's facility"
+     },
+     "409": {
+      "description": "version_conflict, task_state, already_accepted, not_repeating or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_task, invalid_instructions, invalid_note, invalid_reason, invalid_filter, assignee_not_in_department or assignee_without_account"
+     },
+     "503": {
+      "description": "module_not_authorized, department_leads_unavailable (the HR service could not say who leads the department: nothing is allowed), or unavailable"
      }
     }
    }

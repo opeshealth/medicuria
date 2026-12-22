@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
 import {stateLabel} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
@@ -233,8 +234,8 @@ export function ProcurementContractsPanel({call:rawCall,supplierId}:{call:Call;s
    <RequiredNote lang={lang}/>
    <FormSection legend={t("m21g.recordContract")} columns={2}>
     <Field label={t("m21g.contractRef")} lang={lang} required wide><input value={c.contractRef} maxLength={160} onChange={e=>setC(o=>({...o,contractRef:e.target.value}))}/></Field>
-    <Field label={t("m21g.validFrom")} lang={lang} required><input type="date" value={c.validFrom} onChange={e=>setC(o=>({...o,validFrom:e.target.value}))}/></Field>
-    <Field label={t("procx.validUntil")} lang={lang} required><input type="date" value={c.validUntil} onChange={e=>setC(o=>({...o,validUntil:e.target.value}))}/></Field>
+    <Field label={t("m21g.validFrom")} lang={lang} required><DateInput type="date" value={c.validFrom} onChange={e=>setC(o=>({...o,validFrom:e.target.value}))}/></Field>
+    <Field label={t("procx.validUntil")} lang={lang} required><DateInput type="date" value={c.validUntil} onChange={e=>setC(o=>({...o,validUntil:e.target.value}))}/></Field>
     <Field label={t("procx.currency")} lang={lang} required><input value={c.currency} maxLength={3} onChange={e=>setC(o=>({...o,currency:e.target.value.toUpperCase()}))}/></Field>
     <Field label={t("m21g.ceiling")} lang={lang}><input value={c.ceiling} inputMode="numeric" onChange={e=>setC(o=>({...o,ceiling:e.target.value}))}/></Field>
    </FormSection>

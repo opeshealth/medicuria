@@ -147,4 +147,31 @@ final class SyntheticIdentityAndRosterTest {
   UUID stranger=UUID.randomUUID();
   assertFalse(r.facilityActive(ctx.apply(stranger))||r.shiftValid(ctx.apply(stranger),now)||r.grantsCurrent(ctx.apply(stranger),now),"unlisted");
  }
+ @Test void aStaffMemberOutsideTheFileHasOnlyTheRightsOfTheirApprovedJobsWhileTheyRun()throws Exception{
+  UUID nurse=UUID.randomUUID(),cook=UUID.randomUUID(),revoked=UUID.randomUUID(),registered=UUID.randomUUID();
+  Map<UUID,SyntheticRoster.Held> jobs=new HashMap<>(Map.of(nurse,new SyntheticRoster.Held(Set.of("patient:read"),true),cook,new SyntheticRoster.Held(Set.of("facility:view"),false),
+    revoked,new SyntheticRoster.Held(Set.of("patient:read"),true)));
+  boolean[] down={false};
+  var file=SyntheticRoster.parse(Arrays.asList((HEADER+"patientScope=facility-registered\n"+rosterLine(1,actor,TENANT,FACILITY,"bed:read",patient.toString(),true,true,false)
+    +rosterLine(2,revoked,TENANT,FACILITY,"bed:read","",true,true,true)).split("\n"))).withDirectory((t,f,a)->Set.of(registered));
+  var r=file.withStaff((a,t,f)->{if(down[0])throw new IllegalStateException("down");return Optional.ofNullable(jobs.get(a));});
+  java.util.function.Function<UUID,TrustedSessionAdmission.VerifiedIdentity> id=a->new TrustedSessionAdmission.VerifiedIdentity(ISSUER,AUDIENCE,a,TENANT,FACILITY,now.minusSeconds(5),now.plusSeconds(300),true,false);
+  assertEquals(new TrustedSessionAdmission.Privileges(Set.of("patient:read"),Set.of(registered),true,true),r.forVerifiedIdentity(id.apply(nurse)).orElseThrow());
+  assertEquals(Set.of(),r.forVerifiedIdentity(id.apply(cook)).orElseThrow().patientIds(),"a job without patients opens none");
+  assertTrue(r.current(id.apply(nurse),now));
+  assertTrue(r.grantsCurrent(new TrustedAccessContext(TENANT,FACILITY,nurse,Set.of(),Set.of()),now));
+  // The file wins: a person it lists is never looked up, and a revoked one stays revoked.
+  assertEquals(file.forVerifiedIdentity(id.apply(actor)),r.forVerifiedIdentity(id.apply(actor)));
+  assertTrue(r.forVerifiedIdentity(id.apply(revoked)).isEmpty()&&!r.current(id.apply(revoked),now));
+  // Without the identity settings, with a wildcard, with an ended job and with the database down: nothing.
+  assertTrue(file.forVerifiedIdentity(id.apply(nurse)).isEmpty());
+  jobs.put(cook,new SyntheticRoster.Held(Set.of("*"),true));jobs.remove(nurse);
+  assertTrue(r.forVerifiedIdentity(id.apply(cook)).isEmpty()&&r.forVerifiedIdentity(id.apply(nurse)).isEmpty()&&!r.current(id.apply(nurse),now));
+  jobs.put(nurse,new SyntheticRoster.Held(Set.of("patient:read"),true));down[0]=true;
+  assertTrue(r.forVerifiedIdentity(id.apply(nurse)).isEmpty()&&!r.current(id.apply(nurse),now));
+  assertTrue(r.current(id.apply(actor),now),"the file does not depend on the identity database");
+  // The four settings go together.
+  assertNull(IdentityStaffRights.configured(k->null));
+  assertThrows(SyntheticDeploymentRefused.class,()->IdentityStaffRights.configured(k->k.endsWith("DB_URL")?"jdbc:postgresql://127.0.0.1/none":null));
+ }
 }

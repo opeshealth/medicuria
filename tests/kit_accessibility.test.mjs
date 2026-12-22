@@ -37,7 +37,7 @@ test('CSS-02/07/17, CSS-04, CSS-09: flat, no clamped clinical text, no pulsing',
   // Updated 2026-12-09: the owner's 8 December shell design (restored after a211e72fa) gives the top bar and the workspace tabs a
   // frosted surface (backdrop-filter). Only those two shell rules may blur; every other screen sheet stays flat.
   // Updated 2026-12-09: the consultation drawer is flat now (user request; UI rules 4.1 win), so it has no exemption any more.
-  const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.(?:top|workspaceTabs)\{[^}]*\}/g,""):css;
+  const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.top\{[^}]*\}/g,""):css;
   assert.doesNotMatch(flatCss,/backdrop-filter|filter:\s*blur|(?:linear|radial)-gradient\(/,p);
   assert.doesNotMatch(css,/line-clamp/,p);
   assert.doesNotMatch(css,/@keyframes\s+\w*pulse/i,p);
@@ -100,7 +100,7 @@ test('CSS-05: the connection chip is never colour alone: offline shows its word 
  assert.match(app,/online\?<Wifi size=\{20\} aria-hidden="true"\/>:<WifiOff size=\{20\} aria-hidden="true"\/>/);
  assert.match(app,/className=\{styles\.onlineWord\}/);
  // Updated 2026-12-13: the drawn chip reads "Server: Online"; the visible words are its accessible name.
- assert.match(app,/<span className=\{styles\.onlineWord\}>\{t\.server\}\{online\?t\.online:t\.offline\}/,'the word stays in the accessible name');
+ assert.match(app,/<span className=\{styles\.onlineWord\}>\{t\.server\}\{connectionWord\}/,'the word stays in the accessible name');
  assert.match(app,/className=\{styles\.menuConnection\}/);assert.match(shell,/@media\(max-width:767px\)\{\.menuConnection\{display:flex\}\}/,'phones read the state in the account menu');
 });
 test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{
@@ -108,13 +108,11 @@ test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{
  const rule=shell.match(/\.profileName\{([^}]*)\}/)[1];
  assert.doesNotMatch(rule,/nowrap|overflow:hidden|ellipsis|(?:^|;)width:/);assert.match(rule,/overflow-wrap:break-word/);
 });
-// Updated 2026-12-09 for the owner's 8 December shell (restored after a211e72fa): frosted top bar and workspace tabs with 16px tab icons.
-// Kept: no gradient or shadow there, tab icons from the icon scale, and rail labels on focus as well as hover.
-test('CSS-02/16: no gradient or shadow on the top bar and work-area tabs, tab icons from the icon scale, rail labels on focus as well as hover',()=>{
+// Updated 2026-12-22: the row of page tabs and the icon rail went with the old shell; the menu shows its labels at every width.
+test('CSS-02/16: no gradient or shadow on the top bar, and the sidebar labels are always shown',()=>{
  const shell=read('components/app-shell/app-shell.module.css');
- for(const sel of ['top','workspaceTabs'])assert.doesNotMatch(shell.match(new RegExp('\\.'+sel+'\\{([^}]*)\\}'))[1],/gradient|shadow|rgba/,sel);
- assert.match(shell,/\.workspaceTabs a svg\{width:var\(--icon-sm\);height:var\(--icon-sm\)/);
- assert.match(shell,/\.sidebar a:is\(:focus-visible,:hover\)>span/);
+ assert.doesNotMatch(shell.match(/\.top\{([^}]*)\}/)[1],/gradient|shadow|rgba/);
+ assert.doesNotMatch(shell,/workspaceTabs|railToggle|\.sidebar a span\{[^}]*clip-path/);
 });
 test('CSS-03: nurse and bed-board controls use the 48px bedside height at every width',()=>{
  const nurse=read('components/dashboards/nurse/nurse.module.css'),beds=read('components/beds/bed-board.module.css');

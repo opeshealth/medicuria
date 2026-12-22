@@ -10,9 +10,9 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {CONFIG_FIELDS,buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {ModuleSettingsPanel} from "../../settings/ModuleSettingsPanel";
-import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Row,Tabs,useToast} from "./Kit";
+import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Pager,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col,Field,FormDef} from "./Kit";
-import {listOf,str,useGet} from "./data";
+import {listOf,str,useCursorList,useGet} from "./data";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
@@ -39,9 +39,13 @@ export function proposeForm(kind:string,lang:"en"|"fr",w:(s:string)=>string,opt:
 export function BillingSetup(){
  const w=useW();const {lang,reloadDigits}=useBilling();const flow=useBillingFlow();const opt=useOptionLabel();const toast=useToast();
  const [kind,setKind]=useState<Kind>("currencies");const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
- const list=useGet<R[]>(pathOf(kind),undefined,[kind,tick]);const rows=listOf(list.data);
+ // Charge codes are as many as the price list has lines (about 1,800): the service searches and pages them. The other lists are short and are read whole.
+ const long=kind==="charge-codes";const [chip,setChip]=useState("All");
+ const paged=useCursorList(long?pathOf(kind)+"/page":null,{status:({Active:"ACTIVE",Proposed:"DRAFT",Retired:"RETIRED"} as Record<string,string>)[chip]},[tick]);
+ const short=useGet<R[]>(long?null:pathOf(kind),undefined,[kind,tick]);const rows=long?paged.rows:listOf(short.data);const failure=long?paged.failure:short.failure;
+ const states=paged.counts?.byState??{};const inAll=Object.values(states).reduce((n,x)=>n+x,0);
   // The drawn extra cards (EXTRA["Billing setup"]): services charged automatically and the receipt/invoice templates, read the same way as the older setup screen; module settings open the shared settings panel.
-  const auto=useGet<R[]>("config/service-tariffs",undefined,[tick]);const tpl=useGet<R[]>("print/templates",undefined,[tick]);
+  const auto=useCursorList("config/service-tariffs/page",{},[tick]);const tpl=useGet<R[]>("print/templates",undefined,[tick]);
  const done=(m:string)=>{setTick(x=>x+1);if(kind==="currencies")reloadDigits();toast.show(m);};
  // The current cashier settings, read on load so "Change settings" opens with today's values filled in (the drawn form shows them).
  const cfgNow=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings",undefined,[tick]);
@@ -75,12 +79,12 @@ export function BillingSetup(){
     }
     done(w("Saved"));return "";}}};
  const step=async(r:R,op:"approve"|"retire")=>{const x=await call("POST",pathOf(kind)+"/"+encodeURIComponent(keyOf(kind,r))+"/"+op);done(x.ok?w("Saved"):refusal(w,x.code));};
- const cols:Col<R>[]=[{t:w("Code"),f:r=><code>{keyOf(kind,r)}</code>,sort:r=>keyOf(kind,r)},{t:w("Name or value"),f:r=><b>{valueOf(kind,r,opt)}</b>},{t:w("State"),f:r=><Badge s={stateOf(r)}/>}];
+ const cols:Col<R>[]=[{t:w("Code"),f:r=><code>{keyOf(kind,r)}</code>,sort:long?undefined:r=>keyOf(kind,r)},{t:w("Name or value"),f:r=><b>{valueOf(kind,r,opt)}</b>},{t:w("State"),f:r=><Badge s={stateOf(r)}/>}];
  return <Page>
   <Head icon={<Settings aria-hidden="true"/>} title={w("Billing setup")} sub={w("Set once by the hospital. One person proposes, another approves.")}><Actions items={[add]} open={open} setOpen={setOpen} onDone={done}/></Head>
   <Tabs label={w("Billing setup")} items={SETUP_TABS.map(([k,l])=>({key:k,label:w(l)}))} value={kind} onChange={k=>{setKind(k);setOpen(null);setSel(null);}}/>
-  {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  <List label={label} rows={rows} cols={cols} rowKey={r=>keyOf(kind,r)} search={r=>keyOf(kind,r)+" "+valueOf(kind,r,opt)} chips={["Active","Proposed","Retired"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[stateOf(r)]}
+  {failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  <List key={kind} label={label} rows={rows} server={long?{q:paged.typed,onQ:paged.setTyped,chip,onChip:setChip,counts:{All:inAll,Active:states.ACTIVE??0,Proposed:states.DRAFT??0,Retired:states.RETIRED??0},sort:0,onSort:()=>undefined,page:paged.page,onPage:paged.onPage,total:paged.total,all:inAll,hasNext:paged.hasNext,busy:paged.busy}:undefined} cols={cols} rowKey={r=>keyOf(kind,r)} search={r=>keyOf(kind,r)+" "+valueOf(kind,r,opt)} chips={["Active","Proposed","Retired"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[stateOf(r)]}
    sel={sel} onSel={setSel} empty={w("Nothing to show.")}
    panel={r=><><h2>{valueOf(kind,r,opt)}</h2><KV rows={[[w("Code"),keyOf(kind,r)],[w("State"),<Badge key="s" s={stateOf(r)}/>]]}/>
     {stateOf(r)==="Proposed"&&<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
@@ -89,9 +93,10 @@ export function BillingSetup(){
     {stateOf(r)==="Active"&&<Row><Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config")} reason={w("Your job does not change billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}</>}/>
   <Card title={w("Services charged automatically")}>
    {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
-   :listOf(auto.data).length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th></tr></thead>
-    <tbody>{listOf(auto.data).map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))} · {str(r.source_code??"")}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code></td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
-   :<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
+   :auto.rows.length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th></tr></thead>
+    <tbody>{auto.rows.map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))} · {str(r.source_code??"")}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code> {str(r.charge_description)}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
+   :<p style={{color:"var(--muted)"}}>{auto.busy?w("Searching…"):w("Nothing to show.")}</p>}
+   {(auto.hasNext||auto.page>0)&&<Pager page={auto.page} pages={Math.ceil(auto.total/12)} hasNext={auto.hasNext} busy={auto.busy} onPage={auto.onPage}/>}
   </Card>
   <Card title={w("Receipt and invoice templates")}>
    {tpl.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>

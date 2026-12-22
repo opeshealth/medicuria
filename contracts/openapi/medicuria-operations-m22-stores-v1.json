@@ -6616,6 +6616,592 @@
         "x-required-permission": "m21:order",
         "description": "Drawn Supplier invoice with lines (S326): the invoice total and its quantity lines recorded together; idempotent by commandId."
       }
+    },
+    "/api/v1/operations/M22/stores/office/items": {
+      "post": {
+        "operationId": "StockLifecycleApi_post_items",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "201": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "office.createItem",
+        "x-required-permission": "m22:reorder",
+        "description": "New item (drawn \"New item\"): item, profile and reorder levels in one transaction; no stock. 409 item_code_exists; 409 item_name_exists until confirmSimilarName. Medicines are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sku",
+                  "title",
+                  "unit",
+                  "stockClass",
+                  "commandId"
+                ],
+                "properties": {
+                  "sku": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "stockClass": {
+                    "type": "string",
+                    "enum": [
+                      "GENERAL_SUPPLIES",
+                      "HOUSEKEEPING",
+                      "LINEN",
+                      "STATIONERY",
+                      "MAINTENANCE_SPARES"
+                    ]
+                  },
+                  "reorderPoint": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "maximum": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "reorderQuantity": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "confirmSimilarName": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "The person confirms that an item with the same name is another item."
+                  },
+                  "profile": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "titleFr": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "purchaseUnit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "issueUnit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "packFactor": {
+                        "type": "string"
+                      },
+                      "lotTracked": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "expiryTracked": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "sterile": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "hazardous": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "assetFlag": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "freezeSensitive": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "venClass": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "abcClass": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "barcode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "storageCondition": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultStore": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultZone": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultRack": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultShelf": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultBin": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "preferredSupplierRef": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "leadTimeDays": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "safetyStock": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "minimumLevel": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "coldChain": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "controlled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "standardCostMinor": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "currency": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Za-z]{3}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M22/stores/office/stores": {
+      "get": {
+        "operationId": "StockLifecycleApi_get_stores",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.stores",
+        "x-required-permission": "m22:read",
+        "description": "Recorded stores with their bins, empty ones too, and which are out of use: [{storeId,name,bins,retired,retiredReason,retiredAt}]."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/lifecycle/{kind}/{ref}": {
+      "get": {
+        "operationId": "StockLifecycleApi_get_lifecycle",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.position",
+        "x-required-permission": "m22:read",
+        "description": "In use or not, what remains on the shelf, and the open requests, purchases and transfers: {kind,ref,retired,retirement,history,remaining:[{itemId,sku,title,unit,lot,bin,onHand,reserved,held}],onHand,openRequests,openPurchases,parLevels,kits,transfersOnTheWay}",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "stores",
+                "bins"
+              ]
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Item id, store id (its Add store form) or bin code."
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/M22/stores/office/lifecycle/{kind}/{ref}/retire": {
+      "post": {
+        "operationId": "StockLifecycleApi_post_retire",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.retire",
+        "x-required-permission": "m22:reorder for items, m22:configure for stores and bins",
+        "description": "Takes an item, store or bin out of use with a reason; nothing is deleted. 409 open_work_confirm_required until confirmOpenWork when stock, requests, purchases or transfers remain; 409 item_stock_remains when retire_with_stock_allowed is 0; 409 already_retired. Afterwards an order, request or receipt answers 409 item_retired, and a receipt or transfer into the store or bin 409 bin_retired.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "stores",
+                "bins"
+              ]
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Item id, store id (its Add store form) or bin code."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason",
+                  "commandId"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "confirmOpenWork": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M22/stores/office/lifecycle/{kind}/{ref}/bring-back": {
+      "post": {
+        "operationId": "StockLifecycleApi_post_bring_back",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.bringBack",
+        "x-required-permission": "m22:reorder for items, m22:configure for stores and bins",
+        "description": "Brings an item, store or bin back into use with a reason. 409 not_retired.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "stores",
+                "bins"
+              ]
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Item id, store id (its Add store form) or bin code."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason",
+                  "commandId"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

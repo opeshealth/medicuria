@@ -4,6 +4,7 @@
  * list with chips, sort, export and print, the pending banner, KPI tiles, timeline and the "Not connected" line. It emits the drawing's own
  * class names inside `.dw-11`; pay.module.css holds only the few app rules that differ (flat, icon scale, control heights, focus).
  */
+import {DateInput} from "../../ui/DateInput";
 import {Check,CircleAlert,Download,Plug,Printer,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState,type ReactNode} from "react";
@@ -278,7 +279,7 @@ export function PayForm({title,intro,fields,submit,onClose,onSubmit,offReason,in
      ?<select id={id} value={v[f.name]} required={f.required} onChange={e=>set(f.name,e.target.value)}><option value="">—</option>{(f.options??[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
      :f.type==="area"?<textarea id={id} rows={f.rows??3} maxLength={f.maxLength} value={v[f.name]} onChange={e=>set(f.name,e.target.value)}/>
      :f.type==="file"?<input id={id} type="file" onChange={e=>set(f.name,e.target.files?.[0]?.name??"")}/>
-     :<input id={id} type={f.type??"text"} inputMode={f.type==="number"?"decimal":undefined} min={f.min} max={f.max} maxLength={f.maxLength} value={v[f.name]} onChange={e=>set(f.name,e.target.value)}/>;
+     :<DateInput id={id} type={f.type??"text"} inputMode={f.type==="number"?"decimal":undefined} min={f.min} max={f.max} maxLength={f.maxLength} value={v[f.name]} onChange={e=>set(f.name,e.target.value)}/>;
     return <label key={f.name} htmlFor={id}>{lab}{control}{f.hint&&<small className="fnote">{f.hint}</small>}</label>;
    })}
    {extra}

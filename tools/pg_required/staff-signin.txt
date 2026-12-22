@@ -9,3 +9,4 @@ AccountStatusPgTest
 DeviceBlockPgTest
 SignInEventsPgTest
 StaffAdminPgTest
+StaffAccountPgTest

@@ -360,9 +360,9 @@ function tabCount(panel:OfficePanel,loaded:Loaded,ctx:OfficeCtx):string|null{
 export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea?:string;lang:Lang}){
  const role=officeRoleFor(workArea);const board=role?OFFICE_DASHBOARDS[role]:null;
  const {sources,loaded,at,refresh}=useOfficeSources(board,state);
- // The reception welcome card names who is signed in: the staff directory's name, job and department, else the session's user.
- const directory=useStaffDirectory(),entry=directory.find(state.staffId);
- const who:ReceptionWho={name:entry?.displayName?.trim()||state.user||null,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
+ // The reception welcome card names who is signed in as the top bar does (read by the server with the session), else as the staff directory does.
+ const directory=useStaffDirectory(),entry=directory.find(state.staffId),own=state.person;
+ const who:ReceptionWho={name:own?.name||entry?.displayName?.trim()||state.user||null,job:own?.title||entry?.role?.trim()||null,department:own?.department||entry?.department?.trim()||null};
  if(!board)return null;
  // Cashier, billing officer and finance manager: the owner’s drawn home of the confirmed job (FINAL-cashier.html); an unknown job keeps the billing board.
  const job=board.id==="finance"?financeJobFor(state.roleProfile):null;

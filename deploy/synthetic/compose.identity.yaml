@@ -2,7 +2,8 @@
 # Use with the stack's other files, after compose.e2e.yaml (which gives the web app its secrets folder):
 #   docker compose -f compose.yaml -f compose.e2e.yaml -f compose.identity.yaml up -d
 # identity-init (init/identity-init.sh) creates the database, roles and logins, applies services/identity/db and writes the web app's
-# two connection settings. It finishes before the web app starts, and is safe to run again.
+# two connection settings. It finishes before the web app starts, and is safe to run again. m33-grant-sync then keeps operations-core in step with the
+# jobs an administrator gives.
 services:
   identity-init:
     image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
@@ -15,6 +16,49 @@ services:
       - ../../services:/services:ro
     depends_on:
       postgres: { condition: service_healthy }
+      # The operations grants table must exist before its feed is allowed to write it.
+      db-init: { condition: service_completed_successfully }
+
+  # Copies the jobs approved on screen to operations-core within 15 seconds, and their end the same way (deploy/production/M33_GRANT_SYNC.md).
+  # The persona roster of this stack (source_ref SYNTHETIC-ROSTER-NOT-REAL) is never touched.
+  m33-grant-sync:
+    image: medicuria-synthetic/web
+    restart: unless-stopped
+    networks: [backend]
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    working_dir: /app
+    entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec node services/identity/sync/workforce_grant_sync_main.mjs run"]
+    environment:
+      MEDICURIA_GRANT_SYNC_CA_FILE: /run/medicuria/ca.pem
+      MEDICURIA_GRANT_SYNC_KEEP_SOURCE_REF: SYNTHETIC-ROSTER-NOT-REAL
+      MEDICURIA_GRANT_SYNC_FEED_HOST: postgres
+      MEDICURIA_GRANT_SYNC_FEED_PORT: "5432"
+      MEDICURIA_GRANT_SYNC_FEED_DATABASE: identity_synthetic_test
+      MEDICURIA_GRANT_SYNC_FEED_USER: medicuria_identity_roster
+      MEDICURIA_GRANT_SYNC_FEED_PASSWORD_FILE: /run/medicuria/feed.pw
+      MEDICURIA_GRANT_SYNC_OPERATIONS_HOST: postgres
+      MEDICURIA_GRANT_SYNC_OPERATIONS_PORT: "5432"
+      MEDICURIA_GRANT_SYNC_OPERATIONS_DATABASE: operations_synthetic_test
+      MEDICURIA_GRANT_SYNC_OPERATIONS_USER: medicuria_operations_grant_writer
+      MEDICURIA_GRANT_SYNC_OPERATIONS_PASSWORD_FILE: /run/medicuria/operations.pw
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: grant-sync } }
+    healthcheck:
+      test: ["CMD", "node", "services/identity/sync/workforce_grant_sync_main.mjs", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      identity-init: { condition: service_completed_successfully }
+
+  # Reads the clinical rights of staff added on screen from the identity database; identity-init writes that connection into its settings.
+  clinical-core:
+    depends_on:
+      identity-init: { condition: service_completed_successfully }
 
   web:
     depends_on:

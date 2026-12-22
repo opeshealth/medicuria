@@ -28,9 +28,12 @@ export const OPTION_SOURCES:Record<string,{path:string;map:(r:Row)=>Opt|null}>={
 };
 
 /** Unique options from rows, first label wins. */
-export function toOptions(source:string,rows:unknown):Opt[]{
+export function toOptions(source:string,rows:unknown,withRetired=false):Opt[]{
  const src=OPTION_SOURCES[source];if(!src||!Array.isArray(rows))return [];
  const seen=new Set<string>();const out:Opt[]=[];
- for(const r of rows){if(!r||typeof r!=="object")continue;const o=src.map(r as Row);if(o&&!seen.has(o[0])){seen.add(o[0]);out.push(o);}}
+ for(const r of rows){if(!r||typeof r!=="object")continue;
+  // Something out of use is not offered for new work; the service refuses it as well.
+  if(!withRetired&&((r as Row).retired===true||(r as Row).storeRetired===true))continue;
+  const o=src.map(r as Row);if(o&&!seen.has(o[0])){seen.add(o[0]);out.push(o);}}
  return out;
 }

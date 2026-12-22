@@ -20,8 +20,7 @@ export const GovernedConfigPanel=nextDynamic(()=>import("../../../../components/
 export const ProxyAccessWorkbench=nextDynamic(()=>import("../../../../components/patient-portal/ProxyAccessWorkbench").then(m=>m.ProxyAccessWorkbench));
 export const M14Workbench=nextDynamic(()=>import("../../../../components/surgery-and-theatre/M14Workbench").then(m=>m.M14Workbench));
 export const SpecialtyPackageScreen=nextDynamic(()=>import("../../../../components/specialty/SpecialtyPackageScreen").then(m=>m.SpecialtyPackageScreen));
-export const InsuranceWorkbench=nextDynamic(()=>import("../../../../components/insurance/InsuranceWorkbench").then(m=>m.InsuranceWorkbench));
-export const PayersAndPlans=nextDynamic(()=>import("../../../../components/insurance/PayersAndPlans").then(m=>m.PayersAndPlans));
+export const DrawnInsurance=nextDynamic(()=>import("../../../../components/billing-and-cashier/cx/InsuranceRoute").then(m=>m.DrawnInsurance));
 export const BloodBankWorkbench=nextDynamic(()=>import("../../../../components/blood-bank/BloodBankWorkbench").then(m=>m.BloodBankWorkbench));
 export const SpecialtyWorkbench=nextDynamic(()=>import("../../../../components/specialty/SpecialtyWorkbench").then(m=>m.SpecialtyWorkbench));
 export const BillingWorkbench=nextDynamic(()=>import("../../../../components/billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench));

@@ -16,7 +16,7 @@ import {AlertTriangle,BarChart3,Bell,Building2,Clock,Dot,Droplet,Eye,FileText,Fl
 import {ResultReviewDrawer} from "./drawn/DoctorOrderForms";
 import {useToast,type Icon} from "./drawn/Kit";
 import {REVIEWS_URL,askDepartment,parseReviews,text,useDesk,type ResultItem,type Review,type Reviews} from "./desk";
-import {MoreScreens} from "./MoreScreens";
+import {PageMore} from "./PageMore";
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {bff} from "../../../lib/clinical-bff";
 import {intentIds} from "../../../lib/uuid";
@@ -237,7 +237,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   say(fill(t.doneOne,{n:name(item.patientId)}));
  };
  const doneShown=done.filter(v=>!q||[name(v.patientId),testName(v)].some(x=>x.toLocaleLowerCase().includes(q)));
- // The three extra lists: from "Other screens" as drawn, or beside the four tabs when the hospital sets it (doctorDesk.resultLists). One that is open keeps its tab.
+ // The three extra lists: from More in the page head, or beside the four tabs when the hospital sets it (doctorDesk.resultLists). One that is open keeps its tab.
  const extraLists=[{key:"labReports" as const,label:t.labReports,icon:FlaskConical,count:lab.phase==="ready"?(lab.data??[]).length:undefined},
   {key:"imgRequests" as const,label:t.imgRequests,icon:ScanLine,count:imgReq.phase==="ready"?(imgReq.data??[]).length:undefined},
   {key:"imgReports" as const,label:t.imgReports,icon:ScanLine,count:imaging.phase==="ready"?(imaging.data??[]).length:undefined}];
@@ -245,7 +245,8 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const screenOf=(r:Row)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
  const anyReady=reads.some(([,p])=>p==="ready");
  return <Dw2Page data-drawn-results="">
-  <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title"/>
+  <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title" actions={<PageMore lang={lang} screens={["M11-S09","M12-S07"]}
+   items={desk.resultLists==="TABS"?[]:extraLists.map(x=>({key:x.key,icon:x.icon,label:x.label+(x.count===undefined?"":" ("+x.count+")"),onClick:()=>{setTab(x.key);setQuery("");}}))}/>}/>
   {toast}
   {opened&&<ResultReviewDrawer key={opened.item.key} lang={lang} item={opened.item} who={who[opened.item.patientId]} desk={desk} done={opened.done} onClose={()=>setOpened(null)} onReviewed={afterReview}/>}
   <DrawnTabs idPrefix="res" label={t.tabs} active={tab} onChange={v=>{setTab(v);setKind("all");}} tabs={[
@@ -356,8 +357,6 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
     {key:"blood",label:t.blood,value:all.filter(r=>kindOf(r)==="blood").length,tone:"red"}]}/></DrawnChart>
    <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRows label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
-  <MoreScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M11-S09","M12-S07"]} lang={lang}
-   extras={desk.resultLists==="TABS"?[]:extraLists.map(x=>({key:x.key,icon:x.icon,label:x.label+(x.count===undefined?"":" ("+x.count+")"),onClick:()=>{setTab(x.key);setQuery("");}}))}/>
  </Dw2Page>;
 }
 export default ResultsInbox;

@@ -90,6 +90,28 @@ export function urgentView(figures){
  return {shown,allLocked:figures.length>0&&shown.length===0,hot:shown.some(f=>(f.count??0)>0)};
 }
 
+/** One state per list this job may read, for the all-clear of the alert card (alert-verdict.mjs): rows kept after a failed refresh are not fresh. */
+export function attentionStates(loaded){
+ return SOURCE_KEYS.map(k=>loaded[k]).filter(r=>r?.phase!=="denied").map(r=>!r||r.phase==="loading"?"loading":hasRows(r)&&!r.failed?"ok":"unread");
+}
+
+/**
+ * The department list: the facility queue plus the later views of the same service, a case listed once. A later view still on its way is undefined:
+ * the queue is shown at once and marked waiting. A later view that failed marks the list as incomplete (more), never as complete.
+ */
+export function mergeDepartment(first,later){
+ if(!hasRows(first))return first;
+ const rows=[...(first.rows??[])],seen=new Set(rows.map(r=>r.caseId));let more=!!first.more,waiting=false;
+ for(const l of later){
+  if(!l){waiting=true;continue;}
+  if(!hasRows(l)){more=true;continue;}
+  if(l.more)more=true;
+  for(const r of l.rows??[])if(!seen.has(r.caseId)){seen.add(r.caseId);rows.push(r);}
+ }
+ if(waiting)return {phase:"ready",rows,more:true,waiting:true};
+ return rows.length||more?{phase:"ready",rows,more}:first;
+}
+
 /** Counts by the server's stage, in the canonical stage order; null unless the queue read succeeded. Truncated -> "more". */
 export function stageCounts(read){
  if(!hasRows(read))return null;

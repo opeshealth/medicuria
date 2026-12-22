@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -111,7 +112,7 @@ type Shared={t:Dict;lang:Locale};
 function loadState(status:number):Load{return status===401?"signin":status===403?"forbidden":"error";}
 function Field({lang,label,value,onChange,type="text",required=false}:{lang:Locale;label:string;value:string;onChange:(v:string)=>void;type?:string;required?:boolean}){
  if(type==="datetime-local")return <KitField lang={lang} label={label} required={required}><FacilityDateTimeInput lang={lang} required={required} value={value} onChange={onChange}/></KitField>;
- return <KitField lang={lang} label={label} required={required}><input autoComplete="off" spellCheck={false} type={type}
+ return <KitField lang={lang} label={label} required={required}><DateInput autoComplete="off" spellCheck={false} type={type}
   value={value} onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 /** Device names come from the device list; an identifier is never shown. */

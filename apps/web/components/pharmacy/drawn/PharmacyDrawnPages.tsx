@@ -6,6 +6,7 @@
  * Reads and commands are the pharmacy service's own (/api/pharmacy/proxy). A drawn part with no service yet stays in its drawn place,
  * disabled, with the reason read out by screen readers. Nothing here is sample data.
  */
+import {DateInput} from "../../ui/DateInput";
 import {SupplierProfilePage} from "./Pharmacy360";
 import {PharmacyMedicineRequests} from "../../stores/PharmacyMedicineRequests";
 import Link from "next/link";
@@ -105,7 +106,9 @@ function QueuePage(){
  const {order}=useFocus();
  useOnce(!!order&&!!q.rows,()=>{const r=q.rows?.find(x=>s(x.orderRef).toLowerCase()===order!.toLowerCase());if(r)q.disp(r);});
  return <>
-  <Bar><B icon={Play} primary off={!next&&say("Nothing is waiting","Rien n’attend")} onClick={()=>next&&q.disp(next)}>{say("Take next prescription","Prendre l’ordonnance suivante")}</B><B icon={Barcode} onClick={()=>q.drawer.open({title:say("Scan barcode","Scanner le code-barres"),body:<ScanForm q={q}/>})}>{say("Scan barcode","Scanner le code-barres")}</B></Bar>
+  <Bar><B icon={Play} primary off={!next&&say("Nothing is waiting","Rien n’attend")} onClick={()=>next&&q.disp(next)}>{say("Take next prescription","Prendre l’ordonnance suivante")}</B><B icon={Barcode} onClick={()=>q.drawer.open({title:say("Scan barcode","Scanner le code-barres"),body:<ScanForm q={q}/>})}>{say("Scan barcode","Scanner le code-barres")}</B>
+   {/* The button is off: the reason in plain sight. */}
+   {!next&&q.raw!=="failed"&&<span aria-hidden="true" data-why-off>{waiting===null?say("Reading the queue…","Lecture de la file…"):say("No prescription is waiting.","Aucune ordonnance n’attend.")}</span>}</Bar>
   {q.raw==="failed"?<Note tone="danger" icon={AlertTriangle}>{say("The queue could not be read. This does not mean it is empty.","La file n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.")}</Note>
    :<QueueList rows={waiting} q={q} time={time}/>}
   {q.drawer.node}<LabelPreview id={q.labelFor} onClose={()=>q.setLabelFor("")} med={q.med}/>
@@ -895,7 +898,7 @@ function SettingsProposeForm({done}:{done:(m:string)=>void}){
  const [kind,setKind]=useState<PharmacySettingKind>("MOVEMENT_REASONS");
  const [f,setF]=useState<Record<string,string>>({});const [err,setErr]=useState("");
  const set=(k:string)=>(e:{target:{value:string}})=>setF(x=>({...x,[k]:e.target.value}));
- const field=(k:string,label:string,type="text")=><Field label={label}><input type={type} value={f[k]??""} onChange={set(k)} autoComplete="off" spellCheck={false}/></Field>;
+ const field=(k:string,label:string,type="text")=><Field label={label}><DateInput type={type} value={f[k]??""} onChange={set(k)} autoComplete="off" spellCheck={false}/></Field>;
  const yesNo=(k:string,label:string)=><Field label={label}><select value={f[k]??"false"} onChange={set(k)}><option value="false">{say("No","Non")}</option><option value="true">{say("Yes","Oui")}</option></select></Field>;
  const keyOf=()=>kind==="PRODUCT_CONTROL"?(f.key??"").trim():kind==="MOVEMENT_REASONS"?(f.key||"RECEIPT"):kind==="STATISTICS"?(f.key||"TRACER_MEDICINES"):kind==="DISPENSING"?(f.key||"SECOND_CHECK_SCOPE"):"DEFAULT";
  return <><p>{say("A new value is a proposal. It applies only after another authorised person approves it.","Une nouvelle valeur est une proposition. Elle ne s’applique qu’après l’approbation d’une autre personne autorisée.")}</p>

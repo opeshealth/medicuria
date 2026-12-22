@@ -19,6 +19,7 @@
  * One command id per intent (lib/nursing/task-direction commandIds), kept until the service answers:
  * a retry after a lost answer replays instead of writing twice. Content is only what the nurse types.
  */
+import {DateInput} from "../ui/DateInput";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Check,FilePen,NotebookText,Pencil,Plus,Save,Send,Undo2,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -168,7 +169,7 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
    {docFailed&&<p className={s.g} role="alert">{t.failed}</p>}
    {field("cp-problem",t.problem,<input className={s.in} id="cp-problem" maxLength={200} value={f.problem} aria-invalid={bad==="problem"||undefined} aria-required="true" onChange={e=>set("problem")(e.target.value)}/>,true)}
    <div className={s.row}>{area("cp-goal",t.goal,f.goal,v=>set("goal")(v))}{area("cp-acts",t.whatNursesDo,f.activities,v=>set("activities")(v))}</div>
-   {field("cp-review",t.reviewOn,<input className={s.in} id="cp-review" type="date" value={f.reviewOn} onChange={e=>set("reviewOn")(e.target.value)}/>)}
+   {field("cp-review",t.reviewOn,<DateInput className={s.in} id="cp-review" type="date" value={f.reviewOn} onChange={e=>set("reviewOn")(e.target.value)}/>)}
    <div className={s.field}><label className={s.label} htmlFor="cp-reason">{t.reason}</label>
     <select className={s.in} id="cp-reason" value={reason} onChange={e=>setReason(e.target.value)}><option value="">{t.chooseReason}</option>{NURSING_REASONS.plan.map(r=><option key={r.code} value={r.code}>{L==="fr"?r.fr:r.en}</option>)}</select></div>
    {msg&&<p className={s.g} role="status" aria-live="polite">{msg}</p>}

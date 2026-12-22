@@ -169,7 +169,7 @@ type KpiProps={key:string;label:string;Icon:typeof Pill;tone?:"warn"|"urg"|"ok";
  *  in place of the figure, at the tile's drawn size. */
 function Kpi({label,Icon,tone,value,href,state,pending}:KpiProps){
  const body=<><span aria-hidden="true"><Icon/></span>
-  <div><small>{label}</small>{pending?<><b aria-hidden="true">—</b><span className="visually-hidden">{pending}</span></>:state?<small className={styles.kpiNa} data-kind={state.kind} role="status" title={state.message}>{state.kind==="unavailable"&&/^(Not available yet|Pas encore disponible)/.test(state.message)?state.message.split(/\s*:\s/)[0]:state.message}</small>:<b>{value}</b>}</div></>;
+  <div><small>{label}</small>{pending?<><b aria-hidden="true">—</b><span className="visually-hidden">{pending}</span></>:state?<small className={styles.kpiNa} data-kind={state.kind} role="status" title={state.message}>{state.kind==="unavailable"?(/^(Not available yet|Pas encore disponible)/.test(state.message)?state.message.split(/\s*:\s/)[0]:state.message.split(/\.\s/)[0]):state.message}</small>:<b>{value}</b>}</div></>;
  const cls=tone?"cx-kpi "+tone:"cx-kpi";
  return <li>{href&&!state&&!pending?<Link className={cls} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<div className={cls} title={pending}>{body}</div>}</li>;
 }
@@ -392,7 +392,7 @@ function Shown({read,shown,t}:{read:Read<any>|undefined;shown:number;t:T}){
 /** page: the first page drawn before the address is read ("home" unless a caller or a server render asks for the Inpatients page). */
 export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{state:ShellState;lang:Lang;workArea?:string;page?:"home"|"inpatients"|ViewPage}){
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
- // Who is signed in, for the welcome card: the name and, when the staff directory knows them, the job and department.
+ // Who is signed in, for the welcome card: the words of the top bar (read by the server with the session), else those of the staff directory.
  const directory=useStaffDirectory(),me=directory.find(state.staffId??null);
  const t=useMemo(()=>({...NURSE_TEXT[lang],...STATE_TEXT[lang]}) as T,[lang]);
  const charge=isChargeView(workArea);
@@ -759,11 +759,11 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const dayFigures=useNurseDayFigures(lang,reportDay,todayDay,facilityInstant,hasRows(loaded.triageQueue)?rows<TriageWaiting>("triageQueue"):null,hasRows(loaded.doses)||loaded.doses?.phase==="empty"?(loaded.doses?.total??doses.length):null);
  const dayLabel=(()=>{try{return new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(reportDay+"T12:00:00Z"));}catch{return reportDay;}})();
  const dayPicker=(go?:boolean)=><NurseDayPicker lang={lang} day={reportDay} today={todayDay} label={dayLabel} onDay={d=>{setReportDay(d);if(go){setPage("reports");window.scrollTo(0,0);}}}/>;
- const job=me?.role?.trim()?(lang==="fr"?frenchRoleTitle(me.role.trim())??me.role.trim():me.role.trim()):t.title;
+ const ownJob=state.person?.title||me?.role?.trim(),job=ownJob?(lang==="fr"?frenchRoleTitle(ownJob)??ownJob:ownJob):t.title;
  const welcome=<div className="cx-greet" data-nurse-welcome>
   <span>{h.welcome}</span>
-  <b>{me?.displayName?.trim()||state.user||"—"}</b>
-  <span className="m" suppressHydrationWarning>{[job,me?.department?.trim()].filter(Boolean).join(" | ")} · {today.long}</span>
+  <b>{state.person?.name||me?.displayName?.trim()||state.user||"—"}</b>
+  <span className="m" suppressHydrationWarning>{[job,state.person?.department||me?.department?.trim()].filter(Boolean).join(" | ")} · {today.long}</span>
  </div>;
  const next=waitingTriage[0];
  // "Resume": a triage already called or under way (oldest first), opened where it was left. With none, the button stays, disabled, and says why.
@@ -996,7 +996,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   const w=MORE_TEXT[lang];
   const id="nurse-"+page+"-title";
   const dept=me?.department?.trim()||"";
-  const myName=me?.displayName?.trim()||state.user||w.me;
+  const myName=state.person?.name||me?.displayName?.trim()||state.user||w.me;
   const count=(read:Read<any>|undefined,n:number)=>read&&hasRows(read)?String(n):"—";
   const pend=(key:string,label:string,Icon:typeof Pill):KpiProps=>({key,label,Icon,pending:w.figureNotYet});
   const minutesPlain=(x:number)=>x<60?String(x):waitText(x,lang);

@@ -98,12 +98,14 @@ public final class CredentialStore {
    * Ends every session of this person issued before now (V405 sessions_valid_after, read by the web server's session check). Used when
    * the account is suspended or closed. Returns false when the person has no credentials here.
    */
-  public boolean endSessions(UUID cell, UUID userRef, Instant now) throws Exception {
+  public boolean endSessions(UUID cell, UUID userRef, Instant now) throws Exception { return endSessions(cell, userRef, now, "account suspended or closed"); }
+  /** The same, with the reason written in the audit: also used when a job was given or taken away, so the next sign-in carries it. */
+  public boolean endSessions(UUID cell, UUID userRef, Instant now, String why) throws Exception {
     try (var c = tx()) {
       Row row = lockRowByUserRef(c, cell, userRef);
       if (row == null) return false;
       update(c, "UPDATE medicuria_signin.credentials SET sessions_valid_after=? WHERE cell_id=? AND staff_id=?", Timestamp.from(now), cell, row.staffId);
-      audit(c, cell, row.staffId, "SESSIONS_ENDED", null, null, "account suspended or closed", now);
+      audit(c, cell, row.staffId, "SESSIONS_ENDED", null, null, why, now);
       c.commit();
       return true;
     }
@@ -216,6 +218,12 @@ public final class CredentialStore {
           c.commit();
           return refused();
         }
+        if (row.oneTimePasswordExpired(now)) {
+          // Right one-time password, but too late: the same refusal as any other, audited with why. A new one is issued by an administrator.
+          audit(c, cell, row.staffId, "ONE_TIME_PASSWORD_EXPIRED", method.name(), null, null, now);
+          c.commit();
+          return refused();
+        }
         if (barred(cell, row.userRef)) {
           // Right secret, but the workforce account is suspended or closed: the same refusal as any other, audited with why.
           audit(c, cell, row.staffId, "ACCOUNT_STATUS_REFUSED", method.name(), null, null, now);
@@ -241,6 +249,11 @@ public final class CredentialStore {
         Row row = lockRow(c, cell, staffId);
         if (row == null || !row.mustSetPassword) return SetResult.NOT_EXPECTED;
         if (row.state().adminLocked() || !hasher.verify(oneTimePassword, row.passwordHash)) return SetResult.WRONG_CURRENT_SECRET;
+        if (row.oneTimePasswordExpired(now)) {
+          audit(c, cell, staffId, "ONE_TIME_PASSWORD_EXPIRED", null, null, null, now);
+          c.commit();
+          return SetResult.WRONG_CURRENT_SECRET;
+        }
         if (newPassword == null || newPassword.length < MIN_PASSWORD || Arrays.equals(newPassword, oneTimePassword)) return SetResult.PASSWORD_TOO_SHORT;
         SetResult pinCheck = pinCheck(s, newPin, staffId);
         if (pinCheck != SetResult.OK) return pinCheck;
@@ -722,6 +735,90 @@ public final class CredentialStore {
     return browser + " on " + system;
   }
 
+  // ---- one-time password of a new staff account (V435) ------------------------------------------------------------------------
+
+  /** The value is in this answer only; the database holds its hash. */
+  public record OneTimePassword(String value, Instant expiresAt) {}
+  /** Why no one-time password was issued: already_issued (this command id), already_active (own password set) or staff_id_taken. */
+  public static final class NotIssued extends Exception {
+    public NotIssued(String code) { super(code, null, false, false); }
+  }
+
+  /**
+   * Issues the one-time password of an approved account, or a new one when it was lost or has expired. The caller has checked, in the identity
+   * database, that the issuer may do it and that the account is approved. The first issue creates the sign-in account; the next ones replace
+   * the hash, so an earlier value stops working, and clear a lock that wrong attempts left. Refused once the person has set their own
+   * password: recovery is another path. The hash, the issue record and the audit row (without the value) commit together. A repeated command
+   * id is refused, because the value cannot be shown again.
+   */
+  public OneTimePassword issueOneTimePassword(UUID cell, String staffId, UUID userRef, boolean passwordOnly, UUID issuer, UUID command, Instant now) throws Exception {
+    if (!StaffId.isValid(staffId)) throw new IllegalArgumentException("not a generated staff ID");
+    if (userRef.equals(issuer)) throw new IllegalArgumentException("nobody issues a one-time password to themselves");
+    char[] value = new char[14];
+    for (int i = 0; i < value.length; i++) value[i] = CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length()));
+    String shown = new String(value), hash;
+    try { hash = hasher.hash(value); } finally { wipe(value); }
+    try (var c = tx()) {
+      // One issue at a time for a command and for a person.
+      for (String key : new String[] {"command:" + command, "person:" + userRef})
+        try (var q = c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")) { q.setString(1, "one-time-password:" + key); q.executeQuery().close(); }
+      try (var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.one_time_password_issues WHERE cell_id=? AND command_id=?")) {
+        q.setObject(1, cell); q.setObject(2, command);
+        try (var r = q.executeQuery()) { if (r.next()) throw new NotIssued("already_issued"); }
+      }
+      settings(c, cell);
+      Instant expires;
+      try (var q = c.prepareStatement("SELECT one_time_password_hours FROM medicuria_signin.settings WHERE cell_id=?")) {
+        q.setObject(1, cell);
+        try (var r = q.executeQuery()) { r.next(); expires = now.plus(Duration.ofHours(r.getInt(1))); }
+      }
+      Row row = lockRowByUserRef(c, cell, userRef);
+      if (row == null) {
+        if (lockRow(c, cell, staffId) != null) throw new NotIssued("staff_id_taken");
+        update(c, "INSERT INTO medicuria_signin.credentials(cell_id,staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,created_by,password_only,one_time_password_expires_at) VALUES (?,?,?,?,true,NULL,true,?,?,?)",
+            cell, staffId, userRef, hash, issuer, passwordOnly, Timestamp.from(expires));
+        audit(c, cell, staffId, "ACCOUNT_CREATED", null, issuer, null, now);
+      } else {
+        if (!row.staffId.equals(staffId)) throw new NotIssued("staff_id_taken");
+        if (!row.mustSetPassword) throw new NotIssued("already_active");
+        update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,one_time_password_expires_at=?,password_only=?,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+            hash, Timestamp.from(expires), passwordOnly, cell, staffId);
+        saveState(c, cell, staffId, SignInLimiter.State.FRESH);
+      }
+      update(c, "INSERT INTO medicuria_signin.one_time_password_issues(cell_id,command_id,staff_id,issued_by,issued_at,expires_at) VALUES (?,?,?,?,?,?)",
+          cell, command, staffId, issuer, Timestamp.from(now), Timestamp.from(expires));
+      audit(c, cell, staffId, "ONE_TIME_PASSWORD_ISSUED", null, issuer, null, now);
+      c.commit();
+      return new OneTimePassword(shown, expires);
+    }
+  }
+
+  /** The sign-in half of an account's state, by person: is their own password set, and until when does the one-time password work. */
+  public record FirstSignIn(boolean ownPasswordSet, Instant oneTimePasswordExpiresAt) {}
+  public java.util.Map<UUID, FirstSignIn> firstSignIns(UUID cell, java.util.Collection<UUID> people) throws Exception {
+    var out = new java.util.HashMap<UUID, FirstSignIn>();
+    try (var c = db.open(); var q = c.prepareStatement("SELECT user_ref,must_set_password,one_time_password_expires_at FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=ANY(?)")) {
+      q.setObject(1, cell);
+      q.setArray(2, c.createArrayOf("uuid", people.toArray()));
+      try (var r = q.executeQuery()) {
+        while (r.next()) { Timestamp t = r.getTimestamp(3); out.put(r.getObject(1, UUID.class), new FirstSignIn(!r.getBoolean(2), t == null ? null : t.toInstant())); }
+      }
+    }
+    return out;
+  }
+
+  /** Hospital setting identity.staff_account_id_prefix: for an account added without a staff ID from HR. */
+  public String accountIdPrefix(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_id_prefix FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital"); return r.getString(1); }
+    }
+  }
+  /** True when a sign-in account already uses this staff ID. */
+  public boolean staffIdUsed(UUID cell, String staffId) throws Exception {
+    return exists("SELECT 1 FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?", cell, staffId);
+  }
+
   /** The highest six-digit number already used with this prefix, or 0. */
   public int highestSequence(UUID cell, String prefix) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement(
@@ -742,7 +839,9 @@ public final class CredentialStore {
   // ---- helpers --------------------------------------------------------------------------------------------------------------
 
   private record Row(String staffId, UUID userRef, String passwordHash, boolean mustSetPassword, String pinHash, boolean mustSetPin,
-      int failures, Instant lockedUntil, boolean adminLocked, boolean passwordOnly) {
+      int failures, Instant lockedUntil, boolean adminLocked, boolean passwordOnly, Instant oneTimePasswordExpiresAt) {
+    /** A one-time password handed over by an administrator has an end (V435); earlier accounts have none. It no longer matters once the person set their own. */
+    boolean oneTimePasswordExpired(Instant now) { return mustSetPassword && oneTimePasswordExpiresAt != null && !now.isBefore(oneTimePasswordExpiresAt); }
     SignInLimiter.State state() { return new SignInLimiter.State(failures, lockedUntil, adminLocked); }
   }
 
@@ -777,7 +876,7 @@ public final class CredentialStore {
     }
   }
 
-  private static final String ROW_COLUMNS = "SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked,password_only FROM medicuria_signin.credentials ";
+  private static final String ROW_COLUMNS = "SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked,password_only,one_time_password_expires_at FROM medicuria_signin.credentials ";
 
   private static Row lockRow(Connection c, UUID cell, String staffId) throws SQLException {
     try (var q = c.prepareStatement(ROW_COLUMNS + "WHERE cell_id=? AND staff_id=? FOR UPDATE")) {
@@ -798,9 +897,9 @@ public final class CredentialStore {
   private static Row row(PreparedStatement q) throws SQLException {
     try (ResultSet r = q.executeQuery()) {
       if (!r.next()) return null;
-      Timestamp until = r.getTimestamp(8);
+      Timestamp until = r.getTimestamp(8), otpEnd = r.getTimestamp(11);
       return new Row(r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getString(5), r.getBoolean(6), r.getInt(7),
-          until == null ? null : until.toInstant(), r.getBoolean(9), r.getBoolean(10));
+          until == null ? null : until.toInstant(), r.getBoolean(9), r.getBoolean(10), otpEnd == null ? null : otpEnd.toInstant());
     }
   }
 

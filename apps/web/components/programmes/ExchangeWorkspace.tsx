@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {intentIds,requestIntent} from "../../lib/uuid";
 import {Activity,ArrowLeftRight,Baby,BadgeCheck,Ban,Banknote,BedDouble,BellRing,Boxes,Building2,Calculator,Check,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardList,Coins,Eye,FileCheck,FileSearch,FileSignature,FileText,Files,FlaskConical,Gauge,Gift,HandCoins,HeartPulse,IdCard,Inbox as InboxIcon,LayoutDashboard,Link2,List,Lock,LogIn,Megaphone,MessageSquareWarning,Pill,Play,PlugZap,Radio,Receipt,ReceiptText,RefreshCw,RotateCw,Save,Scale,Search,Send,ShieldCheck,Stethoscope,Syringe,TriangleAlert,Undo2,UserPlus,Wallet,type LucideIcon} from "lucide-react";
 import {programmeDisplayText} from "../../lib/programmes/pages";
@@ -78,7 +79,7 @@ export function Text({id,label,value,set,area,type="text",hint}:{id:string;label
   return <div className={`${styles.field} ${area?styles.wide:""}`}><FacilityDateTimeInput id={id} label={label} value={value} onChange={set} lang={lang}/>{hint&&<span className={styles.hint}>{hint}</span>}</div>;
  }
  return <div className={`${styles.field} ${area?styles.wide:""}`}><label htmlFor={id}>{label}</label>
-  {area?<textarea id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}/>:<input id={id} className={styles.input} type={type} value={value} onChange={e=>set(e.target.value)} autoComplete="off"/>}
+  {area?<textarea id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}/>:<DateInput id={id} className={styles.input} type={type} value={value} onChange={e=>set(e.target.value)} autoComplete="off"/>}
   {hint&&<span className={styles.hint}>{hint}</span>}</div>;
 }
 export function Pick({id,label,value,set,options}:{id:string;label:string;value:string;set:(v:string)=>void;options:string[]}){

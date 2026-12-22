@@ -25,6 +25,8 @@ const GET_ROUTES = [
  "me/requests",
  // V1520 departments with their head in force
  "departments/heads",
+ // V1538 my departments, a department's staff and history of heads, what is still missing, rosters waiting for my approval
+ "me/departments", "departments/gaps", `departments/${uuid}/staff`, `departments/${uuid}/lead-history`, "rosters/awaiting-approval",
  // V1500 attachments of a pay record (upload and download go through app/api/hr/pay-attachments, which allows larger bodies)
  "pay-attachments/(?:runs|adjustments|advances|settlements|declarations|periods|payments|part-month|pay-questions)/[A-Za-z0-9._:|-]{1,120}"
 ].map(re);
@@ -32,6 +34,8 @@ const POST_ROUTES = [
  "establishment/proposals", `establishment/proposals/${uuid}/decision`,
  // V1520 head of department: name one, and the second person's decision when the hospital asks for one
  `departments/${uuid}/head`, `department-head-changes/${uuid}/decision`,
+ // V1538 assistant head, and the onboarding choice of department and post
+ `departments/${uuid}/assistant`, `departments/${uuid}/assistant/end`, `department-assistant-changes/${uuid}/decision`, `staff/${uuid}/department-role`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
  "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,
  "me/requests",
@@ -74,6 +78,12 @@ export function safeQuery(search: URLSearchParams, path?: string): URLSearchPara
  for (const [k, v] of search.entries()) {
   if(path==="me/workday"){
    if(k!=="date"||out.has(k)||!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;
+   out.append(k,v);
+   continue;
+  }
+  // Who is on shift one day (own department when no unit is sent): a calendar day and a department code, nothing else.
+  if(path==="rosters/shifts"){
+   if(out.has(k)||!(k==="date"&&/^\d{4}-\d{2}-\d{2}$/.test(v)||k==="unit"&&/^[A-Za-z0-9_-]{1,40}$/.test(v)))return null;
    out.append(k,v);
    continue;
   }

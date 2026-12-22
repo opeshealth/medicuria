@@ -40,6 +40,9 @@ const T = {
   close: "Close search",
   searching: "Searching patients…",
   hint: "Use ↑ ↓ to navigate, Enter to open, Esc to close",
+  allTitle: "All my pages",
+  allPlaceholder: "Find a page by its name",
+  noPage: "No page has this name.",
   findTitle: "Find a patient or order",
   findPlaceholder: "Name, patient number or order number",
   ordersLabel: "Orders",
@@ -59,6 +62,9 @@ const T = {
   close: "Fermer la recherche",
   searching: "Recherche de patients…",
   hint: "Utilisez ↑ ↓ pour naviguer, Entrée pour ouvrir, Échap pour fermer",
+  allTitle: "Toutes mes pages",
+  allPlaceholder: "Trouver une page par son nom",
+  noPage: "Aucune page ne porte ce nom.",
   findTitle: "Trouver un patient ou une demande",
   findPlaceholder: "Nom, numéro de patient ou numéro de demande",
   ordersLabel: "Demandes",
@@ -78,6 +84,7 @@ export function GlobalSearchModal({
  lang,
  drawnFind = false,
  patientsDesk = null,
+ allPages = false,
  onNavigate,
 }: {
  open: boolean;
@@ -90,6 +97,8 @@ export function GlobalSearchModal({
  drawnFind?: boolean;
  /** Reception (drawing 4): the drawn Patients page. A patient opens there on their record (&patient=), the full search on the words (&q=). */
  patientsDesk?: string | null;
+ /** "All my pages" of the account menu: every page of the session under its work area, not only the first matches, and no patient search. */
+ allPages?: boolean;
  /** Tells the shell where a choice goes, so its menu follows when only the query of the address changes. */
  onNavigate?: (href: string) => void;
 }) {
@@ -188,11 +197,9 @@ export function GlobalSearchModal({
 
  const matchingScreens = useMemo(() => {
   const q = query.trim().toLowerCase();
-  if (!q) return screens.slice(0, 8);
-  return screens
-   .filter((s) => s.label.toLowerCase().includes(q) || s.moduleLabel.toLowerCase().includes(q))
-   .slice(0, 8);
- }, [screens, query]);
+  const found = q ? screens.filter((s) => s.label.toLowerCase().includes(q) || s.moduleLabel.toLowerCase().includes(q)) : screens;
+  return allPages ? found : found.slice(0, 8);
+ }, [screens, query, allPages]);
 
  const allResults = useMemo<ResultItem[]>(() => {
   const out: ResultItem[] = [];
@@ -252,6 +259,14 @@ export function GlobalSearchModal({
 
  const patientResults = allResults.filter((r) => r.kind === "patient");
  const screenResults = allResults.filter((r) => r.kind === "screen");
+ // The quick search shows one list of screens; "All my pages" one list for each work area, in the order of the menu.
+ const screenGroups = allPages
+  ? [...new Set(screenResults.map((r) => r.subtitle))].map((label) => ({ label, items: screenResults.filter((r) => r.subtitle === label) }))
+  : screenResults.length > 0 ? [{ label: t.screens as string, items: screenResults }] : [];
+ const title = allPages ? t.allTitle : drawnFind ? t.findTitle : t.title;
+ const placeholder = allPages ? t.allPlaceholder : drawnFind ? t.findPlaceholder : t.placeholder;
+ // Two of these dialogs can be on one page (search and all pages), so their lists have their own ids.
+ const listId = allPages ? "all-pages-listbox" : "global-search-listbox", optionId = allPages ? "ap-opt-" : "gs-opt-";
 
  return (
   <dialog
@@ -268,20 +283,20 @@ export function GlobalSearchModal({
   >
    <div className={styles.searchDialogHeader}>
     <Search size={20} aria-hidden="true" />
-    <h2 id={titleId} className={drawnFind ? styles.searchDialogTitle : "visually-hidden"}>{drawnFind ? t.findTitle : t.title}</h2>
+    <h2 id={titleId} className={drawnFind || allPages ? styles.searchDialogTitle : "visually-hidden"}>{title}</h2>
     <input
      ref={inputRef}
      type="search"
      role="combobox"
      aria-expanded={allResults.length > 0}
-     aria-controls="global-search-listbox"
-     aria-activedescendant={allResults[activeIndex] ? `gs-opt-${activeIndex}` : undefined}
+     aria-controls={listId}
+     aria-activedescendant={allResults[activeIndex] ? optionId + activeIndex : undefined}
      aria-autocomplete="list"
      value={query}
      onChange={(e) => setQuery(e.target.value)}
      onKeyDown={onKeyDown}
-     placeholder={drawnFind ? t.findPlaceholder : t.placeholder}
-     aria-label={drawnFind ? t.findPlaceholder : t.placeholder}
+     placeholder={placeholder}
+     aria-label={placeholder}
      className={styles.searchDialogInput}
     />
     <button type="button" onClick={onClose} className={styles.searchDialogClose} aria-label={t.close}>
@@ -292,7 +307,7 @@ export function GlobalSearchModal({
     {drawnFind && <p className={styles.searchDialogMeta} data-order-search={orders === "off" ? "not-connected" : "connected"}><strong>{t.ordersLabel}:</strong> {orders === null ? t.ordersHint : orders === "denied" ? t.ordersDenied : orders === "off" ? t.ordersNotConnected : t.ordersFound(orders)}</p>}
     {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
     {allResults.length > 0 && (
-     <div id="global-search-listbox" role="listbox" aria-label={t.title}>
+     <div id={listId} role="listbox" aria-label={title}>
       {patientResults.length > 0 && (
        <div className={styles.searchGroup} role="group" aria-label={t.patients}>
         <p className={styles.searchGroupLabel} aria-hidden="true">{t.patients}</p>
@@ -302,7 +317,7 @@ export function GlobalSearchModal({
           return (
            <li
             key={item.key}
-            id={`gs-opt-${idx}`}
+            id={optionId + idx}
             role="option"
             aria-selected={idx === activeIndex}
             className={styles.searchItem}
@@ -322,16 +337,16 @@ export function GlobalSearchModal({
         </ul>
        </div>
       )}
-      {screenResults.length > 0 && (
-       <div className={styles.searchGroup} role="group" aria-label={t.screens}>
-        <p className={styles.searchGroupLabel} aria-hidden="true">{t.screens}</p>
+      {screenGroups.map((group) => (
+       <div key={group.label} className={styles.searchGroup} role="group" aria-label={group.label}>
+        <p className={styles.searchGroupLabel} aria-hidden="true">{group.label}</p>
         <ul className={styles.searchList} role="presentation">
-         {screenResults.map((item) => {
+         {group.items.map((item) => {
           const idx = allResults.indexOf(item);
           return (
            <li
             key={item.key}
-            id={`gs-opt-${idx}`}
+            id={optionId + idx}
             role="option"
             aria-selected={idx === activeIndex}
             className={styles.searchItem}
@@ -342,7 +357,7 @@ export function GlobalSearchModal({
             <LayoutGrid size={18} aria-hidden="true" />
             <span>
              <strong>{item.title}</strong>
-             <small>{item.subtitle}</small>
+             {!allPages && <small>{item.subtitle}</small>}
             </span>
             <ArrowRight size={16} aria-hidden="true" />
            </li>
@@ -350,11 +365,11 @@ export function GlobalSearchModal({
          })}
         </ul>
        </div>
-      )}
+      ))}
      </div>
     )}
     {!loading && allResults.length === 0 && (
-     <p className={styles.searchDialogMeta}>{query.trim() ? t.noMatch : t.empty}</p>
+     <p className={styles.searchDialogMeta}>{allPages ? t.noPage : query.trim() ? t.noMatch : t.empty}</p>
     )}
    </div>
    <div className={styles.searchDialogFoot}>

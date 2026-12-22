@@ -22,7 +22,8 @@ import {EncounterPicker,NotePicker,PatientPicker,patientLabel,usePatientIdentiti
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "../DrawnMore";
+import {PageMore} from "../PageMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead,type ReadPhase} from "../DrawnMore";
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
@@ -226,7 +227,8 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const levels:Record<Level,number>={routine:0,urgent:0,emergency:0};
  for(const r of [...sentAll,...received])levels[levelOf(r)]++;
  return <Dw2Page data-drawn-referrals="">
-  <DrawnHead icon={LayoutGrid} title={t.title} line={t.line} id="rf2-title" actions={<button type="button" className={"button-primary "+drawn.headAction} onClick={()=>{setNotice("");setReferring(true);}}><Send aria-hidden="true"/>{t.refer}</button>}/>
+  <DrawnHead icon={LayoutGrid} title={t.title} line={t.line} id="rf2-title" actions={<><button type="button" className={"button-primary "+drawn.headAction} onClick={()=>{setNotice("");setReferring(true);}}><Send aria-hidden="true"/>{t.refer}</button>
+   <PageMore screens={["M16-S02","M16-S03","M16-S04","M16-S05"]} lang={lang}/></>}/>
   <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
    {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox,count:inbound.phase==="ready"?lists.answer!.length:undefined},
    {key:"declined",label:t.declined,icon:XCircle,count:ready?lists.declined!.length:undefined},{key:"closed",label:t.closed,icon:Archive,count:ready?lists.closed!.length:undefined}]}/>
@@ -272,7 +274,6 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
    </DrawnChart>
    <DrawnChart icon={BarChart3} title={t.byUrgency} data-chart="urgency"><CountRows label={t.byUrgency} rows={[{key:"emergency",label:t.emergency,value:levels.emergency,tone:"red"},{key:"urgent",label:t.urgent,value:levels.urgent,tone:"red"},{key:"routine",label:t.routine,value:levels.routine,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
-  <OtherScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M16-S02","M16-S03","M16-S04","M16-S05"]} lang={lang}/>
  </Dw2Page>;
 }
 type PanelProps={r:Ref;name:string;lang:Lang;scope:()=>string;onClose:()=>void;onDone:(m:string)=>void;onPrint:()=>void};

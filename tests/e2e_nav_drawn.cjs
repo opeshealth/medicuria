@@ -5,6 +5,7 @@
 // drawing lacks is opened. No patient data is put in URLs or logs: only page addresses and HTTP statuses are logged.
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const shellControls = require("./helpers/shell-controls.cjs");
@@ -55,7 +56,8 @@ async function run(cfg) {
     const root = page.locator(cfg.marker);
     await root.first().waitFor({ timeout: 15000 }).catch(() => { throw new Error("the drawn page is not rendered"); });
     if (await page.locator('main[data-testid^="pharmacy-M13-"], [data-lab-workbench], [data-domain-state="unintegrated"]').count()) throw new Error("an older screen is rendered");
-    if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
+    // The account menu keeps the entry (AppShell.tsx, role-nav.json "allAreas"); on the page and the drawn sidebar it is never shown, in either language.
+    if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).locator("visible=true").count()) throw new Error("All work areas is shown; the drawing has none");
     const title = root.first().locator("h1, h2").first();
     if (!(await title.count()) || !((await title.textContent()) || "").trim()) throw new Error("the drawn page has no named title");
   }
@@ -120,7 +122,7 @@ async function run(cfg) {
       });
       await check(screen.id, lang, "locale", async () => {
         await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-        await page.waitForFunction(({ sel, l }) => { const el = document.querySelector(sel); return el && el.closest("[lang]")?.getAttribute("lang") === l; }, { sel: cfg.marker, l: lang }, { timeout: 10000 })
+        await waitUntil(page, ({ sel, l }) => { const el = document.querySelector(sel); return el && el.closest("[lang]")?.getAttribute("lang") === l; }, { sel: cfg.marker, l: lang }, 10000)
           .catch(() => { throw new Error(`the drawn page did not follow the shell language ${lang}`); });
       });
       await check(screen.id, lang, "keyboard focus", async () => {

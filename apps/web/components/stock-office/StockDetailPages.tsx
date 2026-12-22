@@ -22,6 +22,7 @@ import {printElement} from "../consultation/print-document";
 import {Chips,Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
+import {SupplierSteps} from "./StockDrawnForms";
 import {STOCK_ICON} from "./StockOfficePages";
 import {StockLinkedRecords} from "./StockLinkedRecords";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -87,6 +88,7 @@ export function SupplierDetail({supplierId}: {supplierId: string}) {
      <div className={css.actions}><button type="button" className={cx("button-secondary", css.btn)} onClick={() => setDocsOpen(o => !o)}>{lang === "fr" ? "Documents et contrats" : "Documents and contracts"}</button>
       <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/suppliers"}>{lang === "fr" ? "Relevé fournisseur" : "Supplier statement"}</Link></div>
     </section>
+    <section className={css.card} aria-label={lang === "fr" ? "Étapes" : "Steps"}><h2 className={css.cardTitle}>{lang === "fr" ? "Étapes" : "Steps"}</h2><SupplierSteps row={r} lang={lang} onSaved={() => void read.load()}/></section>
     {docsOpen && <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Documents" : "Documents"}>
      <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Documents de qualification" : "Qualification documents"}</h2></div>
      {read.state.value.docs.length === 0 ? <Empty>{w.nothing}</Empty> : <Table caption={lang === "fr" ? "Documents" : "Documents"} cols={[lang === "fr" ? "Nature" : "Kind", lang === "fr" ? "Référence" : "Reference", lang === "fr" ? "Valable jusqu’au" : "Valid until", lang === "fr" ? "État" : "State"]}

@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useId,useMemo,useState,type ReactNode} from "react";
 import {ChevronLeft,ChevronRight,Clock,RefreshCw,Search,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
@@ -112,7 +113,7 @@ export function formatFacilityDateTime(value?: string | Date | null, lang: "en" 
 }
 
 /**
- * Facility-timezone-aware Date/Time input replacing raw <input type="datetime-local" />.
+ * Facility-timezone-aware Date/Time input replacing raw <DateInput type="datetime-local" />.
  * Emits either explicit-offset ISO strings (mode="iso") or facility local strings (mode="local")
  * while always showing the hospital timezone label beside the control.
  */
@@ -172,7 +173,7 @@ export function FacilityDateTimeInput({
     </label>
    )}
    <div className={styles.dateTimeRow}>
-    <input
+    <DateInput
      id={inputId}
      name={name}
      type="datetime-local"

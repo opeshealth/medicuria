@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Ban,Check,KeyRound,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";
 import {DrawnList,RowButton} from "./Drawn15";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -10,6 +11,7 @@ import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
 import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,WithInFrontConfirm,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
+import {useDepartmentStep} from "./DepartmentStep";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
@@ -168,10 +170,16 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    setNotice({ok:true,text:t.ok});after?.();await refresh(true);return true;
   }finally{setBusy(false);}
  };
+ // The department and the post are an HR record: the same form asks for them, and they are saved as a second step after the account.
+ const department=useDepartmentStep(screen==="M33-S02",lang,f.subject??"");
  const submitAccount=async()=>{
   if(!uuid.test(f.subject||"")||!f.org?.trim()||!f.evidence?.trim()||!f.contact?.trim()||!f.employment?.trim()||!f.expires){setFormError(t.invalid);return;}
-  await post("accounts",{subjectId:f.subject,organization:f.org,evidenceRef:f.evidence,contactRef:f.contact,employmentRef:f.employment,
+  const missing=department.problem();if(missing){setFormError(missing);return;}
+  const step=department.prepare(who(f.subject));
+  const saved=await post("accounts",{subjectId:f.subject,organization:f.org,evidenceRef:f.evidence,contactRef:f.contact,employmentRef:f.employment,
    roles:picked,expiresAt:iso(f.expires)},true,()=>{setF({});setPicked([]);});
+  // The account request is kept whatever happens next; only the department step is sent again from its own panel.
+  if(saved)await step();
  };
  const submitPriv=async()=>{
   if(!uuid.test(f.subject||"")||!f.proc||!f.cred?.trim()||!f.evidence?.trim()||!f.from||!f.until||Date.parse(f.until)<=Date.parse(f.from)){setFormError(t.invalid);return;}
@@ -248,7 +256,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   r=>[personOf(r),s(r.organization),s(r.procedure_code)].join(" "),lang,"access-status");
 
  const field=(k:string,l:string,type="text",required=true,wide=false)=><Field lang={lang} label={l} required={required} optional={!required} wide={wide}>
-  {type==="datetime-local"?<FacilityDateTimeInput lang={lang} required={required} value={f[k]||""} onChange={val=>setF(prev=>({...prev,[k]:val}))}/>:<input type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/>}</Field>;
+  {type==="datetime-local"?<FacilityDateTimeInput lang={lang} required={required} value={f[k]||""} onChange={val=>setF(prev=>({...prev,[k]:val}))}/>:<DateInput type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/>}</Field>;
  const checks=(items:string[],empty:string)=>items.length===0?<p role="note" className={styles.note}>{empty}</p>:
   <FormSection legend={screen==="M33-S07"?t.bgPerms:t.roles} columns={2}>
    {items.map(c=><CheckField key={c} lang={lang} label={stateWord(lang,c)} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;
@@ -288,11 +296,13 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
     {table(t.pending,[["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],list.shown,"account_id",
      r=><>{btn(t.verify,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:true}),Check)}
       {btn(t.reject,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:false}),X)}</>)}</Panel>
+   {department.panel}
    <Panel title={t.open}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitAccount();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.open} columns={2}>{subject}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
       {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</FormSection>
+     {department.fields}
      {checks(roleCatalog,t.rolesNone)}
      <FormError message={formError}/>
      <FormActions primary={t.submitAccount} icon={<Send aria-hidden="true"/>} busy={busy}/></form></Panel></>}

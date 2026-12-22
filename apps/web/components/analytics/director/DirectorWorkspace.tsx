@@ -11,6 +11,7 @@
  */
 import {DecisionsCard} from "../../hr/people/Decisions";
 import {PeopleFrame} from "../../hr/people/Frame";
+import {DepartmentPostsCard,RostersWaitingCard} from "../../hr/people/DepartmentDesk";
 import {Dw12} from "../../drawn/Dw12"; // after the HR sheets and before the workspace kit, whose overrides must come after it
 import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,Search,type LucideIcon} from "lucide-react";
 import {Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -20,6 +21,7 @@ import {NotificationsView} from "../../dashboards/dw/dw-inbox";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {errorKey,translate} from "../../../lib/hr/i18n";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {localiseCurrency} from "../../../lib/facility-currency";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
@@ -339,6 +341,9 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  /* V1520 HR departments with the head in force; staff of the directory by staff id (a head is a staff record, not a sign-in). */
  const heads=useRead("/api/hr/proxy/departments/heads",view==="departments",b=>b&&typeof b==="object"&&Array.isArray((b as DRow).items)?b as {items:DRow[];twoPerson?:boolean}:null,tick);
  const staffIds=useRead("/api/hr/proxy/staff-directory",view==="departments",b=>{const l=listOf(b);return l?l.filter(r=>r.id&&r.display_name).map(r=>[String(r.id),String(r.display_name)] as [string,string]):null;});
+ /* The department open on its own page, and its active members: the only people who can be named its assistant head. */
+ const openDep=view==="departments"&&key&&heads&&typeof heads==="object"?heads.items.find(d=>String(d.name??"").toLowerCase()===key.toLowerCase()):undefined;
+ const depStaff=useRead("/api/hr/proxy/departments/"+encodeURIComponent(String(openDep?.id??""))+"/staff",!!openDep,b=>{const l=listOf(b);return l?l.filter(r=>r.status==="ACTIVE"&&r.role==="MEMBER").map(r=>[String(r.id),String(r.givenName??"")+" "+String(r.familyName??"")] as [string,string]):null;},tick);
  const staffCount=useStaffCount(view==="staff"||view==="reports");
  const complaints=useGovList("complaints",view==="quality"||view==="home");
  const audit=useAuditLatest(view==="quality");
@@ -453,6 +458,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   :code==="already_decided"?tr("This incident is already closed.","Cet incident est déjà clos.")
   :code==="duplicate_record"?tr("A change already waits for a second person.","Un changement attend déjà une seconde personne.")
   :code==="permission_denied"||code==="capability_denied"||code==="403"?tr("Your job cannot save this.","Votre poste ne permet pas d’enregistrer ceci.")
+  :errorKey(code)!=="err.generic"?translate(L==="fr"?"fr":"en",errorKey(code))
   :tr("Not saved: ","Non enregistré : ")+code;
  const REG:Partial<Record<View,DirectorRegister>>={approvals:"director-approvals",supplies:"director-supplies",quality:"director-incidents",reports:"director-reports",account:"director-account"};
  const rpOne=()=>key&&Array.isArray(outReports)?outReports.find(x=>x.reportId===key)??null:null;
@@ -482,7 +488,13 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
    ...(heads&&typeof heads==="object"&&Array.isArray(staffIds)?{run:(v:Record<string,string>)=>{const dep=v.dept||(match?String(match.id):"");if(!dep||!v.head)return tr("Choose the department and the new head.","Choisissez le service et le nouveau responsable.");
      return proxyPost("/api/hr/proxy/departments/"+encodeURIComponent(dep)+"/head",{headStaffId:v.head,...(v.why?{reason:v.why}:{})},cmdRef.current||crypto.randomUUID()).then(e=>e?refusal(e):reread());}}
     :{off:tr("Heads of department could not be read from HR.","Les chefs de service n’ont pas pu être lus aux RH.")}),
-   fields:[F("dept",tr("Department","Service"),"select",true,deps.map(d=>[String(d.id),String(d.name??d.code)] as [string,string])),F("head",tr("New head","Nouveau responsable"),"select",true,Array.isArray(staffIds)?staffIds:[]),F("why",tr("Reason (optional)","Motif (facultatif)"),"textarea")]} as FormSpec;},
+   fields:[F("dept",tr("Department","Service"),"select",true,deps.map(d=>[String(d.id),String(d.name??d.code)] as [string,string])),F("head",tr("New head","Nouveau responsable"),"select",true,Array.isArray(staffIds)?staffIds:[]),F("why",tr("Reason (optional)","Motif (facultatif)"),"textarea")],
+   ...(heads&&typeof heads==="object"&&heads.twoPerson?{intro:tr("A second person confirms the change before it takes effect.","Une seconde personne confirme le changement avant son effet.")}:{})} as FormSpec;},
+  assistant:()=>({title:tr("Name an assistant head","Nommer un adjoint"),submit:tr("Save","Enregistrer"),
+   intro:(openDep?.assistantName?tr("This replaces: ","Ceci remplace : ")+String(openDep.assistantName)+". ":"")+(heads&&typeof heads==="object"&&heads.twoPerson?tr("A second person confirms the change before it takes effect.","Une seconde personne confirme le changement avant son effet."):tr("It takes effect at once, in this department only.","Effet immédiat, dans ce service seulement.")),
+   ...(openDep&&Array.isArray(depStaff)?{run:(v:Record<string,string>)=>proxyPost("/api/hr/proxy/departments/"+encodeURIComponent(String(openDep.id))+"/assistant",{assistantStaffId:v.who,...(v.why?{reason:v.why}:{})},cmdRef.current||crypto.randomUUID()).then(e=>e?refusal(e):reread())}
+    :{off:tr("The staff of this department could not be read from HR.","Le personnel de ce service n’a pas pu être lu aux RH.")}),
+   fields:[F("who",tr("Assistant head","Adjoint"),"select",true,Array.isArray(depStaff)?depStaff:[]),F("why",tr("Reason (optional)","Motif (facultatif)"),"textarea")]} as FormSpec),
   assign:()=>({title:tr("Assign","Confier"),submit:tr("Save","Enregistrer"),run:v=>{const o=one;if(!o||o.version==null)return tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.");if(!v.owner)return tr("Choose who follows it up.","Choisissez qui assure le suivi.");
    return proxyPost("/api/incidents/proxy/"+o.incidentId+"/assign",{commandId:cmdRef.current||crypto.randomUUID(),expectedVersion:o.version,assigneeId:v.owner,...(v.note?{note:v.note}:{})},cmdRef.current||crypto.randomUUID()).then(e=>e?refusal(e):reread());},
    fields:[F("owner",tr("Who follows it up","Qui suit"),"select",true,people instanceof Map?[...people].map(([id,n])=>[id,n] as [string,string]):[]),F("note",tr("Note (optional)","Note"),"textarea")]}),
@@ -535,7 +547,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   ...(openComplaints?[{id:"attn-complaints",title:tr(openComplaints+" complaints open",openComplaints+" réclamations ouvertes"),view:"quality" as View,go:()=>go("quality")}]:[]),
  ];
  const attnUnread=[lowStock===null&&belowPar!==null?tr("stock below the agreed level","le stock sous le seuil"):"",lateActions===null&&actions!==null?tr("overdue actions","les actions en retard"):"",openComplaints===null&&complaints!==null?tr("open complaints","les réclamations ouvertes"):""].filter(Boolean);
- const attnBody=<>{day.loading||belowPar===null||actions===null||complaints===null?<Busy/>:attnItems.length>0?<Alerts label={tr("Needs attention","À traiter")}>{attnItems.map(a=>a.go?<CriticalAlert key={a.id} id={a.id} title={a.title} href={"?view="+a.view} onNavigate={e=>{e.preventDefault();a.go!();}} actionLabel={tr("Open","Ouvrir")}/>:<CriticalAlert key={a.id} id={a.id} title={a.title} href={a.href} actionLabel={tr("Open","Ouvrir")}/>)}</Alerts>:<Empty>{tr("Nothing needs attention.","Rien à traiter.")}</Empty>}
+ const attnBody=<>{day.loading||belowPar===null||actions===null||complaints===null?<Busy/>:attnItems.length>0?<Alerts label={tr("Needs attention","À traiter")}>{attnItems.map(a=>a.go?<CriticalAlert key={a.id} id={a.id} title={a.title} href={"?view="+a.view} onNavigate={e=>{e.preventDefault();a.go!();}} actionLabel={tr("Open","Ouvrir")}/>:<CriticalAlert key={a.id} id={a.id} title={a.title} href={a.href} actionLabel={tr("Open","Ouvrir")}/>)}</Alerts>:attnUnread.length>0?null:<Empty>{tr("Nothing needs attention.","Rien à traiter.")}</Empty>}
   {attnUnread.length>0&&<NotConnected why={tr("Not read: ","Non lu : ")+attnUnread.join(", ")+"."}/>}</>;
  const home=<>
   {role==="acting"&&!myDelegation&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>{tr("You can read, not decide, until the director names you.","Lecture seule sans délégation.")}</Banner>}
@@ -584,6 +596,8 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
     [tr("Previous month net","Net du mois précédent"),<span key="p" className="tnum">{prevNet===null?tr("No previous run","Aucune paie précédente"):big(prevNet)}</span>]]}/>;})(payRun):<NotConnected why={tr("The payroll figures could not be read.","Les chiffres de la paie n’ont pas pu être lus.")}/>}</Card>}<AttachmentsCard reg="director-approvals" refId={key} tick={tick} lang={L==="fr"?"fr":"en"}/><Row><Btn icon={Plus} label={tr("Attach","Joindre")} onClick={form_("attach")}/></Row></div></div></>
   :<>
   <Head icon={Signature} title={PAGE.approvals[L]} sub={tr("Everything that needs the director. Nobody approves their own request.","Tout ce qui exige le directeur.")}/>
+  {/* Weekly rosters sent by the heads of department; the card is absent when the hospital has chosen another approver. */}
+  {role!=="deputy"&&<PeopleFrame profile="director"><RostersWaitingCard/></PeopleFrame>}
   <div className="cx-card">{ncChips(PAGE.approvals[L],[{id:"all",label:tr("All","Tous")},{id:"wait",label:tr("Waiting","En attente")},{id:"ok",label:tr("Approved","Approuvé")}])}
    <div className="cx-bar fil"><label className="cx-search"><Search aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} value={apQ} onChange={e=>setApQ(e.target.value)}/></label><label className="fsel">{tr("Sort","Trier")}<select value={apSort} onChange={e=>setApSort(e.target.value==="name"?"name":"listed")}><option value="listed">{tr("As listed","Ordre initial")}</option><option value="name">{tr("By name","Par nom")}</option></select></label><span className="cx-count tnum">{inbox&&typeof inbox==="object"?apView(inbox.items).length+" / "+inbox.items.length:"0 / 0"}</span></div>
    {inboxBody(approvalCols)}</div>
@@ -637,13 +651,14 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const deptRows=(name:string)=>perRows.filter(r=>r.status!=="NOT_CAPTURED"&&Object.keys(r.dims).length===1&&Object.values(r.dims)[0]===name);
  const departments=key?<>
   <Crumb items={[{label:PAGE.departments[L],go:()=>go("departments")}]} current={key}/>
-  <Head icon={Building2} title={key} sub={(d=>d?tr("Head: ","Responsable : ")+(d.headName?String(d.headName):tr("not named","non désigné"))+(d.pendingId?" · "+tr("a change waits for a second person","un changement attend une seconde personne"):""):"—")(heads&&typeof heads==="object"&&key?heads.items.find(d=>String(d.name??"").toLowerCase()===key.toLowerCase()):undefined)}><Btn primary icon={Plus} label={tr("Give an action","Confier une action")} onClick={form_("action")}/><Btn icon={Pencil} label={tr("Change head","Changer de responsable")} onClick={form_("head")}/></Head>
+  <Head icon={Building2} title={key} sub={(d=>d?tr("Head: ","Responsable : ")+(d.headName?String(d.headName):tr("not named","non désigné"))+(d.pendingId?" · "+tr("a change waits for a second person","un changement attend une seconde personne"):"")+" · "+tr("Assistant: ","Adjoint : ")+(d.assistantName?String(d.assistantName):tr("not named","non désigné"))+(d.assistantPendingId?" · "+tr("a change waits for a second person","un changement attend une seconde personne"):""):"—")(heads&&typeof heads==="object"&&key?heads.items.find(d=>String(d.name??"").toLowerCase()===key.toLowerCase()):undefined)}><Btn primary icon={Plus} label={tr("Give an action","Confier une action")} onClick={form_("action")}/><Btn icon={Pencil} label={tr("Change head","Changer de responsable")} onClick={form_("head")}/><Btn icon={UserPlus} label={openDep?.assistantStaffId?tr("Change assistant","Changer l’adjoint"):tr("Name an assistant","Nommer un adjoint")} onClick={form_("assistant")}/></Head>
   {periodBar}
   <Card title={tr("This month","Ce mois")} id="de-m">{(rows=>period.loading?<Busy/>:rows.length===0?<Empty>{tr("No figure for this department in this period.","Aucun chiffre pour ce service sur cette période.")}</Empty>:<FigureTable rows={rows} caption={key} showArea/>)(deptRows(key))}{retryBar(period)}</Card>
   <Card title={tr("Incidents","Incidents")} id="de-i"><NcTable cols={[tr("Incident","Incident"),tr("State","État"),""]} why={ncWhy}/></Card>
   <Card title={tr("History","Historique")} id="de-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[]}/></Card></>
   :<>
   <Head icon={Building2} title={PAGE.departments[L]} sub={tr("Head, activity and open matters.","Responsable, activité et dossiers ouverts.")}/>
+  <PeopleFrame profile="director"><DepartmentPostsCard onChanged={reread}/></PeopleFrame>
   {periodBar}
   <Card title={PAGE.departments[L]} id="dr-deps"><p className="note">{tr("One row per ward and per clinic. Staff and revenue by department are not in the statistics service.","Une ligne par unité de soins et par consultation. Le personnel et les recettes par service ne sont pas dans le service de statistiques.")}</p>
    {(n=>listBar("de",n,n))(new Set(perRows.filter(r=>r.breakdown!=="").map(r=>r.breakdown)).size)}

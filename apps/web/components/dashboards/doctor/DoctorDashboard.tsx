@@ -9,7 +9,7 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
-import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,HOME_LINES,readyOnHome,navigable,nextToAttend,queueCounts,resultsToReview,shortRef,acuityCounts,parseBloodAsked,
+import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,HOME_LINES,readyOnHome,navigable,nextToAttend,queueCounts,resultsToReview,nameState,shortRef,acuityCounts,parseBloodAsked,
  type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
@@ -207,6 +207,8 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
     :<Link href={consultations} className={"btn "+styles.bigAction} data-doctor-resume aria-describedby="doctor-resume-who" onClick={e=>workspaceNavigationIntent(e,consultations)}><History aria-hidden="true"/>{t.resume}</Link>}
     <span id="doctor-resume-who" className="visually-hidden">{resumeWords}</span></li>}
   </ul>
+  {/* Consult next patient is off: the reason in plain sight, not only for a screen reader. */}
+  {queueOn&&(!next||!identified||queuePhase!=="ready")&&attend.kind==="idle"&&<p className={styles.attendStatus} aria-hidden="true" data-doctor-attend-why>{nextWords}</p>}
   {/* What the last press did: said once, kept until the next press. */}
   <p className={styles.attendStatus} role="status" data-doctor-attend-status>{attend.kind==="busy"?t.attending:attend.kind==="said"?attend.words:""}</p>
  </nav>;
@@ -328,7 +330,9 @@ function DoctorDashboardDesk({state,lang,workArea}:{state:ShellState;lang:Lang;w
  // Hospital setting m03.doctorHome.showAllWorkflows (off by default, as drawn): until it is read as on, the link is not shown.
  const home=useJsonRead<boolean>("/api/clinical/triage/consultation/queue/home-settings",parseShowAllWorkflows);
  const directory=useStaffDirectory(),entry=directory.find(state.staffId);
- const who:DoctorWho={name:entry?.displayName?.trim()||state.user,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
+ const own=state.person;
+ // The same name, job and department as the top bar, read by the server with the session; the staff directory only when that read had no answer.
+ const who:DoctorWho={name:own?.name||entry?.displayName?.trim()||state.user,job:own?.title||entry?.role?.trim()||null,department:own?.department||entry?.department?.trim()||null};
  return <DoctorDashboardView data={data} state={state} lang={lang} workArea={workArea} who={who} timeZone={profile?.timeZone} day={day} onDay={setDay} onQueueRead={setQueue} queueReload={reload} investigations={queue?.investigations} showAllWorkflows={home.data===true}/>;
 }
 
@@ -358,7 +362,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const results=resultsToReview(d);
  const queuePhase=ph("queue"),counts_=queueCounts(d.queue),resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]);
  const firstCritical=critical[0];
- const nameOf=(id:string)=>{const n=data.names[id];return typeof n==="object"&&n.name?n.name:t.ref+" "+shortRef(id);};
+ // A critical result is never headed by a code: the name, or the words that say why there is none yet. The record number stands beside it.
+ const nameOf=(id:string)=>{const n=nameState(data.names[id],data.namesConnected);return n.name??(n.state==="reading"?t.nameReading:n.state==="unrecorded"?t.nameUnrecorded:t.nameUnread);};
  // Drawn: "Name (MRN: X) – …".
  const criticalName=firstCritical?nameOf(firstCritical.patientId)+" ("+mrn(firstCritical.patientId,lang)+")":"";
  const tileState=(phase:Loaded)=>phase==="loading"?{kind:"loading" as const,message:t.loading}:stateOf(phase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>);

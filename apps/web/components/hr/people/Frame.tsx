@@ -3,6 +3,7 @@
  * Frame of the drawn HR workspace screens (9-hr.html): language, the drawn role, the permissions the screen's buttons need, and the two
  * dialogs every screen opens (a form, a document preview). Presentation only: the HR service decides every command.
  */
+import {DateInput} from "../../ui/DateInput";
 import {Check,Printer,X,type LucideIcon} from "lucide-react";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -12,7 +13,7 @@ import {useCapabilities,type Capabilities} from "../../ui/ActionButton";
 import {containDialogFocus} from "../../../lib/ui/dialog";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {printElement} from "../../consultation/print-document";
-import {errorKey,translate} from "../../../lib/hr/i18n";
+import {errorKey,safetyLabel,translate} from "../../../lib/hr/i18n";
 import {newKey,type Failure,type Result} from "../../../lib/hr/client";
 import {loadOrg,loadStaffPage,type Org,type StaffRow} from "../../../lib/hr/people/source";
 import {personaOf} from "../../../lib/hr/people/routes";
@@ -27,7 +28,9 @@ export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|
  readOnly?:boolean};
 export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;icon?:LucideIcon;initial?:Record<string,string>;
  /** Sends the command. Absent: the form is drawn in full and its Save is disabled with `notConnected`. */
- run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void};
+ run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void;
+ /** What to say once the service has answered, when "saved" is not the whole truth (for example a change that waits for a second person). */
+ said?:(data:unknown)=>string};
 export type PreviewSpec={name:string;no:string;title:string;body:ReactNode;paper?:"A4"|"A5"|"80mm"};
 
 type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;caps:Capabilities;
@@ -67,7 +70,9 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
 function failureText(lang:Lang,f:Failure){
  if(f.code==="local"&&f.details[0])return f.details[0];
  if(f.kind==="notconfigured")return lang==="fr"?"Le service RH n’est pas configuré ici.":"The HR service is not configured here.";
- return translate(lang,errorKey(f.code));
+ // the cause the service named (a known code only, never an identifier)
+ const causes=f.details.map(d=>[d,safetyLabel(lang,d)] as const).filter(([raw,word])=>raw!==word).map(([,word])=>word);
+ return translate(lang,errorKey(f.code))+(causes.length?` ${causes.join(". ")}.`:"");
 }
 
 function useChoices(need:{staff:boolean;dept:boolean}){
@@ -99,7 +104,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
   const r=await spec.run(values,key.current);
   setBusy(false);
   if(!r.ok){setError(failureText(lang,r));return;}
-  key.current=newKey();spec.onDone?.();say(spec.title);onClose();
+  key.current=newKey();spec.onDone?.();say(spec.said?.(r.data)??spec.title);onClose();
  }
  const reasonId="hrp-form-reason";
  return <dialog ref={ref} className={styles.dialog} aria-labelledby="hrp-form-title" onKeyDown={containDialogFocus} onClose={onClose} onCancel={e=>{e.preventDefault();onClose();}}>
@@ -115,7 +120,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
-     <input type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
+     <DateInput type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
     {f.hint&&<small className="fnote">{f.hint}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
    {error&&<p className={styles.err} role="alert">{error}</p>}

@@ -215,6 +215,8 @@ public final class StockOfficeService {
     "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.fields->>'unit' AS unit,"
     + "i.fields->>'stockClass' AS \"stockClass\",i.fields->>'coldChain' AS \"coldChain\","
     + "i.fields->>'controlled' AS controlled,i.status,"
+    // A retired item (V1316) stays in the list with its reason; it is no longer offered for a new order, request or receipt.
+    + "(z.retirement_id IS NOT NULL) AS retired,z.reason AS \"retiredReason\",z.retired_at::text AS \"retiredAt\","
     + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS \"onHand\","
     + "COALESCE((SELECT sum(b.reserved) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS reserved,"
     + "COALESCE((SELECT sum(b.held) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS held,"
@@ -243,17 +245,27 @@ public final class StockOfficeService {
     + "  ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id"
     + " LEFT JOIN medicuria_operations.stock_item_costs c"
     + "  ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.item_id=i.id"
+    + " LEFT JOIN medicuria_operations.stock_retirements z ON z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL"
     + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM'"
     + " ORDER BY i.fields->>'sku',i.fields->>'title',i.id LIMIT ?", a.cell(), a.facility(), limit));
  }
- /** Bins in use: how much sits in each, from the balances that exist. */
+ /** Every bin that holds stock or was recorded with "Add bin" / "Add store", with its store and whether it is out of use (V1316). */
  public List<Map<String, Object>> storesAndBins(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT b.bin_code AS bin,count(DISTINCT (b.item_id,b.lot_code)) AS batches,count(DISTINCT b.item_id) AS items,"
-    + "sum(b.on_hand) AS \"onHand\",sum(b.reserved) AS reserved,sum(b.held) AS held,sum(b.on_hand-b.reserved-b.held) AS available"
-    + " FROM medicuria_operations.stock_balances b WHERE b.cell_id=? AND b.facility_id=?"
-    + " GROUP BY b.bin_code ORDER BY b.bin_code LIMIT ?", a.cell(), a.facility(), limit));
+    "SELECT q.*,s.fields->>'n' AS store,(z.retirement_id IS NOT NULL) AS retired,z.reason AS \"retiredReason\",(y.retirement_id IS NOT NULL) AS \"storeRetired\" FROM ("
+    + "SELECT b.bin_code AS bin,count(DISTINCT (b.item_id,b.lot_code)) AS batches,count(DISTINCT b.item_id) AS items,"
+    + "sum(b.on_hand) AS \"onHand\",sum(b.reserved) AS reserved,sum(b.held) AS held,sum(b.on_hand-b.reserved-b.held) AS available,"
+    + "medicuria_operations.m22_store_of_bin(b.cell_id,b.facility_id,b.bin_code) AS \"storeId\""
+    + " FROM medicuria_operations.stock_balances b WHERE b.cell_id=? AND b.facility_id=? GROUP BY b.cell_id,b.facility_id,b.bin_code"
+    // A bin that was added and is still empty.
+    + " UNION ALL SELECT DISTINCT ON (upper(btrim(f.fields->>'b'))) btrim(f.fields->>'b'),0,0,0,0,0,0,medicuria_operations.m22_store_of_bin(f.cell_id,f.facility_id,f.fields->>'b')"
+    + " FROM medicuria_operations.stock_office_forms f WHERE f.cell_id=? AND f.facility_id=? AND f.form_kind IN('BIN','STORE') AND btrim(COALESCE(f.fields->>'b',''))<>''"
+    + " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_balances b WHERE b.cell_id=f.cell_id AND b.facility_id=f.facility_id AND upper(btrim(b.bin_code))=upper(btrim(f.fields->>'b')))"
+    + ") q LEFT JOIN medicuria_operations.stock_office_forms s ON s.cell_id=? AND s.facility_id=? AND s.form_kind='STORE' AND s.form_id::text=q.\"storeId\""
+    + " LEFT JOIN medicuria_operations.stock_retirements z ON z.cell_id=? AND z.facility_id=? AND z.subject_kind='BIN' AND z.subject_ref=upper(btrim(q.bin)) AND z.restored_at IS NULL"
+    + " LEFT JOIN medicuria_operations.stock_retirements y ON y.cell_id=? AND y.facility_id=? AND y.subject_kind='STORE' AND y.subject_ref=q.\"storeId\" AND y.restored_at IS NULL"
+    + " ORDER BY q.bin LIMIT ?", a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), limit));
  }
  /** Append-only ledger, newest first, with the running on-hand balance of its item/lot/bin. */
  public List<Map<String, Object>> ledger(OperationWorkflow.Actor a, int limit, UUID itemId, String lot) {
@@ -288,14 +300,16 @@ public final class StockOfficeService {
     + " WHERE b.cell_id=? AND b.facility_id=? ORDER BY l.expiry_date NULLS LAST,b.lot_code LIMIT ?",
     a.cell(), a.facility(), limit));
  }
- /** Which store each bin belongs to: the latest "Add bin" form (V900 stock_office_forms, kind BIN: subject = store, fields.b = bin).
+ /** Which store each bin belongs to, by the store's name: the latest "Add bin" or "Add store" form that names the bin (m22_store_of_bin, V1316).
   *  Read by the drawn Store filters (round 3, 2026-12-19). */
  public List<Map<String, Object>> binStores(OperationWorkflow.Actor a) {
   a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT DISTINCT ON (upper(f.fields->>'b')) upper(f.fields->>'b') AS bin,f.subject_ref AS store"
-    + " FROM medicuria_operations.stock_office_forms f WHERE f.cell_id=? AND f.facility_id=? AND f.form_kind='BIN'"
-    + " AND f.subject_ref IS NOT NULL AND f.fields->>'b' IS NOT NULL ORDER BY upper(f.fields->>'b'),f.recorded_at DESC LIMIT 2000",
+    "SELECT q.bin,COALESCE(s.fields->>'n',q.store) AS store FROM (SELECT DISTINCT f.cell_id,f.facility_id,upper(btrim(f.fields->>'b')) AS bin,"
+    + "medicuria_operations.m22_store_of_bin(f.cell_id,f.facility_id,f.fields->>'b') AS store FROM medicuria_operations.stock_office_forms f"
+    + " WHERE f.cell_id=? AND f.facility_id=? AND f.form_kind IN('BIN','STORE') AND btrim(COALESCE(f.fields->>'b',''))<>'') q"
+    + " LEFT JOIN medicuria_operations.stock_office_forms s ON s.cell_id=q.cell_id AND s.facility_id=q.facility_id AND s.form_kind='STORE' AND s.form_id::text=q.store"
+    + " WHERE q.store IS NOT NULL ORDER BY q.bin LIMIT 2000",
     a.cell(), a.facility()));
  }
  /** Bin-to-bin transfers, newest first. */
@@ -1342,8 +1356,9 @@ public final class StockOfficeService {
    return out;
   });
  }
+ /** standardCostMinor (with its currency) is the value used until the first delivery gives the real weighted average. */
  public record NewItemRequest(String sku,String title,String unit,String stockClass,Long reorderPoint,Long maximum,Long reorderQuantity,
-  Boolean confirmSimilarName,ItemProfileRequest profile,UUID commandId){}
+  Boolean confirmSimilarName,Boolean coldChain,Boolean controlled,Long standardCostMinor,String currency,ItemProfileRequest profile,UUID commandId){}
  /**
   * "New item": creates the item master record with its profile and reorder levels in one transaction. It holds no stock, so there is nothing
   * to inspect and it is open for use at once; every delivery still waits in intake quarantine. A code that exists is refused; an item of the
@@ -1359,6 +1374,9 @@ public final class StockOfficeService {
   if(rop<0||rop>1_000_000_000||min>rop||(r.maximum()!=null&&(r.maximum()<rop||r.maximum()>1_000_000_000)))throw new WorkflowViolation("invalid_reorder_level");
   long lot=r.reorderQuantity()!=null?r.reorderQuantity():r.maximum()!=null&&r.maximum()>rop?r.maximum()-rop:1;
   if(lot<1||lot>1_000_000_000)throw new WorkflowViolation("invalid_reorder_level");
+  Long cost=r.standardCostMinor();String cur=r.currency()==null?"":r.currency().strip().toUpperCase(Locale.ROOT);
+  if(cost!=null&&(cost<0||cost>1_000_000_000_000L))throw new WorkflowViolation("invalid_amount");
+  if(cost!=null&&!cur.matches("[A-Z]{3}"))throw new WorkflowViolation("invalid_currency");
   // The id comes from the person and the command, so a retry after a lost reply is the same item.
   UUID id=UUID.nameUUIDFromBytes((a.cell()+":"+a.facility()+":"+a.actor()+":"+r.commandId()+":stock-item").getBytes(StandardCharsets.UTF_8));
   return store.scoped(a,()->{
@@ -1369,8 +1387,11 @@ public final class StockOfficeService {
     if(same.stream().anyMatch(d->"SAME_SKU".equals(d.get("kind"))))throw new WorkflowViolation("item_code_exists");
     if(!same.isEmpty()&&!Boolean.TRUE.equals(r.confirmSimilarName()))throw new WorkflowViolation("item_name_exists");
     jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
-     +" VALUES (?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,jsonb_build_object('sku',?::text,'title',?::text,'unit',?::text,'stockClass',?::text))",
-     id,a.cell(),a.facility(),a.actor(),a.actor(),sku,title,unit,r.stockClass());
+     +" VALUES (?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,jsonb_build_object('sku',?::text,'title',?::text,'unit',?::text,'stockClass',?::text)"
+     +"||CASE WHEN ? THEN '{\"coldChain\":true}'::jsonb ELSE '{}'::jsonb END||CASE WHEN ? THEN '{\"controlled\":true}'::jsonb ELSE '{}'::jsonb END)",
+     id,a.cell(),a.facility(),a.actor(),a.actor(),sku,title,unit,r.stockClass(),Boolean.TRUE.equals(r.coldChain()),Boolean.TRUE.equals(r.controlled()));
+    if(cost!=null)jdbc.update("INSERT INTO medicuria_operations.stock_item_costs (cell_id,facility_id,item_id,weighted_avg_minor,currency) VALUES (?,?,?,?,?)",
+     a.cell(),a.facility(),id,cost,cur);
     jdbc.update("INSERT INTO medicuria_operations.stock_reorder_levels (cell_id,facility_id,item_id,reorder_point,reorder_quantity,max_level,updated_by)"
      +" VALUES (?,?,?,?,?,?,?)",a.cell(),a.facility(),id,rop,lot,r.maximum(),a.actor());
     audit(a,"M22",id,"ITEM_CREATED",r.commandId(),"item|"+id+"|"+sku);

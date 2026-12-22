@@ -5,6 +5,7 @@ import {Dw6} from "../../drawn/Dw6";
 import {createContext,createElement,lazy,Suspense,useContext,useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
+import {alertVerdict,UNREAD_ALERTS} from "../../../lib/dashboards/alert-verdict.mjs";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 import {AlertTriangle,ArrowDownRight,ArrowRight,Barcode,Check,CheckCircle2,ChevronLeft,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,Ellipsis,FileCheck2,FileText,Filter,FlaskConical,MessageCircle,Microscope,Package,PackageX,Phone,Pill,PillBottle,RefreshCw,ScanBarcode,ScanLine,Search,ShieldAlert,ShieldCheck,ShieldHalf,Siren,TrendingDown,TrendingUp,User,UserRound,Users,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
@@ -30,6 +31,8 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {facilityToday,facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+// The home names medicines from the same whole list as the pharmacy pages: its own read stopped at the first 100 approved entries.
+import {useMedicineNames} from "../../pharmacy/drawn/data";
 import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,isStat,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
@@ -42,6 +45,7 @@ import lab from "./lab-home.module.css";
 import ph from "./pharmacy-home.module.css";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+import type {ShellPerson} from "../../../lib/app-shell/shell-person";
 import {PatientBanner} from "../kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
@@ -96,23 +100,6 @@ export function useDiagnosticsReads(role:DiagnosticsRole,sessionKey:string,close
 }
 
 const show=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
-/** Names for the formulary entry identifiers that pharmacy rows carry. One read of the approved formulary under the pharmacist's own sign-in;
- * if it cannot be read the identifier is not shown to staff, the row says the name is unavailable instead. */
-function useMedicineNames(lang:Lang):(id:unknown)=>string{
- const [names,setNames]=useState<Record<string,string>|null>(null);
- useEffect(()=>{
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:c.signal});
-   const v=r.ok?await r.json() as {items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string}[]}:null;
-   if(c.signal.aborted)return;
-   setNames(v&&Array.isArray(v.items)?Object.fromEntries(v.items.map(e=>[e.id.toLowerCase(),(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"")])):{});
-  }catch{if(!c.signal.aborted)setNames({});}})();
-  return()=>c.abort();
- },[]);
- const unavailable=lang==="fr"?"Nom du médicament indisponible":"Medicine name unavailable";
- return id=>{const k=show(id);if(k==="—")return k;const n=names?.[k.toLowerCase()];if(n)return n;return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k)?(names===null?"…":unavailable):k;};
-}
 function when(lang:Lang,v:unknown,dateOnly=false){
  if(v===null||v===undefined||v==="")return "—";
  const s=String(v),day=/^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -317,9 +304,10 @@ function useDrawnZoom(drawnWidth:number){
 // ---------------- pharmacist ----------------
 /** Who is signed in, for the welcome card: the name and, when the staff directory knows them, the job and department. */
 export type Who={name:string|null;job:string|null;department:string|null};
-function useWho(user?:string|null):Who{
+function useWho(user?:string|null,person?:ShellPerson|null):Who{
+ // The words of the top bar first (read by the server with the session), so the card never changes from the job to the person.
  const me=useCurrentStaff(),directory=useStaffDirectory(),entry=directory.find(me);
- return {name:entry?.displayName?.trim()||user?.trim()||null,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
+ return {name:person?.name||entry?.displayName?.trim()||user?.trim()||null,job:person?.title||entry?.role?.trim()||null,department:person?.department||entry?.department?.trim()||null};
 }
 
 /**
@@ -775,6 +763,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
    sub:left+(low[0].unit?" "+low[0].unit:"")+" "+w("remaining","restant(s)"),at:"—",to:LAB_PAGE_ROUTES.reagents});}
  const service=(analyzers??[]).filter(a=>String(a.nextServiceOn??"").slice(0,10)===facilityToday());
  if(service.length)alerts.push({id:"maintenance",tone:lab.lhBlue,icon:IconTool,title:w("Maintenance today","Maintenance aujourd’hui"),sub:service.map(machineName).join(", "),at:"—",to:LAB_PAGE_ROUTES.equipment});
+ const alertsKnown=alertVerdict(SOURCES.laboratory.map(s=>reads[s.id]?.phase).filter(p=>p!=="denied").map(p=>p===undefined||p==="loading"?"loading" as const:p==="ready"||p==="empty"?"ok" as const:"unread" as const));
  const notConnected=(what:string)=><p className={lab.lhEmpty}>{what}</p>;
  const circle=(cls:string,from:number,share:number,part?:string)=><circle key={part??"track"} cx="70" cy="70" r="60" pathLength={100} className={cls||undefined} data-part={part} strokeDasharray={`${share} ${100-share}`} strokeDashoffset={-from}/>;
  const drawn=useDrawnZoom(1242);
@@ -849,7 +838,8 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
 
   <section id="diag-urgent" className={lab.lhAlerts} data-urgent-strip><header><h2 className={("h "+lab.lhH)}>{w("Alerts & notifications","Alertes et notifications")}</h2>{viewAll("M37-S01")}</header><h3 className="visually-hidden">{t.urgentTitle}</h3>
    <div>{drawn.style&&critical}{failedReads("laboratory",reads)>0&&<HomeFailed lang={lang} onRetry={retry.refresh}/>}
-   {alerts.length===0&&!(drawn.style&&critical)?notConnected(w("Nothing needs attention now.","Rien à traiter.")):alerts.length===0?null:<ul>{alerts.map(a=>{const I=a.icon;
+   {/* T8: said only when every list behind this card was read. The failed ones are named above with "Try again". */}
+   {alerts.length===0&&!(drawn.style&&critical)?(alertsKnown==="clear"?notConnected(w("Nothing needs attention now.","Rien à traiter.")):alertsKnown==="loading"?notConnected(w("Loading…","Chargement…")):notConnected(UNREAD_ALERTS[lang])):alerts.length===0?null:<ul>{alerts.map(a=>{const I=a.icon;
     const body=<><span className={a.tone}><I aria-hidden="true"/></span><span title={a.title+(a.sub?". "+a.sub:"")}>{a.title}{a.sub&&<small>{a.sub}</small>}</span><small className={lab.lhAlertTime} title={a.at==="—"?w("No time is recorded","Aucune heure enregistrée"):undefined}>{a.at}</small></>;
     return <li key={a.id}>{a.to?<Link href={a.to} className={lab.lhAlert} onClick={e=>workspaceNavigationIntent(e,a.to!)}>{body}</Link>:<span className={lab.lhAlert}>{body}</span>}</li>;})}</ul>}</div>
   </section>
@@ -1088,8 +1078,8 @@ export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now(),w
  </RoleHome>;
 }
 
-export function DiagnosticsDashboard({role,lang,sessionKey,closed,user}:{role:DiagnosticsRole;lang:Lang;sessionKey:string;closed?:readonly string[];user?:string|null}){
+export function DiagnosticsDashboard({role,lang,sessionKey,closed,user,person}:{role:DiagnosticsRole;lang:Lang;sessionKey:string;closed?:readonly string[];user?:string|null;person?:ShellPerson|null}){
  const {reads,readAt,refresh}=useDiagnosticsReads(role,sessionKey,closed);
- const who=useWho(user);
+ const who=useWho(user,person);
  return <DiagnosticsView role={role} lang={lang} reads={reads} readAt={readAt} refresh={refresh} who={who}/>;
 }

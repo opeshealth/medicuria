@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {uuidV4} from "../../lib/uuid";
@@ -503,7 +504,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     </label>
    {bed.patientId&&<label>
     <span>{lang==="fr"?"Sortie prévue":"Expected discharge"}</span>
-    <input className="in" type="date" value={chosenBedMeta.expectedDischarge} onChange={e=>void setMeta(bed,{expectedDischarge:e.target.value})}/>
+    <DateInput className="in" type="date" value={chosenBedMeta.expectedDischarge} onChange={e=>void setMeta(bed,{expectedDischarge:e.target.value})}/>
    </label>}
    </div>
   </section>}

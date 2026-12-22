@@ -11,6 +11,14 @@ import org.medicuria.operations.domain.WorkflowViolation;
 
 @RestControllerAdvice
 public class OperationsErrors {
+ private static final Map<String,String> RETIRED=Map.of("m22_item_retired","item_retired","m22_bin_retired","bin_retired",
+  "m22_stock_left_on_shelf","item_stock_remains","stock_retirements_open","already_retired");
+ /** The code of a V1316 rule (something is out of use) when that is what the database refused, else the given code. */
+ static String retiredOr(DataIntegrityViolationException ex,String otherwise){
+  String cause=String.valueOf(ex.getMessage());
+  for(var known:RETIRED.entrySet())if(cause.contains(known.getKey()))return known.getValue();
+  return otherwise;
+ }
  @ExceptionHandler(WorkflowViolation.class)
  public ResponseEntity<Map<String,String>> denied(WorkflowViolation ex){
   String code=ex.getMessage();
@@ -25,7 +33,7 @@ public class OperationsErrors {
         "document_signature_unverified","document_rendition_not_stored","document_print_release_required",
         "document_signing_review_required","document_countersignature_missing","signature_provider_disabled","document_not_reviewed","document_content_changed",
         "document_signature_digest_mismatch","document_amendment_not_stored","document_print_kind_invalid","document_content_frozen","document_template_definition_missing",
-        "invalid_transition","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed"->HttpStatus.CONFLICT;
+        "invalid_transition","item_stock_remains","open_work_confirm_required","already_retired","not_retired","item_retired","bin_retired","supplier_documents_expired","item_code_exists","item_name_exists","change_waiting_confirmation","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed"->HttpStatus.CONFLICT;
    case "invalid_facility_profile","invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
         "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
@@ -42,9 +50,10 @@ public class OperationsErrors {
  }
  @ExceptionHandler(DataIntegrityViolationException.class)
  public ResponseEntity<Map<String,String>> conflict(DataIntegrityViolationException ex){
+  // The V1316 rules on items, stores and bins out of use answer with their own code; everything else keeps the general one.
   // Never expose IDs, death records or underlying database constraint statements.
   return ResponseEntity.status(HttpStatus.CONFLICT)
-    .body(Map.of("error","mortuary_or_resource_integrity_conflict"));
+    .body(Map.of("error",retiredOr(ex,"mortuary_or_resource_integrity_conflict")));
  }
  /**
   * Last resort for anything no handler above names: this service's error shape, no class name, message or stack trace in the answer (the trace stays in the server log).

@@ -2,6 +2,8 @@
 /** What the drawn pharmacy pages read from the pharmacy service, in the drawing's words. No sample data: a value the service does not give is "—". */
 import {useEffect,useState} from "react";
 import {uuid} from "../../../lib/clinical-bff";
+import {readTwice} from "../../../lib/read-again.mjs";
+import {readAllPages} from "../../../lib/pharmacy/formulary-pages.mjs";
 import {sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -16,14 +18,12 @@ let medicineRead:Promise<MedicineRead|null>|null=null;
 function readMedicines(){
  if(!medicineRead)medicineRead=(async()=>{try{
   type Page={items?:{id:string;status?:string;productCode?:string;productDisplayEn?:string;formulation?:string;route?:string;permittedUse?:string;restrictions?:string[]}[];total?:number};
-  const items:NonNullable<Page["items"]>=[];
-  for(let page=0;page<50;page++){
-   const r=await fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-   const p=r.ok?await r.json() as Page:null;
-   if(!p||!Array.isArray(p.items)){medicineRead=null;return null;}
-   items.push(...p.items);
-   if(p.items.length<100||(typeof p.total==="number"&&items.length>=p.total))break;
-  }
+  const {items,complete}=await readAllPages<NonNullable<Page["items"]>[number]>(async page=>{
+   const r=await readTwice(()=>fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)}).catch(()=>new Response(null,{status:503})));
+   return r.ok?await r.json() as Page:null;});
+  // An incomplete list still names what it holds, and is read again the next time a page asks.
+  if(!complete)medicineRead=null;
+  if(!items.length&&!complete)return null;
   const detailOfEntry=(e:NonNullable<Page["items"]>[number]):MedicineDetailInfo=>({permittedUse:s(e.permittedUse),route:s(e.route),formulation:s(e.formulation),restrictions:Array.isArray(e.restrictions)?e.restrictions.map(String).filter(Boolean):[]});
    return {names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];})),
     details:Object.fromEntries(items.flatMap(e=>[[s(e.id).toLowerCase(),detailOfEntry(e)],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),detailOfEntry(e)]]:[])]))};
@@ -35,7 +35,7 @@ export function useMedicineNames(lang:Lang):MedicineNames{
  const [names,setNames]=useState<Record<string,string>|null>(null);
  const [details,setDetails]=useState<Record<string,MedicineDetailInfo>|null>(null);
  useEffect(()=>{let live=true;void readMedicines().then(r=>{if(live){setNames(r?.names??{});setDetails(r?.details??{});}});return()=>{live=false;};},[]);
- const name=(code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);}return uuid.test(k)?(names===null?"…":lang==="fr"?"Nom du médicament indisponible":"Medicine name unavailable"):k;};
+ const name=(code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);}return uuid.test(k)?(names===null?(lang==="fr"?"Lecture du nom…":"Reading the name…"):lang==="fr"?"Nom du médicament indisponible":"Medicine name unavailable"):k;};
  return Object.assign(name,{list:Object.entries(names??{}).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details?.[s(code).toLowerCase()]??null});
 }
 

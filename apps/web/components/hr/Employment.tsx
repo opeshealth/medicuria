@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw9";
 import "../drawn/Dw11";
 import {FormSection,RequiredNote} from "../dashboards/kit/Form";
@@ -263,7 +264,7 @@ function Inner(){
      <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("emp.requestChange")} columns={2}>
       <Field id="ch-k" required label={t("emp.kind")}><select id="ch-k" value={ch.kind} onChange={e=>{editChange({...ch,kind:e.target.value});key.current=newKey();}}>
        {KINDS.map(k=><option key={k} value={k} disabled={!allowed.includes(k)}>{enumLabel(lang,"kind",k)}</option>)}</select></Field>
-      <Field id="ch-d" required label={t("emp.effective")}><input id="ch-d" type="date" value={ch.date} onChange={e=>{editChange({...ch,date:e.target.value});key.current=newKey();}}/></Field>
+      <Field id="ch-d" required label={t("emp.effective")}><DateInput id="ch-d" type="date" value={ch.date} onChange={e=>{editChange({...ch,date:e.target.value});key.current=newKey();}}/></Field>
       {ch.kind==="TRANSFER"&&<>
        <Field id="ch-td" required label={t("emp.toDept")}><select id="ch-td" value={ch.dept} onChange={e=>editChange({...ch,dept:e.target.value,pos:""})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
        <Field id="ch-tp" required label={t("emp.toPos")}><select id="ch-tp" value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field></>}
@@ -294,8 +295,8 @@ function Inner(){
        <Field id="ct-u" required label={t("emp.currency")}><input id="ct-u" value={ct.currency} maxLength={3} onChange={e=>editContract({...ct,currency:e.target.value.trim().toUpperCase()})}/></Field>
        <Field id="ct-b" required label={t("emp.basis")}><select id="ct-b" value={ct.basis} onChange={e=>editContract({...ct,basis:e.target.value})}>{["MONTHLY","HOURLY"].map(b=><option key={b} value={b}>{enumLabel(lang,"basis",b)}</option>)}</select></Field>
        <Field id="ct-a" required label={t("emp.base")}><input id="ct-a" inputMode="decimal" className={styles.mono} value={ct.base} onChange={e=>editContract({...ct,base:e.target.value.trim()})}/></Field>
-       <Field id="ct-f" required label={t("emp.contractFrom")}><input id="ct-f" type="date" value={ct.from} onChange={e=>editContract({...ct,from:e.target.value})}/></Field>
-       <Field id="ct-t" label={t("emp.contractTo")}><input id="ct-t" type="date" value={ct.to} onChange={e=>editContract({...ct,to:e.target.value})}/></Field>
+       <Field id="ct-f" required label={t("emp.contractFrom")}><DateInput id="ct-f" type="date" value={ct.from} onChange={e=>editContract({...ct,from:e.target.value})}/></Field>
+       <Field id="ct-t" label={t("emp.contractTo")}><DateInput id="ct-t" type="date" value={ct.to} onChange={e=>editContract({...ct,to:e.target.value})}/></Field>
       </FormSection>
       <div className={styles.actions}><ActionButton need={M24.contractManage} icon={Save} label={t("emp.draftAction")} reason={contractReason} busy={busy}
        onClick={()=>void run(()=>call("POST",`staff/${s.id}/contracts`,{key:contractKey.current,body:{employerCode:ct.employer,countryCode:ct.country,currency:ct.currency,payBasis:ct.basis,baseAmount:ct.base,positionId:s.positionId,effectiveFrom:ct.from,effectiveTo:ct.to||null}}),()=>{contractKey.current=newKey();const next={...ct,base:""};original.current.ct=next;setCt(next);setDone(t("emp.draftAction"));},s.id)}/></div></form></>}

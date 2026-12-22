@@ -121,12 +121,36 @@ public final class MedicationJdbc extends MedicationSupport {
    x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3),x.getBoolean(4)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
   return new Target(r.patient(),()->!MedicationModel.inScope(a,r.patient())?null:r.existing()?evaluator.forExisting(a,r.entry(),r.version()):evaluator.forDecision(a,r.entry(),r.version()));
  }
- private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
-  List<String> codes=new ArrayList<>();boolean uncoded=false;
-  for(String code:SafetySql.query(c,"SELECT COALESCE(v.substance_system||'|'||v.substance_code,'') FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id IN "
+ /** The active recorded allergies of a patient; the same rows feed the rules and the list the prescriber reads. Parameters: tenant, then the patient four times. */
+ private static final String ACTIVE_ALLERGIES=" FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id IN "
     // An allergy assigned to this patient after an M01 merge reversal is checked too. One assigned away is still checked: a check errs toward warning.
     +org.medicuria.registration.PatientMergeReversal.chartFiledUnder("allergy_intolerance_versions")
-    +" AND (v.patient_id=? OR "+org.medicuria.registration.PatientMergeReversal.chartOwner("allergy_intolerance_versions","v.allergy_id::text||':'||v.version","v.patient_id")+"=?) AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error') ORDER BY 1",r->r.getString(1),a.tenantId(),patient,patient,patient,patient))
+    +" AND (v.patient_id=? OR "+org.medicuria.registration.PatientMergeReversal.chartOwner("allergy_intolerance_versions","v.allergy_id::text||':'||v.version","v.patient_id")+"=?) AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error')";
+ private static List<MedicationAllergyReading.Allergy> recordedAllergies(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
+  // A coded allergy recorded without its words is shown by its code: it is never left out of the list.
+  return SafetySql.query(c,"SELECT v.allergy_id,v.version,COALESCE(v.substance_display,v.substance_text,v.substance_code),v.intolerance_type,v.criticality,v.verification_status,v.substance_code IS NOT NULL"+ACTIVE_ALLERGIES+" ORDER BY 3,1",
+   r->new MedicationAllergyReading.Allergy(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getString(5),r.getString(6),r.getBoolean(7)),a.tenantId(),patient,patient,patient,patient);
+ }
+ /** What the prescriber reads before signing. Display only: authorize reads the list again under the patient lock and refuses a digest of an older one. */
+ public Map<String,Object> allergyCheck(TrustedAccessContext a,UUID patient){
+  gate.authorizationRef();need(a,"medication:read");
+  if(outside(a,patient))throw new SafetyRefused("not_found");
+  return tx(c->{
+   currentRevision(c,a,patient);   // not_found for a patient this hospital does not hold, instead of an empty list that reads as "no allergy"
+   var list=recordedAllergies(c,a,patient);
+   return map("patientId",patient.toString(),"allergies",MedicationAllergyReading.json(list),"confirmationRequired",MedicationAllergyReading.required(c,a,list),"allergyListDigest",MedicationAllergyReading.digest(list));
+  });
+ }
+ /** The routes the prescriber may choose for a formulary entry, from the reviewed rule package. No patient data. */
+ public Map<String,Object> entryRoutes(TrustedAccessContext a,UUID entry,long version){
+  gate.authorizationRef();need(a,"medication:prescribe");
+  EntryRoutes r=drugs.routes(a,entry,version);List<Object> choices=new ArrayList<>();
+  for(Coding x:r.choices())choices.add(map("system",x.system(),"code",x.code()));
+  return map("formularyEntryId",entry.toString(),"formularyVersion",version,"entryRoute",r.entryRoute(),"choices",choices);
+ }
+ private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
+  List<String> codes=new ArrayList<>();boolean uncoded=false;
+  for(String code:SafetySql.query(c,"SELECT COALESCE(v.substance_system||'|'||v.substance_code,'')"+ACTIVE_ALLERGIES+" ORDER BY 1",r->r.getString(1),a.tenantId(),patient,patient,patient,patient))
    if(code.isEmpty())uncoded=true;else codes.add(code);
   return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order));
  }
@@ -205,13 +229,17 @@ public final class MedicationJdbc extends MedicationSupport {
  /**
   * S04 "Authorize reviewed order". Drug-drug interactions are screened under the same lock (MedicationInteractions): with no approved interaction content the prescriber must send
   * interactionAcknowledgement=SCREENING_NOT_CONFIGURED ("not checked"); a finding the content marks OVERRIDE_REQUIRED needs interactionOverrideReasonCode from the content's reviewed list.
+  * allergiesRead is the digest of the allergy list the prescriber read (MedicationAllergyReading); required when the patient has a recorded allergy and the hospital setting is on.
   */
- public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,Instant now){
+ public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,Instant now){return authorize(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,null,now);}
+ public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:authorize");
   if(overrideReason!=null)MedicationModel.reason(overrideReason);
   if(interactionOverride!=null)MedicationModel.reason(interactionOverride);
   if(interactionAck!=null&&!MedicationInteractions.ACK_NOT_CONFIGURED.equals(interactionAck))throw new SafetyRefused("invalid_request");
-  String hash=MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride);Target t=target(a,order);UUID patient=t.patient();
+  if(allergiesRead!=null&&!allergiesRead.matches("[0-9a-f]{64}"))throw new SafetyRefused("invalid_request");
+  // Without a confirmation the fingerprint is the one of before V1211, so a command sent then still replays.
+  String hash=allergiesRead==null?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride):MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,"medication.authorize",command,auth,"medication:authorize",t.evaluator(),(rulesOf,fresh)->c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.authorize",hash);if(prior.isPresent())return prior.get();
@@ -233,6 +261,8 @@ public final class MedicationJdbc extends MedicationSupport {
    }else if(overrideReason!=null)throw new SafetyRefused("override_not_permitted");
    MedicationInteractions.Screen interactions=MedicationInteractions.screen(c,a,patient,order,h.version());
    MedicationInteractions.enforce(interactions,a,interactionAck,interactionOverride);
+   var allergies=recordedAllergies(c,a,patient);
+   MedicationAllergyReading.enforce(MedicationAllergyReading.required(c,a,allergies),allergies,allergiesRead);
    if(x.highAlert()){
     var checker=SafetySql.one(c,"SELECT checked_by FROM medication_independent_checks WHERE tenant_id=? AND order_id=? AND order_version=?",r->r.getObject(1,UUID.class),a.tenantId(),order,h.version());
     if(checker.isEmpty())throw new SafetyRefused("independent_check_required");
@@ -243,6 +273,7 @@ public final class MedicationJdbc extends MedicationSupport {
    insertVersion(c,a,order,v,"AUTHORIZED",command,x,overrideReason,null,now,auth);
    UUID id=recordAssessment(c,a,h,v,command,"AUTHORIZE",g,outcome,"OVERRIDDEN".equals(outcome)?overrideReason:null,adv.safetyRevision(),now,auth);
    MedicationInteractions.record(c,a,command,order,v,patient,MedicationInteractions.STAGE_PRESCRIBE,interactions,interactionOverride,now,auth);
+   MedicationAllergyReading.record(c,a,command,order,v,patient,allergies,allergiesRead!=null,now,auth);
    SafetySql.exec(c,"UPDATE medication_orders SET current_version=?,status='AUTHORIZED',authorized_by=?,assessed_post_revision=? WHERE tenant_id=? AND order_id=?",v,a.actorId(),adv.safetyRevision(),a.tenantId(),order);
    orderEvent(c,a,order,patient,v,"AUTHORIZED",adv.safetyRevision(),command);
    Map<String,Object> out=orderResult(order,v,"AUTHORIZED",l.revision());
@@ -498,6 +529,7 @@ public final class MedicationJdbc extends MedicationSupport {
    m.put("fulfilment",SafetySql.query(c,"SELECT k.ticket_id,k.dispense_id,k.order_version,k.quantity_value,k.quantity_unit_code,k.expires_at,d.decision,d.denial_code,h.occurred_at,s.reason_code,s.resolution,h.quantity_value,h.quantity_unit_code FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id LEFT JOIN medication_release_handovers h ON h.tenant_id=k.tenant_id AND h.ticket_id=k.ticket_id LEFT JOIN medication_release_stops s ON s.tenant_id=k.tenant_id AND s.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? ORDER BY k.issued_at",r->{
      Timestamp hand=r.getTimestamp(9);var given=r.getBigDecimal(12);
      return map("ticketId",r.getObject(1,UUID.class).toString(),"dispenseId",r.getObject(2,UUID.class).toString(),"orderVersion",(long)r.getInt(3),"quantity",r.getBigDecimal(4).stripTrailingZeros().toPlainString(),"unitCode",r.getString(5),"expiresAt",r.getTimestamp(6).toInstant().toString(),"decision",r.getString(7),"denialCode",r.getString(8),"handedOverAt",hand==null?null:hand.toInstant().toString(),"handedOverQuantity",given==null?null:given.stripTrailingZeros().toPlainString(),"handedOverUnitCode",r.getString(13),"stopReason",r.getString(10),"stopResolution",r.getString(11));},a.tenantId(),order));
+   m.put("allergiesRead",MedicationAllergyReading.latest(c,a,order));
    m.put("administrations",null);   // M09 is not built: null means not available, never "none given"
    return m;
   });

@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Download,RefreshCw} from "lucide-react";
 import {SheetActions} from "./SheetPreview";
 import {valuesSheet} from "./sheets";
@@ -94,8 +95,8 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
       {list.map(m=><option key={m.id} value={m.metricKey}>{metricName(lang,m)}</option>)}
      </select>
     </Field>
-    <Field id="an-from" label={t("an.from")}><input id="an-from" type="date" className={styles.input} value={from} max={to} onChange={e=>{setFrom(e.target.value);setPage(0);}}/></Field>
-    <Field id="an-to" label={t("an.to")}><input id="an-to" type="date" className={styles.input} value={to} min={from} onChange={e=>{setTo(e.target.value);setPage(0);}}/></Field>
+    <Field id="an-from" label={t("an.from")}><DateInput id="an-from" type="date" className={styles.input} value={from} max={to} onChange={e=>{setFrom(e.target.value);setPage(0);}}/></Field>
+    <Field id="an-to" label={t("an.to")}><DateInput id="an-to" type="date" className={styles.input} value={to} min={from} onChange={e=>{setTo(e.target.value);setPage(0);}}/></Field>
     {domain==="FINANCIAL"&&currencies.length>1&&<Field id="an-cur" label={t("an.currency")}>
      <select id="an-cur" className={styles.input} value={activeCur} onChange={e=>setCurrency(e.target.value)}>
       {currencies.map(c=><option key={c} value={c}>{c}</option>)}

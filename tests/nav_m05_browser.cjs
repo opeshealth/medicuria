@@ -105,7 +105,7 @@ async function assertActive(page, screen, lang, drawnMenu = true) {
     await jump.waitFor({ timeout: 10000 });
     if (!(await jump.getByRole("button", { name: lang === "fr" ? "Retour aux consultations" : "Back to consultations", exact: true }).count())) throw new Error("no Back to consultations on " + screen);
   }
-  if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
+  if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
   if (UUID.test(page.url())) throw new Error("identifier in URL");
 }
 const jumpSelect = page => page.locator("#app-content [data-consultation-jump] select");

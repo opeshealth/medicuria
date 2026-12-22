@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Check,Save,Send,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,humanize,styles,toneFor,useAn,useLoad} from "./ui";
@@ -84,7 +85,7 @@ export default function Governance(){
    <Field id="gv-md" label={t("sp.domain")}><select id="gv-md" className={styles.input} value={mDomain} onChange={e=>setMDomain(e.target.value)}><option value="">{t("common.none")}</option>{DOMAINS.map(d=><option key={d} value={d}>{enumLabel(lang,"domain",d)}</option>)}</select></Field>
    <Field id="gv-mu" label={t("gv.unit")}><select id="gv-mu" className={styles.input} value={unit} onChange={e=>setUnit(e.target.value)}><option value="">{t("common.none")}</option>{UNITS.map(d=><option key={d} value={d}>{d}</option>)}</select></Field>
    <Field id="gv-mc" label={t("sp.minCell")} hint={t("gv.minCellBounds")}><input id="gv-mc" inputMode="numeric" className={styles.input} value={minCell} onChange={e=>setMinCell(e.target.value)}/></Field>
-   <Field id="gv-mt" label={t("gv.effectiveFrom")}><input id="gv-mt" type="date" className={styles.input} value={from} onChange={e=>setFrom(e.target.value)}/></Field>
+   <Field id="gv-mt" label={t("gv.effectiveFrom")}><DateInput id="gv-mt" type="date" className={styles.input} value={from} onChange={e=>setFrom(e.target.value)}/></Field>
    <Field id="gv-mdf" label={t("gv.definition")} hint={t("gv.definitionHint")} wide><textarea id="gv-mdf" className={styles.input} rows={6} maxLength={20000} value={definition} onChange={e=>setDefinition(e.target.value)}/></Field>
   </div>
   <div className={styles.actions}><ActionButton icon={Send} label={t("gv.proposeMetric")} busy={busy} reason={metricWhy} onClick={createMetric}/></div>

@@ -12,7 +12,7 @@ import type {ReactNode} from "react";
 import {
  ClinicalReadWorkspace,StaffPreferences,TriageQueueWorkspace,TriageReassessmentReview,LongitudinalReadWorkspace,SharedOps001Workspace,
  InboxNotificationDetail,NotificationWorkbench,SchedulingWorkbench,ReferralWorkbench,GovernedConfigPanel,ProxyAccessWorkbench,M14Workbench,
- SpecialtyPackageScreen,InsuranceWorkbench,PayersAndPlans,BloodBankWorkbench,SpecialtyWorkbench,BillingWorkbench,M36Workbench,RegistryWorkbench,
+ SpecialtyPackageScreen,DrawnInsurance,BloodBankWorkbench,SpecialtyWorkbench,BillingWorkbench,M36Workbench,RegistryWorkbench,
  PatientIdentityPanel,BedBoard,EncounterOverview,EncounterWorklist,AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,
  DiagnosisWorkbench,LabWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardRoundPage,
  ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
@@ -41,7 +41,6 @@ import {PatientPortalGate} from "../../../../components/patient-portal/PatientPo
 import type {Screen as PatientScreen} from "../../../../components/patient-portal/PatientPortal";
 import {packageScreen} from "../../../../lib/specialty/package-screens";
 import type {ScreenId as M14ScreenId} from "../../../../lib/surgery-and-theatre/theatre-workflow";
-import type {Screen as InsuranceScreen} from "../../../../components/insurance/InsuranceWorkbench";
 import type {Screen as BloodBankScreen} from "../../../../lib/blood-bank/screens";
 import type {Screen as SpecialtyScreen} from "../../../../components/specialty/SpecialtyWorkbench";
 import type {Tab as BillingTab} from "../../../../components/billing-and-cashier/BillingWorkbench";
@@ -303,8 +302,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
   const m19Initial=(screenId==="M19-S01"&&(qTab==="folios"||qTab==="ledger"||qTab==="verify"||qTab==="setup"))?qTab:(screenId==="M19-S08"?"setup":screenId.slice(4) as BillingTab);
   return <BillingWorkbench initial={m19Initial}/>;
  }
- if(screenId==="M20-S07")return <PayersAndPlans/>;
- if(screen.module==="M20")return <InsuranceWorkbench screen={screenId as InsuranceScreen}/>;
+ // Insurance is three drawn pages: cover and permission (S01 to S03), claims (S04 to S06), insurers and rules (S07).
+ if(screen.module==="M20")return <DrawnInsurance page={screenId==="M20-S07"?"insurers":["M20-S01","M20-S02","M20-S03"].includes(screenId)?"cover":"claims"}/>;
  if(screen.module==="M36")return <M36Workbench screen={screenId as DeviceScreen}/>;
  // M17 package screens (Issue #71 review pending): the M17 gate stays in the BFF and the service; no protocol content is built in.
  const specialtyPackage=packageScreen(screenId);

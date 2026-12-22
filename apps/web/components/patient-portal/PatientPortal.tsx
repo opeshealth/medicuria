@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 
@@ -280,7 +281,7 @@ function S03({c}:{c:Ctx}){
    {c.reschedule&&<div role="status" className="cx-note"><Ico name="info"/><span>{t.appointments}: <strong>{humanize(c.reschedule.serviceCode)}</strong>{c.reschedule.startsAt?" · "+portalTime(c.reschedule.startsAt,lang,c.zone):""}</span></div>}
    <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline} onSubmit={()=>void submit()} intro={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
     <CodeSelect c={c} label={x.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
-    <FormField label={x.day} required error={errors.day}><input type="date" value={f.day} onChange={e=>{setSelectedSlotIso("");set("day")(e.target.value);}}/></FormField>
+    <FormField label={x.day} required error={errors.day}><DateInput type="date" value={f.day} onChange={e=>{setSelectedSlotIso("");set("day")(e.target.value);}}/></FormField>
     <FormField label={x.time} required error={errors.from}><input type="time" value={f.from} onChange={e=>{setSelectedSlotIso("");set("from")(e.target.value);}}/></FormField>
     <FormField label={x.latest} required error={errors.to}><input type="time" value={f.to} onChange={e=>{setSelectedSlotIso("");set("to")(e.target.value);}}/></FormField>
     <FormField label={x.telephone}><input type="tel" disabled aria-describedby="pp-book-nc"/></FormField>

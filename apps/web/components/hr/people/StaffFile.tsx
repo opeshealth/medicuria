@@ -1,6 +1,6 @@
 "use client";
 /** A person's staff file (9-hr.html, staffPage() with its 14 tabs). Real data where the HR service serves it; the rest is drawn in place with "Not connected". */
-import {CalendarPlus,Check,DoorOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
+import {Building2,CalendarPlus,Check,DoorOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
@@ -12,6 +12,7 @@ import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
 import {Entries} from "./entries";
+import {DepartmentRoleDialog} from "./DepartmentRole";
 import {createSpec,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
 import {usePeople,type FormField,type FormSpec} from "./Frame";
 import {icon} from "./icons";
@@ -198,7 +199,7 @@ export function StaffFile({id}:{id:string}){
    {TABS.filter(x=>tabs.includes(x[0])).map(x=>{const I=icon(x[1]);return <button key={x[0]} type="button" role="tab" aria-selected={tab===x[0]} onClick={()=>go(x[0])}><I aria-hidden="true"/><span>{t(x[2],x[3])}</span></button>;})}
   </div>
   <div className="stack" role="tabpanel">
-   <TabBody tab={tab} s={s} id={s.id} own={own} contacts={contacts??null} credentials={prof.data?.credentials??[]} years={years} deptName={deptName} env={env} p={p} transfer={transfer} card={card} letter={letter} exit={exit}/>
+   <TabBody tab={tab} s={s} id={s.id} own={own} contacts={contacts??null} credentials={prof.data?.credentials??[]} years={years} deptName={deptName} env={env} p={p} transfer={transfer} card={card} letter={letter} exit={exit} reload={reload}/>
   </div>
  </>;
 }
@@ -232,8 +233,8 @@ function Balances({id}:{id:string}){
   <Kpi icon="Umbrella" label={t("Leave balance","Solde de congés")} value="—" sub={b.failure?t("Not allowed or not answered","Non autorisé ou sans réponse"):t("No balance recorded","Aucun solde enregistré")}/>}</Kpis>;
 }
 
-type BodyProps={tab:string;s:Staff;id:string;own:boolean;contacts:Record<string,any>|null;credentials:any[];years:number;deptName:string;env:Env;p:ReturnType<typeof usePeople>;transfer:()=>void;card:()=>void;letter:(k:"cert"|"attest")=>void;exit:()=>void};
-function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfer,card,letter,exit}:BodyProps){
+type BodyProps={tab:string;s:Staff;id:string;own:boolean;contacts:Record<string,any>|null;credentials:any[];years:number;deptName:string;env:Env;p:ReturnType<typeof usePeople>;transfer:()=>void;card:()=>void;letter:(k:"cert"|"attest")=>void;exit:()=>void;reload:()=>void};
+function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfer,card,letter,exit,reload}:BodyProps){
  const {t,lang,role}=env;
  const name=`${s.givenName} ${s.familyName}`;
  const join=(...v:(string|null|undefined)[])=>v.filter(Boolean).join(", ")||"—";
@@ -271,6 +272,7 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
    {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}
    <Row>{(role==="officer"||role==="manager"||own)&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id}))}/>}
+    {(role==="officer"||role==="manager")&&!own&&s.status!=="TERMINATED"&&<DepartmentRoleButton s={s} onSaved={reload}/>}
     {(role==="officer"||role==="manager")&&<Btn label={t("Request a transfer","Demander un transfert")} icon={Plus} onClick={transfer}/>}
     <Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/>
     {(own||role==="officer"||role==="manager")&&s.status!=="TERMINATED"&&<Btn label={t("Start exit","Lancer le départ")} icon={DoorOpen} onClick={exit}/>}</Row></>;
@@ -300,6 +302,17 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    {rc(t("Accounts, access, cards, keys and equipment","Comptes, accès, cartes, clés et matériel"),["account-links","access","revocations","id-cards","keys","assets"])}</>;
   default:return <DwCard title={t("Timeline","Chronologie")}>{(s.history??[]).length||(s.changes??[]).length?<Timeline items={[...(s.changes??[]),...(s.history??[])].map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??h.createdAt??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})).concat([{title:t("Hired","Embauche"),sub:fmtDate(s.hireDate,lang),note:undefined}])}/>:<Timeline items={[{title:t("Hired","Embauche"),sub:fmtDate(s.hireDate,lang)}]}/>}</DwCard>;
  }
+}
+
+/** "Department and role": the same step as when the person was added, for a role chosen later or a step that was refused then. */
+function DepartmentRoleButton({s,onSaved}:{s:Staff;onSaved:()=>void}){
+ const {t}=usePeople();const org=useOrg();
+ const [open,setOpen]=useState(false);const [saved,setSaved]=useState(false);
+ const departmentId=org?.departments.find(d=>d.code===s.departmentCode)?.id??"";
+ return <><Btn label={t("Department and role","Service et rôle")} icon={Building2} onClick={()=>setOpen(true)} disabled={!departmentId} title={t("The department list is not read yet.","La liste des services n’est pas encore lue.")}/>
+  {open&&<DepartmentRoleDialog person={{id:s.id,version:s.version,name:`${s.givenName} ${s.familyName}`,number:s.staffNumber,status:s.status,departmentId}} onSaved={()=>setSaved(true)}
+   /* the file is read again only once the dialog is closed, so what was saved and what waits stays readable */
+   onClose={()=>{setOpen(false);if(saved){setSaved(false);onSaved();}}}/>}</>;
 }
 
 /** Whether the staff record is linked to a sign-in account (GET staff/{id}/account-link). */

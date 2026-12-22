@@ -21,7 +21,9 @@ final class ImagingDirectSqlPgIntegrationTest {
   // Drawn imaging department tables added since (critical alerts and attempts, dose badges, machines and maintenance, price requests,
   // repeats and rejects, settings, stock, study measurements); each is held to the same FORCE RLS and no-DELETE checks below.
   "imaging_critical_alerts","imaging_critical_attempts","imaging_dose_badges","imaging_machines","imaging_maintenance_records","imaging_price_requests",
-  "imaging_repeat_rejects","imaging_settings","imaging_stock_items","imaging_stock_movements","imaging_study_measurements");
+  "imaging_repeat_rejects","imaging_settings","imaging_stock_items","imaging_stock_movements","imaging_study_measurements",
+  // V1187: the safety screening asked again when the patient arrives.
+  "imaging_arrival_screenings");
 
  private Connection as(TrustedAccessContext a)throws SQLException{Connection c=ImagingPgSupport.runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}
  /** True when the statement is refused outright or silently matches no row (an RLS USING filter); the caller then re-checks the stored state. */

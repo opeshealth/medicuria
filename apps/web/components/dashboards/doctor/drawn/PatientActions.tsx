@@ -13,6 +13,7 @@
  *    it in the review list for the next staffed shift (M33-S07). The database decides who may ask.
  * The patient of Consent, Health record and Emergency access is chosen from the patients the page shows (today's, or the search results).
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {Check,FileHeart,Flag,LockOpen,Search,Signature,UserPlus,UserX,X} from "lucide-react";
@@ -116,8 +117,8 @@ export function ConsentDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients
    <Field label={t.purpose+" *"} id="pa-c-purpose"><input id="pa-c-purpose" className={cx.in} value={f.purpose} onChange={set("purpose")}/><Err text={need(f.purpose)}/></Field>
    <Field label={t.recipient+" *"} id="pa-c-rec"><input id="pa-c-rec" className={cx.in} value={f.recipient} onChange={set("recipient")}/><Err text={need(f.recipient)}/></Field>
    <div className={cx.full}><Field label={t.operation+" *"} id="pa-c-op"><input id="pa-c-op" className={cx.in} value={f.operation} onChange={set("operation")}/><Err text={need(f.operation)}/></Field></div>
-   <Field label={t.from+" *"} id="pa-c-from"><input id="pa-c-from" type="datetime-local" className={cx.in} value={f.from} onChange={set("from")}/></Field>
-   <Field label={t.until+" *"} id="pa-c-until"><input id="pa-c-until" type="datetime-local" className={cx.in} value={f.until} min={f.from||undefined} onChange={set("until")}/><Err text={tried&&!windowOk?t.window:null}/></Field>
+   <Field label={t.from+" *"} id="pa-c-from"><DateInput id="pa-c-from" type="datetime-local" className={cx.in} value={f.from} onChange={set("from")}/></Field>
+   <Field label={t.until+" *"} id="pa-c-until"><DateInput id="pa-c-until" type="datetime-local" className={cx.in} value={f.until} min={f.from||undefined} onChange={set("until")}/><Err text={tried&&!windowOk?t.window:null}/></Field>
    <div className={cx.full}><Field label={t.evidence} id="pa-c-ev"><input id="pa-c-ev" className={cx.in} maxLength={160} value={f.evidence} onChange={set("evidence")}/></Field></div>
    <Field label={t.interpreter} id="pa-c-int"><input id="pa-c-int" className={cx.in} maxLength={160} value={f.interpreter} onChange={set("interpreter")}/></Field>
    <Field label={t.withdrawal} id="pa-c-wd"><input id="pa-c-wd" className={cx.in} maxLength={160} value={f.withdrawal} onChange={set("withdrawal")}/></Field>
@@ -188,7 +189,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
    <div className={cx.full}><Field label={t.name} id="pa-r-name"><input id="pa-r-name" className={cx.in} maxLength={200} value={v.name} onChange={e=>set("name")(e.target.value)}/></Field></div>
    <Field label={t.birth+" *"} id="pa-r-birth"><select id="pa-r-birth" className={cx.in} value={v.birth} onChange={e=>set("birth")(e.target.value as typeof v.birth)}>
     <option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.estimated}</option><option value="UNKNOWN">{t.unknownB}</option></select></Field>
-   {v.birth==="KNOWN"&&<Field label={t.dob+" *"} id="pa-r-dob"><input id="pa-r-dob" type="date" max={today} className={cx.in} value={v.dob} onChange={e=>set("dob")(e.target.value)}/><Err text={errors.dob}/></Field>}
+   {v.birth==="KNOWN"&&<Field label={t.dob+" *"} id="pa-r-dob"><DateInput id="pa-r-dob" type="date" max={today} className={cx.in} value={v.dob} onChange={e=>set("dob")(e.target.value)}/><Err text={errors.dob}/></Field>}
    {v.birth==="ESTIMATED_AGE"&&<Field label={t.age+" *"} id="pa-r-age"><input id="pa-r-age" inputMode="numeric" className={cx.in} value={v.age} onChange={e=>set("age")(e.target.value)}/><Err text={errors.age}/></Field>}
    {v.birth==="UNKNOWN"&&<div/>}
    <Field label={t.sex+" *"} id="pa-r-sex"><select id="pa-r-sex" className={cx.in} value={v.sex} onChange={e=>set("sex")(e.target.value as typeof v.sex)}>

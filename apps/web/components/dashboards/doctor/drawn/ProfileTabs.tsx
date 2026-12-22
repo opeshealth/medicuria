@@ -10,6 +10,7 @@
  *  - licence: the credentials sent with me/profile, POST me/credentials (pending until a second person verifies), POST me/credentials/{id}/withdraw.
  * What no service sends (blood group, card validity, duty names and places, payslips) is "—" with the reason; nothing is invented.
  */
+import {DateInput} from "../../../ui/DateInput";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {BadgeCheck,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye,EyeOff,FileText,Lock,MapPin,Plus,Printer,Send,Trash2,User,Wallet} from "lucide-react";
@@ -181,8 +182,8 @@ export function DrawnLeave({lang,asking,onAsk}:{lang:Lang;asking:boolean;onAsk:(
    <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();void send();}}>
     <div className={cx.full}><Field label={t.leaveType} id="dp-lv-type"><select id="dp-lv-type" className={cx.in} value={form.type} onChange={set("type")} required>
      <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field></div>
-    <Field label={t.firstDay} id="dp-lv-from"><input id="dp-lv-from" type="date" className={cx.in} value={form.from} onChange={set("from")} required/></Field>
-    <Field label={t.lastDay} id="dp-lv-to"><input id="dp-lv-to" type="date" className={cx.in} value={form.to} min={form.from||undefined} onChange={set("to")} required/></Field>
+    <Field label={t.firstDay} id="dp-lv-from"><DateInput id="dp-lv-from" type="date" className={cx.in} value={form.from} onChange={set("from")} required/></Field>
+    <Field label={t.lastDay} id="dp-lv-to"><DateInput id="dp-lv-to" type="date" className={cx.in} value={form.to} min={form.from||undefined} onChange={set("to")} required/></Field>
     {msg&&!msg.ok&&<p role="alert" className={cx.full}>{msg.text}</p>}
     <div className={cx.full}><Acts><Btn icon={ChevronLeft} onClick={()=>onAsk(false)}>{t.cancel}</Btn><Btn primary type="submit" icon={Send} busy={busy}>{t.send}</Btn></Acts></div>
    </form>
@@ -266,8 +267,8 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
     <Field label={t.title+" *"} id="dp-cr-title"><input id="dp-cr-title" className={cx.in} maxLength={160} value={draft.title} onChange={set("title")}/>{err(true,draft.title)}</Field>
     <Field label={t.number+(needsNumber?" *":"")} id="dp-cr-num"><input id="dp-cr-num" className={cx.in} maxLength={80} value={draft.number} onChange={set("number")}/>{err(needsNumber,draft.number)}</Field>
     <Field label={t.issuer+(needsIssuer?" *":"")} id="dp-cr-iss"><input id="dp-cr-iss" className={cx.in} maxLength={160} value={draft.issuer} onChange={set("issuer")}/>{err(needsIssuer,draft.issuer)}</Field>
-    <Field label={t.issuedOn} id="dp-cr-on"><input id="dp-cr-on" type="date" className={cx.in} value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
-    <Field label={t.expiresOn} id="dp-cr-exp"><input id="dp-cr-exp" type="date" className={cx.in} min={draft.issuedOn||undefined} value={draft.expiresOn} onChange={set("expiresOn")}/></Field>
+    <Field label={t.issuedOn} id="dp-cr-on"><DateInput id="dp-cr-on" type="date" className={cx.in} value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
+    <Field label={t.expiresOn} id="dp-cr-exp"><DateInput id="dp-cr-exp" type="date" className={cx.in} min={draft.issuedOn||undefined} value={draft.expiresOn} onChange={set("expiresOn")}/></Field>
     <div className={cx.full}><Field label={t.docRef} id="dp-cr-doc"><input id="dp-cr-doc" className={cx.in} maxLength={120} value={draft.documentRef} onChange={set("documentRef")}/></Field></div>
     {add.failure&&<p role="alert" className={cx.full}>{errorText(add.failure,lang)}</p>}
     <div className={cx.full}><Acts><Btn icon={ChevronLeft} onClick={()=>setAdding(false)}>{t.cancel}</Btn><Btn primary type="submit" icon={Plus} busy={add.busy}>{t.save}</Btn></Acts></div>

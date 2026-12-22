@@ -18,6 +18,7 @@
  * the start, the observations, the finish and any reaction report. Pre-transfusion vital signs are
  * recorded on the vital-signs screen, linked below.
  */
+import {DateInput} from "../ui/DateInput";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CheckCheck,Droplet,Play,ShieldAlert,UserSearch} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -175,7 +176,7 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
       <div className={s.row}>
        {field("tx-rxcat",t.category,<select className={s.in} id="tx-rxcat" value={rxCategory} onChange={e=>setRxCategory(e.target.value)}><option value="">{t.choose}</option>{Object.entries(REACTION_CATEGORIES).map(([code,l])=><option key={code} value={code}>{l[L]}</option>)}</select>)}
        {field("tx-rxsev",t.severity,<select className={s.in} id="tx-rxsev" value={rxSeverity} onChange={e=>setRxSeverity(e.target.value)}><option value="">{t.choose}</option>{Object.entries(REACTION_SEVERITIES).map(([code,l])=><option key={code} value={code}>{l[L]}</option>)}</select>)}
-       {field("tx-rxon",t.onset,<input className={s.in} id="tx-rxon" type="datetime-local" value={rxOnset} onChange={e=>setRxOnset(e.target.value)}/>)}
+       {field("tx-rxon",t.onset,<DateInput className={s.in} id="tx-rxon" type="datetime-local" value={rxOnset} onChange={e=>setRxOnset(e.target.value)}/>)}
        {field("tx-rxstop",t.stopped,<select className={s.in} id="tx-rxstop" value={rxStopped} onChange={e=>setRxStopped(e.target.value)}><option value="">{t.choose}</option><option value="yes">{t.yes}</option><option value="no">{t.no}</option></select>)}
       </div>
       <p><b>{t.signs}</b></p>

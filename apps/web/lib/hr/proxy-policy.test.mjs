@@ -71,3 +71,16 @@ test("V1520 head of department routes: list, name, second person's decision; not
  assert.equal(isAllowed("GET","departments/"+ID+"/head"),false);
  assert.equal(isAllowed("POST","departments/heads"),false);
 });
+
+test("V1538 department heads and rosters: my departments, staff, what is missing, assistant, department and post; nothing more",async()=>{
+ const {safeQuery}=await import("./proxy-policy.ts");
+ for(const p of ["me/departments","departments/gaps",`departments/${ID}/staff`,`departments/${ID}/lead-history`,"rosters/awaiting-approval"])assert.equal(isAllowed("GET",p),true,p);
+ for(const p of [`departments/${ID}/assistant`,`departments/${ID}/assistant/end`,`department-assistant-changes/${ID}/decision`,`staff/${ID}/department-role`,
+  `rosters/${ID}/review`,`rosters/${ID}/submit`,`rosters/${ID}/copy-last-week`])assert.equal(isAllowed("POST",p),true,p);
+ for(const p of ["me/departments","departments/gaps",`departments/${ID}/staff`,"rosters/awaiting-approval"])assert.equal(isAllowed("POST",p),false,p);
+ assert.equal(isAllowed("GET",`staff/${ID}/department-role`),false);
+ assert.equal(safeQuery(new URLSearchParams("date=2026-12-22&unit=MED-1"),"rosters/shifts")?.toString(),"date=2026-12-22&unit=MED-1");
+ assert.equal(safeQuery(new URLSearchParams("date=22/12/2026"),"rosters/shifts"),null);
+ assert.equal(safeQuery(new URLSearchParams("date=2026-12-22&staffId="+ID),"rosters/shifts"),null);
+ assert.equal(safeQuery(new URLSearchParams("date=2026-12-22"),"rosters"),null);
+});

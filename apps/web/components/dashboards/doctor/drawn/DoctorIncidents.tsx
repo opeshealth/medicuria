@@ -12,8 +12,9 @@
  * drafts); while that service does not answer the button is disabled and says why.
  * The missed-tasks card still reads the doctor's tasks (M10 /api/nursing/proxy/my-tasks); Report there pre-fills the form.
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
-import {ArrowLeft,ClipboardList,Clock,Eye,FileText,FolderOpen,Hash,LayoutDashboard,MapPin,MousePointerClick,OctagonAlert,Save,Send,Shapes,Stethoscope,TriangleAlert,User,AlarmClock,Check,X,ListOrdered,Plus,Printer} from "lucide-react";
+import {ArrowLeft,ClipboardList,Clock,Eye,FileText,FolderOpen,Hash,LayoutDashboard,MapPin,MousePointerClick,OctagonAlert,Save,Send,Shapes,Stethoscope,TriangleAlert,User,AlarmClock,Check,X,ListOrdered,Plus,Printer,RefreshCw} from "lucide-react";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
@@ -37,7 +38,7 @@ const TEXT={
  en:{title:"Incidents",line:"Report anything that harmed or could have harmed a patient or staff. Reporting is for learning, not blame.",report:"Report incident",tiles:"Incidents",open:"Open",mine:"Reported by me",
   harm:"With harm",missedNow:"Missed tasks now",missed:"Missed tasks, not yet dealt with",task:"Task",patient:"Patient",givenTo:"Given to",lateBy:"Late by",action:"Action",openTask:"Open",reportShort:"Report",
   tabs:"Incident lists",closed:"Closed",openReports:"Open reports",mineReports:"Reports by me",closedReports:"Closed reports",number:"Number",what:"What",whereWhen:"Where and when",harmCol:"Harm",review:"Review",
-  noIncident:"Incident reports could not be read. This does not mean there are none.",tasksWhat:"your tasks",me:"Me",someone:"Someone",late:"{h} h {m} min",lateM:"{m} min",none:"No report in this list.",
+  noIncident:"Incident reports could not be read. This does not mean there are none.",tasksWhat:"your tasks",tryAgain:"Try again",me:"Me",someone:"Someone",late:"{h} h {m} min",lateM:"{m} min",none:"No report in this list.",
   formTitle:"Report an incident",back:"Back",allIncidents:"All incidents",harmIs:"Harm: ",missedTask:"Task or care that was missed",draft:"Save draft",intro:"If someone is in danger, give care first. Write facts, not blame. Fields marked * are required.",
   p1:"What kind of incident",kind:"Kind *",p2:"When and where",when:"Date and time it happened *",place:"Place *",p3:"Who was affected",person:"Person affected",personPh:"Name or reference, if known",
   p4:"What happened",whatHappened:"What happened *",p5:"Harm",harmLabel:"Harm *",p6:"Action taken and who was told",did:"What you did straight away *",send:"Send report",harmDesc:{NO_HARM:"Nothing happened to the person",MINOR:"Small injury, simple care",MODERATE:"Needed treatment or longer stay",SEVERE:"Lasting or serious injury",DEATH:"The person died"},injury:"Injury or effect",order:"Order of events",timeW:"Time",thenW:"What happened then",addLine:"Add a line",p7:"Why do you think it happened",factors:["Heavy workload","Not enough staff","Poor communication or handover","Unclear instructions","Missing supply or equipment","Lighting, floor or space","Training needed","Patient condition","System or computer problem"],yourView:"Your view (optional)",prevent:"How could it be prevented? (optional)",p8:"Attachments and sending",photos:"Photos or documents",noStore:"Chosen files are stored on the hospital backup store once the report is sent.",storedN:"{n} file(s) stored on the hospital backup store.",storeFailed:"The report was sent, but a file could not be stored: ",facts:"These are the facts as I know them *",eFacts:"Tick that these are the facts as you know them",eDid:"Write what you did straight away",sending:"Sending…",
@@ -50,7 +51,7 @@ const TEXT={
  fr:{title:"Incidents",line:"Signalez tout ce qui a nui ou aurait pu nuire. On signale pour apprendre, pas pour blâmer.",report:"Signaler un incident",tiles:"Incidents",open:"Ouverts",mine:"Signalés par moi",
   harm:"Avec préjudice",missedNow:"Tâches manquées",missed:"Tâches manquées non traitées",task:"Tâche",patient:"Patient",givenTo:"Confiée à",lateBy:"Retard",action:"Action",openTask:"Ouvrir",reportShort:"Signaler",
   tabs:"Listes d’incidents",closed:"Clôturé",openReports:"Rapports ouverts",mineReports:"Mes signalements",closedReports:"Rapports clos",number:"Numéro",what:"Quoi",whereWhen:"Où et quand",harmCol:"Préjudice",review:"Revue",
-  noIncident:"Les signalements n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",tasksWhat:"vos tâches",me:"Moi",someone:"Quelqu’un",late:"{h} h {m} min",lateM:"{m} min",none:"Aucun signalement dans cette liste.",
+  noIncident:"Les signalements n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",tasksWhat:"vos tâches",tryAgain:"Réessayer",me:"Moi",someone:"Quelqu’un",late:"{h} h {m} min",lateM:"{m} min",none:"Aucun signalement dans cette liste.",
   formTitle:"Signaler un incident",back:"Retour",allIncidents:"Tous les incidents",harmIs:"Dommage : ",missedTask:"Tâche ou soin manqué",draft:"Enregistrer le brouillon",intro:"En cas de danger, soignez d’abord. Notez des faits, sans blâme. Les champs * sont obligatoires.",
   p1:"Quel type d’incident",kind:"Nature *",p2:"Quand et où",when:"Date et heure des faits *",place:"Lieu *",p3:"Personne concernée",person:"Personne touchée",personPh:"Nom ou référence, si connu",
   p4:"Ce qui s’est passé",whatHappened:"Ce qui s’est passé *",p5:"Préjudice",harmLabel:"Dommage *",p6:"Mesure prise et personnes informées",did:"Ce que vous avez fait immédiatement *",send:"Envoyer le rapport",harmDesc:{NO_HARM:"La personne n’a rien eu",MINOR:"Petite blessure, soins simples",MODERATE:"Traitement ou séjour prolongé nécessaire",SEVERE:"Blessure durable ou grave",DEATH:"La personne est décédée"},injury:"Blessure ou effet",order:"Ordre des faits",timeW:"Heure",thenW:"Ce qui s’est passé ensuite",addLine:"Ajouter une ligne",p7:"Pourquoi cela est-il arrivé selon vous",factors:["Charge de travail élevée","Pas assez de personnel","Mauvaise communication ou transmission","Consignes peu claires","Fourniture ou équipement manquant","Éclairage, sol ou espace","Formation nécessaire","État du patient","Problème de système ou d’ordinateur"],yourView:"Votre avis (facultatif)",prevent:"Comment l’éviter ? (facultatif)",p8:"Pièces jointes et envoi",photos:"Photos ou documents",noStore:"Les fichiers choisis sont conservés sur le stockage de sauvegarde de l’hôpital une fois le signalement envoyé.",storedN:"{n} fichier(s) conservé(s) sur le stockage de sauvegarde de l’hôpital.",storeFailed:"Le signalement est envoyé, mais un fichier n’a pas pu être conservé : ",facts:"Voici les faits tels que je les connais *",eFacts:"Cochez que ce sont les faits tels que vous les connaissez",eDid:"Écrivez ce que vous avez fait tout de suite",sending:"Envoi…",
@@ -180,7 +181,8 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
 
 export function DoctorIncidents({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
- const read=useJsonRead<Task[]>("/api/nursing/proxy/my-tasks?limit=100",pTasks);
+ const [taskTry,setTaskTry]=useState(0);
+ const read=useJsonRead<Task[]>("/api/nursing/proxy/my-tasks?limit=100",pTasks,taskTry);
  const missed=read.data??[];
  const who=usePatientIdentities(missed.map(x=>x.patientId).filter(x=>UUID.test(x)));
  const staff=useStaffDirectory();
@@ -202,8 +204,9 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
   <Tiles label={t.tiles} items={[{key:"open",icon:FolderOpen,label:t.open,value:open.phase==="ready"?open.rows.length:null,why:open.phase==="ready"?undefined:t.noIncident},{key:"mine",icon:User,label:t.mine,value:mine.phase==="ready"?mine.rows.length:null,why:mine.phase==="ready"?undefined:t.noIncident},
    {key:"harm",icon:TriangleAlert,label:t.harm,value:harmCount,why:harmCount===null?t.noIncident:undefined},{key:"missed",icon:AlarmClock,label:t.missedNow,value:read.phase==="ready"?missed.length:null,why:t.tasksWhat}]}/>
   <Card icon={AlarmClock} title={t.missed} id="in-missed">
-   <ListBar q={q} onQ={setQ} shown={shown.length} total={missed.length} lang={lang}/>
+   {read.phase==="ready"&&<ListBar q={q} onQ={setQ} shown={shown.length} total={missed.length} lang={lang}/>}
    <Unread phase={read.phase} lang={lang} what={t.tasksWhat}/>
+   {(read.phase==="failed"||read.phase==="off")&&<Btn icon={RefreshCw} onClick={()=>setTaskTry(n=>n+1)}>{t.tryAgain}</Btn>}
    {read.phase==="ready"&&<Table lang={lang} caption={t.missed} empty={shown.length===0} cols={[{icon:ClipboardList,label:t.task},{icon:User,label:t.patient},{icon:Send,label:t.givenTo},{icon:Clock,label:t.lateBy},{icon:MousePointerClick,label:t.action}]}>
     {shown.map(x=><tr key={x.id}><td><b className={cx.n}>{x.title||"—"}</b></td><td><PatientWho who={who[x.patientId]} lang={lang}/></td>
      <td>{staff.find(x.assignedTo)?.displayName??t.someone}</td><td><Pill tone="urg">{lateWords(x.overdueSeconds,t)}</Pill></td>
@@ -332,7 +335,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
    )}
   {kind==="MISSED_OR_DELAYED_CARE"&&<Field id="inf-missed" label={t.missedTask}><input id="inf-missed" className={cx.in} maxLength={300} value={missedTask} onChange={e=>setMissedTask(e.target.value)}/></Field>}
   {part(2,t.p2,<div className={cx.grid2}>
-   <Field id="inf-when" label={t.when}><input id="inf-when" type="datetime-local" className={cx.in} value={when} onChange={e=>setWhen(e.target.value)} aria-invalid={bad==="when"||undefined} aria-required="true"/></Field>
+   <Field id="inf-when" label={t.when}><DateInput id="inf-when" type="datetime-local" className={cx.in} value={when} onChange={e=>setWhen(e.target.value)} aria-invalid={bad==="when"||undefined} aria-required="true"/></Field>
    <Field id="inf-place" label={t.place}><input id="inf-place" className={cx.in} maxLength={120} value={place} onChange={e=>setPlace(e.target.value)} aria-invalid={bad==="place"||undefined} aria-required="true"/></Field></div>)}
   {part(3,t.p3,<><PatientPicker id="inf-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setVisit("");}}/>
    {patient&&<EncounterPicker id="inf-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={setVisit}/>}<Field id="inf-person" label={t.person}><input id="inf-person" className={cx.in} maxLength={160} placeholder={t.personPh} value={person} onChange={e=>setPerson(e.target.value)}/></Field></>)}

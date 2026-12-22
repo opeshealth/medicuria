@@ -3,6 +3,7 @@
  * The drawing's own building blocks (15-administration-it.html: head, card, kv, pill, empty, timeline, bars, form dialog) as React, emitting
  * the drawing's class names inside <Dw15>. Nothing here decides or fetches anything.
  */
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useId,useRef,type KeyboardEvent,type ReactNode} from "react";
 import {CircleAlert,Lock,Loader,WifiOff,Ban,LogIn,TriangleAlert} from "lucide-react";
 import {icon} from "./icons";
@@ -99,7 +100,7 @@ export function Field({f,lang,value,onChange,disabled,invalid,errorId}:{f:FieldD
  if(f.type==="area")return <label><span>{label}{star}</span><textarea {...common} rows={3} value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
  if(f.type==="file")return <label><span>{label}{star}</span><input {...common} type="file" onChange={e=>onChange(e.target.files?.[0]??null)}/></label>;
  const type=f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":f.type==="tel"?"tel":"text";
- return <label><span>{label}{star}</span><input {...common} type={type} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"numeric":undefined} autoComplete="off" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
+ return <label><span>{label}{star}</span><DateInput {...common} type={type} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"numeric":undefined} autoComplete="off" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
 }
 export const showOption=(f:FieldDef,v:string,lang:Lang)=>f.type==="select"?L2(v,lang):v;
 

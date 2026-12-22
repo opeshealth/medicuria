@@ -107,7 +107,7 @@ test("insurance officer home: claims blocks only; says insurance is off when M20
 test("finance manager home: needs attention, approvals waiting, money held from class 5 accounts only",()=>{
  const src={...cur,payments,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
   reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),trial:R([{accountCode:"5711",name:"Cash",debitMinor:5000,creditMinor:0,currency:"XAF"},{accountCode:"4111",name:"Patients",debitMinor:9000,creditMinor:0,currency:"XAF"}]),
-  disputes:R([{status:"OPEN"}]),tariffs:R([{status:"DRAFT"}]),serviceTariffs:R([]),claims:{phase:"off"},auths:{phase:"off"}};
+  disputes:R([{status:"OPEN"}]),tariffs:R({items:[{status:"DRAFT"}],total:1}),serviceTariffs:R({items:[],total:0}),claims:{phase:"off"},auths:{phase:"off"}};
  const html=renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang:"fr",statuses:{M19:"available"},now:NOW,src,refresh(){}}));
  assert.match(html,/À traiter : 1 facture contestée/);assert.match(html,/Remboursement/);assert.match(html,/1 en retard/);
  assert.match(html,/5711 Cash/);assert.doesNotMatch(html,/4111 Patients/);
@@ -257,7 +257,7 @@ test("exact pass: no strip under a drawn sidebar, drawn head actions, the drawn 
  assert.match(bench,/\{tab==="S05"&&<><S05\/>\{drawnMenu&&tabAllowed\("S06",perms\)&&<S06\/>\}<\/>\}/,"refunds follow the receipts on the drawn page");
  for(const x of ["<PriceList/>","<ReportsScreen/>","<HelpScreen/>","<StockRequestsScreen/>"])assert.ok(!bench.includes(x),x+" deleted by owner order");
  assert.match(read("../app-shell/ShellControls.tsx"),/export const DrawnSidebar=createContext\(false\)/);
- assert.match(read("../app-shell/AppShell.tsx"),/<DrawnSidebar\.Provider value=\{!!drawn\}>/);
+ assert.match(read("../app-shell/AppShell.tsx"),/<DrawnSidebar\.Provider value=\{state\.signedIn\}>/);
  assert.match(kit,/export function HeadActions/);assert.match(kit,/createPortal\(children,el\)/);
  // every table of these pages is the one list design (S02 account charges, invoice lines, refunds, deposit refunds, shifts, receipts, setup, prices)
  assert.doesNotMatch(sc,/className=\{styles\.table\}/);assert.ok((sc.match(/<table className="list-rows">/g)||[]).length>=12);

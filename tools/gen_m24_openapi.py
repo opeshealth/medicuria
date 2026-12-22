@@ -75,6 +75,12 @@ PERM_OVERRIDES = {
     ("StaffService", "checklistStep"): (PERM_CONST["STAFF_MANAGE"], {"activate": PERM_CONST["STAFF_APPROVE"], "other actions": PERM_CONST["STAFF_MANAGE"]}),
     ("PayCatalogService", "decideAllowanceType"): (PERM_CONST["RULES_APPROVE"], None),
     ("PayCatalogService", "decideOvertimeRate"): (PERM_CONST["RULES_APPROVE"], None),
+    # V1538: these also open for the head or assistant of the roster's own department, so the check is no longer the first line of the method
+    **{("TimeService", _m): (PERM_CONST["ROSTER_MANAGE"], None) for _m in ("createRoster", "revise", "addShift", "copyLastWeek", "removeShift", "submit")},
+    **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("templates", "check", "getRoster", "listRosters", "listSwaps")},
+    ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
+    ("TimeService", "review"): (PERM_CONST["DEPARTMENT_HEAD_MANAGE"], None),
+    ("TimeService", "decideSwap"): (PERM_CONST["ROSTER_REVIEW"], None),
 }
 for _k, (_p, _) in PERM_OVERRIDES.items():
     perm_by_method.setdefault(_k, _p)
@@ -182,7 +188,23 @@ _verify["responses"] = {"200": {"description": "Verification result", "content":
     "valid": {"type": "boolean"}, "employmentCurrent": {"type": "boolean"}, "staffNumber": {"type": "string"}, "name": {"type": "string"},
     "jobTitle": {"type": ["string", "null"]}, "department": {"type": ["string", "null"]}, "issuedAt": {"type": "string"}}}}}},
     "503": {"description": "card_signing_not_configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
+_LEAD_WRITE = ("The head of the department may do this for the own department without that permission; so may the assistant "
+               "(setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403 permission_denied`.")
+_LEAD_READ = "The head and the assistant of a department may read the own department without that permission; lists then contain only that department."
 READ_NOTES = {
+    "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
+    "shift": _LEAD_WRITE + " A head or assistant plans only staff of the own department (`409 roster_conflict`, detail `STAFF_NOT_IN_DEPARTMENT`).",
+    "rosterCopyWeek": _LEAD_WRITE,
+    "rosterRevise": _LEAD_WRITE + " Starts from a PUBLISHED roster, or from a REJECTED one that was returned with a reason.",
+    "rosterSubmit": _LEAD_WRITE + " Records `submittedBy`, `submittedAt` and `submittedAs` (HR, HEAD, ASSISTANT, ACTING_HEAD). `409 assistant_required` when `department_roster_needs_assistant` is on and the department has no active assistant.",
+    "rosterReview": "Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail `ROSTER_APPROVER_<setting>`. "
+                    "Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated by the database). Returning it needs a note (`422 reason_required`).",
+    "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
+    "rosters": _LEAD_READ, "swaps": _LEAD_READ,
+    "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`.", "templates": "The head and the assistant of any department may read it too.",
+    "swapDecision": "Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`) or a person taking part in the swap (`403 decider_is_subject`).",
+    "myWorkday": "Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.",
+    "rosterCheck": "Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with day, templateCode, onDuty and minimum). " + _LEAD_READ,
     "contracts": "Contracts with end dates, newest end last. `expiringWithinDays` (0..3650) keeps ACTIVE contracts ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes.",
     "credentials": "Licences, registrations, certificates, qualifications and specialities with expiry. `kind` is a comma-separated list of those kinds; `expiringWithinDays` (0..3650) keeps VERIFIED credentials expiring on or before today+N, already-expired included. No writes.",
     "badges": "Badge state per person (`status` ISSUED or REVOKED, `issuedAt`, `revokedAt` from the badge audit trail, `revision`). The badge code and its hash are never returned. No writes.",
@@ -199,6 +221,18 @@ for _path, _item in paths.items():
 _extra = yaml.safe_load((ROOT / "tools/gen_m24_openapi_extra.yaml").read_text(encoding="utf-8")) or {}
 for _path, _item in _extra.items():
     paths.setdefault(_path, {}).update(_item)
+_uuid, _nuuid, _ntext = {"type": "string", "format": "uuid"}, {"type": ["string", "null"], "format": "uuid"}, {"type": ["string", "null"]}
+schemas["DepartmentPerson"] = {"type": ["object", "null"], "properties": {"id": dict(_uuid), "name": dict(_ntext)}}
+schemas["DepartmentAssistantChange"] = {"type": "object", "properties": {
+    "id": dict(_uuid), "departmentId": dict(_uuid), "assistantStaffId": dict(_uuid), "action": {"type": "string", "enum": ["APPOINT", "END"]}, "reason": dict(_ntext),
+    "twoPerson": {"type": "boolean"}, "requestedOnly": {"type": "boolean"}, "status": {"type": "string", "enum": ["PROPOSED", "APPLIED", "REFUSED"]},
+    "proposedBy": dict(_uuid), "proposedAt": {"type": "string", "format": "date-time"}, "decidedBy": dict(_nuuid), "decidedAt": {"type": ["string", "null"], "format": "date-time"},
+    "decisionNote": dict(_ntext), "appliedAt": {"type": ["string", "null"], "format": "date-time"}, "version": {"type": "integer"}}}
+schemas["DepartmentRoleResult"] = {"type": "object", "required": ["staffId", "version", "department", "role"], "properties": {
+    "staffId": dict(_uuid), "version": {"type": "integer"},
+    "department": {"type": "object", "properties": {"id": dict(_uuid), "status": {"type": "string", "enum": ["UNCHANGED", "CHANGED", "WAITING_APPROVAL"]}, "changeId": dict(_nuuid)}},
+    "role": {"type": ["object", "null"], "properties": {"role": {"type": "string", "enum": ["HEAD", "ASSISTANT"]}, "status": {"type": "string", "enum": ["UNCHANGED", "APPLIED", "WAITING_APPROVAL"]},
+        "changeId": dict(_nuuid), "takesEffect": {"type": "string", "enum": ["NOW", "ON_ACTIVATION", "ON_APPROVAL"]}, "replacesStaffId": dict(_nuuid)}}}}
 perms = sorted(set(PERM_CONST.values()))
 doc = {
     "openapi": "3.1.0",
@@ -231,7 +265,7 @@ doc = {
             "Unauthorized": {"description": "identity_denied or grant_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction, evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction, evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record, department_head_exists, department_assistant_exists, assistant_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Invalid": {"description": "Semantic validation failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},

@@ -13,6 +13,7 @@
  * default "routine". The server decides who may assign (nursing_task:assign); a refusal is said in words. One command id per intent,
  * so a retry after a lost answer is a replay, never a second task.
  */
+import {DateInput} from "../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Check,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -120,7 +121,7 @@ export function NurseNewTask({onClose,onSaved,initialTo=""}:{onClose:()=>void;on
     <option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>
     {staffWhy&&<span id="nt-new-to-why" className="visually-hidden">{staffWhy}</span>}</label>
    <label>{t.ins}<textarea className="in" id="nt-new-ins" rows={2} maxLength={2000} value={f.ins} onChange={e=>set("ins")(e.target.value)}/></label>
-    <label>{t.due}<input className="in" id="nt-new-due" type="datetime-local" value={f.due} onChange={e=>set("due")(e.target.value)}/></label>
+    <label>{t.due}<DateInput className="in" id="nt-new-due" type="datetime-local" value={f.due} onChange={e=>set("due")(e.target.value)}/></label>
     <label>{t.often}<select className="in" id="nt-new-often" value={f.often} onChange={e=>set("often")(e.target.value)}>
      <option value="ONCE">{t.once}</option><option value="DAILY">{t.daily}</option><option value="WEEKLY">{t.weekly}</option>
      {([["EVERY_2H",t.h2],["EVERY_4H",t.h4],["EVERY_8H",t.h8],["TWICE_DAILY",t.twice]] as const).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>

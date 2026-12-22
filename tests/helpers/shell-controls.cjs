@@ -3,6 +3,7 @@
 // - Sign out lives in the profile menu (details[data-shell-profile]).
 // - A signed-out visitor to a staff page is redirected to /login (apps/web/proxy.ts); a shell page without a session offers header a[href="/login"].
 // - Phones: the drawn phone bar (nav[data-shell-mbar]) carries the Menu button; the header one is used when it is visible.
+const { waitUntil } = require("./wait-until.cjs");
 const LANG_LABELS = {
   en: ["EN, show this page in English", "EN, afficher cette page en anglais"],
   fr: ["FR, afficher cette page en français", "FR, show this page in French"],
@@ -24,9 +25,11 @@ async function setShellLang(page, lang) {
     } else {
       const profile = await openProfile(page);
       await profile.locator(LANG_LABELS[lang].map(l => `[data-menu-lang] button[aria-label="${l}"]`).join(", ")).first().click();
+      // The account menu stays open after a choice; on a phone it lies over the page, so it is closed the way a person closes it.
+      if (await profile.evaluate(d => d.open)) await profile.locator(":scope > summary").click();
     }
   }
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.documentElement.lang === l, lang);
 }
 
 async function waitSignedIn(page, timeout = 30000) {

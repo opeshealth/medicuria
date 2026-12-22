@@ -27,8 +27,9 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {StateMessage} from "../../kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
+import {PageMore} from "../PageMore";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead} from "../DrawnMore";
-import {AGE_BANDS,GroupTabs,Pill,ReadLines,TodayChip,TopButtons,WhoCell,ageBand,fill,sexKey,usePageLang,type Lang} from "./PageKit";
+import {AGE_BANDS,GroupTabs,Pill,ReadLines,TodayChip,usePageItems,WhoCell,ageBand,fill,sexKey,usePageLang,type Lang} from "./PageKit";
 import {ConsentDrawer,EmergencyDrawer} from "../drawn/PatientActions";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {showDate} from "../../../../lib/facility-profile";
@@ -43,12 +44,12 @@ function parseVisits(body:unknown):Visit[]|null{
   .map(r=>({patientId:String(r.patientId).toLowerCase(),startedAt:typeof r.startedAt==="string"?r.startedAt:null}));
 }
 const TEXT={
- en:{title:"Patients",line:"Patient search · Find by name, MRN or phone",top:"Patient pages",tabs:"Patients pages",list:"Patient search",search:"Search by name, MRN or phone",
+ en:{title:"Patients",line:"Patient search · Find by name, MRN or phone",tabs:"Patients pages",list:"Patient search",search:"Search by name, MRN or phone",
   openRecord:"Open record",patient:"Patient",sexAge:"Sex and age",last:"Last visit",state:"State",action:"Action",active:"Active",today:"Today",
   showing:"Showing {a}–{b} of {n}",none:"None of your patients today.",noHit:"No patient found.",searching:"Searching…",searchFailed:"The search could not be run. Try again.",
   srcQueue:"consultation queue",srcMine:"your admitted patients",charts:"Patient charts",bySex:"My patients today by sex",byAge:"By age",female:"Female",male:"Male",notRecorded:"Not recorded",patients:"patients",
   mrn:"MRN: {m}",ofN:"{a} of {b}",prev:"Previous",next:"Next",page:"Page {p} / {n}",pages:"Pages of the list",srcTriage:"triage queue",srcBeds:"your beds this shift",searchNurse:"Search patient or MRN",consent:"Consent",emergency:"Emergency access"},
- fr:{title:"Patients",line:"Recherche de patient · Par nom, n° de dossier ou téléphone",top:"Pages des patients",tabs:"Pages des patients",list:"Recherche de patient",search:"Rechercher par nom, n° de dossier ou téléphone",
+ fr:{title:"Patients",line:"Recherche de patient · Par nom, n° de dossier ou téléphone",tabs:"Pages des patients",list:"Recherche de patient",search:"Rechercher par nom, n° de dossier ou téléphone",
   openRecord:"Ouvrir le dossier",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",today:"Aujourd’hui",
   showing:"Affichage de {a} à {b} sur {n}",none:"Aucun de vos patients aujourd’hui.",noHit:"Aucun patient trouvé.",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",
   srcQueue:"file de consultation",srcMine:"vos patients hospitalisés",charts:"Graphiques des patients",bySex:"Mes patients du jour par sexe",byAge:"Par âge",female:"Femme",male:"Homme",notRecorded:"Non renseigné",patients:"patients",
@@ -72,6 +73,7 @@ const parseBeds=(b:unknown)=>parserFor("myAssignments")(b) as {patientId:string}
 const NURSE_TOP=PATIENT_TOP.filter(b=>b.id==="care-chart");
 export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const lang=usePageLang(asked),t=TEXT[lang],nurse=role==="nurse";
+ const links=usePageItems(nurse?NURSE_TOP:PATIENT_TOP,lang);
  const queue=useJsonRead<QueueTicket[]>(nurse?null:QUEUE_API,parseQueue);
  const mine=useJsonRead<Visit[]>(nurse?null:"/api/beds/proxy/encounter-worklist-mine",parseVisits);
  const triage=useJsonRead(nurse?SOURCES.triageQueue.url:null,parseTriage);
@@ -114,12 +116,9 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const choices=rows.map(r=>({id:r.id,name:patientLabel(who[r.id]?{...who[r.id],age:null}:undefined,lang)}));
  const lastVisit=(at:string|null)=>{if(!at)return "—";try{return showDate(at,lang);}catch{return "—";}};
  return <Dw2Page data-drawn-patients="">
-  {nurse&&<div role="group" aria-label={t.top} data-nurse-patient-forms="" style={{display:"flex",flexWrap:"wrap",justifyContent:"flex-end",gap:8}}>
-   <button type="button" className="button-secondary" onClick={()=>setForm("consent")}><Signature aria-hidden="true"/>{t.consent}</button>
-   <button type="button" className="button-secondary" onClick={()=>setForm("emergency")}><LockOpen aria-hidden="true"/>{t.emergency}</button></div>}
   {said&&<p role="status">{said}</p>}
-  <TopButtons items={nurse?NURSE_TOP:PATIENT_TOP} lang={lang} label={t.top}/>
-  <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<TodayChip lang={lang}/>}/>
+  <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<><TodayChip lang={lang}/><PageMore lang={lang} items={nurse?[
+   {key:"consent",icon:Signature,label:t.consent,onClick:()=>setForm("consent")},{key:"emergency",icon:LockOpen,label:t.emergency,onClick:()=>setForm("emergency")},...links]:links}/></>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S01" lang={lang} label={t.tabs}/>
   <DrawnCard icon={Search} title={t.list+((searching?hits.state==="ready":ready)?" ("+rows.length+")":"")} titleId="pt-list-h"
    actions={<><input className={drawn.search} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={nurse?t.searchNurse:t.search} aria-label={nurse?t.searchNurse:t.search}/>

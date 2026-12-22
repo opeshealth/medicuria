@@ -1,5 +1,6 @@
 "use client";
 // Report archive (M28-S25): every report and revision, by type, status and period. Opening one shows it on the report screen.
+import {DateInput} from "../ui/DateInput";
 import {ChevronLeft,ChevronRight} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {Button,TabList,TabPanel} from "../dashboards/kit";
@@ -63,9 +64,9 @@ function Body(){
      </select>
     </div>
     <div className={an.field}><label htmlFor="arch-from">{t("arch.from")}</label>
-     <input id="arch-from" type="date" className={an.input} value={from} max={to||undefined} onChange={e=>{setFrom(e.target.value);setPage(0);}}/></div>
+     <DateInput id="arch-from" type="date" className={an.input} value={from} max={to||undefined} onChange={e=>{setFrom(e.target.value);setPage(0);}}/></div>
     <div className={an.field}><label htmlFor="arch-to">{t("arch.to")}</label>
-     <input id="arch-to" type="date" className={an.input} value={to} min={from||undefined} aria-invalid={badPeriod||undefined} aria-describedby={badPeriod?"arch-period-error":undefined}
+     <DateInput id="arch-to" type="date" className={an.input} value={to} min={from||undefined} aria-invalid={badPeriod||undefined} aria-describedby={badPeriod?"arch-period-error":undefined}
       onChange={e=>{setTo(e.target.value);setPage(0);}}/></div>
    </div>
    {badPeriod&&<p id="arch-period-error" className="field-error">{t("period.order")}</p>}

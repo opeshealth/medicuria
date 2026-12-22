@@ -146,6 +146,8 @@ public class StockOfficeReadsService {
   * a line written in any other unit is taken as it stands.
   */
  private static final String LINE_FACTOR = "(CASE WHEN p.pack_factor IS NOT NULL AND pl.unit=p.purchase_unit AND pl.unit IS DISTINCT FROM p.issue_unit THEN p.pack_factor ELSE 1 END)";
+ /** The item of reorder level r is in use: a retired item (V1316) is never bought again. */
+ private static final String IN_USE = "NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=r.cell_id AND z.facility_id=r.facility_id AND z.item_id=r.item_id AND z.restored_at IS NULL)";
  private static final String REORDER = "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title," + CLASS + " AS \"stockClass\","
    + "COALESCE(p.issue_unit,i.fields->>'unit') AS unit,p.purchase_unit AS \"purchaseUnit\",COALESCE(p.pack_factor,1) AS factor,"
    + "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version,"
@@ -164,7 +166,7 @@ public class StockOfficeReadsService {
    + "  WHERE pl.cell_id=i.cell_id AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id AND o.state='ORDERED' AND " + ORDER_ALIVE + ") oo"
    + " CROSS JOIN LATERAL (SELECT count(DISTINCT w.id) AS n FROM " + S + "procurement_lines pl JOIN " + S + "items w ON w.cell_id=pl.cell_id AND w.facility_id=pl.facility_id AND w.id=pl.item_id"
    + "  WHERE pl.cell_id=i.cell_id AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id AND w.module_id='M21' AND w.record_type='REQUISITION' AND w.status IN('SUBMITTED','APPROVED')) rq"
-   + " WHERE r.cell_id=? AND r.facility_id=? AND av.n<=r.reorder_point";
+   + " WHERE r.cell_id=? AND r.facility_id=? AND av.n<=r.reorder_point AND " + IN_USE;
  /** Drawn Reorder: items at or below their reorder point, what is on order, what is suggested, and whether it is already being bought. */
  public Map<String, Object> reorderSuggestions(OperationWorkflow.Actor a, int limit, int offset) {
   a.require("m22:read"); page(limit, offset);
@@ -595,9 +597,9 @@ public class StockOfficeReadsService {
   String sum = "round(sum(v.worth))::bigint AS \"valueMinor\"";
   out.put("stockValue", list(rows + "SELECT v.cur AS currency," + sum + " FROM v" + valued + " GROUP BY 1 ORDER BY 1", scope));
   out.put("batchesWithoutCost", count(rows + "SELECT count(*) FROM v WHERE v.worth IS NULL OR v.cur IS NULL", scope));
-  out.put("items", count("SELECT count(*) FROM " + S + "items i WHERE i.cell_id=? AND i.facility_id=? AND " + STOCK_ITEM + " AND i.status<>'RETIRED'", scope));
+  out.put("items", count("SELECT count(*) FROM " + S + "items i WHERE i.cell_id=? AND i.facility_id=? AND " + STOCK_ITEM + " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL)", scope));
   out.put("lowStock", count("SELECT count(*) FROM " + S + "stock_reorder_levels r WHERE r.cell_id=? AND r.facility_id=? AND COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM " + S + "stock_balances b"
-    + " WHERE b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.item_id=r.item_id),0)<=r.reorder_point", scope));
+    + " WHERE b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.item_id=r.item_id),0)<=r.reorder_point AND " + IN_USE, scope));
   out.put("byCategory", list(rows + "SELECT v.cls AS label,v.cur AS currency," + sum + " FROM v" + valued + " GROUP BY 1,2 ORDER BY 3 DESC,1", scope));
   // The store of a bin is its latest "Add bin" form; a bin added before stores were drawn has none and is shown by its own code.
   out.put("byStore", list(rows + ",s AS (SELECT DISTINCT ON (upper(f.fields->>'b')) upper(f.fields->>'b') AS bin,n.fields->>'n' AS store FROM " + S + "stock_office_forms f JOIN " + S + "stock_office_forms n"

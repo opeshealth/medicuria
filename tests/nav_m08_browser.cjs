@@ -2,6 +2,7 @@
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // Navigation and read-only browser evidence for M08. Only the synthetic stack is supported.
 // The enabled synthetic profile exercises the real prescriber reads. The dark profile verifies
 // the Issue #71 gate before admission. Neither profile creates or authorizes medication orders.
@@ -84,7 +85,7 @@ async function assertActive(page, id, lang) {
   if (!(await title.count()) || !((await title.textContent()) || "").trim()) throw new Error("medication screen has no named title " + id);
   const active = page.locator('#app-sidebar a[aria-current="page"]');
   if (await active.count() !== 1 || ((await active.textContent()) || "").trim() !== DRAWN[lang]) throw new Error("drawn sidebar does not mark Orders & prescriptions for " + id);
-  if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
+  if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
   if (UUID.test(page.url())) throw new Error("identifier in URL");
 }
 async function assertNoOrders(page) {
@@ -200,7 +201,7 @@ async function handOff(page, lang) {
   await page.goto(WEB + `/workforce/prescriptions/medication-hold-and-cancellation?order=${legacy}`, { waitUntil: "domcontentloaded" });
   const legacyDetail = awaitResponse(page, r => new URL(r.url()).pathname === `/api/medication/proxy/detail/${legacy}`);
   await page.goto(WEB + `/workforce/prescriptions/medication-hold-and-cancellation?order=${legacy}`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => !location.search, null, { timeout: 10000 });
+  await waitUntil(page, () => !location.search, null, 10000);
   const lr = await legacyDetail;
   if (lr.status() !== (profile === "dark" ? 503 : 404)) throw new Error("legacy order read returned " + lr.status());
   await assertActive(page, "M08-S06", lang);
@@ -294,6 +295,9 @@ async function refusals(browser, lang) {
     const missing = await pageGet(page, "/api/medication/proxy/worklist");
     if (missing.status !== 401 || missing.body?.code !== "authentication_required") throw new Error("signed-out worklist returned " + missing.status);
     await page.reload({ waitUntil: "domcontentloaded" });
+    // Signed out, the browser is sent to /login, which opens a second time in the language this browser had chosen.
+    await shellControls.waitSignedOut(page);
+    await waitUntil(page, l => location.pathname !== "/login" || (document.readyState === "complete" && document.querySelector("main[lang]")?.getAttribute("lang") === l), lang);
     await assertNoOrders(page);
     return NO_MEDICATION_PERSONA + " refused (worklist and queue), prescriber 200, offline read fails, signed-out 401; no order detail disclosed";
   } finally { await ctx.close(); }
@@ -318,9 +322,9 @@ async function mobile(browser, lang) {
     if (!menu) throw new Error("no phone menu button");
     if ((await menu.getAttribute("aria-expanded")) === "true") { await menu.click(); }
     await menu.focus(); await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.activeElement?.closest("#app-sidebar"), null, { timeout: 5000 });
+    await waitUntil(page, () => document.activeElement?.closest("#app-sidebar"), null, 5000);
     await page.keyboard.press("Escape");
-    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-controls") === "app-sidebar", null, { timeout: 5000 });
+    await waitUntil(page, () => document.activeElement?.getAttribute("aria-controls") === "app-sidebar", null, 5000);
     await shellControls.openPhoneMenu(page);
     await sidebarItem(page, lang).click();
     await assertActive(page, "M08-S01", lang);

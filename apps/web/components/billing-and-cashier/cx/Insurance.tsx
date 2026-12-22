@@ -258,6 +258,12 @@ export function Claims(){
    form:{title:w(title),ok:w(ok),fields:extra,run:async o=>{const r=await post(route,aid==="ccancel"?{...v,reason:str(o.why).trim()||null}:v);if(!r.ok)return r.msg;done(w("Saved"));return "";}}});
   const prep=simple("prep","Prepare and check",<Pencil aria-hidden="true"/>,"claim-validate/"+id,"Claim details","Save and check",[{k:"dx",label:w("Diagnosis code from the doctor"),type:"text",optional:true,disabled:w("Read from the visit by the insurance service.")}],true);
   prep.form!.info=w("The system checks the claim and lists what is wrong.");
+  // A claim that fails the check is said so, line by line, beside the button: never "Saved".
+  prep.form!.run=async()=>{const r=await post("claim-validate/"+id,v);if(!r.ok)return r.msg;
+   const wrong=Array.isArray(r.data?.findings)?r.data.findings as R[]:[];
+   if(!wrong.length){done(w("Saved"));return "";}
+   setTick(x=>x+1);
+   return w("The claim did not pass the check:")+" "+wrong.map(x=>lbl(x.kind,lang)+" ("+[str(x.codeSystem),str(x.code)].filter(Boolean).join(" / ")+")").join("; ");};
   const send=simple("send","Mark submitted",<Send aria-hidden="true"/>,"claim-submit/"+id,"Record that it was sent","Mark submitted",[{k:"r",label:w("Submission reference"),type:"text",optional:true,disabled:w(NOT_KEPT)}],true);
   const cancel=simple("ccancel","Cancel claim",<X aria-hidden="true"/>,"claim-cancel/"+id,"Cancel the claim","Cancel claim",[{k:"why",label:w("Why"),type:"area",optional:true}]);
   const revise:Act={id:"revise",label:w("Revise"),icon:<Copy aria-hidden="true"/>,form:{title:w("Revise as a new version"),ok:w("Create version"),onChange:k=>{if(k==="doc")setSha("");},

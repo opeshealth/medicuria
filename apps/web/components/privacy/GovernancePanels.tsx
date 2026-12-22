@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -106,7 +107,7 @@ function Pager({page,more,setPage,lang,disabled}:{page:number;more:boolean;setPa
 function Text({label,value,onChange,error,hint,lang,type="text",required=true,min,max}:{label:string;value:string;
  onChange:(v:string)=>void;error:string|null;hint?:string;lang:Locale;type?:string;required?:boolean;min?:number;max?:number}){
  return <Field label={label} lang={lang} required={required} optional={!required} hint={hint} error={error}>
-  <input value={value} type={type} min={min} max={max} maxLength={160} onChange={e=>onChange(e.target.value)} autoComplete="off"/>
+  <DateInput value={value} type={type} min={min} max={max} maxLength={160} onChange={e=>onChange(e.target.value)} autoComplete="off"/>
  </Field>;
 }
 /** Status filter as tabs. The service filters and pages the list, so it gives no count per status. */

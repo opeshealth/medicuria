@@ -11,6 +11,7 @@
  * on the page says so and reads nothing else.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
@@ -318,7 +319,7 @@ function Schedule(){
  const atHour=(room:ScheduleGrid["rooms"][number],h:string)=>room.bookings.filter(b=>b.startsAt?.slice(11,16)===h);
  return <ImagingShell>
   <Head variant="imaging" icon={CalendarDays} title={title} sub={sub}/>
-  <div className={css.tools}><label className={css.filter}>{t.day}<input className={css.select} type="date" value={day} onChange={e=>setDay(e.target.value)} aria-label={t.day}/></label></div>
+  <div className={css.tools}><label className={css.filter}>{t.day}<DateInput className={css.select} type="date" value={day} onChange={e=>setDay(e.target.value)} aria-label={t.day}/></label></div>
   <div className={cx(css.card,css.flush)}>
    {grid===undefined?<Line>{t.loading}</Line>
     :grid===null?<StateMessage kind="unavailable" lang={lang} message={t.retryList} onRetry={()=>void loadGrid()}/>
@@ -1168,9 +1169,10 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
   <div className={css.homeTop}>
    <div className={css.welcome} style={{lineHeight:"normal"}}><span>{t.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>
    {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={firstStep.screen?()=>carry(first.id):undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
-    :<button type="button" className={cx("button-primary",css.big)} disabled title={t.nothingForYou}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
+    :<button type="button" className={cx("button-primary",css.big)} disabled aria-describedby={work?"im-next-why":undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
    <button type="button" className={cx("button-secondary",css.big)} onClick={()=>setFindOpen(true)}><Search aria-hidden="true"/>{t.find}</button>
    <button type="button" className={cx("button-secondary",css.big)} disabled title={lang==="fr"?"Rien à reprendre : ouvrez d'abord un dossier.":"Nothing to resume yet: open a record first."}><RotateCcw aria-hidden="true"/>{t.resume}</button>
+   {work&&!(first&&firstStep&&!firstStep.why)&&<p id="im-next-why" role="status">{firstStep?.why??t.nothingForYou}</p>}
   </div>
   {critOpen&&<div className={css.crit} role="alert"><TriangleAlert aria-hidden="true"/>{t.critWaiting}<GoButton row href={imagingHref("critical-findings")} icon={Eye} label={t.open}/></div>}
   {findOpen&&<FormDialog title={lang==="fr"?"Trouver un patient ou une demande":"Find a patient or order"} lang={lang} ok={t.find} close={lang==="fr"?"Fermer":"Close"}
@@ -1194,6 +1196,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
       <Pill key="p" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,<Pill key="s" tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>,<StepButton key="n" row step={s} o={o}/>]};})}/>}
    </Card>
    <aside className={cx(css.card,css.side)} aria-label={t.firstInLine}>{first?<><small className={css.sub}>{t.firstInLine}</small><OrderSide o={first} who={identities[first.patientId]} lang={lang} step={firstStep} onPick={()=>undefined} options={[]}/></>
+    :work===null?<p>{lang==="fr"?"Cette liste n'a pas pu être lue. Cela ne signifie pas qu'elle est vide.":"This list could not be read. This does not mean it is empty."}</p>
     :<><h2>{t.allClear}</h2><p>{t.nothingForYou}</p></>}</aside>
   </div>
   <div className={css.grid}>

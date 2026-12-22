@@ -9,6 +9,7 @@
  * its free times. Slot length and clinic hours are the published slots; nothing is worked out here.
  * Every button is the service's own command with the appointment's version; the service says which commands this person may use (viewerMay).
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,ArrowRight,Bandage,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,Clock,DoorOpen,Eye,FlaskConical,FolderOpen,History,LayoutDashboard,List,Loader,Lock,
  MessageSquare,MousePointerClick,Plus,Printer,Shapes,Stethoscope,User,UserX,X} from "lucide-react";
@@ -18,7 +19,7 @@ import {VISIT_TYPES,addDays,diaryUrl,parseDiary,refusalWords,sameDay,stepOf,visi
 import {useClinics,type Clinics} from "../../../../lib/scheduling/hooks";
 import {actionTitle,appointmentActions,confirmationText} from "../../../scheduling/appointment-detail.mjs";
 import {confirmAccessible} from "../../kit";
-import {ResourceSelect,SlotDayPicker} from "../../../scheduling/pickers";
+import {ResourceSelect,SlotDayPicker,resourceName} from "../../../scheduling/pickers";
 import {IdentityProofIssue} from "../../../registry/IdentityProofIssue";
 import {printElement} from "../../../consultation/print-document";
 import {facilityClockIn,facilityDay} from "../../../../lib/facility-format";
@@ -28,16 +29,16 @@ import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers
 import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
-import {Acts,Bars,Btn,Card,Chart,Charts,Cols,Detail,Drawer,Field,Head,Ic,More,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,useToast,type Icon,type Lang,type Tone} from "./Kit";
+import {Acts,Bars,Btn,Card,Chart,Charts,Cols,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,useToast,type Icon,type Lang,type Tone} from "./Kit";
 import a from "./appointments.module.css";
 
 const TEXT={
  en:{title:"Appointments",line:"Your clinic diary. Click a patient for details, or a free time to book.",book:"Book appointment",tiles:"Appointments",booked:"Booked",arrived:"Arrived",completed:"Completed",
   free:"Free times",week:"Days",nBooked:"{n} booked",view:"Diary view",day:"Day",list:"List",withDoctor:"With doctor",cancelled:"Cancelled",missed:"Did not come",
   what:"the appointments",noFree:"Choose a clinic to see its free times.",none:"No appointment on this day.",open:"Open",bookFree:"Free — book this time",listOf:"{day} — list",
-  clinic:"Clinic",notLinked:"Your account is not linked to a clinic, so the appointments of the whole hospital are shown. Choose a clinic to see its free times. An administrator links you to your clinic on Resource availability.",
+  clinic:"Clinic",chooseClinic:"Choose your clinic",allClinics:"All clinics of the hospital",clinicsReading:"Reading the clinics…",clinicsUnread:"The clinics could not be read. The appointments below are still correct.",noClinics:"No clinic is registered yet. An administrator adds clinics on Resource availability.",notLinked:"Your account is not linked to a clinic yet. Choose a clinic to see its appointments and its free times. An administrator can link you, so that your own clinic opens by itself.",
   tooMany:"There are more appointments than this page can show. Choose one clinic to see all of its appointments.",
-  time:"Time",patient:"Patient",type:"Type",where:"Where they are",action:"Action",other:"Other appointments screens",detail:"Appointment detail",charts:"Appointment charts",perDay:"Booked per day",whyCome:"Why they come",
+  time:"Time",patient:"Patient",type:"Type",where:"Where they are",action:"Action",detail:"Appointment detail",charts:"Appointment charts",perDay:"Booked per day",whyCome:"Why they come",
   panel:"Appointment · {n}",dateTime:"Date and time",doctor:"Doctor",room:"Room",problem:"Problem on record",phone:"Phone",onRecord:"On the patient record",
   checkIn:"Check in",start:"Start consultation",move:"Reschedule",noShow:"Did not come",slip:"Print slip",record:"Open record",cancelWhy:"Reason, needed to cancel",cancel:"Cancel appointment",again:"Book again",
   noCheckIn:"Reception checks patients in. Your account may not do it.",notToday:"A patient is checked in on the day of the appointment.",noRight:"Your account may not do this. Ask Reception.",
@@ -46,9 +47,9 @@ const TEXT={
  fr:{title:"Rendez-vous",line:"Votre agenda. Cliquez un patient, ou un créneau libre.",book:"Prendre rendez-vous",tiles:"Rendez-vous",booked:"Réservés",arrived:"Arrivés",completed:"Terminés",
   free:"Créneaux libres",week:"Jours",nBooked:"{n} réservés",view:"Vue de l’agenda",day:"Jour",list:"Liste",withDoctor:"Chez le médecin",cancelled:"Annulé",missed:"Absent",
   what:"les rendez-vous",noFree:"Choisissez une consultation pour voir ses créneaux libres.",none:"Aucun rendez-vous ce jour-là.",open:"Ouvrir",bookFree:"Libre — réserver ce créneau",listOf:"{day} — liste",
-  clinic:"Consultation",notLinked:"Votre compte n’est relié à aucune consultation : les rendez-vous de tout l’hôpital sont affichés. Choisissez une consultation pour voir ses créneaux libres. Un administrateur vous relie à votre consultation dans Disponibilité des ressources.",
+  clinic:"Consultation",chooseClinic:"Choisissez votre consultation",allClinics:"Toutes les consultations de l’hôpital",clinicsReading:"Lecture des consultations…",clinicsUnread:"Les consultations n’ont pas pu être lues. Les rendez-vous ci-dessous restent exacts.",noClinics:"Aucune consultation n’est encore enregistrée. Un administrateur les ajoute dans Disponibilité des ressources.",notLinked:"Votre compte n’est pas encore relié à une consultation. Choisissez-en une pour voir ses rendez-vous et ses créneaux libres. Un administrateur peut vous y relier : la vôtre s’ouvrira alors d’elle-même.",
   tooMany:"Il y a plus de rendez-vous que cette page ne peut en montrer. Choisissez une consultation pour voir tous les siens.",
-  time:"Heure",patient:"Patient",type:"Type",where:"Où en est le patient",action:"Action",other:"Autres écrans des rendez-vous",detail:"Détail du rendez-vous",charts:"Graphiques des rendez-vous",perDay:"Réservés par jour",whyCome:"Motifs de visite",
+  time:"Heure",patient:"Patient",type:"Type",where:"Où en est le patient",action:"Action",detail:"Détail du rendez-vous",charts:"Graphiques des rendez-vous",perDay:"Réservés par jour",whyCome:"Motifs de visite",
   panel:"Rendez-vous · {n}",dateTime:"Date et heure",doctor:"Médecin",room:"Salle",problem:"Problème au dossier",phone:"Téléphone",onRecord:"Dans le dossier du patient",
   checkIn:"Enregistrer l’arrivée",start:"Commencer la consultation",move:"Reporter",noShow:"N’est pas venu",slip:"Imprimer le bon",record:"Ouvrir le dossier",cancelWhy:"Motif, nécessaire pour annuler",cancel:"Annuler le rendez-vous",again:"Réserver de nouveau",
   noCheckIn:"L’accueil enregistre les arrivées. Votre compte ne le permet pas.",notToday:"L’arrivée s’enregistre le jour du rendez-vous.",noRight:"Votre compte ne le permet pas. Demandez à l’accueil.",
@@ -115,17 +116,20 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
  const n=(f:(x:DiaryItem)=>boolean)=>ready?onDay.filter(f).length:null;
  const reload=()=>setTick(x=>x+1);
  const chosen=all.find(x=>x.id===openId)??null;
- const strip=<More label={t.other}><Btn icon={CalendarDays} onClick={()=>setSub(1)}>{t.detail}</Btn></More>;
  if(sub>0)return <Page data-drawn-doctor="appointments-other"><GenericDrawn item={{en:"Appointments",fr:"Rendez-vous"}} icon={CalendarDays} screens={APPOINTMENT_SCREENS} sub={sub} onSub={setSub} lang={lang}><Unread phase={read.phase} lang={lang} what={t.what}/><AppointmentDetailDrawn lang={lang} zone={zone} appts={all.filter(x=>appointmentActions(x.status).length>0)} who={who} onChanged={reload}/></GenericDrawn><div className={cx.end}/></Page>;
  /** The diary: every booking and every free time of the day, by the clock. */
  const lines=[...onDay.map(x=>({at:x.startsAt,item:x,free:null})),...freeOnDay.map(x=>({at:x.startsAt,item:null,free:x}))].sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
  return <Page data-drawn-doctor="appointments">
-  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ap-title" actions={<Btn primary icon={CalendarPlus} onClick={()=>setBooking({})}>{t.book}</Btn>}/>
+  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ap-title" actions={<><Btn icon={CalendarDays} onClick={()=>setSub(1)}>{t.detail}</Btn><Btn primary icon={CalendarPlus} onClick={()=>setBooking({})}>{t.book}</Btn></>}/>
   {toast}
   <Tiles label={t.tiles} items={[
    {key:"booked",icon:CalendarCheck,label:t.booked,value:n(live),why:t.what},{key:"arrived",icon:DoorOpen,label:t.arrived,value:n(x=>stepOf(x)===1),why:t.what},
    {key:"completed",icon:CircleCheck,label:t.completed,value:n(x=>stepOf(x)===3),why:t.what},{key:"free",icon:CalendarDays,label:t.free,value:ready&&diary?.scope!=="FACILITY"?freeOnDay.length:null,why:t.noFree}]}/>
-  {unlinked&&<div className={a.clinic}><p className={cx.note}>{t.notLinked}</p><ResourceSelect label={t.clinic} lang={lang} list={clinics} value={clinic} onChange={v=>{setClinic(v);setOpenId(null);}}/></div>}
+  {unlinked&&<Card icon={Stethoscope} title={t.chooseClinic} id="ap-clinic-h"><p className={cx.note}>{t.notLinked}</p>
+   {clinics.failure?<p className={cx.note} role="status">{t.clinicsUnread}</p>:!clinics.ready?<p className={cx.note} role="status">{t.clinicsReading}</p>:!clinics.rows.length?<p className={cx.note} role="status">{t.noClinics}</p>
+    :<div className={a.clinic}><Field id="ap-clinic" label={t.clinic}><select id="ap-clinic" className={cx.in} value={clinic} onChange={e=>{setClinic(e.target.value);setOpenId(null);}}>
+     <option value="">{t.allClinics}</option>{clinics.rows.map(r=><option key={r.id} value={r.id}>{resourceName(r,lang)}</option>)}</select></Field></div>}
+  </Card>}
   <ul className={cx.week} aria-label={t.week}>{days.map(d=><li key={d}><button type="button" className={cx.dayBtn} aria-pressed={d===shownDay} onClick={()=>setDay(d)}>
    <b><Ic icon={CalendarDays}/> {dayName(d,lang)}</b><small>{ready?fill(t.nBooked,{n:all.filter(x=>live(x)&&sameDay(x.startsAt,d,zone)).length}):"—"}</small></button></li>)}</ul>
   <Tabs idPrefix="ap" label={t.view} active={view} onChange={setView} tabs={[{key:"day",label:t.day,icon:CalendarDays},{key:"list",label:t.list,icon:List}]}/>
@@ -146,7 +150,6 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
     </Table>}
    </Card>
   </Panel>
-  {strip}
   <Charts label={t.charts}>
    <Chart icon={CalendarDays} title={t.perDay}>{ready?<Cols label={t.perDay} rows={days.map(d=>({key:d,label:dayWords(d,lang,false),value:all.filter(x=>live(x)&&sameDay(x.startsAt,d,zone)).length,tone:"blue" as const}))}/>:<Unread phase={read.phase} lang={lang} what={t.what}/>}</Chart>
    <Chart icon={MessageSquare} title={t.whyCome}>{ready?<Bars label={t.whyCome} rows={[...VISIT_TYPES.map(v=>v.code as string),""].map(code=>({key:code||"none",label:visitWord(code,lang),value:all.filter(x=>live(x)&&(x.visitType??"")===code).length,tone:"blue" as const})).filter(r=>r.key!=="none"||r.value>0)}/>:<Unread phase={read.phase} lang={lang} what={t.what}/>}</Chart>
@@ -343,7 +346,7 @@ function AppointmentDetailDrawn({lang,zone,appts,who,onChanged}:{lang:Lang;zone:
   <div className={cx.formGrid}>
    <div><label htmlFor="ad-p">{t.patient}</label><select id="ad-p" className={cx.in} value={id} onChange={e=>pick(e.target.value)}><option value="">{t.choose}</option>
     {appts.map(y=><option key={y.id} value={y.id}>{showTime(y.startsAt)+" · "+(y.patientId?(who[y.patientId]?.name??"…"):"—")}</option>)}</select></div>
-   <div><label htmlFor="ad-d">{t.date}</label><input id="ad-d" type="date" className={cx.in} value={date} disabled={action!=="move"} onChange={e=>setDate(e.target.value)}/></div>
+   <div><label htmlFor="ad-d">{t.date}</label><DateInput id="ad-d" type="date" className={cx.in} value={date} disabled={action!=="move"} onChange={e=>setDate(e.target.value)}/></div>
    <div><label htmlFor="ad-t">{t.time}</label><input id="ad-t" type="time" className={cx.in} value={time} disabled={action!=="move"} onChange={e=>setTime(e.target.value)}/></div>
    <div><label htmlFor="ad-u">{t.purpose}</label><input id="ad-u" className={cx.in} value={x?visitWord(x.visitType,lang)+(x.reason?" · "+x.reason:""):""} readOnly/></div>
    <div><label htmlFor="ad-a">{t.action}</label><select id="ad-a" className={cx.in} value={action} onChange={e=>{setAction(e.target.value as "keep"|"move"|"cancel");setMsg("");setError("");}}>

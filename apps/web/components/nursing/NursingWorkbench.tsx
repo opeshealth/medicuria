@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw3";
 import "../drawn/Dw14";
 import {uuidV4} from "../../lib/uuid";
@@ -544,9 +545,9 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     </FormSection>:null}
     <FormSection legend={t.planDetails} columns={2}>
      <Field lang={lang} label={t.title} required><input id="nw-title" value={f.title} maxLength={200} onChange={e=>set("title")(e.target.value)}/></Field>
-     <Field lang={lang} label={t.reviewDate}><input type="date" id="nw-rd" value={f.reviewDate} onChange={e=>set("reviewDate")(e.target.value)}/></Field>
+     <Field lang={lang} label={t.reviewDate}><DateInput type="date" id="nw-rd" value={f.reviewDate} onChange={e=>set("reviewDate")(e.target.value)}/></Field>
      <Field lang={lang} label={t.goals} wide><textarea id="nw-goals" rows={3} value={f.goals} onChange={e=>set("goals")(e.target.value)}/></Field>
-     <Field lang={lang} label={t.targetDate}><input type="date" id="nw-gd" value={f.targetDate} onChange={e=>set("targetDate")(e.target.value)}/></Field>
+     <Field lang={lang} label={t.targetDate}><DateInput type="date" id="nw-gd" value={f.targetDate} onChange={e=>set("targetDate")(e.target.value)}/></Field>
      <Field lang={lang} label={t.frequency}><input id="nw-fr" value={f.frequency} maxLength={100} onChange={e=>set("frequency")(e.target.value)}/></Field>
      <Field lang={lang} label={t.activities} wide><textarea id="nw-acts" rows={3} value={f.activities} onChange={e=>set("activities")(e.target.value)}/></Field>
     </FormSection>

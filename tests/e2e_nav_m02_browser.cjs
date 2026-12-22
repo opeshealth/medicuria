@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence for M02 (worker w2). Since 13 Dec 2026 staff see the drawn job menus (role-nav.json drawn.<role>;
 // no breadcrumbs, undrawn pages hidden): navigation is walked on the drawn items that hold M02 pages (scheduler R09: "Doctor and room
 // availability", "Waiting list and moves"; reception R08: "Appointments", which replaces the old M02 pages; doctor R01: "Appointments",
@@ -70,7 +71,7 @@ async function signIn(page, persona) {
 }
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.querySelector("main")?.lang === l, lang, 10000);
 }
 async function openDesk(page, lang, extra = "") {
   await page.goto(WEB + DESK + extra, { waitUntil: "domcontentloaded" });
@@ -103,8 +104,9 @@ async function proveIdentity(form, t) {
 const uniq = Date.now().toString(36);
 
 async function registerPatient(page, label) {
-  await signIn(page, "registrar");
-  // The synthetic patient is registered through the same registry BFF the reception desk calls, as the signed-in receptionist.
+  // Registered through the same registry BFF the reception desk calls, by the triage nurse: whoever registered a provisional patient may not also
+  // prove that patient's identity (PatientIdentityProofService, second_person_required), and the receptionist proves it in the booking form.
+  await signIn(page, "triagenurse");
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
   const legalName = `SYNTHETIC-E2E appt ${label} ${uniq}`;
   const commandId = newUuid();
@@ -440,11 +442,11 @@ async function offlineChip(page, lang) {
   const state = async () => ({ on: await chip.getAttribute("data-online"), text: (await chip.textContent()) || "" });
   await page.context().setOffline(true);
   try {
-    await page.waitForFunction(() => document.querySelector("[data-online]")?.getAttribute("data-online") === "false", null, { timeout: 10000 });
+    await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "false", null, 10000);
     const off = await state();
     if (!off.text.includes(word[1])) throw new Error(`connection chip did not say ${word[1]} while offline: ${off.text.trim()}`);
   } finally { await page.context().setOffline(false); }
-  await page.waitForFunction(() => document.querySelector("[data-online]")?.getAttribute("data-online") === "true", null, { timeout: 10000 });
+  await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "true", null, 10000);
   const on = await state();
   if (!on.text.includes(word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${on.text.trim()}`);
 }

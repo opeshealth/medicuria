@@ -9,6 +9,7 @@
  * or fails shows "—". Export writes the figures shown to a CSV file; the check code is the SHA-256 of that export, so a printed sheet can be
  * compared with a fresh export (19 Dec 2026). "Results reviewed on time" is a share against the hospital's own target (setting, V1177).
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import qrcode from "qrcode-generator";
 import {printElement} from "../../../consultation/print-document";
@@ -139,7 +140,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
   <Head icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<><Btn icon={Printer} onClick={()=>setPreview("own")}>{t.print}</Btn><Btn primary icon={Download} onClick={exportCsv}>{t.export}</Btn></>}/>
   <div className={cx.bar} data-report-bar="">
    <Tabs idPrefix="rpp" label={t.period} active={period} onChange={setPeriod} tabs={[{key:"today",label:day===todayDay?t.today:dayWords(day,lang),icon:CalendarDays},{key:"week",label:t.week,icon:CalendarDays},{key:"month",label:t.month,icon:CalendarDays}]}/>
-   <label className={cx.f}>{t.date} <input type="date" className={cx.in} value={day} max={todayDay} onChange={e=>setDay(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)&&e.target.value<=todayDay?e.target.value:todayDay)}/></label>
+   <label className={cx.f}>{t.date} <DateInput type="date" className={cx.in} value={day} max={todayDay} onChange={e=>setDay(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)&&e.target.value<=todayDay?e.target.value:todayDay)}/></label>
    <label className={cx.f}>{t.reportType} <select className={cx.in} value={rtype} onChange={e=>setRtype(e.target.value as ReportType)} data-report-type="">{REPORT_TYPES.map(x=><option key={x[0]} value={x[0]}>{x[name]}</option>)}</select></label>
   </div>
   <Tabs variant="screens" idPrefix="rp" label={t.views} active={section} onChange={setSection} tabs={[

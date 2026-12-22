@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -108,7 +109,7 @@ function Field({id,label,value,onChange,type="text",options,required,hint}:{id:s
    <option value="">—</option>{options.map(o=>typeof o==="string"?<option key={o} value={o}>{codeLabel(t,o)}</option>:<option key={o.code} value={o.code}>{o.label}</option>)}</select>:
    type==="datetime-local"?<FacilityDateTimeInput id={id} lang={lang} required={required} value={value} onChange={onChange}/>:
    type==="textarea"?<textarea id={id} rows={4} value={value} onChange={e=>onChange(e.target.value.replace(/[\r\n\t]+/g," "))} maxLength={2048} required={required}/>:
-   <input id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} maxLength={160} autoComplete="off" required={required}/>}
+   <DateInput id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} maxLength={160} autoComplete="off" required={required}/>}
  </KitField>;
 }
 function Dl({rows}:{rows:[string,unknown][]}){

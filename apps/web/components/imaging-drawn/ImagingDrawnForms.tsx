@@ -6,6 +6,7 @@
  * Every command goes to the M12 service through the imaging BFF with one command id per intent (a retry after a lost answer
  * reuses it, so nothing acts twice); a refusal shows the service's own code in the shared wording. Nothing is decided here.
  */
+import {DateInput} from "../ui/DateInput";
 import {NcField} from "./DrawnExtras";
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Check,Phone,Save,Send,UserX} from "lucide-react";
@@ -14,6 +15,8 @@ import {uuidV4} from "../../lib/uuid";
 import {imagingMessage} from "../../lib/imaging/messages";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {call} from "../../lib/billing-and-cashier/client";
+import {everyPage} from "../../lib/billing-and-cashier/price-list";
+import type {PriceItem} from "../../lib/billing-and-cashier/price-list";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
 import {useStaffNames} from "../notes/use-staff-names";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
@@ -287,7 +290,7 @@ export function MachineForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>
   </div>
   <div className={fcss.row2}>
    <Field label={lang==="fr"?"Titre du scanner":"Scanner title"}><input className={fcss.input} value={v.aeTitle} maxLength={64} onChange={set("aeTitle")}/></Field>
-   <Field label={t.nextService}><input className={fcss.input} type="date" value={v.nextServiceDate} onChange={set("nextServiceDate")}/></Field>
+   <Field label={t.nextService}><DateInput className={fcss.input} type="date" value={v.nextServiceDate} onChange={set("nextServiceDate")}/></Field>
   </div>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.addMachine}</button>
@@ -343,7 +346,7 @@ export function MaintenanceForm({machines,lang,t,onDone}:{machines:MachineLike[]
   </div>
   <Field label={v.kind==="WORK_ORDER"?(lang==="fr"?"Ce qui ne va pas":"What is wrong"):t.titleWord}><input className={fcss.input} value={v.title} maxLength={200} onChange={set("title")} required/></Field>
   <div className={fcss.row2}>
-   <Field label={t.dueDate}><input className={fcss.input} type="date" value={v.dueDate} onChange={set("dueDate")}/></Field>
+   <Field label={t.dueDate}><DateInput className={fcss.input} type="date" value={v.dueDate} onChange={set("dueDate")}/></Field>
    <Field label={t.resultValue}><input className={fcss.input} value={v.resultValue} maxLength={500} onChange={set("resultValue")}/></Field>
   </div>
   <div className={fcss.row2}>
@@ -438,7 +441,7 @@ export function StockItemForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()
   </div>
   <div className={fcss.row2}>
    <Field label={t.lotLabel}><input className={fcss.input} value={v.lot} maxLength={80} onChange={set("lot")} required/></Field>
-   <Field label={t.expiryLabel}><input className={fcss.input} type="date" value={v.expiryDate} onChange={set("expiryDate")}/></Field>
+   <Field label={t.expiryLabel}><DateInput className={fcss.input} type="date" value={v.expiryDate} onChange={set("expiryDate")}/></Field>
   </div>
   <div className={fcss.row2}>
    <Field label={t.onHandLabel}><input className={fcss.input} type="number" min={0} value={v.onHand} onChange={set("onHand")} required/></Field>
@@ -555,21 +558,21 @@ const rowsOf=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v as Record<
  :v&&typeof v==="object"&&Array.isArray((v as {items?:unknown}).items)?(v as {items:Record<string,unknown>[]}).items:[];
 export type TariffLine={sourceCode:string;chargeCode:string;name:string;currency:string;minor:number|null;priceStatus:string};
 export type TariffRead={lines:TariffLine[]|null;decimals:DecimalsMap;failure:string|null};
-/** Imaging tariffs as finance keeps them: IMAGING service-tariff mappings joined to the active price of their charge code. Read-only. */
+/** Imaging tariffs as finance keeps them: IMAGING service-tariff mappings joined to the active price of their charge code. Read-only.
+ * The billing service gives only the imaging part of its price list (about 1,800 lines in all), a page at a time, and every page is read. */
 export async function readImagingTariffs():Promise<TariffRead>{
- const [maps,prices,codes,currencies]=await Promise.all([
-  call<unknown>("GET","config/service-tariffs"),call<unknown>("GET","config/tariff-prices"),
-  call<unknown>("GET","config/charge-codes"),call<unknown>("GET","config/currencies")]);
- if(!maps.ok||!prices.ok||!codes.ok)return {lines:null,decimals:{},failure:!maps.ok?maps.code:!prices.ok?prices.code:!codes.ok?codes.code:""};
- const codeName=new Map(rowsOf(codes.data).map(c=>[str(c.code),str(c.description)]));
- const priceByCode=new Map<string,Record<string,unknown>>();
- for(const p of rowsOf(prices.data)){const code=str(p.charge_code??p.chargeCode);if(code&&str(p.status)==="ACTIVE"&&!priceByCode.has(code))priceByCode.set(code,p);}
+ const [maps,prices,currencies]=await Promise.all([
+  everyPage<Record<string,unknown>>("config/service-tariffs/page",{q:"imaging"}),everyPage<PriceItem>("price-list",{sourceKind:"IMAGING",status:"ACTIVE"}),
+  call<unknown>("GET","config/currencies")]);
+ if(!maps.ok||!prices.ok)return {lines:null,decimals:{},failure:!maps.ok?maps.code:!prices.ok?prices.code:""};
+ const priceByCode=new Map<string,PriceItem>();
+ for(const p of prices.items)if(p.chargeCode&&!priceByCode.has(p.chargeCode))priceByCode.set(p.chargeCode,p);
  const lines:TariffLine[]=[];
- for(const m of rowsOf(maps.data)){
+ for(const m of maps.items){
   if(str(m.source_kind??m.sourceKind)!=="IMAGING")continue;
   const chargeCode=str(m.charge_code??m.chargeCode),price=priceByCode.get(chargeCode);
-  const minor=price?Number(price.unit_price_minor??price.unitPriceMinor):null;
-  lines.push({sourceCode:str(m.source_code??m.sourceCode),chargeCode,name:codeName.get(chargeCode)??chargeCode,
+  const minor=price?Number(price.unitPriceMinor):null;
+  lines.push({sourceCode:str(m.source_code??m.sourceCode),chargeCode,name:str(m.charge_description)||chargeCode,
    currency:price?str(price.currency):"",minor:price&&Number.isFinite(minor)?minor:null,priceStatus:price?"ACTIVE":str(m.status)});
  }
  lines.sort((a,b)=>a.name.localeCompare(b.name)||a.sourceCode.localeCompare(b.sourceCode));

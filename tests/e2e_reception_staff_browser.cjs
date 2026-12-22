@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // SYNTHETIC-DATA ONLY browser evidence for the drawn Reception staff pages (ReceptionPages.tsx, ReceptionStock.tsx; docs/drawings/4-reception.INTEGRATION.md):
 // Messages, My workday, Tasks (+ consents to collect), Handover, Incidents, Team & roster, Reports, Help, Stock requests, lock screen, EN/FR switch, My profile.
 // Signed-in persona "registrar" (R08) against the real BFF, services and PostgreSQL of deploy/synthetic (compose.yaml + compose.e2e.yaml).
@@ -75,7 +76,7 @@ async function signIn(page, persona) {
 }
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.querySelector("main")?.lang === l, lang, 10000);
 }
 async function openDesk(page, lang, desk, extra = "") {
   await page.goto(`${WEB}/workforce?desk=${desk}${extra}`, { waitUntil: "domcontentloaded" });
@@ -288,7 +289,7 @@ async function printPreview(page, lang, desk, label) {
   const before = count(OPS, "SELECT count(*) FROM medicuria_operations.m31_print_releases");
   const btn = await need(hook(page, "[data-reception-print]", page.locator("main [data-reception-sheet], main button").filter({ has: page.locator("svg.lucide-printer") })), `${label} [data-reception-print]`);
   // The print button waits for its list; a list that cannot be read keeps it disabled (never a print of an empty sheet).
-  await page.waitForFunction(b => !b.disabled, await btn.first().elementHandle(), { timeout: 15000 }).catch(() => {});
+  await waitUntil(page, b => !b.disabled, await btn.first().elementHandle(), 15000).catch(() => {});
   if (await btn.first().isDisabled()) {
     const why = await page.locator("main [role=alert], main [role=status]").allInnerTexts().catch(() => []);
     throw new Blocked(`${label} print disabled: its list was not read (${why.join(" | ").slice(0, 160) || "no message"})`);
@@ -360,7 +361,7 @@ async function reports(page, lang) {
     await page.goto(WEB + h, { waitUntil: "domcontentloaded" });
     await page.locator("main h1:visible, main h2:visible").first().waitFor({ timeout: 15000 });
     // The figures arrive after the first paint: wait for a number, then judge.
-    await page.waitForFunction(() => [...document.querySelectorAll("main b")].some(b => /\d/.test(b.textContent || "")), null, { timeout: 20000 }).catch(() => {});
+    await waitUntil(page, () => [...document.querySelectorAll("main b")].some(b => /\d/.test(b.textContent || "")), null, 20000).catch(() => {});
     const dash = await page.locator("main b").evaluateAll(bs => bs.filter(b => b.textContent.trim() === "—").length);
     const nums = await page.locator("main b").evaluateAll(bs => bs.filter(b => /\d/.test(b.textContent)).length);
     if (!nums && dash) throw new Error(`report ${h} shows only "—"`);
@@ -549,15 +550,30 @@ async function lockScreen(page, lang) {
   if (!(await lock.first().isVisible().catch(() => false))) await shellControls.openPhoneMenu(page).catch(() => {});
   await (await need(lock, "[data-shell-lock]")).click();
   await need(page.locator("[data-screen-locked]"), "[data-screen-locked]");
-  if (await page.locator("main table.list-rows").isVisible().catch(() => false)) throw new Error("patient data visible behind the lock");
+  // The lock is a modal dialog in the browser's top layer (ScreenLock.tsx): the page stays underneath with the unfinished work, but the lock must be
+  // modal (everything below it inert, for keyboard and screen reader too), opaque, over the whole window, and the thing found at every point of it.
+  const open = await page.evaluate(() => {
+    const lock = document.querySelector("dialog[data-screen-lock]");
+    if (!lock || !lock.matches(":modal")) return "the lock is not a modal dialog";
+    const r = lock.getBoundingClientRect(), w = innerWidth, h = innerHeight;
+    if (r.left > 0 || r.top > 0 || r.right < document.documentElement.clientWidth || r.bottom < h) return `the lock covers ${Math.round(r.width)}x${Math.round(r.height)} of ${w}x${h}`;
+    const solid = el => { const c = getComputedStyle(el), m = /^rgba?\(([^)]+)\)$/.exec(c.backgroundColor), a = m ? m[1].split(/[ ,/]+/)[3] : "0"; return c.opacity === "1" && (a === undefined || a === "1"); };
+    if (![lock, ...lock.querySelectorAll("#gate")].some(solid)) return "the page shows through the lock";
+    for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) {
+      const at = document.elementFromPoint((x + .5) * r.width / 12, (y + .5) * h / 12);
+      if (!at || !lock.contains(at)) return "the page is reachable beside the lock";
+    }
+    return "";
+  });
+  if (open) throw new Error("patient data visible behind the lock: " + open);
 }
 async function langSwitch(page) {
   await openDesk(page, "en", "messages");
   await shellControls.setShellLang(page, "fr");
-  await page.waitForFunction(() => document.querySelector("main")?.lang === "fr", null, { timeout: 10000 });
+  await waitUntil(page, () => document.querySelector("main")?.lang === "fr", null, 10000);
   await page.getByText("Nouveau message").first().waitFor({ timeout: 10000 });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.querySelector("main")?.lang === "fr", null, { timeout: 10000 });
+  await waitUntil(page, () => document.querySelector("main")?.lang === "fr", null, 10000);
   await shellControls.setShellLang(page, "en");
 }
 async function profile(page, lang) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // SYNTHETIC-DATA ONLY browser evidence for the drawn Reception desk (R08 receptionist, persona "registrar"): My work tiles, Arrivals
 // (Add walk-in, chips, Call / Call again / Gone in / Remove, ticket and arrivals-register print previews), Register patient (all fields,
 // consent "Not possible now" -> M32 consent follow-up), patient search and Confirm identity (Service, Visit type, Payment).
@@ -37,6 +38,7 @@ function sql(db, query) {
 }
 const newUuid = () => e2eEnv.newUuid();
 // Prefer the proposed stable data-* selector; the label/role/class fallback stays until the screen carries it.
+const { fieldByLabel } = require("./helpers/field-by-label.cjs");
 const pref = (a, b) => a.or(b).first();
 const uuidOk = v => /^[0-9a-f-]{36}$/i.test(String(v || ""));
 
@@ -85,7 +87,7 @@ async function signIn(page, persona) {
 }
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.querySelector("main")?.lang === l, lang, 10000);
 }
 async function open(page, lang, view, extra) {
   await page.goto(WEB + desk(view, extra), { waitUntil: "domcontentloaded" });
@@ -173,9 +175,9 @@ async function addWalkIn(page, lang, s, name) {
   await page.locator("[data-reception-walk-in]").click();
   const form = page.locator('[data-reception-form="walk-in"]');
   await form.waitFor({ timeout: 15000 });
-  await pref(form.locator('[data-reception-field="name"]'), form.getByLabel(t.fullName, { exact: true })).fill(name);
-  await pref(form.locator('[data-reception-field="phone"]'), form.getByLabel(t.phoneOpt, { exact: true })).fill("+237 6 99 00 00 00");
-  const svc = pref(form.locator('[data-reception-field="point"]'), form.getByLabel(t.service, { exact: true }));
+  await pref(form.locator('[data-reception-field="name"]'), fieldByLabel(form, t.fullName)).fill(name);
+  await pref(form.locator('[data-reception-field="phone"]'), fieldByLabel(form, t.phoneOpt)).fill("+237 6 99 00 00 00");
+  const svc = pref(form.locator('[data-reception-field="point"]'), fieldByLabel(form, t.service));
   // The Service list is filled after the points are read: give it time before judging it empty.
   await svc.locator("option:not([value=''])").first().waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
   let opts = await svc.locator("option").evaluateAll(o => o.map(x => x.value).filter(Boolean));
@@ -189,7 +191,7 @@ async function addWalkIn(page, lang, s, name) {
   }
   await svc.selectOption(opts[0]);
   s.pointId = opts[0];
-  await pref(form.locator('[data-reception-field="reason"]'), form.getByLabel(t.visitReason, { exact: true })).fill("SYNTHETIC-E2E walk-in");
+  await pref(form.locator('[data-reception-field="reason"]'), fieldByLabel(form, t.visitReason)).fill("SYNTHETIC-E2E walk-in");
   const created = awaitResponse(page, r => isPost(r, /\/api\/clinical\/triage\/arrivals$/));
   await pref(form.locator("[data-reception-walk-in-add]"), form.getByRole("button", { name: t.add, exact: true })).click();
   const cr = await created; if (!okStatus(cr?.status())) throw new Error(`walk-in ${cr?.status()}`);
@@ -227,7 +229,7 @@ async function register(page, lang, s) {
   await reg.waitFor({ timeout: 15000 });
   const KEY = { [t.family]: "fn", [t.given]: "gn", [t.aka]: "al", [t.dobIs]: "bk", [t.dob]: "dob", [t.age]: "age", [t.sex]: "sex", [t.language]: "lg", [t.phone]: "ph", [t.town]: "addr",
     [t.kin]: "kin", [t.kinPhone]: "kph", [t.idDoc]: "idt", [t.docNumber]: "idn", [t.issuedBy]: "iss" };
-  const f = label => pref(reg.locator(`[data-reception-field="${KEY[label]}"]`), reg.getByLabel(label, { exact: true }));
+  const f = label => pref(reg.locator(`[data-reception-field="${KEY[label]}"]`), fieldByLabel(reg, label));
   await f(t.family).fill(`SYNTHETIC ${uniq}`);
   await f(t.given).fill(`E2E ${lang} ${s.vp}`);
   await f(t.aka).fill("Syn");
@@ -300,7 +302,7 @@ async function confirmIdentity(page, lang, s) {
   const pg = page.locator("[data-reception-identify-page]");
   await pg.waitFor({ timeout: 15000 });
   await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
-  if ((await pg.getByLabel(t.visitType, { exact: true }).count()) !== 1) throw new Error(`no field labelled ${t.visitType}`);
+  if ((await fieldByLabel(pg, t.visitType).count()) !== 1) throw new Error(`no field labelled ${t.visitType}`);
   await pg.locator("[data-reception-visit-type]").selectOption("NEW_PROBLEM");
   await pg.locator("[data-reception-payment-intent]").selectOption("INSURANCE_CHECKED");
   const sent = awaitResponse(page, r => isPost(r, new RegExp(`/arrivals/${s.arrivalId}/identify$`)));
@@ -383,7 +385,7 @@ async function removeArrival(page, lang, s) {
   await panel.waitFor({ timeout: 15000 });
   await pref(panel.locator("[data-reception-remove]"), panel.getByRole("button", { name: t.remove, exact: true })).click();
   const form = page.locator('[data-reception-form="remove"]');
-  await pref(form.locator("[data-reception-remove-reason]"), form.getByLabel(t.reason, { exact: true })).selectOption({ index: 2 });
+  await pref(form.locator("[data-reception-remove-reason]"), fieldByLabel(form, t.reason)).selectOption({ index: 2 });
   const p = awaitResponse(page, x => isPost(x, new RegExp(`/arrivals/${r.id}/cancel$`)));
   await pref(form.locator("[data-reception-remove-confirm]"), form.getByRole("button", { name: t.remove, exact: true })).click();
   const rr = await p; if (!okStatus(rr?.status())) throw new Error(`remove ${rr?.status()}`);
@@ -465,7 +467,7 @@ async function unsavedGuard(page, lang, value) {
     const reg = page.locator("[data-reception-register]");
     await reg.waitFor({ timeout: 15000 });
     await page.waitForTimeout(1000); // settings read
-    await pref(reg.locator('[data-reception-field="fn"]'), reg.getByLabel(t.family, { exact: true })).fill("SYNTHETIC unsaved");
+    await pref(reg.locator('[data-reception-field="fn"]'), fieldByLabel(reg, t.family)).fill("SYNTHETIC unsaved");
     const away = page.locator('nav a[href^="/workforce"]:not([href*="desk=register"])').first();
     if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
     let asked = null;
@@ -492,7 +494,7 @@ async function registrationLanguage(page, lang, value) {
     await open(page, lang, "register");
     const reg = page.locator("[data-reception-register]");
     await reg.waitFor({ timeout: 15000 });
-    const sel = pref(reg.locator('[data-reception-field="lg"]'), reg.getByLabel(t.language, { exact: true }));
+    const sel = pref(reg.locator('[data-reception-field="lg"]'), fieldByLabel(reg, t.language));
     const deadline = Date.now() + 10000; let got = "";
     while (Date.now() < deadline) { got = await sel.inputValue(); if (got === value) return; await page.waitForTimeout(300); }
     throw new Error(`defaultRegistrationLanguage=${value}: form preselects "${got}"`);
@@ -506,11 +508,11 @@ async function offlineChip(page, lang) {
   await chip.waitFor({ state: "attached", timeout: 15000 });
   await page.context().setOffline(true);
   try {
-    await page.waitForFunction(() => document.querySelector("[data-online]")?.getAttribute("data-online") === "false", null, { timeout: 10000 });
+    await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "false", null, 10000);
     const off = (await chip.textContent()) || "";
     if (!off.includes(word[1])) throw new Error(`connection chip did not say ${word[1]} while offline: ${off.trim()}`);
   } finally { await page.context().setOffline(false); }
-  await page.waitForFunction(() => document.querySelector("[data-online]")?.getAttribute("data-online") === "true", null, { timeout: 10000 });
+  await waitUntil(page, () => document.querySelector("[data-online]")?.getAttribute("data-online") === "true", null, 10000);
   const back = (await chip.textContent()) || "";
   if (!back.includes(word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${back.trim()}`);
 }

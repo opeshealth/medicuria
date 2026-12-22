@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {BookOpen,BookText,CalendarCheck,CheckCircle2,Download,FileSpreadsheet,ListTree,Plus,Printer,Scale,Trash2,Users,Wallet} from "lucide-react";
 import {useMemo,useState} from "react";
 import {call} from "../../lib/billing-and-cashier/client";
@@ -698,7 +699,7 @@ export function LedgerScreen() {
                   <input id="od-ref" className={styles.input} value={odRef} onChange={(e) => setOdRef(e.target.value)} required />
                 </Field>
                 <Field id="od-date" label={tx.entryDate}>
-                  <input id="od-date" type="date" className={styles.input} value={odDate} onChange={(e) => setOdDate(e.target.value)} required />
+                  <DateInput id="od-date" type="date" className={styles.input} value={odDate} onChange={(e) => setOdDate(e.target.value)} required />
                 </Field>
                 <Field id="od-cur" label={tx.odCurrency}>
                   <select id="od-cur" className={styles.input} value={odCurrency} onChange={(e) => setOdCurrency(e.target.value)}>
