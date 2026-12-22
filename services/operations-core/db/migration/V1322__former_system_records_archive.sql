@@ -33,7 +33,7 @@ CREATE TABLE medicuria_operations.former_record_rows(
  record_date date,
  fields jsonb NOT NULL CHECK(jsonb_typeof(fields)='array'),
  search_text text NOT NULL,
- PRIMARY KEY(set_id,row_no),
+ PRIMARY KEY(cell_id,facility_id,set_id,row_no),
  FOREIGN KEY(cell_id,facility_id,set_id) REFERENCES medicuria_operations.former_record_sets(cell_id,facility_id,set_id)
 );
 -- The page as it opens: the newest records of one list first.
@@ -49,7 +49,8 @@ CREATE TABLE medicuria_operations.former_record_reads(
  read_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  FOREIGN KEY(cell_id,facility_id,set_id) REFERENCES medicuria_operations.former_record_sets(cell_id,facility_id,set_id)
 );
-CREATE INDEX former_record_reads_time ON medicuria_operations.former_record_reads(cell_id,facility_id,read_at DESC);
+-- Who read a list, newest first; it also serves the foreign key.
+CREATE INDEX former_record_reads_of_set ON medicuria_operations.former_record_reads(cell_id,facility_id,set_id,read_at DESC);
 
 CREATE FUNCTION medicuria_operations.former_records_unchangeable() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -76,5 +77,11 @@ END $$;
 CREATE POLICY operations_scoped_insert ON medicuria_operations.former_record_reads FOR INSERT TO medicuria_operations_runtime
  WITH CHECK (cell_id = NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id = NULLIF(current_setting('medicuria.facility',true),'')::uuid);
 GRANT INSERT ON medicuria_operations.former_record_reads TO medicuria_operations_runtime;
+
+-- The cell write fence (V159) covers the new tables as every other table.
+DO $g$
+BEGIN
+ IF to_regprocedure('medicuria_operations_fence.m39_attach_cell_write_fence()') IS NOT NULL THEN PERFORM medicuria_operations_fence.m39_attach_cell_write_fence(); END IF;
+END $g$;
 
 COMMIT;
