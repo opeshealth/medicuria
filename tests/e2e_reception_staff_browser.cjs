@@ -519,7 +519,10 @@ async function frenchWordingSetting(browser, value) {
     const open = await need(hook(rp, "[data-reception-incident-add]", rp.locator("main button[aria-expanded]")), "[data-reception-incident-add]");
     await open.click();
     const sev = (await rp.locator("[data-reception-incident-severity]").count()) ? rp.locator("[data-reception-incident-severity]").first() : rp.locator("main select").nth(1);
-    const labels = await sev.evaluate(e => [...e.options].map(o => o.textContent.trim()));
+    // The page draws its own French first and lays the hospital's wording over it once the setting is read.
+    const read = () => sev.evaluate(e => [...e.options].map(o => o.textContent.trim()));
+    let labels = await read();
+    for (let i = 0; i < 40 && !labels.includes(want); i++) { await rp.waitForTimeout(250); labels = await read(); }
     if (!labels.includes(want)) throw new Error(`frenchWording=${value}: severity options are ${labels.join(" | ")}, expected "${want}"`);
   }));
 }
@@ -679,13 +682,13 @@ async function preconditions(browser) {
   try { await asPersona(browser, HR, async p => {
     const staff = await fx.ensureRegistrarStaffRecord({ page: p, bff, me });
     note("registrar-staff-record", staff.status);
+    note("registrar-staff-active", await fx.activateRegistrarStaffRecord({ as: (persona, fn) => asPersona(browser, persona, fn), bff, staffNumber: staff.staffNumber }));
     const ros = await fx.ensureReceptionRoster({ page: p, bff, departmentId: staff.departmentId });
     note("reception-draft-roster", ros.status);
     if (!ros.roster) { note("vacant-shift", `BLOCKED no DRAFT roster (${ros.status})`); return; }
     const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
-    const tpl = await bff(p, "GET", "/api/hr/proxy/shift-templates");
-    const templateId = (Array.isArray(tpl.json) ? tpl.json : tpl.json?.items || [])[0]?.id;
-    if (!templateId) { note("vacant-shift", `BLOCKED GET /api/hr/proxy/shift-templates ${tpl.status}: no shift template`); return; }
+    const { templateId, status: tplStatus } = await fx.ensureShiftTemplate({ page: p, bff });
+    if (!templateId) { note("vacant-shift", tplStatus); return; }
     const detail = await bff(p, "GET", `/api/hr/proxy/rosters/${ros.roster.id}`);
     const shifts = detail.json?.shifts || [];
     if (shifts.some(x => !(x.staffId ?? x.staff_id) && String(x.date ?? x.startsAt ?? x.starts_at ?? "").startsWith(tomorrow))) { note("vacant-shift", "exists"); return; }

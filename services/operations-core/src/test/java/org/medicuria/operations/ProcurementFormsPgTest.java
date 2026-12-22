@@ -26,7 +26,7 @@ final class ProcurementFormsPgTest {
   var jdbc=new JdbcTemplate(ds);
   var store=new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime");
   var p=new ProcurementService(store,jdbc);
-  return new ProcurementFormsService(store,jdbc,p,new ProcurementExtService(store,jdbc,p),new StockRequestService(store,jdbc));
+  return new ProcurementFormsService(store,jdbc,p,new ProcurementExtService(store,jdbc,p),new StockRequestService(store,jdbc),StockOfficeCommandsPgTest.TEST_ZONE);
  }
  OperationWorkflow.Actor actor(UUID u,String...g){return new OperationWorkflow.Actor(u,cell,facility,Set.of(g));}
  UUID item(String module,String type,String status,UUID by,String fields){

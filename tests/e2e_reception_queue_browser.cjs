@@ -640,6 +640,19 @@ async function journey(browser, page, lang, vp) {
     if (o > 1) throw new Error(`page overflows horizontally by ${o}px`);
   });
   await step(page, lang, screen, "wrong-role-refused", () => wrongRole(page, lang, s));
+  // A doctor may stand at one open point only: this run's point is closed with its own button, or the next run cannot place the same doctor.
+  if (s.pointId) await step(page, lang, screen, "points-close", () => closePoint(page, lang, s));
+}
+async function closePoint(page, lang, s) {
+  const active = () => sql(CLIN, `SELECT active FROM consultation_points WHERE point_id='${s.pointId}'`);
+  if (active() !== "t") return;
+  await signIn(page, "registrar");
+  await open(page, lang, "points");
+  const row = await need(page, `[data-point="${s.pointId}"]`);
+  const saved = awaitResponse(page, r => isPost(r, new RegExp(`/points/${s.pointId}$`)));
+  await row.locator('[data-point-admin="toggle"]').click();
+  const r = await saved; if (!r || ![200, 201].includes(r.status())) throw new Error(`closing the point answered ${r?.status()}`);
+  if (active() !== "f") throw new Error("the point is still open in the database after Close");
 }
 
 drawnNav.run({

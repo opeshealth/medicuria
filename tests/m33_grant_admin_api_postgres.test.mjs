@@ -324,7 +324,7 @@ test("grant sync worker: only restricted distinct logins, safe settings and veri
  try{assert.equal(await code({}),"operations_login_not_restricted");}finally{run("REVOKE medicuria_operations_runtime FROM m33_test_sync_login;");}
  run("GRANT INSERT ON medicuria_operations.workforce_grants TO medicuria_operations_runtime;");
  try{assert.equal((await worker("check")).last.code,"operations_grants");}finally{run("REVOKE INSERT ON medicuria_operations.workforce_grants FROM medicuria_operations_runtime;");}
- assert.deepEqual(syncSettings({}),{interval:15,maxAge:120,deactivateUnfed:false,statusFile:"/tmp/grant-sync-status.json"});
+ assert.deepEqual(syncSettings({}),{interval:15,maxAge:120,deactivateUnfed:false,keepSourceRef:null,statusFile:"/tmp/grant-sync-status.json"});
  for(const bad of [{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"4"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"301"},{MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"29"},
   {MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"901"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"x"}])assert.throws(()=>syncSettings(bad),/invalid_setting/);
  // the real process: no CA, then a server without the trusted certificate

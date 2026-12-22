@@ -224,6 +224,7 @@ async function linkStaffRecord(browser) {
     });
     const res = await as(process.env.E2E_HR_PERSONA || "hrofficer", p => fx.ensureRegistrarStaffRecord({ page: p, bff, me }));
     console.log(`fixture registrar staff record: ${res.status}`);
+    console.log(`fixture registrar staff record activated: ${await fx.activateRegistrarStaffRecord({ as, bff, staffNumber: res.staffNumber })}`);
   } catch (e) { console.log(`fixture registrar staff record: failed: ${String(e.message).slice(0, 200)}`); }
 }
 

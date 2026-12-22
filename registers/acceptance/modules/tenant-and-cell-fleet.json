@@ -29,7 +29,8 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): clinical V1155 attaches the M39 cell write fence to nursing_task_reopen_settings (V1153) and consultation_display_settings (V1154), same idempotent call as V1141."
-    }
+    },
+    "2026-12-22 engineering only, no requirement status changed (unverified): clinical V1210 attaches the M39 cell write fence to imaging_arrival_screenings, the M12 arrival table added by V1187 without it. The fleet screens are loaded through app/workforce/clinical/[screenId]/screens.tsx and tests/m39_fleet_frontend.test.mjs reads both files. Not run against PostgreSQL here."
   ],
   "coverageComplete": false,
   "coverageReview": null,

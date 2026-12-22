@@ -47,8 +47,10 @@ try{
  await page.addScriptTag({content:await readFile(path.join(dir,'bundle.js'),'utf8')});
  const worklist=page.locator('tbody tr');
  await worklist.nth(1).waitFor();
- assert.equal(await worklist.nth(0).locator('td').last().innerText(),'2026-05-29 (1)');
- assert.equal(await worklist.nth(1).locator('td').last().innerText(),'—');
+ // The next follow-up column stands before the Open button: the date, and how many follow-ups are due.
+ const due=row=>worklist.nth(row).locator('td').nth(3).innerText();
+ assert.match(await due(0),/^2026-05-29\s*Follow-up due: 1$/);
+ assert.equal((await due(1)).trim(),'—');
  await page.evaluate(()=>window.__screen('M17-S03'));
  const episode=page.locator('select').filter({has:page.locator('option[value="'+A+'"]')}).first();
  await episode.selectOption(A);

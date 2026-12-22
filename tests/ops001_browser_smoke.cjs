@@ -86,9 +86,16 @@ let browser=null;
      "no unauthorized emergency-grant action");
    }
    if(width===320&&id==="G-S01"){
-    await page.getByRole("button",{name:"FR",exact:true}).click();
-    assert.match(await h1.textContent(),/Connexion du personnel/);
-    await page.getByRole("button",{name:"EN",exact:true}).click();
+    // The bar's language menu ("EN" with a chevron, then English or Français) replaced the pair of EN and FR buttons.
+    const language=async code=>{
+     const menu=page.locator("header details").filter({has:page.locator('button[lang="'+code+'"]')}).first();
+     await menu.locator(":scope > summary").click();
+     await menu.locator('button[lang="'+code+'"]').click();
+     await page.locator('html[lang="'+code+'"]').waitFor({state:"attached",timeout:10000});
+    };
+    await language("fr");
+    await locator.locator("h1",{hasText:/Connexion/}).waitFor({timeout:10000});
+    await language("en");
    }
    if((width===320&&id==="G-S01")||(width===375&&id==="G-S05")||
       (width===1440&&id==="G-S04")||(width===1920&&id==="G-S09")){

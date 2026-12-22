@@ -73,7 +73,7 @@ test("Patients: the patients of the laboratory's own orders, opened in the drawn
  const pages=read(web+"components/lab/LabDrawnPages.tsx");
  const patients=pages.slice(pages.indexOf("function Patients"));
  assert.match(patients,/useLabList\("orders","orders"\)/);
- assert.match(patients,/openPatient\(id\)/);assert.doesNotMatch(patients,/patientId=/,"no patient reference in an address");
+ assert.match(patients,/openPatient\(id\)/);assert.doesNotMatch(patients,/[?&]patientId=/,"no patient reference in an address");
 });
 
 test("the drawn toolbars: Register sample opens the request, Scan is not faked, Print worklist uses the universal letterhead",()=>{
@@ -85,7 +85,7 @@ test("the drawn toolbars: Register sample opens the request, Scan is not faked, 
  // Record before print: the release is recorded (copy number, QR) and printWithRelease then opens the browser print; no bare window.print().
  assert.match(print,/printWithRelease\(\{documentKind:"LAB_WORKLIST"/);assert.doesNotMatch(print,/window\.print\(\)/);
  assert.match(read(web+"components/print/print-release.ts"),/export async function printWithRelease[\s\S]*?recordPrintRelease\([\s\S]*?publish\(rel\)[\s\S]*?\(nativePrint\?\?window\.print\)\.call\(window\)/);
- assert.ok(text.includes('print:"Print worklist"')&&text.includes('print:"Imprimer la file"'));
+ assert.ok(text.includes('print:"Print worklist"')&&text.includes('print:"Imprimer la liste de travail"'));
  assert.doesNotMatch(read(web+"components/lab/lab-print.css").replace(/\/\*[\s\S]*?\*\//g,""),/shadow|gradient/);
 });
 
@@ -128,7 +128,32 @@ test("the laboratory uses the one bar, with its own search and scan box",()=>{
 });
 test("exact drawing: the home KPI words and the dashes where no read exists",()=>{
  const home=read(web+"components/dashboards/diagnostics/DiagnosticsDashboard.tsx");
- for(const w of ['title:w("Pending (time)","En attente (délai)"),sub:w("Since receipt","Depuis la réception")','<small>{w("Samples","Échantillons")}</small>','w("Expiring within 30 days","Périment dans 30 jours")'])assert.ok(home.includes(w),w);
+ for(const w of ['title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception")','<small>{w("Samples","Échantillons")}</small>','w("Expiring within 30 days","Expire sous 30 jours")'])assert.ok(home.includes(w),w);
  assert.equal((home.match(/sub:w\("Today","Aujourd’hui"\)/g)||[]).length,2);
  assert.doesNotMatch(home,/"Validated orders"|"Before receipt"|"On the bench"/);
+});
+// Findings LAB-06 to LAB-16 of the comparison with the drawing (22 December 2026).
+test("a list with nothing to show stands in a white card, and refused, failed, loading and empty read differently",()=>{
+ const bits=read(web+"components/lab/lab-drawn-bits.tsx"),css=read(web+"components/lab/lab-drawn-overrides.module.css");
+ assert.match(bits,/LINE_ICON=\{empty:Inbox,loading:Clock3,failed:TriangleAlert,denied:Lock\}/);
+ assert.match(css,/\.lineCard\{background:var\(--surface\);border:1px solid var\(--border\)/);
+ for(const f of ["components/lab/LabDrawnPages.tsx","components/lab/drawn/LabQualityEquipment.tsx","components/lab/drawn/LabReagentsReports.tsx","components/lab/drawn/LabTeamSettings.tsx","components/lab/drawn/LabAnalyserSendout.tsx"])
+  assert.doesNotMatch(read(web+f),/<EmptyLine>\{[^}]*(?:lt\.loading|listFailedTitle)/,f+": a failed or unread list is not drawn as an empty one");
+});
+test("Reagents: every dated lot is read, and a refused stores read is said, on the page and in the report",()=>{
+ const bits=read(web+"components/lab/lab-drawn-bits.tsx"),page=read(web+"components/lab/drawn/LabReagentsReports.tsx"),words=read(web+"components/lab/lab-pages-text.ts");
+ assert.match(bits,/withinDays="\+ALL_DATED_LOTS_DAYS/);
+ assert.equal((page.match(/problem==="denied"/g)||[]).length,2);
+ for(const k of ["rgDenied","rgFailedRead","rgLowUnread","rgPartial","rgUndated","rgNoStock"])assert.equal((words.match(new RegExp("\\b"+k+":","g"))||[]).length,2,k+" in English and French");
+});
+test("what the drawing does not draw stays reachable under More",()=>{
+ const eq=read(web+"components/lab/drawn/LabQualityEquipment.tsx"),team=read(web+"components/lab/drawn/LabTeamSettings.tsx");
+ assert.match(eq,/<LabHeadMore items=\{\[\{key:"register"/);assert.match(eq,/<LabMore items=\{more\}/);assert.match(eq,/key:"runs"/);
+ assert.match(team,/key:"ward"/);assert.doesNotMatch(team,/"Laboratory tasks"\}<\/h3>/);
+ for(const f of ["components/lab/lab-pages-text.ts","components/lab/lab-text.ts"])assert.doesNotMatch(read(web+f),/"[^"\n]* analyzers?\b[^"\n]*"/,f+": analyser");
+});
+test("the catalog and the reports draw their critical chip red, and Reports opens on the hospital's day",()=>{
+ const pages=read(web+"components/lab/LabDrawnPages.tsx"),reports=read(web+"components/lab/drawn/LabReagentsReports.tsx");
+ assert.match(pages,/k==="critical"\?css\.chip\+" "\+css\.chipCrit/);assert.match(reports,/i===4\?css\.chip\+" "\+css\.chipCrit/);
+ assert.match(reports,/periodDays\(period,facilityToday\(\)\)/);
 });

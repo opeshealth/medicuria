@@ -255,10 +255,10 @@ const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-na
 const jobNav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8"));
 const allAvailable=()=>Object.fromEntries([...catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]),["programmes","available"]]);
 const sectionLabels=rail=>[...rail.matchAll(/<div data-menu-section="[^"]*"[^>]*><p class="sideLabel">([^<]*)<\/p>/g)].map(m=>m[1]);
-const menuLabels=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&amp;","&").replaceAll("&#x27;","'"));
+const menuLabels=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&#x27;","'").replaceAll("&amp;","&"));
 // Updated 2026-12-13 (owner: sidebars "exactly as drawn"): a job with a drawing shows only the drawn sections, items and order (role-nav.json "drawn");
 // a job menu uses the drawing of the designed menu it behaves as. Undrawn pages stay reachable through All my pages (account menu) and search.
-const drawnItems=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li[^>]*><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&amp;","&").replaceAll("&#x27;","'").replaceAll("&quot;","\""));
+const drawnItems=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li[^>]*><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&#x27;","'").replaceAll("&quot;","\"").replaceAll("&amp;","&"));
 test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finance sidebars are exactly as drawn, in English and French",()=>{
  for(const [profile,drawing] of [["R01","R01"],["JOB-DOCTOR","R01"],["JOB-DOCTOR-2","R01"],["R06","R06"],["JOB-NURSE","R06"],["R08","R08"],["JOB-RECEPTIONIST","R08"],["R15","R15"],["JOB-LABORATORYSCIENTIST","R15"],["R11","R11"],["JOB-PHARMACIST","JOB-PHARMACIST"],
   ["R25","R25"],["JOB-CASHIER","R25"],["R26","R26"],["JOB-BILLINGANDINSURANCEOFFICER","JOB-BILLINGANDINSURANCEOFFICER"],["JOB-FINANCEMANAGER","JOB-FINANCEMANAGER"]]){
@@ -476,7 +476,7 @@ test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode but
    assert.match(html,/<div class="shell"[^>]*data-drawn-bar=""/,profile);
    assert.match(sidebar(html),/<div class="sideBrand" aria-hidden="true" data-drawn-logo=""><img[^>]*height="44"/,"the white logo at the top of the sidebar");
    assert.doesNotMatch(bar,/class="brand"|data-shell-place|class="onlineWord"|data-bar-lang|data-shell-lock[ >=]/,"the drawn bar has no wordmark, place, server chip, language or lock");
-   assert.match(bar,new RegExp('<div class="barSearch" data-drawn-search="true"><button type="button" class="barSearchOpen"[^>]*data-shell-search="true"[^>]*><svg[\\s\\S]*?</svg><span>'+words.replace(/[.?()]/g,"\\$&")+'</span></button>'));
+   assert.match(bar,new RegExp('<div class="barSearch" data-drawn-search="true"><button type="button" class="barSearchOpen"[^>]*data-shell-search="true"[^>]*><svg[\\s\\S]*?</svg><span>'+words.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+'</span></button>'));
    assert.match(bar,new RegExp('<button type="button" class="barScan" aria-disabled="true" aria-label="'+scan+'"'),"the barcode button says why it does nothing");
    assert.match(bar,/<button type="button" class="hospitalPick" aria-disabled="true" aria-label="(?:Hospital|Hôpital): Synthetic facility\. [^"]+"[^>]*data-shell-hospital="true"><svg[\s\S]*?<\/svg><span>Synthetic facility<\/span><svg/);
    assert.match(bar,/<span class="avatar" aria-hidden="true"><svg/);

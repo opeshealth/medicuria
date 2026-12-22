@@ -59,8 +59,8 @@ try{
       await page.getByRole("dialog").getByRole("button").last().click();
      }else{
       await page.getByRole("table").getByRole("button").first().click();
-      await page.locator("details").first().evaluate(el=>el.open=true);
-      await page.getByText("Private marker").first().waitFor();
+      // The chosen record opens as a list of facts under the table.
+      await page.locator("dl").getByText("Private marker").first().waitFor();
       await page.getByRole("button",{name:locale==="fr"?/expirées/i:/mark expired directives/i}).click();
       await page.getByRole("dialog").getByRole("button").last().click();
      }
@@ -72,12 +72,12 @@ try{
     }else if(scenario==="read-denied"){
      await page.locator('[data-kind="denied"]').waitFor();
      assert.equal(await page.getByRole("table").count(),0);
-     assert.equal(await page.locator("details").count(),0);
+     assert.equal(await page.locator("dl").count(),0);
     }else{
      const login=page.locator('[data-kind="login"]').getByRole("link");
      await login.waitFor();
      assert.equal(await login.getAttribute("href"),"/login?workspace=operations&lang="+locale);
-     assert.equal(await page.locator("form,table,details,[role=tablist]").count(),0);
+     assert.equal(await page.locator("form,table,dl,details,[role=tablist]").count(),0);
      assert.equal(await page.getByText("PRIVATE_MARKER",{exact:true}).count(),0);
     }
     assert.equal(writes,scenario==="initial"?0:1);

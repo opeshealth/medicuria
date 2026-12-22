@@ -8,6 +8,10 @@ assert.equal(origin.hostname, "127.0.0.1");
 // tests/human_readable_workforce_routes.browser.mjs and tests/legacy_coded_redirect_matrix.test.mjs.
 const screens = catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens)).filter(screen => screen.legacyRoute && !screen.legacyRoute.includes("?"));
 assert.equal(screens.length, 45);
+// This job starts the application with no module authorised. A gated module that is switched off is never shown: its plain address leads to the
+// staff home. Its old address must still lead, in one step, to the plain address. The other screens open.
+const gated = new Set(catalog.groups.flatMap(group => group.modules).filter(module => module.gated).flatMap(module => module.screens.map(screen => screen.id)));
+assert.equal(screens.filter(screen => gated.has(screen.id)).length, 22);
 const api = ["/api/blood-bank/proxy/units", "/api/specialty/proxy/list", "/api/insurance/proxy/claims", "/api/devices-and-gateways/proxy/devices", "/api/identity-and-access/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
 
 async function run() {
@@ -25,6 +29,18 @@ async function run() {
         page.on("request", request => { if (new URL(request.url()).origin === origin.origin && request.method() === "POST") writes.push(new URL(request.url()).pathname); });
         for (const screen of screens) {
           assert.doesNotMatch(screen.route, /^\/workforce\/clinical\//, screen.id + " has a plain-word address");
+          if (gated.has(screen.id)) {
+            const step = await page.request.get(origin.origin + screen.legacyRoute + "?lang=" + language, {maxRedirects: 0});
+            assert.equal(step.status(), 307, screen.id);
+            const to = new URL(step.headers().location, origin.origin);
+            assert.equal(to.pathname, screen.route, screen.id);
+            assert.equal(to.searchParams.get("lang"), language);
+            await page.goto(to.href);
+            await page.waitForURL(url => url.pathname === "/workforce");
+            await page.locator('[data-shell-home="workforce"]').first().waitFor();
+            assert.equal(await page.locator('#app-content [data-screen-id="' + screen.id + '"]:not(a)').count(), 0, screen.id + " is switched off and must not be shown");
+            continue;
+          }
           const response = await page.goto(origin.origin + screen.legacyRoute + "?lang=" + language);
           assert.equal(response.status(), 200, screen.id);
           const hop = response.request().redirectedFrom();
@@ -49,7 +65,8 @@ async function run() {
         }
         const episode = "17200000-0000-4000-8000-000000000001";
         await page.goto(origin.origin + "/workforce/specialties/M17-S03?episode=" + episode + "&lang=" + language);
-        await page.waitForURL(origin.origin + "/workforce/specialties/specialty-longitudinal-overview?lang=" + language);
+        await page.waitForURL(url => url.pathname === "/workforce");
+        assert.ok(!page.url().includes(episode), "a refused old link does not leave the episode in the address");
         for (const path of api) {
           const {status, error} = await page.evaluate(async path => {
             const result = await fetch(path, {cache: "no-store"});
@@ -61,7 +78,7 @@ async function run() {
         await page.getByText(language === "fr" ? "Aucune session du personnel n’a été trouvée dans ce navigateur." : "No staff session was found in this browser.").waitFor();
         assert.deepEqual(writes, []);
         assert.deepEqual(errors, []);
-        console.log(language + " passed: 45 canonical workstations, 45 single redirects with query, unknown screens refused, old episode links scrubbed, eight service refusals, unsigned session lock");
+        console.log(language + " passed: 23 workstations open, 22 switched-off ones refused, 45 single redirects with query, unknown screens refused, a refused old episode link leaves no episode in the address, eight service refusals, unsigned session lock");
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }

@@ -33,6 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     continue-on-error: true
+    env:
+      # As in m03-triage-to-consultation.yml: the demo seeds reach the issuer by name on 443 with the staff sign-in overlay. Set for the whole
+      # job: the browser steps map the issuer's name to this same port (without it they tried 13444 and every sign-in was refused).
+      MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -50,8 +54,6 @@ jobs:
           # The issuer is not served under /oidc here, so staff-signin-init needs the public address of the sign-in pages
           # (otherwise its ${MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL:?} check exits 2), as in m03-triage-to-consultation.yml.
           MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: https://web-synthetic.test:13443/staff-signin
-          # As in m03-triage-to-consultation.yml: the demo seeds reach the issuer by name on 443 with this overlay.
-          MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2

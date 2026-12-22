@@ -80,14 +80,15 @@ try{
     await page.locator(readySelector(screen)).first().waitFor();
     const bounds=await page.evaluate(()=>{
      const doc=document.documentElement;
-     const buttons=[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"});
+     // A closed menu (<details>) keeps its size in Chrome but is not shown: checkVisibility leaves its buttons out.
+     const buttons=[...document.querySelectorAll("button")].filter(b=>{if(!b.checkVisibility())return false;const r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"});
      const glow=buttons.filter(b=>{const s=getComputedStyle(b);return s.boxShadow!=="none"||s.textShadow!=="none"||s.filter.includes("drop-shadow")}).length;
-     let overlap=0;
+     let overlap=0;const overlapping=[];
      for(let i=0;i<buttons.length;i++)for(let j=i+1;j<buttons.length;j++){
       const a=buttons[i].getBoundingClientRect(),b=buttons[j].getBoundingClientRect();
-      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>3&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>3)overlap++;
+      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>3&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>3){overlap++;overlapping.push([buttons[i],buttons[j]].map(x=>(x.textContent||x.getAttribute("aria-label")||"").trim().slice(0,40)));}
      }
-     return {overflow:doc.scrollWidth>innerWidth+2,glow,overlap};
+     return {overflow:doc.scrollWidth>innerWidth+2,glow,overlap,overlapping:overlapping.slice(0,3)};
     });
     if(bounds.overflow||bounds.glow||bounds.overlap||js.length)errors.push({screen,width,bounds,js});
     if(width!==768){

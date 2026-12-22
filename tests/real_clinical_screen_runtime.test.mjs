@@ -34,7 +34,11 @@ test("staff cookies are authenticated, encrypted, secure and expire within an ho
  assert.match(cookie,/^v1\./);
  assert.ok(!cookie.includes(token));assert.ok(!cookie.includes(actor));
  assert.deepEqual(openStaffSession(cookie,{env,now}).capabilities,payload.capabilities);
- assert.equal(openStaffSession(cookie.slice(0,-2)+"xx",{env,now}),null);
+ // Change the first character of each sealed part: the last ones carry unused base64 bits, so replacing them sometimes changed nothing.
+ for(const part of [1,2,3]){
+  const pieces=cookie.split(".");pieces[part]=(pieces[part][0]==="A"?"B":"A")+pieces[part].slice(1);
+  assert.equal(openStaffSession(pieces.join("."),{env,now}),null,"changed part "+part);
+ }
  assert.equal(openStaffSession(cookie,{env,now:now+1000000}),null);
  assert.equal(openStaffSession(cookie,{env:{},now}),null);
  assert.equal(openStaffSession(cookie,{env:{...env,MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex")},now}),null);

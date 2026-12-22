@@ -29,13 +29,18 @@ public final class ProcurementFormsService {
  private final ProcurementExtService ext;
  private final StockRequestService units;
  private final JsonMapper json = JsonMapper.builder().build();
+ /**
+  * The zone the hospital's day is read in: M02's setting, else medicuria.ops.facility-zone, whose install default is in application.yml
+  * (never a Java constant). Reading only the environment variable left it empty on an installation that had not set it.
+  */
+ private final FacilityZones zones;
  public ProcurementFormsService(OperationsStore store, JdbcTemplate jdbc, ProcurementService procurement, ProcurementExtService ext,
-   StockRequestService units) {
+   StockRequestService units,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone) {
+  this.zones = FacilityZones.operations(facilityZone);
   this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
   this.procurement = Objects.requireNonNull(procurement); this.ext = Objects.requireNonNull(ext); this.units = Objects.requireNonNull(units);
  }
- /** The zone the hospital's day is read in; empty until M02's setting or MEDICURIA_OPERATIONS_FACILITY_ZONE gives one. */
- private final FacilityZones zones = FacilityZones.operations(System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE", ""));
 
  public record SupplierRequest(String name, String kind, UUID categoryId, String contact, String phone, String email, String address,
    String taxNumber, String registrationValidUntil, UUID commandId) {}
