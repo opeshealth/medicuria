@@ -115,7 +115,8 @@ final class MedicationContentBindingPgIntegrationTest {
   ready();setup();UUID unknown=fx.patient(),u=draft(unknown);
   assertEquals("INPUTS_INCOMPLETE",orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),u,1,fx.now).get("outcome"));
   // Without the doctor's own confirmation that the allergies are not known, the signature stays refused.
-  refused("safety_inputs_incomplete",()->orders(prescriber).authorize(prescriber,UUID.randomUUID(),u,1,rev(unknown),null,"SCREENING_NOT_CONFIGURED",null,null,fx.now));
+  long unknownRevision=rev(unknown);
+  refused("safety_inputs_incomplete",()->orders(prescriber).authorize(prescriber,UUID.randomUUID(),u,1,unknownRevision,null,"SCREENING_NOT_CONFIGURED",null,null,fx.now));
   UUID p=assessed(),o=draft(p);long seen=(Long)orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),o,1,fx.now).get("safetyRevision");
   var nurse=fx.who(M07_CAPS);
   new AllergyJdbc(fx.scoped(nurse),m07).record(nurse,UUID.randomUUID(),p,allergy("S1",null),fx.now);

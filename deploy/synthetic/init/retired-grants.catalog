@@ -38,3 +38,9 @@ registrar|clinical|nursing_task:read
 dietplanner|nutrition|nutrition.patient.read
 dietchecker|nutrition|nutrition.patient.read
 kitchen|nutrition|nutrition.print.tray
+# Removed 22 December 2026: the pharmacy service does not know these two rights and refused every request of the pharmacist. The clinical and
+# operations lines of pilot-roles.catalog keep them where they are known.
+pharmacist|pharmacy|allergy:read
+pharmacist|pharmacy|m22:read
+jobpharmacist|pharmacy|allergy:read
+jobpharmacist|pharmacy|m22:read
