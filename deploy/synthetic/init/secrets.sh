@@ -351,7 +351,7 @@ imagingverifier|Report verifier|$IMGVERIFY|$TENANT|$FACILITY|$CELL|$CLIN=
 imagingconfigmaker|Imaging configuration maker|$IMGCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
 imagingconfigchecker|Imaging configuration checker|$IMGCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
 pharmtech|Pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
-pharmacist|Pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,pharmacy.reserve,allergy:read,m22:read,pharmacy.stock.propose,pharmacy.stock.approve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm;$CLIN=
+pharmacist|Pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,pharmacy.reserve,pharmacy.stock.propose,pharmacy.stock.approve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm;$CLIN=
 labtechbench|Bench technician without facility access|$LABTECHBENCH|$TENANT|$FACILITY|$CELL|$CLIN=
 pharmacistdenied|Pharmacist without clinical facility access|$PHARMDENIED|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read;$CLIN=
 evidencerequester|Evidence requester|$EVREQ|$TENANT|$FACILITY|$CELL|$OPS=$EVR

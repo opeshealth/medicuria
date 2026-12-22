@@ -246,6 +246,7 @@
     "V1220__m06_who_approves_a_critical_limit.sql": "c34f8f15a7738eddd2f7b428c096d055659320603535dc7f1742b1325f015a46",
     "V1221__m11_lab_one_person_settings.sql": "ba8a61602d0b0e109aefb42084f01247535c2eb0322dafa4ab78e0e345c2f144",
     "V1223__m08_reassessment_repeats_same_override.sql": "490343a5168aa04f96f340b169a13a716c85359be57cee6bbb4eab888c1e8aef",
+    "V1224__m03_pay_later_reason_check.sql": "98567ff2cc0fc1cbc73ab62125e34c94d8367469d5a0b84cb2ff5d4c632fc8dd",
     "V1230__m08_automatic_recheck_and_cleared_release.sql": "ef05b02daf1459b7cbf90266e4c1385a3d4bf6d2d1ab9457e7ef570abaf8a970",
     "V1222__m04_placement_without_ward_grant.sql": "c8e783ab12c5a5b0d9bf6b806ef977cfaff9d947f6de31f472c5384176b10218"
   }

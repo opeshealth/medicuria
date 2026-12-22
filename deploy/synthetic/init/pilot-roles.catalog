@@ -265,7 +265,7 @@ imagingconfigchecker|clinical|care|patient:read
 # Portal support finds the patient to invite (identity only).
 portalsupport|clinical|care|patient:read,patient:search
 # Second laboratory technician: receives the specimens another technician collected (the service refuses a receipt by the collector).
-labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit,lab:critical_call,m22:request
+labreceiver|clinical|care|patient:read,lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit,lab:critical_call,m22:request
 # Menu entries each role exists for (tests/role_menu_grants.test.mjs): the narrowest permission the server checks, one side of every two-person step only.
 # Doctor: reads the appointment calendar and appointment detail (booking stays with reception).
 # Doctor's own diary buttons Did not come, Cancel appointment and With doctor (owner decision 2026-12-21). Not m02:arrive: with m02:book it would make the doctor front desk.
