@@ -76,11 +76,10 @@ test("Patients: the patients of the laboratory's own orders, opened in the drawn
  assert.match(patients,/openPatient\(id\)/);assert.doesNotMatch(patients,/[?&]patientId=/,"no patient reference in an address");
 });
 
-test("the drawn toolbars: Register sample opens the request, Scan is not faked, Print worklist uses the universal letterhead",()=>{
- const bench=read(web+"components/lab/LabWorkbench.tsx"),steps=read(web+"components/lab/LabSpecimenSteps.tsx"),print=read(web+"components/lab/LabWorklistPrint.tsx"),text=read(web+"components/lab/lab-text.ts");
- assert.match(bench,/href=\{screenPath\("M11-S02"\)\}><Plus aria-hidden="true"\/>\{t\.bar\.register\}/);
- assert.match(bench,/disabled title=\{t\.bar\.scanNotBuilt\}/);
- assert.match(steps,/<PrintWorklist list=\{list\}\/>/);
+test("the drawn toolbars: Register sample opens the request, Scan opens the real scan panel, Print worklist uses the universal letterhead",()=>{
+ const flow=read(web+"components/lab/drawn/LabFlow.tsx"),print=read(web+"components/lab/LabWorklistPrint.tsx"),text=read(web+"components/lab/lab-text.ts");
+ assert.match(flow,/onClick=\{\(\)=>openRegister\(\)\}><Plus aria-hidden="true"\/>/);assert.match(flow,/onClick=\{openScan\}><QrCode/);
+ assert.match(flow,/<PrintWorklist list=\{bench\} className=\{pages\.chip\}\/>/);
  for(const part of ["usePrintLetterhead(lang,!!(openedAt||printedAt))","<PrintLetterhead ","<PrintFooter ","<PrintWatermark ","createPortal(","<LabPaperPreview "])assert.ok(print.includes(part),part);
  // Record before print: the release is recorded (copy number, QR) and printWithRelease then opens the browser print; no bare window.print().
  assert.match(print,/printWithRelease\(\{documentKind:"LAB_WORKLIST"/);assert.doesNotMatch(print,/window\.print\(\)/);
@@ -100,14 +99,11 @@ test("the home ring and KPI use the drawn words only where the data matches them
 
 // Updated 2026-12-13 (owner: "do exactly as I asked"): the words, chips and toolbars of every drawn laboratory page, and the drawn wordmark.
 test("exact drawing: Samples and Worklist chips with their buttons on the same row and the flow under it",()=>{
- const kit=read(web+"components/lab/lab-kit.tsx"),bench=read(web+"components/lab/LabWorkbench.tsx"),steps=read(web+"components/lab/LabSpecimenSteps.tsx"),text=read(web+"components/lab/lab-text.ts");
- assert.match(kit,/<div className=\{css\.drawnRow\}><TabList [\s\S]*?\{tools&&<div className=\{css\.drawnTools\}>\{tools\}<\/div>\}<\/div>\s*\{after\}/);
- assert.match(bench,/\{key:"all",label:t\.tabs\.all,statuses:\["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"\]\}/,"All: everything before the bench, as drawn");
- assert.match(bench,/\{key:"received",label:t\.tabs\.received,statuses:\["RECEIVED","PROCESSED","VERIFIED"\]\}/);
- assert.match(bench,/after=\{<LabFlow step=\{DRAWN\["M11-S01"\]\.step\}\/>\}/);
- assert.match(steps,/<BenchList id="lab-bench" drawn tools=\{<PrintWorklist list=\{list\}\/>\} after=\{<LabFlow step=\{3\}\/>\}/);
- assert.match(kit,/priorities:\["STAT","ASAP","URGENT"\]/,"STAT and urgent");
- for(const w of ['enterDrawn:"To enter"','validateDrawn:"To validate"','statUrgent:"STAT and urgent"','enterDrawn:"À saisir"','validateDrawn:"À valider"','statUrgent:"STAT et urgents"'])assert.ok(text.includes(w),w);
+ const flow=read(web+"components/lab/drawn/LabFlow.tsx");
+ assert.match(flow,/key:"all",en:"All",fr:"Tout",match:r=>\["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"\]/,"All: everything before the bench, as drawn");
+ assert.match(flow,/key:"received",en:"Received",fr:"Reçu",match:r=>\["RECEIVED","PROCESSED","VERIFIED"\]/);
+ assert.match(flow,/<Flow now=\{1\}\/>/);assert.match(flow,/<Flow now=\{3\}\/>/);
+ for(const w of ['en:"To enter",fr:"À saisir"','en:"To validate",fr:"À valider"','en:"STAT and urgent",fr:"STAT et urgents"'])assert.ok(flow.includes(w),w);
 });
 test("exact drawing: test catalog, reports and team toolbars and words",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx"),text=read(web+"components/lab/lab-pages-text.ts");
@@ -156,4 +152,46 @@ test("the catalog and the reports draw their critical chip red, and Reports open
  const pages=read(web+"components/lab/LabDrawnPages.tsx"),reports=read(web+"components/lab/drawn/LabReagentsReports.tsx");
  assert.match(pages,/k==="critical"\?css\.chip\+" "\+css\.chipCrit/);assert.match(reports,/i===4\?css\.chip\+" "\+css\.chipCrit/);
  assert.match(reports,/periodDays\(period,facilityToday\(\)\)/);
+});
+
+// 22 December 2026 (owner: the old look goes, for every role): the drawn pages are the only laboratory screens.
+test("the older laboratory screens are gone, and every role opens the drawn pages under its own rights",async()=>{
+ for(const f of ["LabWorkbench","LabSpecimenSteps","LabResultSteps","LabPatientTask","LabSettings"])assert.ok(!existsSync(new URL("../"+web+"components/lab/"+f+".tsx",import.meta.url)),f);
+ const page=read(web+"app/workforce/clinical/[screenId]/page.tsx"),route=read(web+"components/lab/LabPageRoute.tsx");
+ assert.doesNotMatch(page+read(web+"app/workforce/clinical/[screenId]/screens.tsx"),/LabWorkbench/);
+ assert.match(page,/<LabDrawnScreen key=\{screenId\} page=\{labStepPage\(screenId\)\?\?"samples"\} start=\{screenId==="M11-S02"\?"register":undefined\}\/>/);
+ assert.match(page,/existing=\{<LabViewerScope [^>]*><LabDrawnScreen page="results"\/>/,"a result opened from the doctor's inbox");
+ assert.ok(page.indexOf('if(access==="role"||access==="off")redirect(')<page.indexOf('if(screen.module==="M11"){'),"the access check runs first");
+ assert.match(route,/labViewer\(dashboardProfile\(shell\.roleProfile\),shell\.statuses\)/);
+ const ts=await import("typescript").then(m=>m.default??m);
+ const js=ts.transpileModule(read(web+"components/lab/lab-drawn-route.ts"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+ const {labStepPage,labViewer}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
+ assert.deepEqual(["M11-S01","M11-S02","M11-S03","M11-S04","M11-S05","M11-S06","M11-S07","M11-S08","M11-S09","M12-S01"].map(labStepPage),["samples","samples","samples","samples","worklist","worklist","results","results","results",null]);
+ assert.deepEqual(labViewer("R15",{M05:"ready",M08:"ready"}),{office:false,next:[]},"the laboratory sees its drawing alone");
+ assert.deepEqual(labViewer("R01",{M05:"ready",M08:"ready",M12:"off",M02:"role"}),{office:true,next:["M05-S01","M08-S03","M05-S02"]},"no link to a work area the person cannot open");
+});
+test("nothing the older screens did is lost: record page, patient view, request, cancel, corrections, notes, forms and next steps",()=>{
+ const flow=read(web+"components/lab/drawn/LabFlow.tsx"),frame=read(web+"components/lab/drawn/LabDrawnFrame.tsx"),pages=read(web+"components/lab/LabDrawnPages.tsx");
+ // The order's record page, and the patient handed over from a chart or a list.
+ assert.match(flow,/<RecordLink href=\{recordPath\("labOrder",/);
+ assert.match(frame,/takeActivePatient\(\)/);assert.match(frame,/setStep\(\{kind:"patient",id:patient\.patient\}\)/);
+ for(const key of ["register","scan","order"])assert.ok(frame.includes('"'+key+'"'),key);
+ assert.match(frame,/query\.delete\(k\)/,"an order reference does not stay in the address");
+ // The request: several tests, the visit, the reason, the collection instructions, every priority, a confirmation for the clinician.
+ const request=flow.slice(flow.indexOf("export function RegisterPanel"));
+ for(const part of ["<EncounterPicker ","indication:indication.trim()","collectionConstraints:constraints.trim()",'["ROUTINE","URGENT","ASAP","STAT"]',"encounterId,priority,tests,","office&&!await confirm(","announceQueueChanged()","t.needEncounter"])assert.ok(request.includes(part),part);
+ // Steps: cancel before and after collection, the bedside instructions, entry again while nobody validated, one value at a time.
+ assert.match(flow,/order\.status==="REQUESTED"\|\|order\.status==="COLLECTED"\)&&<CancelOrder/);
+ assert.equal((flow.match(/<CollectionNote order=\{order\}\/>/g)||[]).length,2,"at acceptance and at collection");
+ assert.match(flow,/mayEnter=order\.status==="PROCESSED"/);assert.match(flow,/"Include this result","Inclure ce résultat"/);
+ assert.match(flow,/id="le-pick"/,"the sample is chosen when several are on the bench");
+ // Notes on the sign-off, the critical acknowledgement and the corrected report; another reason and another unit for a correction.
+ assert.match(flow,/"\/acknowledge",signNote\.trim\(\)\?\{note:signNote\.trim\(\)\}:\{\}/);
+ assert.match(flow,/readBackConfirmed:true,\.\.\.told,\.\.\.\(note\.trim\(\)/);assert.match(flow,/reasonCode:why,\.\.\.\(note\.trim\(\)/);
+ assert.match(flow,/<option value="OTHER">/);assert.match(flow,/id="la-unit"/);
+ // The hospital forms, the next clinical steps, both events after a validation or a release, the last overdue check, the offered tests.
+ assert.match(flow,/labLabelPath\(id\)/);assert.match(flow,/labPrintPath\(id\)/);
+ for(const screen of ["M05-S01","M08-S03","M12-S02","M05-S02","M02-S02"])assert.ok(flow.includes('["'+screen+'"'),screen);
+ assert.match(flow,/new Event\(LAB_RESULTS_CHANGED\)\);announceQueueChanged\(\);/);assert.equal((flow.match(/announceLabResults\(\);/g)||[]).length,3);
+ assert.match(pages,/"critical\/sweep\/last",true/);assert.match(pages,/<OfferedLabPicker /);assert.match(flow,/t\.rangesMissing/);
 });

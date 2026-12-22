@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {labelHtml} from "./specimen-label.ts";
 
-const steps=readFileSync(new URL("./LabSpecimenSteps.tsx",import.meta.url),"utf8");
+const flow=readFileSync(new URL("./drawn/LabFlow.tsx",import.meta.url),"utf8");
+const steps=flow.slice(flow.indexOf("function Collect("),flow.indexOf("type Line="));
 
 test("the read-back is never filled from the expected specimen number",()=>{
  assert.doesNotMatch(steps,/autoBarcode|Auto-Fill|Remplir/i,"no auto-fill helper or button");

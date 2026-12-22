@@ -160,8 +160,9 @@ test("a refused screen returns to My work with the visible notice, never silentl
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  const redirects=[...page.matchAll(/redirect\(([^)]*)\)/g)].map(m=>m[1]);
  assert.ok(redirects.length>=3);
- // One relocation is not a refusal: a laboratory screen with a plain address opens there (guarded just below).
-  for(const target of redirects)assert.ok(target==='"/workforce?refused=1"'||target==="lab","screen gate redirect "+target);
+ // Two relocations are not refusals: a laboratory screen with a plain address opens there (guarded just below), and the menu address of the
+ // laboratory settings opens the test catalog, whose own page checks the work area again.
+  for(const target of redirects)assert.ok(target==='"/workforce?refused=1"'||target==="lab"||target==="LAB_PAGE_ROUTES.catalog","screen gate redirect "+target);
   assert.match(page,/if\(lab===null\)redirect\("\/workforce\?refused=1"\);/,"lab screen without a drawn page returns with the notice");
   assert.match(page,/if\(lab\.startsWith\("\/"\)\)redirect\(lab\);/,"only a plain lab address relocates");
  assert.match(page,/if\(access==="role"\|\|access==="off"\)redirect\("\/workforce\?refused=1"\);/);

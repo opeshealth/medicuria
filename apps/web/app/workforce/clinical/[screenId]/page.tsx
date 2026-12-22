@@ -14,7 +14,7 @@ import {
  InboxNotificationDetail,NotificationWorkbench,SchedulingWorkbench,ReferralWorkbench,GovernedConfigPanel,ProxyAccessWorkbench,M14Workbench,
  SpecialtyPackageScreen,DrawnInsurance,BloodBankWorkbench,SpecialtyWorkbench,BillingWorkbench,M36Workbench,RegistryWorkbench,
  PatientIdentityPanel,BedBoard,EncounterOverview,EncounterWorklist,AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,
- DiagnosisWorkbench,LabWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardRoundPage,
+ DiagnosisWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardRoundPage,
  ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
  TriageAssessmentWorkspace,NoteWorkbench,ObservationCapture,AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue,ObservationWorkspace,
  IntegrationWorkbench,OperationsWorkbench,TransportBoardPanel,MaintenancePanel,MortuaryWorkbench,TemplateDesigner,TemplatePreview,DocumentArchive,
@@ -47,10 +47,11 @@ import type {Tab as BillingTab} from "../../../../components/billing-and-cashier
 import type {Screen as DeviceScreen} from "../../../../lib/devices-and-gateways/screens";
 import type {Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 import type {Screen as BedScreen} from "../../../../components/beds/BedBoard";
-import type {Screen as LabScreen} from "../../../../components/lab/LabWorkbench";
 import type {Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
 import {pharmacyRoute} from "../../../../components/pharmacy/drawn/route";
-import {labRoute} from "../../../../components/lab/lab-drawn-route";
+import {labRoute,labStepPage,labViewer} from "../../../../components/lab/lab-drawn-route";
+import {LabViewerScope} from "../../../../components/lab/drawn/LabViewer";
+import {LAB_PAGE_ROUTES} from "../../../../components/lab/lab-pages-text";
 // </total-pharmacy-lab>
 import type {Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
@@ -248,7 +249,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // <total-nurse-3> begin: the nurse's drawn pages only (owner, 13 Dec 2026: total replacement, nothing undrawn shown).
  // Vital signs > Record (M06-S01): the drawn Record vital signs form for the patient handed over; ObservationCapture stays for other roles.
  if(nurse&&screenId==="M06-S01")return <NurseVitalsRecordRoute/>;
- // Doctor's orders (M08-S05) and Samples (M11-S03): the drawn pages; MedicationWorkbench and LabWorkbench stay for the other roles.
+ // Doctor's orders (M08-S05) and Samples (M11-S03): the drawn pages; MedicationWorkbench stays for the other roles, and Samples is the drawn laboratory page.
  if(nurse&&screenId==="M08-S05")return <NurseDoctorOrders/>;
  if(nurse&&screenId==="M11-S03")return <NurseSamples/>;
  // Triage queue > Triage again (M03-S04): the drawn repeat triage card on the drawn queue; the old reassessment tabs stay for other roles.
@@ -321,9 +322,14 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  if(screenId==="M04-S08")return <><WardRoundPage role={wardRoundRole(dashboardProfile(shellState.roleProfile))}/></>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
  // A doctor opening the Results inbox from the menu (M11-S08) sees the drawn inbox first; a result handed over by a row or an alert opens the screen itself.
- if(physician&&screenId==="M11-S08")return <DrawnFirst drawn={<ResultsInbox/>} existing={<LabWorkbench screen="M11-S08"/>}
+ if(physician&&screenId==="M11-S08")return <DrawnFirst drawn={<ResultsInbox/>} existing={<LabViewerScope viewer={labViewer(dashboardProfile(shellState.roleProfile),shellState.statuses)}><LabDrawnScreen page="results"/></LabViewerScope>}
   drawnLabel={{en:"Results inbox",fr:"Boîte des résultats"}} existingLabel={{en:screenLabel("M11-S08","en"),fr:screenLabel("M11-S08","fr")}}/>;
- if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
+ // Every role opens the drawn laboratory pages; the laboratory itself (R15) was answered above. The menu address ?view=settings is the test catalog,
+ // where tests, ranges, limits, reasons and the timer are proposed and approved.
+ if(screen.module==="M11"){
+  if((searchParams?await searchParams:{})["view"]==="settings")redirect(LAB_PAGE_ROUTES.catalog);
+  return <LabViewerScope viewer={labViewer(dashboardProfile(shellState.roleProfile),shellState.statuses)}><LabDrawnScreen key={screenId} page={labStepPage(screenId)??"samples"} start={screenId==="M11-S02"?"register":undefined}/></LabViewerScope>;
+ }
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
  if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen}/>;

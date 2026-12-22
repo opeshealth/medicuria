@@ -18,6 +18,8 @@ import {Flow,valueWords,resultLine,Who} from "./drawn/LabFlow";
 import {labStatus,plainCode} from "./lab-text";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {labSettingBody} from "../../lib/lab/settings";
+import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
+import {useLabViewer} from "./drawn/LabViewer";
 import {QualityControl,Equipment} from "./drawn/LabQualityEquipment";
 import {Reagents,Reports} from "./drawn/LabReagentsReports";
 import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
@@ -261,6 +263,8 @@ function TestCatalog({t}:{t:LabPageText}){
   <SidePanel open={!!proposeKind} onClose={()=>setProposeKind(null)} title={proposeKind?PROPOSE[lang==="fr"?"fr":"en"].titles[proposeKind]:""} closeLabel={t.close}>{proposeKind&&<>
    {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<><label htmlFor="pf-kind">{PROPOSE[lang==="fr"?"fr":"en"].kind}</label>
     <select id="pf-kind" className={css.input} value={proposeKind} onChange={e=>setProposeKind(e.target.value as Kind)}>{(["REFERENCE_INTERVAL","CRITICAL_LIMIT"] as const).map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></>}
+   {/* A test the hospital offers fills in the code, the name and its reference; sample type and analytes stay for the laboratory to enter. */}
+   {proposeKind==="TEST"&&<OfferedLabPicker lang={lang==="fr"?"fr":"en"} value={pf.terminologySystem===LAB_REFERENCE_SYSTEM?pf.terminologyCode??"":""} onPick={(x,display)=>setPf(v=>({...v,testCode:x.refCode,display,terminologySystem:LAB_REFERENCE_SYSTEM,terminologyCode:x.refCode,sourceRef:"Cameroon national laboratory reference CM-2026-12-06 ("+x.refCode+")"}))}/>}
    <div>
     {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest)}{pfField("display",t.pfDisplay)}{pfField("terminologySystem",t.pfTermSystem)}{pfField("terminologyCode",t.pfTermCode)}{pfField("specimenTypeCode",t.pfSpecimen)}{pfField("requiredAnalytes",t.pfAnalytes)}{pfField("sectionCode",t.pfSection)}{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
     {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<>{pfField("testCode",t.pfTest)}{pfField("analyteCode",t.pfAnalyte)}{pfField("unit",t.cols.unit)}{pfField("lowerBound",t.pfLower,{inputMode:"decimal"})}{pfField("upperBound",t.pfUpper,{inputMode:"decimal"})}</>}
@@ -299,7 +303,15 @@ type ResultTab="validate"|"release"|"released"|"critical";
 function useReleased(verified:Row[]|null):Record<string,boolean>|null{
  return useMemo(()=>verified?Object.fromEntries(verified.map(r=>[s(r.orderId),s(r.releasedAt)!==""])):null,[verified]);
 }
+/** When the overdue check last ran (by the server, or by a person). Unknown is said as unknown, never as "never". */
+function LastSweep(){
+ const {t,get}=useLab();const {changed}=useSteps();
+ const [last,setLast]=useState<{at:string|null}|null|"failed">(null);
+ useEffect(()=>{let live=true;void get<{lastRunAt:string|null}>("critical/sweep/last",true).then(r=>{if(live)setLast(r&&"lastRunAt" in r?{at:r.lastRunAt??null}:"failed");});return()=>{live=false;};},[get,changed]);
+ return <p className={css.hint} role="status">{t.noTimeout} {t.sweepAuto} {last===null?t.loading:last==="failed"?t.sweepUnknown:last.at?t.lastSweep+": "+when(last.at):t.neverSwept}</p>;
+}
 function Results({t}:{t:LabPageText}){
+ const {office}=useLabViewer();
  const {lang,t:lt,post,busy,confirm}=useLab();
  const toValidate=useLabList("orders/status/PROCESSED","orders"),verified=useLabList("orders/status/VERIFIED","orders"),critical=useLabList("critical/open","notifications");
  const released=useReleased(verified.rows);
@@ -365,6 +377,7 @@ function Results({t}:{t:LabPageText}){
    const hot=k==="critical"&&!!n&&n.length>0&&tab!==k;
    return <button key={k} type="button" className={css.chip} style={hot?{background:"var(--danger)",borderColor:"var(--danger)",color:"var(--on-danger)"}:undefined} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.resultTabs[k]} ({n?n.length:"—"})</button>;})}</div>
   {tab==="critical"&&<p className={css.w+" "+flow.wr} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>}
+  {tab==="critical"&&office&&<LastSweep/>}
   {/* Drawn on every Results tab, under the tabs: the switch to the awaited results, the escalation; then the six-step bar with Validate current. */}
   <div className={css.bar}><button type="button" className={css.chip} aria-pressed={false} onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div>
   <Flow now={4}/>

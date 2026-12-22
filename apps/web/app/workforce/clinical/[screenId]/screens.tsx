@@ -34,7 +34,6 @@ export const AdmissionWorkbench=nextDynamic(()=>import("../../../../components/e
 export const DischargeAuthorityWorkbench=nextDynamic(()=>import("../../../../components/encounters/EncounterCommands").then(m=>m.DischargeAuthorityWorkbench));
 export const DischargePlanningWorkbench=nextDynamic(()=>import("../../../../components/encounters/EncounterCommands").then(m=>m.DischargePlanningWorkbench));
 export const DiagnosisWorkbench=nextDynamic(()=>import("../../../../components/diagnoses/DiagnosisWorkbench").then(m=>m.DiagnosisWorkbench));
-export const LabWorkbench=nextDynamic(()=>import("../../../../components/lab/LabWorkbench").then(m=>m.LabWorkbench));
 export const PharmacyWorkbench=nextDynamic(()=>import("../../../../components/pharmacy/PharmacyWorkbench").then(m=>m.PharmacyWorkbench));
 // <total-pharmacy-lab> The pharmacist's pages exactly as drawn (5-pharmacy.html); the only UI on these routes for the pharmacist (R11).
 export const PharmacyDrawnPage=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyDrawnPage));

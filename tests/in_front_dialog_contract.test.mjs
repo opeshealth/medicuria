@@ -62,7 +62,7 @@ const converted=[
  // Section C: a chosen record opens in front of its list.
  "components/audit/AuditWorkbench.tsx","components/blood-bank/BloodBankWorkbench.tsx","components/patient-portal/PatientPortal.tsx","components/devices-and-gateways/M36Workbench.tsx",
  "components/pharmacy/PharmacyWorkbench.tsx",
- "components/lab/ExpectedResultWorklist.tsx","components/lab/LabResultSteps.tsx",
+ "components/lab/ExpectedResultWorklist.tsx",
  "components/referrals/ReferralWorkbench.tsx",
 ];
 test("converted screens open their forms and panels in front, not as a disclosure below the trigger",()=>{

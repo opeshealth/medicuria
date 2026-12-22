@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
-test("LabWorkbench and ImagingWorkbench open their settings view from ?view=settings, and the menu links to exactly that address",()=>{
- const lab=read("apps/web/components/lab/LabWorkbench.tsx");
- assert.match(lab,/useSearchParams\(\)/);
- assert.match(lab,/address\?\.get\("view"\)==="settings"\?"settings":undefined/);
- assert.match(lab,/useEffect\(\(\)=>\{setNotice\(null\);setSettings\(view==="settings"\);\},\[screen,view\]\)/,"a later change of the address is followed");
- assert.match(lab,/settings\?<LabSettings /);
+test("the laboratory and ImagingWorkbench open their settings from ?view=settings, and the menu links to exactly that address",()=>{
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ // Since 22 December 2026 the laboratory settings are the drawn test catalog, where every kind is proposed and approved.
+ assert.match(page,/if\(screen\.module==="M11"\)\{\s*if\(\(searchParams\?await searchParams:\{\}\)\["view"\]==="settings"\)redirect\(LAB_PAGE_ROUTES\.catalog\);/);
+ const catalog=read("apps/web/components/lab/LabDrawnPages.tsx");
+ for(const kind of ["TEST","REFERENCE_INTERVAL","CRITICAL_LIMIT","REJECTION_REASON","ESCALATION_TIMER"])assert.ok(catalog.includes('"'+kind+'"'),kind);
+ assert.match(catalog,/"config\/versions\/"\+id\+"\/review"/);
  const img=read("apps/web/components/imaging/ImagingWorkbench.tsx");
  assert.match(img,/const settingsView=screen==="M12-S05"&&address\?\.get\("view"\)==="settings";/);
  assert.match(img,/settingsAllowed\?<ImagingSettings lang=\{lang\}\/>:<StateMessage kind="denied"/,"a role without access is refused, not shown the settings");

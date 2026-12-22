@@ -14,8 +14,6 @@ export const LAB_PAGE_ROUTES:Record<LabPage,string>={
  reagents:"/workforce/laboratory/reagents-and-inventory",reports:"/workforce/laboratory/reports",team:"/workforce/laboratory/team-and-tasks",
  settings:"/workforce/laboratory/settings",stock:"/workforce/laboratory/stock-requests",
 };
-/** Where tests, ranges, limits, reasons and the timer are proposed and approved today (the existing laboratory settings screen). */
-export const LAB_CONFIG_ROUTE="/workforce/laboratory/laboratory-orders?view=settings";
 
 const en={
  title:{results:"Results",analyser:"Analyser results",sendout:"Tests sent to outside laboratories",patients:"Patients",catalog:"Test catalog",qc:"Quality control",equipment:"Equipment",reagents:"Reagents and inventory",reports:"Reports",team:"Team and tasks",settings:"Laboratory settings",stock:"Stock requests"} as Record<LabPage,string>,

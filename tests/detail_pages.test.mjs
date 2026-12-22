@@ -13,7 +13,7 @@ const read=p=>readFileSync(p,"utf8");
 const ID="0f8fad5b-d9cb-469f-a165-70867728950e";
 // The list component each record page is opened from.
 const LISTS={
- labOrder:"components/lab/LabWorkbench.tsx",imagingRequest:"components/imaging/ImagingWorkbench.tsx",prescription:"components/medication/MedicationWorkbench.tsx",
+ labOrder:"components/lab/drawn/LabFlow.tsx",imagingRequest:"components/imaging/ImagingWorkbench.tsx",prescription:"components/medication/MedicationWorkbench.tsx",
  referral:"components/referrals/ReferralWorkbench.tsx",invoice:"components/billing-and-cashier/cx/Accounts.tsx",payment:"components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
  mortuaryCase:"components/MortuaryWorkbench.tsx",workOrder:"components/OperationsWorkbench.tsx",stockItem:"components/OperationsWorkbench.tsx",
  medicine:"components/content/Formulary.tsx",

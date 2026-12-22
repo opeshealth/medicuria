@@ -252,7 +252,6 @@ jobs:
           node --test tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs
           node tests/m04_encounter_workspace_navigation.browser.mjs
           node tests/m04_encounter_overview_context.browser.mjs
-          node tests/m11_lab_workspace_navigation.browser.mjs
           node tests/m12_report_context.browser.mjs
           node tests/m13_pharmacy_workspace.browser.mjs
           node tests/m13_queue_context.browser.mjs
