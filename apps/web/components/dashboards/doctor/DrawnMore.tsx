@@ -56,12 +56,13 @@ export type ReadPhase="off"|"reading"|"ready"|"denied"|"login"|"failed";
 /** One GET of a same-origin list. A refusal or a failure is said as such, never as an empty list. Panels that ask for the same list in the same
  * instant share one request; nothing is kept, and a later `again` always reads again. */
 export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,again=0):{phase:ReadPhase;data:T|null}{
- const [state,setState]=useState<{phase:ReadPhase;data:T|null}>({phase:url?"reading":"off",data:null});
+ const [state,put]=useState<{phase:ReadPhase;data:T|null;of:string|null}>({phase:url?"reading":"off",data:null,of:url});
  useEffect(()=>{
+  const setState=(next:{phase:ReadPhase;data:T|null})=>put({...next,of:url});
   if(!url){setState({phase:"off",data:null});return;}
   const left=new AbortController();
   let live=true;
-  setState(previous=>({phase:"reading",data:previous.data}));
+  put(previous=>({phase:"reading",data:previous.data,of:url}));
   void (async()=>{
    try{
     // Ten seconds for one answer, and one more try: a page opened while the server was busy used to say "could not be read" until it was opened again.
@@ -78,7 +79,8 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
   })();
   return()=>{live=false;left.abort();};
  },[url,parse,again]);
- return state;
+ // An address that has only just been given is on its way: until its read starts it is "reading", never "off" or the state of the address before it.
+ return url&&state.of!==url?{phase:"reading",data:state.data}:state;
 }
 
 /**

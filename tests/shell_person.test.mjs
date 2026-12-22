@@ -43,6 +43,6 @@ test("only a verified session takes the person, and the bar reads it itself only
  assert.match(read("apps/web/lib/app-shell/load-shell-state.ts"),/return state\.signedIn&&person\?\{\.\.\.state,person,account:state\.user,user:person\.name\?\?state\.user\}:state;/);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.match(shell,/if\(personRead\|\|!state\.signedIn\)\{setMe\(null\);return;\}/);
- for(const layout of ["workforce","platform"])assert.match(read("apps/web/app/"+layout+"/layout.tsx"),/<FacilitySeedProvider identity=\{identity\}>/,layout);
+ for(const layout of ["workforce","platform"])assert.match(read("apps/web/app/"+layout+"/layout.tsx"),/<FacilitySeedProvider identity=\{profile\?null:identity\} profile=\{profile\} branding=\{branding\}>/,layout);
  for(const home of ["doctor/DoctorDashboard","office/OfficeDashboard","nurse/NurseDashboard"])assert.match(read("apps/web/components/dashboards/"+home+".tsx"),/state\.person/,home);
 });

@@ -5,5 +5,7 @@ export function validSignedTodayPage(body:unknown):boolean;
 export function readNotesSignedToday(request:Request,options?:Record<string,unknown>):Promise<Response>;
 export function validConsultationSummary(body:unknown):boolean;
 export function readConsultationSummary(request:Request,options?:Record<string,unknown>):Promise<Response>;
+export function validConsultationProgress(body:unknown):boolean;
+export function readConsultationProgress(request:Request,options?:Record<string,unknown>):Promise<Response>;
 export function validConsultationHistory(body:unknown):boolean;
 export function readConsultationHistory(request:Request,options?:Record<string,unknown>):Promise<Response>;

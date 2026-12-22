@@ -25,6 +25,8 @@ const GET_ROUTES=[
  "my-completed-tasks","handovers","handover-notes","handover-settings",
  // V507 shared ward round: the checks of a stay, and the hospital's ward-round settings
  "encounters/"+U+"/ward-checks","ward-round-settings",
+ // The Inpatients page: ward checks and open care plans of every stay it lists, one read each (?encounters=a,b)
+ "ward-checks","care-plans",
  // V600 every round of a repeating task; V601 the effect checks after a dose
  "tasks/"+U+"/rounds","doses/"+U+"/effect-checks",
  // V610-V612: a handover's to-do items, questions and stability marks; the caller's unstable patients
@@ -85,7 +87,14 @@ export function validSegments(parts:unknown):parts is string[]{
 export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_RE:POST_RE).some(r=>r.test(route));}
 export function upstreamRoute(route:string){return "/api/v1/clinical/nursing/"+route.toLowerCase();}
 /** Only the keyset paging parameters are allowed, and only on the paged task lists. */
+/** The stays of one list: exactly one key, 1 to 50 different canonical ids. */
+const TOGETHER=/^(?:ward-checks|care-plans)$/i;
+function staysQuery(search:URLSearchParams){
+ const ids=search.get("encounters")?.toLowerCase().split(",")??[];
+ return search.size===1&&ids.length>=1&&ids.length<=50&&new Set(ids).size===ids.length&&ids.every(id=>new RegExp("^"+U+"$").test(id))?new URLSearchParams({encounters:ids.join(",")}):null;
+}
 export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchParams){
+ if(method==="GET"&&TOGETHER.test(route))return staysQuery(search);
  if(search.size===0)return new URLSearchParams();
  // V614 own activity: only limit and an instant to page back from (UTC, the handler parses it strictly)
  if(method==="GET"&&/^my-activity$/i.test(route)){

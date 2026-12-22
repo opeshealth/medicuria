@@ -1,7 +1,7 @@
 /* What the drawing's sign-in gate leaves open (the gate rules are in styles/drawn/2-doctor.css, under #gate). Used by the sign-in page and the
    lock screen: both put class "gx" on the #gate element and wrap it in <Dw2>. Every selector starts from .dw-2 #gate.gx so that it outranks
    the drawing's own rules whatever the load order. Colours are tokens only: the gate is navy in both light and dark mode. */
-.dw-2 #gate.gx{position:relative;min-height:100dvh}
+.dw-2 #gate.gx{position:relative;min-height:var(--window-h)}
 .dw-2 #gate.gx svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
 .dw-2 #gate.gx :focus-visible{outline:3px solid var(--sidebar-fg);outline-offset:2px}
 

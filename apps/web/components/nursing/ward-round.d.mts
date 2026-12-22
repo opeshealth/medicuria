@@ -17,7 +17,7 @@ export type PlanCheck={kind:CheckId;source:string;dueAt:string|null;reason:strin
 export type ReadyPlan={phase:"ready";version:number;admissionReason:string|null;checks:PlanCheck[]};
 export type Plan=ReadyPlan|{phase:Failure};
 export type CallResult={ok:true;status:number;data:Record<string,unknown>}|{ok:false;status:number;error:string};
-export type NursingCall=(method:"GET"|"POST",route:string,body?:unknown)=>Promise<CallResult>;
+export type NursingCall=(method:"GET"|"POST",route:string,body?:unknown,query?:string)=>Promise<CallResult>;
 export type EntryResult={entryId:string;recordedAt:string;worrying:boolean;reasons:string[]};
 export type RoundBed={patientId:string|null;encounterId:string|null;bed:string};
 
@@ -50,6 +50,7 @@ export function failureOf(result:{status?:number;error?:string}|null|undefined):
 export function definite(result:CallResult|null|undefined):boolean;
 export function planOf(result:CallResult|null|undefined):Plan;
 export function readWardChecks(call:NursingCall,encounterId:string):Promise<Plan>;
+export function readWardChecksTogether(call:NursingCall,encounterIds:readonly string[]):Promise<Record<string,Plan>|null>;
 export function addWardCheck(call:NursingCall,encounterId:string,body:{commandId:string;expectedVersion:number;kind:CheckId;reason:string}):Promise<{ok:true;plan:ReadyPlan}|{ok:false;failure:Failure;definite:boolean}>;
 export function recordWardCheckEntry(call:NursingCall,encounterId:string,body:{commandId:string;kind:CheckId;recordedAt:string;values:Values}):Promise<{ok:true;entry:EntryResult}|{ok:false;failure:Failure;definite:boolean}>;
 export function readWardRoundSettings(call:NursingCall):Promise<{phase:"ready";version:number;worryingRules:unknown[]}|{phase:Failure}>;

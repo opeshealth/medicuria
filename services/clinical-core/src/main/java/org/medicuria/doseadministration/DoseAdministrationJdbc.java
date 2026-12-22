@@ -619,7 +619,7 @@ public final class DoseAdministrationJdbc {
     RoundContext ctx=roundContext(c,a,patients,onPage);
     for(DoseOrder o:onPage){
      Map<String,Object> m=new LinkedHashMap<>();
-     m.put("doseId",o.doseId().toString());m.put("patientId",o.patientId().toString());m.put("orderId",o.orderId().toString());m.put("medicationDisplay",o.medicationDisplay());
+     m.put("doseId",o.doseId().toString());m.put("patientId",o.patientId().toString());m.put("encounterId",o.encounterId()==null?null:o.encounterId().toString());m.put("orderId",o.orderId().toString());m.put("medicationDisplay",o.medicationDisplay());
      m.put("doseValue",o.doseValue()==null?null:plain(o.doseValue()).toPlainString());m.put("unit",o.unit()==null?null:coded(o.unit().system(),o.unit().code()));m.put("route",o.route()==null?null:coded(o.route().system(),o.route().code()));
      m.put("scheduledAt",o.scheduledAt()==null?null:o.scheduledAt().toString());m.put("overdue",overdue(o,p,now));
      ctx.patient(m,o.patientId(),ctx.weight(o));ctx.dose(m,o,p);

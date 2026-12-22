@@ -1833,6 +1833,61 @@
         ]
       }
     },
+    "/api/v1/clinical/patients/names": {
+      "get": {
+        "operationId": "patientNames",
+        "summary": "Name, birth date, estimated age and sex of the patients on one list, in one read. Same permission (patient:read) and facility isolation as the read of one patient. A patient the caller may not see, or who does not exist, is left out of the answer.",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "description": "1 to 50 patient ids separated by commas. No other key is accepted.",
+            "style": "form",
+            "explode": false,
+            "schema": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "string", "format": "uuid"}}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The patients found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["patientId", "legalName", "dateOfBirth", "estimatedAgeYears", "administrativeSex"],
+                        "properties": {
+                          "patientId": {"type": "string", "format": "uuid"},
+                          "legalName": {"type": ["string", "null"]},
+                          "dateOfBirth": {"type": ["string", "null"], "format": "date"},
+                          "estimatedAgeYears": {"type": ["integer", "null"]},
+                          "administrativeSex": {"type": ["string", "null"], "enum": ["female", "male", null]}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "invalid_request (no ids, more than 50, a malformed id or another key)"},
+          "401": {"description": "authentication_required"},
+          "403": {"description": "permission_denied"},
+          "404": {"description": "Not found (unknown route under the registry base)"},
+          "503": {"description": "unavailable (fail closed)"}
+        },
+        "security": [{"bearerAuth": []}]
+      }
+    },
     "/api/v1/clinical/patients/reception-day-plan": {
       "get": {
         "operationId": "readReceptionDayPlan",

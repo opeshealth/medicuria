@@ -1,8 +1,7 @@
 import {readFileSync} from "node:fs";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig,opsCookieOptions} from "../../../../../lib/operations-auth";
-import {fetchIssuerJwks} from "../../../../../lib/verified-oidc-session.mjs";
-import {verifiedClaims} from "../../../../../lib/app-shell/verified-claims.mjs";
+import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
 import {HELD_SESSION,clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {LOCKED_MARKER,SCREEN_LOCK_ROUTE} from "../../../../../components/app-shell/screen-lock.mjs";
 
@@ -32,7 +31,7 @@ function signinBackChannel():{url:string;secret:string}|null{
 
 async function claimsOf(token:string|undefined,config:ReturnType<typeof opsConfig>):Promise<{sub:string;exp:number}|null>{
  if(!token)return null;
- const claims=verifiedClaims(token,{issuer:config.issuer,audience:config.clientId,jwks:await fetchIssuerJwks(config.issuer)}) as {sub?:unknown;exp?:unknown}|null;
+ const claims=await claimsWithKeptKeys(token,{issuer:config.issuer,audience:config.clientId}) as {sub?:unknown;exp?:unknown}|null;
  return claims&&typeof claims.sub==="string"&&typeof claims.exp==="number"?{sub:claims.sub,exp:claims.exp}:null;
 }
 

@@ -10,8 +10,8 @@ async function run(request:Request,context:Context,method:"GET"|"POST"):Promise<
  if(!moduleAuthorized())return fail(503,"module_not_authorized");
  const segments=(await context.params).segments;
  if(!Array.isArray(segments)||segments.length<1||segments.length>2||!segments.every(x=>typeof x==="string"&&/^[a-zA-Z0-9-]{1,40}$/.test(x)))return fail(404,"not_found");
- // Only the facility checker worklist has no subject; every other verb needs exactly one identifier (the BFF refuses a mismatch either way).
- if(segments.length===1&&segments[0]!=="pending")return fail(404,"not_found");
+ // Only the facility checker worklist and the summaries of a list have no subject; every other verb needs exactly one identifier (the BFF refuses a mismatch either way).
+ if(segments.length===1&&!["pending","summaries"].includes(segments[0]))return fail(404,"not_found");
  let body:string|null=null;
  if(method==="POST"){
   const length=Number(request.headers.get("content-length")||"0");

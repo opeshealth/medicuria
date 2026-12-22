@@ -6,6 +6,7 @@
 import {Printer} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {readPrintBranding} from "../print/print-branding";
 import {printElement} from "../consultation/print-document";
 import type {Failure} from "../../lib/hr/client";
 import {ActionError,styles,useHr} from "./ui";
@@ -20,7 +21,8 @@ export type PrintRows=string[][]|Failure;
 
 export function PrintListButton({title,columns,load,label,number}:{title:string;columns:string[];load:()=>Promise<PrintRows>|PrintRows;label?:string;number?:string}){
  const {t,lang}=useHr();
- const model=usePrintLetterhead(lang);
+ // Read with the list when the button is pressed: the paper is made and printed in one go.
+ const model=usePrintLetterhead(lang,false);
  const paper=useRef<HTMLElement>(null);
  const [rows,setRows]=useState<string[][]|null>(null);
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);
@@ -29,7 +31,7 @@ export function PrintListButton({title,columns,load,label,number}:{title:string;
  },[rows,title,lang]);
  async function go(){
   if(busy)return;setBusy(true);setFailure(null);
-  const got=await load();
+  const [got]=await Promise.all([load(),readPrintBranding()]);
   setBusy(false);
   if(!Array.isArray(got)){setFailure(got);return;}
   setRows(got);

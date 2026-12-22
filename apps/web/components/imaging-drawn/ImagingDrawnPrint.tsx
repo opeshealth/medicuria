@@ -17,8 +17,8 @@ import {printWithRelease} from "../print/print-release";
 
 export type PrintLine={key:string;cells:string[]};
 export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen,buttonClass}:{lang:Lang;label:string;title:string;head:string[];lines:PrintLine[];note?:string;startOpen?:boolean;buttonClass?:string}){
- const model=usePrintLetterhead(lang);
  const [preview,setPreview]=useState(startOpen??false),[printedAt,setPrintedAt]=useState("");
+ const model=usePrintLetterhead(lang,preview||!!printedAt);
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.imagingPrint="register";

@@ -106,6 +106,8 @@ export function CashierDesk(){
  </Page>;
 }
 
+/** A payment sent to the operator that has no final answer yet: neither received nor refused. It takes the balance of the bill until it has one. */
+export const WAITING_FOR_OPERATOR=["INITIATED","UNKNOWN_PENDING_LOOKUP"];
 function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;name:string;issued:(invoice:string)=>void;reload:()=>void;shift?:Row;open:string|null;setOpen:(x:string|null)=>void;done:(msg:string,paymentId?:string)=>void;digits:Record<string,number>}){
  const {lang}=useBilling();
  /** The coded discount reasons (M19 setting discount_reasons), with the drawn four shipped. */
@@ -179,12 +181,20 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
     const res=await call<Row>("POST","payments/batch",{body:{invoiceId:bill.id,businessKey:bk.current,legs:[
      {tenderCode:str(cashTender?.code),amountMinor:g,receivedMinor:g},
      {tenderCode:v.second,amountMinor:x-g,externalRef:(v.ref??"").trim()||undefined}]}});
-    if(!res.ok)return refusal(w,res.code);bk.current=newKey();const p=(res.data.primary as Row|undefined)??{};done(w("Saved"),str(p.paymentId)||undefined);return "";
+    if(!res.ok)return refusal(w,res.code);bk.current=newKey();
+    // Each part has its own answer. One the operator has not confirmed opens on Receipts & refunds; one that was not taken is still owed on this bill.
+    const legs=listOf(res.data.legs),waiting=legs.find(l=>WAITING_FOR_OPERATOR.includes(str(l.status)));
+    if(waiting){done(w("Not confirmed yet: ask the operator again."),str(waiting.paymentId)||undefined);return "";}
+    if(legs.some(l=>str(l.status)!=="CONFIRMED")){done(w("Only a part was taken. The rest is still owed on this bill."));return "";}
+    const p=(res.data.primary as Row|undefined)??{};done(w("Saved"),str(p.paymentId)||undefined);return "";
    }
    if(!isCash&&!tt?.requiresGateway&&(v.ref??"").trim().length<6)return w("Enter the full transaction number");
    const bill=await billOf();if(bill.error)return bill.error;
    const res=await call<Row>("POST","payments",{body:{invoiceId:bill.id,tenderCode:v.how,amountMinor:x,businessKey:bk.current,externalRef:isCash?undefined:((v.ref??"").trim()||undefined),receivedMinor:isCash?minor(v.got):undefined}});
-   if(!res.ok)return refusal(w,res.code);bk.current=newKey();done(w("Saved"),str(res.data.paymentId)||undefined);return "";
+   if(!res.ok)return refusal(w,res.code);bk.current=newKey();
+   // Money is said to be received only when the payment is confirmed: the operator can refuse it, or not have answered yet.
+   if(str(res.data.status)==="FAILED")return w("The operator refused this payment. Nothing was taken.");
+   done(WAITING_FOR_OPERATOR.includes(str(res.data.status))?w("Not confirmed yet: ask the operator again."):w("Saved"),str(res.data.paymentId)||undefined);return "";
   }}};
  const deposit:Act={id:"dep2",label:w("Take a deposit"),icon:<PiggyBank aria-hidden="true"/>,disabled:!accountId?w("This bill is not linked to a patient account yet, so a deposit cannot be recorded on it."):undefined,
   form:{title:w("Take a deposit"),ok:w("Record and print"),icon:<Printer aria-hidden="true"/>,
@@ -244,6 +254,8 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
 export function refusal(w:(s:string)=>string,code:string){
  const m:Record<string,string>={shift_not_open:"Open a shift first. A drawer already handed over takes no more money.",no_open_shift:"Open a shift first. A drawer already handed over takes no more money.",
   amount_exceeds_due:"The amount cannot be more than the balance",external_ref_reused:"That transaction number was already used",duplicate_external_ref:"That transaction number was already used",
+  visit_already_has_account:"This visit already has another account",visit_link_not_allowed:"This account is closed or already has its visit",
+  gateway_not_configured:"The system is not connected to the operator, so it cannot ask",
   forbidden:"You do not have permission",self_approval:"You cannot approve your own request",offline:"No connection",
   // Owner decision 21 December 2026: the finance manager's money buttons are hospital settings; the service names the one switched off.
   finance_manager_bill_off:"The hospital has switched off New bill for the finance manager",finance_manager_reconcile_off:"The hospital has switched off reconciliation for the finance manager",

@@ -198,15 +198,16 @@ public class StockService {
    return new Reply(200,m("transferId",id,"status",to));
   });
  }
+ /** Every transfer waiting for a second person, then the 200 latest decided ones. */
  public List<Map<String,Object>> transfers(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT t.transfer_id,t.batch_id,b.batch_no,b.product_code,t.source_location_code,t.destination_location_code,t.quantity,t.reason,t.status,t.proposed_by,t.proposed_at,t.decided_by,t.decided_at,t.decision_note FROM "+S+"stock_transfers t JOIN "+S+"batches b ON b.cell_id=t.cell_id AND b.facility_id=t.facility_id AND b.batch_id=t.batch_id ORDER BY (t.status<>'PROPOSED'),t.proposed_at DESC LIMIT 200"));
+  return db.scoped(a,()->db.rows("SELECT t.transfer_id,t.batch_id,b.batch_no,b.product_code,t.source_location_code,t.destination_location_code,t.quantity,t.reason,t.status,t.proposed_by,t.proposed_at,t.decided_by,t.decided_at,t.decision_note FROM "+S+"stock_transfers t JOIN "+S+"batches b ON b.cell_id=t.cell_id AND b.facility_id=t.facility_id AND b.batch_id=t.batch_id WHERE t.status='PROPOSED' OR t.transfer_id IN (SELECT x.transfer_id FROM "+S+"stock_transfers x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (t.status<>'PROPOSED'),t.proposed_at DESC"));
  }
 
  public List<Map<String,Object>> stock(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available,r.reorder_level "+
-   "FROM "+S+"batches b LEFT JOIN "+S+"medicine_reference r ON r.cell_id=b.cell_id AND r.facility_id=b.facility_id AND r.product_code=b.product_code AND r.status='ACTIVE' LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id LIMIT 500"));
+  return db.scoped(a,()->db.whole("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available,r.reorder_level "+
+   "FROM "+S+"batches b LEFT JOIN "+S+"medicine_reference r ON r.cell_id=b.cell_id AND r.facility_id=b.facility_id AND r.product_code=b.product_code AND r.status='ACTIVE' LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id"));
  }
  /**
   * The pharmacy's own low stock (drawn "Low stock"): medicines whose usable stock is at or below the reorder level of the approved hospital reference.
@@ -243,8 +244,9 @@ public class StockService {
    "JOIN "+S+"audit_events e ON e.cell_id=r.cell_id AND e.facility_id=r.facility_id AND e.aggregate_type='MOVEMENT' AND e.aggregate_id=r.movement_id AND e.action='PROPOSED' AND e.details->>'type'='RETURN_TO_SUPPLIER' "+
    "JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC LIMIT 200"));
  }
+ /** Every movement waiting for a second person (an opening stock has one for each medicine, about 850), then the 200 latest decided ones. */
  public List<Map<String,Object>> movements(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC LIMIT 200"));
+  return db.scoped(a,()->db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id WHERE r.status='PROPOSED' OR r.movement_id IN (SELECT x.movement_id FROM "+S+"movement_requests x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC"));
  }
 }

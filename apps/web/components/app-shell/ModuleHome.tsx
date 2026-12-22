@@ -54,7 +54,9 @@ const NURSING_PROFILES=new Set(["R06","R07","R57"]);
 /** Profiles whose "My work" is a drawn page of its own (9-hr, 11-payroll): the staff HR workspace and the payroll home. */
 const OWN_HOME_PAGES:Record<string,string>={R04:"/workforce/emergency",R05:"/workforce/emergency",R31:"/workforce/hr/work",R31R:"/workforce/hr/work",R58:"/workforce/hr/work",R32:"/workforce/hr/payroll",R37:"/workforce/records?role=records",
  // Profiles added 18 December 2026 from drawings 9, 11 and 19 (occupational health, payroll roles, programme roles): their drawn homes are role-aware pages.
- R31OH:"/workforce/hr/work",R32A:"/workforce/hr/payroll",R32D:"/workforce/hr/payroll",R32H:"/workforce/hr/payroll",R32S:"/workforce/hr/payroll",R51:"/workforce/programmes",R52:"/workforce/programmes",R55:"/workforce/programmes",R55L:"/workforce/programmes",R51C:"/workforce/programmes"};
+ R31OH:"/workforce/hr/work",R32A:"/workforce/hr/payroll",R32D:"/workforce/hr/payroll",R32H:"/workforce/hr/payroll",R32S:"/workforce/hr/payroll",R51:"/workforce/programmes",R52:"/workforce/programmes",R55:"/workforce/programmes",R55L:"/workforce/programmes",R51C:"/workforce/programmes",
+ // The gate attendant works with visitors, not with the human resources desk (its area).
+ R50:"/workforce/gate"};
 /** Theatre (13-theatre) and ward (14-wards-maternity) profiles: R20B and R20E are the ward manager of the theatre drawing. */
 const THEATRE_PROFILES=new Set(["R20","R20B","R20C","R20E","R21","R22","R22R","R22S"]);
 const WARD_PROFILES=new Set(["R03","R07","R10","R57"]);
@@ -174,7 +176,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
      {/* The main worklist: the role's own list with its rows where one is read, otherwise one status row per list. Never both (a list appears once). */}
      {hasFallbackRoleWidget(workArea)?<FallbackRoleWidgets workArea={workArea} state={state} lang={lang} refreshKey={roleWork.tick}/>:<RoleWorklists data={roleWork} lang={lang}/>}
     </RoleHome>}
-    {isNavigableStatus(state.statuses.M24)&&<HomeOrWorkday><aside className={styles.aside}>
+    {isNavigableStatus(state.statuses.M24)&&<HomeOrWorkday whenAsked={nurse||wardRole}><aside className={styles.aside}>
      <WorkforceAttendance key={JSON.stringify([state.scopeKey,state.user,state.facility])} lang={lang}/>
     </aside></HomeOrWorkday>}
    </>

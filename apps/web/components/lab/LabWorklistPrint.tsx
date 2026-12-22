@@ -23,11 +23,11 @@ import {printWithRelease} from "../print/print-release";
 
 export function PrintWorklist({list,className}:{list:LabList;className?:string}){
  const {t,lang}=useLab();
- const model=usePrintLetterhead(lang);
  const testNames=useTestNames();
  const all=[...(list.rows??[])].sort(urgentFirst("receivedAt"));
  const patientName=usePatientNames(all.map(row=>s(row.patientId)));
  const [openedAt,setOpenedAt]=useState(""),[printedAt,setPrintedAt]=useState("");
+ const model=usePrintLetterhead(lang,!!(openedAt||printedAt));
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.labPrint="worklist";

@@ -19,6 +19,7 @@ import org.medicuria.security.TrustedAccessContext;
  * M07 HTTP adapter. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Scope comes only from the verified bearer; bodies are closed JSON.
  * Every route answers 503 {"code":"module_not_authorized"} unless MEDICURIA_M07_ENABLED=true AND MEDICURIA_M07_AUTHORIZATION_REF are configured (checked first, before authentication).
  *   GET   /api/v1/clinical/patients/{id}/allergies                      M07-S01 summary (explicit assessment state, entries)
+ *   GET   /api/v1/clinical/allergy-summaries?patients=a,b              the S01 summaries of one list of patients (1 to 50), each read, checked and audited as the single read
  *   POST  /api/v1/clinical/patients/{id}/allergies                      M07-S02 record an entry
  *   GET   /api/v1/clinical/allergies/{id}                               M07-S04 history of one entry
  *   PATCH /api/v1/clinical/allergies/{id}      If-Match: "version"      M07-S05 correction (append-only)
@@ -35,7 +36,7 @@ import org.medicuria.security.TrustedAccessContext;
 public final class AllergyHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/(allergies|allergy-assessments|allergy-reconciliations|allergy-feed)|allergies/("+U+")|allergy-reconciliations/("+U+")/decision|safety-config/([A-Z0-9_]{4,40})(?:/([1-9][0-9]{0,8})(/approve)?)?|(allergy-reconciliations))$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/(allergies|allergy-assessments|allergy-reconciliations|allergy-feed)|allergies/("+U+")|allergy-reconciliations/("+U+")/decision|safety-config/([A-Z0-9_]{4,40})(?:/([1-9][0-9]{0,8})(/approve)?)?|(allergy-reconciliations)|(allergy-summaries))$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final int MAX_BODY=8192,MAX_CONFIG_BODY=SafetyJson.MAX_BYTES;
@@ -90,12 +91,13 @@ public final class AllergyHttpHandler implements HttpHandler {
    // Dark by default: before routing, before authentication, for every method and path.
    if(!gate.enabled()){send(x,503,problem(503,ModuleGate.REFUSAL),rid);return;}
    var uri=x.getRequestURI();
-   if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null){send(x,404,problem(404,"not_found"),rid);return;}
+   if(uri.getRawFragment()!=null||uri.getRawPath()==null||uri.getRawQuery()!=null&&!uri.getRawPath().endsWith("/allergy-summaries")){send(x,404,problem(404,"not_found"),rid);return;}
    var m=ROUTE.matcher(uri.getRawPath());
    if(!m.matches()){send(x,404,problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    String kind,key;UUID id;
-   if(m.group(8)!=null){id=null;key="pending";}
+   if(m.group(9)!=null){id=null;key="summaries";}
+   else if(m.group(8)!=null){id=null;key="pending";}
    else if(m.group(5)!=null){id=null;key=m.group(6)==null?"config":m.group(7)==null?"config-draft":"config-approve";}
    else if(m.group(1)!=null){id=UUID.fromString(m.group(1));key=m.group(2);}
    else if(m.group(3)!=null){id=UUID.fromString(m.group(3));key="entry";}
@@ -108,6 +110,7 @@ public final class AllergyHttpHandler implements HttpHandler {
     case "config-draft"->kind=method.equals("GET")?"config-draft":"";
     case "allergy-reconciliations"->kind=method.equals("GET")?"reconciliations":method.equals("POST")?"prepare":"";
     case "allergy-feed"->kind=method.equals("GET")?"feed":"";
+    case "summaries"->kind=method.equals("GET")?"summaries":"";
     case "pending"->kind=method.equals("GET")?"pending":"";
     case "entry"->kind=method.equals("GET")?"history":method.equals("PATCH")?"correct":"";
     default->kind=method.equals("POST")?"decide":"";
@@ -140,6 +143,7 @@ public final class AllergyHttpHandler implements HttpHandler {
    try{
     switch(kind){
      case "summary"->send(x,200,SafetyJson.render(svc.summary(a,id,now)),rid);
+     case "summaries"->send(x,200,SafetyJson.render(Map.of("items",summaries(svc,a,patients(uri.getRawQuery()),now))),rid);
      case "history"->send(x,200,SafetyJson.render(svc.history(a,id,now)),rid);
      case "reconciliations"->send(x,200,SafetyJson.render(svc.reconciliations(a,id,now)),rid);
      case "feed"->send(x,200,SafetyJson.render(svc.feed(a,id,now)),rid);
@@ -196,6 +200,27 @@ public final class AllergyHttpHandler implements HttpHandler {
     send(x,400,problem(400,"invalid_request"),rid);
    }
   }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
+ }
+ static final int PATIENTS_PER_READ=50;
+ /** Exactly patients=a,b with 1 to 50 different canonical ids. */
+ static List<UUID> patients(String query){
+  if(query==null||!query.startsWith("patients="))throw new IllegalArgumentException("patients");
+  String[] ids=query.substring("patients=".length()).split(",",-1);
+  if(ids.length>PATIENTS_PER_READ)throw new IllegalArgumentException("patients");
+  var out=new LinkedHashSet<UUID>();
+  for(String id:ids)if(!out.add(uuid(id)))throw new IllegalArgumentException("patients");
+  return List.copyOf(out);
+ }
+ /** One summary for each patient. A patient whose list may not or cannot be read keeps its place with the refusal as its code, never as "no allergies". */
+ private static List<Object> summaries(AllergyJdbc svc,TrustedAccessContext a,List<UUID> patients,Instant now){
+  List<Object> out=new ArrayList<>();
+  for(UUID patient:patients){
+   Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",patient.toString());
+   try{m.put("summary",svc.summary(a,patient,now));m.put("code",null);}
+   catch(SafetyRefused r){if(r.code().equals("permission_denied")||r.code().equals("module_not_authorized"))throw r;m.put("summary",null);m.put("code",r.code());}
+   out.add(m);
+  }
+  return out;
  }
  private static Map<String,Object> resultMap(AllergyJdbc.Result r){
   Map<String,Object> o=new LinkedHashMap<>();o.put("allergyId",r.allergyId().toString());o.put("version",r.version());o.put("listVersion",r.listVersion());o.put("safetyRevision",r.safetyRevision());o.put("assessmentState",r.assessmentState());o.put("replay",r.replayed());

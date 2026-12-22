@@ -58,13 +58,13 @@ test("every pack note on the hospital list is either understood or left as writt
 });
 
 test("the pharmacy reads the whole medicines list, not only its first page", () => {
-  const src = readFileSync(new URL("../apps/web/components/pharmacy/PharmacyWorkbench.tsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../apps/web/components/pharmacy/drawn/data.ts", import.meta.url), "utf8");
   // Every status is read so an order or batch pointing at a superseded formulary version still shows its name.
   assert.ok(src.includes('formulary?size=100&page="+page'));
   assert.ok(!src.includes('formulary?size=100"')&&!src.includes('formulary?status=APPROVED&size=100"'));
 });
 
 test("the prescriber, the pharmacist and the medicine page all show it", () => {
-  for (const f of ["components/medication/FormularyPicker.tsx", "components/pharmacy/PharmacyWorkbench.tsx", "components/record-detail/MedicineDetail.tsx", "components/content/Formulary.tsx"])
+  for (const f of ["components/medication/FormularyPicker.tsx", "components/pharmacy/drawn/data.ts", "components/record-detail/MedicineDetail.tsx", "components/content/Formulary.tsx"])
     assert.match(readFileSync(new URL("../apps/web/" + f, import.meta.url), "utf8"), /sellingUnitLabel|withSellingUnit/, f);
 });

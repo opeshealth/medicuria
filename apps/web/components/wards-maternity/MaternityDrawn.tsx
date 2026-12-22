@@ -29,6 +29,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {resolveWardInfo} from "../../lib/beds/ward-directory";
 import {api,type Row as EpisodeRow} from "../../lib/specialty/client";
 import {handOffEpisode} from "../../lib/specialty/task-context";
+import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
@@ -153,13 +154,9 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
   if(!occ.ok){setBedsFailed(true);setMatWards([]);return;}
   const mats=(occ.data.wards??[]).filter(w=>resolveWardInfo(w,lang).specialty==="MATERNITY");
-  const out:MatWard[]=[];
-  for(const w of mats){
-   const board=await bff<{beds:BedRow[]}>("beds","GET","board/"+w.wardId);
-   out.push({ward:w,beds:board.ok&&Array.isArray(board.data.beds)?board.data.beds:[]});
-   if(!board.ok)setBedsFailed(true);
-  }
-  setMatWards(out);
+  const boards=await readBoards(mats.map(w=>w.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
+  if(boards.some(b=>b===null))setBedsFailed(true);
+  setMatWards(mats.map((w,i)=>({ward:w,beds:boards[i]??[]})));
  },[]);
  useEffect(()=>{void loadAnc();},[loadAnc]);
  useEffect(()=>{void loadBeds(locale);},[loadBeds,locale]);

@@ -42,6 +42,14 @@ test("own work totals: GET only, exactly from, to and zone", () => {
  assert.equal(scopedQuery("GET","my-work-totals",new URLSearchParams("zone=x;drop")),null);
 });
 
+test("the ward checks and care plans of one list: a read only, 1 to 50 different stays and nothing else", () => {
+ const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),many=(n:number)=>Array.from({length:n},(_,i)=>id(i)).join(",");
+ for(const route of ["ward-checks","care-plans"]){
+  assert.equal(policy("GET",route),true);assert.equal(policy("POST",route),false);
+  assert.equal(scopedQuery("GET",route,new URLSearchParams({encounters:many(50)}))?.get("encounters"),many(50));
+  for(const bad of ["","encounters=","encounters="+many(51),"encounters="+id(1)+","+id(1),"encounters="+id(1)+"&limit=5","encounters=x"])assert.equal(scopedQuery("GET",route,new URLSearchParams(bad)),null,bad.slice(0,40));
+ }
+});
 test("19 Dec: care-plan-counts is a read only, with no query", () => {
  assert.equal(policy("GET","care-plan-counts"),true);
  assert.equal(policy("POST","care-plan-counts"),false);

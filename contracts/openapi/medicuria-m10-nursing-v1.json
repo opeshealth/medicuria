@@ -3005,6 +3005,216 @@
     }
    }
   },
+  "/api/v1/clinical/nursing/ward-checks": {
+   "get": {
+    "operationId": "readWardChecksTogether",
+    "summary": "The ward checks of every stay of one list in one read, each exactly as readWardChecks answers it and under the same rights (nursing_task:read, bed:read). A stay that could not be read has wardChecks null and the refusal as code; it never means that nothing is due.",
+    "x-kind": "ward.checksTogether",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounters",
+      "in": "query",
+      "required": true,
+      "description": "1 to 50 different stay identifiers (lowercase UUIDs), separated by commas",
+      "schema": {
+       "type": "string",
+       "maxLength": 1849
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "One item for each stay asked for, in the order asked",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 50,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "encounterId",
+             "wardChecks",
+             "code"
+            ],
+            "properties": {
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "wardChecks": {
+              "oneOf": [
+               {
+                "$ref": "#/components/schemas/WardChecks"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "code": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plans": {
+   "get": {
+    "operationId": "listOpenCarePlansTogether",
+    "summary": "The open care plans (not completed, not cancelled) of every stay of one list in one read, with the title and review date of the newest revision (nursing_plan:read, as the single reads)",
+    "x-kind": "plan.listTogether",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounters",
+      "in": "query",
+      "required": true,
+      "description": "1 to 50 different stay identifiers (lowercase UUIDs), separated by commas",
+      "schema": {
+       "type": "string",
+       "maxLength": 1849
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Oldest plan first; at most 500",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "carePlans"
+         ],
+         "properties": {
+          "carePlans": {
+           "type": "array",
+           "maxItems": 500,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "planId",
+             "patientId",
+             "encounterId",
+             "status",
+             "version",
+             "title",
+             "reviewDate"
+            ],
+            "properties": {
+             "planId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "status": {
+              "type": "string"
+             },
+             "version": {
+              "type": "integer"
+             },
+             "title": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "reviewDate": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/nursing/care-plan-counts": {
    "get": {
     "operationId": "countCarePlansByStatus",

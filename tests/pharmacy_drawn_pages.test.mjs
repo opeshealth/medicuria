@@ -46,7 +46,7 @@ test("a record address opens the drawn page that holds it; any other screen is n
  assert.match(block,/if\(route\.page==="substitution"\)return <PharmacyWorkbench screen="M13-S02"\/>;/);
  assert.doesNotMatch(block,/LabWorkbench/,"no older laboratory screen for these roles");
  const drawer=read(web+"components/pharmacy/drawn/dispense.tsx");
- assert.match(drawer,/href=\{screenPath\("M13-S02"\)\+"\?view="\+SUBSTITUTION_VIEW\} onClick=\{\(\)=>stashOrder\(row\)\}/,"Change medicine opens the substitution flow with the order handed over");
+ assert.match(drawer,/onClick=\{\(\)=>onCare\("subst"\)\}>\{say\("Change medicine"/,"Change medicine opens its own drawer, as drawn, on the same prescription");
  // Lab result amendment (append-only correction of a verified result) stays reachable: the drawn Report panel's Correct.
  assert.match(read(web+"components/lab/drawn/LabFlow.tsx"),/post\("results\/"\+s\(r\.resultId\)\+"\/amendments"/);
  assert.match(block,/<LabDrawnScreen page=/);

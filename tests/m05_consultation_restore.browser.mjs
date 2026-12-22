@@ -121,8 +121,10 @@ try{
    assert.equal(await gateContinue.isEnabled(),true,lang+": Continue is allowed with a test ordered and no critical result open");await gateContinue.click();};
   const resumes=page.getByRole("button",{name:word(/^Continue: /,/^Continuer : |^Continuer: /)});
   const noSidewaysScroll=async step=>{
-   const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0};});
-   assert.ok(m.page<=0,lang+" "+step+": the page scrolls sideways by "+m.page+"px");
+   const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0,
+    // Names what stands past the right edge, so a failure says which element to correct.
+    past:[...document.querySelectorAll("body *")].filter(e=>e.getBoundingClientRect().right>window.innerWidth+0.01).slice(0,5).map(e=>e.tagName+"."+String(e.getAttribute("class")??"")+" "+e.getBoundingClientRect().right)};});
+   assert.ok(m.page<=0,lang+" "+step+": the page scrolls sideways by "+m.page+"px: "+m.past.join(" | "));
    assert.ok(m.list<=0,lang+" "+step+": the list scrolls sideways by "+m.list+"px");
   };
 

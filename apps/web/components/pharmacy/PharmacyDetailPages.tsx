@@ -18,6 +18,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {keepReading} from "../../lib/pharmacy/keep-reading.mjs";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {addDecimals,showDay,stockForProduct,usableBatch} from "../record-detail/medicine-links.mjs";
@@ -51,7 +52,7 @@ import {css} from "./drawn/dw-classes";
 const PharmacyDrawers=lazy(()=>import("./drawn/RxDrawers"));
 type Lang="en"|"fr";
 type Row=Record<string,unknown>;
-export type PharmacyGet=<X,>(route:string)=>Promise<X|null>;
+export type PharmacyGet=(<X,>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry?:(route:string)=>boolean};
 const s=(v:unknown)=>v===null||v===undefined?"":String(v);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -155,10 +156,10 @@ export function Btn({icon:I,label,href,onGo,onClick,primary,off,x}:{icon:LucideI
  if(onClick&&!off)return <button type="button" className={cls} onClick={onClick}><I aria-hidden="true"/><span>{label}</span></button>;
  return <button type="button" className={cls} disabled title={off?undefined:x.notYet}><I aria-hidden="true"/><span>{label}</span>{!off&&<span className="visually-hidden"> · {x.notYet}</span>}</button>;
 }
-/** One read of the pharmacy service: null while reading, false when it failed. */
+/** One read of the pharmacy service: null while reading, false when it failed. After an outage it is asked again by itself and stays false until it answers. */
 export function useRead<T>(get:PharmacyGet,route:string|null,tick:number):T|null|false{
  const [v,setV]=useState<T|null|false>(null);
- useEffect(()=>{let live=true;setV(null);if(!route)return;void get<T>(route).then(r=>{if(live)setV(r===null?false:r);});return()=>{live=false;};},[get,route,tick]);
+ useEffect(()=>{setV(null);if(!route)return;return keepReading<T>(()=>get<T>(route),{mayRetry:()=>get.mayRetry?.(route)??false,onValue:x=>setV(()=>x),onFailed:()=>setV(false)});},[get,route,tick]);
  return v;
 }
 const list=(v:unknown):Row[]=>Array.isArray(v)?v.filter(r=>r&&typeof r==="object") as Row[]:[];
@@ -390,9 +391,9 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
  const refObj=medRef&&typeof medRef==="object"?medRef as Row:null,refRow=refObj?.reference&&typeof refObj.reference==="object"?refObj.reference as Row:null;
  const refText=(v:unknown,k:string)=>Array.isArray(v)?(v.length?v.map(String).join(", "):notYet(k)):s(v)||notYet(k);
  const pairs=list(refObj?.pairs).filter(p=>s(p.status)==="ACTIVE"),subs=list(refObj?.substitutes).filter(p=>s(p.status)==="ACTIVE");
- const medNames=useMedicineNames(lang);const medName=(c:unknown)=>{const n=medNames(c);return n&&n!=="—"&&n!=="…"?n:s(c);};
+ const medNames=useMedicineNames(lang);const medName=(c:unknown)=>medNames(c);
  const refChoices=[...new Set(list(stock||[]).map(r=>s(r.productCode).toUpperCase()).filter(Boolean))].map(c=>({code:c,name:medName(c)}));
- const name=(lang==="fr"?s(e?.productDisplayFr)||s(e?.productDisplayEn):s(e?.productDisplayEn)||s(e?.productDisplayFr))||s(e?.productCode)||(UUID.test(ref)?"—":ref);
+ const name=(lang==="fr"?s(e?.productDisplayFr)||s(e?.productDisplayEn):s(e?.productDisplayEn)||s(e?.productDisplayFr))||s(e?.productCode)||medNames(ref);
  const reservedTotal=addDecimals(held.batches.filter(b=>usableBatch(b,day)).map(b=>b.reserved));
  const available=held.totals.length?held.totals.map(t=>t.available+" "+t.unit).join(", "):"0";
  const any=held.totals.some(t=>Number(t.available)>0);
@@ -432,7 +433,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
   <TabBar360<MedTab> lang={lang} label={["Medicine","Médicament"]} active={medTab} onChange={setMedTab} tabs={MED_TABS}/>
   {medTab==="over"&&<>
   <Two a={<Card title={x.medicineCard}><Kv items={[
-    [x.generic,entry===null?"…":name],[x.brand,refText(refRow?.brandNames,"b")],[x.form,e?.formulation?sellingUnitLabel(s(e.formulation),lang):"—"],[x.strength,refText(refRow?.strength,"s")],
+    [x.generic,entry===null?x.loading:name],[x.brand,refText(refRow?.brandNames,"b")],[x.form,e?.formulation?sellingUnitLabel(s(e.formulation),lang):"—"],[x.strength,refText(refRow?.strength,"s")],
     [x.code,s(e?.productCode)||(UUID.test(ref)?"—":ref)],[x.group,groupText||notYet("g")],
     [x.formulary,e?(s(e.status)==="APPROVED"?x.approved:stateWord(e.status))+(e.versionNo!=null?", "+x.version+" "+s(e.versionNo):""):"—"],
     [x.controlled,controlledText||(typeof refObj?.controlled==="boolean"?(refObj.controlled?x.yesWord:x.noWord):notYet("c"))],[x.price,notYet("p")]]}/></Card>}

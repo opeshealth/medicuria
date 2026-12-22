@@ -548,7 +548,7 @@ paths:
   /internal/workforce/settings:
     get:
       operationId: readWorkforceSettings
-      summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, bk, keep, off, lang, tz), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
+      summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, bk, keep, off, lang, tz, otp, pfx, appr), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
       security:
       - unlockSecret: []
       parameters:
@@ -600,6 +600,9 @@ paths:
                 off: {type: string, description: 'Longest offline work in hours, 1 to 720'}
                 lang: {type: string, enum: [fr, en]}
                 tz: {type: string, description: IANA time zone}
+                otp: {type: string, description: 'Hours a one-time password for the first sign-in works, 1 to 336 (m33.staff.oneTimePasswordHours)'}
+                pfx: {type: string, pattern: '^[A-Z]{2,6}$', description: 'Letters before a staff ID given here (m33.staff.accountIdPrefix)'}
+                appr: {type: string, enum: [HUMAN_RESOURCES, SECOND_ADMINISTRATOR], description: 'Who approves a new staff account or an added job (m33.staff.accountApprover). Stamped on each request; applies to the next one'}
       responses:
         '200': {description: 'PENDING, APPLIED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
         '400': {description: invalid_request}
@@ -640,7 +643,7 @@ paths:
   /internal/workforce/staff-jobs:
     get:
       operationId: listStaffJobs
-      summary: 'The approved jobs this hospital can give (installed in the identity database; the caller sends only their codes). For people with the ONBOARD or VERIFY authority.'
+      summary: 'The approved jobs this hospital can give (installed in the identity database; the caller sends only their codes). For people with the ONBOARD or VERIFY authority, and for the people who approve for Human Resources (permission m33:staff_account_approve).'
       security:
       - unlockSecret: []
       parameters:
@@ -655,14 +658,14 @@ paths:
   /internal/workforce/staff-accounts:
     get:
       operationId: listStaffAccounts
-      summary: 'Staff accounts made on screen, newest first, with their state.'
+      summary: 'Staff accounts made on screen, newest first (at most limit), with their state. A person who approves for Human Resources sees only the requests that Human Resources decide.'
       security:
       - unlockSecret: []
       parameters:
       - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
       - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
       responses:
-        '200': {description: 'The accounts', content: {application/json: {schema: {type: object, required: [accounts], properties: {accounts: {type: array, items: {$ref: '#/components/schemas/StaffAccount'}}}}}}}
+        '200': {description: 'The accounts', content: {application/json: {schema: {type: object, required: [accounts, approver, approvers, limit], properties: {accounts: {type: array, items: {$ref: '#/components/schemas/StaffAccount'}}, approver: {$ref: '#/components/schemas/StaffAccountApprover'}, approvers: {type: integer, minimum: 0, description: 'How many people can decide a request of the caller now; 0 means nobody can approve yet'}, limit: {type: integer}}}}}}
         '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
@@ -670,7 +673,7 @@ paths:
   /internal/workforce/staff-accounts:
     post:
       operationId: createStaffAccount
-      summary: 'Prepare a staff account. The server gives the staff ID (or takes the one HR gave this person). Nobody can sign in with it until a second person approves. Account, jobs, audit and outbox commit together; the same command_id never makes a second person or staff ID.'
+      summary: 'Prepare a staff account. The server gives the staff ID (or takes the one HR gave this person). Nobody can sign in with it until the person the hospital setting names approves (Human Resources by default, or a second administrator); that person is told in the same transaction (notification service M37). Account, jobs, audit and outbox commit together; the same command_id never makes a second person or staff ID.'
       security:
       - unlockSecret: []
       requestBody:
@@ -687,6 +690,7 @@ paths:
                 given_name: {type: string, maxLength: 120}
                 family_name: {type: string, maxLength: 120}
                 department_id: {type: string, format: uuid, description: 'The HR department, for every job of this request'}
+                department_name: {type: string, maxLength: 120, description: 'Its name, only for the message to the approver'}
                 job:
                   type: array
                   minItems: 1
@@ -701,7 +705,7 @@ paths:
         '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied (needs ONBOARD and REQUEST) or maker_checker_required (nobody makes their own account)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '409': {description: 'idempotency_conflict, staff_id_taken or job_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'idempotency_conflict, staff_id_taken (an account or a waiting request has it; a refused request frees it, so the person can be prepared again) or job_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {description: 'name_required, job_required, unknown_job, invalid_staff_id, invalid_date, invalid_dates, too_many_permissions or invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/staff-accounts/{accountId}:
@@ -724,7 +728,7 @@ paths:
   /internal/workforce/staff-accounts/{accountId}/decision:
     post:
       operationId: decideStaffAccount
-      summary: 'A second person approves the account and the jobs asked with it, or refuses. Never the person who prepared it and never the person it is for.'
+      summary: 'Approves the account and the jobs asked with it, or refuses. Only a person of the kind stamped on the request (approver), never the person who prepared it and never the person it is for. The person who prepared it is told, with the reason.'
       security:
       - unlockSecret: []
       parameters:
@@ -746,7 +750,7 @@ paths:
         '200': {description: 'The account', content: {application/json: {schema: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/StaffAccount'}}}}}}
         '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '403': {description: 'authority_denied (needs VERIFY and APPROVE) or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'human_resources_approves, second_administrator_approves or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '409': {description: 'invalid_transition, idempotency_conflict, job_conflict or request_expired', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {description: 'reason_required or too_many_permissions', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
@@ -781,7 +785,7 @@ paths:
   /internal/workforce/staff-accounts/{accountId}/jobs:
     post:
       operationId: proposeStaffJob
-      summary: 'Ask for one more job for an active account. It gives no right until a second person approves it. The assignment id is the command_id.'
+      summary: 'Ask for one more job for an active account. It gives no right until the person the hospital setting names approves it, as for an account. The assignment id is the command_id.'
       security:
       - unlockSecret: []
       parameters:
@@ -799,6 +803,7 @@ paths:
                 command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
                 job: {type: string, pattern: '^JOB_[A-Z0-9_]+(:head)?$'}
                 department_id: {type: string, format: uuid}
+                department_name: {type: string, maxLength: 120, description: 'Only for the message to the approver'}
                 starts_at: {type: string, format: date-time, description: 'With an offset; empty means now'}
                 ends_at: {type: string, format: date-time, description: 'Optional end of the job'}
       responses:
@@ -813,7 +818,7 @@ paths:
   /internal/workforce/staff-job-assignments/{assignmentId}/decision:
     post:
       operationId: decideStaffJob
-      summary: 'A second person approves or refuses one job. The open sessions of the person end, so the new rights apply from the next sign-in.'
+      summary: 'Approves or refuses one added job: a person of the kind stamped on the request (approver), never the one who asked and never the one it is for. The open sessions of the person end, so the new rights apply from the next sign-in.'
       security:
       - unlockSecret: []
       parameters:
@@ -830,14 +835,15 @@ paths:
                 facility_id: {type: string, format: uuid}
                 command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
                 approve: {type: boolean}
+                note: {type: string, maxLength: 500, description: 'Required to refuse, at least 5 characters'}
       responses:
         '200': {description: 'Done', content: {application/json: {schema: {type: object, required: [status, sessions_ended], properties: {status: {type: string, enum: [ACTIVE, REJECTED, ENDED]}, sessions_ended: {type: boolean, description: 'false: the open sessions could not be ended; send the same command again'}}}}}}
         '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '403': {description: 'authority_denied (needs APPROVE) or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'human_resources_approves, second_administrator_approves or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '409': {description: 'invalid_transition, idempotency_conflict, account_not_active or job_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '422': {description: 'too_many_permissions', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required or too_many_permissions', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/staff-job-assignments/{assignmentId}/end:
     post:
@@ -906,7 +912,16 @@ components:
         category: {type: string}
         has_head_rights: {type: boolean, description: 'The job gives more rights when held as head of department'}
         password_only: {type: boolean}
+        permissions: {type: array, items: {type: string}, description: 'The rights the job gives; the screen words them'}
+        head_permissions: {type: array, items: {type: string}, description: 'Added for the head of department'}
         clinical_steps: {type: array, items: {type: string}, description: 'What must still be recorded in the clinical service for this job'}
+    StaffAccountApprover:
+      type: string
+      enum: [HUMAN_RESOURCES, SECOND_ADMINISTRATOR]
+    DecisionBlock:
+      type: [string, 'null']
+      enum: [YOU_PREPARED_IT, IT_IS_YOURS, HUMAN_RESOURCES_DECIDES, SECOND_ADMINISTRATOR_DECIDES, null]
+      description: 'Why the caller cannot decide what waits; null when they can or when nothing waits'
     StaffAccount:
       type: object
       required: [account_id, user_ref, staff_id, given_name, family_name, account_status, state, can_be_decided_by_you, jobs, one_time_password, still_needed]
@@ -923,7 +938,11 @@ components:
         decided_by: {type: [string, 'null'], format: uuid}
         decided_at: {type: [string, 'null'], format: date-time}
         decision_note: {type: [string, 'null']}
+        approver: {$ref: '#/components/schemas/StaffAccountApprover'}
+        created_by_name: {type: [string, 'null']}
+        decided_by_name: {type: [string, 'null']}
         can_be_decided_by_you: {type: boolean}
+        decision_block: {$ref: '#/components/schemas/DecisionBlock'}
         jobs:
           type: array
           items:
@@ -940,6 +959,11 @@ components:
               ends_at: {type: [string, 'null'], format: date-time}
               status: {type: string, enum: [PENDING, ACTIVE, NOT_STARTED, EXPIRED, REJECTED, ENDED]}
               requested_by: {type: string, format: uuid}
+              requested_by_name: {type: [string, 'null']}
+              requested_at: {type: string, format: date-time}
+              decision_note: {type: [string, 'null']}
+              can_be_decided_by_you: {type: boolean, description: 'Only for a job added to an open account; the first jobs are decided with the account'}
+              decision_block: {$ref: '#/components/schemas/DecisionBlock'}
               decided_by: {type: [string, 'null'], format: uuid}
         one_time_password: {type: string, enum: [none, issued, expired, used]}
         one_time_password_expires_at: {type: [string, 'null'], format: date-time}

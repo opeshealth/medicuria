@@ -132,10 +132,11 @@ public final class StockControlService {
   });
  }
  /** Usable stock excludes expired lots, reserved quantity and quarantined returns; items at or below the reorder point sort first. */
- public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,int limit){
-  actor.require("m22:read");bounded(limit);
+ public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,int limit) { return reorderReport(actor, ListPage.first(limit)); }
+ public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,ListPage page){
+  actor.require("m22:read");
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","+
+   page.sql("sku,title","SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","+
    "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version AS \"version\","+
    "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "+
    " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id "+
@@ -145,18 +146,18 @@ public final class StockControlService {
    "FROM medicuria_operations.stock_reorder_levels r JOIN medicuria_operations.items i "+
    " ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id "+
    "WHERE r.cell_id=? AND r.facility_id=?) q "+
-   "ORDER BY (q.\"usableAvailable\"<=q.\"reorderPoint\") DESC,q.sku,q.\"itemId\" LIMIT ?",
-   actor.cell(),actor.facility(),limit).stream().map(row->{
+   "ORDER BY (q.\"usableAvailable\"<=q.\"reorderPoint\") DESC,q.sku,q.\"itemId\""),page.args(actor.cell(),actor.facility())).stream().map(row->{
     Map<String,Object> m=new LinkedHashMap<>(row);
     m.put("belowReorderPoint",num(row.get("usableAvailable"))<=num(row.get("reorderPoint")));
     return m;}).toList());
  }
  /** Non-medication expiry handling: lots already expired (still holding stock) and lots expiring within N days. */
- public List<Map<String,Object>> expiryReport(OperationWorkflow.Actor actor,int withinDays,int limit){
-  actor.require("m22:read");bounded(limit);
+ public List<Map<String,Object>> expiryReport(OperationWorkflow.Actor actor,int withinDays,int limit) { return expiryReport(actor, withinDays, ListPage.first(limit)); }
+ public List<Map<String,Object>> expiryReport(OperationWorkflow.Actor actor,int withinDays,ListPage page){
+  actor.require("m22:read");
   if(withinDays<0||withinDays>3650)throw new WorkflowViolation("invalid_range");
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.lot_code AS lot,"+
+   page.sql("sku,title,lot,bin","SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.lot_code AS lot,"+
    "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,l.expiry_date::text AS \"expiryDate\","+
    "CASE WHEN l.expiry_date<current_date THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
    "(l.expiry_date-current_date) AS \"daysToExpiry\",l.use_first AS \"useFirst\",p.ven_class AS \"venClass\","+
@@ -167,8 +168,7 @@ public final class StockControlService {
    "LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=b.cell_id AND p.facility_id=b.facility_id AND p.item_id=b.item_id "+
    "LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.item_id=b.item_id "+
    "WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0 AND l.expiry_date IS NOT NULL "+
-   "AND l.expiry_date<=current_date+?::int ORDER BY l.expiry_date,b.item_id,b.lot_code,b.bin_code LIMIT ?",
-   actor.cell(),actor.facility(),withinDays,limit));
+   "AND l.expiry_date<=current_date+?::int ORDER BY l.expiry_date,b.item_id,b.lot_code,b.bin_code"),page.args(actor.cell(),actor.facility(),withinDays)));
  }
 
  // ---------------------------------------------------------------- adjustments (maker-checker)
@@ -302,12 +302,12 @@ public final class StockControlService {
    return oneAdjustment(adjustmentId);
   });
  }
- public List<Map<String,Object>> adjustments(OperationWorkflow.Actor actor,String state,int limit){
-  actor.require("m22:read");bounded(limit);
+ public List<Map<String,Object>> adjustments(OperationWorkflow.Actor actor,String state,int limit) { return adjustments(actor, state, ListPage.first(limit)); }
+ public List<Map<String,Object>> adjustments(OperationWorkflow.Actor actor,String state,ListPage page){
+  actor.require("m22:read");
   if(state!=null&&!Set.of("PENDING","APPROVED","REJECTED").contains(state))throw new WorkflowViolation("invalid_state");
-  return store.scoped(actor,()->jdbc.queryForList("SELECT "+ADJ_COLS+" FROM medicuria_operations.stock_adjustments "+
-   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY requested_at DESC,adjustment_id LIMIT ?",
-   actor.cell(),actor.facility(),state,state,limit));
+  return store.scoped(actor,()->jdbc.queryForList(page.sql("lot,bin,reasonCode,narrative","SELECT "+ADJ_COLS+" FROM medicuria_operations.stock_adjustments "+
+   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY requested_at DESC,adjustment_id"),page.args(actor.cell(),actor.facility(),state,state)));
  }
 
  // ---------------------------------------------------------------- transfer

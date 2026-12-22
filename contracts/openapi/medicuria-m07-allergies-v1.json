@@ -1182,6 +1182,49 @@
     }
    }
   },
+  "/api/v1/clinical/allergy-summaries": {
+   "get": {
+    "operationId": "listAllergySummaries",
+    "summary": "The allergy summaries of one list of patients in one read (allergy:read). Each patient is read, checked and audited exactly as getAllergySummary does.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "patients",
+      "in": "query",
+      "required": true,
+      "description": "1 to 50 different patient identifiers (lowercase UUIDs), separated by commas",
+      "schema": {
+       "type": "string",
+       "maxLength": 1849
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field, duplicate key or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Module not authorized (code module_not_authorized: MEDICURIA_M07_ENABLED=true and MEDICURIA_M07_AUTHORIZATION_REF are both required), governed configuration empty, lock budget exhausted or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "items: one entry for each patient asked for, in the order asked: patientId, summary (the answer of getAllergySummary, or null when it could not be read) and code (the refusal, null when read). A null summary never means no allergies."
+     }
+    }
+   }
+  },
   "/api/v1/clinical/allergy-reconciliations": {
    "get": {
     "operationId": "listPendingAllergyReconciliations",

@@ -62,6 +62,8 @@ public final class NursingHttpHandler implements HttpHandler {
    r("GET","/handovers/("+U+")/stability","hoStab.list"),r("POST","/handovers/("+U+")/stability","hoStab.record"),r("GET","/unstable-patients","hoStab.unstable"),
   // V507 shared ward round (WardRoundJdbc)
   r("GET","/encounters/("+U+")/ward-checks","ward.checks"),r("POST","/encounters/("+U+")/ward-checks","ward.addCheck"),
+  // The Inpatients page: the same two reads for every stay it lists, in one request each
+  r("GET","/ward-checks","ward.checksTogether"),r("GET","/care-plans","plan.listTogether"),
   r("POST","/encounters/("+U+")/ward-check-entries","ward.entry"),r("GET","/ward-round-settings","ward.settings"),r("POST","/ward-round-settings","ward.changeSettings"),
   // V613 task reminders (lead time setting, sweep) and V614 the signed-in person's own activity
   r("GET","/task-reminder-settings","remind.settings"),r("POST","/task-reminder-settings","remind.changeSettings"),r("POST","/tasks/reminder-sweep","remind.sweep"),
@@ -87,6 +89,15 @@ public final class NursingHttpHandler implements HttpHandler {
 
  /** A UTC instant from the query. Browsers and proxies send the colons encoded (%3A), so it is decoded first. */
  private static Instant instant(String v){return Instant.parse(java.net.URLDecoder.decode(v.replace("+","%2B"),java.nio.charset.StandardCharsets.UTF_8));}
+ /** The stays of one list: 1 to 50 different canonical ids, separated by commas; browsers and proxies send the comma encoded (%2C). */
+ static final int STAYS_PER_READ=50;
+ static List<UUID> stays(String v){
+  String[] ids=v.replace("%2C",",").replace("%2c",",").split(",",-1);
+  if(ids.length>STAYS_PER_READ)throw new IllegalArgumentException("encounters");
+  var out=new LinkedHashSet<UUID>();
+  for(String id:ids)if(!out.add(uuid(id)))throw new IllegalArgumentException("encounters");
+  return List.copyOf(out);
+ }
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static UUID optUuid(Map<String,Object> b,String k){return b.get(k)==null?null:uuid(b.get(k));}
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
@@ -129,16 +140,19 @@ public final class NursingHttpHandler implements HttpHandler {
    if(route==null){send(x,pathMatched?405:404,ClinicalResponse.problem(pathMatched?405:404,pathMatched?"method_not_allowed":"not_found"),rid);return;}
    String kind=route.kind();boolean read=route.method().equals("GET");
    // a query string is allowed only on the keyset-paged task lists, and only limit/after
-   int limit=50;UUID after=null;String scopeQ=null;UUID wardQ=null;Instant fromQ=null,toQ=null;String zoneQ=null;
+   int limit=50;UUID after=null;String scopeQ=null;UUID wardQ=null;Instant fromQ=null,toQ=null;String zoneQ=null;List<UUID> staysQ=null;
    String q=uri.getRawQuery();
    if(q!=null){
-    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe","task.createdByMe","task.desk","task.completedByMe","task.comments","dept.tasks","dept.mine","ho.listScoped","hoNote.list","hoStab.unstable","activity.mine","totals.mine").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe","task.createdByMe","task.desk","task.completedByMe","task.comments","dept.tasks","dept.mine","ho.listScoped","hoNote.list","hoStab.unstable","activity.mine","totals.mine","ward.checksTogether","plan.listTogether").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    boolean together=kind.equals("ward.checksTogether")||kind.equals("plan.listTogether");
     Set<String> seen=new HashSet<>();
     for(String kv:q.split("&",-1)){
      String[] p=kv.split("=",2);
      if(p.length!=2||!seen.add(p[0])){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
      try{
-      if(p[0].equals("limit")&&p[1].matches("[1-9][0-9]{0,2}"))limit=Integer.parseInt(p[1]);
+      if(together&&p[0].equals("encounters"))staysQ=stays(p[1]);
+      else if(together)throw new IllegalArgumentException("query");
+      else if(p[0].equals("limit")&&p[1].matches("[1-9][0-9]{0,2}"))limit=Integer.parseInt(p[1]);
       else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
        else if(p[0].equals("scope")&&p[1].matches("[a-zA-Z]+"))scopeQ=p[1];
        else if(p[0].equals("wardId")&&p[1].matches(U))wardQ=UUID.fromString(p[1]);
@@ -388,6 +402,12 @@ public final class NursingHttpHandler implements HttpHandler {
      case "hoStab.record"->{allow(body,Set.of("commandId","stability"),Set.of("shiftLabel","note"));send5(x,new NursingHandoverExtrasJdbc(conn::open,ref).recordStability(a,uuid(body.get("commandId")),id,text(body,"stability"),optText(body,"shiftLabel"),optText(body,"note"),now),rid);}
      case "hoStab.unstable"->send(x,200,ok(Map.of("patients",new NursingHandoverExtrasJdbc(conn::open,ref).unstable(a,scopeQ))),rid);
      // ---- V507 shared ward round ----
+     case "ward.checksTogether"->{
+      if(staysQ==null)throw new IllegalArgumentException("encounters");
+      send(x,200,ok(Map.of("items",new WardRoundJdbc(conn,beds,ref).checksTogether(a,staysQ))),rid);}
+     case "plan.listTogether"->{
+      if(staysQ==null)throw new IllegalArgumentException("encounters");
+      send(x,200,ok(Map.of("carePlans",new CarePlanJdbc(conn,ctx,ref).openOf(a,staysQ))),rid);}
      case "ward.checks"->send(x,200,ok(new WardRoundJdbc(conn,beds,ref).checks(a,id)),rid);
      case "ward.addCheck"->{
       allow(body,Set.of("commandId","expectedVersion","kind","reason"),Set.of());

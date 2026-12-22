@@ -75,7 +75,10 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  return {create,act,correct,attach,tool,node,say,trailVersion};
 }
 
-export function RegisterPage({page,role,record,below,user}:{page:string;role:RoleKey;record?:string|null;below?:ReactNode;user?:string|null}){
+/** Steps the account page above already carries for an account prepared on screen: its approval and its jobs. */
+const ABOVE=["send","ok","no","roles"];
+/** `under`: shown below the account page, with the steps only this register has (suspend, reopen, close, recovery code, correction, files, history). */
+export function RegisterPage({page,role,record,below,user,under}:{under?:boolean;page:string;role:RoleKey;record?:string|null;below?:ReactNode;user?:string|null}){
  const s=SPEC.screens[page];
  const data=useAdminData([page]);
  const router=useRouter();
@@ -90,8 +93,8 @@ export function RegisterPage({page,role,record,below,user}:{page:string;role:Rol
  const row=record?rows.find(r=>r.key===record):undefined;
  return <>
   <Dw15 className={css.root}>
-  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} data={data} forms={forms} preview={preview} onBack={()=>router.push(pageHref(page))}/>
-   :<ListView s={s} page={page} role={role} user={user} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
+  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} data={data} forms={forms} preview={preview} under={under} onBack={()=>router.push(pageHref(page))}/>
+   :under?null:<ListView s={s} page={page} role={role} user={user} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
      onOpen={r=>router.push(pageHref(page,r.key))}/>}
   {forms.node}{preview.node}
   <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
@@ -157,10 +160,10 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
  </>;
 }
 
-function RecordView({s,page,role,user,row,data,forms,preview,onBack}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
+function RecordView({s,page,role,user,row,data,forms,preview,onBack,under}:{under?:boolean;s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
  const {lang}=data,t=TEXT[lang];
  const name=bi(s.n,lang);
- const acts=actsFor(s,row,role);
+ const acts=actsFor(s,row,role).filter(a=>!under||!ABOVE.includes(a.id));
  const title=row.title||row.v[s.f[0].k]||"—";
  const [trail,setTrail]=useState<Trail|null>(null);
  useEffect(()=>{let live=true;void readTrail(page,row.key).then(r=>{if(live)setTrail(r.ok?r.trail:null);});return ()=>{live=false;};},[page,row.key,forms.trailVersion]);
@@ -172,7 +175,11 @@ function RecordView({s,page,role,user,row,data,forms,preview,onBack}:{s:ScreenDe
  const print=()=>preview.open({title:name+" · "+title,sections:[
   {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
   {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
+ const steps=acts.map(a=><Btn key={a.id} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+  disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>);
  return <>
+  {under?<Card title={lang==="fr"?"Accès de ce compte":"Access of this account"} extra={<Pill code={row.st} lang={lang}/>}><div className="cx-row">{steps}
+   {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}<Btn label={t.print} icon="printer" haspopup onClick={print}/></div></Card>:<>
   <p className="crumb"><button type="button" className="lnk" onClick={onBack}>{name}</button> / {title}</p>
   <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
@@ -182,7 +189,7 @@ function RecordView({s,page,role,user,row,data,forms,preview,onBack}:{s:ScreenDe
     {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
    </>}/>
-  <Card title={t.details}><Kv rows={details} missing="—"/></Card>
+  <Card title={t.details}><Kv rows={details} missing="—"/></Card></>}
   <Card title={t.attachments} extra={<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row,trail?.maxBytes)}/>}>
    {row.files.length||files.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{t.file}</th></tr></thead><tbody>
     {files.map(f=><tr key={f.id}><td><div><a href={fileHref(page,row.key,f.id)} download={f.name}>{f.name}</a> · {data.ctx.who(f.by)} · {showTime(f.at)}</div></td></tr>)}

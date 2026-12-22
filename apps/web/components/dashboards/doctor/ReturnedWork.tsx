@@ -64,19 +64,23 @@ export const productWords=(code:string|null|undefined,lang:Lang)=>code?PRODUCTS[
 const reasonWords=(r:Returned,lang:Lang)=>!r.reason?null:r.kind==="blood"?r.reason:REASONS[r.reason]?.[lang==="fr"?1:0]??stateLabel(r.reason,lang);
 const fillWhich=(s:string,which:string[])=>s.replace("{which}",which.join(", "));
 
-export type ReturnedReads={items:Returned[];phases:Record<Source,ReadPhase>;/** A list that failed to load. */failed:boolean;refresh:()=>void};
-/** The four reads behind the card and the home's "Needs attention" line. `rx`: the prescriptions this doctor may see, already read by the page. */
-export function useReturnedWork(rx:readonly MedicationOrder[]|null|undefined):ReturnedReads{
+export type ReturnedReads={items:Returned[];phases:Record<Source,ReadPhase>;/** A list that failed to load. */failed:boolean;/** A list that has not answered yet: "nothing sent back" cannot be said. */reading:boolean;refresh:()=>void};
+/** The caller's own rows: the two extra lists below are read only when there is one. */
+const ownRow=(rows:readonly Returned[]|null,me:string|null)=>!!me&&(rows??[]).some(r=>r.owner?.toLowerCase()===me.toLowerCase());
+/** The four reads behind the card and the home's "Needs attention" line. `rx`: the prescriptions this doctor may see, already read by the page.
+ *  `on` false holds every read back (the home reads its queue first). A list that can add nothing is not asked for: pharmacist questions without a
+ *  prescription of this doctor, and "was it ordered again" without a returned order or a refused blood request of this doctor. */
+export function useReturnedWork(rx:readonly MedicationOrder[]|null|undefined,on=true):ReturnedReads{
  const me=useCurrentStaff();
  const [again,setAgain]=useState(0);
  useAutoRefresh(()=>setAgain(n=>n+1));
- const img=useJsonRead<Returned[]>("/api/imaging/proxy/worklists/requests",parseReturnedImaging,again);
- const lab=useJsonRead<Returned[]>("/api/lab/proxy/orders/status/CANCELLED",parseReturnedLab,again);
+ const img=useJsonRead<Returned[]>(on?"/api/imaging/proxy/worklists/requests":null,parseReturnedImaging,again);
+ const lab=useJsonRead<Returned[]>(on?"/api/lab/proxy/orders/status/CANCELLED":null,parseReturnedLab,again);
  // Only to know that a returned test was ordered again; when it cannot be read the returned order simply stays on the list.
- const ordered=useJsonRead<LabOrdered[]>("/api/lab/proxy/orders",parseLabOrdered,again);
- const refused=useJsonRead<Returned[]>("/api/blood-bank/proxy/requests?status=REFUSED&limit=200",parseBloodAsked,again);
- const asked=useJsonRead<Returned[]>("/api/blood-bank/proxy/requests?limit=200",parseBloodAsked,again);
- const open=useJsonRead<{id:string;order:string}[]>("/api/pharmacy/proxy/questions/open",parseOpenQuestions,again);
+ const ordered=useJsonRead<LabOrdered[]>(ownRow(lab.data,me)?"/api/lab/proxy/orders":null,parseLabOrdered,again);
+ const refused=useJsonRead<Returned[]>(on?"/api/blood-bank/proxy/requests?status=REFUSED&limit=200":null,parseBloodAsked,again);
+ const asked=useJsonRead<Returned[]>(ownRow(refused.data,me)?"/api/blood-bank/proxy/requests?limit=200":null,parseBloodAsked,again);
+ const open=useJsonRead<{id:string;order:string}[]>(on&&rx?.length?"/api/pharmacy/proxy/questions/open":null,parseOpenQuestions,again);
  // The open list names orders only. The text is read for the prescriptions that are in this doctor's own list, and for no other.
  const wanted=useMemo(()=>{const mine=new Set((rx??[]).map(o=>o.id.toLowerCase()));return [...new Set((open.data??[]).map(q=>q.order).filter(o=>mine.has(o)))].sort();},[rx,open.data]);
  const [questions,setQuestions]=useState<{rows:Returned[];phase:ReadPhase}>({rows:[],phase:"ready"});
@@ -102,7 +106,8 @@ export function useReturnedWork(rx:readonly MedicationOrder[]|null|undefined):Re
   return returnedWork({imaging:img.data,lab:lab.data,ordered:ordered.data,blood,questions:questions.rows.map(q=>({...q,what:names.get(q.order??"")??null}))},me);
  },[rx,img.data,lab.data,ordered.data,asked.data,refused.data,questions.rows,me]);
  const phases:Record<Source,ReadPhase>={rx:open.phase==="ready"?questions.phase:open.phase,lab:lab.phase,img:img.phase,blood:refused.phase};
- return {items,phases,failed:Object.values(phases).includes("failed"),refresh:()=>setAgain(n=>n+1)};
+ return {items,phases,failed:Object.values(phases).includes("failed"),
+  reading:!on||[img,lab,refused,open].some(r=>r.phase==="reading"&&r.data===null),refresh:()=>setAgain(n=>n+1)};
 }
 
 function csrf(){

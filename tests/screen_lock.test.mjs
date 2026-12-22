@@ -74,7 +74,7 @@ test("the lock screen: modal, own PIN only, Not me signs out, English and French
 
 test("the route: same origin and CSRF, the person from the verified held token, PIN to the sign-in service only",()=>{
  assert.match(route,/opsCheckOrigin\(request,config\)\|\|!opsCheckCsrf\(request\)\)return json\(\{error:"csrf_denied"\},403\)/);
- assert.match(route,/verifiedClaims\(token,\{issuer:config\.issuer,audience:config\.clientId,jwks:/);
+ assert.match(route,/claimsWithKeptKeys\(token,\{issuer:config\.issuer,audience:config\.clientId\}\)/);
  assert.match(route,/user_ref:who\.sub,pin/,"the browser never names the person");
  assert.doesNotMatch(route,/body\.(user|user_ref|sub|staff)/);
  assert.match(route,/"\/internal\/unlock"/);assert.match(route,/"\/internal\/screen-lock-settings"/);
@@ -169,7 +169,7 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
 
 test("the cover hides everything else at every width, from print and from screen readers",()=>{
  const css=read("apps/web/components/app-shell/app-shell.module.css");
- assert.match(css,/html body dialog\.lockScreen:modal\{visibility:visible;position:fixed;inset:0;[^}]*width:100vw;max-width:none;height:100dvh;max-height:none/);
+ assert.match(css,/html body dialog\.lockScreen:modal\{visibility:visible;position:fixed;inset:0;[^}]*width:var\(--window-w\);max-width:none;height:var\(--window-h\);max-height:none/);
  assert.match(css,/html:has\(dialog\.lockScreen\) body :not\(dialog\.lockScreen,dialog\.lockScreen \*\)\{visibility:hidden!important\}/);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.ok(shell.indexOf("setLockName(personName);setLocked(true);}")<shell.indexOf('body:JSON.stringify({action:"lock"})'),"the cover goes up before the server answers");

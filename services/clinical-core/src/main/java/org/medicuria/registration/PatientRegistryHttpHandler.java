@@ -26,6 +26,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST "/unmerge-requests"             propose a reversal             POST "/unmerge-requests/{id}/decision"  a DIFFERENT person decides
  *   GET  "/reversal-items"               records to attribute           POST "/reversal-items/{id}/proposal|decision"
  *   POST "/{id}/identity-proofs"         signed local identity proof    POST "/{id}/provisional-reason", GET "/provisional-worklist?limit=&after="
+ *   GET  "/names?ids=a,b,c"               name, birth date, age and sex of up to 50 patients of one list, in one read
  *   GET|POST "/identity-proof-settings"  facility settings for identity proofs
  *   GET|POST "/reception-settings"       facility settings for the reception desk (check-in point pick lists, form language, what each page shows)
  *   GET|POST "/reception-day-plan"       My workday at reception: today's steps of the hospital's day plan and the caller's own "Mark done"
@@ -38,7 +39,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|change-history|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|reception-settings|reception-day-plan|counts|duplicate-pairs)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|change-history|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|reception-settings|reception-day-plan|counts|duplicate-pairs|names)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
@@ -235,6 +236,13 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
       if(k.equals("limit")){if(!v.matches("[0-9]{1,4}"))throw new PatientIdentityJdbc.Refused("invalid_limit");limit=Integer.parseInt(v);}
       else if(k.equals("after"))after=v;else throw new IllegalArgumentException("query");}
      send(x,200,render(proofs.unreconciled(a,limit,after)),rid);return;
+    }
+    if(isRead&&"names".equals(m.group(9))){
+     // One list, one read: exactly one key, 1 to 50 distinct ids. Ids the caller may not see are left out, never named.
+     String q=uri.getRawQuery();if(q==null||!q.startsWith("ids="))throw new IllegalArgumentException("query");
+     String[] parts=q.substring(4).split(",",-1);if(parts.length>PatientIdentityJdbc.MAX_NAMES)throw new IllegalArgumentException("ids");
+     Set<UUID> ids=new LinkedHashSet<>();for(String v:parts)ids.add(uuid(v));
+     send(x,200,render(svc.names(a,ids)),rid);return;
     }
     if(isRead&&(listing||preview)){
      if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");

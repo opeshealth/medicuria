@@ -24,7 +24,7 @@ export type CatalogueEntry={stockItemId:string;sku:string;title:string;unit:stri
 export type StockRequestSummary={requestNo:string;unitCode:string;status:RequestStatus;priority:Priority;neededBy:string;requestedBy:string;
  requestedByName:string|null;createdAt:string;submittedAt:string|null;lineCount:number;backOrderQuantity:number;version:number;
  /** Stock classes of the lines (Category filter); older servers omit it. */ stockClasses?:string[];
- /** Item name on the first line; older servers omit it. */ firstTitle?:string|null;
+ /** Item name on the first line; older servers omit it. */ firstTitle?:string|null;/** Number of the issue note. */ issueRef?:string|null;
  /** Received, but less than was approved. */ partReceived?:boolean;
  /** The back-order request that supplies the rest, and the request this one completes. */ followedBy?:string|null;backOrderOf?:string|null};
 export type StockRequestLine={lineNo:number;stockItemId:string;sku:string;title:string;unit:string|null;quantityRequested:number;
@@ -44,7 +44,7 @@ export type StockRequest={requestId:string;requestNo:string;unitCode:string;stat
  /** Empty for department callers. */
  picks:StockRequestPick[];
  history:StockRequestEvent[];version:number;followedBy?:string|null;backOrderOf?:string|null};
-export type UnitMember={actorId:string;role:UnitRole;addedBy:string|null;addedAt:string|null};
+export type UnitMember={actorId:string;role:UnitRole;/** DEPARTMENT: from the staff record; ADMINISTRATOR: added by a person. */ source?:string|null;addedBy:string|null;addedAt:string|null};
 export type UnitDirectoryEntry={unitCode:string;en:string;fr:string;members:UnitMember[]};
 /** One line that arrived short: an enquiry the stock office closes (no balance changes, the stock left the store at issue). */
 export type ShortDelivery={enquiryId:string;requestNo:string;unitCode:string;lineNo:number;stockItemId:string;sku:string|null;title:string|null;unit:string|null;

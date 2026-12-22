@@ -93,7 +93,8 @@ final class TriageSignAndSendPgIntegrationTest {
   // Reads and commands share the path prefix, told apart as the composition root tells them apart.
   // The triage board the nurse works from, as the composition root wires it.
   org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource boardEvidence=evidence::resolve;
-  com.sun.net.httpserver.HttpHandler board=new TriageFacilityQueueHttpHandler(new BearerAdmission(auth),boardEvidence,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC());
+  com.sun.net.httpserver.HttpHandler board=new TriageFacilityQueueHttpHandler(new BearerAdmission(auth),boardEvidence,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC())
+    .reportingStandings((a,p,caseId)->{var h=eligibility.handoff(a,p,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   server=ClinicalTestServer.start(Map.of(
     "/api/v1/triage/patients",x->{if(TriageReadHttpHandler.route(x.getRequestURI())!=null)reads.handle(x);else handler.handle(x);},
     "/api/v1/triage/facility-queue",board));
@@ -126,6 +127,16 @@ final class TriageSignAndSendPgIntegrationTest {
   assertTrue(boardRow(NURSE,caseId).contains("\"revision\":"+r),"her next step is on the board at once");
   Thread.sleep(1100);
   assertTrue(boardRow(SIGNER,caseId).contains("\"revision\":"+r),"a colleague sees it within the settle time");
+ }
+ /** The list of signed cases answers with one read what the single reads of the case answer: why the patient came and where they stand. */
+ @Test void theSignedListCarriesTheReasonAndTheStanding()throws Exception{
+  UUID caseId=UUID.randomUUID();
+  int r=readyToSign(caseId,false,"Synthetic cough");
+  payments.put(caseId,PAID);
+  expect(post(SIGNER,caseId,sign(UUID.randomUUID(),r,roomA)),200,queuedAt(roomA));
+  var list=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/triage/facility-queue?view=AWAITING_PRIORITY")).header("Authorization","Bearer "+NURSE).header("Accept","application/json").GET().build(),HttpResponse.BodyHandlers.ofString());
+  expect(list,200,"\"visitReason\":\"Synthetic cough\"","\"standing\":"+standing(queuedAt(roomA),"WAITING"));
+  assertEquals(standing(queuedAt(roomA),"WAITING"),get(NURSE,caseId,"/handoff").body());
  }
  private TrustedClinicalAccessEvidence proof(TrustedAccessContext a){
   Instant n=Instant.now();

@@ -46,10 +46,10 @@ export type SignedRead={read:SignedCases|null;reload:()=>Promise<void>};
  * the list. Read again every 30 s while the page is visible. Only the newest read started is shown, so a slow older answer cannot
  * replace a newer one.
  */
-export function useSignedCases(enabled:boolean):SignedRead{
+export function useSignedCases(enabled:boolean,listsOnly=false):SignedRead{
  const [read,setRead]=useState<SignedCases|null>(null);
  const [order]=useState(readOrder);
- const reload=useCallback(async()=>{const turn=order.start();const next=await loadSignedCases();if(order.newest(turn))setRead(next);},[order]);
+ const reload=useCallback(async()=>{const turn=order.start();const next=await loadSignedCases(listsOnly);if(order.newest(turn))setRead(next);},[order,listsOnly]);
  useEffect(()=>{if(enabled)void reload();},[enabled,reload]);
  useAutoRefresh(reload,enabled&&read?.state!=="hidden");
  return {read,reload};

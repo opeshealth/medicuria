@@ -122,7 +122,7 @@ export function ConsultationDrawers({
  onImgSaved:(req:{requestId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;priority:string;lifecycleState:string;screeningState:string})=>void;
 }){
  const fr=locale==="fr";
- const head=usePrintLetterhead(locale);
+ const head=usePrintLetterhead(locale,kind==="print");
  const [busy,setBusy]=useState(false);
  const [feedback,setFeedback]=useState<{ok:boolean;msg:string}|null>(null);
 

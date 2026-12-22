@@ -21,6 +21,7 @@ import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead
 import {printElement} from "../consultation/print-document";
 import {Chips,Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
+import {listRows} from "./stock-lists";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
 import {SupplierSteps} from "./StockDrawnForms";
 import {STOCK_ICON} from "./StockOfficePages";
@@ -64,7 +65,7 @@ export function SupplierDetail({supplierId}: {supplierId: string}) {
  const lang = useLang(), w = W[lang];
  const read = useRead(async () => {
   const [list, docs, contracts] = await Promise.all([
-   call<Row[]>(BUY + "suppliers?limit=100"),
+   listRows(BUY + "suppliers?limit=100"),
    call<Row[]>("M21/procurement/suppliers/" + supplierId + "/documents").catch(() => [] as Row[]),
    call<Row[]>("M21/procurement/suppliers/" + supplierId + "/contracts").catch(() => [] as Row[]),
   ]);
@@ -113,7 +114,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
  const read = useRead(async () => {
   const summary = await call<Summary>("M21/procurement/" + itemId).catch(() => null);
   const quotes = await call<Row[]>("M21/procurement/" + itemId + "/quotations").catch(() => [] as Row[]);
-  const orders = await call<Row[]>(BUY + "orders?limit=100").catch(() => [] as Row[]);
+  const orders = await listRows(BUY + "orders?limit=100").catch(() => [] as Row[]);
   const order = orders.find(o => str(o.itemId) === itemId) ?? null;
   const comparison = kind === "comparison" ? await call<Row>("M21/procurement/" + itemId + "/quotation-comparison").catch(() => null) : null;
   return {summary, quotes, order, comparison};
@@ -181,7 +182,7 @@ export function GrnDetail({itemId, receiptRef}: {itemId: string; receiptRef: str
 export function CountDetail({countId}: {countId: string}) {
  const lang = useLang(), w = W[lang];
  const [problem, setProblem] = useState<string | null>(null);
- const read = useRead(async () => { const rows = await call<Row[]>(OFFICE + "counts?limit=100"); return rows.find(r => str(r.countId) === countId) ?? null; }, [countId]);
+ const read = useRead(async () => { const rows = await listRows(OFFICE + "counts?limit=100"); return rows.find(r => str(r.countId) === countId) ?? null; }, [countId]);
  const sign = async () => { setProblem(null); try { await post(OFFICE + "counts/" + countId + "/sign", {commandId: uuidV4()}); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON["stock-counts"]} title={lang === "fr" ? "Feuille de comptage" : "Count sheet"} sub={countId.slice(0, 8)} actions={<><Link className={cx("button-secondary", css.btn)} href={"/workforce/stores/stock-counts/" + countId + "/print"}><Printer aria-hidden="true"/>{w.print}</Link>{backBtn("/workforce/stores/count-reconciliation", w)}</>}/>
@@ -203,7 +204,7 @@ export function BatchDetail({lot}: {lot: string}) {
  const read = useRead(async () => {
   const [trace, recon] = await Promise.all([
    call<Row>("M22/stores/lots/" + encodeURIComponent(lot) + "/trace?limit=100").catch(() => null),
-   call<Row[]>(OFFICE + "batch-reconciliation?limit=100").catch(() => [] as Row[]),
+   listRows(OFFICE + "batch-reconciliation?limit=100", lot).catch(() => [] as Row[]),
   ]);
   return {trace, rows: recon.filter(r => str(r.lot) === lot)};
  }, [lot]);
@@ -325,7 +326,7 @@ export function IssueNotePrint({referenceCode}: {referenceCode: string}) {
 }
 export function CountPrint({countId}: {countId: string}) {
  const lang = useLang(), w = W[lang];
- const read = useRead(async () => { const rows = await call<Row[]>(OFFICE + "counts?limit=100"); return rows.find(r => str(r.countId) === countId) ?? null; }, [countId]);
+ const read = useRead(async () => { const rows = await listRows(OFFICE + "counts?limit=100"); return rows.find(r => str(r.countId) === countId) ?? null; }, [countId]);
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const r = read.state.value;

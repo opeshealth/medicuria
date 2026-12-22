@@ -510,7 +510,9 @@ export default function ConsultationOverview({
     }).filter(o=>uuid.test(o.orderId));
     setLabOrders(parsed);
     setLabStatus("ready");
-    const subset=parsed.slice(0,10);
+    // An order the laboratory has not worked on yet has no result to read: it is known to be empty without asking.
+    const recent=parsed.slice(0,10),early=(o:LabOrder)=>/^(REQUESTED|ACCEPTED|COLLECTED|RECEIVED)$/.test(o.status),subset=recent.filter(o=>!early(o));
+    setLabResults(prev=>({...prev,...Object.fromEntries(recent.filter(early).map(o=>[o.orderId,[]]))}));
     await Promise.allSettled(subset.map(async ord=>{
      const rr=await fetchStatus("/api/lab/proxy/orders/"+encodeURIComponent(ord.orderId)+"/results",signal);
      if(signal.aborted)return;

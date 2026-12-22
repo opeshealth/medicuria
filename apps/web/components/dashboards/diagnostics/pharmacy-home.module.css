@@ -14,6 +14,8 @@
 .phHome ul{list-style:none;margin:0;padding:0}
 .phHome svg{color:inherit}
 .phHome h2{margin:0}
+/* The home's width, so the drawn page can take its size from the style sheet alone, before any script has run (TWO-14). */
+.phFit{container-type:inline-size;min-width:0;width:100%}
 .phCanvas{display:flex;flex-direction:column;gap:13px;min-width:0}
 .phKpis,.pharmacyWork{display:contents}
 /* .card */
@@ -29,6 +31,11 @@
 .phWelcome>span{font-size:14px}
 .phWelcome>b{font-size:23px;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phWelcome>small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A long name or post: two lines each in smaller letters, inside the drawn 114 px. */
+.phWelcome[data-long]{line-height:1.2}
+.phWelcome[data-long]>:is(b,small){white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.phWelcome[data-long]>b{font-size:16px}
+.phWelcome[data-long]>:is(span,small){font-size:12px}
 
 /* Count cards (stat) */
 .phStat{display:block;position:relative;height:114px;padding:0;color:inherit;text-decoration:none;text-align:left}
@@ -38,7 +45,7 @@
 .phStat>b{left:97px;right:8px;overflow:hidden;text-overflow:ellipsis;top:18px;font-size:14.5px;font-weight:600;line-height:normal}
 .phStat>strong{left:97px;top:39px;font-size:30px;font-weight:800;line-height:normal;font-variant-numeric:tabular-nums}
 .phStat>small{left:97px;right:8px;top:81px;font-size:12.5px;line-height:normal;color:var(--muted);display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis}
-.phStat0>small{left:92px;top:82px;font-size:11px}
+.phStat0>small{left:92px;top:78px;font-size:11px;display:block;white-space:normal;line-height:14px}
 .phStat1>small{left:103px}
 .phStat3>small{left:104px;top:82px}
 .phStat small svg{width:12.5px;height:12.5px;color:var(--danger);flex:none}
@@ -215,10 +222,13 @@
 
 /* Desktop: the drawing's page, each card at its drawn place in drawing pixels on its 1378 px page; the page is zoomed to the width available, as the drawing scales its own page. */
 @media(min-width:1200px){
- .phCanvas{display:block;position:relative;width:1378px;height:824px}
+ .phCanvas{display:block;position:relative;width:1378px;height:824px;zoom:clamp(.5,tan(atan2(100cqw,1378px)),1.4)}
  .phCanvas .phCard,.phCanvas .phWelcome{position:absolute;padding:0}
  .phCanvas .phWelcome{left:0;top:0;width:250px;height:114px;padding:6px 16px}
+ .phCanvas .phWelcome[data-long]{padding:3px 14px}
  .phCanvas .phStat{top:0;height:114px}
+/* French labels are longer than the drawn English ones: smaller, never cut. */
+ .phHome:lang(fr) .phStat>b{font-size:12.5px;top:20px}
  .phCanvas .phStat0{left:264px;width:255px}
  .phCanvas .phStat1{left:531px;width:252px}
  .phCanvas .phStat2{left:794px;width:252px}
@@ -231,7 +241,7 @@
  /* Inside the queue card */
  .phQueueHead{display:block}
  .phQueue .phH{position:absolute;left:13px;top:13px}
- .phAuto{position:absolute;left:679px;top:19px}
+ .phAuto{position:absolute;right:58px;top:19px}
  .phPager{position:absolute;left:476px;top:5px}
  .phHome .phRefresh{position:absolute;left:789px;top:10px}
  .phFilters{position:absolute;left:13px;top:50px;margin:0;gap:0}
@@ -252,7 +262,8 @@
  .phQuick .phH{position:absolute;left:13px;top:5px}
  .phQuick>div{position:absolute;left:11px;top:32px;margin:0;flex-wrap:nowrap}
  .phCommon .phH{position:absolute;left:11px;top:7px}
- .phFind{position:absolute;left:171px;top:6px;width:271px;margin:0}
+ /* Drawn from 171 px; it starts later, with the same end, so the heading is clear of it in both languages (PHARMACY-10). */
+ .phFind{position:absolute;left:202px;top:6px;width:240px;margin:0;box-sizing:border-box}
  .phHome .phScan{position:absolute;left:455px;top:5px;margin:0}
  .phCommonAll{position:absolute;left:526px;top:5px}
  .phTiles{position:absolute;left:11px;right:8px;top:37px;margin:0;flex-wrap:nowrap;gap:0}
@@ -289,9 +300,22 @@
  .phFacts>span:nth-child(n){width:auto}
  .phBox>.phCnps{display:inline-flex;width:auto;padding:0 10px}
  .phVerified{font-size:14px}
+ /* Quick actions: equal tiles, as many in a row as fit without breaking a word. */
+ .phHome .phQuick>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+ .phHome .phQuick .phQTile:nth-child(n){width:auto;margin:0;min-width:0}
 }
 /* Phones: the queue rows become the platform's stacked list-rows cards; no cell is cut. */
 @media(max-width:767px){
+ /* The four counts two by two, so the queue and its filters come up without a long scroll; nothing in them is cut. */
+ .phKpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .phHome .phStat{display:flex;flex-direction:column;align-items:flex-start;gap:4px;height:auto;padding:10px}
+ .phHome .phStat>:is(b,strong,small,em,.phStatIcon){position:static;white-space:normal;overflow:visible}
+ .phHome .phStat>.phStatIcon{width:36px;height:36px}
+ .phStat>.phStatIcon svg{width:20px;height:20px}
+ .phHome .phStat>b{font-size:14px;overflow-wrap:break-word}
+ .phHome .phStat>strong{font-size:24px}
+ .phFilters{gap:8px}
+ .phFilters .tbtn{flex:1 1 40%;padding:0 8px}
  .phHome table.phTable{min-width:0}
  .phHome table.phTable td{white-space:normal;overflow:visible;height:auto}
  .phPick>span:last-child{white-space:normal;overflow-wrap:anywhere}

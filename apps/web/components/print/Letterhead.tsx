@@ -1,7 +1,8 @@
 "use client";
-import {createElement,useEffect,useState,useSyncExternalStore,type ReactNode} from "react";
+import {createElement,useSyncExternalStore,type ReactNode} from "react";
 import {currentPrintRelease,subscribePrintRelease,verifyUrlOf} from "./print-release";
 import {useFacilityProfile} from "../../lib/facility-profile";
+import {usePrintBranding} from "./print-branding";
 import {LETTERHEAD_CSS,deskFootNode,footNode,headNode,letterheadModel,patientNode,signsNode,titleNode,watermarkNode,type DeskFootWords,type LetterheadModel,type LhNode,type Paper,type PrintLang,type TitleMeta} from "./letterhead-model";
 
 /**
@@ -18,12 +19,11 @@ function toReact(n:LhNode,key?:number):ReactNode{
  return createElement(tag,props,...kids.map((c,i)=>toReact(c,i)));
 }
 
-/** Hospital identity for a print, from the M29 hospital profile and the M31 print branding of the signed-in facility. Nothing is invented. */
-export function usePrintLetterhead(lang:PrintLang):LetterheadModel{
+/** Hospital identity for a print, from the M29 hospital profile and the M31 print branding of the signed-in facility. Nothing is invented.
+ * `needed`: whether the paper is open. A screen that keeps its paper ready while it is closed passes false, and nothing is read for it. */
+export function usePrintLetterhead(lang:PrintLang,needed=true):LetterheadModel{
  const profile=useFacilityProfile();
- const [branding,setBranding]=useState<Record<string,unknown>>({});
- useEffect(()=>{void fetch("/api/operations/proxy/M31/print-branding",{credentials:"same-origin",cache:"no-store"})
-  .then(async r=>{if(r.ok)setBranding((await r.json()).branding??{});}).catch(()=>{});},[]);
+ const branding=usePrintBranding(needed);
  return letterheadModel(profile,branding,lang);
 }
 

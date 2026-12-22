@@ -38,6 +38,8 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.includes("facility-profile"))return {useFacilityProfile:()=>({values:{hospitalName:"Synthetic facility"}})};
   if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
+  if(name.endsWith("/service-names"))return localTsx(path.join(root,"apps/web/lib/service-names.ts"));
+  if(name.endsWith("/print-branding"))return {usePrintBranding:()=>({})};
   if(name==="../brand/Brand"){
    const brandFile=path.join(root,"apps/web/components/brand/Brand.tsx"),brand={exports:{}};
    const js=ts.transpileModule(readFileSync(brandFile,"utf8"),{fileName:brandFile,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -475,7 +477,9 @@ test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode but
    const html=render({language,statuses:allAvailable(),extra:{roleProfile:profile,user:"Synthetic Pharmacist"}}),bar=html.match(/<header[\s\S]*?<\/header>/)[0];
    assert.match(html,/<div class="shell"[^>]*data-drawn-bar=""/,profile);
    assert.match(sidebar(html),/<div class="sideBrand" aria-hidden="true" data-drawn-logo=""><img[^>]*height="44"/,"the white logo at the top of the sidebar");
-   assert.doesNotMatch(bar,/class="brand"|data-shell-place|class="onlineWord"|data-bar-lang|data-shell-lock[ >=]/,"the drawn bar has no wordmark, place, server chip, language or lock");
+   assert.doesNotMatch(bar,/data-shell-place|class="onlineWord"|data-bar-lang/,"the drawn bar has no place, server chip or language");
+   // 22 December 2026: every bar can be locked in one press; the logo is in the bar only where the sidebar is closed (phones and small tablets).
+   assert.match(bar,/data-shell-lock[ >=]/);assert.match(bar,/class="brand brandPhone"/);
    assert.match(bar,new RegExp('<div class="barSearch" data-drawn-search="true"><button type="button" class="barSearchOpen"[^>]*data-shell-search="true"[^>]*><svg[\\s\\S]*?</svg><span>'+words.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+'</span></button>'));
    assert.match(bar,new RegExp('<button type="button" class="barScan" aria-disabled="true" aria-label="'+scan+'"'),"the barcode button says why it does nothing");
    assert.match(bar,/<button type="button" class="hospitalPick" aria-disabled="true" aria-label="(?:Hospital|Hôpital): Synthetic facility\. [^"]+"[^>]*data-shell-hospital="true"><svg[\s\S]*?<\/svg><span>Synthetic facility<\/span><svg/);
@@ -489,7 +493,7 @@ test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode but
   }
  }
  // The menu, CSS and layout: the bar sits right of a full-height sidebar on a desktop; other drawn jobs keep the common bar.
- assert.match(css,/@media\(min-width:1280px\)\{\r?\n \.shell\[data-drawn-bar\]::before\{grid-row:1\/-1\}\r?\n \.shell\[data-drawn-bar\] \.top\{grid-column:2;grid-row:1\}\r?\n \.shell\[data-drawn-bar\] \.sidebar\{grid-row:1\/-1;top:0;height:100dvh\}/);
+ assert.match(css,/@media\(min-width:1280px\)\{\r?\n \.shell\[data-drawn-bar\]::before\{grid-row:1\/-1\}\r?\n \.shell\[data-drawn-bar\] \.top\{grid-column:2;grid-row:1\}\r?\n \.shell\[data-drawn-bar\] \.sidebar\{grid-row:1\/-1;top:0;height:var\(--window-h\)\}/);
  assert.match(css,/\.shell\[data-drawn-bar\] \.menuOnlySmall>\[data-menu-lang\]\{display:inline-flex\}/);
  // The laboratory has its own drawn bar now (role-nav.json drawn.R15.bar: search, scan barcode); the doctor and cashier keep the standard bar.
  for(const profile of ["R01","R25"])assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:profile}}),/data-drawn-bar|data-drawn-search/,profile);

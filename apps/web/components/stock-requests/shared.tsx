@@ -9,7 +9,9 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {showDay} from "../record-detail/medicine-links.mjs";
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
-import {failure,getReceptionUnit,getRequest,newCommandId,retryable,type Failure,type Priority,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
+import Link from "next/link";
+import {RefreshCw,Users} from "lucide-react";
+import {failure,getReceptionUnit,getRequest,getUnitDirectory,newCommandId,retryable,type Failure,type Priority,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TONE,OFFICE_STATUS,OFFICE_TONE,PRIORITY,PRIORITY_TONE,refusalText,text,type Lang,type Text,type Tone} from "../../lib/stock-requests/labels";
 import {pillClass,requestCss as css,type PillTone} from "../drawn-work/DrawnWork";
 
@@ -49,6 +51,24 @@ export function PageHead({icon:I,title,sub,children}:{icon:Icon;title:ReactNode;
   <div className={css.title}><span className={css.mark}><I aria-hidden="true"/></span><div><h1>{title}</h1>{sub&&<p>{sub}</p>}</div></div>
   {children&&<div className={css.acts}>{children}</div>}
  </div>;
+}
+
+/**
+ * The person is in no department that asks the stores: who can put that right and how, instead of a dead end. The way to the list
+ * "Who may ask the stores" shows only when the service lets this person open it (the stores manager and whoever may read it).
+ */
+export function NoUnit({lang,t,onRetry}:{lang:Lang;t:Text;onRetry:()=>void}){
+ const [opens,setOpens]=useState(false);
+ useEffect(()=>{let live=true;getUnitDirectory().then(()=>{if(live)setOpens(true);},()=>{});return()=>{live=false;};},[]);
+ return <section className={css.card} aria-labelledby="no-unit" role="status">
+  <div className={css.cardHead}><h2 id="no-unit"><Users aria-hidden="true"/>{t.noUnitTitle}</h2></div>
+  <p>{t.noUnit}</p>
+  <ol className="help">{t.noUnitHow.map(x=><li key={x}>{x}</li>)}</ol>
+  <div className={css.bar}>
+   {opens&&<Link className={cx("button-primary",css.btn)} href="/workforce/stores/request-queue#request-unit-members"><Users aria-hidden="true"/>{t.noUnitOpen}</Link>}
+   <button type="button" className={cx("button-secondary",css.btn)} onClick={onRetry}><RefreshCw aria-hidden="true"/>{t.noUnitAgain}</button>
+  </div>
+ </section>;
 }
 
 /** A read that failed: never shown as empty. "Not available yet" when the route is not connected. */

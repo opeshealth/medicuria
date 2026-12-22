@@ -146,7 +146,7 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
    {key:"missed",icon:TriangleAlert,label:t.missedCall,value:ready?groups.missed.length:null,why:t.what},{key:"done",icon:CircleCheck,label:t.done,value:ready?groups.done.length:null,why:t.what}]}/>
   <Tabs idPrefix="fu" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"today",label:t.today,icon:CalendarDays,count:ready?groups.today.length:null},{key:"upcoming",label:t.upcoming,icon:CalendarDays,count:ready?groups.upcoming.length:null},
-   {key:"missed",label:t.missed,icon:CalendarDays,tone:"amber",count:ready?groups.missed.length:null},{key:"done",label:t.done,icon:CalendarDays,count:ready?groups.done.length:null}]}/>
+   {key:"missed",label:t.missed,icon:CalendarDays,/* amber only when somebody was missed: an empty list is not a warning */tone:ready&&groups.missed.length>0?"amber":undefined,count:ready?groups.missed.length:null},{key:"done",label:t.done,icon:CalendarDays,count:ready?groups.done.length:null}]}/>
   <Panel idPrefix="fu" active={tab}>
    <Card icon={CalendarDays} title={titles[tab]} id="fu-list-h">
     <ListBar q={q} onQ={setQ} shown={list.length} total={groups[tab].length} lang={lang}/>

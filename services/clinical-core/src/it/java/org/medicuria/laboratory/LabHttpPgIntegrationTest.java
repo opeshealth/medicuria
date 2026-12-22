@@ -131,6 +131,12 @@ final class LabHttpPgIntegrationTest {
    String result = field(post("/specimens/" + specimen + "/results", tok("TECH"), entry, 201), "id");
    var listed = call("GET", "/orders/" + order + "/results", tok("READ"), null).body();
    assertTrue(listed.contains("\"interpretation\":\"NOT_EVALUATED\"") && listed.contains("\"deltaCheck\":\"NOT_CONFIGURED\""), listed);
+   // the first results of several orders in one read (the home's short lists): one row per order that has a result, nothing for an unknown order, 20 at most
+   var first = call("GET", "/results/first/" + order + "," + UUID.randomUUID(), tok("READ"), null);
+   assertEquals(200, first.statusCode(), first.body());
+   assertTrue(first.body().contains(order) && first.body().contains(result) && first.body().contains("\"unit\":\"SYN-U\""), first.body());
+   assertEquals(1, first.body().split("\"orderId\"", -1).length - 1, first.body());
+   assertEquals(422, call("GET", "/results/first/" + String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(19).toList()) + "," + "-".repeat(36), tok("READ"), null).statusCode(), "not an id");
    post("/results/" + result + "/verifications", tok("TECH"), "\"decision\":\"VERIFIED\"", 403);
    post("/results/" + result + "/verifications", tok("VER"), "\"decision\":\"VERIFIED\"", 201);
    post("/results/" + result + "/verifications", tok("VER"), "\"decision\":\"VERIFIED\"", 409);

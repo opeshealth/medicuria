@@ -33,7 +33,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const [mode,setMode]=useState<PreviewMode>("desktop");
  const [seen,setSeen]=useState<ReadonlySet<PreviewMode>>(new Set(["desktop"]));
  const [lang,setLang]=useShellLanguage();
- const head=usePrintLetterhead(lang);
+ const head=usePrintLetterhead(lang,!!selected);
  const [sample,setSample]=useState<Record<string,string>>({});
  const [pending,setPending]=useState(false);
  const [busy,setBusy]=useState(false);

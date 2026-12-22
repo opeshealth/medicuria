@@ -210,12 +210,21 @@ public class ProfileService {
    List<Map<String,Object>> s=db.rows("SELECT staff_number,user_ref,status FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
    if(s.isEmpty())throw new Violation("not_found");
    String number=(String)s.getFirst().get("staffNumber");
-   List<Map<String,Object>> open=db.rows("SELECT id,staff_number,status,requested_at,user_ref,version FROM medicuria_hr.account_link_requests WHERE (staff_number=? OR user_ref=?) AND status='REQUESTED'",number,r.userRef());
+   List<Map<String,Object>> open=db.rows("SELECT id,staff_number,status,requested_at,user_ref,version,requested_by FROM medicuria_hr.account_link_requests WHERE (staff_number=? OR user_ref=?) AND status='REQUESTED' FOR UPDATE",number,r.userRef());
    if(open.size()==1&&r.userRef().equals(open.getFirst().get("userRef"))&&number.equals(open.getFirst().get("staffNumber"))){
-    var same=new LinkedHashMap<>(open.getFirst());same.remove("userRef");return new Reply(200,same);}
-   if(!open.isEmpty())throw new Violation("duplicate_record");
+    var same=new LinkedHashMap<>(open.getFirst());same.remove("userRef");same.remove("requestedBy");return new Reply(200,same);}
+   // Asked by an administrator for an account that was refused since, and prepared again: the waiting request now names the new account. Its
+   // version moves, so whoever was looking at the old one is refused (stale_version). A request the person made themselves is never touched.
+   boolean replace=open.size()==1&&open.getFirst().get("requestedBy")!=null&&number.equals(open.getFirst().get("staffNumber"));
+   if(!open.isEmpty()&&!replace)throw new Violation("duplicate_record");
    if(s.getFirst().get("userRef")!=null||"TERMINATED".equals(s.getFirst().get("status"))
       ||!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE user_ref=? AND status<>'TERMINATED'",r.userRef()).isEmpty())throw new Violation("invalid_transition");
+   if(replace){
+    UUID old=(UUID)open.getFirst().get("id");long next=((Number)open.getFirst().get("version")).longValue()+1;
+    db.jdbc.update("UPDATE medicuria_hr.account_link_requests SET user_ref=?,requested_by=?,requested_at=clock_timestamp(),version=? WHERE id=?",r.userRef(),a.id(),next,old);
+    db.audit(a,cmd,"ACCOUNTLINK",old,"REPLACE_ACCOUNT","REQUESTED","REQUESTED",next,m("staffId",staffId.toString()));
+    return new Reply(200,db.one("SELECT id,staff_number,status,requested_at,version FROM medicuria_hr.account_link_requests WHERE id=?",old));
+   }
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.account_link_requests(id,cell_id,facility_id,user_ref,staff_number,status,version,requested_by) VALUES (?,?,?,?,?,'REQUESTED',1,?)",id,a.cell(),a.facility(),r.userRef(),number,a.id());
    db.audit(a,cmd,"ACCOUNTLINK",id,"REQUEST",null,"REQUESTED",1,m("staffId",staffId.toString()));
@@ -227,8 +236,8 @@ public class ProfileService {
  public Map<String,Object> pendingReviews(Actor a){
   a.require(Perm.STAFF_APPROVE);
   return db.scoped(a,()->m(
-   "links",db.rows("SELECT l.id,l.staff_number,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=? OR l.requested_by IS NOT DISTINCT FROM ?) AS own "+
-    "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 100",a.id(),a.id()),
+   "links",db.rows("SELECT l.id,l.staff_number,l.user_ref,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=? OR l.requested_by IS NOT DISTINCT FROM ?) AS own "+
+    "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 500",a.id(),a.id()),
    "credentials",db.rows("SELECT c.id,c.kind,c.title,c.number,c.issuer,c.issued_on,c.expires_on,c.document_ref,c.entered_at,c.version,s.staff_number,s.given_name,s.family_name,"+
     "(c.entered_by=? OR s.user_ref IS NOT DISTINCT FROM ?) AS own FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id "+
     "WHERE c.status='PENDING' ORDER BY c.entered_at,c.id LIMIT 200",a.id(),a.id())));

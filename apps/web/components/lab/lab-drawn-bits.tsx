@@ -7,8 +7,10 @@
  * only what that proxy allows and say so when they cannot. Nothing clinical is written here.
  */
 import {useCallback,useEffect,useState,type CSSProperties,type ReactNode} from "react";
-import {s,rows,type Row} from "./lab-kit";
-import {call} from "../../lib/facility-configuration/api";
+import {Clock3,Inbox,Lock,RotateCw,TriangleAlert} from "lucide-react";
+import {s,useLab,type Row} from "./lab-kit";
+import {OperationsError,call} from "../../lib/facility-configuration/api";
+import {ALL_DATED_LOTS_DAYS,STORES_READ_LIMIT,labMarker,labShelf,stockProblem,type StockLot,type StockProblem} from "./lab-stock";
 import {pages as css} from "./lab-classes";
 
 export const cols=(c:string)=>({"--cols":c} as CSSProperties);
@@ -16,11 +18,25 @@ export const cols=(c:string)=>({"--cols":c} as CSSProperties);
 export function DrawnRow({c,children}:{c:string;children:ReactNode[]}){
  return <div className={css.row} style={cols(c)}>{children.map((x,i)=><div key={i}>{x}</div>)}</div>;
 }
-/** A drawn table in its white box. */
-export function DrawnTable({label,head,children}:{label:string;head:ReactNode[];children:ReactNode}){
- return <div className={css.box} tabIndex={0} role="region" aria-label={label}><table className={css.table} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
+/** A drawn table in its white box. `note`: what stands under the head while there is no row (an EmptyLine or ReadLine with `inside`). */
+export function DrawnTable({label,head,children,note}:{label:string;head:ReactNode[];children?:ReactNode;note?:ReactNode}){
+ return <div className={css.box} tabIndex={0} role="region" aria-label={label}><table className={css.table} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table>{note}</div>;
 }
-export function EmptyLine({children}:{children:ReactNode}){return <p className={css.empty} role="status">{children}</p>;}
+const LINE_ICON={empty:Inbox,loading:Clock3,failed:TriangleAlert,denied:Lock};
+/** A list with nothing to show: its own white card with an icon and the words; `inside` a drawn table or card it has no border of its own.
+ *  An empty list, a list being read, a failed read and a refused read each have their own icon and words, so none is taken for another. */
+export function EmptyLine({children,kind="empty",inside,onRetry}:{children:ReactNode;kind?:keyof typeof LINE_ICON;inside?:boolean;onRetry?:()=>void}){
+ const {t}=useLab(),Icon=LINE_ICON[kind];
+ return <div className={inside?css.line:css.line+" "+css.lineCard} data-line={kind} role={kind==="failed"||kind==="denied"?"alert":"status"}><Icon aria-hidden="true"/><div>{children}</div>
+  {onRetry&&<button type="button" className={css.chip} onClick={onRetry}><RotateCw aria-hidden="true"/>{t.retry}</button>}</div>;
+}
+/** A list that is not on screen yet: being read, or failed with a way to try again. */
+export function ReadLine({failed,reload,inside,words}:{failed:boolean;reload:()=>void;inside?:boolean;words?:string}){
+ const {t}=useLab();
+ return failed?<EmptyLine kind="failed" inside={inside} onRetry={reload}>{words??t.listFailedTitle+". "+t.listFailed}</EmptyLine>:<EmptyLine kind="loading" inside={inside}>{t.loading}</EmptyLine>;
+}
+/** The rows on screen could not be read again: they stay, and this says they may be old. */
+export function StaleLine({reload}:{reload:()=>void}){const {t}=useLab();return <EmptyLine kind="failed" onRetry={reload}>{t.refreshFailed}</EmptyLine>;}
 export function Tiles({values}:{values:[string,string][]}){
  return <div className={css.tiles}>{values.map(([v,l])=><div key={l} className={css.tile}><b>{v}</b><span>{l}</span></div>)}</div>;
 }
@@ -46,45 +62,36 @@ export const fromLocal=(v:string)=>{const d=new Date(v);return Number.isFinite(d
 export const CODE_OK=/^[A-Za-z0-9][A-Za-z0-9._:\-]{0,63}$/;
 export const NUMERIC=/^-?\d{1,18}(\.\d{1,12})?$/;
 
-/** One stores lot as the drawn Reagents page shows it, from the M22 expiry/reorder reports. */
-export type StockLot={itemId:string;sku:string;title:string;lot:string;bin:string;onHand:number;reserved:number;held:number;
- expiryDate:string;daysToExpiry:number|null;statusWord:string;low:boolean;unit:string|null};
-/** Items the hospital marked for the laboratory in the stores (code or name), as the page says in words. */
-const LAB_MARKER=/\bLAB\b|REAGEN|ANALYS|TEST[\s-]?KIT|STRIP|TUBE|CULTURE|GLUCOSE|HAEMO|HEMO/i;
-/** labItems: the stores items the hospital's own words mark as laboratory items, with or without a lot. */
-export type StoresRead={items:Row[]|null;labItems:Row[]|null;lots:StockLot[]|null;failed:boolean};
+export type {StockLot} from "./lab-stock";
+let settingsRead:Promise<Row|null>|null=null;
+/** The laboratory's settings (GET lab-settings), asked once by all parts of a page that open together; null when they cannot be read. */
+export function readLabSettings():Promise<Row|null>{
+ if(!settingsRead){const asked=fetch("/api/lab/proxy/lab-settings",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json() as Promise<Row>:null).catch(()=>null);
+  settingsRead=asked;void asked.then(()=>setTimeout(()=>{settingsRead=null;},1000));}
+ return settingsRead;
+}
+/** What the three stores reads gave. null: not read yet, or never read (then `problem` says why). labItems: the items the hospital's own words
+ *  mark as laboratory items, with or without a lot. partial: the stores may hold more than one read returns. lowUnread: low stock is unknown. */
+export type StoresRead={items:Row[]|null;labItems:Row[]|null;lots:StockLot[]|null;problem:StockProblem|null;partial:boolean;lowUnread:boolean};
 /**
- * The laboratory-marked stores lots: the expiry report (every lot with its quantity and expiry) joined to the
- * reorder report (what is low) and the item list (what the item is called and its unit), all through the
- * operations proxy the stock office uses. A failed read is reported as failed, never as an empty shelf.
+ * The laboratory-marked stores lots: the expiry report (every dated lot with its quantity) joined to the reorder report (what is low) and the
+ * item list (what the item is called and its unit), all through the operations proxy the stock office uses. A refused read and a failed read are
+ * reported as such, never as an empty shelf.
  */
 export function useLabStock():StoresRead&{reload:()=>void}{
- const [state,setState]=useState<StoresRead>({items:null,labItems:null,lots:null,failed:false});
+ const [state,setState]=useState<StoresRead>({items:null,labItems:null,lots:null,problem:null,partial:false,lowUnread:false});
  const load=useCallback(async()=>{
   try{
    // The hospital's own words for a laboratory item (setting m11.reagent_store_categories); the built-in list only when it cannot be read.
-   const chosen=await fetch("/api/lab/proxy/lab-settings",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json() as Promise<{reagentStoreCategories?:unknown}>:null).catch(()=>null);
-   const marks=Array.isArray(chosen?.reagentStoreCategories)?(chosen.reagentStoreCategories as unknown[]).map(x=>s(x).toUpperCase()).filter(Boolean):[];
-   const ours=(text:string)=>marks.length?marks.some(m=>m==="LAB"?/\bLAB\b/i.test(text):text.toUpperCase().includes(m)):LAB_MARKER.test(text);
-   const [itemRows,expiry,reorder]=await Promise.all([
-    call<Row[]>("M22/items?limit=100"),
-    call<Row[]>("M22/stores/reports/expiry?limit=100"),
-    call<Row[]>("M22/stores/reports/reorder?limit=100").catch(()=>[] as Row[]),
+   const chosen=await readLabSettings();
+   const [items,all,warned,reorder]=await Promise.all([
+    call<Row[]>("M22/items?limit="+STORES_READ_LIMIT),
+    call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT+"&withinDays="+ALL_DATED_LOTS_DAYS),
+    call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT),
+    call<Row[]>("M22/stores/reports/reorder?limit="+STORES_READ_LIMIT).catch(()=>null),
    ]);
-   const items=rows(itemRows).filter(r=>r.recordType==="STOCK_ITEM");
-   const byId=new Map(items.map(r=>[s(r.id),r]));
-   const lowIds=new Set(rows(reorder).filter(r=>Number(r.usableAvailable)<=Number(r.reorderPoint)).map(r=>s(r.itemId)));
-   const lots:StockLot[]=rows(expiry).map(r=>{
-    const item=byId.get(s(r.itemId)),f=(item?.fields??{}) as Row;
-    const days=r.daysToExpiry==null?null:Number(r.daysToExpiry);
-    const statusWord=days!==null&&days<0?"EXPIRED":s(r.status)!==""?s(r.status):days!==null&&days<=30?"EXPIRING":"OK";
-    return {itemId:s(r.itemId),sku:s(r.sku)||s(f.sku),title:s(r.title)||s(f.title),lot:s(r.lot),bin:s(r.bin),
-     onHand:Number(r.onHand??0),reserved:Number(r.reserved??0),held:Number(r.held??0),expiryDate:s(r.expiryDate),
-     daysToExpiry:days,statusWord,low:lowIds.has(s(r.itemId)),unit:typeof f.unit==="string"?f.unit:null};
-   }).filter(l=>ours(l.sku+" "+l.title));
-   const labItems=items.filter(r=>{const x=(r.fields??{}) as Row;return ours(s(x.sku)+" "+s(x.title));});
-   setState({items,labItems,lots,failed:false});
-  }catch{setState(prev=>({items:prev.items,labItems:prev.labItems,lots:prev.lots,failed:true}));}
+   setState({...labShelf(items,all,warned,reorder,labMarker(chosen?.reagentStoreCategories)),problem:null});
+  }catch(e){const problem=stockProblem(e instanceof OperationsError?e.status:0);setState(prev=>({...prev,problem}));}
  },[]);
  useEffect(()=>{void load();},[load]);
  return {...state,reload:()=>void load()};

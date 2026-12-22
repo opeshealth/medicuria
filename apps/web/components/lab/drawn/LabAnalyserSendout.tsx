@@ -13,7 +13,7 @@ import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
 import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row} from "../lab-kit";
 import {plainCode} from "../lab-text";
-import {DrawnTable,EmptyLine} from "../lab-drawn-bits";
+import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
@@ -106,9 +106,9 @@ function AnalyserRow({r,lang,review,onReview}:{r:Row;lang:"en"|"fr";review:strin
 /** The connection log (GET analyser-connections): what arrived, never a claim that a machine is connected. */
 function ConnectionLog({lang,label,head}:{lang:"en"|"fr";label:string;head:string[]}){
  const fr=lang==="fr",log=useLabList("analyser-connections","log");
- return <><DrawnTable label={label} head={head}>{(log.rows??[]).map((r,n)=><tr key={n}><td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td>
-   <td>{r.outcome==="WAITING"?(fr?"Résultat reçu, échantillon inconnu":"Result received, sample unknown"):fr?"Résultat reçu":"Result received"}{str(r.accessionNo)?" · "+str(r.accessionNo):""}{str(r.machineNote)?" · "+str(r.machineNote):""}</td></tr>)}</DrawnTable>
-  {log.failed&&!log.rows?<p role="alert">{fr?"Le journal n’a pas pu être lu.":"The log could not be read."}</p>:log.rows&&!log.rows.length?<EmptyLine>{fr?"Aucun message reçu.":"No message received."}</EmptyLine>:null}</>;
+ return <DrawnTable label={label} head={head} note={!log.rows?<ReadLine inside failed={log.failed} reload={()=>void log.load()} words={fr?"Le journal n’a pas pu être lu.":"The log could not be read."}/>
+   :!log.rows.length&&<EmptyLine inside>{fr?"Aucun message reçu.":"No message received."}</EmptyLine>}>{(log.rows??[]).map((r,n)=><tr key={n}><td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td>
+   <td>{r.outcome==="WAITING"?(fr?"Résultat reçu, échantillon inconnu":"Result received, sample unknown"):fr?"Résultat reçu":"Result received"}{str(r.accessionNo)?" · "+str(r.accessionNo):""}{str(r.machineNote)?" · "+str(r.machineNote):""}</td></tr>)}</DrawnTable>;
 }
 /** Machine messages whose sample number the laboratory does not know (GET analyser-messages): matched by a person who says how they checked. */
 function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void}){
@@ -186,8 +186,7 @@ export function AnalyserResults(){
   </LiveDialog>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
   {log&&<DrawnDialog lang={l} title={w.log} why="" onClose={()=>setLog(false)}><ConnectionLog lang={l} label={w.log} head={w.logCols}/></DrawnDialog>}
-  <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review} onReview={x=>{setCur(x);setMode("");}}/>)}</DrawnTable>
-  {list.failed&&!list.rows?<NotConnected lang={l} title={w.anLabel} reason={w.anFailed}/>:list.rows&&!list.rows.length?<EmptyLine>{w.anEmpty}</EmptyLine>:null}
+  <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]} note={!list.rows?<ReadLine inside failed={list.failed} reload={()=>void list.load()} words={w.anFailed}/>:!list.rows.length&&<EmptyLine inside>{w.anEmpty}</EmptyLine>}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review} onReview={x=>{setCur(x);setMode("");}}/>)}</DrawnTable>
   <UnmatchedMessages lang={l} onMatched={()=>void list.load()}/>
   {/* Drawn order: the table, then Connection log and Print worklist under it. */}
   <div className={css.bar}>
@@ -200,7 +199,7 @@ export function AnalyserResults(){
 const SO_STATUS=["","TO_SEND","SENT","RESULT_RECEIVED","REVIEWED"] as const;
 const SO_WORD:Record<string,[string,string]>={TO_SEND:["To send","À envoyer"],SENT:["Sent","Envoyée"],RESULT_RECEIVED:["Result received","Résultat reçu"],REVIEWED:["Reviewed","Vérifiée"],CANCELLED:["Cancelled","Annulée"],
  PROPOSED:["Awaiting approval","En attente d’approbation"],ACTIVE:["Approved","Approuvé"],INACTIVE:["No longer used","Plus utilisé"]};
-const SO_REASONS:[string,string,string][]=[["NOT_DONE_ON_SITE","Not done on site","Non réalisé sur place"],["ANALYZER_OUT_OF_SERVICE","Analyzer out of service","Automate hors service"],["CONFIRMATION","Confirmation","Confirmation"],["DOCTOR_ASKED","Doctor asked","Demandé par le médecin"]];
+const SO_REASONS:[string,string,string][]=[["NOT_DONE_ON_SITE","Not done on site","Non réalisé sur place"],["ANALYZER_OUT_OF_SERVICE","Analyser out of service","Automate hors service"],["CONFIRMATION","Confirmation","Confirmation"],["DOCTOR_ASKED","Doctor asked","Demandé par le médecin"]];
 const SO_TEMPS:[string,string,string][]=[["COLD_2_8","2–8 °C","2–8 °C"],["ROOM","Room temperature","Température ambiante"],["FROZEN","Frozen","Congelé"]];
 const pick=(list:[string,string,string][],code:unknown,i:number)=>list.find(x=>x[0]===str(code))?.[i+1]??(str(code)||"—");
 const lastEvent=(r:Row,kind:string)=>(Array.isArray(r.events)?r.events as Row[]:[]).filter(e=>e.eventKind===kind).at(-1);
@@ -341,16 +340,14 @@ export function SentOutTests(){
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("new");}}><Plus aria-hidden="true"/>{w.soNew}</button>
   </div>
-  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={start}/>)}</DrawnTable>
-  {so.failed&&!so.rows?<NotConnected lang={l} title={w.soLabel} reason={w.soFailed}/>:so.rows&&!shown.length?<EmptyLine>{w.soEmpty}</EmptyLine>:null}
-  <h3 className={css.secTitle}>{w.labsTitle}</h3>
-  <DrawnTable label={w.labsTitle} head={[...w.labsCols,<span key="a" className="visually-hidden">{i?"Actions":"Actions"}</span>]}>{(labs.rows??[]).map(x=><tr key={str(x.outsideLabId)}>
+  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]} note={!so.rows?<ReadLine inside failed={so.failed} reload={()=>void so.load()} words={w.soFailed}/>:!shown.length&&<EmptyLine inside>{w.soEmpty}</EmptyLine>}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={start}/>)}</DrawnTable>
+  <section className={css.sectionCard} aria-labelledby="so-labs"><h3 id="so-labs" className={css.secTitle}>{w.labsTitle}</h3>
+  <DrawnTable label={w.labsTitle} head={[...w.labsCols,<span key="a" className="visually-hidden">{i?"Actions":"Actions"}</span>]} note={!labs.rows?<ReadLine inside failed={labs.failed} reload={()=>void labs.load()} words={w.labsFailed}/>:!labs.rows.length&&<EmptyLine inside>{w.labsEmpty}</EmptyLine>}>{(labs.rows??[]).map(x=><tr key={str(x.outsideLabId)}>
    <td><b>{str(x.name)}</b>{x.status!=="ACTIVE"&&<small> · {SO_WORD[str(x.status)]?.[i]}</small>}</td><td>{str(x.testsDone)||"—"}</td><td>{str(x.telephone)||"—"}</td>
    <td>{x.status==="PROPOSED"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"approve")}><Check aria-hidden="true"/>{i?"Approuver":"Approve"}</button>}
     {x.status!=="INACTIVE"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"retire")}><X aria-hidden="true"/>{i?"Ne plus utiliser":"Stop using"}</button>}</td>
   </tr>)}</DrawnTable>
-  {labs.failed&&!labs.rows?<NotConnected lang={l} title={w.labsTitle} reason={w.labsFailed}/>:labs.rows&&!labs.rows.length?<EmptyLine>{w.labsEmpty}</EmptyLine>:null}
-  <div className={css.bar}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button></div>
+  <div className={css.bar} style={{margin:0}}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button></div></section>
  </div>;
 }
 function PatientName({id}:{id:unknown}){return <>{usePatientLabel(id)||"—"}</>;}

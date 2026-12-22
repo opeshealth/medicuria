@@ -55,7 +55,7 @@ const TEXT={
   noFigure:"Ce chiffre n’a pas pu être lu pour le moment.",noChart:"Rien à afficher pour cette période.",reading:"Lecture de votre travail…",other:"Autres impressions",todayList:"Liste des patients du jour",handSheet:"Fiche de relève",
   how_seen:"Patients différents dont vous avez commencé la consultation",how_signed:"Notes que vous avez signées",how_unsigned:"Notes que vous avez écrites et non signées, aujourd’hui",how_wait:"Minutes moyennes entre l’entrée dans la file et votre appel",how_waitNow:"Moyenne des minutes d’attente des patients actuellement dans la file",
   how_onTime:"{a} des {b} comptes rendus de laboratoire dont vous avez pris connaissance, dans les {t} minutes suivant leur diffusion",how_noReview:"Vous n’avez pris connaissance d’aucun compte rendu de laboratoire sur cette période",
-  how_rx:"Ordonnances rédigées (brouillons non comptés)",how_lab:"Demandes de laboratoire faites",how_img:"Demandes d’imagerie faites",how_ref:"Références rédigées",how_adm:"Patients que vous avez placés dans un lit",
+  how_rx:"Ordonnances rédigées (brouillons non comptés)",how_lab:"Demandes de laboratoire faites",how_img:"Demandes d’imagerie faites",how_ref:"Orientations rédigées",how_adm:"Patients que vous avez placés dans un lit",
   document:"Document",language:"Anglais",kind:"Nature",docSearch:"Rechercher un document",kinds:"Natures de document",k_all:"Tout",k_report:"Rapports",k_orders:"Ordonnances et demandes",k_notes:"Notes",k_results:"Résultats",k_letters:"Certificats et lettres",k_inpatient:"Hospitalisation",k_appointments:"Rendez-vous",
   noPage:"Votre compte ne peut pas ouvrir la page de ce document.",checkLine:"Le code de vérification est le SHA-256 des chiffres exportés : exportez à nouveau et comparez pour vérifier cette feuille.",atLeast:"{n} ou plus"},
 } as const;
@@ -121,7 +121,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  // A week is read by its days (Mon, Tue ...); a month by the day and its number.
  const weekRows:ChartRow[]=(data.totals.data?.seenByDay??[]).map(d=>{const [y,m,n]=d.date.split("-").map(Number),w=WEEKDAY[lang][new Date(Date.UTC(y,m-1,n)).getUTCDay()];
   return {key:d.date,label:period==="month"?w+" "+n:w,value:d.patientsSeen,tone:"navy"};});
- const sheet=(ref?:typeof paper)=>data.reading?<p role="status">{t.reading}</p>:<><ReportSheet innerRef={ref} input={{data,type:rtype,figures,periodWords,check,number,checkQr}} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
+ const sheet=(ref?:typeof paper)=>data.reading?<Card icon={FileText} title={t.report} id={ref?"rp-reading-print":"rp-reading"}><p className={cx.empty} role="status">{t.reading}</p></Card>:<><ReportSheet innerRef={ref} input={{data,type:rtype,figures,periodWords,check,number,checkQr}} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
  const address=(id:string|null)=>{if(!id)return null;const p=screenPath(id);return routes.includes(p)?p:null;};
  const [name,other]=lang==="fr"?[2,1] as const:[1,2] as const;
  const found=DOCUMENTS.filter(x=>matches(docQ,x[1],x[2]));
@@ -140,8 +140,8 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
   <Head icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<><Btn icon={Printer} onClick={()=>setPreview("own")}>{t.print}</Btn><Btn primary icon={Download} onClick={exportCsv}>{t.export}</Btn></>}/>
   <div className={cx.bar} data-report-bar="">
    <Tabs idPrefix="rpp" label={t.period} active={period} onChange={setPeriod} tabs={[{key:"today",label:day===todayDay?t.today:dayWords(day,lang),icon:CalendarDays},{key:"week",label:t.week,icon:CalendarDays},{key:"month",label:t.month,icon:CalendarDays}]}/>
-   <label className={cx.f}>{t.date} <DateInput type="date" className={cx.in} value={day} max={todayDay} onChange={e=>setDay(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)&&e.target.value<=todayDay?e.target.value:todayDay)}/></label>
-   <label className={cx.f}>{t.reportType} <select className={cx.in} value={rtype} onChange={e=>setRtype(e.target.value as ReportType)} data-report-type="">{REPORT_TYPES.map(x=><option key={x[0]} value={x[0]}>{x[name]}</option>)}</select></label>
+   <label className={cx.f}><span className={cx.keep}>{t.date}</span> <DateInput type="date" className={cx.in} value={day} max={todayDay} onChange={e=>setDay(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)&&e.target.value<=todayDay?e.target.value:todayDay)}/></label>
+   <label className={cx.f}><span className={cx.keep}>{t.reportType}</span> <select className={cx.in} value={rtype} onChange={e=>setRtype(e.target.value as ReportType)} data-report-type="">{REPORT_TYPES.map(x=><option key={x[0]} value={x[0]}>{x[name]}</option>)}</select></label>
   </div>
   <Tabs variant="screens" idPrefix="rp" label={t.views} active={section} onChange={setSection} tabs={[
    {key:"report",label:t.viewReport,icon:FileText},{key:"figures",label:t.viewFigures,icon:ChartColumn},{key:"documents",label:t.viewDocuments,icon:ClipboardList}]}/>

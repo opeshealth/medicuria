@@ -33,6 +33,7 @@ import {printLabel} from "../specimen-label";
 import {useSteps} from "./LabDrawnFrame";
 import {PrintWorklist} from "../LabWorklistPrint";
 import {pages,f} from "../lab-classes";
+import {EmptyLine,ReadLine,StaleLine} from "../lab-drawn-bits";
 
 const L=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
@@ -94,14 +95,14 @@ export function Samples(){
    <span className={pages.spacer}/><button type="button" className={pages.chip} aria-haspopup="dialog" onClick={openScan}><QrCode aria-hidden="true"/>{say("Scan","Scanner")}</button>
    <button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={openRegister}><Plus aria-hidden="true"/>{say("Register sample","Enregistrer un échantillon")}</button></div>
   <Flow now={1}/>
-  {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>
+  {!orders.rows?<ReadLine failed={orders.failed} reload={()=>void orders.load()}/>
    :list.length?list.map(r=>{const stage=stageOf(r),st=STAGE[stage]?.[0]??6,rej=r.status==="RECOLLECT_REQUIRED";return <Row5 key={s(r.orderId)} urgent={urgentPriority(r.priority)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} {...person(r.patientId)}/>,
     <><b>{testNames(r.testCodes)}</b><small>{say("requested","demandé")} {when(r.requestedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={stage}/>,
     <div className={pages.bar} style={{margin:0}}><button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{rej?say("Collect again","Prélever à nouveau"):say(...NEXT[Math.min(st,6)])}</button>
      {r.status==="COLLECTED"&&<button type="button" className={pages.chip} onClick={()=>openOrder(s(r.orderId),true)}>{say("Reject","Rejeter")}</button>}</div>]}/>;})
-   :<p className={pages.empty} role="status">{say("Nothing here.","Rien ici.")}</p>}
-  {orders.failed&&orders.rows&&<p className={pages.empty}>{t.refreshFailed}</p>}
+   :<EmptyLine>{say("Nothing here.","Rien ici.")}</EmptyLine>}
+  {orders.failed&&orders.rows&&<StaleLine reload={()=>void orders.load()}/>}
  </div>;
 }
 
@@ -119,13 +120,13 @@ export function Worklist(){
   <div className={pages.bar}>{BENCH_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} style={c.key==="stat"&&chip!==c.key?{borderColor:"var(--danger)",color:"var(--danger)"}:undefined} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({bench.rows?bench.rows.filter(c.match).length:"—"})</button>)}
    <span className={pages.spacer}/><PrintWorklist list={bench} className={pages.chip}/></div>
   <Flow now={3}/>
-  {!bench.rows?<p className={pages.empty} role="status">{bench.failed?t.listFailedTitle:t.loading}</p>
+  {!bench.rows?<ReadLine failed={bench.failed} reload={()=>void bench.load()}/>
    :list.length?list.map(r=><Row5 key={s(r.specimenId)} urgent={urgentPriority(r.priority)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} {...person(r.patientId)}/>,
     <><b>{testNames(r.testCodes)}</b><small>{[plainCode(s(r.specimenTypeCode),lang),s(r.accessionNo)].filter(Boolean).join(" · ")||"—"} · {r.requestedAt?say("requested","demandé"):say("received","reçu")} {when(r.requestedAt??r.receivedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={r.orderStatus}/>,
     <button key="n" type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{r.orderStatus==="PROCESSED"?say("Validate","Valider"):say("Enter result","Saisir le résultat")}</button>]}/>)
-   :<p className={pages.empty} role="status">{say("Nothing here.","Rien ici.")}</p>}
-  {bench.failed&&bench.rows&&<p className={pages.empty}>{t.refreshFailed}</p>}
+   :<EmptyLine>{say("Nothing here.","Rien ici.")}</EmptyLine>}
+  {bench.failed&&bench.rows&&<StaleLine reload={()=>void bench.load()}/>}
  </div>;
 }
 
@@ -341,10 +342,10 @@ function Enter({order,results,problem}:P){
    <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}))}/>
     {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div></div>)}
   {!lines.length&&<p className={pages.empty}>{say("The tests of this order list no result line.","Les analyses de cette demande n’ont aucune ligne de résultat.")}</p>}
-  <label htmlFor="le-an">{say("Analyzer","Automate")}</label><select id="le-an" className={f.in} value={analyzer} disabled={analyzers===null} onChange={e=>setAnalyzer(e.target.value)}>
+  <label htmlFor="le-an">{say("Analyser","Automate")}</label><select id="le-an" className={f.in} value={analyzer} disabled={analyzers===null} onChange={e=>setAnalyzer(e.target.value)}>
    <option value="">{analyzers===null?say("Loading…","Chargement…"):say("Manual","Manuel")}</option>
    {(analyzers??[]).map(a=><option key={s(a.analyzerId)||s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)} ({s(a.analyzerCode)})</option>)}</select>
-  {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyzer is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
+  {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyser is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   <label htmlFor="le-m">{say("Method","Méthode")}</label><input id="le-m" className={f.in} value={method} placeholder={say("optional","facultatif")} onChange={e=>setMethod(e.target.value)}/>
   <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><DateInput id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>

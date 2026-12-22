@@ -367,9 +367,9 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   {/* Page actions belong in the heading row, one size, the main one last at the right. */}
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<>
    <Btn icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn><Btn icon={Scissors} href={screenPath("M14-S01")}>{t.theatre}</Btn><Btn icon={FileBadge} onClick={()=>setDrawer({kind:"death"})}>{t.death}</Btn>
-   <Btn icon={Bed} onClick={()=>setSub(3)}>{t.admitTransfer}</Btn><Btn icon={ArrowRightLeft} onClick={()=>setSub(4)}>{t.transferPatient}</Btn><Btn icon={LogOut} onClick={()=>setTab("discharges")}>{t.discharge}</Btn>
+   <Btn icon={Bed} onClick={()=>setSub(3)}>{t.admitTransfer}</Btn><Btn icon={LogOut} onClick={()=>setTab("discharges")}>{t.discharge}</Btn>
    <Btn primary icon={Bed} onClick={()=>setDrawer({kind:"admit"})}>{t.admit}</Btn>
-   <PageMore lang={lang} items={[{key:"assignments",icon:Users,label:t.assignments,onClick:()=>setSub(1)},{key:"beds",icon:Bed,label:t.bedBoard,onClick:()=>setSub(2)}]}/></>}/>
+   <PageMore lang={lang} items={[{key:"transfer",icon:ArrowRightLeft,label:t.transferPatient,onClick:()=>setSub(4)},{key:"assignments",icon:Users,label:t.assignments,onClick:()=>setSub(1)},{key:"beds",icon:Bed,label:t.bedBoard,onClick:()=>setSub(2)}]}/></>}/>
   <Tiles label={t.tiles} items={[
    {key:"mine",icon:Users,label:t.mine,value:ready?visits.length:null,why:t.what},
    {key:"see",icon:ClipboardCheck,label:t.toSee,value:toSee,why:t.seeWhy},

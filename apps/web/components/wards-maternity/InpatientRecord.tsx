@@ -20,6 +20,7 @@ import {WardShell} from "./WardShell";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/dose-administration/client";
+import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityInputToIso} from "../dashboards/kit";
@@ -561,9 +562,9 @@ function useStayBed(patientId?:string,encounter?:string,n=0):StayBed|"none"|null
   void (async()=>{
    const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
    if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)setV(null);return;}
-   for(const w of occ.data.wards.slice(0,50)){
-    const b=await bff<{beds?:(StayBed["bed"]&{encounterId:string|null})[]}>("beds","GET","board/"+w.wardId.toLowerCase());
-    const hit=b.ok&&Array.isArray(b.data?.beds)?b.data.beds.find(x=>x.encounterId?.toLowerCase()===e):undefined;
+   const wards=occ.data.wards.slice(0,50),boards=await readBoards(wards.map(w=>w.wardId.toLowerCase()),id=>bff<{beds?:(StayBed["bed"]&{encounterId:string|null})[]}>("beds","GET","board/"+id));
+   for(const [i,w] of wards.entries()){
+    const hit=boards[i]?boards[i]!.find(x=>x.encounterId?.toLowerCase()===e):undefined;
     if(hit){if(live)setV({wardId:w.wardId,ward:w.name,bed:hit});return;}
    }
    if(live)setV("none");

@@ -243,7 +243,7 @@ test("French render and persona ordering",()=>{
  assert.match(attention(render("en")),/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*data-home-retry[^>]*>.*Try again/,"the failed medication read keeps the panel honest");
  assert.doesNotMatch(attention(render("en")),/Nothing else needs your attention/);
  const calm=render("en",fixture({phases:{labCritical:"empty",medication:"empty",reassessment:"empty"},data:{labCritical:[],medication:[],reassessment:[]}}));
- assert.match(attention(calm),/Nothing else needs your attention in the lists that could be read\./);assert.doesNotMatch(attention(calm),/data-home-failed/);
+ assert.match(attention(calm),/data-home-skeleton/,"until the returned work has answered the card says it is reading (tests/doctor_home_queue_first.test.mjs)");assert.doesNotMatch(attention(calm),/Nothing else needs/);assert.doesNotMatch(attention(calm),/data-home-failed/);
  assert.doesNotMatch(calm,/data-doctor-urgent|data-critical-alert=/,"no critical result, no failed critical read: no alert");
  const critDown=render("en",fixture({phases:{labCritical:"unavailable"},data:{labCritical:[]}}));
  assert.match(critDown.slice(critDown.indexOf("data-doctor-urgent")),/^[^]*?data-home-failed/,"a failed critical-results read is said where the alert would be");

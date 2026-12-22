@@ -218,7 +218,7 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
    <Card icon={Stethoscope} title={titles[tab]} id="in-list">
     <Unread phase={current.phase==="failed"?"failed":current.phase} lang={lang} what={t.noIncident}/>
     {unit.ownOnly&&tab!=="mine"&&<p role="status" className={cx.note}>{lang==="fr"?"Seuls vos propres signalements sont affichés.":"Only your own reports are shown."}</p>}
-    {current.phase==="ready"&&<Table lang={lang} caption={titles[tab]} empty={current.rows.length===0} cols={[{icon:Hash,label:t.number},{icon:Shapes,label:t.what},{icon:User,label:t.patient},{icon:MapPin,label:t.whereWhen},{icon:Stethoscope,label:t.harmCol},{icon:ClipboardList,label:t.review},{icon:MousePointerClick,label:t.action}]}>
+    {current.phase==="ready"&&current.rows.length>0&&<Table lang={lang} caption={titles[tab]} cols={[{icon:Hash,label:t.number},{icon:Shapes,label:t.what},{icon:User,label:t.patient},{icon:MapPin,label:t.whereWhen},{icon:Stethoscope,label:t.harmCol},{icon:ClipboardList,label:t.review},{icon:MousePointerClick,label:t.action}]}>
      {current.rows.map(r=><tr key={r.id}>
       <td><b>{incidentNo(r)}</b></td>
       <td><b className={cx.n}>{word(r.category,INCIDENT_CATEGORIES,lang)}</b><small>{r.description}</small></td>

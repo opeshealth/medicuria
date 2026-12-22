@@ -327,7 +327,7 @@ public final class ProductionCompositionRoot {
   java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
   // V720: grouped counts for the clinician's Consultations page (diagnoses this month, consultations by day this week), days in the hospital's zone.
-  var consultationSummary=new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.open(a),facilityZone::of,clock);
+  var consultationSummary=new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.open(a),facilityZone::of,clock).evidence(evidence::resolve);
   // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"): start, timed entries, end; append-only.
   var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.open(a)),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
@@ -349,7 +349,9 @@ public final class ProductionCompositionRoot {
     // The nurse's screen reads again where a case stands: the same rule as the answer to a signature, and it changes nothing.
     .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
-  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(payment);
+  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(payment)
+    // The lists of signed cases say where each patient stands, by the rule of the single handoff read.
+    .reportingStandings((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
   var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock).withEvidence(evidence);
   var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);

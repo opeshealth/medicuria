@@ -18,7 +18,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {api as bloodApi,type Unit as BloodUnit} from "../../../lib/blood-bank/client";
 import Link from "next/link";
-import {ChevronRight,ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,ScanLine,Send,Store,TestTube,User} from "lucide-react";
+import {ChevronRight,ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,Radiation,ScanLine,Send,Store,TestTube,User} from "lucide-react";
 import {SOURCES,imagingState,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {LAB_ORDER_STATUSES} from "../../../lib/dashboards/diagnostics.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
@@ -106,7 +106,7 @@ export function parseBloodRequests(body:unknown):MyBlood[]|null{
 }
 /** The drawn step icons (OSTEP) and the icon of each kind. */
 const STEP_ICONS:Record<Kind,readonly Icon[]>={rx:[Send,Store,Package,CircleCheck],lab:[Send,Inbox,TestTube,FileText],img:[Send,Calendar,ScanLine,FileText],blood:[Send,TestTube,ArrowLeftRight,CircleCheck]};
-const KIND_ICON:Record<Kind,Icon>={rx:Pill,lab:FlaskConical,img:ScanLine,blood:Droplet};
+const KIND_ICON:Record<Kind,Icon>={rx:Pill,lab:FlaskConical,img:Radiation,blood:Droplet};
 const KINDS:readonly Kind[]=["rx","lab","img","blood"];
 /** What the pharmacy did with a prescription, one read per prescription through the read a prescriber may use. */
 const DISPENSE_READS=20;
@@ -231,7 +231,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   <DrawnStrip label={t.strip} tiles={[
    {key:"rx",icon:Pill,label:t.rxOpen,value:tile("rx")},
    {key:"lab",icon:FlaskConical,label:t.labOpen,value:tile("lab")},
-   {key:"img",icon:ScanLine,label:t.imgOpen,value:tile("img")},
+   {key:"img",icon:Radiation,label:t.imgOpen,value:tile("img")},
    {key:"blood",icon:Droplet,label:t.bloodOpen,value:tile("blood")},
   ]}/>
   <ReturnedCard lang={lang} reads={returned} onBloodSent={()=>setBloodAgain(n=>n+1)}/>
@@ -239,7 +239,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    {key:"all",label:t.all,icon:ListTree,count:KINDS.some(ready)?orders.length:undefined},
    {key:"rx",label:t.rx,icon:Pill,count:ready("rx")?orders.filter(o=>o.kind==="rx").length:undefined},
    {key:"lab",label:t.lab,icon:FlaskConical,count:ready("lab")?orders.filter(o=>o.kind==="lab").length:undefined},
-   {key:"img",label:t.img,icon:ScanLine,count:ready("img")?orders.filter(o=>o.kind==="img").length:undefined},
+   {key:"img",label:t.img,icon:Radiation,count:ready("img")?orders.filter(o=>o.kind==="img").length:undefined},
    {key:"blood",label:t.blood,icon:Droplet,count:ready("blood")?orders.filter(o=>o.kind==="blood").length:undefined},
   ]}/>
   <div id={"ord-panel-"+tab} role="tabpanel" aria-labelledby={"ord-tab-"+tab}>

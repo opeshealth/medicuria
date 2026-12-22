@@ -6,7 +6,7 @@
  *
  * Reads: the clinician's own consultations in progress (passed in, the workspace already reads them) and the consultation queue (the same
  * read as the doctor's queue). Signed today, with its diagnosis, comes from the M05 signature worklist (scope=signed-today); the history from the paged
- * read of the clinician's own consultations; how far a consultation has got from the notes, orders and diagnoses of its visit; why it paused from the
+ * read of the clinician's own consultations; how far they have got from one M05 read for the whole list (consultations/progress); why it paused from the
  * queue ticket. Start sends the queue's own START, as "Attend next patient" on My work does; Continue lifts the pause (RESUME) and opens the chart.
  */
 import {useEffect,useMemo,useRef,useState,type ComponentType,type SVGProps} from "react";
@@ -19,7 +19,6 @@ import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {rowFacts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
 import type {OwnConsultation,QueueCommand} from "../../lib/consultation/queue-commands.mjs";
 import {parseWaitingQueue,startConsultation,type OwnTicket,type WaitingTicket} from "./consultation-pause";
-import {parseDiagnoses,parseImaging,parseLabOrders,parseNoteIndex,useReads} from "./record-data";
 import {PatientRecord} from "./PatientRecord";
 import {cx} from "../dashboards/doctor/drawn/Kit";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -105,24 +104,27 @@ function ConsultSteps({done,t}:{done:Progress;t:Record<StepName|"justOpened"|"st
   <span className={cx.step} data-done={done[key]===true||undefined} title={t[key]+(done[key]===null?" · "+t.stepUnread:"")}><I className={cx.i} aria-hidden="true"/><span className={cx.why}>{t[key]}{done[key]===true?" ✓":done[key]===null?" · "+t.stepUnread:""}</span></span></li>)}</ol>
   <small>{word}</small></>;
 }
-/** How far each open consultation has got, from the services that hold each step: the visit's notes, laboratory and imaging orders, and diagnoses. */
+/** Every own consultation in progress, answered together (M05 consultations/progress): never one read per row. */
+const PROGRESS_API=SUMMARY_API+"?view=progress";
+const NOT_READ:Progress={notes:null,sent:null,results:null,diagnosis:null,signed:null};
+/** The steps by visit. Null when the answer is not the documented one. */
+export function parseProgress(body:unknown):Map<string,Progress>|null{
+ const items=(body as {items?:unknown}|null)?.items;
+ if(!Array.isArray(items))return null;
+ const step=(v:unknown)=>typeof v==="boolean"?v:null;
+ return new Map((items as Record<string,unknown>[]).filter(r=>r&&UUID.test(String(r.encounterId))).map(r=>[String(r.encounterId).toLowerCase(),
+  {notes:step(r.notes),sent:step(r.sent),results:step(r.results),diagnosis:step(r.diagnosis),signed:step(r.signed)}]));
+}
+/** How far each open consultation has got. A step nobody could read stays empty and says so; it is read again when the list changes. */
 function useProgress(own:readonly OwnTicket[]):{of:(e:OwnTicket)=>Progress;partial:boolean}{
- const IR="/api/imaging/proxy/worklists/requests";
- const urls=(e:OwnTicket)=>e.encounterId?{notes:`/api/clinical/longitudinal/${e.patientId}/${e.encounterId}/note-index`,dx:`/api/diagnoses/proxy/lineage/${e.encounterId}`,lab:`/api/lab/proxy/patients/${e.patientId}/orders`}:null;
- const reads=useReads([...own.flatMap(e=>Object.values(urls(e)??{})),own.length?IR:null]);
- const of=(e:OwnTicket):Progress=>{
-  const u=urls(e);
-  // A ticket whose visit could not be opened has nothing recorded on it yet.
-  if(!u)return {notes:false,sent:false,results:false,diagnosis:false,signed:false};
-  const got=<T,>(url:string,parse:(b:unknown)=>T|null)=>reads[url]?.phase==="ready"?parse(reads[url].body):null;
-  const notes=got(u.notes,parseNoteIndex)?.filter(n=>n.status!=="ENTERED_IN_ERROR")??null,dx=got(u.dx,parseDiagnoses);
-  const lab=got(u.lab,parseLabOrders)?.filter(o=>o.encounterId===e.encounterId&&o.status!=="CANCELLED")??null;
-  const img=got(IR,b=>parseImaging(b,null,e.patientId))?.filter(i=>i.encounterId===e.encounterId&&!/^(CANCELLED|DECLINED)$/.test(i.state))??null;
-  const tests=[...(lab??[]).map(o=>o.status==="VERIFIED"),...(img??[]).map(i=>i.state==="VERIFIED")];
-  return {notes:notes?notes.length>0:null,sent:tests.length>0?true:lab?false:null,results:tests.length>0?tests.every(Boolean):lab?false:null,
-   diagnosis:dx?dx.some(d=>d.status==="ACTIVE"&&d.certainty!=="RULED_OUT"):null,signed:notes?notes.some(n=>n.status==="SIGNED"||n.status==="AMENDED"):null};
- };
- return {of,partial:own.some(e=>{const u=urls(e);return !!u&&Object.values(u).some(x=>["denied","failed"].includes(reads[x]?.phase??""));})};
+ const visits=own.map(e=>e.encounterId).filter(Boolean).sort().join(","),turn=useRef(0);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ const again=useMemo(()=>++turn.current,[visits]);
+ const read=useJsonRead<Map<string,Progress>>(visits?PROGRESS_API:null,parseProgress,again);
+ const steps=read.phase==="ready"?read.data:null;
+ // A ticket whose visit could not be opened has nothing recorded on it yet.
+ const of=(e:OwnTicket):Progress=>!e.encounterId?{notes:false,sent:false,results:false,diagnosis:false,signed:false}:steps?.get(e.encounterId.toLowerCase())??NOT_READ;
+ return {of,partial:!!visits&&read.phase!=="reading"&&own.some(e=>!!e.encounterId&&Object.values(of(e)).includes(null))};
 }
 const TEXT={
  en:{title:"Consultations",line:"Carry on where you stopped, or take the next patient.",attend:"Consult next patient",strip:"Consultations today",
@@ -177,7 +179,11 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
  const queue=useJsonRead<WaitingTicket[]>(QUEUE_API,parseWaitingQueue,again);
  const signed=useJsonRead<{items:SignedNote[];total:number}>(SIGNED_API,parseSignedPage);
  const signedRows=signed.data?.items??[],signedTotal=signed.data?.total??0;
- const summary=useJsonRead<Summary>(SUMMARY_API,parseSummary);
+ // The history and the charts stand below the lists: they are asked for once the queue and the open consultations have answered, never in front of them.
+ const listsIn=queue.phase!=="reading"&&ownPhase!=="reading",[below,setBelow]=useState(false);
+ useEffect(()=>{if(listsIn)setBelow(true);},[listsIn]);
+ const waitingTurn={phase:"reading" as const,data:null};
+ const summaryRead=useJsonRead<Summary>(below?SUMMARY_API:null,parseSummary),summary=below?summaryRead:waitingTurn;
  const progress=useProgress(own??[]);
  const waiting=useMemo(()=>(queue.data??[]).filter(r=>r.state==="WAITING"||r.state==="CALLED"),[queue.data]);
  const mine=own??[];
@@ -187,7 +193,7 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
  const match=useNameMatches(hq);
  useEffect(()=>setHPage(0),[match.ids]);
  const nameless=match.phase==="ready"&&match.ids?.length===0;
- const history=useJsonRead<HistoryPage>(match.phase==="failed"||nameless?null:HISTORY_API+"&page="+hPage+"&size="+HISTORY_SIZE+(match.ids?.length?"&patients="+match.ids.join(","):""),parseHistory);
+ const historyRead=useJsonRead<HistoryPage>(!below||match.phase==="failed"||nameless?null:HISTORY_API+"&page="+hPage+"&size="+HISTORY_SIZE+(match.ids?.length?"&patients="+match.ids.join(","):""),parseHistory),history=below?historyRead:waitingTurn;
  const historyRows=nameless||match.phase==="failed"?[]:history.data?.items??[],historyTotal=nameless||match.phase==="failed"?0:history.data?.total??0;
  const who=usePatientIdentities([...mine.map(e=>e.patientId),...waiting.map(e=>e.patientId),...signedRows.map(e=>e.patientId),...historyRows.map(e=>e.patientId)]);
  // "Open record" and "See all" show the one patient record here, on its Consultations tab, with a way back.

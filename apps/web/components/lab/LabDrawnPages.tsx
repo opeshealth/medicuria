@@ -23,6 +23,7 @@ import {Reagents,Reports} from "./drawn/LabReagentsReports";
 import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
 import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
 import {NotConnected} from "./drawn/NotConnected";
+import {DrawnTable as Table,EmptyLine as Empty,ReadLine,StaleLine} from "./lab-drawn-bits";
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
@@ -30,11 +31,6 @@ import {SidePanel} from "./drawn/SidePanel";
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
 /** A drawn line: one white row with the drawn column widths. */
 function DrawnRow({c,children,urgent}:{c:string;children:ReactNode[];urgent?:boolean}){return <div className={urgent?css.row+" "+css.rowUrgent:css.row} style={cols(c)}>{children.map((x,i)=><div key={i}>{x}</div>)}</div>;}
-/** A drawn table in its white box. */
-function Table({label,head,children}:{label:string;head:ReactNode[];children:ReactNode}){
- return <div className={css.box} tabIndex={0} role="region" aria-label={label}><table className={css.table} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
-}
-function Empty({children}:{children:ReactNode}){return <p className={css.empty} role="status">{children}</p>;}
 
 export function LabDrawnPage({page}:{page:LabPage}){
  const {lang}=useLab();const t=LAB_PAGE_TEXT[lang];
@@ -193,7 +189,7 @@ function TestCatalog({t}:{t:LabPageText}){
   if(!await confirm({title:decision==="APPROVE"?t.approve:t.reject,message:retireValue(r),confirmLabel:decision==="APPROVE"?t.approve:t.reject,tone:decision==="APPROVE"?"primary":"danger"}))return;
   if(await post("config/retirements/"+id+"/review",{decision,...(decision==="REJECT"?{note}:{})})){void loadRetiring();void load();}
  };
- const ranges=(k:Kind)=>active(k).filter(r=>!needle||testCodes.has(s(r.testCode)));
+ const ranges=(k:Kind)=>active(k).filter(r=>!needle&&!sec||testCodes.has(s(r.testCode)));
  const counts:Record<Tab,number|undefined>={tests:active("TEST").length,sampleTypes:undefined,ranges:undefined,critical:undefined,reasons:undefined,timer:undefined,waiting:waiting.length+(retiring?.length??0)};
  const chosen=active("TEST").find(r=>s(r.configId)===open);
  const retireChosen=async()=>{
@@ -205,16 +201,16 @@ function TestCatalog({t}:{t:LabPageText}){
  };
  const body=():ReactNode=>{
   // A list that could not be read says so; it is never shown as empty.
-  if(!lists)return <Empty>{lt.loading}</Empty>;
-  if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&(failed||retiringFailed))return <Empty>{lt.listFailedTitle}</Empty>;
+  if(!lists)return <ReadLine failed={false} reload={()=>void load()}/>;
+  if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&(failed||retiringFailed))return <ReadLine failed reload={()=>{void load();void loadRetiring();}}/>;
+  const none=<Empty inside>{needle||sec?t.noMatch:t.noRows}</Empty>,unset=<Empty inside>{t.noRows}</Empty>;
   switch(tab){
    // Drawn table: code, test, section, sample, analytes, price, ready in, state, Open. Section and ready in are the hospital's own settings (V523);
    // the price is read from billing (M19 service tariffs LAB_TEST and tariff prices); a dash when billing has no price or refuses the read.
-   case "tests":return tests.length?<Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,t.cols.analytes,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
+   case "tests":return <Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,t.cols.analytes,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!tests.length&&<Empty inside>{needle||sec?t.noMatch:t.noTests}</Empty>}>
      {tests.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>{s(r.sectionCode)?plainCode(s(r.sectionCode),lang):"—"}</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td>
       <td>{words(r.requiredAnalytes).length||"—"}</td><td title={prices instanceof Map?undefined:t.priceFromBilling}>{priceOf(r)}</td><td>{readyText(r)}</td><td>{state}</td>
-      <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>
-    :<Empty>{needle||sec?t.noMatch:t.noTests}</Empty>;
+      <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>;
    // Drawn rows: sample type, container, volume, Edit; the sample types are those of the hospital's tests, the container and volume those the tests of that type carry.
    case "sampleTypes":{const types=[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))];
     const of=(code:string,pick:(r:Row)=>string)=>[...new Set(active("TEST").filter(r=>s(r.specimenTypeCode)===code).map(pick).filter(Boolean))].join(", ")||"—";
@@ -222,20 +218,18 @@ function TestCatalog({t}:{t:LabPageText}){
      <button key="e" type="button" className={css.chip} onClick={()=>openPropose("TEST",{specimenTypeCode:code})}>{t.edit}</button>]}</DrawnRow>)}</div>:<Empty>{t.noRows}</Empty>;}
    // Drawn table: test, analyte, unit, reference range, source, state, Propose change. The critical limits have their own tab.
    case "ranges":{const list=ranges("REFERENCE_INTERVAL");
-    return list.length?<Table label={t.catalogTabs.ranges} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.range,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
-     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td>{bounds(r)}</td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REFERENCE_INTERVAL",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})}</td></tr>)}</Table>
-    :<Empty>{t.noRows}</Empty>;}
+    return <Table label={t.catalogTabs.ranges} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.range,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&none}>
+     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td>{bounds(r)}</td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REFERENCE_INTERVAL",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})}</td></tr>)}</Table>;}
    case "critical":{const k=TAB_KIND[tab],list=ranges(k);
-    return list.length?<Table label={t.catalogTabs[tab]} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.criticalWhen,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
-     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td><span className={css.red}>{critical(r)}</span></td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"CRITICAL_LIMIT",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})}</td></tr>)}</Table>
-    :<Empty>{t.noRows}</Empty>;}
+    return <Table label={t.catalogTabs[tab]} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.criticalWhen,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&none}>
+     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td><span className={css.red}>{critical(r)}</span></td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"CRITICAL_LIMIT",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})}</td></tr>)}</Table>;}
    case "reasons":{const list=active("REJECTION_REASON");
-    return list.length?<Table label={t.catalogTabs.reasons} head={[t.cols.code,t.cols.reason,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
-     {list.map(r=><tr key={s(r.configId)}><td>{s(r.reasonCode)}</td><td>{s(r.display)||plainCode(s(r.reasonCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REJECTION_REASON",{reasonCode:s(r.reasonCode),display:s(r.display)})}</td></tr>)}</Table>:<Empty>{t.noRows}</Empty>;}
+    return <Table label={t.catalogTabs.reasons} head={[t.cols.code,t.cols.reason,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&unset}>
+     {list.map(r=><tr key={s(r.configId)}><td>{s(r.reasonCode)}</td><td>{s(r.display)||plainCode(s(r.reasonCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REJECTION_REASON",{reasonCode:s(r.reasonCode),display:s(r.display)})}</td></tr>)}</Table>;}
    case "timer":{const list=active("ESCALATION_TIMER");
-    return list.length?<Table label={t.catalogTabs.timer} head={[t.cols.after,t.cols.escalateTo,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
-     {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{plainCode(s(r.escalateToRoleCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>:<Empty>{t.noRows}</Empty>;}
-   case "waiting":return waiting.length||retiring?.length?<Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
+    return <Table label={t.catalogTabs.timer} head={[t.cols.after,t.cols.escalateTo,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&unset}>
+     {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{plainCode(s(r.escalateToRoleCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>;}
+   case "waiting":return <Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!waiting.length&&!retiring?.length&&<Empty inside>{t.noRows}</Empty>}>
      {waiting.map(({kind,r})=>{const id=s(r.configId);return <tr key={id}><td>{t.kinds[kind]}</td><td>{value(kind,r)}</td><td>{who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
       <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:<span className={css.decide}>
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decide(kind,r,"ACTIVATE")}><Check aria-hidden="true"/>{t.approve}</button>
@@ -247,18 +241,19 @@ function TestCatalog({t}:{t:LabPageText}){
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decideRetirement(r,"APPROVE")}><Check aria-hidden="true"/>{t.approve}</button>
        <input className={css.input} aria-label={t.rejectNote} placeholder={t.rejectNote} maxLength={300} value={notes[id]??""} aria-invalid={noteError===id||undefined} onChange={e=>{const v=e.target.value;setNotes(x=>({...x,[id]:v}));}}/>
        <button type="button" className={css.chip} disabled={busy} onClick={()=>void decideRetirement(r,"REJECT")}><X aria-hidden="true"/>{t.reject}</button>
-       {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}</Table>:<Empty>{t.noRows}</Empty>;
+       {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}</Table>;
   }
  };
  // The analytes of the opened test with their ranges and limits, all from the hospital's settings.
  const analyteRows=chosen?words(chosen.requiredAnalytes).map(a=>{const pick=(k:Kind)=>active(k).find(r=>s(r.testCode)===s(chosen.testCode)&&s(r.analyteCode)===a);
   const ref=pick("REFERENCE_INTERVAL"),lim=pick("CRITICAL_LIMIT");return [a,s(ref?.unit??lim?.unit)||"—",ref?bounds(ref):"—",lim?critical(lim):"—"];}):[];
  return <div className={css.page}>
-  <div className={css.bar} role="group" aria-label={t.title.catalog}>{/* <total-pharmacy-lab> the drawn Test Catalog tabs (6-laboratory.html): Tests, Sample types, Reference ranges, Critical limits, Rejection reasons, Escalation timer, Waiting for approval. */}{(["tests","sampleTypes","ranges","critical","reasons","timer","waiting"] as Tab[]).filter(k=>k!=="sampleTypes"||sampleTypes).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
+  <div className={css.bar} role="group" aria-label={t.title.catalog}>{/* <total-pharmacy-lab> the drawn Test Catalog tabs (6-laboratory.html): Tests, Sample types, Reference ranges, Critical limits, Rejection reasons, Escalation timer, Waiting for approval. */}{(["tests","sampleTypes","ranges","critical","reasons","timer","waiting"] as Tab[]).filter(k=>k!=="sampleTypes"||sampleTypes).map(k=><button key={k} type="button" className={k==="critical"?css.chip+" "+css.chipCrit:css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
   {/* Drawn on every tab: the search, the section chips, then Propose new test at the right. Another person approves the proposal. */}
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findTest} aria-label={t.findTest}/>
-   {sections.length>0&&<div className={css.bar} role="group" aria-label={t.cols.section} style={{margin:0}}>
-    {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>}
+   {/* The hospital's own sections, from its tests; "All sections" stands there even while no test carries a section. */}
+   <div className={css.inRow} role="group" aria-label={t.cols.section}>
+    {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>
    <span className={css.spacer}/><button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.proposeTest}</button></div>
   {body()}
   {tab==="tests"&&prices==="refused"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
@@ -345,7 +340,8 @@ function Results({t}:{t:LabPageText}){
   if(!await confirm({title:t.escalateOverdue,message:t.escalateConfirm,confirmLabel:t.escalateOverdue,tone:"danger"}))return;
   if(await post("critical/sweep",{})){toast(t.escalatedToast);void critical.load();}
  };
- useEffect(()=>{if(changed){void toValidate.load();void pending.load();void verified.load();void critical.load();}},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
+ const reread=()=>{void toValidate.load();void pending.load();void verified.load();void critical.load();};
+ useEffect(()=>{if(changed)reread();},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
  const action=(r:Row)=>{
   const order=s(r.orderId);
   const say=(en:string,fr:string)=>lang==="fr"?fr:en;
@@ -372,7 +368,7 @@ function Results({t}:{t:LabPageText}){
   {/* Drawn on every Results tab, under the tabs: the switch to the awaited results, the escalation; then the six-step bar with Validate current. */}
   <div className={css.bar}><button type="button" className={css.chip} aria-pressed={false} onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div>
   <Flow now={4}/>
-  {!list?<Empty>{failed?lt.listFailedTitle:tab==="release"||tab==="released"?t.checkingReports:lt.loading}</Empty>
+  {!list?<ReadLine failed={failed} reload={reread}/>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
     <Who key="w" patientId={r.patientId} name={patient(r.patientId)} sub={recordNumber(s(r.patientId))}/>,
     tab==="critical"?<b>{testNames(r.testCode)}</b>:<><b>{testNames(r.testCodes)}</b><small>{r.correction?(lang==="fr"?"Correction envoyée":"Correction sent"):t.since} {when(r.requestedAt)}</small></>,
@@ -384,7 +380,7 @@ function Results({t}:{t:LabPageText}){
     <span className={css.pill+" "+tone}>{r.correction?"Correction":t.resultSteps[tab]}</span>,
     <div className={css.bar}>{action(r)}</div>]}</DrawnRow>)}</div>
    :<Empty>{t.noRows}</Empty>}
-  {failed&&list&&<Empty>{lt.refreshFailed}</Empty>}
+  {failed&&list&&<StaleLine reload={reread}/>}
   <SidePanel open={!!preview} onClose={()=>setPreview(null)} title={lang==="fr"?"Aperçu des résultats":"Preview of the results"} closeLabel={t.close}>
    {preview&&<ResultPreview order={s(preview.orderId)} name={patient(preview.patientId)} number={recordNumber(s(preview.patientId))}/>}</SidePanel>
  </div>;
@@ -406,7 +402,7 @@ function ResultPreview({order,name,number}:{order:string;name:string;number:stri
  return <>
   <div className={css.m}><b>{name}</b><small>{number}</small></div>
   <p className={css.w+" "+flow.wy} role="note"><span>{say("The values as they stand now. This is a preview, not a report.","Les valeurs dans leur état actuel. Ceci est un aperçu, pas un compte rendu.")}</span></p>
-  {!list?<Empty>{failed?lt.listFailedTitle:lt.loading}</Empty>:!shown.length?<Empty>{say("No result yet.","Aucun résultat.")}</Empty>
+  {!list?<Empty kind={failed?"failed":"loading"}>{failed?lt.listFailedTitle:lt.loading}</Empty>:!shown.length?<Empty>{say("No result yet.","Aucun résultat.")}</Empty>
    :shown.map(r=><div key={s(r.resultId)} className={css.m}><b className={s(r.interpretation).startsWith("CRITICAL")?css.red:undefined}>{resultLine(r,testNames,lang)}</b>
      <small>{r.status==="VERIFIED"?say("Validated","Validé"):say("Entered, waits for validation","Saisi, en attente de validation")}{r.referenceLower!=null||r.referenceUpper!=null?" · "+say("Range","Intervalle")+" "+s(r.referenceLower??"…")+"–"+s(r.referenceUpper??"…"):""}</small></div>)}
  </>;
@@ -436,13 +432,13 @@ function Patients({t}:{t:LabPageText}){
  const shown=people.filter(([id])=>!needle||(patient(id)+" "+recordNumber(id)).toLowerCase().includes(needle));
  return <div className={css.page}>
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findPatient} aria-label={t.findPatient}/></div>
-  {!orders.rows?<Empty>{orders.failed?lt.listFailedTitle:lt.loading}</Empty>
+  {!orders.rows?<ReadLine failed={orders.failed} reload={()=>void orders.load()}/>
    :shown.length?<div>{shown.map(([id,{order,count}])=><DrawnRow key={id} c="280px 1fr 120px 200px">{[
     <Who key="w" patientId={id} name={patient(id)} sub={recordNumber(id)}/>,
     <><b>{testNames(order.testCodes)}</b><small>{t.lastRequest}: {when(order.requestedAt)} · {t.ordersCount}: {count}</small></>,
     <span className={css.pill+" "+statusTone(order.status)}>{labStatus(lt,lang,order.status)}</span>,
     <button key="h" type="button" className={css.chip} onClick={()=>openPatient(id)}>{t.openHistory}</button>]}</DrawnRow>)}</div>
    :<Empty>{needle?lt.noMatch:t.noPatients}</Empty>}
-  {orders.failed&&orders.rows&&<Empty>{lt.refreshFailed}</Empty>}
+  {orders.failed&&orders.rows&&<StaleLine reload={()=>void orders.load()}/>}
  </div>;
 }

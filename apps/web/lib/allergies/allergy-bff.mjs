@@ -31,6 +31,8 @@ export const VERBS=Object.freeze({
  prepare:{method:"POST",upstreamMethod:"POST",subject:"patient",cap:"allergy:reconcile",path:id=>P+"/patients/"+id+"/allergy-reconciliations"},
  decide:{method:"POST",upstreamMethod:"POST",subject:"reconciliation",cap:"allergy:reconcile:check",path:id=>P+"/allergy-reconciliations/"+id+"/decision"},
  /** Checker worklist of the facility (audit R-W3-02): the only verb without a subject; the service also requires allergy:read. */
+ /** The summaries of one list of patients, asked with ?patients=a,b (1 to 50); each patient is still checked and audited by the service. */
+ summaries:{method:"GET",subject:"none",list:"patients",cap:"allergy:read",path:()=>P+"/allergy-summaries"},
  pending:{method:"GET",subject:"none",cap:"allergy:reconcile:check",path:()=>P+"/allergy-reconciliations"}
 });
 
@@ -167,7 +169,12 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
  if(!spec||(spec.subject==="none"?subjectId!==null:!validUuid(subjectId)))return problem(404,"not_found");
  if(request.method!==spec.method)return problem(405,"method_not_allowed");
  const url=new URL(request.url);
- if(url.search!=="")return problem(400,"invalid_request");
+ let query="";
+ if(spec.list){
+  const ids=url.searchParams.get(spec.list)?.split(",")??[];
+  if(url.searchParams.size!==1||ids.length<1||ids.length>50||!ids.every(validUuid)||new Set(ids.map(x=>x.toLowerCase())).size!==ids.length)return problem(400,"invalid_request");
+  query="?"+spec.list+"="+ids.join(",").toLowerCase();
+ }else if(url.search!=="")return problem(400,"invalid_request");
  let body;
  if(spec.method==="POST"){
   let web;
@@ -194,7 +201,7 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
  const capability=verb==="decide"&&body.decision==="CANCEL"?"allergy:reconcile":spec.cap;
  const scope=await admission(request,{...options,env,capability});
  if(scope.error)return scope.error;
- const path=spec.path(subjectId===null?null:subjectId.toLowerCase());
+ const path=spec.path(subjectId===null?null:subjectId.toLowerCase())+query;
  return upstream(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:spec.upstreamMethod??"GET",body,ifMatch});
 }
 export {configuredCellOrigin};

@@ -19,6 +19,7 @@ import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,History,Messag
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {waitText} from "../../lib/wait-text";
 import {uuidV4} from "../../lib/uuid";
 import {commandLedger,sendToPoint,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
@@ -155,7 +156,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
   <select className={s.in} id={"na-"+id} value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S04" data-nurse-triage="again" data-case-id={caseId}>
-  <DrawnHead icon={Stethoscope} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",String(waited)):"",a.repeat].filter(Boolean).join(" · ")}/>
+  <DrawnHead icon={Stethoscope} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",waitText(waited,L)):"",a.repeat].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-triage-banner="">
    <b className={s.who}>{name}</b>{demo?<div className={s.g}>{demo}</div>:null}
    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>:null}

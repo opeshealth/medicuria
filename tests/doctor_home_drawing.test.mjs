@@ -57,10 +57,19 @@ test("the home is the drawing and nothing else: the lists and notes to sign are 
   {const hours=html.slice(html.indexOf('data-chart="hours"'),html.indexOf('data-chart="acuity"')>0?html.indexOf('data-chart="acuity"'):html.indexOf('data-chart="orders"'));
    // 2026-12-19: latest activity is read (the doctor's own audited actions), so only Today's orders still says it is not connected.
    assert.equal((html.match(/data-not-connected=""/g)||[]).length,hours.includes('data-not-connected=""')?1:0,"only the hours chart, and only without its clinic read; today's orders, the investigations tile, follow-ups and latest activity are read");}
-  // View all: Needs attention opens Patients to attend; Follow-ups opens the follow-ups page of the menu.
-  assert.match(html,/href="\/workforce\/admissions\/encounter-worklist\?list=needs"/);
+  // View all: Needs attention opens the Results inbox, as drawn; Follow-ups opens the follow-ups page of the menu.
+  {const card=html.slice(html.indexOf("data-doctor-attention"),html.indexOf('data-doctor-panel="results"')),inbox=/<a[^>]*href="([^"]+)"/.exec(html.slice(html.lastIndexOf("<section",html.indexOf("data-doctor-attention")),html.indexOf('data-doctor-panel="results"')));assert.ok(card&&inbox&&/results|laborator/.test(inbox[1]),"needs attention opens the results: "+inbox?.[1]);}
   assert.match(html,/href="\/workforce\/appointments\/waitlist-and-rescheduling"/);
  }
+});
+
+test("the doctor's clinical documents page has no row of buttons above its heading; the sections stay under More",()=>{
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx"),own=read("apps/web/components/clinical-documents/DoctorDocuments.tsx");
+ const branch=page.slice(page.indexOf('screenId==="M31-S04"&&physician'),page.indexOf('if(screenId==="M31-S04")return <TabbedScreenStack'));
+ for(const id of ["records","content","notes"])assert.ok(branch.includes('{id:"'+id+'"'),id+" is still reachable");
+ assert.match(own,/<PageMore /);assert.doesNotMatch(own,/TabList|TabbedScreenStack/);
+ // A phone hides only the heading line of Latest activity, never its rows.
+ assert.doesNotMatch(read("apps/web/components/dashboards/doctor/doctor.module.css"),/\.activityTable\{display:none\}/);
 });
 
 test("the doctor's encounter worklist is the drawn one and notes to sign stay on clinical documents",()=>{

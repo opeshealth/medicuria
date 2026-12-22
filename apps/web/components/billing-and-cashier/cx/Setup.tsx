@@ -22,7 +22,7 @@ export const SETUP_TABS=[["currencies","Currencies"],["ledger-accounts","Ledger 
  ["charge-codes","Charge codes"],["tender-types","Ways to pay"],["clearance-policies","Clearance rules"],["print-templates","Print templates"]] as const;
 type Kind=typeof SETUP_TABS[number][0];
 const pathOf=(k:string)=>k==="print-templates"?"print/templates":"config/"+k;
-const keyOf=(k:string,r:R)=>str(k==="system-accounts"?r.role:k==="clearance-policies"?r.policy_id:k==="print-templates"?r.templateId:r.code);
+const keyOf=(k:string,r:R)=>str(k==="system-accounts"?r.role:k==="clearance-policies"?r.policy_id:k==="print-templates"?r.templateId:k==="service-tariffs"?r.mapping_id:r.code);
 const valueOf=(k:string,r:R,opt:(s:string)=>string)=>k==="system-accounts"?opt(str(r.role))+" · "+str(r.account_code??r.accountCode):
  k==="print-templates"?opt(str(r.docCode))+" · "+opt(str(r.locale))+" · "+str(r.issuerName):str(r.description??r.name??r.label??r.rate_basis_points??r.basis_ref)||"—";
 const stateOf=(r:R)=>str(r.status)==="ACTIVE"?"Active":str(r.status)==="DRAFT"?"Proposed":"Retired";
@@ -78,7 +78,10 @@ export function BillingSetup(){
      if(!r.ok)return refusal(w,r.code);
     }
     done(w("Saved"));return "";}}};
- const step=async(r:R,op:"approve"|"retire")=>{const x=await call("POST",pathOf(kind)+"/"+encodeURIComponent(keyOf(kind,r))+"/"+op);done(x.ok?w("Saved"):refusal(w,x.code));};
+ // Services charged automatically have the same steps as the lists above: one person proposes, another approves, and an active one is retired.
+ const addAuto:Act={id:"aadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
+  form:proposeForm("service-tariffs",lang,w,opt,done,w("Propose:")+" "+w("Services charged automatically").toLowerCase())};
+ const step=async(r:R,op:"approve"|"retire",of:string=kind)=>{const x=await call("POST",pathOf(of)+"/"+encodeURIComponent(keyOf(of,r))+"/"+op);done(x.ok?w("Saved"):refusal(w,x.code));};
  const cols:Col<R>[]=[{t:w("Code"),f:r=><code>{keyOf(kind,r)}</code>,sort:long?undefined:r=>keyOf(kind,r)},{t:w("Name or value"),f:r=><b>{valueOf(kind,r,opt)}</b>},{t:w("State"),f:r=><Badge s={stateOf(r)}/>}];
  return <Page>
   <Head icon={<Settings aria-hidden="true"/>} title={w("Billing setup")} sub={w("Set once by the hospital. One person proposes, another approves.")}><Actions items={[add]} open={open} setOpen={setOpen} onDone={done}/></Head>
@@ -92,9 +95,14 @@ export function BillingSetup(){
      <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}
     {stateOf(r)==="Active"&&<Row><Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config")} reason={w("Your job does not change billing setup.")} onClick={()=>void step(r,"retire")}/></Row>}</>}/>
   <Card title={w("Services charged automatically")}>
+   <Actions items={[addAuto]} open={open} setOpen={setOpen} onDone={done}/>
    {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
-   :auto.rows.length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th></tr></thead>
-    <tbody>{auto.rows.map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))} · {str(r.source_code??"")}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code> {str(r.charge_description)}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>
+   :auto.rows.length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
+    <tbody>{auto.rows.map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))} · {str(r.source_code??"")}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code> {str(r.charge_description)}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td>
+     <td>{stateOf(r)==="Proposed"&&<Row><Btn label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve","service-tariffs")}
+       disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
+      <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire","service-tariffs")}/></Row>}
+      {stateOf(r)==="Active"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!flow.can("m19:config")} reason={w("Your job does not change billing setup.")} onClick={()=>void step(r,"retire","service-tariffs")}/>}</td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{auto.busy?w("Searching…"):w("Nothing to show.")}</p>}
    {(auto.hasNext||auto.page>0)&&<Pager page={auto.page} pages={Math.ceil(auto.total/12)} hasNext={auto.hasNext} busy={auto.busy} onPage={auto.onPage}/>}
   </Card>

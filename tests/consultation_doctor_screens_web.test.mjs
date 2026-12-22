@@ -91,7 +91,8 @@ test("the list of own consultations uses the platform list with one worded, icon
 // Attend with its word only and More as the three dots (its word kept for assistive technology).
 test("the doctor's queue is the platform's patient list: plain name, drawn acuity pills, the state under the waiting time, the shared buttons",()=>{
  assert.match(queue,/<table className=\{"list-rows "\+q\.table\}>/);
- assert.doesNotMatch(queue,/colState/,"no status column in the drawing");
+ // The drawn later stages (tests sent, results) have their own State column; the queue of waiting patients has none.
+ assert.equal(queue.match(/\{t\.colState\}/g).length,2,"a State column (its heading and its cell) in the later stages only");
  assert.match(queue,/e\.state==="CALLED"&&<small className=\{q\.sub\}><PhoneCall aria-hidden="true"\/>\{t\.CALLED\}<\/small>/,"a called patient is said under the waiting time");
  assert.match(queue,/<td data-label=\{t\.colPatient\} data-primary="">/);
  assert.doesNotMatch(queue,/patientLink|<Link[^>]*>\{patientLabel/,"the name is plain text, as in the other patient lists");

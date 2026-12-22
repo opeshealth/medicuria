@@ -39,6 +39,13 @@ export const SOURCES=Object.freeze({
 export const boardUrl=wardId=>validId(wardId)?"/api/beds/proxy/board/"+wardId.toLowerCase():null;
 export const wardTasksUrl=wardId=>validId(wardId)?"/api/nursing/proxy/wards/"+wardId.toLowerCase()+"/tasks?limit=100":null;
 export const allergyUrl=patientId=>validId(patientId)?"/api/allergies/proxy/summary/"+patientId.toLowerCase():null;
+/** The summaries of the ward's patients in one read (at most 50). */
+export const allergiesUrl=patientIds=>{const ids=[...new Set(patientIds.filter(validId).map(x=>x.toLowerCase()))].slice(0,50);return ids.length?"/api/allergies/proxy/summaries?patients="+ids.join(","):null;};
+/** The answer of that read as {patientId: read}; null when it is not recognisable. A patient that could not be read says so, never "no allergies". */
+export function allergiesOf(status,body){
+ if(status!==200||!isObj(body)||!Array.isArray(body.items))return null;
+ return new Map(body.items.filter(x=>isObj(x)&&validId(x.patientId)).map(x=>[x.patientId.toLowerCase(),x.summary?readPhase(200,x.summary,PARSERS.allergy):{phase:["not_found","permission_denied"].includes(x.code)?"denied":"unavailable"}]));
+}
 export const rosterUrl=id=>validId(id)?"/api/hr/proxy/rosters/"+id.toLowerCase():null;
 /** At most this many allergy summaries are read for one ward board (one bounded read per occupied bed). */
 export const MAX_ALLERGY_READS=40;
@@ -49,6 +56,24 @@ export const PANEL_ROWS=8;
 export function sourcesFor(area){
  const base=["occupancy","throughput","encounters","doses","myTasks","verify","handovers","observations","duty","consultQueue","triageQueue","myAssignments"];
  return isChargeView(area)?[...base,"census","rosters"]:base;
+}
+/**
+ * What each nurse page shows, and so what it reads: a page never waits for the lists of another page.
+ * lists: the sources above. board: the beds of the chosen ward. ward: that ward's tasks and its patients' allergies (the charge view and the
+ * administering nurse work from them on the ward page; the drawn nurse page has neither). due: doctor's orders and samples waiting.
+ */
+const PAGE_READS=Object.freeze({
+ home:{lists:["occupancy","triageQueue","doses","observations","myTasks","handovers","duty"],board:true,due:true},
+ workday:{lists:["occupancy","triageQueue","doses","myTasks","handovers"],board:true,due:true},
+ reports:{lists:["occupancy","triageQueue","doses","observations","myTasks","handovers"],board:true,due:true},
+ vitals:{lists:["occupancy","observations"],board:true},
+ incidents:{lists:["myTasks"]},
+ team:{lists:["rosters"]},
+ orders:{lists:[]},samples:{lists:[]},patientrecord:{lists:[]},
+});
+export function readsForPage(page,area,drawnNurse=false){
+ const r=page==="ward"?(drawnNurse?{lists:["occupancy","handovers"],board:true}:{lists:sourcesFor(area),board:true,ward:true}):PAGE_READS[page]??{lists:sourcesFor(area),board:true,ward:true};
+ return {lists:[...r.lists],board:!!r.board,ward:!!r.ward,due:!!r.due};
 }
 const navigable=s=>s==="available"||s==="check";
 /** A source is read only when the server lets this session open its module. */
@@ -64,14 +89,16 @@ const pick=(o,...keys)=>{for(const k of keys)if(o[k]!==undefined&&o[k]!==null)re
 export const PARSERS=Object.freeze({
  myAssignments:b=>isObj(b)&&Array.isArray(b.patients)?b.patients.filter(x=>isObj(x)&&validId(x.patientId)&&validId(x.encounterId)&&validId(x.assignmentId)).map(x=>({assignmentId:x.assignmentId.toLowerCase(),wardId:validId(x.wardId)?x.wardId.toLowerCase():null,ward:str(x.ward)??"",bedId:validId(x.bedId)?x.bedId.toLowerCase():null,bed:str(x.bed),patientId:x.patientId.toLowerCase(),encounterId:x.encounterId.toLowerCase()})):null,
  consultQueue:b=>isObj(b)&&Array.isArray(b.entries)?b.entries.filter(x=>isObj(x)&&validId(x.entryId)&&validId(x.patientId)).map(x=>({entryId:x.entryId.toLowerCase(),patientId:x.patientId.toLowerCase(),encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,pointNameEn:str(x.pointNameEn)??"",pointNameFr:str(x.pointNameFr)??"",state:str(x.state)??""})):null,
- triageQueue:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.caseId)&&validId(x.patientId)).map(x=>({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",arrivedAt:time(x.arrivedAt),emergency:x.emergency===true})):null,
+ triageQueue:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.caseId)&&validId(x.patientId)).map(x=>({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",arrivedAt:time(x.arrivedAt),emergency:x.emergency===true,
+  // absent (undefined) from an older service: the home then reads the record of the few rows it shows
+  visitReason:x.visitReason===undefined?undefined:str(x.visitReason)})):null,
  occupancy:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(w=>isObj(w)&&validId(w.wardId)).map(w=>({wardId:w.wardId.toLowerCase(),ward:str(w.ward)??"",wardNumber:str(w.wardNumber)??"",name:str(w.name)??"",specialty:str(w.specialty)??"",floor:str(w.floor)??"",wing:str(w.wing)??"",roundingHours:int(w.roundingHours)>0?int(w.roundingHours):null,bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0})):null,
  census:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(isObj).map(w=>({wardId:str(w.wardId),ward:str(w.ward)??"",wardNumber:str(w.wardNumber)??"",name:str(w.name)??"",specialty:str(w.specialty)??"",floor:str(w.floor)??"",wing:str(w.wing)??"",bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0,occupancyPercent:typeof w.occupancyPercent==="number"?w.occupancyPercent:null})):null,
  throughput:b=>isObj(b)&&isObj(b.facility)?[{admissions:int(b.facility.admissions),discharged:int(b.facility.discharged),deceased:int(b.facility.deceased),transfersOut:int(b.facility.transfersOut)}]:null,
  board:b=>isObj(b)&&Array.isArray(b.beds)?b.beds.filter(x=>isObj(x)&&validId(x.bedId)).map(x=>({bedId:x.bedId.toLowerCase(),bed:str(x.bed)??"",room:str(x.room)??"",status:str(x.status)??"",revision:int(x.revision)??1,assignmentId:validId(x.assignmentId)?x.assignmentId.toLowerCase():null,patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,assignedAt:time(x.assignedAt),equipment:Array.isArray(x.equipment)?x.equipment.filter(e=>typeof e==="string"):[],meta:isObj(x.meta)?x.meta:null,lastRoundAt:time(x.lastRoundAt),lastRoundBy:str(x.lastRoundBy),nextRoundDueAt:time(x.nextRoundDueAt),lastNews2:typeof x.lastNews2==="number"?x.lastNews2:null})):null,
  encounters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.encounterId)&&validId(x.patientId)).map(x=>({encounterId:x.encounterId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",startedAt:time(x.startedAt),updatedAt:time(x.updatedAt)})):null,
- doses:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.doseId)).map(x=>({doseId:x.doseId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,medication:str(x.medicationDisplay)??"",scheduledAt:time(x.scheduledAt),overdue:x.overdue===true})):null,
- tasks:b=>isObj(b)&&Array.isArray(b.tasks)?b.tasks.filter(x=>isObj(x)&&validId(x.taskId)).map(x=>({taskId:x.taskId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,description:str(x.description)??str(x.categoryDisplay)??"",category:str(x.categoryDisplay)??"",priority:str(x.priority)??"",status:str(x.status)??"",dueAt:time(x.dueAt),overdue:x.overdue===true,critical:x.critical===true,verificationPending:x.verificationPending===true})):null,
+ doses:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.doseId)).map(x=>({doseId:x.doseId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,medication:str(x.medicationDisplay)??"",scheduledAt:time(x.scheduledAt),overdue:x.overdue===true})):null,
+ tasks:b=>isObj(b)&&Array.isArray(b.tasks)?b.tasks.filter(x=>isObj(x)&&validId(x.taskId)).map(x=>({taskId:x.taskId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,description:str(x.description)??str(x.categoryDisplay)??"",category:str(x.categoryDisplay)??"",priority:str(x.priority)??"",status:str(x.status)??"",dueAt:time(x.dueAt),overdue:x.overdue===true,critical:x.critical===true,verificationPending:x.verificationPending===true,assignedBy:str(x.assignedBy)})):null,
  handovers:b=>isObj(b)&&Array.isArray(b.handovers)?b.handovers.filter(x=>isObj(x)&&validId(x.handoverId)).map(x=>({handoverId:x.handoverId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,status:str(x.status)??"",submittedAt:time(x.submittedAt),situation:str(x.situation),outstanding:Array.isArray(x.outstandingTaskIds)?x.outstandingTaskIds.length:0})):null,
  observations:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.alertId)).map(x=>({alertId:x.alertId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,kind:str(x.kind)??"",direction:str(x.direction),reason:str(x.reason),raisedAt:time(x.raisedAt),acknowledged:!!x.acknowledgedBy,resolved:x.resolved===true,route:str(x.route)??""})):null,
  duty:b=>{const list=Array.isArray(b)?b:isObj(b)&&Array.isArray(b.items)?b.items:null;if(!list)return null;

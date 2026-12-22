@@ -4,7 +4,6 @@
  * and prints that sheet alone through a hidden frame, so the workspace around it is never printed. Values come only from the blood bank service.
  */
 import {useCallback} from "react";
-import {usePrintLetterhead} from "../print/Letterhead";
 import catalog from "../../app/ui/printables/catalog-blo.json";
 import {slipHtml,SLIP_TEMPLATE,type SlipKind,type SlipLang,type SlipSection} from "../../lib/blood-bank/print-slip";
 import type {LabResult,TxEvent,Unit} from "../../lib/blood-bank/client";
@@ -66,11 +65,11 @@ export function reactionSections(lang:SlipLang,unit:Unit,events:TxEvent[],n:Name
  * from the preview, in its frame, so the workspace around it is never printed. Render node once in the screen.
  */
 export function useBloodSlip(lang:SlipLang){
- const head=usePrintLetterhead(lang);
  const {open,node}=usePreview(lang);
  const slip=useCallback((kind:SlipKind,sections:SlipSection[],warning?:string|null)=>{
   const heading=title(kind,lang);
-  open({title:heading,sections,warning,html:slipHtml({kind,lang,title:heading,hospital:head,sections,printedAt:showTime(new Date().toISOString()),warning})});
- },[head,lang,open]);
+  const printedAt=showTime(new Date().toISOString());
+  open({title:heading,sections,warning,html:hospital=>slipHtml({kind,lang,title:heading,hospital,sections,printedAt,warning})});
+ },[lang,open]);
  return {slip,node};
 }

@@ -2,7 +2,7 @@
 // The drawings' own sheets first, so the laboratory and pharmacy overrides come after them.
 import {Dw5} from "../../drawn/Dw5";
 import {Dw6} from "../../drawn/Dw6";
-import {createContext,createElement,lazy,Suspense,useContext,useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
+import {createContext,createElement,lazy,Suspense,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {alertVerdict,UNREAD_ALERTS} from "../../../lib/dashboards/alert-verdict.mjs";
@@ -23,7 +23,7 @@ import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import type {DrawerAsk} from "../../pharmacy/drawn/RxDrawers";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {uuidV4} from "../../../lib/uuid";
-import {useLabStock} from "../../lab/lab-drawn-bits";
+import {readLabSettings,useLabStock} from "../../lab/lab-drawn-bits";
 import {HomeScan,LabPatientPanel,MachineIcon,MachineLog,WaitingOrders,isReleased,machineState,onHospitalDay} from "./LabHomePanels";
 import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {pages as panelClass} from "../../lab/lab-classes";
@@ -37,7 +37,7 @@ import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,faile
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 // One icon set (Lucide, UI rules): the laboratory drawing's Tabler names are kept as aliases so each card still reads like the drawing.
-import {TriangleAlert as IconAlertTriangle,Barcode as IconBarcode,CalendarDays as IconCalendar,ChartLine as IconChartLine,SquareCheck as IconCheckbox,CircleCheck as IconCircleCheck,
+import {TriangleAlert as IconAlertTriangle,ScanBarcode as IconBarcode,CalendarDays as IconCalendar,ChartLine as IconChartLine,SquareCheck as IconCheckbox,CircleCheck as IconCircleCheck,
  Clock as IconClock,FileText as IconFileText,FlaskConical as IconFlask,ListChecks as IconListDetails,Printer as IconPrinter,QrCode as IconQrcode,Search as IconSearch,TestTube as IconTestPipe,
  PackageCheck,Package as IconPackage,ShieldCheck as IconShieldCheck,Wrench as IconTool,CalendarX as IconCalendarX,CalendarClock as IconCalendarClock,type LucideIcon as Icon} from "lucide-react";
 import styles from "./diagnostics.module.css";
@@ -88,15 +88,20 @@ export function useDiagnosticsReads(role:DiagnosticsRole,sessionKey:string,close
   if(shown.current!==session){shown.current=session;setReads({});setReadAt(null);}
   // A module this role cannot open is never requested; its reads stay "denied", which shows nothing.
   setReads(prev=>({...prev,...Object.fromEntries(SOURCES[role].filter(s=>closed.includes(s.module)).map(s=>[s.id,{phase:"denied"} as Read]))}));
-  const sources=SOURCES[role].filter(s=>!closed.includes(s.module));let left=sources.length;
+  const sources=SOURCES[role].filter(s=>!closed.includes(s.module));let left=sources.length,out=false,again:ReturnType<typeof setTimeout>|undefined;
   for(const source of sources)void readSource(source,controller.signal).then(result=>{
    if(controller.signal.aborted)return;
    setReads(prev=>({...prev,[source.id]:result}));
-   if(--left===0)setReadAt(Date.now());
+   if(result.phase==="unavailable")out=true;
+   if(--left>0)return;
+   setReadAt(Date.now());
+   // A list that could not be read is asked for again soon, without waiting for the next refresh; it stays "could not be read" until then.
+   if(out)again=setTimeout(()=>setTick(n=>n+1),8000);
   });
-  return ()=>controller.abort();
+  return ()=>{controller.abort();clearTimeout(again);};
  },[role,sessionKey,tick,closed.join(",")]);
- return {reads,readAt,refresh:()=>setTick(n=>n+1)};
+ // `round` counts the readings of the whole home: a card with a read of its own follows it, never `reads`, which changes once for every list that answers.
+ return {reads,readAt,round:tick,refresh:()=>setTick(n=>n+1)};
 }
 
 const show=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
@@ -292,7 +297,8 @@ function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;no
  */
 function useDrawnZoom(drawnWidth:number){
  const ref=useRef<HTMLDivElement>(null);const [zoom,setZoom]=useState<number|null>(null);
- useEffect(()=>{
+ // Before the first paint: measured after it, the page was seen at its drawn size and then shrank (TWO-14).
+ useLayoutEffect(()=>{
   const box=ref.current?.parentElement;if(!box||typeof ResizeObserver==="undefined")return;
   const fit=()=>{const w=box.clientWidth;setZoom(window.matchMedia("(min-width:1200px)").matches&&w>0?Math.round(Math.min(1.4,Math.max(.5,w/drawnWidth))*1000)/1000:null);};
   const watch=new ResizeObserver(fit);watch.observe(box);fit();
@@ -317,7 +323,7 @@ function useWho(user?:string|null,person?:ShellPerson|null):Who{
  * its drawn place and says in one short line that it is not available yet. The interventions and the register checks that the drawing
  * does not put on the home are on their own pages: Dispensing (dispensing exceptions) and Returns & Waste (movements to witness).
  */
-function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lang:Lang;now:number;who:Who;readAt:number|null;refresh:()=>void}){
+function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t:T;lang:Lang;now:number;who:Who;readAt:number|null;round:number;refresh:()=>void}){
  const fr=lang==="fr",w=(en:string,f:string)=>fr?f:en;
  const p=t.pharmacy,c=p.cols,v=pharmacyView(reads,now),g=TARGETS.pharmacy,medicine=useMedicineNames(lang);
  const qPhase=combinedPhase(reads,["queue"]),dPhase=combinedPhase(reads,["dispenses"]);
@@ -359,13 +365,13 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
  // Dose, frequency, duration, prescriber and dates: the medication service's own read of this prescription, as on the prescription page.
  const rxRef=chosen&&UUID_RE.test(String(chosen.orderRef??""))?String(chosen.orderRef).toLowerCase():"";
  const [rx,setRx]=useState<Row|null>(null);
- useEffect(()=>{setRx(null);if(!rxRef)return;let live=true;void medicationCall<Row>("GET","prescription/"+rxRef).then(r=>{if(live&&r.ok&&r.data&&typeof r.data==="object")setRx(r.data);});return()=>{live=false;};},[rxRef,readAt]);
+ useEffect(()=>{setRx(null);if(!rxRef)return;let live=true;void medicationCall<Row>("GET","prescription/"+rxRef).then(r=>{if(live&&r.ok&&r.data&&typeof r.data==="object")setRx(r.data);});return()=>{live=false;};},[rxRef,round]);
  const words=(x:unknown)=>x?String(x).replace(/[_.-]+/g," "):"";
  const staff=useStaffNames(),prescriber=rx?.prescriberId?staffName(staff,String(rx.prescriberId),lang):"";
  // Cover: the approved credit or exemption on the patient's open account (billing service). A refused read stays a dash, never "no cover".
  const coverRef=chosen&&UUID_RE.test(String(chosen.patientRef??""))?String(chosen.patientRef).toLowerCase():"";
  const [cover,setCover]=useState<Row|null>(null);
- useEffect(()=>{setCover(null);if(!coverRef)return;let live=true;void billingCall<Row>("GET","pharmacy-cover?"+new URLSearchParams({patient:coverRef}).toString()).then(r=>{if(live&&r.ok)setCover(r.data);});return()=>{live=false;};},[coverRef,readAt]);
+ useEffect(()=>{setCover(null);if(!coverRef)return;let live=true;void billingCall<Row>("GET","pharmacy-cover?"+new URLSearchParams({patient:coverRef}).toString()).then(r=>{if(live&&r.ok)setCover(r.data);});return()=>{live=false;};},[coverRef,round]);
  const covered=cover?.coverage&&typeof cover.coverage==="object"?cover.coverage as Row:null;
  const coverName=covered?[covered.kind==="CREDIT"?w("Credit","Crédit"):covered.kind==="EXEMPTION"?w("Exemption","Exonération"):words(covered.kind),covered.basisRef].filter(Boolean).join(" · "):"";
  const openCover=()=>setAsk(a=>({n:(a?.n??0)+1,kind:"cover",active:!!covered,lines:covered?[[w("Cover","Couverture"),coverName],...(covered.validUntil?[[w("Valid until","Valable jusqu’au"),when(lang,covered.validUntil,true)] as [string,string]]:[])]:[]}));
@@ -478,6 +484,8 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
  const commonTiles=v.common.map(m=>{const full=medicine(m.value),cut=full.indexOf(" · ");return {code:m.value,name:cut>0?full.slice(0,cut):full,form:cut>0?full.slice(cut+3):"",count:m.count};})
   .filter(m=>!find.trim()||(m.name+" "+m.form).toLowerCase().includes(find.trim().toLowerCase()));
  const drugInfo=go("M30-S02");
+ // A long name or post takes a second line in smaller letters (data-long), so neither is cut.
+ const jobLine=[who.job??(who.name?p.title:null),who.department??p.title].filter((x,i,a)=>x&&a.indexOf(x)===i).join(" | ");
 
  return <Dw5><div className={ph.phHome} lang={lang} data-seal-home={seal?"":undefined} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined} data-role-home data-diagnostics-home="pharmacy" ref={root}>
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
@@ -485,9 +493,9 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
       releases show above the cards when there are any. On the drawn page they are where the drawing puts them: the Stop and Denied status
       pills and actions in the queue rows, STAT as Urgent in the queue, expired stock first in Stock Alerts; and on the Prescription Queue page. */}
   {!drawn.style&&(items.length>0||down>0)&&<Retry.Provider value={{refresh,lang}}><UrgentStrip role="pharmacy" reads={reads} t={t} now={now}/></Retry.Provider>}
-  <div className={ph.phCanvas} ref={drawn.ref} style={drawn.style}>
-   <section className={ph.phWelcome} aria-label={w("Welcome","Bienvenue")}><span>{w("Welcome back,","Bon retour,")}</span><b title={who.name??p.title}>{who.name??p.title}</b>
-    <small>{[who.job??(who.name?p.title:null),who.department??p.title].filter((x,i,a)=>x&&a.indexOf(x)===i).join(" | ")}</small><small suppressHydrationWarning>{today}</small></section>
+  <div className={ph.phFit}><div className={ph.phCanvas} ref={drawn.ref} style={drawn.style}>
+   <section className={ph.phWelcome} data-long={(who.name??p.title).length>15||jobLine.length>30?"":undefined} aria-label={w("Welcome","Bienvenue")}><span>{w("Welcome back,","Bon retour,")}</span><b title={who.name??p.title}>{who.name??p.title}</b>
+    <small title={jobLine}>{jobLine}</small><small suppressHydrationWarning>{today}</small></section>
    <div className={ph.phKpis} data-kpi-row role="group" aria-label={p.kpis}>
     {stat(0,FileText,ph.phBlueBg,w("Prescription Queue","File des ordonnances"),qText,
      known(qPhase)?<><span className={ph.phRed}>{w(`${urgentCount} Urgent`,`${urgentCount} urgentes`)}</span>{w(` · ${normalCount} Normal · ${counselCount} couns.`,` · ${normalCount} normales · ${counselCount} cons.`)}</>:stateFor(qPhase,t)?.message,g.queue)}
@@ -535,7 +543,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
     </section>
     <section id="diag-detail" className={ph.phCard+" "+ph.phDetail} aria-labelledby="ph-detail-title"><h2 id="ph-detail-title" className={ph.phH}>{w("Patient & Prescription Details","Détails du patient et de l’ordonnance")}</h2>
      {/* The drawn "Patient Verified" pill stays hidden: no read yet says whether this patient's identity was checked, and the screen never makes that claim (P20). */}
-     {!chosen?<div className={ph.phTabBody}><StateMessage kind={qPhase==="ready"||qPhase==="empty"?"empty":"unavailable"} message={w("No prescription to show.","Aucune ordonnance à afficher.")}/></div>:<>
+     {!chosen?<div className={ph.phTabBody}><StateMessage {...(known(qPhase)?{kind:"empty",message:w("No prescription to show.","Aucune ordonnance à afficher.")}:stateFor(qPhase,t)??{kind:"loading",message:t.loading}) as StateProps}/></div>:<>
      <div className={ph.phBox}><span className={ph.phBigAv+" "+ph["av"+(chosenAt%8)]} aria-hidden="true">{initials(show(chosen.patientLabel))}</span>{prescriptionHref(chosen.orderRef)?<b><Link href={prescriptionHref(chosen.orderRef)!} className={ph.phName} onClick={e=>nav(e,prescriptionHref(chosen.orderRef)!)} aria-label={w("Open the full prescription of ","Ouvrir l’ordonnance complète de ")+show(chosen.patientLabel)}>{show(chosen.patientLabel)}</Link></b>:<b>{show(chosen.patientLabel)}</b>}
       {/* Drawn: prescription number • date time. No read gives a prescription number, so it is a dash. */}
       <span>—{chosen.updatedAt||chosen.orderedAt?<>{" \u00a0•\u00a0 "}{when(lang,chosen.updatedAt??chosen.orderedAt,true)}{" \u00a0"}{clock(chosen.updatedAt??chosen.orderedAt)}</>:null}</span>
@@ -591,7 +599,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
     :<ul aria-label={p.stockAlerts}>{alerts.slice(0,5).map(a=>{const to=a.href??go(a.to);const body=<><PillBottle aria-hidden="true"/><span>{a.name}</span><strong>{a.units}{/\d$/.test(a.units)?w(" units"," unités"):""}</strong><span className={"pill"+" "+ph.pillA+" "+a.cls}>{a.word}</span></>;
      return <li key={a.key}>{to?<Link href={to} onClick={e=>nav(e,to)}>{body}</Link>:<a>{body}</a>}</li>;})}</ul>}
    </section>}
-  </div>
+  </div></div>
   {/* Outside the zoomed canvas, so a drawer is never scaled with the page. A finished step reads the home again. */}
   {ask&&<Suspense fallback={null}><PharmacyDrawers ask={ask} onChanged={refresh}/></Suspense>}
  </div></Dw5>;
@@ -628,22 +636,23 @@ function useFitName(name:string,zoom?:unknown){
  return {ref,style:size?{fontSize:size+"px"}:undefined,wrap:size===15};
 }
 
-/** The first result of each of the latest result orders: the list reads carry no values, so up to five are read one by one. */
+/** The first result of each of the latest result orders: the list reads carry no values, so those of up to five orders are read together, in one call. */
 function useResultValues(orders:string[]){
  const [values,setValues]=useState<Record<string,string>>({});
  const key=orders.join(",");
  useEffect(()=>{
+  if(!key)return;
   const controller=new AbortController();
-  for(const id of key?key.split(","):[])
-   fetch("/api/lab/proxy/orders/"+id+"/results",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal:controller.signal})
-    .then(async res=>{const body=await res.json() as {results?:Row[]};const r=body.results?.[0];if(res.ok&&r)setValues(v=>({...v,[id]:[r.value??r.valueNumeric??r.valueText,r.unit].filter(x=>x!==null&&x!==undefined&&x!=="").join(" ")}));})
-    .catch(()=>{});
+  fetch("/api/lab/proxy/results/first/"+key.toLowerCase(),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal:controller.signal})
+   .then(async res=>{const body=await res.json() as {results?:Row[]};if(!res.ok||!Array.isArray(body.results))return;
+    setValues(Object.fromEntries(body.results.map(r=>[String(r.orderId),[r.valueNumeric??r.valueText,r.unit].filter(x=>x!==null&&x!==undefined&&x!=="").join(" ")])));})
+   .catch(()=>{});
   return ()=>controller.abort();
  },[key]);
  return values;
 }
 
-function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;who:Who}){
+function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:number;who:Who;round:number}){
  const fr=lang==="fr",w=(en:string,f:string)=>fr?f:en;
  const l=t.laboratory,v=labView(reads,now),g=TARGETS.laboratory;
  const facility=useFacilityProfile() as {name?:string|null};
@@ -655,12 +664,12 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
  useEffect(()=>{const open=()=>setPanel("scan");window.addEventListener("medicuria:scan-barcode",open);return()=>window.removeEventListener("medicuria:scan-barcode",open);},[]);
  // The hospital's own time targets for a STAT and an urgent sample (GET lab-settings); a priority without a target is never called late.
  const [targets,setTargets]=useState<{stat:number|null;urgent:number|null}>({stat:null,urgent:null});
- useEffect(()=>{let live=true;void bff<Row>("lab","GET","lab-settings").then(r=>{if(!live||!r.ok)return;const m=(x:unknown)=>{const n=Number(x);return Number.isFinite(n)&&n>0?n:null;};setTargets({stat:m(r.data?.statTurnaroundMinutes),urgent:m(r.data?.urgentTurnaroundMinutes)});});return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;void readLabSettings().then(r=>{if(!live||!r)return;const m=(x:unknown)=>{const n=Number(x);return Number.isFinite(n)&&n>0?n:null;};setTargets({stat:m(r.statTurnaroundMinutes),urgent:m(r.urgentTurnaroundMinutes)});});return()=>{live=false;};},[]);
  const [analyzers,setAnalyzers]=useState<Row[]|null>(null);
  useEffect(()=>{let live=true;void bff<{analyzers:Row[]}>("lab","GET","analyzers").then(r=>{if(live)setAnalyzers(r.ok&&Array.isArray(r.data?.analyzers)?r.data.analyzers:null);});return()=>{live=false;};},[]);
  const labStock=useLabStock();
  const stockCount=(f:(l:NonNullable<typeof labStock.lots>[number])=>boolean)=>labStock.lots?new Set(labStock.lots.filter(f).map(l=>l.itemId)).size:null;
- const stockFigures=[stockCount(l=>!l.low&&l.statusWord!=="EXPIRED"&&l.statusWord!=="EXPIRING"),stockCount(l=>l.low),stockCount(l=>l.statusWord==="EXPIRED"),stockCount(l=>l.statusWord==="EXPIRING")];
+ const stockFigures=[stockCount(l=>!l.low&&l.statusWord!=="EXPIRED"&&l.statusWord!=="EXPIRING"),labStock.lowUnread?null:stockCount(l=>l.low),stockCount(l=>l.statusWord==="EXPIRED"),stockCount(l=>l.statusWord==="EXPIRING")];
  const ordersOf=(status:string)=>{const r=reads[("orders-"+status) as keyof Reads] as Read|undefined;return r&&"rows" in r&&Array.isArray(r.rows)?r.rows as Row[]:[];};
  const recent=[...ordersOf("PROCESSED"),...ordersOf("VERIFIED")].sort((a,b)=>String(b.requestedAt??"").localeCompare(String(a.requestedAt??""))).slice(0,5);
  const values=useResultValues(recent.map(r=>String(r.orderId??"")).filter(x=>UUID_RE.test(x)));
@@ -723,7 +732,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
  const benchPhase=combinedPhase(reads,["bench"]);
  // Today against yesterday up to the same hour, in the hospital's day (GET day-figures). A refused or failed read keeps the counts of the lists.
  const [day,setDay]=useState<{today?:Record<string,number>;previousDay?:Record<string,number>;late?:number}|null>(null);
- useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[reads]);
+ useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[round]);
  const figure=(key:string,other:number|null)=>typeof day?.today?.[key]==="number"?day.today[key]!:other;
  const trendOf=(i:number)=>{
   if(i===3)return typeof day?.late==="number"?day.late+" "+w("late","en retard"):"—";
@@ -785,7 +794,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   <div className={lab.lhCanvas} ref={drawn.ref} style={drawn.style}>
   <section className={lab.lhWelcome}><span>{w("Welcome back,","Bon retour,")}</span><strong ref={fit.ref} style={fit.style} data-fit={fit.wrap?"wrap":undefined}>{who.name??l.title}</strong>
    <small>{[who.job??(who.name?l.title:null),who.department??facility.name].filter(Boolean).join("  |  ")}</small>
-   <small suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></section>
+   <small suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone()??undefined})}</small></section>
   {kpis.map((k,i)=>{const I=k.icon,to=target(k.to);
    const body=<><span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span>
     {/* The drawn trend beside the figure: no read gives yesterday's figure, so the place shows a dash, never a made-up percentage. */}
@@ -817,7 +826,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
     <span><b>{total}</b><small>{w("Samples","Échantillons")}</small></span></div>
    <ul className={lab.lhLegend}>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
 
-  <section className={lab.lhEquipment}><header><h2 className={("h "+lab.lhH)}>{w("Equipment status","État des équipements")}</h2>{link(LAB_PAGE_ROUTES.equipment,w("View All","Tout voir")+(analyzers&&analyzers.length>6?" ("+analyzers.length+")":""),"link "+lab.lhLink)}</header>{analyzers===null?notConnected(w("Analyzers could not be read.","Les analyseurs n’ont pas pu être lus.")):analyzers.length===0?notConnected(w("No analyzers registered yet.","Aucun analyseur enregistré pour l’instant.")):<ul className={lab.lhMachines}>{analyzers.slice(0,6).map(a=>{const x=machineState(a,lang);return <li key={String(a.analyzerId??a.analyzerCode)}><button type="button" className={lab.lhMachine} aria-haspopup="dialog" onClick={()=>setMachine(a)}>
+  <section className={lab.lhEquipment}><header><h2 className={("h "+lab.lhH)}>{w("Equipment status","État des équipements")}</h2>{link(LAB_PAGE_ROUTES.equipment,w("View All","Tout voir")+(analyzers&&analyzers.length>6?" ("+analyzers.length+")":""),"link "+lab.lhLink)}</header>{analyzers===null?notConnected(w("Analysers could not be read.","Les analyseurs n’ont pas pu être lus.")):analyzers.length===0?notConnected(w("No analysers registered yet.","Aucun analyseur enregistré pour l’instant.")):<ul className={lab.lhMachines}>{analyzers.slice(0,6).map(a=>{const x=machineState(a,lang);return <li key={String(a.analyzerId??a.analyzerCode)}><button type="button" className={lab.lhMachine} aria-haspopup="dialog" onClick={()=>setMachine(a)}>
     <MachineIcon name={machineName(a)}/><span>{machineName(a)}</span><i className={"dot "+lab.lhDot} data-dot={x.dot} aria-hidden="true"/><span className={"pill "+lab.lhPill} data-tone={x.tone}>{x.label}</span></button></li>;})}</ul>}</section>
 
   <section className={lab.lhRecent}><header><h2 className={("h "+lab.lhH)}>{w("Recent results","Résultats récents")}</h2>{viewAll(LAB_PAGE_ROUTES.results)}</header>
@@ -830,10 +839,10 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
      {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{w("No result yet.","Aucun résultat.")}</td></tr>}</tbody></table></div></section>
 
   <section className={lab.lhStock}><header><h2 className={("h "+lab.lhH)}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>
-   {/* The drawn four lines; laboratory reagents are not read from the stores yet, so each figure is a dash, never a number. */}
-   <ul className={lab.lhStockRows} title={labStock.lots?undefined:w("Not available yet: laboratory reagents are not read from the stores.","Pas encore disponible : les réactifs du laboratoire ne sont pas lus depuis le magasin.")}>
+   {/* The drawn four lines from the hospital stores. A figure that was not read is a dash, never zero; the words over it say why. */}
+   <ul className={lab.lhStockRows} title={labStock.problem==="denied"?w("Your account may not read the hospital stores.","Votre compte ne peut pas lire le magasin de l’hôpital."):labStock.problem?w("The hospital stores could not be read.","Le magasin de l’hôpital n’a pas pu être lu."):undefined}>
     {([[IconFlask,lab.lhBlue,w("Reagents in stock","Réactifs en stock")],[IconAlertTriangle,lab.lhOrange,w("Low stock","Stock bas")],[IconCalendarX,lab.lhRed,w("Expired","Périmé")],[IconCalendarClock,lab.lhAmber,w("Expiring within 30 days","Expire sous 30 jours")]] as [Icon,string,string][]).map(([I,tone,label],fi)=>{const to=target(LAB_PAGE_ROUTES.reagents);
-     const body=<><span className={tone}><I aria-hidden="true"/></span><span>{label}</span><b>{stockFigures[fi]??"—"}</b></>;
+     const body=<><span className={tone}><I aria-hidden="true"/></span><span>{label}</span><b>{countText(t,stockFigures[fi],labStock.partial)}</b></>;
      return <li key={label}>{to?<Link href={to} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span>{body}</span>}</li>;})}</ul></section>
 
   <section id="diag-urgent" className={lab.lhAlerts} data-urgent-strip><header><h2 className={("h "+lab.lhH)}>{w("Alerts & notifications","Alertes et notifications")}</h2>{viewAll("M37-S01")}</header><h3 className="visually-hidden">{t.urgentTitle}</h3>
@@ -1060,14 +1069,14 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
 /** Presentational home for one diagnostics role: title, urgent banner, quick actions, one tabbed card of work lists with a second panel beside it; reads are passed in so the page and tests share one renderer. */
 const ROLE_ICON:Record<DiagnosticsRole,typeof Pill>={pharmacy:Pill,laboratory:FlaskConical,imaging:ScanLine,bloodbank:Droplet};
 const NOBODY:Who={name:null,job:null,department:null};
-export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now(),who=NOBODY}:{role:DiagnosticsRole;lang:Lang;reads:Reads;readAt:number|null;refresh:()=>void;now?:number;who?:Who}){
+export function DiagnosticsView({role,lang,reads,readAt,round=0,refresh,now=Date.now(),who=NOBODY}:{role:DiagnosticsRole;lang:Lang;reads:Reads;readAt:number|null;round?:number;refresh:()=>void;now?:number;who?:Who}){
  useFacilityProfile();
  const t=DIAGNOSTICS_TEXT[lang] as T,head=t[role];
  // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
  const actions:HomeAction[]=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target?[{key,label,href:target,icon:ROLE_ICON[role]}]:[];});
- if(role==="laboratory")return <Retry.Provider value={{refresh,lang}}><LabHome reads={reads} t={t} lang={lang} now={now} who={who}/></Retry.Provider>;
+ if(role==="laboratory")return <Retry.Provider value={{refresh,lang}}><LabHome reads={reads} t={t} lang={lang} now={now} who={who} round={round}/></Retry.Provider>;
  // The pharmacist home is the owner's drawing itself (its own welcome card and quick actions), so it is not framed by RoleHome.
- if(role==="pharmacy")return <PharmacyHome reads={reads} t={t} lang={lang} now={now} who={who} readAt={readAt} refresh={refresh}/>;
+ if(role==="pharmacy")return <PharmacyHome reads={reads} t={t} lang={lang} now={now} who={who} readAt={readAt} round={round} refresh={refresh}/>;
  return <RoleHome lang={lang} now={new Date(now)} role={`${head.title} · ${head.subtitle}`} note={readAt!==null?fill(t.updated,{t:when(lang,readAt)}):undefined} actions={actions} onRefresh={refresh}
   attributes={{"data-diagnostics-home":role}}>
   <Retry.Provider value={{refresh,lang}}><DashboardGrid>
@@ -1079,7 +1088,7 @@ export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now(),w
 }
 
 export function DiagnosticsDashboard({role,lang,sessionKey,closed,user,person}:{role:DiagnosticsRole;lang:Lang;sessionKey:string;closed?:readonly string[];user?:string|null;person?:ShellPerson|null}){
- const {reads,readAt,refresh}=useDiagnosticsReads(role,sessionKey,closed);
+ const {reads,readAt,round,refresh}=useDiagnosticsReads(role,sessionKey,closed);
  const who=useWho(user,person);
- return <DiagnosticsView role={role} lang={lang} reads={reads} readAt={readAt} refresh={refresh} who={who}/>;
+ return <DiagnosticsView role={role} lang={lang} reads={reads} readAt={readAt} round={round} refresh={refresh} who={who}/>;
 }

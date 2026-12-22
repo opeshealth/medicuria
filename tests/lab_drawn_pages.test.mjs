@@ -81,7 +81,7 @@ test("the drawn toolbars: Register sample opens the request, Scan is not faked, 
  assert.match(bench,/href=\{screenPath\("M11-S02"\)\}><Plus aria-hidden="true"\/>\{t\.bar\.register\}/);
  assert.match(bench,/disabled title=\{t\.bar\.scanNotBuilt\}/);
  assert.match(steps,/<PrintWorklist list=\{list\}\/>/);
- for(const part of ["usePrintLetterhead(lang)","<PrintLetterhead ","<PrintFooter ","<PrintWatermark ","createPortal(","<LabPaperPreview "])assert.ok(print.includes(part),part);
+ for(const part of ["usePrintLetterhead(lang,!!(openedAt||printedAt))","<PrintLetterhead ","<PrintFooter ","<PrintWatermark ","createPortal(","<LabPaperPreview "])assert.ok(print.includes(part),part);
  // Record before print: the release is recorded (copy number, QR) and printWithRelease then opens the browser print; no bare window.print().
  assert.match(print,/printWithRelease\(\{documentKind:"LAB_WORKLIST"/);assert.doesNotMatch(print,/window\.print\(\)/);
  assert.match(read(web+"components/print/print-release.ts"),/export async function printWithRelease[\s\S]*?recordPrintRelease\([\s\S]*?publish\(rel\)[\s\S]*?\(nativePrint\?\?window\.print\)\.call\(window\)/);

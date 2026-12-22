@@ -19,7 +19,7 @@ V53 = (CC / 'db/migration/V053__platform_safety_state_m01_hook.sql').read_text(e
 P = '/api/v1/clinical'
 ROUTES = {('GET', P + '/patients/{id}/allergies'), ('POST', P + '/patients/{id}/allergies'), ('GET', P + '/allergies/{id}'), ('PATCH', P + '/allergies/{id}'),
           ('POST', P + '/patients/{id}/allergy-assessments'), ('GET', P + '/patients/{id}/allergy-reconciliations'), ('POST', P + '/patients/{id}/allergy-reconciliations'),
-          ('POST', P + '/allergy-reconciliations/{id}/decision'), ('GET', P + '/allergy-reconciliations'), ('GET', P + '/patients/{id}/allergy-feed'),
+          ('POST', P + '/allergy-reconciliations/{id}/decision'), ('GET', P + '/allergy-reconciliations'), ('GET', P + '/allergy-summaries'), ('GET', P + '/patients/{id}/allergy-feed'),
           ('POST', P + '/safety-config/{id}'), ('GET', P + '/safety-config/{id}/{id}'), ('POST', P + '/safety-config/{id}/{id}/approve')}
 ENTRY = {'type', 'verificationStatus', 'substance', 'sourceType'}
 ENTRY_OPT = {'category', 'criticality', 'clinicalStatus', 'reactions', 'onsetOn', 'sourceRef', 'reasonCode'}

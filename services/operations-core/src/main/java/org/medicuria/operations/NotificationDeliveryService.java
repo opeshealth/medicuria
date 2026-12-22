@@ -946,6 +946,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   */
  private List<Map<String,Object>> inboxRows(OperationWorkflow.Actor a,Instant before,UUID beforeId,int limit,UUID itemId){
   return jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
+   "CASE WHEN i.fields->>'routingRef' LIKE 'page:/workforce/%' THEN substr(i.fields->>'routingRef',6) END AS deep_link,"+
    "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,"+
    "(SELECT r.read_at FROM medicuria_operations.notification_reads r WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.item_id=n.item_id AND r.actor_id=?) AS read_at,"+
    "(n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND n.local_escalated_at IS NOT NULL) OR (n.state='DELIVERED' AND "+OperationsConnectorService.ESCALATION+")) AS \"actionRequired\","+
@@ -1007,21 +1008,26 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   * {@code staff-message} template the dispatcher renders for internal delivery exists and is active.
   * The sender's own words are stored as the item description and read back by the recipient's inbox;
   * they are never used as a template body (template governance stays with m37:approve/activate).
-  * One command id per intent: a retry replays the same item.
+  * One command id per intent: a retry replays the same item. link: a staff page of this web application, or null.
   */
  public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
-   String title,String body,String severity,String locale){
+   String title,String body,String severity,String locale){return compose(a,commandId,recipientRef,title,body,severity,locale,null);}
+ public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
+   String title,String body,String severity,String locale,String link){
   a.require("m37:create");
-  return message(a,null,commandId,recipientRef,title,body,severity,locale);
+  // Only an address inside the staff pages: never another site, never a query that could carry data.
+  if(link!=null&&!STAFF_PAGE.matcher(link).matches())throw new WorkflowViolation("invalid_reference");
+  return message(a,link==null?null:"page:"+link,commandId,recipientRef,title,body,severity,locale,false);
  }
+ private static final java.util.regex.Pattern STAFF_PAGE=java.util.regex.Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}");
  /** SystemMessages: a message another module sends through M37's api, recorded as created by onBehalfOf and sent by the module. */
  @Override public UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale){
   if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
   if(recipientStaff==null)throw new WorkflowViolation("invalid_recipient");
-  return message(onBehalfOf,fromModule,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale).id();
+  return message(onBehalfOf,"module:"+fromModule,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale,true).id();
  }
- private OperationWorkflow.Item message(OperationWorkflow.Actor a,String fromModule,UUID commandId,String recipientRef,
-   String title,String body,String severity,String locale){
+ private OperationWorkflow.Item message(OperationWorkflow.Actor a,String routing,UUID commandId,String recipientRef,
+   String title,String body,String severity,String locale,boolean fromModule){
   if(commandId==null)throw new WorkflowViolation("idempotency_key_required");
   String recipient=recipientRef==null?"":recipientRef.trim();
   if(recipient.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))recipient="staff:"+recipient;
@@ -1038,7 +1044,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   Map<String,Object> fields=new LinkedHashMap<>();
   fields.put("title",title.trim());fields.put("recipientRef",recipient);fields.put("templateRef","staff-message");
   fields.put("channel","internal");fields.put("description",body.trim());fields.put("severity",sev);
-  if(fromModule!=null)fields.put("routingRef","module:"+fromModule);
+  if(routing!=null)fields.put("routingRef",routing);
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text",a.cell()+"|"+a.facility()+"|staff-message|"+loc);
    Integer active=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.notification_templates "+
@@ -1054,7 +1060,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
      "VALUES(?,?,?,?,?,?,true,?)",a.cell(),a.facility(),"staff-message",v,loc,neutral,a.actor());
    }
    var req=new OperationsApi.NewItem("MESSAGE",fields,commandId);
-   return fromModule==null?store.create(a,"M37",req):store.createForModule(a,"M37",req);
+   return fromModule?store.createForModule(a,"M37",req):store.create(a,"M37",req);
   });
  }
 

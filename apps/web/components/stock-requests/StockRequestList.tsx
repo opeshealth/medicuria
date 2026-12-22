@@ -10,7 +10,7 @@ import {ArrowRight,ClipboardList,Plus,Search} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {failure,getRequestUnits,listRequests,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TABS,PRIORITY} from "../../lib/stock-requests/labels";
-import {LoadProblem,PageHead,PriorityPill,StatusPill,css,cx,useDates,useReceptionUnit,useStockText,type Loaded} from "./shared";
+import {LoadProblem,NoUnit,PageHead,PriorityPill,StatusPill,css,cx,useDates,useReceptionUnit,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 
@@ -29,7 +29,8 @@ export function StockRequestList(){
  const [q,setQ]=useState("");
  const [page,setPage]=useState(1);
 
- useEffect(()=>{getRequestUnits().then(value=>setUnits({state:"ok",value}),e=>setUnits({state:"failed",f:failure(e)}));},[]);
+ const loadUnits=useCallback(()=>{getRequestUnits().then(value=>setUnits({state:"ok",value}),e=>setUnits({state:"failed",f:failure(e)}));},[]);
+ useEffect(loadUnits,[loadUnits]);
  const load=useCallback(()=>{
   setRows({state:"loading"});
   listRequests({scope:"mine",unit:unit||null}).then(value=>setRows({state:"ok",value}),e=>setRows({state:"failed",f:failure(e)}));
@@ -70,10 +71,10 @@ export function StockRequestList(){
      {units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
     </select></label>}
    {/* Offered only while the service has not refused: a person who may not ask for stock is not sent into a form that cannot be saved. */}
-   {!(units.state==="ok"&&units.value.length===0)&&!refused&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
+   {units.state==="ok"&&units.value.length>0&&!refused&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
   </PageHead>
 
-  {units.state==="ok"&&units.value.length===0?<StateMessage kind="denied" lang={lang} message={t.noUnit}/>:
+  {units.state==="ok"&&units.value.length===0?<NoUnit lang={lang} t={t} onRetry={()=>{loadUnits();load();}}/>:
   rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:<>
    <div className={css.tabs} role="group" aria-label={t.status}>
     <button type="button" className={css.tab} aria-pressed={tab==="ALL"} onClick={()=>{setTab("ALL");setPage(1);}}>{t.all} <b>{all.length}</b></button>

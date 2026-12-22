@@ -19,9 +19,7 @@ import {setPatientHandoff,takePatientHandoff} from "../../../components/encounte
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,listIn,drawnStyles} from "../../../components/nursing/NursePage";
 import {Bars,Ring,type ChartRow} from "../../../components/dashboards/nurse/NurseCharts";
-/** A wait in words that fit the drawn "Waiting" cell: minutes, then hours and minutes, then days and hours. */
-const waitText=(minutes:number,lang:"en"|"fr")=>{const m=Math.max(0,Math.round(minutes));if(m<60)return `${m} min`;const d=Math.floor(m/1440),h=Math.floor((m%1440)/60),r=m%60;
- if(d>0)return lang==="fr"?`${d} j ${h} h`:`${d} d ${h} h`;return lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`;};
+import {waitText} from "../../../lib/wait-text";
 import {ArrowDown,RefreshCcw,BedDouble,Check,ClipboardCheck,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RotateCcw,Siren,SlidersHorizontal,Stethoscope,TriangleAlert,UserRoundCheck,UserRoundPlus,Users,X} from "lucide-react";
 /** Drawn "Arrivals" ring: the patients in the queue by their state, in the order the states first appear. */
 function stateRows(labels:string[]):ChartRow[]{const m=new Map<string,number>();for(const l of labels)m.set(l,(m.get(l)??0)+1);return [...m.entries()];}

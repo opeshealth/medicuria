@@ -106,6 +106,21 @@ public final class WardRoundJdbc {
   Stay stay=stay(a,encounter);
   return NursingDb.tx(connections,c->list(c,a,encounter,stay));
  }
+ /**
+  * The checks of several stays, each read exactly as {@link #checks} reads one. A stay whose checks may not or cannot be read keeps its place
+  * with the refusal as its code, so a list never shows it as having nothing to do. A caller without the right is refused as a whole.
+  */
+ public List<Map<String,Object>> checksTogether(TrustedAccessContext a,List<UUID> encounters){
+  NursingDb.need(a,READ);
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(UUID encounter:encounters){
+   Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",encounter.toString());
+   try{m.put("wardChecks",checks(a,encounter));m.put("code",null);}
+   catch(Refused r){if(r.code().equals("permission_denied"))throw r;m.put("wardChecks",null);m.put("code",r.code());}
+   out.add(m);
+  }
+  return out;
+ }
  private static final List<String> SOURCES=List.of("CARE_PLAN","ORDER","DIAGNOSIS_DEFAULT","ADDED");
  private static Map<String,Object> check(String kind,String source,String dueAt,String reason,String addedBy,String addedAt){
   Map<String,Object> m=new LinkedHashMap<>();m.put("kind",kind);m.put("source",source);m.put("dueAt",dueAt);m.put("reason",reason);m.put("addedBy",addedBy);m.put("addedAt",addedAt);return m;

@@ -58,6 +58,8 @@ public final class StockRequestService {
   *  LABORATORY unit; an administrator can switch this off (1 = allowed, the drawn default; 0 = refused even with m22:request). */
  static final String SETTING_LAB_MAY_REQUEST = "m22.laboratory.mayRequestStock";
  static final String LAB_UNIT = "LABORATORY";
+ /** 1 = the department HR recorded for a person gives their request unit (default); 0 = only people added by the stock office may request. */
+ static final String SETTING_UNIT_FROM_DEPARTMENT = "request_unit_from_department";
 
  // ---------------------------------------------------------------- helpers
  private static String code(String v) {
@@ -393,10 +395,69 @@ public final class StockRequestService {
  }
 
  // ---------------------------------------------------------------- reads: units, catalogue, lists, one request
- public List<Map<String, Object>> requestUnits(OperationWorkflow.Actor a) {
+ /** One department of the signed-in person as the staff register names it; head: HR recorded them as its head. */
+ public record Department(String code, String name, boolean head) {}
+ /** A department name or code in the form of a unit code: capitals without accents, anything else an underscore. */
+ static String unitKey(String v) {
+  if (v == null) return "";
+  String s = java.text.Normalizer.normalize(v, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT)
+    .replaceAll("[^A-Z0-9]+", "_").replaceAll("^_+|_+$", "");
+  return s.length() > 32 ? s.substring(0, 32).replaceAll("_+$", "") : s;
+ }
+ /** The unit a department asks for: the one with its code, else the one with its name in either language, else null. */
+ static String unitOfDepartment(Department d, List<Map<String, Object>> units) {
+  String code = unitKey(d.code()), name = unitKey(d.name());
+  for (var u : units) if (!code.isEmpty() && code.equals(u.get("unit_code"))) return (String) u.get("unit_code");
+  for (var u : units)
+   if (!name.isEmpty() && (name.equals(u.get("unit_code")) || name.equals(unitKey((String) u.get("name_en"))) || name.equals(unitKey((String) u.get("name_fr")))))
+    return (String) u.get("unit_code");
+  return null;
+ }
+ /**
+  * Keeps the memberships the staff register gives this person (setting request_unit_from_department). A department without a request unit
+  * gets one, with the department's own code and name. A membership an administrator gave is never touched. HR decides who is in which
+  * department, so nobody gives themselves a unit here. {@code null}: HR could not be read, nothing changes.
+  */
+ private void followDepartment(OperationWorkflow.Actor a, List<Department> departments) {
+  boolean on = settingOn(a, SETTING_UNIT_FROM_DEPARTMENT);
+  if (on && departments == null) return;
+  Map<String, String> wanted = new LinkedHashMap<>();
+  if (on) {
+   String units = "SELECT unit_code,name_en,name_fr,active FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? ORDER BY unit_code";
+   for (Department d : departments) {
+    var all = jdbc.queryForList(units, a.cell(), a.facility());
+    String unit = unitOfDepartment(d, all);
+    if (unit == null) {
+     unit = unitKey(d.code()).length() >= 2 ? unitKey(d.code()) : unitKey(d.name());
+     if (unit.length() < 2 || d.name() == null || d.name().isBlank()) continue;
+     String title = d.name().strip();
+     if (jdbc.update("INSERT INTO medicuria_operations.stock_request_units (cell_id,facility_id,unit_code,name_en,name_fr,active) "
+       + "VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING", a.cell(), a.facility(), unit, title, title) == 1)
+      audit(a, "STOCK_UNIT_FROM_DEPARTMENT", null, null, UUID.randomUUID(), null, unit);
+    }
+    wanted.merge(unit, d.head() ? "HEAD" : "REQUESTER", (x, y) -> "HEAD".equals(x) ? x : y);
+   }
+  }
+  for (var m : jdbc.queryForList("SELECT unit_code,role FROM medicuria_operations.stock_request_unit_members "
+    + "WHERE cell_id=? AND facility_id=? AND actor_id=? AND source='DEPARTMENT'", a.cell(), a.facility(), a.actor())) {
+   String unit = (String) m.get("unit_code");
+   if (m.get("role").equals(wanted.get(unit))) continue;
+   if (jdbc.update("DELETE FROM medicuria_operations.stock_request_unit_members WHERE cell_id=? AND facility_id=? AND unit_code=? "
+     + "AND actor_id=? AND source='DEPARTMENT'", a.cell(), a.facility(), unit, a.actor()) == 1)
+    audit(a, "STOCK_UNIT_MEMBER_LEFT_DEPARTMENT", null, null, UUID.randomUUID(), null, unit);
+  }
+  for (var w : wanted.entrySet())
+   if (jdbc.update("INSERT INTO medicuria_operations.stock_request_unit_members (cell_id,facility_id,unit_code,actor_id,role,source) "
+     + "VALUES (?,?,?,?,?,'DEPARTMENT') ON CONFLICT DO NOTHING", a.cell(), a.facility(), w.getKey(), a.actor(), w.getValue()) == 1)
+    audit(a, "STOCK_UNIT_MEMBER_FROM_DEPARTMENT", null, null, UUID.randomUUID(), null, w.getKey() + "|" + w.getValue());
+ }
+ public List<Map<String, Object>> requestUnits(OperationWorkflow.Actor a) { return requestUnits(a, null); }
+ /** The person's own request units. {@code departments}: what the staff register says about them, null when it could not be read. */
+ public List<Map<String, Object>> requestUnits(OperationWorkflow.Actor a, List<Department> departments) {
   a.require("m22:request");
   return store.scoped(a, () -> {
    ensureUnits(a);
+   followDepartment(a, departments);
    Map<String, String> roles = new HashMap<>();
    for (var m : jdbc.queryForList("SELECT unit_code,role FROM medicuria_operations.stock_request_unit_members "
      + "WHERE cell_id=? AND facility_id=? AND actor_id=?", a.cell(), a.facility(), a.actor()))
@@ -441,13 +502,13 @@ public final class StockRequestService {
   });
  }
  private List<Map<String, Object>> memberRows(OperationWorkflow.Actor a, String unit) {
-  var rows = jdbc.queryForList("SELECT actor_id::text AS \"actorId\",role,added_by::text AS \"addedBy\",added_at::text AS \"addedAt\" "
+  var rows = jdbc.queryForList("SELECT actor_id::text AS \"actorId\",role,source,added_by::text AS \"addedBy\",added_at::text AS \"addedAt\" "
     + "FROM medicuria_operations.stock_request_unit_members WHERE cell_id=? AND facility_id=? AND unit_code=? ORDER BY added_at,actor_id",
     a.cell(), a.facility(), unit);
   List<Map<String, Object>> out = new ArrayList<>();
   for (var r : rows) {
    Map<String, Object> m = new LinkedHashMap<>();
-   m.put("actorId", r.get("actorId")); m.put("role", r.get("role"));
+   m.put("actorId", r.get("actorId")); m.put("role", r.get("role")); m.put("source", r.get("source"));
    m.put("addedBy", r.get("addedBy")); m.put("addedAt", r.get("addedAt"));
    out.add(m);
   }
@@ -471,7 +532,7 @@ public final class StockRequestService {
    if (replay != null) return memberRows(a, unit);
    jdbc.update("INSERT INTO medicuria_operations.stock_request_unit_members (cell_id,facility_id,unit_code,actor_id,role,added_by) "
      + "VALUES (?,?,?,?,?,?) ON CONFLICT (cell_id,facility_id,unit_code,actor_id) "
-     + "DO UPDATE SET role=EXCLUDED.role,added_by=EXCLUDED.added_by,added_at=clock_timestamp()",
+     + "DO UPDATE SET role=EXCLUDED.role,source='ADMINISTRATOR',added_by=EXCLUDED.added_by,added_at=clock_timestamp()",
      a.cell(), a.facility(), unit, req.actorId(), req.role(), a.actor());
    claimCommand(a, req.commandId(), hash, null, "UNIT_MEMBER_ASSIGNED");
    audit(a, "STOCK_UNIT_MEMBER_ASSIGNED", null, null, req.commandId(), null, hash);
@@ -563,7 +624,7 @@ public final class StockRequestService {
      // carries the rest (V1288) this request owes nothing more.
      + "CASE WHEN n.request_no IS NOT NULL THEN 0 ELSE COALESCE((SELECT sum(GREATEST(l.quantity_approved-l.quantity_issued,0)) FROM medicuria_operations.stock_request_lines l "
      + " WHERE l.request_id=r.request_id AND l.quantity_approved IS NOT NULL AND r.issue_ref IS NOT NULL),0) END AS \"backOrderQuantity\","
-     + "n.request_no AS \"followedBy\",r.back_order_of AS \"backOrderOf\","
+     + "r.issue_ref AS \"issueRef\",n.request_no AS \"followedBy\",r.back_order_of AS \"backOrderOf\","
      // Drawn state "Part received": confirmed, but less arrived than was approved.
      + "(r.status='RECEIVED' AND EXISTS(SELECT 1 FROM medicuria_operations.stock_request_lines l WHERE l.request_id=r.request_id "
      + " AND l.quantity_received<COALESCE(l.quantity_approved,l.quantity_requested))) AS \"partReceived\","
@@ -597,7 +658,7 @@ public final class StockRequestService {
     m.put("requestedByName", null); m.put("createdAt", r.get("createdAt")); m.put("submittedAt", r.get("submittedAt"));
     m.put("firstTitle", r.get("firstTitle"));
     m.put("lineCount", r.get("lineCount")); m.put("backOrderQuantity", r.get("backOrderQuantity")); m.put("version", r.get("version"));
-    m.put("partReceived", r.get("partReceived")); m.put("followedBy", r.get("followedBy")); m.put("backOrderOf", r.get("backOrderOf"));
+    m.put("issueRef", r.get("issueRef")); m.put("partReceived", r.get("partReceived")); m.put("followedBy", r.get("followedBy")); m.put("backOrderOf", r.get("backOrderOf"));
     // Item classes on the request's lines, for the drawn Category filter (round 3, 2026-12-19).
     String cls = String.valueOf(r.get("stockClasses") == null ? "" : r.get("stockClasses"));
     m.put("stockClasses", cls.isEmpty() ? List.of() : List.of(cls.split(",")));
@@ -605,6 +666,16 @@ public final class StockRequestService {
    }
    return out;
   });
+ }
+ /** Every line handed out to departments with what they confirmed, latest request first: one read for the page "Issued and received". */
+ public List<Map<String, Object>> issuedLines(OperationWorkflow.Actor a, ListPage page) {
+  requireOffice(a);
+  return store.scoped(a, () -> jdbc.queryForList(page.sql("requestNo,title,sku,unitCode",
+    "SELECT r.request_no AS \"requestNo\",r.unit_code AS \"unitCode\",r.status,l.title,l.sku,"
+    + "l.quantity_issued AS issued,l.quantity_received AS received FROM medicuria_operations.stock_requests r"
+    + " JOIN medicuria_operations.stock_request_lines l ON l.request_id=r.request_id"
+    + " WHERE r.cell_id=? AND r.facility_id=? AND r.issue_ref IS NOT NULL AND r.status IN('ISSUED','PART_ISSUED','RECEIVED')"
+    + " ORDER BY r.created_at DESC,r.request_no DESC,l.line_no"), page.args(a.cell(), a.facility())));
  }
  public Map<String, Object> getRequest(OperationWorkflow.Actor a, String requestNo) {
   String no = requestNo(requestNo);

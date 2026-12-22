@@ -312,7 +312,8 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
  /** Lays the list out again from the latest read: asked for by "Show changes" and by a change of stage. */
  const layOut=(next:QueueStage)=>{stageNow.current=next;setPage(0);setMenuFor("");setShown({rows:(latest.current?.entries??[]).filter(inStage(next)),change:null});};
  // The three later stages: read here for the home only (the Patient queue page draws no stage tabs).
- const {stages,awaiting,read:readLater}=useStageReads(!onPage,reload);
+ // They start once the queue itself has answered: the queue never waits behind them.
+ const {stages,awaiting,read:readLater}=useStageReads(!onPage&&state!=="loading",reload);
  const investigations=useMemo<Investigations>(()=>({phase:awaiting.phase,count:awaiting.phase==="ready"?awaiting.rows.length:null,partial:awaiting.partial}),[awaiting]);
  /** The open later stage: how its read went, its lines and what may be missing. Null while a stage of the queue itself is open. */
  const laterStage=():{phase:StagePhase;lines:StageLine[];partial:boolean;hidden:number;heading:string;words:string}|null=>{

@@ -125,11 +125,6 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
   <Tiles label={t.tiles} items={[
    {key:"booked",icon:CalendarCheck,label:t.booked,value:n(live),why:t.what},{key:"arrived",icon:DoorOpen,label:t.arrived,value:n(x=>stepOf(x)===1),why:t.what},
    {key:"completed",icon:CircleCheck,label:t.completed,value:n(x=>stepOf(x)===3),why:t.what},{key:"free",icon:CalendarDays,label:t.free,value:ready&&diary?.scope!=="FACILITY"?freeOnDay.length:null,why:t.noFree}]}/>
-  {unlinked&&<Card icon={Stethoscope} title={t.chooseClinic} id="ap-clinic-h"><p className={cx.note}>{t.notLinked}</p>
-   {clinics.failure?<p className={cx.note} role="status">{t.clinicsUnread}</p>:!clinics.ready?<p className={cx.note} role="status">{t.clinicsReading}</p>:!clinics.rows.length?<p className={cx.note} role="status">{t.noClinics}</p>
-    :<div className={a.clinic}><Field id="ap-clinic" label={t.clinic}><select id="ap-clinic" className={cx.in} value={clinic} onChange={e=>{setClinic(e.target.value);setOpenId(null);}}>
-     <option value="">{t.allClinics}</option>{clinics.rows.map(r=><option key={r.id} value={r.id}>{resourceName(r,lang)}</option>)}</select></Field></div>}
-  </Card>}
   <ul className={cx.week} aria-label={t.week}>{days.map(d=><li key={d}><button type="button" className={cx.dayBtn} aria-pressed={d===shownDay} onClick={()=>setDay(d)}>
    <b><Ic icon={CalendarDays}/> {dayName(d,lang)}</b><small>{ready?fill(t.nBooked,{n:all.filter(x=>live(x)&&sameDay(x.startsAt,d,zone)).length}):"—"}</small></button></li>)}</ul>
   <Tabs idPrefix="ap" label={t.view} active={view} onChange={setView} tabs={[{key:"day",label:t.day,icon:CalendarDays},{key:"list",label:t.list,icon:List}]}/>
@@ -150,6 +145,12 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
     </Table>}
    </Card>
   </Panel>
+  {/* Not drawn: only a doctor linked to no clinic sees it. It stands under the diary, so the calendar comes first and works without it. */}
+  {unlinked&&<Card icon={Stethoscope} title={t.chooseClinic} id="ap-clinic-h"><p className={cx.note}>{t.notLinked}</p>
+   {clinics.failure?<p className={cx.note} role="status">{t.clinicsUnread}</p>:!clinics.ready?<p className={cx.note} role="status">{t.clinicsReading}</p>:!clinics.rows.length?<p className={cx.note} role="status">{t.noClinics}</p>
+    :<div className={a.clinic}><Field id="ap-clinic" label={t.clinic}><select id="ap-clinic" className={cx.in} value={clinic} onChange={e=>{setClinic(e.target.value);setOpenId(null);}}>
+     <option value="">{t.allClinics}</option>{clinics.rows.map(r=><option key={r.id} value={r.id}>{resourceName(r,lang)}</option>)}</select></Field></div>}
+  </Card>}
   <Charts label={t.charts}>
    <Chart icon={CalendarDays} title={t.perDay}>{ready?<Cols label={t.perDay} rows={days.map(d=>({key:d,label:dayWords(d,lang,false),value:all.filter(x=>live(x)&&sameDay(x.startsAt,d,zone)).length,tone:"blue" as const}))}/>:<Unread phase={read.phase} lang={lang} what={t.what}/>}</Chart>
    <Chart icon={MessageSquare} title={t.whyCome}>{ready?<Bars label={t.whyCome} rows={[...VISIT_TYPES.map(v=>v.code as string),""].map(code=>({key:code||"none",label:visitWord(code,lang),value:all.filter(x=>live(x)&&(x.visitType??"")===code).length,tone:"blue" as const})).filter(r=>r.key!=="none"||r.value>0)}/>:<Unread phase={read.phase} lang={lang} what={t.what}/>}</Chart>

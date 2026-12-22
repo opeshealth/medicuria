@@ -116,7 +116,7 @@ function useOwnIncidents():{phase:ReadPhase;rows:IncidentRow[]}{
 export type Listed<T>={ready:boolean;rows:T[];complete:boolean};
 const DRAFTS_URL=ownDocumentsUrl({state:"draft",size:100});
 const CLOSED_TASK=["PERFORMED","REVIEWED","CHECKED","NOT_DONE","CANCELLED"];
-const READING_LIMIT_MS=12000;
+const READING_LIMIT_MS=6000;
 const ACTIVE_PERIOD_LIMIT=200,FOLLOW_LIMIT=100;
 
 export function useReportData(period:Period,day:string,zone:string|null){

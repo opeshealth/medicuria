@@ -147,6 +147,12 @@ public class Db {
   return b.toString();
  }
  public List<Map<String,Object>> rows(String sql,Object...args){return jdbc.query(sql,(rs,n)->row(rs),args);}
+ /** A list the reader takes for complete (stock, a control per medicine: a hospital has about 850): every row, or a refusal. Never a list cut in silence. */
+ public List<Map<String,Object>> whole(String sql,Object...args){
+  List<Map<String,Object>> r=rows(sql+" LIMIT 10001",args);
+  if(r.size()>10_000)throw new Violation("list_too_long");
+  return r;
+ }
  public Map<String,Object> one(String sql,Object...args){
   List<Map<String,Object>> r=rows(sql,args);
   if(r.size()!=1)throw new Violation("not_found");

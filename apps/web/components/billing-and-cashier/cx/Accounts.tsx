@@ -5,7 +5,7 @@
  * issued by another. Nothing is edited: a mistake is reversed, cancelled or credited.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Coins,HeartHandshake,Hourglass,PiggyBank,ShieldCheck,Banknote,Bed,CheckCheck,ClipboardList,DoorOpen,FileText,FolderPlus,Lock,MessageSquareWarning,Pencil,Plus,Printer,Send,Split,Undo2,X,Clock,Percent,FileMinus} from "lucide-react";
+import {Coins,HeartHandshake,Hourglass,PiggyBank,ShieldCheck,Banknote,Bed,CheckCheck,ClipboardList,DoorOpen,FileText,FolderPlus,Lock,Link2,MessageSquareWarning,Pencil,Plus,Printer,Send,Split,Undo2,X,Clock,Percent,FileMinus} from "lucide-react";
 import {call,newKey} from "../../../lib/billing-and-cashier/client";
 import {itemName} from "../../../lib/billing-and-cashier/price-list";
 import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/price-list";
@@ -22,6 +22,8 @@ import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Row as R} from "./data";
+import {RecordLink} from "../../record-detail/RecordDetail";
+import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
 import {Brand,Items} from "./Paper";
@@ -127,6 +129,17 @@ export function PatientAccounts(){
   {toast.node}
  </Page>;
 }
+/** The visits of one patient that are in the triage queue now, read when they are asked for. */
+function usePatientVisits(patientRef:string,wanted:boolean){
+ const [s,setS]=useState<{state:"idle"|"busy"|"done"|"failed";rows:R[]}>({state:"idle",rows:[]});
+ useEffect(()=>{if(!wanted||!patientRef)return;const ctl=new AbortController();setS({state:"busy",rows:[]});
+  void fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:ctl.signal})
+   .then(async r=>{if(r.status!==200)throw new Error("queue");const v=await r.json() as {items?:R[]};if(!Array.isArray(v.items))throw new Error("queue");
+    if(!ctl.signal.aborted)setS({state:"done",rows:v.items.filter(x=>str(x.patientId)===patientRef&&UUID.test(str(x.caseId)))});})
+   .catch(()=>{if(!ctl.signal.aborted)setS({state:"failed",rows:[]});});
+  return()=>ctl.abort();},[patientRef,wanted]);
+ return s;
+}
 function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const opt=useOptionLabel();const pr=usePrint();
  const [tick,setTick]=useState(0);const id=str(a.accountId);
@@ -173,6 +186,15 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
   // With several deposits, the one to give back is chosen first; no more than what is left of that one is accepted.
   if(held.length>1&&refundDep.form){refundDep.form.fields=[{k:"dep",label:w("Deposit"),type:"select",options:held.map(x=>({v:str(x.depositId),l:str(x.receiptNumber)+" · "+w("left")+" "+f.money(x.availableMinor,x.currency)})),def:str(chosen.depositId)},...refundDep.form.fields];
    refundDep.form.onChange=(key,v)=>{if(key==="dep")setGiveBack(v);};}}
+ // An account opened without a visit is tied to it here, once: the visit is chosen from the patient's own cases in the triage queue, or its number is typed.
+ const linked=!!(str(d.visitRef)||str(a.visitRef));const visits=usePatientVisits(str(a.patientRef),open==="visit");
+ const link:Act={id:"visit",label:w("Link to a visit"),icon:<Link2 aria-hidden="true"/>,disabled:flow.can("m19:capture")?undefined:w("Your job does not capture charges."),
+  form:{title:w("Link this account to a visit"),ok:w("Link"),icon:<Link2 aria-hidden="true"/>,info:w("The payment is then known where the patient waits. The link cannot be changed later."),
+   fields:[...(visits.rows.length?[{k:"v",label:w("Visit"),type:"select" as const,optional:true,options:visits.rows.map(x=>({v:str(x.caseId),l:w("Arrived")+" "+f.day(x.arrivedAt)+" "+f.time(x.arrivedAt)})),def:visits.rows.length===1?str(visits.rows[0].caseId):undefined}]:[]),
+    {k:"no",label:w("Visit number, when the visit is not in the list"),type:"text",optional:true}],
+   live:()=>visits.state==="busy"?<Note>{w("Searching…")}</Note>:visits.state==="failed"?<Note tone="warn">{w("The list of visits could not be read. Type the visit number.")}</Note>:visits.state==="done"&&!visits.rows.length?<Note tone="warn">{w("No visit of this patient is waiting. Type the visit number.")}</Note>:null,
+   run:async v=>{const ref=v.no.trim()||v.v||"";if(!ref)return w("Choose the visit or type its number");if(!UUID.test(ref))return w("Use the visit number from the visit record");
+    const r=await call("POST","accounts/"+id+"/visit",{body:{visitRef:ref}});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
  const print=(path:string,title:string,body?:Record<string,unknown>)=>void pr.print(path,title,body).then(e=>{if(e)done(refusal(w,e));});
  return <>
   <Who n={name} sub={[short(a.patientRef),short(id),kind?w(kind):""].filter(Boolean).join(" · ")}/>
@@ -185,7 +207,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    <Line a={w("Deposits")} b={folio?"− "+f.money(folio.depositsHeldMinor,cur):"—"}/>
    <Line a={w("Paid")} b={paid===null?"—":"− "+f.money(paid,cur)}/>
   </div>
-  <Actions items={closed?[]:[chg,dep,useDep,refundDep,interim,close]} open={open} setOpen={setOpen} onDone={ok}/>
+  <Actions items={closed?[]:[chg,dep,useDep,refundDep,interim,!linked&&link,close]} open={open} setOpen={setOpen} onDone={ok}/>
   <Row><Btn label={w("Statement")} icon={<Printer aria-hidden="true"/>} onClick={()=>print("print/statements",w("Account statement"),{accountId:id})}/>
    <Btn label={w("Interim bill")} icon={<FileText aria-hidden="true"/>} onClick={()=>print("print/accounts/"+id+"/preview-summary",w("Interim bill"))}/>
    {stay?.bedInfo!=null&&<Btn label={w("Discharge receipt")} icon={<DoorOpen aria-hidden="true"/>} onClick={()=>print("print/accounts/"+id+"/discharge-receipt",w("Discharge receipt"))}/>}
@@ -348,7 +370,8 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
   {creditNotes.map(x=><Line key={str(x.creditNoteId)} a={w("Credit note")+" "+str(x.creditNoteNumber)+" · "+str(x.reason)} b={"− "+f.money(x.amountMinor,cur)}/>)}
   <Actions items={[st==="Issued"&&alloc,listOf(d.allocations).some(x=>str(x.status)==="ALLOCATED")&&release,st==="Draft"&&issue,(st==="Draft"||st==="Issued")&&split,st==="Issued"&&!openDispute&&dispute,
    !!openDispute&&resolve,cancelByRequest?(st==="Draft"||st==="Issued")&&cancelReq:st!=="Cancelled"&&cancel,st==="Issued"&&numv(d.patientDueMinor)>0&&credit]} open={open} setOpen={setOpen} onDone={ok}/>
-  <Row><Btn label={w("Print invoice")} icon={<Printer aria-hidden="true"/>} onClick={()=>void pr.print("print/invoices/"+id,w("Hospital invoice")).then(e=>{if(e)done(refusal(w,e));})}/></Row>
+  <Row><Btn label={w("Print invoice")} icon={<Printer aria-hidden="true"/>} onClick={()=>void pr.print("print/invoices/"+id,w("Hospital invoice")).then(e=>{if(e)done(refusal(w,e));})}/>
+   <RecordLink href={recordPath("invoice",id)} label={w("Open record")}/></Row>
   {pr.node}
  </>;
 }

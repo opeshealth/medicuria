@@ -29,6 +29,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^results/submissions$"),
  // What waits for a second person, with values and corrections (V1167).
  new RegExp("^results/pending$"),
+ // The first result of up to 20 orders in one read, for the short lists of the home.
+ new RegExp("^results/first/"+U+"(?:,"+U+"){0,19}$"),
  new RegExp("^reports/(?:today|week|month)$"),
  new RegExp("^lab-settings$"),
  // Send-outs to outside laboratories (V620).

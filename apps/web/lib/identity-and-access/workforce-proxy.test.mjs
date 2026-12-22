@@ -75,3 +75,13 @@ test("staff accounts: only the contract's calls; name, department and jobs pass,
   assert.equal(formBody(`${create}/${id}/decision`, {commandId: id, approve: true}, me).form.get("approve"), "true");
   assert.deepEqual(formBody(`/internal/workforce/staff-job-assignments/${id}/end`, {commandId: id, reason: "x"}, me), {error: "reason_required"});
 });
+
+test("staff accounts: the department name goes with the request, and the three settings of adding staff can be proposed", () => {
+  const made = formBody("/internal/workforce/staff-accounts", {commandId: id, givenName: "Awa", familyName: "Test", departmentId: id, departmentName: "Maternity", jobs: [{code: "JOB_NURSE", head: false}]}, me);
+  assert.equal(made.form.get("department_name"), "Maternity");
+  assert.equal(made.form.get("job"), "JOB_NURSE");
+  assert.deepEqual(formBody(`/internal/workforce/staff-accounts/${id}/jobs`, {commandId: id, departmentId: id, departmentName: "x".repeat(121), job: {code: "JOB_NURSE"}}, me), {error: "invalid_request"});
+  const set = formBody("/internal/workforce/settings/proposals", {commandId: id, reason: "Owner decision", values: {appr: "HUMAN_RESOURCES", otp: "72", pfx: "ACC"}}, me);
+  assert.equal(set.form.get("appr"), "HUMAN_RESOURCES");
+  assert.equal(formBody(`/internal/workforce/staff-job-assignments/${id}/decision`, {commandId: id, approve: false, note: "Not in this service"}, me).form.get("note"), "Not in this service");
+});

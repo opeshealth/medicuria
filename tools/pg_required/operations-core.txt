@@ -81,3 +81,4 @@ DocumentStorePgTest
 StockRequestDraftReceiptPgTest
 ReceptionArrivalChargesPgTest
 StockLifecyclePgTest
+PriceListPgTest

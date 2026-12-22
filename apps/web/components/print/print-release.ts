@@ -7,6 +7,7 @@
  */
 import {uuidV4} from "../../lib/uuid.ts";
 import {LETTERHEAD_TEXT,qrDataUrl} from "./letterhead-model.ts";
+import {readPrintBranding} from "./print-branding.ts";
 
 export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
 export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null;
@@ -68,7 +69,8 @@ export function releaseRef(ref:string|null|undefined,kind:string):string{
  */
 export async function printWithRelease(req:PrintReleaseRequest,commandId?:string):Promise<PrintRelease|null>{
  const kind=KIND.test(req.documentKind)?req.documentKind:"DOCUMENT";
- const rel=await recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)},commandId);
+ // The letterhead's French name and footers are read at the same time, once per page (print-branding.ts).
+ const [rel]=await Promise.all([recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)},commandId),readPrintBranding()]);
  publish(rel);
  if(typeof window!=="undefined"){
   await new Promise<void>(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>res())));

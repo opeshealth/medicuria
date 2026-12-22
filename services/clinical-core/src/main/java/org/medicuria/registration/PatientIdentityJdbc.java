@@ -459,6 +459,32 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ /** The most patients one names read answers: the longest list page. */
+ public static final int MAX_NAMES=50;
+ /**
+  * Who the patients of one list are, in one read: legal name, birth date, estimated age and sex. The same permission and row-level security as
+  * {@link #read}; a patient the caller may not see, or who does not exist, is left out of the answer, so the two cannot be told apart.
+  */
+ public Map<String,Object> names(TrustedAccessContext a,Collection<UUID> patients){
+  need(a,"patient:read");
+  if(patients.isEmpty()||patients.size()>MAX_NAMES)throw new Refused("invalid_limit");
+  return tx(c->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.administrative_sex FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=ANY(?) ORDER BY m.patient_id")){
+    s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("uuid",patients.toArray()));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();
+     m.put("patientId",r.getObject(1).toString());m.put("legalName",r.getString(2));
+     m.put("dateOfBirth",r.getDate(3)==null?null:r.getDate(3).toString());
+     int age=r.getInt(4);m.put("estimatedAgeYears",r.wasNull()?null:age);
+     m.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(5)));
+     items.add(m);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);return out;
+  });
+ }
+
  /** One patient in the actor's own facility: status, revision, current demographics and the superseded lineage. Demographics are null when none is recorded, as in the list. */
  public Map<String,Object> read(TrustedAccessContext a,UUID patient){
   need(a,"patient:read");

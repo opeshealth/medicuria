@@ -10,6 +10,46 @@
  },
  "entries": [
   {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Connect timeout of the message service call inside the software."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout for the service token."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout of the message service call; an unanswered message is sent again."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "duration",
+   "text": "LEASE_SECONDS = 120",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Lease of a message batch: longer than its calls can take, so two senders never send the same message."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "duration",
+   "text": "RETRY_SECONDS = 60",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Wait before an undelivered message is sent again; the request already shows in the waiting list, so it is not a hospital choice."
+  },
+  {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/PublicHospitalIdentityApi.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(5)",
@@ -5085,6 +5125,22 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network limit for the answer of the sign-in service; the order is sent again."
+  },
+  {
+   "file": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often the page asks again for the staff roster; it only refreshes a list and decides nothing."
+  },
+  {
+   "file": "apps/web/components/lab/lab-stock.ts",
+   "kind": "duration",
+   "text": "ALL_DATED_LOTS_DAYS=3650",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The widest span the stores service accepts, used to read every dated lot; not a hospital's expiry warning."
   }
  ]
 }

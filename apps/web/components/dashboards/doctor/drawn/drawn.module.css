@@ -39,6 +39,9 @@
 .root.root .consult svg{color:var(--surface)}
 .root.root :global(.sm).wide{width:100%;margin-bottom:6px;justify-content:flex-start}
 .root.root :global(.sm).tall{min-height:48px}
+/* The buttons of a heading card share one size on every doctor page: 44px, 14px words, 16px icon (48px on a phone). */
+.root.root .headActs.headActs>:is(a,button){height:auto;min-height:44px;padding:0 14px;gap:8px;font-size:14px}
+.root.root .headActs.headActs>:is(a,button) svg{width:16px;height:16px;flex:none}
 
 /* tilesW: display:grid;grid-template-columns:repeat(n,1fr);gap:10px;margin:10px 0 0; each tile .f gap:12px, white, 1px #D9E0E7, radius 9, padding 12px. */
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
@@ -89,6 +92,10 @@
 /* The list toolbar the drawing adds over each table: flex, wrap, gap 8, centre, margin-bottom 8; search 260 x 38; "Showing" 13px muted. */
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .root.root .search{width:260px;max-width:100%;height:38px;min-height:38px}
+/* A labelled control in the bar: the label keeps its line, the control takes the width it needs. */
+.root.root .bar>:global(.f){gap:8px;max-width:100%}
+.root.root .bar>:global(.f) :global(.in){width:auto;min-width:0;flex:0 1 auto}
+.root.root .cardHead>:global(.f){gap:8px;flex-wrap:wrap}
 .showing{font-size:13px;flex:1;color:var(--muted)}
 .pager{display:flex;align-items:center;gap:5px}
 
@@ -250,7 +257,7 @@ form.card{padding:20px}
  .item{flex-direction:row}
 }
 /* AGENTS.md section 6: phone controls are 48px. */
-@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in){min-height:48px}}
+@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in),.root.root .headActs.headActs>:is(a,button){min-height:48px}}
 @media(forced-colors:active){.tile,.card,.chart,.item,.step{border-color:CanvasText}}
 /* A filter label kept on one line beside its control; the report-type field's spacing (no inline styles in drawn pages). */
 .keep{flex:none;white-space:nowrap}

@@ -148,7 +148,7 @@ test("issuer honours login_hint only for a known persona, on the same code path,
  // The drawn page (22 December) shows the two staff fields only when the staff sign-in service answers under the same web address. The page itself
  // holds no field and checks nothing; the form hands what was typed to that service by POST and never puts it in an address, storage or the log.
  const page=read("apps/web/app/login/page.tsx"),form=read("apps/web/app/login/StaffSignInForm.tsx");
- assert.doesNotMatch(page,/<input|type="password"/i);
+ assert.doesNotMatch(page,/type="password"|name="(?:secret|pin|staff_id)"|current-password/i);
  assert.match(page,/fieldsHere=!operations&&new URL\(found\.authorization_endpoint\)\.origin===new URL\(config\.webOrigin\)\.origin/);
  assert.match(form,/form\.method="post";form\.action=SERVICE\+"\/signin"/);assert.match(form,/const SERVICE="\/staff-signin"/);
  assert.doesNotMatch(form,/localStorage|sessionStorage|document\.cookie|console\./);

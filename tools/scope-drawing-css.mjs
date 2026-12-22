@@ -88,6 +88,14 @@ function printOnlyWithPaper(rootNode, wrap) {
   });
 }
 
+// The drawing paints its sample seal (a Medicuria picture of 110 KB) behind the home page. On the platform that is the hospital's own seal, which the
+// page gives as --hospital-seal; without one nothing is painted. The sample picture won over the hospital's on the homes that use .mc-glass.
+function hospitalSeal(rootNode) {
+  rootNode.walkRules(/\.mc-glass::before/, (r) => r.walkDecls(/^background(-image)?$/i, (d) => {
+    d.value = d.value.replace(/url\(\s*(["']?)data:image\/[^)]*\1\s*\)/i, "var(--hospital-seal,none)");
+  }));
+}
+
 function renameAnimations(rootNode, names) {
   if (!names.size) return;
   rootNode.walkDecls(/^(-webkit-)?animation(-name)?$/i, (d) => {
@@ -192,6 +200,7 @@ for (const f of files) {
   dropTemplatePlaceholders(tree);
   flattenGradients(tree);
   printOnlyWithPaper(tree, wrap);
+  hospitalSeal(tree);
   // The drawings' body keeps the browser's line-height:normal; the app body sets 24px, which inherits into every
   // drawn tile. Unless the drawing sets its own page line-height, the wrapper restores normal (first rule, so the
   // drawing's own rules still win).

@@ -28,7 +28,8 @@ import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
-import {DrawnRow,DrawnTable,EmptyLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
+import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
+import {NO_RANGE,changeDay,periodDays} from "../lab-report-days";
 import {pages as css,f} from "../lab-classes";
 import {SidePanel} from "./SidePanel";
 import {LabPaperPreview} from "../LabPaperPreview";
@@ -68,6 +69,8 @@ export function Reagents({t}:{t:LabPageText}){
  const lots=stock.lots??[];
  // Every laboratory item of the stores, by the hospital's own words (setting m11.reagent_store_categories).
  const items=stock.labItems??[];
+ // The stores' expiry report leaves out a lot without an expiry date, so an item with no line here is named instead of being hidden.
+ const undated=items.filter(r=>!lots.some(l=>l.itemId===s(r.id))).map(r=>s((r.fields as Row)?.title)||s((r.fields as Row)?.sku)).filter(Boolean);
  const picked=lots.find(l=>lotKey===l.itemId+"|"+l.lot+"|"+l.bin);
  const open=(kind:FormKind,key="")=>{setForm(kind);setLotKey(key);setErr("");setDone(false);setCounted("");setReason("");setWitness("");};
  const fail=(e:unknown)=>setErr(noAnswer(e)?t.rgNoReply:t.rgErrOps);
@@ -206,7 +209,8 @@ export function Reagents({t}:{t:LabPageText}){
     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void submitDiscard()}><Trash2 aria-hidden="true"/>{t.rgDiscardSave}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setForm(null)}>{t.cancel}</button></div>
   </div>}
-  {!stock.lots?<div className={css.formBox}><EmptyLine>{stock.failed?lt.listFailedTitle:lt.loading}</EmptyLine></div>
+  {/* Being read, refused, failed and empty each have their own words: a refused read is never an empty shelf. */}
+  {!stock.lots?stock.problem==="denied"?<EmptyLine kind="denied">{t.rgDenied}</EmptyLine>:<ReadLine failed={stock.problem==="failed"} reload={stock.reload} words={t.rgFailedRead}/>
    :lots.length?<div>{lots.map(l=>{
     const [tone,word]=statusOf(l,t),key=l.itemId+"|"+l.lot+"|"+l.bin;
     return <DrawnRow key={key} c="1fr 120px 130px 110px 130px 150px" children={[
@@ -219,8 +223,11 @@ export function Reagents({t}:{t:LabPageText}){
       ?<button key="a" type="button" className={css.chip} disabled={busy} onClick={()=>open("discard",key)}><Trash2 aria-hidden="true"/>{t.rgDiscard}</button>
       :<button key="a" type="button" className={css.chip} disabled={busy} aria-haspopup="dialog" onClick={()=>ask(l.itemId)}><Send aria-hidden="true"/>{t.rgRequestMore}</button>]} />;
    })}</div>
-   :<div className={css.formBox}><EmptyLine>{stock.failed?lt.listFailedTitle:t.rgNoStock}</EmptyLine></div>}
-  {stock.failed&&stock.lots&&<EmptyLine>{lt.refreshFailed}</EmptyLine>}
+   :<EmptyLine>{t.rgNoStock}</EmptyLine>}
+  {stock.problem&&stock.lots&&<StaleLine reload={stock.reload}/>}
+  {stock.lots&&stock.lowUnread&&<p className={css.hint} role="status">{t.rgLowUnread}</p>}
+  {stock.lots&&stock.partial&&<p className={css.hint} role="status">{t.rgPartial}</p>}
+  {stock.lots&&!stock.partial&&undated.length>0&&<p className={css.hint}>{t.rgUndated} {undated.join(", ")}.</p>}
  </div>;
 }
 
@@ -234,11 +241,13 @@ export function Reports({t}:{t:LabPageText}){
  const [report,setReport]=useState(0);
  const [section,setSection]=useState("");
  // Drawn From, To and Section: chosen hospital days, both included; empty means the period button decides.
- const [range,setRange]=useState({from:"",to:"",sec:""});
+ const [range,setRange]=useState(NO_RANGE);
  const ranged=Boolean(range.from&&range.to);
+ /** The days in the two boxes: the chosen ones, or those of the period button, so the page opens on today's hospital date as drawn. */
+ const shown=ranged?range:periodDays(period,facilityToday());
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false);
  const [printedAt,setPrintedAt]=useState(""),[previewAt,setPreviewAt]=useState("");
- const model=usePrintLetterhead(lang);
+ const model=usePrintLetterhead(lang,!!(printedAt||previewAt));
  const testNames=useTestNames();
  // The section of each test, from the hospital's own active test list.
  const [sectionOf,setSectionOf]=useState<Record<string,string>>({});
@@ -332,6 +341,10 @@ export function Reports({t}:{t:LabPageText}){
   }
  };
  const table=build();
+ // Reagent use is built from the stores: until they were read there is nothing to show, print or save, and it is never shown as an empty shelf.
+ const stockUnread=report===8&&!stock.lots,ready=Boolean(data)&&!stockUnread;
+ const nothing=stockUnread?stock.problem==="denied"?<EmptyLine inside kind="denied">{t.rgDenied}</EmptyLine>:<ReadLine inside failed={stock.problem==="failed"} reload={stock.reload} words={t.rgFailedRead}/>
+  :!table.rows.length&&<EmptyLine inside>{t.noRows}</EmptyLine>;
  // Drawn under Daily summary, on screen, on paper and in the export: where the requests of the period came from.
  const origins=rows(data?.byRequestingUnit);
  const origin:ReportTable|null=report===0&&origins.length?{head:[t.repWhereFrom,t.repOrdered,t.repVerified],rows:origins.map(r=>[s(r.requestingUnit)||t.repNotRecorded,num(r.orders),num(r.verified)]),
@@ -350,31 +363,31 @@ export function Reports({t}:{t:LabPageText}){
  const sections=[...new Set(byType.map(r=>s(r.specimenTypeCode)).filter(Boolean))];
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.repWindow}>
-   {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={!ranged&&period===p} onClick={()=>{setPeriod(p);setRange({from:"",to:"",sec:""});}}>{t.periods[p]}</button>)}
-   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Du":"From"} max={facilityToday()} value={range.from} onChange={e=>setRange({...range,from:e.target.value})}/>
-   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Au":"To"} min={range.from||undefined} value={range.to} onChange={e=>setRange({...range,to:e.target.value})}/>
-   <select className={css.input} aria-label={t.cols.section} value={range.sec} onChange={e=>setRange({from:range.from||facilityToday(),to:range.to||facilityToday(),sec:e.target.value})}>
+   {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={!ranged&&period===p} onClick={()=>{setPeriod(p);setRange(NO_RANGE);}}>{t.periods[p]}</button>)}
+   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Du":"From"} max={facilityToday()} value={shown.from} onChange={e=>setRange(changeDay(range,shown,"from",e.target.value))}/>
+   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Au":"To"} value={shown.to} onChange={e=>setRange(changeDay(range,shown,"to",e.target.value))}/>
+   <select className={css.input} aria-label={t.cols.section} value={range.sec} onChange={e=>setRange({from:shown.from,to:shown.to,sec:e.target.value})}>
     <option value="">{lang==="fr"?"Toutes les sections":"All sections"}</option>{(Array.isArray(data?.sections)?data.sections as string[]:range.sec?[range.sec]:[]).map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</select>
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
+   <button type="button" className={css.chip} disabled={!ready} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
    {/* The browser makes the PDF: this goes straight to its print window. */}
-   <button type="button" className={css.chip} disabled={!data||!!printedAt} title={t.repPdfHint} onClick={()=>setPrintedAt(new Date().toISOString())}><FileDown aria-hidden="true"/>{t.pdf}</button>
-   <button type="button" className={css.chip} disabled={!data} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
+   <button type="button" className={css.chip} disabled={!ready||!!printedAt} title={t.repPdfHint} onClick={()=>setPrintedAt(new Date().toISOString())}><FileDown aria-hidden="true"/>{t.pdf}</button>
+   <button type="button" className={css.chip} disabled={!ready} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
   </div>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
-   {t.reportNames.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}
+   {t.reportNames.map((n,i)=><button key={n} type="button" className={i===4?css.chip+" "+css.chipCrit:css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}
   </div>
   {report===0&&sections.length>1&&<div className={css.bar}>
    <label htmlFor="rep-section">{t.repSection}</label>
    <select id="rep-section" className={css.input} value={section} onChange={e=>setSection(e.target.value)}>
     <option value="">{t.repAllTypes}</option>{sections.map(code=><option key={code} value={code}>{plainCode(code,lang)}</option>)}
    </select></div>}
-  {!data?<EmptyLine>{failed?lt.listFailedTitle:lt.loading}</EmptyLine>
+  {!data?<ReadLine failed={failed} reload={()=>void load()}/>
    :<>
     {report===0&&<Tiles values={[[num(totals.requested),t.reportTiles[0]],[num(totals.released),t.reportTiles[1]],[minutes(totals.medianReceiptToReleaseMinutes,lang),t.reportTiles[2]],[num(totals.rejected),t.reportTiles[3]]]} />}
-    {table.rows.length?<DrawnTable label={t.reportNames[report]} head={table.head}>
+    <DrawnTable label={t.reportNames[report]} head={table.head} note={nothing}>
      {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(table)}
-    </DrawnTable>:<EmptyLine>{t.noRows}</EmptyLine>}
+    </DrawnTable>
     {table.note&&<p className={css.hint}>{table.note}</p>}
     {origin&&<DrawnTable label={t.repWhereFrom} head={origin.head}>
      {origin.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(origin)}

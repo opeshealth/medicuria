@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PrintFooter,PrintLetterhead,usePrintLetterhead} from "./Letterhead";
 import {installPagePrintReleases} from "./print-release";
+import {readPrintBrandingNow} from "./print-branding";
 import {PAGE_PRINT_CSS} from "./page-print-css";
 
 /**
@@ -15,11 +16,12 @@ const CSS="@media screen{.mc-auto-lh{display:none!important}}@media print{.mc-au
 /** part "head" goes before the page content, "foot" after it. */
 export function PageLetterhead({part}:{part:"head"|"foot"}){
  const [lang]=useShellLanguage();const l=lang==="fr"?"fr":"en";
- const model=usePrintLetterhead(l);
+ // Both parts are on every page and hidden: the branding is read when a print starts (printWithRelease; the browser menu in beforeprint below).
+ const model=usePrintLetterhead(l,false);
  const [at,setAt]=useState<string|null>(null);
  // The page's own print buttons record a print release first, so this footer shows a copy number (print-release.ts).
  useEffect(()=>{installPagePrintReleases();},[]);
- useEffect(()=>{const on=()=>setAt(new Date().toISOString());window.addEventListener("beforeprint",on);return()=>window.removeEventListener("beforeprint",on);},[]);
+ useEffect(()=>{const on=()=>{readPrintBrandingNow();setAt(new Date().toISOString());};window.addEventListener("beforeprint",on);return()=>window.removeEventListener("beforeprint",on);},[]);
  return part==="head"?<>
   <style data-page-letterhead="">{CSS+PAGE_PRINT_CSS}</style>
   <div className="mc-auto-lh mc-lh" aria-hidden="true" data-print-letterhead="head"><PrintLetterhead model={model} lang={l}/></div>

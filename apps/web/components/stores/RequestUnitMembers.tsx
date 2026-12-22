@@ -14,9 +14,11 @@ import {Card,Empty,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 const WORDS={
  en:{title:"Who may ask the stores",cols:["Department","People"],none:"Nobody yet",unit:"Department",person:"Person",role:"Role",choose:"Select",add:"Add",
   added:(n:string,u:string)=>`${n} can now request for ${u}.`,roles:{REQUESTER:"Requester",HEAD:"Head of department"},unknown:"Name not available",
+  lead:"A person is linked to their department by their staff record. Add someone here who asks for another department.",byRecord:"staff record",
   staffFailed:"The staff list could not be read, so nobody can be added now."},
  fr:{title:"Qui peut demander au magasin",cols:["Service","Personnes"],none:"Personne pour l’instant",unit:"Service",person:"Personne",role:"Rôle",choose:"Choisir",add:"Ajouter",
   added:(n:string,u:string)=>`${n} peut maintenant demander pour ${u}.`,roles:{REQUESTER:"Demandeur",HEAD:"Chef de service"},unknown:"Nom indisponible",
+  lead:"Chaque personne est liée à son service par son dossier du personnel. Ajoutez ici quelqu’un qui demande pour un autre service.",byRecord:"dossier du personnel",
   staffFailed:"La liste du personnel n’a pas pu être lue : personne ne peut être ajouté pour l’instant."},
 };
 
@@ -35,11 +37,12 @@ export function RequestUnitMembers(){
   if(!r)return;const u=units.state==="ok"?units.value.find(x=>x.unitCode===unit):undefined;
   setDone(w.added(name(person),u?unitName(u):unit));setPerson("");load();});};
  return <Card title={w.title} icon={Users} id="request-unit-members">
+  <p className={css.line}>{w.lead}</p>
   <ActionProblem f={problem} lang={lang} t={t} onReload={load}/>
   {done&&<p role="status">{done}</p>}
   {units.state==="failed"?<LoadProblem f={units.f} lang={lang} t={t} onRetry={load}/>:units.state==="loading"?<Empty>{t.loading}</Empty>:<>
    <Table caption={w.title} cols={w.cols} rows={units.value.map(u=>({key:u.unitCode,cells:[unitName(u),
-    u.members.length?u.members.map(m=>name(m.actorId)+(m.role==="HEAD"?" ("+w.roles.HEAD+")":"")).join(", "):w.none]}))}/>
+    u.members.length?u.members.map(m=>{const notes=[m.role==="HEAD"?w.roles.HEAD:"",m.source==="DEPARTMENT"?w.byRecord:""].filter(Boolean).join(", ");return name(m.actorId)+(notes?" ("+notes+")":"");}).join(", "):w.none]}))}/>
    {staff.phase==="failed"?<p className={css.line} role="status">{w.staffFailed}</p>:<div className={css.fields}>
     <label>{w.unit}<select className={css.select} value={unit} onChange={e=>setUnit(e.target.value)}><option value="">{w.choose}</option>{units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{unitName(u)}</option>)}</select></label>
     <label>{w.person}<select className={css.select} value={person} onChange={e=>setPerson(e.target.value)}><option value="">{w.choose}</option>{people.map(p=><option key={p.id} value={p.userRef??""}>{p.displayName}{p.department?" · "+p.department:""}</option>)}</select></label>

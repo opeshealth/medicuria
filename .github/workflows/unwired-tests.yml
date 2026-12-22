@@ -85,6 +85,20 @@ jobs:
       - name: Node contract tests wired 2026-12-10 (source and static checks, each run locally first)
         run: |
           node --test \
+            tests/alert_verdict.test.mjs \
+            tests/date_input.test.mjs \
+            tests/department_tasks.test.mjs \
+            tests/plain_words_and_reasons.test.mjs \
+            tests/price_list_paging.test.mjs \
+            tests/shell_person.test.mjs \
+            tests/training_blockers_reads.test.mjs \
+            tests/director_home_opens.test.mjs \
+            tests/medicine_routes.test.mjs \
+            tests/doctor_home_queue_first.test.mjs \
+            tests/page_print_not_blank.test.mjs \
+            tests/page_shared_reads.test.mjs \
+            tests/pharmacy_names_and_reads.test.mjs \
+            tests/reception_cashier_drawn_repairs.test.mjs \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
             tests/backup_scripts.test.mjs \
             tests/batch3_css_token_rules.test.mjs \

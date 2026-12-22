@@ -52,7 +52,7 @@ type Locale="en"|"fr";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const HANDOFF="synq.m10.worklist.encounter";
 const dict={
- en:{hoNotesTitle:"Shift handover: notes to accept",hoFrom:"From",hoState:"State",hoAction:"Action",hoSearch:"Search patient or note",writeHandover:"Write handover",
+ en:{hoNotesTitle:"Shift handover: notes to accept",hoNightTitle:"Night shift handover: notes to accept",hoFrom:"From",hoState:"State",hoAction:"Action",hoSearch:"Search patient or note",writeHandover:"Write handover",
   tWaiting:"Waiting for me",tUnstable:"Unstable patients",tSentOpen:"Sent, not accepted",tAccepted:"Accepted",tilesLabel:"Handover figures",noFigure:"No list yet",
   hoForMe:"For me",hoSentByMe:"Sent by me",hoHistory:"History",hoTabs:"Handover lists",hoList:"Handovers",hoNumber:"Number",hoShift:"Shift",hoTo:"To",hoPatients:"Patients",hoProgress:"Progress",hoOpen:"Open",me:"Me",
   stWritten:"Written",stSent:"Sent",stRead:"Read",stAccepted:"Accepted",sentPickStay:"Choose a patient with Write handover to see the handovers sent for that stay. The service has no list of every handover you sent yet.",
@@ -76,7 +76,7 @@ const dict={
   refHint:"The staff list could not be loaded. Enter the staff reference issued by the hospital.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
   reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
   approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review.",retry:"Try again",roleRefused:"Your role does not allow this step. Your entries and the selected patient are kept.",noRole:"Your role cannot do this step.",chooseReason:"Choose a reason",staffDown:"The staff directory is unavailable, so a colleague cannot be chosen now. Nothing is lost; try again.",noStaff:"No colleague with a sign-in is listed in the staff directory.",policyWhere:"Task category rules are set on the Care plan review screen.",confirm:"{action} for {name}?",badAnswer:"The answer could not be read. Check the list before trying again.",tabs:"Task lists",tabWard:"Ward tasks",noVerify:"No task is waiting for verification.",wardFirst:"Choose a ward to see its tasks.",search:"Search patient, category or task",openFor:"Open for this patient",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",print:"Print handover",colleague:"Choose a colleague"},
- fr:{hoNotesTitle:"Transmission de l’équipe : notes à accepter",hoFrom:"De",hoState:"État",hoAction:"Action",hoSearch:"Chercher un patient ou une note",writeHandover:"Écrire la transmission",
+ fr:{hoNotesTitle:"Transmission de l’équipe : notes à accepter",hoNightTitle:"Transmission de nuit : notes à accepter",hoFrom:"De",hoState:"État",hoAction:"Action",hoSearch:"Chercher un patient ou une note",writeHandover:"Écrire la transmission",
   tWaiting:"À accepter",tUnstable:"Patients instables",tSentOpen:"Envoyées, non acceptées",tAccepted:"Acceptées",tilesLabel:"Chiffres des transmissions",noFigure:"Pas encore de liste",
   hoForMe:"Pour moi",hoSentByMe:"Envoyées par moi",hoHistory:"Historique",hoTabs:"Listes de transmissions",hoList:"Transmissions",hoNumber:"Numéro",hoShift:"Équipe",hoTo:"À",hoPatients:"Patients",hoProgress:"Avancement",hoOpen:"Ouvrir",me:"Moi",
   stWritten:"Écrite",stSent:"Envoyée",stRead:"Lue",stAccepted:"Acceptée",sentPickStay:"Choisissez un patient avec « Écrire la transmission » pour voir les transmissions envoyées pour ce séjour. Le service n’a pas encore la liste de toutes vos transmissions envoyées.",
@@ -453,9 +453,11 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const hoFocused=(h:Json)=>!!focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
  const hoPaged=usePages([...hoShown.filter(hoFocused),...hoShown.filter(h=>!hoFocused(h))],hoQuery);
  const hoHead=(k:typeof hoSort.key,label:string)=><SortHead label={label} on={hoSort.key===k} dir={hoSort.dir===1?"asc":"desc"} onSort={()=>setHoSort(x=>({key:k,dir:x.key===k?(-x.dir as 1|-1):1}))}/>;
+ // The drawn title names the night shift: said when every note received was written for that shift.
+ const fromNight=!!received.rows?.length&&received.rows.every(h=>/\bnight\b|\bnuit\b/i.test(str(h.shiftLabel)));
  const hoTop=<>
   <section className={d2.notesCard} aria-labelledby="ho-notes-title" data-handover-notes="">
-   <h2 id="ho-notes-title">{t.hoNotesTitle}</h2><small>{t.acceptSub}</small>
+   <h2 id="ho-notes-title">{fromNight?t.hoNightTitle:t.hoNotesTitle}</h2><small>{t.acceptSub}</small>
    {side(received,t.noHandovers,rows=><>
     <ListTools lang={lang} query={hoQuery} onQuery={setHoQuery} shown={hoShown.length} total={rows.length} label={t.hoSearch}/>
     <div className={listIn}><table className={listClass}>
@@ -477,8 +479,6 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
    <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
   <NurseHandoverRound lang={lang}/>
-  {/* PATIENT SAFETY: the handover the last shift wrote for the whole ward, accepted here by another nurse */}
-  <WardNotes l={lang==="fr"?"fr":"en"}/>
  </>;
  // <total-nurse-3> begin: Handover > Write handover is the drawn full page for the nurse (the side panel below stays for the other roles)
  if(drawnOnly&&view==="M10-S04"&&writingHandover&&!locked)return <section className={styles.root} lang={lang} data-real-screen-id={view}>
@@ -488,6 +488,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  return <Dw3Page className={styles.root+" "+kit.page} lang={lang} data-real-screen-id={view}>
   {view==="M10-S04"&&!locked&&hoTop}
   {head}
+  {/* PATIENT SAFETY: the handover the last shift wrote for the whole ward, accepted here by another nurse. Not drawn: after the drawn page head. */}
+  {view==="M10-S04"&&!locked&&<WardNotes l={lang==="fr"?"fr":"en"}/>}
   {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}
   {!drawnOnly&&!locked&&(ok(f.patient)||(view!=="M10-S03"&&view!=="M10-S04"))?<section className={styles.context} aria-label={t.context}>
    {f.patient&&ok(f.patient)?<>

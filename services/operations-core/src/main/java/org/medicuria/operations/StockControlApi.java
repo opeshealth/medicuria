@@ -29,14 +29,14 @@ public final class StockControlApi {
   return service.setReorderLevel(admission.requireAuthoritativeGrant(jwt),itemId,r);
  }
  @GetMapping("/reports/reorder")
- public List<Map<String,Object>> reorderReport(@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
-  return service.reorderReport(admission.requireAuthoritativeGrant(jwt),limit);
+ public List<Map<String,Object>> reorderReport(@RequestParam(defaultValue="100")int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q,@AuthenticationPrincipal Jwt jwt){
+  return service.reorderReport(admission.requireAuthoritativeGrant(jwt),ListPage.of(limit, offset, q));
  }
  @GetMapping("/reports/expiry")
- public List<Map<String,Object>> expiry(@RequestParam(required=false)Integer withinDays,@RequestParam(defaultValue="100")int limit,
+ public List<Map<String,Object>> expiry(@RequestParam(required=false)Integer withinDays,@RequestParam(defaultValue="100")int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q,
    @AuthenticationPrincipal Jwt jwt){
   var a=admission.requireAuthoritativeGrant(jwt);
-  return service.expiryReport(a,withinDays==null?settings.number(a,"M22","expiry_warning_days"):withinDays,limit);
+  return service.expiryReport(a,withinDays==null?settings.number(a,"M22","expiry_warning_days"):withinDays,ListPage.of(limit, offset, q));
  }
  @PostMapping("/items/{itemId}/adjustments") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> adjust(@PathVariable UUID itemId,@RequestBody StockControlService.AdjustmentRequest r,@AuthenticationPrincipal Jwt jwt){
@@ -53,9 +53,9 @@ public final class StockControlApi {
   return service.decideAdjustment(admission.requireAuthoritativeGrant(jwt),adjustmentId,d.accept());
  }
  @GetMapping("/adjustments")
- public List<Map<String,Object>> adjustments(@RequestParam(required=false)String state,@RequestParam(defaultValue="50")int limit,
+ public List<Map<String,Object>> adjustments(@RequestParam(required=false)String state,@RequestParam(defaultValue="50")int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q,
    @AuthenticationPrincipal Jwt jwt){
-  return service.adjustments(admission.requireAuthoritativeGrant(jwt),state,limit);
+  return service.adjustments(admission.requireAuthoritativeGrant(jwt),state,ListPage.of(limit, offset, q));
  }
  @GetMapping("/stock-counts")
  public List<Map<String,Object>> openCounts(@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){

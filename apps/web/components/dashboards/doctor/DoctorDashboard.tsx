@@ -172,7 +172,7 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
  const [go,setGo]=useState(""),goRef=useRef<HTMLAnchorElement>(null);
  useEffect(()=>{if(go){goRef.current?.click();setGo("");}},[go]);
  const findHref=navigable(statuses.M01)?routes.get("M01-S01"):undefined;
- const consultations=routes.get("M05-S01")??CLINICAL_WORKSPACE_ROUTE;
+ const consultations=routes.get("M05-S01")??CLINICAL_WORKSPACE_ROUTE,queueHref=routes.get("M03-S01")??"#doctor-queue";
  const queueOn=queuePhase!=="off"&&queuePhase!=="denied";
  async function attendNext(){
   if(!next||sending.current)return;
@@ -196,7 +196,10 @@ function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;stat
   {/* Drawn: three 53px buttons, the play sign, the magnifier and the history clock. Who is next, and whose consultation resumes, is said to
       assistive technology through aria-describedby; the drawing shows no line under the buttons. */}
   <ul className={styles.bigActions}>
-   {queueOn&&<li data-slot="attend"><button type="button" className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
+   {/* Drawn: with nobody to call, the same navy button opens the Patient queue. It is grey only while the queue is read, and says so. */}
+   {queueOn&&!next&&queuePhase!=="loading"&&<li data-slot="attend"><Link href={queueHref} className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend="queue" aria-describedby="doctor-attend-next" onClick={e=>workspaceNavigationIntent(e,queueHref)}><Stethoscope aria-hidden="true"/>{t.attendNext}</Link>
+    <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
+   {queueOn&&(next||queuePhase==="loading")&&<li data-slot="attend"><button type="button" className={"btn p "+styles.bigAction} data-primary="true" data-doctor-attend disabled={!next||!identified||queuePhase!=="ready"}
     aria-busy={attend.kind==="busy"||undefined} aria-describedby="doctor-attend-next" onClick={()=>void attendNext()}><Stethoscope aria-hidden="true"/>{t.attendNext}</button>
     <span id="doctor-attend-next" className="visually-hidden">{nextWords}</span></li>}
    {findHref&&<li data-slot="find"><Link href={findHref} className={"btn "+styles.bigAction} onClick={e=>workspaceNavigationIntent(e,findHref)}><Search aria-hidden="true"/>{t.findPatient}</Link></li>}
@@ -234,7 +237,7 @@ function DayButton({t,lang,now,timeZone,day,onDay}:{t:T;lang:Lang;now:Date;timeZ
  if(!today)return null;
  const shown=day??today;
  const short=new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(shown+"T00:00:00Z"));
- return <label className={styles.dayControl}><Calendar aria-hidden="true"/><small>{t.dayLabel}</small>
+ return <label className={styles.dayControl}><Calendar aria-hidden="true"/><span className="visually-hidden">{t.dayLabel}</span>
   <span aria-hidden="true" suppressHydrationWarning>{shown===today?t.today+", "+short:short}</span><ChevronDown aria-hidden="true"/>
   <input type="date" value={shown} onClick={e=>{try{e.currentTarget.showPicker?.();}catch{/* the browser opens its own picker */}}}
    onChange={e=>{const v=e.target.value;onDay(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==today?v:null);}} data-doctor-day/></label>;
@@ -321,9 +324,12 @@ export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lan
 function DoctorDashboardDesk({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
  const [day,setDay]=useState<string|null>(null);
- const read=useDoctorData(state,day,"home");
+ // Opened by the queue's first answer (rows, none, refused or failed): the slow lists wait for it, the queue never waits for them.
+ const [first]=useState(()=>{let open=()=>{};const promise=new Promise<void>(go=>{open=go;});return {promise,open};});
+ const read=useDoctorData(state,day,"home",first.promise);
  // The queue is read once, by the queue panel; its answer feeds the counts and the large actions (QueueRead -> rows and a phase).
  const [queue,setQueue]=useState<QueueRead|null>(null),[reload,setReload]=useState(0);
+ useEffect(()=>{if(queue&&queue.state!=="loading")first.open();},[queue,first]);
  const queuePhase:Loaded=!queue?"loading":queue.state==="ready"?(queue.entries.length?"ready":"empty"):queue.state==="failed"?"unavailable":queue.state==="hidden"?"off":queue.state;
  const data:DoctorData={...read,phases:{...read.phases,queue:queuePhase},data:{...read.data,queue:queue?parseQueue({entries:queue.entries})??[]:undefined},queueNames:queue?.names,queueEntries:queue?.entries,
   refresh:()=>{read.refresh();setReload(n=>n+1);}};
@@ -356,8 +362,12 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const attentionSources:SourceId[]=["alerts","triage","referrals","medication"];
  // A list behind "Needs attention" that failed to load: the panel says so (rule 2.4) and never reads as "nothing urgent".
  // Work another department sent back (pharmacist question, returned or declined order, refused blood): one line here, answered on Orders & prescriptions.
- const returned=useReturnedWork(d.medication);
+ // Read once the queue has answered; until then the card says it is still reading.
+ const returned=useReturnedWork(d.medication,ph("queue")!=="loading");
  const attentionDown=attentionSources.some(id=>ph(id)==="unavailable")||returned.failed;
+ // Nothing may be called "nothing urgent" while a list is still on its way, or when every list was refused.
+ const attentionReading=anyLoading||returned.reading;
+ const attentionRefused=attentionSources.every(id=>["off","denied","login"].includes(ph(id)));
  const attentionOn=attentionSources.some(id=>ph(id)!=="off")||returned.items.length>0;
  const results=resultsToReview(d);
  const queuePhase=ph("queue"),counts_=queueCounts(d.queue),resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]);
@@ -431,7 +441,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
          :<span className={styles.item+" "+styles.itemUrgent}><SideItem main={returnedWords(lang)} side={t.attentionCount.replace("{n}",String(returned.items.length))}/></span>}</li>}
         {attention.map(u=>{const href=routes.get(u.target);const body=<SideItem main={t[u.id]} side={t.attentionCount.replace("{n}",String(u.count))}/>;
         return <li key={u.id}>{href?<Link href={href} className={styles.item+" "+styles.itemUrgent} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<span className={styles.item+" "+styles.itemUrgent}>{body}</span>}</li>;})}</ul>
-       :anyLoading?<HomeSkeleton lang={lang} rows={1}/>:!attentionDown&&<StateMessage kind="empty" message={t.attentionNone}/>}
+       :attentionReading?<HomeSkeleton lang={lang} rows={1}/>:!attentionDown&&(attentionRefused?<StateMessage kind="denied" message={t.denied}/>:<StateMessage kind="empty" message={t.attentionNone}/>)}
      </div>
     </section>}
     {resultsPhase!=="off"&&<section id="doctor-results" className={styles.sideCard} data-card="results" aria-labelledby="doctor-results-title">
@@ -480,18 +490,20 @@ const BLOOD_READ=200;
 /** "Today's orders" as drawn: what this doctor asked for today (the hospital's day), by kind. Prescriptions, tests and scans are counted by the service
  * (my-work-totals); blood requests are the doctor's own rows of the blood bank's list. A kind that was not read shows "—", never a zero. */
 function OrdersToday({lang,t,w,timeZone,now,again=0}:{lang:Lang;t:T;w:(typeof HOME_WORDS)[Lang];timeZone?:string|null;now:Date;again?:number}){
+ // Under the queue: read when it is about to be seen, so it does not compete with the queue and the alerts.
+ const {ref,near}=useNearScreen();
  const me=useCurrentStaff(),today=facilityDay(now,timeZone);
- const totals=useJsonRead<MyWorkTotals>(today?myWorkTotalsUrl("today",today,timeZone):null,parseMyWorkTotals,again);
- const blood=useJsonRead<NonNullable<ReturnType<typeof parseBloodAsked>>>("/api/blood-bank/proxy/requests?limit="+BLOOD_READ,parseBloodAsked,again);
+ const totals=useJsonRead<MyWorkTotals>(near&&today?myWorkTotalsUrl("today",today,timeZone):null,parseMyWorkTotals,again);
+ const blood=useJsonRead<NonNullable<ReturnType<typeof parseBloodAsked>>>(near?"/api/blood-bank/proxy/requests?limit="+BLOOD_READ:null,parseBloodAsked,again);
  const bloodToday=(blood.data??[]).filter(r=>r.createdAt&&facilityDay(r.createdAt,timeZone)===today);
  // A full read that is all of today may hide older ones of today: then there is no figure.
  const bloodCount=blood.data&&me&&bloodToday.length<BLOOD_READ?bloodToday.filter(r=>r.owner===me).length:null;
  const sum=totals.data?.totals,words=ORDER_KINDS[lang];
  const rows:{kind:keyof typeof words;n:number|null}[]=[{kind:"rx",n:sum?.prescriptions??null},{kind:"lab",n:sum?.labRequests??null},{kind:"imaging",n:sum?.imagingRequests??null},{kind:"blood",n:bloodCount}];
- const reading=(totals.phase==="reading"&&!totals.data)||(blood.phase==="reading"&&!blood.data);
+ const reading=!near||(totals.phase==="reading"&&!totals.data)||(blood.phase==="reading"&&!blood.data);
  const missing=rows.filter(r=>r.n===null),max=Math.max(...rows.map(r=>r.n??0));
  const phase=reading?"loading":missing.length===rows.length?"unavailable":missing.length||max>0?"ready":"empty";
- return <section className={styles.chartCard} aria-labelledby="doctor-chart-orders" data-chart="orders" data-phase={phase}>
+ return <section ref={ref} className={styles.chartCard} aria-labelledby="doctor-chart-orders" data-chart="orders" data-phase={phase}>
   <CardHead id="doctor-chart-orders" icon={Pill} title={t.chartOrders}/>
   {phase==="loading"?<HomeSkeleton lang={lang} rows={1}/>:phase==="empty"?<p className={styles.chartNone}>{w.ordersEmpty}</p>
    :rows.map(({kind,n})=><div key={kind} className={styles.hbar} data-kind={kind}><span>{words[kind]}</span>

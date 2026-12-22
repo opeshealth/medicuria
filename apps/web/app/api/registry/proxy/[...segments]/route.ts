@@ -3,7 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
-import {validSegments,policy,upstreamRoute,scopedQuery} from "../../../../../lib/registry/proxy-policy";
+import {validSegments,policy,upstreamRoute,scopedQuery,namesQuery} from "../../../../../lib/registry/proxy-policy";
 type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
@@ -31,10 +31,11 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return fail("csrf_denied",403);
- const search=scopedQuery(method,request.nextUrl.searchParams,route.startsWith("candidates/")||route.startsWith("attributes/")||route.startsWith("unmerge-preview/")||["attribute-codes","reversal-items","identity-proof-settings"].includes(route),route==="provisional-worklist"?200:100,route==="page"); // provisional-worklist: keyset limit/after
+ const search=route==="names"?namesQuery(request.nextUrl.searchParams):scopedQuery(method,request.nextUrl.searchParams,route.startsWith("candidates/")||route.startsWith("attributes/")||route.startsWith("unmerge-preview/")||["attribute-codes","reversal-items","identity-proof-settings"].includes(route),route==="provisional-worklist"?200:100,route==="page"); // provisional-worklist: keyset limit/after
  if(!search)return fail("unsupported_filter",400);
  const endpoint=new URL(path,source);
- search.forEach((value,key)=>endpoint.searchParams.set(key,value));
+ if(route==="names")endpoint.search="ids="+search.get("ids"); // ids and commas only: sent as written, the service reads the raw list
+ else search.forEach((value,key)=>endpoint.searchParams.set(key,value));
  let body:string|undefined;
  const headers:Record<string,string>={"Accept":"application/json","Authorization":"Bearer "+access};
  if(method==="POST"){

@@ -241,6 +241,8 @@ public final class LabHttpHandler implements HttpHandler {
   post("/results/(" + U + ")/amendments", amendReq, entryOpt, x ->
    created(res(new LabResultService(x.k()).amend(x.a(), command(x.body()), x.id(1), entry(x.body()), text(x.body(), "reasonCode"), x.now()))));
   get("/orders/(" + U + ")/results", x -> new Out(200, new LabResultService(x.k()).forOrder(x.a(), x.id(1))));
+  // The first result of each named order in one read: a list of orders never asks once per row.
+  get("/results/first/([0-9a-f,-]{36,739})", x -> new Out(200, Map.of("results", new LabResultService(x.k()).firstOfOrders(x.a(), x.m().group(1)))));
   get("/results/(" + U + ")", x -> new Out(200, new LabResultService(x.k()).forResult(x.a(), x.id(1))));
   // What waits for a second person, with values and corrections of released reports.
   get("/results/pending", x -> new Out(200, Map.of("results", people(x, new LabResultService(x.k()).pending(x.a())))));

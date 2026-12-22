@@ -209,10 +209,11 @@ public final class StockOfficeService {
 
  // ---------------------------------------------------------------- M22 overviews (existing balances/ledger)
  /** One row per stock item with summed positions and its reorder level, for the drawn Items page. */
- public List<Map<String, Object>> itemsOverview(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> itemsOverview(OperationWorkflow.Actor a, int limit) { return itemsOverview(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> itemsOverview(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.fields->>'unit' AS unit,"
+    page.sql("sku,title,titleFr,barcode,stockClass", "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.fields->>'unit' AS unit,"
     + "i.fields->>'stockClass' AS \"stockClass\",i.fields->>'coldChain' AS \"coldChain\","
     + "i.fields->>'controlled' AS controlled,i.status,"
     // A retired item (V1316) stays in the list with its reason; it is no longer offered for a new order, request or receipt.
@@ -247,13 +248,14 @@ public final class StockOfficeService {
     + "  ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.item_id=i.id"
     + " LEFT JOIN medicuria_operations.stock_retirements z ON z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL"
     + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM'"
-    + " ORDER BY i.fields->>'sku',i.fields->>'title',i.id LIMIT ?", a.cell(), a.facility(), limit));
+    + " ORDER BY i.fields->>'sku',i.fields->>'title',i.id"), page.args(a.cell(), a.facility())));
  }
  /** Every bin that holds stock or was recorded with "Add bin" / "Add store", with its store and whether it is out of use (V1316). */
- public List<Map<String, Object>> storesAndBins(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> storesAndBins(OperationWorkflow.Actor a, int limit) { return storesAndBins(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> storesAndBins(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT q.*,s.fields->>'n' AS store,(z.retirement_id IS NOT NULL) AS retired,z.reason AS \"retiredReason\",(y.retirement_id IS NOT NULL) AS \"storeRetired\" FROM ("
+    page.sql("bin,store", "SELECT q.*,s.fields->>'n' AS store,(z.retirement_id IS NOT NULL) AS retired,z.reason AS \"retiredReason\",(y.retirement_id IS NOT NULL) AS \"storeRetired\" FROM ("
     + "SELECT b.bin_code AS bin,count(DISTINCT (b.item_id,b.lot_code)) AS batches,count(DISTINCT b.item_id) AS items,"
     + "sum(b.on_hand) AS \"onHand\",sum(b.reserved) AS reserved,sum(b.held) AS held,sum(b.on_hand-b.reserved-b.held) AS available,"
     + "medicuria_operations.m22_store_of_bin(b.cell_id,b.facility_id,b.bin_code) AS \"storeId\""
@@ -265,14 +267,15 @@ public final class StockOfficeService {
     + ") q LEFT JOIN medicuria_operations.stock_office_forms s ON s.cell_id=? AND s.facility_id=? AND s.form_kind='STORE' AND s.form_id::text=q.\"storeId\""
     + " LEFT JOIN medicuria_operations.stock_retirements z ON z.cell_id=? AND z.facility_id=? AND z.subject_kind='BIN' AND z.subject_ref=upper(btrim(q.bin)) AND z.restored_at IS NULL"
     + " LEFT JOIN medicuria_operations.stock_retirements y ON y.cell_id=? AND y.facility_id=? AND y.subject_kind='STORE' AND y.subject_ref=q.\"storeId\" AND y.restored_at IS NULL"
-    + " ORDER BY q.bin LIMIT ?", a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), limit));
+    + " ORDER BY q.bin"), page.args(a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility())));
  }
  /** Append-only ledger, newest first, with the running on-hand balance of its item/lot/bin. */
- public List<Map<String, Object>> ledger(OperationWorkflow.Actor a, int limit, UUID itemId, String lot) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> ledger(OperationWorkflow.Actor a, int limit, UUID itemId, String lot) { return ledger(a, ListPage.first(limit), itemId, lot); }
+ public List<Map<String, Object>> ledger(OperationWorkflow.Actor a, ListPage page, UUID itemId, String lot) {
+  a.require("m22:read");
   String lotCode = lot == null || lot.isBlank() ? null : code(lot);
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT * FROM (SELECT m.movement_id::text AS \"movementId\",m.occurred_at::text AS \"occurredAt\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","
+    page.sql("sku,title,lot,bin,referenceCode,movement", "SELECT * FROM (SELECT m.movement_id::text AS \"movementId\",m.occurred_at::text AS \"occurredAt\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,m.lot_code AS lot,m.bin_code AS bin,m.movement,m.quantity,"
     + "m.direction,m.reference_code AS \"referenceCode\",m.actor_id::text AS actor,m.unit_cost_minor AS \"unitCostMinor\","
     + "m.cost_centre AS \"costCentre\","
@@ -281,14 +284,14 @@ public final class StockOfficeService {
     + " FROM medicuria_operations.stock_movements m JOIN medicuria_operations.items i"
     + "  ON i.cell_id=m.cell_id AND i.facility_id=m.facility_id AND i.id=m.item_id"
     + " WHERE m.cell_id=? AND m.facility_id=? AND (?::uuid IS NULL OR m.item_id=?) AND (?::text IS NULL OR m.lot_code=?)) q"
-    + " ORDER BY q.\"occurredAt\" DESC,q.\"movementId\" DESC LIMIT ?",
-    a.cell(), a.facility(), itemId, itemId, lotCode, lotCode, limit));
+    + " ORDER BY q.\"occurredAt\" DESC,q.\"movementId\" DESC"), page.args(a.cell(), a.facility(), itemId, itemId, lotCode, lotCode)));
  }
  /** Per item/lot reconciliation: ledger net against what is on the shelf (balances). */
- public List<Map<String, Object>> batchReconciliation(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> batchReconciliation(OperationWorkflow.Actor a, int limit) { return batchReconciliation(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> batchReconciliation(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.item_id::text AS \"itemId\",b.lot_code AS lot,"
+    page.sql("sku,title,lot,bin", "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.item_id::text AS \"itemId\",b.lot_code AS lot,"
     + "b.bin_code AS bin,b.on_hand AS \"onShelf\",b.reserved,b.held,"
     + "COALESCE((SELECT sum(" + SIGNED.replace("m.movement", "m.movement") + ") FROM medicuria_operations.stock_movements m"
     + " WHERE m.cell_id=b.cell_id AND m.facility_id=b.facility_id AND m.item_id=b.item_id AND m.lot_code=b.lot_code AND m.bin_code=b.bin_code),0) AS \"ledgerNet\","
@@ -297,8 +300,7 @@ public final class StockOfficeService {
     + "  ON i.cell_id=b.cell_id AND i.facility_id=b.facility_id AND i.id=b.item_id"
     + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id"
     + "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
-    + " WHERE b.cell_id=? AND b.facility_id=? ORDER BY l.expiry_date NULLS LAST,b.lot_code LIMIT ?",
-    a.cell(), a.facility(), limit));
+    + " WHERE b.cell_id=? AND b.facility_id=? ORDER BY l.expiry_date NULLS LAST,b.lot_code,b.item_id,b.bin_code"), page.args(a.cell(), a.facility())));
  }
  /** Which store each bin belongs to, by the store's name: the latest "Add bin" or "Add store" form that names the bin (m22_store_of_bin, V1316).
   *  Read by the drawn Store filters (round 3, 2026-12-19). */
@@ -313,23 +315,24 @@ public final class StockOfficeService {
     a.cell(), a.facility()));
  }
  /** Bin-to-bin transfers, newest first. */
- public List<Map<String, Object>> transfers(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> transfers(OperationWorkflow.Actor a, int limit) { return transfers(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> transfers(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT t.transfer_id::text AS \"transferId\"," + recordNo("t", "transfer_id") + "COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
+    page.sql("sku,title,lot,fromBin,toBin,referenceCode", "SELECT t.transfer_id::text AS \"transferId\"," + recordNo("t", "transfer_id") + "COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
     + "t.from_bin AS \"fromBin\",t.to_bin AS \"toBin\",t.quantity,t.reference_code AS \"referenceCode\","
     + "t.state,t.dispatched_by::text AS \"dispatchedBy\",t.dispatched_at::text AS \"dispatchedAt\","
     + "t.received_by::text AS \"receivedBy\",t.received_at::text AS \"receivedAt\","
     + "t.transferred_at::text AS \"transferredAt\" FROM medicuria_operations.stock_transfers t"
     + " JOIN medicuria_operations.items i ON i.cell_id=t.cell_id AND i.facility_id=t.facility_id AND i.id=t.item_id"
-    + " WHERE t.cell_id=? AND t.facility_id=? ORDER BY t.transferred_at DESC,t.transfer_id LIMIT ?",
-    a.cell(), a.facility(), limit));
+    + " WHERE t.cell_id=? AND t.facility_id=? ORDER BY t.transferred_at DESC,t.transfer_id"), page.args(a.cell(), a.facility())));
  }
  /** Held (quarantined) stock by lot/bin, plus the open recalls covering it. */
- public List<Map<String, Object>> heldBatches(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> heldBatches(OperationWorkflow.Actor a, int limit) { return heldBatches(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> heldBatches(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.item_id::text AS \"itemId\",b.lot_code AS lot,"
+    page.sql("sku,title,lot,bin", "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.item_id::text AS \"itemId\",b.lot_code AS lot,"
     + "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,"
     + "EXISTS(SELECT 1 FROM medicuria_operations.stock_recall_holds rh JOIN medicuria_operations.stock_recalls r"
     + " ON r.recall_id=rh.recall_id AND r.status='OPEN' WHERE rh.item_id=b.item_id AND rh.lot_code=b.lot_code AND rh.bin_code=b.bin_code) AS recalled,"
@@ -337,15 +340,15 @@ public final class StockOfficeService {
     + " JOIN medicuria_operations.items i ON i.cell_id=b.cell_id AND i.facility_id=b.facility_id AND i.id=b.item_id"
     + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id"
     + "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
-    + " WHERE b.cell_id=? AND b.facility_id=? AND b.held>0 ORDER BY b.held DESC,b.lot_code LIMIT ?",
-    a.cell(), a.facility(), limit));
+    + " WHERE b.cell_id=? AND b.facility_id=? AND b.held>0 ORDER BY b.held DESC,b.lot_code,b.item_id,b.bin_code"), page.args(a.cell(), a.facility())));
  }
  /** Counts for the reconciliation pages: ledger expected against counted, every state. */
- public List<Map<String, Object>> allCounts(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> allCounts(OperationWorkflow.Actor a, int limit) { return allCounts(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> allCounts(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
    return store.scoped(a, () -> {
     var rows=jdbc.queryForList(
-    "SELECT c.count_id::text AS \"countId\"," + recordNo("c", "count_id") + "c.requested_by::text AS \"requestedBy\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,c.lot_code AS lot,"
+    page.sql("sku,title,lot,bin", "SELECT c.count_id::text AS \"countId\"," + recordNo("c", "count_id") + "c.requested_by::text AS \"requestedBy\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,c.lot_code AS lot,"
     + "c.bin_code AS bin,c.expected_on_hand AS \"expectedOnHand\",c.counted_on_hand AS \"countedOnHand\","
     + "(c.counted_on_hand-c.expected_on_hand) AS variance,c.state,c.requested_at::text AS \"requestedAt\","
     + "EXISTS(SELECT 1 FROM medicuria_operations.stock_adjustments adj WHERE adj.count_id=c.count_id) AS adjusted,"
@@ -357,8 +360,7 @@ public final class StockOfficeService {
     + "  ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.id=c.item_id"
     + " LEFT JOIN medicuria_operations.stock_item_costs ci ON ci.cell_id=c.cell_id AND ci.facility_id=c.facility_id AND ci.item_id=c.item_id"
     + " LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=c.cell_id AND p.facility_id=c.facility_id AND p.item_id=c.item_id"
-    + " WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.requested_at DESC,c.count_id LIMIT ?",
-    a.cell(), a.facility(), limit);
+    + " WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.requested_at DESC,c.count_id"), page.args(a.cell(), a.facility()));
     // Recount when the variance passes the hospital's recount threshold (drawn stock office stock take).
     long recountPct=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","recount_variance_percent");
     for(var row:rows){
@@ -389,23 +391,24 @@ public final class StockOfficeService {
     a.cell(), a.facility(), limit));
  }
  /** Controlled-flagged M22 items (medicines themselves live in pharmacy M13 and are refused here). */
- public List<Map<String, Object>> controlledSummary(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> controlledSummary(OperationWorkflow.Actor a, int limit) { return controlledSummary(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> controlledSummary(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.status,"
+    page.sql("sku,title", "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.status,"
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b"
     + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available,"
     + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b"
     + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS onHand"
     + " FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22'"
-    + " AND i.record_type='STOCK_ITEM' AND i.fields->>'controlled'='true' ORDER BY i.fields->>'sku' LIMIT ?",
-    a.cell(), a.facility(), limit));
+    + " AND i.record_type='STOCK_ITEM' AND i.fields->>'controlled'='true' ORDER BY i.fields->>'sku',i.id"), page.args(a.cell(), a.facility())));
  }
  /** Audit trail of M21/M22 events in the caller's facility (the signed-in person's own scope). */
- public List<Map<String, Object>> auditTrail(OperationWorkflow.Actor a, int limit) {
-  requireAny(a, "m22:read", "m21:read"); bounded(limit);
+ public List<Map<String,Object>> auditTrail(OperationWorkflow.Actor a, int limit) { return auditTrail(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> auditTrail(OperationWorkflow.Actor a, ListPage page) {
+  requireAny(a, "m22:read", "m21:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT e.occurred_at::text AS \"occurredAt\",e.actor_id::text AS actor,e.action,e.module_id AS module,"
+    page.sql("action,itemTitle,actorRef,module", "SELECT e.occurred_at::text AS \"occurredAt\",e.actor_id::text AS actor,e.action,e.module_id AS module,"
     + "e.from_status AS \"fromStatus\",e.to_status AS \"toStatus\",e.item_id::text AS \"itemId\","
     + "i.fields->>'title' AS \"itemTitle\","
     // S351: the staff reference of the person who acted (as granted in this facility), so the screen can show a name or at
@@ -415,7 +418,7 @@ public final class StockOfficeService {
     + " FROM medicuria_operations.audit_events e"
     + " LEFT JOIN medicuria_operations.items i ON i.id=e.item_id"
     + " WHERE e.cell_id=? AND e.facility_id=? AND e.module_id IN ('M21','M22')"
-    + " ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT ?", a.cell(), a.facility(), limit));
+    + " ORDER BY e.occurred_at DESC,e.event_id DESC"), page.args(a.cell(), a.facility())));
  }
  /** Scan lookup: typed or scanned code matched against SKU or lot across balances. */
  public List<Map<String, Object>> barcodeLookup(OperationWorkflow.Actor a, String codeValue) {
@@ -509,10 +512,11 @@ public final class StockOfficeService {
     + "  ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.id=p.item_id"
     + " WHERE p.cell_id=? AND p.facility_id=? AND p.unit_code=? AND p.item_id=?", a.cell(), a.facility(), unit, itemId);
  }
- public List<Map<String, Object>> parLevels(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
+ public List<Map<String,Object>> parLevels(OperationWorkflow.Actor a, int limit) { return parLevels(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> parLevels(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","
+    page.sql("sku,title,unitCode", "SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","
     + "(SELECT string_agg(DISTINCT b.bin_code,',') FROM medicuria_operations.stock_balances b WHERE b.cell_id=p.cell_id AND b.facility_id=p.facility_id"
     + " AND b.item_id=p.item_id AND b.on_hand>0) AS bins,"
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,p.par_quantity AS \"parQuantity\","
@@ -521,7 +525,7 @@ public final class StockOfficeService {
     + " FROM medicuria_operations.stock_balances b WHERE b.cell_id=p.cell_id AND b.facility_id=p.facility_id AND b.item_id=p.item_id),0) AS \"centralAvailable\""
     + " FROM medicuria_operations.stock_par_levels p JOIN medicuria_operations.items i"
     + "  ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.id=p.item_id"
-    + " WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.unit_code,i.fields->>'sku' LIMIT ?", a.cell(), a.facility(), limit));
+    + " WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.unit_code,i.fields->>'sku',p.par_id"), page.args(a.cell(), a.facility())));
  }
  public record CupboardRequest(long quantity, UUID commandId) {}
  /** The ward reports what its cupboard holds; the top-up figure follows. Never below zero input. */
@@ -964,9 +968,10 @@ public final class StockOfficeService {
     + " FROM medicuria_operations.stock_disposals d JOIN medicuria_operations.items i"
     + "  ON i.cell_id=d.cell_id AND i.facility_id=d.facility_id AND i.id=d.item_id WHERE d.disposal_id=?", id);
  }
- public List<Map<String, Object>> disposals(OperationWorkflow.Actor a, int limit) {
-  a.require("m22:read"); bounded(limit);
-  return store.scoped(a, () -> jdbc.queryForList("SELECT d.disposal_id::text AS \"disposalId\"," + recordNo("d", "disposal_id") + "d.requested_by::text AS \"requestedBy\","
+ public List<Map<String,Object>> disposals(OperationWorkflow.Actor a, int limit) { return disposals(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> disposals(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m22:read");
+  return store.scoped(a, () -> jdbc.queryForList(page.sql("sku,title,lot,bin", "SELECT d.disposal_id::text AS \"disposalId\"," + recordNo("d", "disposal_id") + "d.requested_by::text AS \"requestedBy\","
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,d.item_id::text AS \"itemId\",d.lot_code AS lot,"
     + "d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,d.created_at::text AS \"createdAt\","
     // The drawn "Value" column (S307): quantity times the batch cost, else the item's weighted average; empty when neither is known.
@@ -975,7 +980,7 @@ public final class StockOfficeService {
     + "  ON i.cell_id=d.cell_id AND i.facility_id=d.facility_id AND i.id=d.item_id"
     + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=d.cell_id AND l.facility_id=d.facility_id AND l.item_id=d.item_id AND l.lot_code=d.lot_code"
     + " LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=d.cell_id AND c.facility_id=d.facility_id AND c.item_id=d.item_id"
-    + " WHERE d.cell_id=? AND d.facility_id=? ORDER BY d.created_at DESC LIMIT ?", a.cell(), a.facility(), limit));
+    + " WHERE d.cell_id=? AND d.facility_id=? ORDER BY d.created_at DESC,d.disposal_id"), page.args(a.cell(), a.facility())));
  }
  public Map<String, Object> decideDisposal(OperationWorkflow.Actor a, UUID id, boolean accept, UUID commandId) {
   a.require("m22:adjust");
@@ -1746,6 +1751,18 @@ public final class StockOfficeService {
    out.put("stockOutDaysBasis","NOT_RECORDED_HISTORICALLY");
    out.put("leadTimeBasis","NO_DUE_DATES_RECORDED");
    // Stock value at weighted-average cost (stock_item_costs, V524): on-hand x cost, per category (stockClass, else category).
+   // Items out of stock now, and the vital ones by name: counted over every item in use, not over one page of the list.
+   String left="WITH s AS(SELECT i.id,COALESCE(NULLIF(i.fields->>'title',''),i.fields->>'sku') AS title,p.ven_class AS ven,"
+    +"COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b"
+    +" WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available"
+    +" FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_item_profiles p"
+    +" ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id"
+    +" WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' AND NOT EXISTS("
+    +"SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL)) ";
+   var outNow=jdbc.queryForMap(left+"SELECT count(*) AS items,count(*) FILTER(WHERE available<=0) AS out FROM s",a.cell(),a.facility());
+   out.put("itemsInUse",num(outNow.get("items")));
+   out.put("outOfStockItems",num(outNow.get("out")));
+   out.put("vitalOut",jdbc.queryForList(left+"SELECT id::text AS \"itemId\",title FROM s WHERE available<=0 AND ven='V' ORDER BY title,id",a.cell(),a.facility()));
    String onHand="SELECT i.id,COALESCE(NULLIF(i.fields->>'stockClass',''),NULLIF(i.fields->>'category',''),'UNCATEGORISED') AS category,"
     +"c.weighted_avg_minor AS cost,c.currency,(SELECT COALESCE(sum(b.on_hand),0) FROM medicuria_operations.stock_balances b"
     +" WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id) AS qty"

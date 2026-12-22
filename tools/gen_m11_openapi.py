@@ -20,7 +20,7 @@ RANGE_RE = "[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}-[0-9]{2}-[0-9]{2}"
 
 # (METHOD, normalised path) -> (operationId, summary, capability, events)
 META = {
-    ("GET", "/config/{kind}"): ("listLabConfiguration", "Governed configuration versions of one kind (ships empty)", "lab:read", []),
+    ("GET", "/config/{kind}"): ("listLabConfiguration", "Governed configuration versions of one kind (ships empty), never cut: above 10,000 rows it answers 409 list_too_long", "lab:read", []),
     ("POST", "/config/{kind}"): ("proposeLabConfiguration", "Propose a configuration version (maker); cites its source", "lab:config_propose", ["lab.config.proposed"]),
     ("POST", "/config/versions/{id}/review"): ("reviewLabConfiguration", "Activate or reject a proposal (checker, must differ from the maker)", "lab:config_review", ["lab.config.activated", "lab.config.rejected"]),
     ("POST", "/config/versions/{id}/retire"): ("retireLabConfiguration", "Retire the active version at once; refused with retirement_proposal_required unless the hospital switched lab.retireSecondPerson off (V1178)", "lab:config_review", ["lab.config.retired"]),
@@ -65,6 +65,7 @@ META = {
     ("POST", "/results/{id}/supersede"): ("supersedeLabResult", "Correct an unverified entry", "lab:result_enter", ["lab.result.superseded", "lab.result.entered"]),
     ("POST", "/results/{id}/verifications"): ("verifyLabResult", "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off", "lab:verify", ["lab.result.verified", "lab.result.returned", "lab.critical.created", "lab.order.verified"]),
     ("POST", "/results/{id}/accept"): ("acceptAnalyserResult", "Accept a waiting analyser result (V1167): it stays ENTERED and waits for validation by another person. A critical value needs criticalToldTo. A holder of lab:verify may accept too; whoever accepts cannot verify (separation_of_duties)", "lab:result_enter", ["lab.result.accepted"]),
+    ("GET", "/results/first/{orders}"): ("listFirstLabResultOfOrders", "The first result by entry time of each named order, in one read: 1 to 20 order ids, comma separated; more, or anything that is not an id, answers 422. An order without a result, or outside the caller's scope, has no row", "lab:read", []),
     ("GET", "/results/pending"): ("listPendingLabResults", "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value", "lab:read", []),
     ("POST", "/results/{id}/amendments"): ("amendLabResult", "Amend a verified result with a new entry that must itself be verified", "lab:amend", ["lab.result.entered", "lab.result.amended"]),
     ("GET", "/orders/{id}/results"): ("listLabResults", "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED", "lab:read", []),
@@ -210,7 +211,7 @@ def routes():
 
 
 def norm_path(raw: str):
-    return raw.replace("(" + UUID_RE + ")", "(U)").replace("([A-Z_]{4,30})", "(KIND)").replace("(" + RANGE_RE + ")", "(RANGE)").replace("([A-Za-z0-9_-]{1,64})", "(SECTION)")
+    return raw.replace("(" + UUID_RE + ")", "(U)").replace("([A-Z_]{4,30})", "(KIND)").replace("(" + RANGE_RE + ")", "(RANGE)").replace("([A-Za-z0-9_-]{1,64})", "(SECTION)").replace("([0-9a-f,-]{36,739})", "(ORDERS)")
 
 
 def final_template(path: str):
@@ -218,7 +219,7 @@ def final_template(path: str):
         return "/config/{kind}"
     if path == "/orders/status/(KIND)":
         return "/orders/status/{status}"
-    return path.replace("(U)", "{id}").replace("(RANGE)", "{range}").replace("(SECTION)", "{section}")
+    return path.replace("(U)", "{id}").replace("(RANGE)", "{range}").replace("(SECTION)", "{section}").replace("(ORDERS)", "{orders}")
 
 
 def prop(name: str):

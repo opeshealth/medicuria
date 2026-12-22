@@ -202,7 +202,7 @@ test("all configured workforce roles keep their task links out of the sidebar",(
     const html=renderToStaticMarkup(React.createElement(AppShell,{shell:"workforce",state:auth,roleHint:area},React.createElement("h1",null,"Work area")));
     const aside=html.match(/<aside\b[\s\S]*?<\/aside>/)?.[0]??"";
     const nav=html.match(/<nav[^>]*data-workspace-pages[^>]*>([\s\S]*?)<\/nav>/)?.[1]??"";
-    assert.ok(!/<li[^>]*>(?:(?!<\/li>)[\s\S])*<ul\b/.test(aside),role.name+" "+group.en);
+    assert.ok(!/<li(?=[ >])[^>]*>(?:(?!<\/li>)[\s\S])*<ul\b/.test(aside),role.name+" "+group.en);
     // A drawn role (2026-12-19: drawn UI replaces the role's whole UI) has no page tabs; every other role keeps its sibling page links.
     if(isDrawnRole(area))assert.doesNotMatch(html,/data-workspace-pages/,role.name+" "+group.en+" drawn role shows no page tabs");
     else assert.ok(nav.includes(paths[0]),role.name+" "+group.en+" workspace link");

@@ -189,6 +189,21 @@ final class PatientRegistryHttpPgIntegrationTest {
   }finally{server.stop(0);}
  }
 
+ /** The names of one list come in one read; another facility's caller gets none of them, and a malformed list is refused. */
+ @Test void namesOfOneListComeTogetherAndNeverFromAnotherFacility()throws Exception{
+  ready();start();try{
+   String p=registered("List First"),q=registered("List Second");
+   var mine=call("GET","/api/v1/clinical/patients/names?ids="+p+","+q+","+UUID.randomUUID(),tok("ALICE"),null);
+   assertEquals(200,mine.statusCode(),mine.body());
+   assertTrue(mine.body().contains("List First")&&mine.body().contains("List Second"),mine.body());
+   var other=call("GET","/api/v1/clinical/patients/names?ids="+p,tok("ELSE"),null);
+   assertEquals(200,other.statusCode(),other.body());assertFalse(other.body().contains(p),"another facility's patient is left out");
+   assertEquals(400,call("GET","/api/v1/clinical/patients/names",tok("ALICE"),null).statusCode());
+   assertEquals(400,call("GET","/api/v1/clinical/patients/names?ids=x",tok("ALICE"),null).statusCode());
+   assertEquals(400,call("GET","/api/v1/clinical/patients/names?ids="+String.join(",",Collections.nCopies(51,p)),tok("ALICE"),null).statusCode());
+  }finally{server.stop(0);}
+ }
+
  /** Reception certification: every reception read and write of another facility's patient is refused or empty. */
  @Test void receptionReadsAndWritesOfAnotherFacilitysPatientAreRefusedOrEmpty()throws Exception{
   ready();start();try{

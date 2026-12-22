@@ -18,7 +18,7 @@ import {
  ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
  TriageAssessmentWorkspace,NoteWorkbench,ObservationCapture,AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue,ObservationWorkspace,
  IntegrationWorkbench,OperationsWorkbench,TransportBoardPanel,MaintenancePanel,MortuaryWorkbench,TemplateDesigner,TemplatePreview,DocumentArchive,
- DocumentContentPanel,DocumentSigningPanel,ClinicalDocuments,DoctorWorklists,ResultsInbox,OrdersPage,DrawnFirst,NurseTriage,NurseIdentityProfile,
+ DocumentContentPanel,DocumentSigningPanel,ClinicalDocuments,DoctorDocuments,DoctorWorklists,ResultsInbox,OrdersPage,DrawnFirst,NurseTriage,NurseIdentityProfile,
  NurseStockRequests,NurseVitalsRecordRoute,NurseDoctorOrders,NurseSamples,NurseMedicationRound,DoctorPatientsPage,DoctorReferralsPage,
  DoctorPatientQueue,DoctorAppointments,DoctorFollowUps,DoctorInpatients,DoctorPatients,DoctorWorkday,DoctorTasks,DoctorTeam,DoctorReports,
  DoctorHandover,DoctorIncidents,DoctorHelp,DoctorNotifications,DoctorMessages,ConsultationJump,DoctorAllWorkflows,M29Hierarchy,M29ImpactScreen,
@@ -384,12 +384,16 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
    action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
   // M31-S04: first the patient's clinical documents (notes of every visit, read from clinical-core); M31 document records carry no
   // patient, so the record workbench alone never showed a clinician any document. The workbench and content panel stay for document staff.
+  // The doctor: the drawn page alone; the other sections stand in its More button.
+  if(screenId==="M31-S04"&&physician)return <DoctorDocuments sections={[
+   {id:"records",labelEn:"Document records",labelFr:"Registre des documents",content:workbench},
+   {id:"content",labelEn:"Document content",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
+   ...(shellState.statuses.M05==="available"||shellState.statuses.M05==="check"?[{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state={shellState} only="notes"/>}]:[]),
+  ]}/>;
   if(screenId==="M31-S04")return <TabbedScreenStack tabs={[
    {id:"patient",labelEn:"Patient documents",labelFr:"Documents du patient",content:<ClinicalDocuments role={nurse?"nurse":undefined}/>},
    {id:"records",labelEn:"Document records",labelFr:"Registre des documents",content:workbench},
    {id:"content",labelEn:"Document content",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
-   // A doctor's notes waiting for signature or co-signature (formerly on the home); the full list stays on Note signing review (M05-S04).
-   ...(physician&&(shellState.statuses.M05==="available"||shellState.statuses.M05==="check")?[{id:"notes",labelEn:"Notes to sign",labelFr:"Notes à signer",content:<DoctorWorklists state={shellState} only="notes"/>}]:[]),
   ]}/>;
   // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.
   if(screenId==="M31-S05")return <TabbedScreenStack tabs={[

@@ -1416,11 +1416,16 @@ class HrPgIntegrationTest {
   var asked=body(profile.requestLinkFor(administrator,command,staffId,wanted));
   assertEquals(id(asked),id(body(profile.requestLinkFor(administrator,command,staffId,wanted))),"a retry");
   assertEquals(id(asked),id(body(profile.requestLinkFor(administrator,k(),staffId,wanted))),"asked again");
-  assertEquals("duplicate_record",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(UUID.randomUUID()))));
-  assertEquals("approver_must_be_independent",code(()->profile.decideLink(administrator,k(),id(asked),new ProfileService.LinkDecision(1,true,null))));
-  assertEquals("approver_must_be_independent",code(()->profile.decideLink(a(person,Perm.STAFF_APPROVE),k(),id(asked),new ProfileService.LinkDecision(1,true,null))));
+  // the account was refused and prepared again: the same request now names the new account, and an earlier look at it is out of date
+  UUID later=UUID.randomUUID();
+  var moved=body(profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(later)));
+  assertEquals(id(asked),id(moved));assertEquals(2L,ver(moved));
+  assertEquals("stale_version",code(()->profile.decideLink(manager,k(),id(asked),new ProfileService.LinkDecision(1,true,null))));
+  assertEquals(3L,ver(body(profile.requestLinkFor(administrator,k(),staffId,wanted))));
+  assertEquals("approver_must_be_independent",code(()->profile.decideLink(administrator,k(),id(asked),new ProfileService.LinkDecision(3,true,null))));
+  assertEquals("approver_must_be_independent",code(()->profile.decideLink(a(person,Perm.STAFF_APPROVE),k(),id(asked),new ProfileService.LinkDecision(3,true,null))));
   assertEquals(false,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"),"nothing before the second person");
-  ok(profile.decideLink(manager,k(),id(asked),new ProfileService.LinkDecision(1,true,null)));
+  ok(profile.decideLink(manager,k(),id(asked),new ProfileService.LinkDecision(3,true,null)));
   assertEquals(true,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"));
   assertEquals("invalid_transition",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(UUID.randomUUID()))));
  }

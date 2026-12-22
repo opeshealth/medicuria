@@ -126,7 +126,7 @@ test("the React parts render the same letterhead, with its styles travelling wit
  const release={releaseId:"r1",copyNumber:2,printKind:"COPY",verificationCode:"CHK-1",verificationPath:"/verify/CHK-1",printedAt:"x"};
  const printRelease={currentPrintRelease:()=>release,subscribePrintRelease:()=>()=>{},verifyUrlOf:()=>null};
  const mod={exports:{}};
- new Function("require","module","exports",out)(n=>n==="react"||n.startsWith("react/")?appRequire(n):n.includes("facility-profile")?{useFacilityProfile:()=>profile}:n==="./letterhead-model"?M:n==="./print-release"?printRelease:appRequire(n),mod,mod.exports);
+ new Function("require","module","exports",out)(n=>n==="react"||n.startsWith("react/")?appRequire(n):n.includes("facility-profile")?{useFacilityProfile:()=>profile}:n==="./letterhead-model"?M:n==="./print-release"?printRelease:n==="./print-branding"?{usePrintBranding:()=>branding}:appRequire(n),mod,mod.exports);
  const {PrintLetterhead,PrintFooter,PrintTitle,PrintPatient,PrintSigns,PrintWatermark}=mod.exports;
  const m=letterheadModel(profile,branding,"fr");
  const page=renderToStaticMarkup(React.createElement("main",{className:"mc-lh-paper"},
@@ -160,7 +160,7 @@ test("every printout with a hospital header uses the universal letterhead and fo
   assert.match(s,/mc-lh-paper/,what+": paper holds the watermark");
   assert.doesNotMatch(s,/Saint-Raphaël University Hospital|Centre Hospitalier Universitaire Saint-Raphaël|Africa medical intelligence/,what+": no sample hospital in the letterhead");
  }
- assert.match(read("apps/web/components/blood-bank/BloodBankWorkbenchPrint.tsx"),/usePrintLetterhead\(lang\)/);
+ assert.match(read("apps/web/components/blood-bank/BloodBankWorkbenchPrint.tsx"),/hospital=>slipHtml\(\{kind,lang,title:heading,hospital,/,"the slip is made on the letterhead its preview reads (DualPreview)");
  assert.match(read("apps/web/lib/blood-bank/print-slip.ts"),/letterheadHtml\(x\.hospital,"a4",x\.lang\)/);
  assert.ok(existsSync(path.join(root,"apps/web/components/print/Letterhead.tsx")));
 });

@@ -32,7 +32,7 @@ export function PriceListPrint({lang,label,title,head,load,empty}:{lang:"en"|"fr
  // Drawn preview bar (drawing drawPreview()): Paper, Language and Excel. Paper sizes as drawn; the language sets the letterhead, title and footer.
  const [paper,setPaper]=useState<Paper>("A4");
  const [docLang,setDocLang]=useState<"en"|"fr">(lang);
- const model=usePrintLetterhead(docLang);
+ const model=usePrintLetterhead(docLang,!!openedAt);
  const pr=usePrint();
  const box=useRef<HTMLDivElement>(null);
  const close=()=>{setOpenedAt("");setView("paper");setPaper("A4");setDocLang(lang);};

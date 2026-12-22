@@ -13,10 +13,10 @@ import {DecisionsCard} from "../../hr/people/Decisions";
 import {PeopleFrame} from "../../hr/people/Frame";
 import {DepartmentPostsCard,RostersWaitingCard} from "../../hr/people/DepartmentDesk";
 import {Dw12} from "../../drawn/Dw12"; // after the HR sheets and before the workspace kit, whose overrides must come after it
-import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,Search,type LucideIcon} from "lucide-react";
+import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,ArrowRight,Search,type LucideIcon} from "lucide-react";
 import {Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {CriticalAlert,StateMessage} from "../../dashboards/kit";
-import {Alerts,Banner,Bars,Btn,Card,Crumb,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
+import {StateMessage} from "../../dashboards/kit";
+import {Banner,Bars,Btn,Card,Crumb,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
 import {NotificationsView} from "../../dashboards/dw/dw-inbox";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
@@ -182,8 +182,10 @@ export function searchSort<T>(rows:T[],q:string,sort:"listed"|"name",name:(x:T)=
 }
 /** A calendar day plus n days (YYYY-MM-DD). */
 export function addDays(d:string,n:number):string{const t=new Date(d+"T00:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);}
-/** The instant a calendar day starts in the hospital's time zone (setting), as an ISO instant. */
-export function dayStart(d:string,zone:string):string{
+/** The instant a calendar day starts in the hospital's time zone (setting), as an ISO instant; empty until the time zone is known. The browser knows
+ *  the date before the hospital profile has arrived, and Intl throws on an empty zone: that closed the whole page (training fault T29). */
+export function dayStart(d:string,zone:string|null|undefined):string{
+ if(!d||!zone)return "";
  const guess=new Date(d+"T00:00:00Z");
  const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:zone,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(guess).map(x=>[x.type,x.value]));
  const local=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute),Number(p.second));
@@ -362,9 +364,9 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   return l.filter(r=>String(r.from_date??"")<=d&&String(r.to_date??"")>=d).length;});
  const actions=useGovList("actions",view==="followup"||view==="home",tick);
  /* V1220: announcements, acting directors and the director's own account (operations-core governance; gov:read). */
- const sumUrl=(from:string,to:string)=>"/api/operations/proxy/governance/money-summary?from="+encodeURIComponent(dayStart(from,zone??""))+"&to="+encodeURIComponent(dayStart(to,zone??""));
- const yesterdaySum=useRead(today?sumUrl(addDays(today,-1),today):"",view==="home"&&!!today&&!!zone,listOf);
- const periodSum=useRead(range?sumUrl(range.from,addDays(range.to,1)):"",view==="money"&&!!range&&!!zone,listOf);
+ const sumUrl=(from:string,to:string)=>"/api/operations/proxy/governance/money-summary?from="+encodeURIComponent(dayStart(from,zone))+"&to="+encodeURIComponent(dayStart(to,zone));
+ const yesterdaySum=useRead(today&&zone?sumUrl(addDays(today,-1),today):"",view==="home"&&!!today&&!!zone,listOf);
+ const periodSum=useRead(range&&zone?sumUrl(range.from,addDays(range.to,1)):"",view==="money"&&!!range&&!!zone,listOf);
  const outReports=useRead("/api/operations/proxy/governance/reports",view==="reports",listOf,tick);
  const staffFig=useRead("/api/hr/proxy/staff-figures?expiringWithinDays=90",view==="staff"||view==="reports",b=>b&&typeof b==="object"&&Array.isArray((b as DRow).byDepartment)?b as DRow:null);
  const anns=useRead("/api/operations/proxy/governance/announcements",view==="announce",listOf,tick);
@@ -392,7 +394,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const ownerScreen=(x:DRow)=>{const sc=OWNER[String(x.kind??"")];return sc&&allowedModule(sc.slice(0,3))?screenPath(sc):null;};
  const stageLabel=(st:unknown)=>st==="FIRST_SIGNATURE"?tr("First signature","Première signature"):st==="SECOND_SIGNATURE"?tr("Second signature","Seconde signature"):tr("Waiting","En attente");
  const inboxRows=(l:DRow[])=>l.map((x,i)=>({key:String(x.source??"")+String(x.id??i),cells:[<><b>{String(x.title??"")}</b><small>{String(x.source??"")}</small></>,
-  <span key="a" className="tnum">{x.amountMinor==null?"—":amt(x.amountMinor,x.currency)}</span>,<span key="w">{x.requestedBy!=null?personName(x.requestedBy):x.requestedBy!=null?personName(x.requestedBy):x.who==null?"—":String(x.who)}</span>,<Pill key="s" tone="warn">{stageLabel(x.stage)}</Pill>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go(view==="supplies"?"supplies":"approvals",String(x.id??""))}/>]}));
+  <span key="a" className="tnum">{x.amountMinor==null?"—":amt(x.amountMinor,x.currency)}</span>,<span key="w">{x.requestedBy!=null?personName(x.requestedBy):x.requestedBy!=null?personName(x.requestedBy):x.who==null?"—":String(x.who)}</span>,<Pill key="s" tone="warn">{stageLabel(x.stage)}</Pill>,<Btn key="o" icon={ArrowRight} label={tr("Review","Examiner")} onClick={()=>go(view==="supplies"?"supplies":"approvals",String(x.id??""))}/>]}));
  /* Approvals list: local search and sort over the rows already read (drawn "Sort: As listed / By name"). */
  const apName=(x:DRow)=>String(x.title??x.summary??x.kind??"");
  const apView=(l:DRow[])=>{const q=apQ.trim().toLowerCase();const f=q?l.filter(x=>JSON.stringify(x).toLowerCase().includes(q)):l;return apSort==="name"?[...f].sort((a,b)=>apName(a).localeCompare(apName(b))):f;};
@@ -534,35 +536,44 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  /* ---------- My work ---------- */
  const bars=bucketsOf(monRows,"outpatient.consultations_completed","clinic").map(r=>[r.dims.clinic,num(r)??0] as [string,number]).sort((a,b)=>b[1]-a[1]);
  const monthState=areaState(month,"outpatient");
- const nextApproval=links("approvals")[0];
+ /* Drawn: "Next approval" opens the first request waiting; with none waiting, or while the inbox is not read, it opens the Approvals page. */
+ const nextApproval=inbox&&typeof inbox==="object"&&inbox.items[0]?.id!=null?String(inbox.items[0].id):null;
  /* Needs attention (drawn): statistics records to check, stock below the agreed level (M22 par levels), overdue actions and open complaints
     (governance). Each source the server refuses or cannot send is named as not read, never counted as zero. */
  const lateActions=Array.isArray(actions)?actions.filter(x=>x.state==="OPEN"&&x.late===true).length:null;
  const openComplaints=Array.isArray(complaints)?complaints.filter(c=>c.state!=="CLOSED").length:null;
  const lowStock=Array.isArray(belowPar)?belowPar.length:null;
- const attnItems:{id:string;title:string;href?:string;view?:View;go?:()=>void}[]=[
-  ...(quality>0?[{id:"stat-attention",title:tr(quality+" records need attention in the statistics areas",quality+" dossiers à vérifier dans les domaines de statistiques"),href:isNavigableStatus(state.statuses.M28)?screenPath("M28-S23"):undefined}]:[]),
-  ...(lowStock?[{id:"attn-stock",title:tr(lowStock+" stock items below the agreed level",lowStock+" articles sous le seuil"),view:"supplies" as View,go:()=>go("supplies")}]:[]),
-  ...(lateActions?[{id:"attn-actions",title:tr(lateActions+" actions overdue",lateActions+" actions en retard"),view:"followup" as View,go:()=>go("followup")}]:[]),
-  ...(openComplaints?[{id:"attn-complaints",title:tr(openComplaints+" complaints open",openComplaints+" réclamations ouvertes"),view:"quality" as View,go:()=>go("quality")}]:[]),
- ];
+ const attnItems:{id:string;title:string;n:number;href?:string;view?:View}[]=[
+  ...(lowStock?[{id:"attn-stock",title:tr("Stock below level","Stock sous le seuil"),n:lowStock,view:"supplies" as View}]:[]),
+  ...(lateActions?[{id:"attn-actions",title:tr("Overdue actions","Actions en retard"),n:lateActions,view:"followup" as View}]:[]),
+  ...(openComplaints?[{id:"attn-complaints",title:tr("Complaints open","Réclamations ouvertes"),n:openComplaints,view:"quality" as View}]:[]),
+  ...(quality>0?[{id:"stat-attention",title:tr("Statistics records to check","Dossiers de statistiques à vérifier"),n:quality,href:isNavigableStatus(state.statuses.M28)?screenPath("M28-S23"):undefined}]:[]),
+ ].filter(a=>!a.view||MENUS[role].includes(a.view)); // as drawn: a job is not shown a matter whose page is not on its menu
  const attnUnread=[lowStock===null&&belowPar!==null?tr("stock below the agreed level","le stock sous le seuil"):"",lateActions===null&&actions!==null?tr("overdue actions","les actions en retard"):"",openComplaints===null&&complaints!==null?tr("open complaints","les réclamations ouvertes"):""].filter(Boolean);
- const attnBody=<>{day.loading||belowPar===null||actions===null||complaints===null?<Busy/>:attnItems.length>0?<Alerts label={tr("Needs attention","À traiter")}>{attnItems.map(a=>a.go?<CriticalAlert key={a.id} id={a.id} title={a.title} href={"?view="+a.view} onNavigate={e=>{e.preventDefault();a.go!();}} actionLabel={tr("Open","Ouvrir")}/>:<CriticalAlert key={a.id} id={a.id} title={a.title} href={a.href} actionLabel={tr("Open","Ouvrir")}/>)}</Alerts>:attnUnread.length>0?null:<Empty>{tr("Nothing needs attention.","Rien à traiter.")}</Empty>}
+ /* Drawn: one line per matter (.due), its words, the number under them and "Open". */
+ const attnBody=<>{attnItems.map(a=><Due key={a.id} action={a.view?<Btn icon={ArrowRight} label={tr("Open","Ouvrir")} onClick={()=>go(a.view!)}/>:a.href?<Btn icon={ArrowRight} label={tr("Open","Ouvrir")} href={a.href}/>:undefined}><b>{a.title}</b><small className="tnum">{a.n}</small></Due>)}
+  {day.loading||belowPar===null||actions===null||complaints===null?<Busy/>:attnItems.length===0&&attnUnread.length===0&&<Empty>{tr("Nothing.","Rien.")}</Empty>}
   {attnUnread.length>0&&<NotConnected why={tr("Not read: ","Non lu : ")+attnUnread.join(", ")+"."}/>}</>;
+ /* A home tile without its figure: still reading, not read, or refused. Reading is never said as "Not connected", and none of them is a zero. */
+ const noFigure=(read:unknown)=>read===null?{value:"…"}:{value:"—",tone:"off" as const,hint:read==="unavailable"?tr("Could not be read","N’a pas pu être lu"):tr("Not connected","Non relié")};
+ /* Drawn as bars, oldest day first. Days in more than one currency cannot share a scale: they stay a table. */
+ const moneyFive=(all:ReturnType<typeof closingsByDay>)=>{const five=all.slice(0,5).reverse(),code=five[0]?.currency;
+  return five.every(c=>c.currency===code&&c.received>=0)?<Bars items={five.map(c=>[c.day.slice(8,10)+"/"+c.day.slice(5,7),c.received] as [string,number])} empty="" fmt={v=>moneyOf(v,code,L==="fr"?"fr":"en")}/>
+   :<Table cols={[tr("Day","Jour"),tr("Received","Encaissé")]} rows={five.map(c=>({key:c.day+c.currency,cells:[c.day,<span key="r" className="tnum">{moneyOf(c.received,c.currency,L==="fr"?"fr":"en")}</span>]}))}/>;};
  const home=<>
   {role==="acting"&&!myDelegation&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>{tr("You can read, not decide, until the director names you.","Lecture seule sans délégation.")}</Banner>}
   <div className="hero">
-   <div className="greet"><span>{tr("Welcome back,","Bon retour,")}</span><b>{state.user??PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today?today.split("-").reverse().join("/"):""}</span></div>
-   {nextApproval?<Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} href={nextApproval.href}/>:<Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} onClick={()=>go("approvals")}/>}
+   <div className="greet"><span>{tr("Welcome back,","Bon retour,")}</span><b>{state.person?.name||state.user||PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today?today.split("-").reverse().join("/"):""}</span></div>
+   <Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} onClick={()=>go("approvals",nextApproval)}/>
    <Btn icon={Megaphone} label={tr("Announce to staff","Informer le personnel")} onClick={()=>go("announce")}/>
    <Btn icon={FileText} label={tr("Daily report","Rapport du jour")} onClick={()=>go("reports")}/>
   </div>
   <Kpis items={[
-   inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length),icon:Signature,go:()=>go("approvals")}:{label:tr("Waiting for you","En attente de vous"),value:"—",icon:Signature,tone:"off",hint:tr("Not connected","Non relié"),go:()=>go("approvals")},
-   (f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Wallet,go:()=>go("money")}:{label:tr("Cash received yesterday","Encaissements d’hier"),value:"—",icon:Wallet,tone:"off",hint:tr("Not connected","Non relié"),go:()=>go("money")})(summaryFigure(yesterdaySum,"revenueMinor",L==="fr"?"fr":"en")) as Kpi,
-   ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,{go:()=>go("activity"),hint:(()=>{const b=rowOf(dayRows,"inpatient.beds_in_service");return b?"/ "+displayValue(b,L):undefined;})()})]),
-   (Array.isArray(incidents)?(n=>({label:tr("Open safety matters","Incidents ouverts"),value:String(n),icon:ShieldAlert,...(n>0?{tone:"urg" as const}:{}),hint:tr("Open incidents and emergency accesses to review","Incidents ouverts et accès d’urgence à revoir"),go:()=>go("quality")}))(incidents.filter(i=>i.status==="OPEN"||i.status==="REPORTED"||i.status==="ASSIGNED").length+(emergency&&typeof emergency==="object"?emergency.pending:0))
-    :{label:tr("Open safety matters","Incidents ouverts"),value:"—",icon:ShieldAlert,tone:"off",hint:tr("Not connected","Non relié"),go:()=>go("quality")}) as Kpi,
+   inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length),icon:Signature,tone:"warn",go:()=>go("approvals")}:{label:tr("Waiting for you","En attente de vous"),icon:Signature,...noFigure(inbox),go:()=>go("approvals")},
+   (f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Wallet,tone:"ok",go:()=>go("money")}:{label:tr("Cash received yesterday","Encaissements d’hier"),icon:Wallet,...noFigure(yesterdaySum),go:()=>go("money")})(summaryFigure(yesterdaySum,"revenueMinor",L==="fr"?"fr":"en")) as Kpi,
+   ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,{go:()=>go("activity")})]).map(k=>{const b=rowOf(dayRows,"inpatient.beds_in_service");return b&&num(b)!==null?{...k,value:<>{k.value} / {displayValue(b,L)}</>}:k;}),
+   (Array.isArray(incidents)?(n=>({label:tr("Open safety matters","Incidents ouverts"),value:String(n),icon:ShieldAlert,...(n>0?{tone:"urg" as const}:{}),go:()=>go("quality")}))(incidents.filter(i=>i.status==="OPEN"||i.status==="REPORTED"||i.status==="ASSIGNED").length+(emergency&&typeof emergency==="object"?emergency.pending:0))
+    :{label:tr("Open safety matters","Incidents ouverts"),icon:ShieldAlert,...noFigure(incidents),go:()=>go("quality")}) as Kpi,
   ]}/>
   <div className="home2"><div>
    <Card title={tr("Waiting for your decision","Votre décision")} id="dr-wait" extra={<Btn icon={Eye} label={tr("View all","Tout voir")} onClick={()=>go("approvals")}/>}>
@@ -573,7 +584,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
    <Card title={tr("Needs attention","À traiter")} id="dr-attn">
     {attnBody}</Card>
    <Card title={tr("Money, last 5 days","Trésorerie, 5 jours")} id="dr-money5">{closings===null?<Busy/>:Array.isArray(closings)?(closingsByDay(closings).length===0?<Empty>{tr("No closed till.","Aucune caisse clôturée.")}</Empty>
-    :<Table cols={[tr("Day","Jour"),tr("Received","Encaissé")]} rows={closingsByDay(closings).slice(0,5).map(c=>({key:c.day+c.currency,cells:[c.day,<span key="r" className="tnum">{moneyOf(c.received,c.currency,L==="fr"?"fr":"en")}</span>]}))}/>)
+    :moneyFive(closingsByDay(closings)))
     :<NotConnected why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>}</Card>
   </div></div></>;
 

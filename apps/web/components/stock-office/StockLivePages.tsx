@@ -17,18 +17,19 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {Chips,Empty,Head,Kpis,NotBuilt,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
+import {listRows} from "./stock-lists";
 import {ShortDeliveries} from "../stores/ShortDeliveries";
 import {StockFormBar} from "./StockDrawnForms";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
-import {useStockDisplay} from "./StockOfficeShared";
+import {StockPager,useStockDisplay} from "./StockOfficeShared";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
 type Row=Record<string,unknown>;
 const ROUTE:Record<LivePage,string>={reorder:"M22/stores/reports/reorder?limit=100","batches-and-expiry":"M22/stores/reports/expiry?withinDays=180&limit=100",
- adjustments:"M22/stores/adjustments?limit=50","stock-counts":"M22/stores/stock-counts?limit=50"};
+ adjustments:"M22/stores/adjustments?limit=100","stock-counts":"M22/stores/stock-counts?limit=100"};
 const OFFICE="M22/stores/office/";
 const moneyMinor=(minor:number|null,currency:string,lang:Lang)=>{
  if(minor===null||!Number.isFinite(minor))return "—";
@@ -43,11 +44,8 @@ type Read={state:"loading"}|{state:"ok";rows:Row[]}|{state:"failed";status:numbe
 
 async function read(route:string):Promise<Read>{
  try{
-  const res=await fetch("/api/operations/proxy/"+route,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-  let body:unknown=null;try{body=await res.json();}catch{body=null;}
-  if(!res.ok||!Array.isArray(body))return {state:"failed",status:res.status,code:body&&typeof body==="object"&&"error" in body?String((body as {error:unknown}).error):"operations_unavailable"};
-  return {state:"ok",rows:body as Row[]};
- }catch{return {state:"failed",status:0,code:"operations_unavailable"};}
+  return {state:"ok",rows:await listRows(route)};
+ }catch(e){return e instanceof OperationsError?{state:"failed",status:e.status,code:e.message}:{state:"failed",status:0,code:"operations_unavailable"};}
 }
 
 const W={
@@ -178,7 +176,7 @@ export function StockLivePage({page}:{page:LivePage}){
      const picked=!!sel&&selId(sel)===selId(r);
      return {key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),
       cells:selectable?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
-   {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPg(i+1)}>{i+1}</button>)}</div>}
+   <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>
   {page==="adjustments"&&<ShortDeliveries/>}
   {/* The freeze panel always shows while a freeze is active, whatever the setting (FreezePanel hideIdle). */}

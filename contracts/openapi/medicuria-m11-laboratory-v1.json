@@ -25,7 +25,7 @@
   "/api/v1/clinical/lab/config/{kind}": {
    "get": {
     "operationId": "listLabConfiguration",
-    "summary": "Governed configuration versions of one kind (ships empty)",
+    "summary": "Governed configuration versions of one kind (ships empty), never cut: above 10,000 rows it answers 409 list_too_long",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1185,6 +1185,55 @@
     "parameters": [
      {
       "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/lab/results/first/{orders}": {
+   "get": {
+    "operationId": "listFirstLabResultOfOrders",
+    "summary": "The first result by entry time of each named order, in one read: 1 to 20 order ids, comma separated; more, or anything that is not an id, answers 422. An order without a result, or outside the caller's scope, has no row",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    },
+    "parameters": [
+     {
+      "name": "orders",
       "in": "path",
       "required": true,
       "schema": {

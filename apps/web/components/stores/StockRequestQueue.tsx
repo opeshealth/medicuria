@@ -11,11 +11,12 @@ import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,Check,CheckCheck,CirclePlus,ClipboardList,Inbox,PackageCheck,Repeat,ShoppingBasket,Truck,X,Zap,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
-import {OperationsError,createBackOrder,failure,getUnitDirectory,listRequests,newCommandId,type StockRequestSummary,type UnitDirectoryEntry} from "../../lib/stock-requests/api";
+import {getRequestUnits,OperationsError,createBackOrder,failure,getUnitDirectory,listRequests,newCommandId,type StockRequestSummary,type UnitDirectoryEntry} from "../../lib/stock-requests/api";
 import {call} from "../../lib/facility-configuration/api";
+import {listRows} from "../stock-office/stock-lists";
 import {facilityToday} from "../../lib/facility-profile";
 import {OFFICE_CHIPS,OFFICE_CHIP_LABEL,OFFICE_STATUS,officeRefusal,type OfficeChip} from "../../lib/stock-requests/labels";
-import {ActionProblem,LoadProblem,useCommand,useDates,useStockText,type Loaded} from "../stock-requests/shared";
+import {NoUnit,ActionProblem,LoadProblem,useCommand,useDates,useStockText,type Loaded} from "../stock-requests/shared";
 import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
@@ -54,6 +55,10 @@ export function StockRequestQueue({view}:{view:QueueView}){
  const {run,busy,problem}=useCommand();
  const office=view==="request"||view==="picking";
  const unitLabel=useStockUnitNames(office,lang);
+ // A department page needs a department: none given yet shows who can give one, and no button that cannot work.
+ const [ownUnits,setOwnUnits]=useState<number|null>(null);
+ const loadUnits=useCallback(()=>{if(!office)getRequestUnits().then(v=>setOwnUnits(v.length),()=>setOwnUnits(null));},[office]);
+ useEffect(loadUnits,[loadUnits]);
  // The hospital setting "Head of department approves requests" (request_head_approval_required) adds the "Head approval" chip.
  const headApproval=useStockSwitch("request_head_approval_required");
  const [rows,setRows]=useState<Loaded<StockRequestSummary[]>>({state:"loading"});
@@ -100,9 +105,9 @@ export function StockRequestQueue({view}:{view:QueueView}){
 
  return <StockShell>
   <Head variant="stock" icon={icon} title={title} sub={sub||undefined}
-   actions={view==="mine"?<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"}><CirclePlus aria-hidden="true"/>{w.newRequest}</Link>:view==="request"?<UrgentIssue lang={lang}/>:undefined}/>
+   actions={view==="mine"?ownUnits!==0&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"}><CirclePlus aria-hidden="true"/>{w.newRequest}</Link>:view==="request"?<UrgentIssue lang={lang}/>:undefined}/>
   <ActionProblem f={problem} lang={lang} t={t} onReload={load}/>
-  {rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:
+  {!office&&ownUnits===0?<NoUnit lang={lang} t={t} onRetry={()=>{loadUnits();load();}}/>:rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:
   <div className={cx(css.card,css.flush)}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/>
@@ -155,7 +160,7 @@ function UrgentIssueDialog({lang,onClose}:{lang:"en"|"fr";onClose:()=>void}){
  const [stage,setStage]=useState(0);const ids=useRef<UrgentIds|null>(null);
  useEffect(()=>{let live=true;
   getUnitDirectory().then(v=>{if(live)setUnits(v);},()=>{if(live)setUnits([]);});
-  call<Record<string,unknown>[]>("M22/stores/office/items-overview?limit=100").then(rows=>{if(live)setItems(rows.filter(r=>String(r.controlled)!=="true"&&Number(r.available??0)>0)
+  listRows("M22/stores/office/items-overview?limit=100").then(rows=>{if(live)setItems(rows.filter(r=>String(r.controlled)!=="true"&&Number(r.available??0)>0)
    .map(r=>({id:String(r.itemId??""),title:String(r.title??""),sku:String(r.sku??""),available:Number(r.available)})));},()=>{if(live){setItems([]);setProblem("operations_unavailable");}});
   return()=>{live=false;};},[]);
  const pickItem=async(id:string)=>{setItemId(id);setSlot("");setLots(null);setProblem(null);
@@ -185,7 +190,7 @@ function UrgentIssueDialog({lang,onClose}:{lang:"en"|"fr";onClose:()=>void}){
     catch(e){if(e instanceof OperationsError&&e.status>=400&&e.status<500)ids.current=null;throw e;}setStage(1);}
    if(stage<2){await move("ISSUE",c.version+1,c.issue);setStage(2);}
    if(stage<3){
-    const moved=(await call<Record<string,unknown>[]>("M22/stores/office/ledger?limit=100")).find(r=>r.referenceCode===c.ref&&r.movement==="ISSUE");
+    const moved=(await listRows("M22/stores/office/ledger?limit=100",c.ref)).find(r=>r.referenceCode===c.ref&&r.movement==="ISSUE");
     if(!moved)throw new OperationsError("not_found",404);
     await call("M22/stores/movements/"+String(moved.movementId)+"/custody",{method:"POST",body:{unitRef:unit,note:(who.trim()+" — "+reason.trim()).slice(0,500),commandId:c.custody}});setStage(3);
    }

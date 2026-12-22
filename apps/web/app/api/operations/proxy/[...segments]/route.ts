@@ -180,7 +180,8 @@ const m22OwnUnits=/^M22\/stores\/request-units$/;
 const stockReqNo="REQ-[0-9]{4,9}",stockReqUnit="[A-Z0-9_]{2,32}";
 extraGet.push(new RegExp("^M22/stores/(?:short-deliveries|medicine-requests|request-unit-directory|request-units(?:/"+stockReqUnit+"/(?:members|helpers))?|reception-unit|request-catalogue|requests|requests/"+stockReqNo+"(?:/pick-suggestion)?)$"));
 extraPost.push(new RegExp("^M22/stores/(?:requests|requests/"+stockReqNo+"/(?:draft|submit|cancel|receipt|head-decision|approve|reject|pick|undo-pick|issue|back-order)|short-deliveries/"+uuid+"/close|medicine-requests(?:/SR-[0-9]{3,9}/(?:decision|receipt))?|request-units/"+stockReqUnit+"/members)$"));
-extraLimited.push(/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests)$/);
+extraLimited.push(/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|issued-lines)$/);
+extraGet.push(/^M22\/stores\/issued-lines$/);
 extraQuery.push({test:p=>p==="M22/stores/medicine-requests",keys:["scope"],validate:(sp,url)=>{
  const scope=sp.get("scope");if(scope!=="mine"&&scope!=="queue")return "invalid_filter";url.searchParams.set("scope",scope);return null;
 }});
@@ -597,6 +598,8 @@ function allow(path:string,method:"GET"|"POST"|"PUT"){
 }
 // Upper bound only; allow() stays the exact gate. The longest allow-listed route is the M21 code-set activation: M21/procurement/code-sets/{set}/codes/{code}/versions/{n}/activate (9).
 const MAX_PATH_SEGMENTS=9;
+// Stock and buying lists that answer page by page (ListPage in operations-core): a hospital has about 850 items and one call gives at most 200.
+const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
  if(!operationsSegmentAuthorized((await context.params).segments?.[0],process.env))return send("module_not_authorized",503);
@@ -617,12 +620,18 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>(pagedLists.test(path)?200:100)||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
   const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:m37Inbox.test(path)?["beforeAt","beforeId","itemId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
-  if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)))
+  const paged=pagedLists.test(path);
+  if(paged){
+   const offset=request.nextUrl.searchParams.get("offset"),q=request.nextUrl.searchParams.get("q");
+   if(offset!==null){if(!/^\d{1,6}$/.test(offset)||Number(offset)>100000)return send("invalid_range",400);url.searchParams.set("offset",offset);}
+   if(q!==null){if(q.length>80)return send("invalid_filter",400);url.searchParams.set("q",q);}
+  }
+  if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)&&!(paged&&(k==="offset"||k==="q"))))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
    const from=request.nextUrl.searchParams.get("from"),to=request.nextUrl.searchParams.get("to");

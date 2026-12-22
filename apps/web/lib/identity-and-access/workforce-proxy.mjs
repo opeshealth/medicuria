@@ -4,7 +4,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
 const jobCode = /^JOB_[A-Z0-9_]{1,56}$/;
 /** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
-const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz"];
+const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr"];
 const FORBIDDEN = ["actor_ref", "facility_id", "actorRef", "facilityId", "cell", "cellId"];
 
 /** The staff-signin path for a browser path and method, or null when not allowed. */
@@ -67,7 +67,7 @@ export function formBody(path, body, identity) {
     }
     if (typeof body.departmentId !== "string" || !uuid.test(body.departmentId)) return { error: "invalid_request" };
     f.set("department_id", body.departmentId);
-    const fields = [["startsAt", "starts_at", 40], ["endsAt", "ends_at", 40], ...(create ? [["givenName", "given_name", 120], ["familyName", "family_name", 120], ["staffId", "staff_id", 40]] : [])];
+    const fields = [["startsAt", "starts_at", 40], ["endsAt", "ends_at", 40], ["departmentName", "department_name", 120], ...(create ? [["givenName", "given_name", 120], ["familyName", "family_name", 120], ["staffId", "staff_id", 40]] : [])];
     for (const [from, to, max] of fields) {
       const v = body[from];
       if (v == null || v === "") continue;

@@ -36,8 +36,8 @@ export function printSheet(node:HTMLElement|null,title:string){
  */
 export function useNurseSheet(lang:Lang){
  const ref=useRef<HTMLDivElement>(null);
- const model=usePrintLetterhead(lang);
  const [open,setOpen]=useState<string|null>(null);
+ const model=usePrintLetterhead(lang,open!==null);
  const sheet=(title:string,children:ReactNode)=>open===null?null:<PrintPreview title={open||title} paper="A4" t={workflowText(lang)} onClose={()=>setOpen(null)} onPrint={()=>printSheet(ref.current,open||title)}>
   <div ref={ref} data-nurse-sheet=""><LetterheadStyles/>
    <div className="mc-lh-paper">

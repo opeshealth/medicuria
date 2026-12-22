@@ -4,11 +4,12 @@
  * the list (search, chips with counts, sortable columns, pages) and the right-hand drawer (#veil/#box). Markup and class order follow the
  * drawing so its own scoped sheet (Dw5) applies as drawn; only the app's section 6 changes are in pharmacy-drawn-overrides.module.css. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
  */
-import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
+import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {ArrowUpDown,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
+import {keepReading,mayReadAgain} from "../../../lib/pharmacy/keep-reading.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Dw5} from "../../drawn/Dw5";
 import {css,drawnOverrides as over} from "./dw-classes";
@@ -58,11 +59,11 @@ export function Card({title,side,children}:{title:ReactNode;side?:ReactNode;chil
 export function Line({children}:{children:ReactNode}){return <div className={css.line}>{children}</div>;}
 export function Lead({children}:{children:ReactNode}){return <p className={css.g} style={{marginBottom:12}}>{children}</p>;}
 export function Two({a,b}:{a:ReactNode;b:ReactNode}){return <div className={css.two}><div>{a}</div><div>{b}</div></div>;}
-/** table2(): a plain table, "None." when empty. */
-export function Table2({head,rows,label}:{head:string[];rows:ReactNode[][];label?:string}){
- const {say}=useSay();
+/** table2(): a plain table, "None." when empty; a failed read and one still going on have their own words. */
+export function Table2({head,rows:given,label}:{head:string[];rows:Rows<ReactNode[]>;label?:string}){
+ const {say}=useSay();const rows=Array.isArray(given)?given:[];
  return <table className={cx("list-rows",css.tbl)} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead>
-  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} data-label={head[j]||undefined}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>{say("None.","Aucun.")}</td></tr>}</tbody></table>;
+  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} data-label={head[j]||undefined}>{c}</td>)}</tr>):<tr><td colSpan={head.length} role={Array.isArray(given)?undefined:"status"}>{given==="failed"?say(...NOT_READ):given===null?say("Loading…","Chargement…"):say("None.","Aucun.")}</td></tr>}</tbody></table>;
 }
 
 /** tabbar(): the drawing's row of tabs (.b, the chosen one .b.p), with counts. */
@@ -70,10 +71,10 @@ export function Tabs<K extends string>({tabs,active,onChange,label}:{tabs:{key:K
  return <div className={css.bar} role="tablist" aria-label={label}>{tabs.map(t=><button key={t.key} type="button" role="tab" className={cx(css.b,active===t.key&&css.p)} aria-selected={active===t.key} onClick={()=>onChange(t.key)}>{t.text}{t.count!==undefined?` (${t.count})`:""}</button>)}</div>;
 }
 
-/** list(): search, chips with counts, sortable columns and pages, in the drawing's own table. A null `rows` has not been read. */
+/** list(): search, chips with counts, sortable columns and pages, in the drawing's own table. A null `rows` has not been read; "failed" could not be read. */
 export type Col<R>={head:string;cell:(r:R)=>ReactNode;sort?:(r:R)=>string|number};
-export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,label,urgent}:{rows:R[]|null;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string;urgent?:(r:R)=>boolean}){
- const {say}=useSay();const io=useContext(IoContext);
+export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,open,label,urgent}:{rows:Rows<R>;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string;urgent?:(r:R)=>boolean}){
+ const {say}=useSay();const io=useContext(IoContext);const rows=Array.isArray(given)?given:null;
  // The drawing says which way the list was sorted (a list outside the pharmacy frame has no message area and stays silent).
  const sortBy=(k:number)=>{const next=sort===k+1?-(k+1):k+1;setSort(next);io?.toast(next>0?say("Sorted A to Z","Trié de A à Z"):say("Sorted Z to A","Trié de Z à A"));};
  const [q,setQ]=useState(""),[chip,setChip]=useState("All"),[sort,setSort]=useState(0),[page,setPage]=useState(0);
@@ -87,10 +88,10 @@ export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,la
  const offId=useId();
  return <>
   <div className={css.bar}><input className={css.q} type="search" aria-label={say("Search this list","Chercher dans la liste")} placeholder={say("Search this list...","Chercher dans la liste...")} value={q} onChange={e=>{setQ(e.target.value);setPage(0);}}/>
-   {chipRow.map(c=><button key={c.key} type="button" className={cx(css.b,chip===c.key&&css.p)} aria-pressed={chip===c.key} disabled={Boolean(c.off)} aria-describedby={c.off?offId:undefined} onClick={()=>{setChip(c.key);setPage(0);}}>{c.text} ({c.off?"—":count(c.key)})</button>)}
+   {chipRow.map(c=><button key={c.key} type="button" className={cx(css.b,chip===c.key&&css.p)} aria-pressed={chip===c.key} disabled={Boolean(c.off)} aria-describedby={c.off?offId:undefined} onClick={()=>{setChip(c.key);setPage(0);}}>{c.text} ({c.off?"—":rows===null?"—":count(c.key)})</button>)}
    {chipRow.some(c=>c.off)&&<span id={offId} className={css.srOnly}>{chipRow.find(c=>c.off)?.off}</span>}</div>
   <table className={cx("list-rows",css.tbl)} aria-label={label}><thead><tr>{cols.map((c,k)=><th key={k} scope="col" aria-sort={Math.abs(sort)===k+1?(sort>0?"ascending":"descending"):undefined}>{c.sort?<button type="button" style={{fontWeight:700}} onClick={()=>sortBy(k)}>{c.head} <ArrowUpDown aria-hidden="true"/></button>:c.head}</th>)}</tr></thead>
-   <tbody>{rows===null?<tr><td colSpan={cols.length} role="status">{say("Loading pharmacy records…","Chargement des dossiers de la pharmacie…")}</td></tr>
+   <tbody>{given==="failed"?<tr><td colSpan={cols.length} role="alert">{say(...NOT_READ)}</td></tr>:rows===null?<tr><td colSpan={cols.length} role="status">{say("Loading pharmacy records…","Chargement des dossiers de la pharmacie…")}</td></tr>
     :shown.length?shown.slice(at*per,at*per+per).map(r=><tr key={keyOf(r)} data-row={keyOf(r)} className={urgent?.(r)?css.rurg:undefined} tabIndex={open?0:undefined} onClick={open?e=>{if(!(e.target as HTMLElement).closest("button,a,input,select"))open(r);}:undefined} onKeyDown={open?e=>{if(e.key==="Enter"&&e.target===e.currentTarget)open(r);}:undefined}>{cols.map((c,j)=><td key={j} data-label={c.head||undefined}>{c.cell(r)}</td>)}</tr>)
     :<tr><td colSpan={cols.length}>{empty}</td></tr>}</tbody></table>
   {pages>1&&<div className={css.bar} style={{marginTop:10,alignItems:"center"}}><B icon={ChevronLeft} off={at<1&&say("First page","Première page")} onClick={()=>setPage(at-1)}>{say("Previous","Précédent")}</B>
@@ -126,7 +127,7 @@ export function Check({label,checked,onChange}:{label:ReactNode;checked:boolean;
 
 /** Pharmacy service reads and commands for the drawn pages, through /api/pharmacy/proxy; one Idempotency-Key per intent (a retry after a lost reply replays). */
 export type Blocked=""|"signedout"|"notallowed"|"off"|"offline";
-export type Io={get:<X>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;toast:(m:string)=>void};
+export type Io={get:(<X>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry:(route:string)=>boolean};post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;toast:(m:string)=>void};
 const IoContext=createContext<Io|null>(null);
 export function useIo(){const io=useContext(IoContext);if(!io)throw new Error("pharmacy io");return io;}
 /** bare: wraps drawers opened from another page, without the page layout of its own. */
@@ -136,7 +137,8 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  const showToast=useCallback((m:string)=>{setToast(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),2200);},[]);
  const [blocked,setBlocked]=useState<Blocked>(""),[busy,setBusy]=useState(false);const intents=useRef<Record<string,string>>({});const pending=useRef(false);
  const explain=useCallback((status:number,error:string)=>{if(status===401)setBlocked("signedout");else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&error!=="permission_denied"&&!error.endsWith("_must_be_independent"))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[]);
- const get=useCallback(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(r.ok){setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},[explain]);
+ const outages=useRef(new Set<string>());
+ const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
  const post=useCallback(async(route:string,body:Record<string,unknown>)=>{
   if(pending.current)return {ok:false,error:"busy"};pending.current=true;setBusy(true);
   const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());
@@ -159,13 +161,21 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  </IoContext.Provider></LangContext.Provider>;
 }
 export const isId=(v:unknown)=>uuid.test(s(v));
-/** One list read; null until read, "failed" when it could not be read (never shown as an empty list). */
+/** One list read; null until read, "failed" when it could not be read (never shown as an empty list). After an outage it is asked again by itself
+ *  and stays "failed" until it answers. */
 export function useRead<X=Row[]>(route:string|null,tick=0):X|null|"failed"{
  const {get}=useIo();const [v,setV]=useState<X|null|"failed">(null);
- useEffect(()=>{if(!route){setV(null);return;}let live=true;setV(null);void get<X>(route).then(r=>{if(live)setV(r??"failed");});return()=>{live=false;};},[get,route,tick]);
+ useEffect(()=>{setV(null);if(!route)return;return keepReading<X>(()=>get<X>(route),{mayRetry:()=>get.mayRetry(route),onValue:x=>setV(()=>x),onFailed:()=>setV("failed")});},[get,route,tick]);
  return v;
 }
 export const rowsOf=(v:Row[]|null|"failed")=>Array.isArray(v)?v:null;
+/** A list made from a read, keeping "not read yet" and "could not be read" apart from an empty list. */
+export type Rows<R>=R[]|null|"failed";
+export const fromRead=<R,T>(v:Rows<R>,make:(rows:R[])=>T[]):Rows<T>=>Array.isArray(v)?make(v):v;
+/** The words of a read that failed; it is asked again by itself. */
+export const NOT_READ:[string,string]=["This list could not be read. This does not mean it is empty. Trying again…","Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide. Nouvel essai en cours…"];
+/** The words of a card before its rows are known; null when they are. */
+export function useUnread(){const {say}=useSay();return (v:unknown)=>v==="failed"?say(...NOT_READ):v===null||v===undefined?say("Loading…","Chargement…"):null;}
 
 /** The page's drawer: one at a time, as in the drawing. */
 export function useDrawer(){

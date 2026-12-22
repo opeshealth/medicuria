@@ -68,6 +68,7 @@ export const DocumentArchive=nextDynamic(()=>import("../../../../components/form
 export const DocumentContentPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentContentPanel").then(m=>m.DocumentContentPanel));
 export const DocumentSigningPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentSigningPanel").then(m=>m.DocumentSigningPanel));
 export const ClinicalDocuments=nextDynamic(()=>import("../../../../components/clinical-documents/ClinicalDocuments"));
+export const DoctorDocuments=nextDynamic(()=>import("../../../../components/clinical-documents/DoctorDocuments"));
 // The doctor's patient lists and notes to sign, moved off the doctor's home so the home is exactly the owner's drawing (2-doctor.html, 13 December 2026).
 export const DoctorWorklists=nextDynamic(()=>import("../../../../components/dashboards/doctor/DoctorWorklists").then(m=>m.DoctorWorklists));
 // The doctor's drawn Results inbox and Orders & prescriptions pages (2-doctor.html); shown first only when the screen is opened from the menu.

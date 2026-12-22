@@ -4412,6 +4412,40 @@ paths:
         '422':
           $ref: '#/components/responses/Invalid'
   /staff/{id}/account-link:
+    post:
+      operationId: requestLinkFor
+      summary: Request link for
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkForRequest'
     get:
       operationId: accountLink
       summary: Account link
@@ -8320,6 +8354,13 @@ components:
       properties:
         staffNumber:
           type: string
+    LinkForRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        userRef:
+          type: string
+          format: uuid
     LinkDecision:
       type: object
       additionalProperties: false

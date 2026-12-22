@@ -314,6 +314,28 @@ public final class LabResultService {
    return rows; });
  }
 
+ /** The orders named in one path member: 1 to 20 different ids, comma separated; anything else is refused. */
+ static List<UUID> orderIds(String list) {
+  List<UUID> ids = new ArrayList<>();
+  for (String s : list.split(",", -1)) {
+   if (!s.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) throw new Refused("invalid_request");
+   UUID id = UUID.fromString(s);
+   if (!ids.contains(id)) ids.add(id);
+  }
+  if (ids.size() > 20) throw new Refused("invalid_request");
+  return ids;
+ }
+
+ /** The first result (by entry time) of each named order, for a short list of orders: one query for all of them, patients in the caller's scope only. */
+ public List<Map<String, Object>> firstOfOrders(TrustedAccessContext a, String orders) {
+  k.guard(a, "lab:read");
+  List<UUID> ids = orderIds(orders);
+  return k.tx(c -> query(c, "SELECT DISTINCT ON (r.order_id) r.order_id,r.result_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.status "
+    + "FROM lab_results r WHERE r.order_id = ANY(?) AND (? OR r.patient_id = ANY(?)) ORDER BY r.order_id, r.entered_at, r.result_id",
+   LabRows.map("orderId", "resultId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "status"),
+   c.createArrayOf("uuid", ids.toArray()), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
+ }
+
  /**
   * Analyser results waiting for review: inbound submissions (source INBOUND_SUBMISSION) still ENTERED and not accepted yet, newest first, at most 500,
   * each with its sample's accession number. Read-only; only patients in the caller's scope are listed (row-level security applies too).

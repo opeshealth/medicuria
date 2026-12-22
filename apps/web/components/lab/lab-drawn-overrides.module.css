@@ -126,3 +126,19 @@
 .host:global(.dw-6) .table :is(td,th){line-height:normal}
 .host:global(.dw-6) .table td{font-size:13px}
 .host:global(.dw-6) :global(.tile),.host:global(.dw-6) :global(.tile) :is(b,span,small){line-height:normal}
+/* A list with nothing to show (EmptyLine): a white card with an icon and the words; inside a drawn table it stands under the head. */
+.line{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 14px;color:var(--muted);font-size:13px;line-height:normal}
+.line>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.line small{display:block;font-size:12px;margin-top:4px}
+.line:is([data-line="failed"],[data-line="denied"]){color:var(--danger)}
+.lineCard{background:var(--surface);border:1px solid var(--border);border-radius:9px;margin:0 0 14px}
+/* A titled white card (drawn: Outside laboratories): its table needs no second border. */
+.sectionCard{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 16px;margin:0 0 14px}
+.sectionCard .tableBox{border:0;border-radius:0;margin:0 0 10px}
+/* Drawn red chips: Critical limits, Critical results. The chosen one is navy like every chosen chip. */
+.host:global(.dw-6) :global(.chip).chipCrit:not([aria-pressed="true"]){background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
+/* The section chips stand in the search row itself, so the row wraps as drawn. */
+.inRow{display:contents}
+/* "More" in a row: the row control size. */
+.host:global(.dw-6) .rowMore summary{min-height:32px}
+@media(max-width:767px),(pointer:coarse){.host:global(.dw-6) .rowMore summary{min-height:48px}}

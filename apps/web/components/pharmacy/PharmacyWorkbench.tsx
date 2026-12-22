@@ -1,6 +1,5 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
-import {quantityInPacks,sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -9,10 +8,10 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {readTwice} from "../../lib/read-again.mjs";
-import {readAllPages} from "../../lib/pharmacy/formulary-pages.mjs";
+import {mayReadAgain} from "../../lib/pharmacy/keep-reading.mjs";
+import {useMedicineNames as useDrawnMedicineNames} from "./drawn/data";
 import Link from "next/link";
-import {useCallback,useContext,useEffect,useRef,useState} from "react";
+import {useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {DrugDetailPage,PrescriptionDetailPage} from "./PharmacyDetailPages";
 import {BatchExpiryPage,ExpiryListPage,InteractionListPage,OutOfStockPage,StockCountPage} from "./PharmacyStockPages";
@@ -53,7 +52,7 @@ export type Screen="M13-S01"|"M13-S02"|"M13-S03"|"M13-S04"|"M13-S05"|"M13-S06"|"
 type Locale="en"|"fr";
 type Row=Record<string,unknown>;
 const dict={
- en:{openRecord:"Open record",tryAgain:"Try again",sweepLast:"Overdue-release check last ran",sweepNever:"The overdue-release check has not run yet in this facility.",sweepFailed:"When the overdue-release check last ran could not be read. This does not mean it ran.",sweepOpened:"exceptions opened",sweepEscalated:"escalated",sweepUnconfigured:"timings not set",subNoStock:"No other medicine is in stock to substitute.",pick:"Select",chosen:"Selected record",nameUnavailable:"Medicine name unavailable",fieldRequired:"Complete this field.",badQty:"Enter a quantity above zero, with at most four decimals.",orderSection:"Prescription and stock",subSection:"Substitution",prepSection:"Preparation and release",subWaiting:"Substitution waiting for approval",subReject:"Reject substitution",noChecks:"Your hospital has not set this list yet. Ask an authorised person to add it in the pharmacy settings.",checksLegend:"Preparation checks",prescribed:"Prescribed",denial:"Reason for denial",witnessNeeded:"This medicine needs a witness.",evidenceTitle:"Selected exception",recorded:"Recorded details",proposedEvidence:"Evidence of the proposed outcome",newException:"Outcome and evidence",when:"Time",statusReason:"Reason for hold",note:"Decision note (optional)",newMovement:"Stock movement",language:"Language",
+ en:{openRecord:"Open record",tryAgain:"Try again",sweepLast:"Overdue-release check last ran",sweepNever:"The overdue-release check has not run yet in this facility.",sweepFailed:"When the overdue-release check last ran could not be read. This does not mean it ran.",sweepOpened:"exceptions opened",sweepEscalated:"escalated",sweepUnconfigured:"timings not set",subNoStock:"No other medicine is in stock to substitute.",pick:"Select",chosen:"Selected record",fieldRequired:"Complete this field.",badQty:"Enter a quantity above zero, with at most four decimals.",orderSection:"Prescription and stock",subSection:"Substitution",prepSection:"Preparation and release",subWaiting:"Substitution waiting for approval",subReject:"Reject substitution",noChecks:"Your hospital has not set this list yet. Ask an authorised person to add it in the pharmacy settings.",checksLegend:"Preparation checks",prescribed:"Prescribed",denial:"Reason for denial",witnessNeeded:"This medicine needs a witness.",evidenceTitle:"Selected exception",recorded:"Recorded details",proposedEvidence:"Evidence of the proposed outcome",newException:"Outcome and evidence",when:"Time",statusReason:"Reason for hold",note:"Decision note (optional)",newMovement:"Stock movement",language:"Language",
   offTitle:"Dispensing is not switched on",offBody:"Your hospital has not switched on dispensing in Medicuria, so nothing can be dispensed here. An administrator switches it on.",
   setupTitle:"Dispensing is not set up yet",setupBody:"Nothing can be prepared or handed over until your hospital sets:",setupLink:"Open pharmacy settings",setupKinds:{PREPARATION_CHECKS:"preparation checks",RECIPIENT_CHECKS:"recipient identity checks"} as Record<string,string>,
   reviewTab:"Release review",settingsTab:"Pharmacy settings",
@@ -74,7 +73,7 @@ const dict={
   available:"Available",reserved:"Reserved",onHand:"On hand",status:"Status",openBatch:"Open batch record",ledger:"Stock history",reason:"Reason",quarantine:"Quarantine batch",quarantineRelease:"Release quarantine (different person)",recall:"Recall batch",newBatch:"Register batch",expiredState:"Expired",expiredNote:"Batches past their expiry date that still hold stock. They are never dispensed; quarantine or write them off with a second person's approval.",batchNo:"Batch number",
   movementType:"Movement type",source:"Source",reasonCode:"Reason for the movement",approval:"Approval",submit:"Submit stock movement",approve:"Approve (different person)",rejectIt:"Reject",types:{RECEIPT:"Receipt",RETURN:"Return",ADJUST_IN:"Adjustment in",ADJUST_OUT:"Adjustment out"} as Record<string,string>,
   invalid:"Check the entered values.",denied:"Action refused: ",ok:"Saved."},
- fr:{openRecord:"Ouvrir le dossier",tryAgain:"Réessayer",sweepLast:"Dernier contrôle des libérations en retard",sweepNever:"Le contrôle des libérations en retard n'a pas encore été exécuté dans cet établissement.",sweepFailed:"La date du dernier contrôle des libérations en retard n'a pas pu être lue. Cela ne signifie pas qu'il a été exécuté.",sweepOpened:"exceptions ouvertes",sweepEscalated:"escaladées",sweepUnconfigured:"délais non définis",subNoStock:"Aucun autre médicament en stock pour la substitution.",pick:"Choisir",chosen:"Dossier choisi",nameUnavailable:"Nom du médicament indisponible",fieldRequired:"Remplissez ce champ.",badQty:"Saisissez une quantité supérieure à zéro, avec quatre décimales au plus.",orderSection:"Prescription et stock",subSection:"Substitution",prepSection:"Préparation et libération",subWaiting:"Substitution en attente d'approbation",subReject:"Rejeter la substitution",noChecks:"Votre établissement n'a pas encore défini cette liste. Demandez à une personne autorisée de l'ajouter dans les paramètres de la pharmacie.",checksLegend:"Contrôles de préparation",prescribed:"Prescrit",denial:"Motif du refus",witnessNeeded:"Ce médicament exige un témoin.",evidenceTitle:"Exception choisie",recorded:"Détails enregistrés",proposedEvidence:"Preuve du résultat proposé",newException:"Résultat et preuve",when:"Heure",statusReason:"Motif du blocage",note:"Note de décision (facultatif)",newMovement:"Mouvement de stock",language:"Langue",
+ fr:{openRecord:"Ouvrir le dossier",tryAgain:"Réessayer",sweepLast:"Dernier contrôle des libérations en retard",sweepNever:"Le contrôle des libérations en retard n'a pas encore été exécuté dans cet établissement.",sweepFailed:"La date du dernier contrôle des libérations en retard n'a pas pu être lue. Cela ne signifie pas qu'il a été exécuté.",sweepOpened:"exceptions ouvertes",sweepEscalated:"escaladées",sweepUnconfigured:"délais non définis",subNoStock:"Aucun autre médicament en stock pour la substitution.",pick:"Choisir",chosen:"Dossier choisi",fieldRequired:"Remplissez ce champ.",badQty:"Saisissez une quantité supérieure à zéro, avec quatre décimales au plus.",orderSection:"Prescription et stock",subSection:"Substitution",prepSection:"Préparation et libération",subWaiting:"Substitution en attente d'approbation",subReject:"Rejeter la substitution",noChecks:"Votre établissement n'a pas encore défini cette liste. Demandez à une personne autorisée de l'ajouter dans les paramètres de la pharmacie.",checksLegend:"Contrôles de préparation",prescribed:"Prescrit",denial:"Motif du refus",witnessNeeded:"Ce médicament exige un témoin.",evidenceTitle:"Exception choisie",recorded:"Détails enregistrés",proposedEvidence:"Preuve du résultat proposé",newException:"Résultat et preuve",when:"Heure",statusReason:"Motif du blocage",note:"Note de décision (facultatif)",newMovement:"Mouvement de stock",language:"Langue",
   offTitle:"La dispensation n'est pas activée",offBody:"Votre établissement n'a pas activé la dispensation dans Medicuria : rien ne peut être dispensé ici. Un administrateur l'active.",
   setupTitle:"La dispensation n'est pas encore configurée",setupBody:"Rien ne peut être préparé ni remis tant que votre établissement n'a pas défini :",setupLink:"Ouvrir les paramètres de la pharmacie",setupKinds:{PREPARATION_CHECKS:"les contrôles de préparation",RECIPIENT_CHECKS:"les vérifications d'identité du destinataire"} as Record<string,string>,
   reviewTab:"Revue de libération",settingsTab:"Paramètres de la pharmacie",
@@ -218,38 +217,16 @@ function details(v:unknown):string{
  if(!v||typeof v!=="object")return s(v)||"—";
  return Object.entries(v as Row).filter(([k])=>k==="note"||k==="evidence").map(([,x])=>s(x)).join(" · ")||"—";
 }
-/** Medicine names for the product references pharmacy rows carry: one read of the approved formulary under the reader's own sign-in, shared by every list on the screen.
- * A plain product code is shown as it is; an unresolved identifier is never shown to staff, the row says the name is unavailable instead. */
-let medicineRead:Promise<Record<string,string>|null>|null=null;
+/** Medicine names for the product references pharmacy rows carry: the one read of the medicines list shared with the drawn pages (drawn/data). */
 let pharmacyResetBound=false;
 function ensurePharmacySessionReset(){
  if(pharmacyResetBound||typeof window==="undefined")return;
  pharmacyResetBound=true;
- window.addEventListener("medicuria:session-reset",()=>{medicineRead=null;clearPharmacySelection();});
+ window.addEventListener("medicuria:session-reset",clearPharmacySelection);
 }
-function readMedicines(){
- ensurePharmacySessionReset();
- if(!medicineRead)medicineRead=(async()=>{try{
-  // The list is read page by page: a hospital list is longer than one page, and a medicine past the first page must still show its name.
-  // Every status is read, not only APPROVED: an order or batch keeps the formulary entry id it was written with, and once that entry is
-  // superseded by a newer version an APPROVED-only read left it as "Medicine name unavailable". Each id names exactly one version.
-  type Page={items?:{id:string;status?:string;productCode?:string;productDisplayEn?:string;formulation?:string}[];total?:number};
-  const v=await readAllPages<NonNullable<Page["items"]>[number]>(async page=>{
-   const r=await readTwice(()=>fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)}).catch(()=>new Response(null,{status:503})));
-   return r.ok?await r.json() as Page:null;});
-  // An incomplete list still names what it holds, and is read again the next time a page asks.
-  if(!v.complete)medicineRead=null;
-  if(!v.items.length&&!v.complete)return null;
-  return Object.fromEntries(v.items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];}));
- }catch{medicineRead=null;return null;}})();
- return medicineRead;
-}
-function useMedicineNames(t:T):((code:unknown)=>string)&{ids:string[];packs:(code:unknown,quantity:unknown)=>string}{
- const [names,setNames]=useState<Record<string,string>|null>(null);
- useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});const onReset=()=>{if(live)setNames(null);};window.addEventListener("medicuria:session-reset",onReset);return()=>{live=false;window.removeEventListener("medicuria:session-reset",onReset);};},[]);
- return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),langOfT(t));}return uuid.test(k)?(names===null?(langOfT(t)==="fr"?"Lecture du nom…":"Reading the name…"):t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase()),
-  // The typed quantity in packs of this medicine; the pack note is what follows the first " · " of the name.
-  packs:(code:unknown,quantity:unknown)=>{const n=names?.[s(code).toLowerCase()]??"",i=n.indexOf(" · ");return i<0?"":quantityInPacks(quantity,n.slice(i+3),langOfT(t));}});
+function useMedicineNames(t:T){
+ useEffect(ensurePharmacySessionReset,[]);
+ return useDrawnMedicineNames(langOfT(t));
 }
 function useDispenseOptions(t:T,get:Props["get"]){
  const [rows,load]=useList(get,"dispenses");
@@ -292,14 +269,16 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   if(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent")))){setBlocked("forbidden");return;}
   setNotice(t.denied+refusalText(error,lang));
  },[t.denied,lang]);
- const get=useCallback(async<X,>(route:string):Promise<X|null>=>{
+ const outages=useRef(new Set<string>());
+ const get=useMemo(()=>Object.assign(async<X,>(route:string):Promise<X|null>=>{
   const requested=screen;const r=await track(route,bff<X>("pharmacy","GET",route));
+  if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);
   if(requestScope.current!==requested||admissionDenied.current)return null;
   if(r.ok)return r.data;
   // An outage is a page state, not a refused action. A new attempt gives every list reader a new `get`, which reads again.
   if(r.error==="cell_not_integrated"||!isOutage({status:r.status,code:r.error}))explain(r.status,r.error);
   return null;
- },[explain,screen,track,attempt]);
+ },{/** The last read of this route met an outage, so the page asks again by itself. */mayRetry:(route:string)=>outages.current.has(route)&&!admissionDenied.current}),[explain,screen,track,attempt]);
  // One command id (Idempotency-Key) per intent: the same route with the same values reuses it after a lost or unanswered reply, so a retry replays instead of acting twice.
  // Success or a definite answer retires it; changed values are a new intent and get a new id.
  const intents=useRef<Record<string,string>>({});

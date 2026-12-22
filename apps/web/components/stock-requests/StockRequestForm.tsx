@@ -9,14 +9,14 @@ import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw4";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import {ArrowLeft,BriefcaseMedical,ClipboardList,Layers,Plus,Save,Search,Send,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {facilityToday} from "../../lib/facility-profile";
 import {createRequest,failure,getCatalogue,getRequest,getRequestUnits,getUnitHelpers,saveDraft,submitRequest,PRIORITIES,
  type CatalogueEntry,type UnitHelpers,type Failure,type Priority,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
 import {PRIORITY} from "../../lib/stock-requests/labels";
-import {ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useReceptionUnit,useStockText,type Loaded} from "./shared";
+import {NoUnit,ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useReceptionUnit,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
 import {DEPT_BASE} from "./StockRequestList";
 import {getJson,useUnsavedWarning} from "../dashboards/office/reception-kit";
@@ -51,8 +51,9 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
   getUnitHelpers(unitCode).then(h=>{if(live)setHelpers(h);},()=>{if(live)setHelpers(null);});
   return ()=>{live=false;};},[unitCode]);
 
- useEffect(()=>{getRequestUnits().then(value=>{setUnits({state:"ok",value});if(value.length===1)setUnitCode(u=>u||value[0].unitCode);},
+ const loadUnits=useCallback(()=>{getRequestUnits().then(value=>{setUnits({state:"ok",value});if(value.length===1)setUnitCode(u=>u||value[0].unitCode);},
   e=>setUnits({state:"failed",f:failure(e)}));},[]);
+ useEffect(loadUnits,[loadUnits]);
  // The draft to edit, or the request to copy for a reorder.
  useEffect(()=>{
   const no=requestNo??from;if(!no)return;
@@ -130,7 +131,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
  </PageHead>;
 
  if(units.state==="failed")return <StockShell>{head}<LoadProblem f={units.f} lang={lang} t={t}/></StockShell>;
- if(units.state==="ok"&&units.value.length===0)return <StockShell>{head}<StateMessage kind="denied" lang={lang} message={t.noUnit}/></StockShell>;
+ if(units.state==="ok"&&units.value.length===0)return <StockShell>{head}<NoUnit lang={lang} t={t} onRetry={loadUnits}/></StockShell>;
  if(source.state==="failed")return <StockShell>{head}<LoadProblem f={source.f} lang={lang} t={t}/></StockShell>;
  if(units.state==="loading"||source.state==="loading")return <StockShell>{head}<StateMessage kind="loading" lang={lang} message={t.loading}/></StockShell>;
  const notDraft=requestNo&&source.value&&source.value.status!=="DRAFT";

@@ -5084,7 +5084,9 @@
        "ids": [
         "M28-S04",
         "M28-S05"
-       ]
+       ],
+       "href": "/workforce/pharmacy/clinical-release-review?view=reports",
+       "area": "M13"
       }
      ]
     },
@@ -5133,14 +5135,7 @@
        "ids": [
         "M13-S07"
        ]
-      }
-     ]
-    },
-    {
-     "en": "Administration",
-     "fr": "Administration",
-     "gap": 21,
-     "items": [
+      },
       {
        "en": "Stock requests",
        "fr": "Demandes de stock",
@@ -5222,7 +5217,7 @@
     },
     {
      "en": "IPD · Inpatients",
-     "fr": "Hospitalisation",
+     "fr": "Hospitalisés",
      "gap": 11,
      "items": [
       {
@@ -5316,7 +5311,7 @@
     },
     {
      "en": "My department",
-     "fr": "Mon service",
+     "fr": "Mon département",
      "gap": 12,
      "items": [
       {
@@ -5409,7 +5404,7 @@
    "sections": [
     {
      "en": "Outpatients and triage",
-     "fr": "Consultations externes et triage",
+     "fr": "Consultations et triage",
      "items": [
       {
        "en": "Triage queue",
@@ -5522,7 +5517,7 @@
     },
     {
      "en": "My department",
-     "fr": "Mon service",
+     "fr": "Mon département",
      "gap": 12,
      "items": [
       {
@@ -5550,7 +5545,7 @@
       },
       {
        "en": "Handover",
-       "fr": "Transmissions",
+       "fr": "Relève",
        "icon": "ArrowRightLeft",
        "ids": [
         "M10-S04",
@@ -5777,7 +5772,7 @@
       },
       {
        "en": "Handover",
-       "fr": "Transmission",
+       "fr": "Relève",
        "icon": "ArrowRightLeft",
        "href": "/workforce?desk=handover",
        "ids": [
@@ -6142,7 +6137,9 @@
        "ids": [
         "M28-S04",
         "M28-S05"
-       ]
+       ],
+       "href": "/workforce/pharmacy/clinical-release-review?view=reports",
+       "area": "M13"
       }
      ]
     },

@@ -12,7 +12,7 @@ HANDLER_ROUTES = {
     ('POST', BASE + '/merge-requests'), ('POST', BASE + '/merge-requests/{id}/decision'),
     ('GET', BASE + '/{id}/duplicate-candidates'), ('GET', BASE + '/{id}/change-history'),
     ('POST', BASE + '/unmerge-requests'), ('POST', BASE + '/unmerge-requests/{id}/decision'),
-    ('GET', BASE + '/{id}/lineage'), ('GET', BASE + '/merge-queue'),
+    ('GET', BASE + '/{id}/lineage'), ('GET', BASE + '/merge-queue'), ('GET', BASE + '/names'),
     ('GET', BASE + '/identity-proof-settings'), ('POST', BASE + '/identity-proof-settings'),
     ('GET', BASE + '/{id}/unmerge-preview'), ('GET', BASE + '/reversal-items'), ('GET', BASE + '/provisional-worklist'),
     ('POST', BASE + '/reversal-items/{id}/proposal'), ('POST', BASE + '/reversal-items/{id}/decision'),

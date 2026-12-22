@@ -1611,6 +1611,14 @@
              "witnessRequired"
             ],
             "properties": {
+             "encounterId": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid",
+              "description": "The stay the order was written for, so that the dose opens on its visit; null when the order names none"
+             },
              "doseId": {
               "type": "string",
               "format": "uuid"

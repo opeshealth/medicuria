@@ -24,15 +24,18 @@ const shown=(value:unknown):string|null=>typeof value==="string"&&value?value:nu
 export async function readFacilityProfile(get:typeof fetch=fetch):Promise<Profile>{
  try{
   const res=await get(DISPLAY_PROFILE_PATH,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
-  if(!res.ok)return NEUTRAL_PROFILE;
-  const value=await res.json() as {configured?:unknown;values?:unknown;timeZone?:unknown}|null;
-  if(!value||typeof value.configured!=="boolean"||!value.values||typeof value.values!=="object"||Array.isArray(value.values))return NEUTRAL_PROFILE;
-  const v=value.values as Record<string,unknown>,neutral=NEUTRAL_PROFILE.values;
-  return {configured:value.configured,version:0,changedBy:null,changedAt:null,timeZone:shown(value.timeZone),
-   values:{hospitalName:shown(v.hospitalName),defaultCurrency:shown(v.defaultCurrency),defaultLanguage:shown(v.defaultLanguage)??neutral.defaultLanguage,
-    dateFormat:shown(v.dateFormat)??neutral.dateFormat,timeFormat:shown(v.timeFormat)??neutral.timeFormat,address:shown(v.address),phone:shown(v.phone),email:shown(v.email),
-    logoMediaType:shown(v.logoMediaType),logoBase64:shown(v.logoBase64),city:shown(v.city),sealMediaType:shown(v.sealMediaType),sealBase64:shown(v.sealBase64),taxNumber:shown(v.taxNumber),authorisationNumber:shown(v.authorisationNumber),openingHours:shown(v.openingHours),confidentialityLine:shown(v.confidentialityLine),sealWatermark:v.sealWatermark!==false}};
+  return res.ok?displayProfileOf(await res.json()):NEUTRAL_PROFILE;
  }catch{return NEUTRAL_PROFILE;}
+}
+/** The display route's answer as a profile, or NEUTRAL_PROFILE when it is not one. Used by the browser and by the server that makes the page. */
+export function displayProfileOf(answer:unknown):Profile{
+ const value=answer as {configured?:unknown;values?:unknown;timeZone?:unknown}|null;
+ if(!value||typeof value.configured!=="boolean"||!value.values||typeof value.values!=="object"||Array.isArray(value.values))return NEUTRAL_PROFILE;
+ const v=value.values as Record<string,unknown>,neutral=NEUTRAL_PROFILE.values;
+ return {configured:value.configured,version:0,changedBy:null,changedAt:null,timeZone:shown(value.timeZone),
+  values:{hospitalName:shown(v.hospitalName),defaultCurrency:shown(v.defaultCurrency),defaultLanguage:shown(v.defaultLanguage)??neutral.defaultLanguage,
+   dateFormat:shown(v.dateFormat)??neutral.dateFormat,timeFormat:shown(v.timeFormat)??neutral.timeFormat,address:shown(v.address),phone:shown(v.phone),email:shown(v.email),
+   logoMediaType:shown(v.logoMediaType),logoBase64:shown(v.logoBase64),city:shown(v.city),sealMediaType:shown(v.sealMediaType),sealBase64:shown(v.sealBase64),taxNumber:shown(v.taxNumber),authorisationNumber:shown(v.authorisationNumber),openingHours:shown(v.openingHours),confidentialityLine:shown(v.confidentialityLine),sealWatermark:v.sealWatermark!==false}};
 }
 
 const SECRET=/secret|password|token|credential|private_?key|api_?key/i;

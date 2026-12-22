@@ -39,6 +39,17 @@ function cacheUntil(token,service,lifetime,nowMs,maxLoginAgeSeconds){
  return Math.min(until,(claims.auth_time+Number(limit)-SAFETY_SECONDS)*1000);
 }
 
+/**
+ * The one exchanger of this web server. Pages, proxies and the clinical reads are separate bundles; each used to keep its own memory, so a new
+ * sign-in was exchanged two or three times for the same service. The rules of the memory are unchanged (createServiceTokenExchanger): a token is
+ * kept for one session and one audience only, and every service still checks the person's present rights on every call.
+ */
+const SHARED=Symbol.for("medicuria.serviceTokenExchanger");
+export function sharedServiceTokenExchanger(){
+ // fetch is looked up at each call, so what is installed on it at start-up (speed alarm, preview) stays in use.
+ return globalThis[SHARED]??=createServiceTokenExchanger({fetcher:(url,init)=>fetch(url,init)});
+}
+
 export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){
  const cache=new Map();
  const remember=(key,token,expiresAt)=>{

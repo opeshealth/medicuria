@@ -626,6 +626,7 @@
   "/api/v1/pharmacy/config/{kind}": {
    "get": {
     "operationId": "configList",
+    "description": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
     "parameters": [
      {
       "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean} and PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}; defaults apply until a version is approved).",
@@ -2537,6 +2538,7 @@
   "/api/v1/pharmacy/movements": {
    "get": {
     "operationId": "movementList",
+    "description": "Every movement waiting for a second person, then the 200 latest decided ones.",
     "parameters": [],
     "responses": {
      "200": {
@@ -3611,6 +3613,7 @@
   "/api/v1/pharmacy/stock": {
    "get": {
     "operationId": "stockList",
+    "description": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
     "parameters": [],
     "responses": {
      "200": {
@@ -3823,6 +3826,7 @@
   "/api/v1/pharmacy/transfers": {
    "get": {
     "operationId": "transferList",
+    "description": "Every transfer waiting for a second person, then the 200 latest decided ones.",
     "parameters": [],
     "responses": {
      "200": {

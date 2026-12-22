@@ -428,4 +428,18 @@ html[data-medicuria-theme="dark"]{
 }
 
 /* 19 Dec: My profile > Preferences > Text size "Large" (workforce preferences textSize); standard changes nothing */
-html[data-medicuria-text-size="large"] body{zoom:1.125}
+/* 22 Dec: the size pages are shown at. --page-zoom is the one factor; --window-h and --window-w are the window in the zoomed page's own pixels, for what
+   fills it (sidebar, drawers, lock screen). As drawn (setting m29.display.pageSize, data-page-size on the shell) the owner's 1672px drawing is fitted to
+   the window, for a desktop with a mouse only: touch screens keep their control sizes. A person's own Large text wins. Print is never scaled. */
+:root{--page-zoom:1;--window-h:calc(100dvh / var(--page-zoom));--window-w:calc(100vw / var(--page-zoom))}
+html[data-medicuria-text-size="large"]{--page-zoom:1.125}
+@media screen and (min-width:1024px) and (hover:hover) and (pointer:fine){
+ html:not([data-medicuria-text-size="large"]):has([data-page-size="drawn"]){--page-zoom:.86}
+}
+@media screen and (min-width:1504px) and (hover:hover) and (pointer:fine){
+ html:not([data-medicuria-text-size="large"]):has([data-page-size="drawn"]){--page-zoom:.9}
+}
+@media screen and (min-width:1605px) and (hover:hover) and (pointer:fine){
+ html:not([data-medicuria-text-size="large"]):has([data-page-size="drawn"]){--page-zoom:.96}
+}
+body{zoom:var(--page-zoom)}

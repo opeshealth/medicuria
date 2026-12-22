@@ -168,50 +168,41 @@ export function useLastStockRecord():{href:string;name:string}|null{
 }
 
 // ---------- Find ----------
-type Hit={key:string;title:string;kind:string;text:string;href:string;ask?:boolean};
-const FIND_LIMIT=100,FIND_SHOWN=15;
+type Hit={key:string;title:string;kind:string;href:string;ask?:boolean};
+const FIND_LIMIT=20,FIND_SHOWN=15;
 /** The drawn "Find" pop-up: items, requests, batches, orders and suppliers the person may read, filtered while typing. */
-export function StockFindDialog({lang,department,onClose}:{lang:Lang;department:boolean;onClose:()=>void}){
+export function StockFindDialog({lang,department,onClose,onOpen}:{lang:Lang;department:boolean;onClose:()=>void;/** The record opened, for Resume. */ onOpen?:(href:string,title:string)=>void}){
  const fr=lang==="fr";const [q,setQ]=useState("");
- const [lists,setLists]=useState<Hit[]|null>(null);const [partial,setPartial]=useState(false);const [asked,setAsked]=useState<Hit[]>([]);const [looking,setLooking]=useState(false);
+ const [hits,setHits]=useState<Hit[]>([]);const [looking,setLooking]=useState(false);
  const w=useMemo(()=>fr?{title:"Trouver",field:department?"Article ou demande":"Article, demande, lot, commande ou fournisseur",cols:["Résultat",""],none:"Rien trouvé",open:"Ouvrir",ask:"Demander",close:"Fermer",loading:"Chargement…",
-   item:"Article",store:"Article du magasin",request:"Demande",batch:"Lot",order:"Bon de commande",receipt:"Réception",supplier:"Fournisseur",more:(n:number)=>`${FIND_SHOWN} résultats sur ${n} : précisez la recherche.`,
-   limited:`Une liste contient plus de ${FIND_LIMIT} éléments : seuls les ${FIND_LIMIT} premiers sont cherchés ici. Un code article ou un lot saisi en entier est toujours trouvé.`}
+   item:"Article",store:"Article du magasin",request:"Demande",batch:"Lot",order:"Bon de commande",receipt:"Réception",supplier:"Fournisseur",more:(n:number)=>`${FIND_SHOWN} résultats sur ${n} : précisez la recherche.`}
   :{title:"Find",field:department?"Item or request":"Item, request, batch, order or supplier",cols:["Result",""],none:"Nothing found",open:"Open",ask:"Request",close:"Close",loading:"Loading…",
-   item:"Item",store:"Store item",request:"Request",batch:"Batch",order:"Purchase order",receipt:"Goods received",supplier:"Supplier",more:(n:number)=>`${FIND_SHOWN} of ${n} results: type more to narrow the search.`,
-   limited:`A list holds more than ${FIND_LIMIT} records: only the first ${FIND_LIMIT} are searched here. A full item code or batch number is always found.`},[fr,department]);
+   item:"Item",store:"Store item",request:"Request",batch:"Batch",order:"Purchase order",receipt:"Goods received",supplier:"Supplier",more:(n:number)=>`${FIND_SHOWN} of ${n} results: type more to narrow the search.`},[fr,department]);
  const itemHref=(id:string)=>"/workforce/stores/items/"+encodeURIComponent(id),batchHref=(lot:string)=>"/workforce/stores/batch-trace/"+encodeURIComponent(lot);
- // The lists are read once when the pop-up opens. A list this person may not read is simply not searched.
- useEffect(()=>{if(department){setLists([]);return;}
-  let live=true;const get=(p:string)=>call<Row[]>(p).then(v=>Array.isArray(v)?v:[],()=>[] as Row[]);
-  void Promise.all([get("M22/stores/office/items-overview?limit="+FIND_LIMIT),get("M22/stores/office/batch-reconciliation?limit="+FIND_LIMIT),get("M21/procurement/office/orders?limit="+FIND_LIMIT),get("M21/procurement/office/suppliers?limit="+FIND_LIMIT)])
-   .then(([items,batches,orders,suppliers])=>{if(!live)return;
-    setPartial([items,batches,orders,suppliers].some(x=>x.length>=FIND_LIMIT));
-    setLists([...items.map(r=>({key:"i"+s(r.itemId),title:s(r.title)||s(r.sku),kind:w.item+" · "+s(r.sku),text:[r.title,r.titleFr,r.sku,r.barcode].map(s).join(" "),href:itemHref(s(r.itemId))})),
-     ...batches.map((r,i)=>({key:"b"+s(r.lot)+i,title:s(r.lot),kind:w.batch+" · "+s(r.title),text:[r.lot,r.title,r.sku].map(s).join(" "),href:batchHref(s(r.lot))})),
-     ...orders.map(r=>({key:"o"+s(r.itemId),title:s(r.purchaseRef),kind:w.order+" · "+(s(r.supplierTitle)||s(r.title)),text:[r.purchaseRef,r.supplierTitle,r.title].map(s).join(" "),href:"/workforce/procurement/purchase-orders/"+encodeURIComponent(s(r.itemId))})),
-     ...orders.filter(r=>s(r.receiptRef)).map(r=>({key:"g"+s(r.itemId),title:s(r.receiptRef),kind:w.receipt+" · "+s(r.supplierTitle),text:[r.receiptRef,r.supplierTitle].map(s).join(" "),href:"/workforce/stores/receiving-queue/"+encodeURIComponent(s(r.itemId))+"/"+encodeURIComponent(s(r.receiptRef))})),
-     ...suppliers.map(r=>({key:"s"+s(r.supplierId),title:s(r.title),kind:w.supplier,text:s(r.title),href:"/workforce/procurement/suppliers/"+encodeURIComponent(s(r.supplierId))}))]);});
-  return()=>{live=false;};},[department,w]);
- // Requests, the store catalogue (a department) and a whole code are asked of the server for the typed words.
- useEffect(()=>{const words=q.trim();if(!words){setAsked([]);setLooking(false);return;}
+ // Everything is asked of the service for the words typed, so the whole list is searched. A list this person may not read is not searched.
+ useEffect(()=>{const words=q.trim().slice(0,80);if(!words){setHits([]);setLooking(false);return;}
   let live=true;setLooking(true);
+  const get=(p:string)=>call<Row[]>(p+"?limit="+FIND_LIMIT+"&q="+encodeURIComponent(words)).then(v=>Array.isArray(v)?v:[],()=>[] as Row[]);
   const wait=setTimeout(()=>{void Promise.all([
-    listRequests({scope:department?"mine":"queue",q:words}).then(v=>v.map(r=>({key:"r"+r.requestNo,title:r.requestNo,kind:w.request+(r.firstTitle?" · "+r.firstTitle:""),text:"",href:(department?"/workforce/stock-requests/":"/workforce/stores/requests/")+r.requestNo} as Hit)),()=>[] as Hit[]),
-    department?getCatalogue(words).then(v=>v.map(e=>({key:"c"+e.stockItemId,title:e.title,kind:w.store+" · "+e.sku,text:"",href:"/workforce/stock-requests/new",ask:true} as Hit)),()=>[] as Hit[])
-     :/^[A-Za-z0-9_.:/-]{1,160}$/.test(words)?call<Row[]>("M22/stores/office/barcode?code="+encodeURIComponent(words)).then(v=>v.slice(0,1).map(r=>({key:"k"+s(r.itemId),title:s(r.title),kind:w.item+" · "+s(r.sku),text:"",href:itemHref(s(r.itemId))} as Hit)),()=>[] as Hit[]):Promise.resolve([] as Hit[])])
-   .then(([a,b])=>{if(live){setAsked([...a,...b]);setLooking(false);}});},300);
+    listRequests({scope:department?"mine":"queue",q:words}).then(v=>v.map(r=>({key:"r"+r.requestNo,title:r.requestNo,kind:w.request+(r.firstTitle?" · "+r.firstTitle:""),href:(department?"/workforce/stock-requests/":"/workforce/stores/requests/")+r.requestNo} as Hit)),()=>[] as Hit[]),
+    department?getCatalogue(words).then(v=>v.map(e=>({key:"c"+e.stockItemId,title:e.title,kind:w.store+" · "+e.sku,href:"/workforce/stock-requests/new",ask:true} as Hit)),()=>[] as Hit[])
+     :Promise.all([get("M22/stores/office/items-overview"),get("M22/stores/office/batch-reconciliation"),get("M21/procurement/office/orders"),get("M21/procurement/office/receipts"),get("M21/procurement/office/suppliers"),
+       /^[A-Za-z0-9_.:/-]{1,160}$/.test(words)?call<Row[]>("M22/stores/office/barcode?code="+encodeURIComponent(words)).then(v=>Array.isArray(v)?v.slice(0,1):[],()=>[] as Row[]):[] as Row[]])
+      .then(([items,batches,orders,receipts,suppliers,code])=>[
+       ...[...code,...items].filter((r,i,all)=>all.findIndex(x=>s(x.itemId)===s(r.itemId))===i).map(r=>({key:"i"+s(r.itemId),title:s(r.title)||s(r.sku),kind:w.item+" · "+s(r.sku),href:itemHref(s(r.itemId))})),
+       ...batches.map((r,i)=>({key:"b"+s(r.lot)+i,title:s(r.lot),kind:w.batch+" · "+s(r.title),href:batchHref(s(r.lot))})),
+       ...orders.map(r=>({key:"o"+s(r.itemId),title:s(r.purchaseRef),kind:w.order+" · "+(s(r.supplierTitle)||s(r.title)),href:"/workforce/procurement/purchase-orders/"+encodeURIComponent(s(r.itemId))})),
+       ...receipts.map(r=>({key:"g"+s(r.itemId)+s(r.receiptRef),title:s(r.receiptRef),kind:w.receipt+" · "+s(r.supplierTitle),href:"/workforce/stores/receiving-queue/"+encodeURIComponent(s(r.itemId))+"/"+encodeURIComponent(s(r.receiptRef))})),
+       ...suppliers.map(r=>({key:"s"+s(r.supplierId),title:s(r.title),kind:w.supplier,href:"/workforce/procurement/suppliers/"+encodeURIComponent(s(r.supplierId))}))] as Hit[])])
+   .then(([a,b])=>{if(live){setHits([...a,...b]);setLooking(false);}});},300);
   return()=>{live=false;clearTimeout(wait);};},[q,department,w]);
- const needle=q.trim().toLowerCase();
- const local=needle?(lists??[]).filter(h=>h.text.toLowerCase().includes(needle)):[];
- const hits=[...asked.filter(h=>!local.some(l=>l.href===h.href&&!h.ask)),...local];
+ const needle=q.trim();
  return <DrawnDialog label={w.title} onClose={onClose}><div>
   <div className="ch"><h2>{w.title}</h2><button type="button" className="button-secondary b" onClick={onClose}><X aria-hidden="true"/><span>{w.close}</span></button></div>
   <label className="ff">{w.field}<input type="search" value={q} onChange={e=>setQ(e.target.value)} autoComplete="off"/></label>
   {needle&&(hits.length?<Table caption={w.title} cols={w.cols} rows={hits.slice(0,FIND_SHOWN).map(h=>({key:h.key,cells:[<span key="t"><b>{h.title}</b><small className={css.sub}>{h.kind}</small></span>,
-    <Link key="o" className={cx("button-secondary",css.rowBtn)} href={h.href} onClick={onClose}>{h.ask?<Plus aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}<span>{h.ask?w.ask:w.open}</span></Link>]}))}/>
-   :looking||lists===null?<p className={css.line} role="status">{w.loading}</p>:<Empty>{w.none}</Empty>)}
+    <Link key="o" className={cx("button-secondary",css.rowBtn)} href={h.href} onClick={()=>{onOpen?.(h.href,h.title);onClose();}}>{h.ask?<Plus aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}<span>{h.ask?w.ask:w.open}</span></Link>]}))}/>
+   :looking?<p className={css.line} role="status">{w.loading}</p>:<Empty>{w.none}</Empty>)}
   {hits.length>FIND_SHOWN&&<p className={css.line} role="status">{w.more(hits.length)}</p>}
-  {needle&&partial&&<p className={css.line} role="status">{w.limited}</p>}
  </div></DrawnDialog>;
 }

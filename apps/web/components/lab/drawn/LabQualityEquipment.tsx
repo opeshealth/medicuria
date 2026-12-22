@@ -8,15 +8,16 @@
  */
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ClipboardCheck,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
+import {ClipboardCheck,ClipboardList,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
 import {useLab,rows,s,when,type Row} from "../lab-kit";
 import {useStaffNames} from "../../notes/use-staff-names";
 import {plainCode} from "../lab-text";
 import type {LabPageText} from "../lab-pages-text";
-import {DrawnRow,DrawnTable,EmptyLine,Tiles,cols,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
+import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,cols,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
 import {pages as css,f} from "../lab-classes";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {SidePanel} from "./SidePanel";
+import {LabHeadMore,LabMore,type LabMoreItem} from "./LabMore";
 
 /** Today at the hospital; on the UTC day only while the hospital time zone has not been read. */
 const onHospitalDay=(v:unknown)=>{const day=v?facilityDayOf(s(v)):null;return day?day===facilityToday():isToday(v);};
@@ -42,6 +43,9 @@ export function QualityControl({t}:{t:LabPageText}){
  // Today against the hospital's daily control plan (GET qc-summary, hospital day). Without a plan the counts below stay as they were.
  const [plan,setPlan]=useState<Row|null>(null);
  useEffect(()=>{let live=true;void get<Row>("qc-summary",true).then(r=>{if(live)setPlan(r);});return()=>{live=false;};},[get,runs]);
+ // The table of all control runs is not drawn: it opens from More, or at once where the hospital switched it on (GET lab-settings, showControlRunTable).
+ const [allRuns,setAllRuns]=useState(false);
+ useEffect(()=>{let live=true;void get<Row>("lab-settings",true).then(r=>{if(live&&r?.showControlRunTable===true)setAllRuns(true);});return()=>{live=false;};},[get]);
  const load=useCallback(async()=>{
   const [r,a]=await Promise.all([get<{runs:Row[]}>("qc-runs"),get<{analyzers:Row[]}>("analyzers",true)]);
   if(r&&Array.isArray(r.runs)){setRuns(r.runs);setFailed(false);}else setFailed(true);
@@ -118,9 +122,11 @@ export function QualityControl({t}:{t:LabPageText}){
    {pts.map((p,i)=><circle key={i} cx={X(i)} cy={Y(p.m)} r="3.5" className={css.chartPt}/>)}
   </svg>;
  },[chartRuns,chartFor,t,nameOf]);
+ const runsWord=lang==="fr"?"Tableau des contrôles":"Table of control runs";
  return <div className={css.page}>
+  <LabHeadMore items={[{key:"runs",icon:ClipboardList,label:allRuns?(lang==="fr"?"Masquer : ":"Hide: ")+runsWord:runsWord,onClick:()=>setAllRuns(x=>!x)}]}/>
   <Tiles values={tiles}/>
-  {!runs?<EmptyLine>{failed?lt.listFailedTitle:lt.loading}</EmptyLine>
+  {!runs?<ReadLine failed={failed} reload={()=>void load()}/>
    :codes.length?<div>{codes.map(code=>{const last=lastRun(code),ranToday=!!last&&onHospitalDay(last.recordedAt),reg=analyzers.find(a=>s(a.analyzerCode)===code);
     return <DrawnRow key={code} c="240px 1fr 100px 100px 260px" children={[
      <b key="n">{reg?s(reg.display):nameOf(code)}<small>{code}{reg?.qcFailed===true?" · "+t.qcFailed:""}</small></b>,
@@ -132,7 +138,7 @@ export function QualityControl({t}:{t:LabPageText}){
       <button type="button" className={css.chip} aria-pressed={chartFor===code} onClick={()=>setChartFor(chartFor===code?"":code)}>{t.qcChart}</button>
      </span>]} />;})}</div>
    :<EmptyLine>{t.noRows}</EmptyLine>}
-  {failed&&runs&&<EmptyLine>{lt.refreshFailed}</EmptyLine>}
+  {failed&&runs&&<StaleLine reload={()=>void load()}/>}
   {saved&&<p className={css.okNote} role="status">{t.qcSaved}</p>}
   {/* Drawn: a side panel with the level, the lot, the measured value and the target. The target comes from the last run of the same lot and level;
       without one it is asked for here, because the service needs the target with its tolerance, or a stated outcome. */}
@@ -158,12 +164,12 @@ export function QualityControl({t}:{t:LabPageText}){
   </SidePanel>
   {chartFor&&<div className={css.formBox} aria-label={t.qcChart}>
    <h3 className={css.secTitle}>{t.qcChart} — {nameOf(chartFor)}</h3>
-   {chart??<EmptyLine>{t.qcChartFew}</EmptyLine>}
+   {chart??<EmptyLine inside>{t.qcChartFew}</EmptyLine>}
    <p className={css.hint}>{t.qcChartNote}</p>
   </div>}
-  {runs&&runs.length>0&&<div>
+  {allRuns&&runs&&<div>
    <h3 className={css.secTitle}>{t.qcRuns} ({runs.length})</h3>
-   <DrawnTable label={t.qcRuns} head={[t.qcAnalyzer,t.qcLevel,t.qcLot,t.qcMeasured,t.qcTarget,t.qcOutcome,t.qcObservedAt,t.eqRecordedBy]}>
+   <DrawnTable label={t.qcRuns} head={[t.qcAnalyzer,t.qcLevel,t.qcLot,t.qcMeasured,t.qcTarget,t.qcOutcome,t.qcObservedAt,t.eqRecordedBy]} note={!runs.length&&<EmptyLine inside>{t.noRows}</EmptyLine>}>
     {runs.slice(0,30).map(r=><tr key={s(r.qcRunId)}>
      <td><b>{nameOf(s(r.analyzerCode))}</b></td><td>{plainCode(s(r.controlLevel),lang)}</td><td>{s(r.controlLot)||"—"}</td>
      <td>{s(r.measuredValue)||"—"}{s(r.unit)?" "+s(r.unit):""}</td><td>{s(r.targetValue)||"—"}</td>
@@ -190,6 +196,10 @@ export function Equipment({t}:{t:LabPageText}){
  const [err,setErr]=useState("");
  const staff=useStaffNames();
  const staffName=(id:unknown)=>staff.people.find(p=>p.practitionerId.toLowerCase()===s(id).toLowerCase())?.displayName??"—";
+ // Not drawn: Register analyser, Maintenance done and Return to service. They stand under More; in plain sight where the hospital switched
+ // them on (GET lab-settings, showEquipmentAdministration), while no analyser is registered, and Return to service on a stopped machine.
+ const [admin,setAdmin]=useState(false);
+ useEffect(()=>{let live=true;void get<Row>("lab-settings",true).then(r=>{if(live)setAdmin(r?.showEquipmentAdministration===true);});return()=>{live=false;};},[get]);
  const load=useCallback(async()=>{
   const r=await get<{analyzers:Row[]}>("analyzers");
   if(r&&Array.isArray(r.analyzers)){setList(r.analyzers);setFailed(false);}else setFailed(true);
@@ -234,10 +244,12 @@ export function Equipment({t}:{t:LabPageText}){
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
   <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+ const register=()=>{setRegistering(r=>!r);setErr("");},showRegister=admin||list?.length===0;
  return <div className={css.page}>
+  {showRegister?null:<LabHeadMore items={[{key:"register",icon:Plus,label:t.eqRegister,disabled:busy,onClick:register}]}/>}
   <Tiles values={tiles}/>
-  <div className={css.bar}><span className={css.spacer}/>
-   <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>{setRegistering(r=>!r);setErr("");}}><Plus aria-hidden="true"/>{t.eqRegister}</button></div>
+  {showRegister&&<div className={css.bar}><span className={css.spacer}/>
+   <button type="button" className={css.chip} disabled={busy} onClick={register}><Plus aria-hidden="true"/>{t.eqRegister}</button></div>}
   {registering&&<div className={css.formBox} aria-label={t.eqRegister}>
    <h3 className={css.secTitle}>{t.eqRegister}</h3>
    <div className={css.formGrid}>
@@ -253,11 +265,13 @@ export function Equipment({t}:{t:LabPageText}){
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setRegistering(false)}>{t.cancel}</button>
    </div>
   </div>}
-  {!list?<EmptyLine>{failed?lt.listFailedTitle:lt.loading}</EmptyLine>
+  {!list?<ReadLine failed={failed} reload={()=>void load()}/>
    :rowsNow.length?<div>{rowsNow.map(a=>{
-    const id=s(a.analyzerId);
+    const id=s(a.analyzerId),stopped=s(a.status)==="OUT_OF_SERVICE";
+    const service:LabMoreItem={key:"service",icon:Wrench,label:t.eqService,disabled:busy,onClick:()=>openAction("service",a)},back:LabMoreItem={key:"return",icon:Undo2,label:t.eqReturn,disabled:busy,onClick:()=>openAction("return",a)};
+    const plain=[...(admin?[service]:[]),...(admin||stopped?[back]:[])],more=[service,back].filter(x=>!plain.includes(x));
     return <div key={id||s(a.analyzerCode)}>
-     <DrawnRow c="40px 1fr 110px 90px 190px 340px" children={[
+     <DrawnRow c="40px 1fr 110px 90px 190px 300px" children={[
       <span key="i"><MachineIcon name={s(a.display)}/></span>,
       <b key="n">{s(a.display)}<small>{[s(a.locationText),s(a.analyzerCode)].filter(Boolean).join(" · ")}</small></b>,
       <span key="c">{statusWord(a)}</span>,
@@ -266,20 +280,20 @@ export function Equipment({t}:{t:LabPageText}){
       <span key="a" className={css.bar} style={{margin:0}}>
        <button type="button" className={css.chip} disabled={busy} aria-pressed={logFor===id} onClick={()=>setLogFor(logFor===id?"":id)}>{t.eqLog}</button>
        <button type="button" className={css.chip} disabled={busy} onClick={()=>openAction("fault",a)}><TriangleAlert aria-hidden="true"/>{t.eqFault}</button>
-       <button type="button" className={css.chip} disabled={busy} onClick={()=>openAction("service",a)}><Wrench aria-hidden="true"/>{t.eqService}</button>
-       <button type="button" className={css.chip} disabled={busy} onClick={()=>openAction("return",a)}><Undo2 aria-hidden="true"/>{t.eqReturn}</button>
+       {plain.map(({key,icon:Icon,label,onClick})=><button key={key} type="button" className={css.chip} disabled={busy} onClick={onClick}><Icon aria-hidden="true"/>{label}</button>)}
+       <LabMore items={more} of={s(a.display)}/>
       </span>]}/>
      {logFor===id&&<div className={css.formBox} aria-label={t.eqEvents+" — "+s(a.display)}>
       <h3 className={css.secTitle}>{t.eqEvents} — {s(a.display)}</h3>
       {rows(a.events).length?rows(a.events).map(e=><div key={s(e.eventId)} className={css.m}>
        <b>{eventWord(s(e.eventKind))}</b><small>{when(e.performedAt)} · {t.eqRecordedBy} {e.performedBy?staffName(e.performedBy):"—"}{e.usable!=null?" · "+(e.usable===true?t.eqUsableYes:t.eqUsableNo):""}</small>
        {s(e.note)&&<small>{s(e.note)}</small>}</div>)
-       :<EmptyLine>{t.eqNoEvents}</EmptyLine>}
+       :<EmptyLine inside>{t.eqNoEvents}</EmptyLine>}
       <p className={css.hint}>{t.qcLastRun}: {a.lastQcOutcome?when(a.lastQcAt):"—"}{a.lastQcOutcome?" · "+(s(a.lastQcOutcome)==="PASSED"?t.qcPassed:s(a.lastQcOutcome)==="FAILED"?t.qcFailed:s(a.lastQcOutcome)==="WARNING"?t.qcWarning:a.lastQcOutcome):""}</p>
      </div>}
     </div>;})}</div>
    :<EmptyLine>{t.eqNoAnalyzers}</EmptyLine>}
-  {failed&&list&&<EmptyLine>{lt.refreshFailed}</EmptyLine>}
+  {failed&&list&&<StaleLine reload={()=>void load()}/>}
   {action&&<div className={css.formBox} aria-label={action.kind==="fault"?t.eqFault:action.kind==="service"?t.eqService:t.eqReturn}>
    <h3 className={css.secTitle}>{action.kind==="fault"?t.eqFault:action.kind==="service"?t.eqService:t.eqReturn} — {s(action.analyzer.display)}</h3>
    <div className={css.formGrid}>

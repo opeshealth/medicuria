@@ -21,7 +21,9 @@ import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../lib/stock-requests/api";
+import {failure,listRequests,createRequest,newCommandId} from "../../lib/stock-requests/api";
+import {readList} from "./stock-lists";
+import {StockPager} from "./StockOfficeShared";
 import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
 import {Bars,Chips,Cols,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
@@ -61,9 +63,10 @@ const W = {
 };
 type Words = (typeof W)["en"];
 
-type Read = {state: "loading"} | {state: "ok"; rows: Row[]} | {state: "failed"; kind: string; code: string};
-async function readRows(path: string): Promise<Read> {
- try { const rows = await call<Row[]>(path); return {state: "ok", rows: Array.isArray(rows) ? rows : []}; }
+type Read = {state: "loading"} | {state: "ok"; rows: Row[]; more?: boolean} | {state: "failed"; kind: string; code: string};
+/** Every page of the list (stock-lists.ts); more = the list only grows and older rows are found by the search. */
+async function readRows(path: string, words = ""): Promise<Read> {
+ try { const r = await readList(path, words); return {state: "ok", rows: r.rows, more: r.more}; }
  catch (e) {
   const f = failure(e);
   return {state: "failed", kind: f.kind, code: f.code};
@@ -519,39 +522,34 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const [sel, setSel] = useState<Row | null>(null);
  const [tick, setTick] = useState(0);
  const [formOpen, setFormOpen] = useState(false);
+ // Words sent to the service: only for a list longer than what was read (ledger, audit trail); every other list is searched here.
+ const [words, setWords] = useState("");
  // Issue notes and issued-vs-received come from the department request service.
  const deptPage = page === "issue-notes" || page === "issued-vs-received";
  const load = useCallback(async () => {
   if (deptPage) {
    try {
-    const list = await listRequests({scope: "queue"});
     if (page === "issue-notes") {
-     // The summary carries no issue reference; the issued note reference is on the request record itself.
+     const list = await listRequests({scope: "queue"});
      const issued = list.filter(r => r.status === "ISSUED" || r.status === "PART_ISSUED" || r.status === "RECEIVED");
-     const rows: Row[] = [];
-     for (const r of issued) { const d = await getRequest(r.requestNo).catch(() => null); rows.push({requestNo: r.requestNo, issueRef: d?.issueRef ?? null, unitCode: r.unitCode, lineCount: r.lineCount, status: r.status, stockClasses: r.stockClasses ?? [], submittedAt: r.submittedAt ?? r.createdAt}); }
-     setData({state: "ok", rows});
+     setData({state: "ok", rows: issued.map(r => ({requestNo: r.requestNo, issueRef: r.issueRef ?? null, unitCode: r.unitCode, lineCount: r.lineCount, status: r.status, stockClasses: r.stockClasses ?? [], submittedAt: r.submittedAt ?? r.createdAt}))});
     } else {
-     const open = list.filter(r => r.status === "ISSUED" || r.status === "PART_ISSUED" || r.status === "RECEIVED").slice(0, 20);
-     const rows: Row[] = [];
-     for (const s of open) {
-      const detail = await getRequest(s.requestNo).catch(() => null);
-      if (!detail) continue;
-      for (const l of detail.lines) rows.push({requestNo: s.requestNo, title: l.title, sku: l.sku, issued: l.quantityIssued, received: l.quantityReceived, status: s.status});
-     }
-     setData({state: "ok", rows});
+     // One read for all lines issued to departments, never one call per request.
+     setData(await readRows("M22/stores/issued-lines?limit=100"));
     }
    } catch (e) { const f = failure(e); setData({state: "failed", kind: f.kind, code: f.code}); }
    return;
   }
   if (!cfg?.path) { setData({state: "ok", rows: []}); return; }
-  void readRows(cfg.path).then(setData);
+  void readRows(cfg.path, words).then(setData);
   if (cfg.secondList) void readRows(cfg.secondList.path).then(r => setSecond(r.state === "ok" ? r.rows : []));
- }, [cfg, deptPage, page, tick]);
+ }, [cfg, deptPage, page, tick, words]);
  useEffect(() => { void load(); }, [load]);
  useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60000); return () => clearInterval(id); }, [load]);
 
  const rows = data.state === "ok" ? data.rows : [];
+ const more = data.state === "ok" && data.more === true;
+ useEffect(() => { if (!more && !words) return; const id = setTimeout(() => setWords(q.trim()), 400); return () => clearTimeout(id); }, [q, more, words]);
  const flt = useStockFilters({labels: spec.filters ?? [], enLabels: STOCK_SPEC[page].en.filters ?? [], rows, lang, partial: w.partial, onChange: () => setPg(1)});
  const cols = spec.lists?.[0]?.cols ?? [];
  // Number of drawn data columns: a trailing empty header in the spec is already the action column.
@@ -599,6 +597,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
     <SearchBox value={q} onChange={v => { setQ(v); setPg(1); }} label={w.search}/>
     {flt.controls}
     {data.state === "ok" && <span className={css.count} aria-live="polite">{lang === "fr" ? `${shown.length} sur ${rows.length}` : `${shown.length} of ${rows.length}`}</span>}
+    {more && <span className={css.count}>{lang === "fr" ? "Les plus récents ; cherchez pour trouver les plus anciens." : "The latest ones; search to find older ones."}</span>}
    </div>
    {data.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
     : data.state === "failed" ? <FailureNote read={data} w={w} lang={lang} onRetry={() => setTick(t => t + 1)}/>
@@ -615,7 +614,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
        : <button type="button" key="a" className={cx("button-secondary", css.rowBtn)} onClick={() => setSel(sel === r ? null : r)}>{w.detail}</button>);
       return {key: rk(r, i), cells};
      })}/>}
-   {pages > 1 && <div className={css.pages}>{Array.from({length: pages}, (_, i) => <button key={i} type="button" aria-current={at === i + 1 ? "page" : undefined} onClick={() => setPg(i + 1)}>{i + 1}</button>)}</div>}
+   <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>
   <StockFormBar page={page} lang={lang} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
   {page === "reports" && <FinancePostingButton lang={lang}/>}
@@ -869,7 +868,6 @@ function ListSheet({page, title, lang, w, onClose}: {page: StockSpecPage; title:
  useEffect(() => { if (cfg?.path) void readRows(cfg.path).then(setRead); else setRead({state: "ok", rows: []}); }, [cfg]);
  const allCols = STOCK_SPEC[page][lang].lists?.[0]?.cols ?? [];
  const cols = allCols.length && allCols[allCols.length - 1] === "" ? allCols.slice(0, -1) : allCols;
- const limit = Number(/limit=(\d+)/.exec(cfg?.path ?? "")?.[1] ?? 0);
  return <DrawnDialog label={title} onClose={onClose} wide>
   <div className={css.cardHead}><h2>{title}</h2><span className={css.actions}>
    <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => window.print()}><Printer aria-hidden="true"/> {lang === "fr" ? "Imprimer" : "Print"}</button>
@@ -880,7 +878,7 @@ function ListSheet({page, title, lang, w, onClose}: {page: StockSpecPage; title:
    : read.rows.length === 0 ? <><Table caption={title} cols={cols} rows={[]}/><Empty>{w.nothing}</Empty></>
    : <><Table caption={title} cols={cols} rows={read.rows.map((r, i) => { const c = cfg ? cfg.cells(r, w, lang).slice(0, cols.length) : []; while (c.length < cols.length) c.push("—"); return {key: rk(r, i), cells: c}; })}/>
     {/* Never cap silently: say so when the read returned its full page. */}
-    {limit > 0 && read.rows.length >= limit && <p className={css.line} role="status">{lang === "fr" ? `Les ${limit} premières lignes sont imprimées ; affinez la liste sur sa page pour le reste.` : `The first ${limit} lines are printed; narrow the list on its page for the rest.`}</p>}</>}
+    {read.more && <p className={css.line} role="status">{lang === "fr" ? `Les ${read.rows.length} premières lignes sont imprimées ; affinez la liste sur sa page pour le reste.` : `The first ${read.rows.length} lines are printed; narrow the list on its page for the rest.`}</p>}</>}
  </DrawnDialog>;
 }
 type SettingRow = {key: string; labelEn?: string; labelFr?: string; type?: string; value?: unknown; version?: number; default?: unknown};

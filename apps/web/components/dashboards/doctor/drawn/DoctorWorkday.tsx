@@ -15,7 +15,7 @@ import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {facilityToday,showTime} from "../../../../lib/facility-profile";
 import {useJsonRead} from "../DrawnMore";
 import {useAllPages} from "./read-all";
-import {Btn,Card,Head,Page,PatientWho,Unread,cx,dayWords,fill,useLang,type Lang} from "./Kit";
+import {Btn,Card,Head,Page,PatientWho,Ring,Unread,cx,dayWords,fill,useLang,type Lang} from "./Kit";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
@@ -84,8 +84,7 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
  const waiting=(queue.data??[]).filter(e=>e.state==="WAITING"||e.state==="CALLED").length;
  const n=(ok:boolean,v:number)=>ok?String(v):"—";
  return <Page data-drawn-doctor="workday">
-  <div className={cx.bar}><Btn icon={ArrowLeft} onClick={()=>router.back()}>{t.back}</Btn></div>
-  <Head icon={CalendarClock} title={t.title+" · "+weekday[0].toLocaleUpperCase()+weekday.slice(1)+" "+dayWords(day,lang,false)} line={t.line} id="wd-title"/>
+  <Head back={<Btn icon={ArrowLeft} onClick={()=>router.back()}>{t.back}</Btn>} icon={CalendarClock} title={t.title+" · "+weekday[0].toLocaleUpperCase()+weekday.slice(1)+" "+dayWords(day,lang,false)} line={t.line} id="wd-title"/>
   <div className={cx.grid2}>
    <Card icon={UserCheck} title={t.duty} id="wd-duty">
     <Unread phase={shift.phase} lang={lang} what={t.what}/>
@@ -116,10 +115,13 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
   <div className={cx.acts}><Btn icon={Plane} href="/workforce/my-profile?tab=leave">{t.leave}</Btn></div>
   <div className={cx.gap10}/>
   <Card icon={Users} title={t.soFar} id="wd-sofar">
-   <ul className={cx.tiles} data-n="3" aria-label={t.soFar}>
-    <li className={cx.tile}><span><small>{t.seen}</small><b>{activity.phase==="ready"?patientsActedOnToday(activity.data??[],now):"—"}</b><span className={cx.why}>{activity.phase==="ready"?t.seenWhy:activity.phase==="reading"?"":t.noSeen}</span></span></li>
-    <li className={cx.tile}><span><small>{t.waiting}</small><b>{queue.phase==="ready"?waiting:"—"}</b></span></li>
-   </ul>
+   {/* As drawn: two lines and their total. A figure that was not read has no line of its own: it is named under the table, never counted as zero. */}
+   {(activity.phase==="ready"||queue.phase==="ready")&&<Ring word={t.patients} label={t.soFar} rows={[
+    ...(activity.phase==="ready"?[{key:"seen",label:t.seen,value:patientsActedOnToday(activity.data??[],now),tone:"navy" as const}]:[]),
+    ...(queue.phase==="ready"?[{key:"waiting",label:t.waiting,value:waiting,tone:"blue" as const}]:[])]}/>}
+   {activity.phase==="ready"&&<p className={cx.why}>{t.seenWhy}</p>}
+   {activity.phase!=="ready"&&<Unread phase={activity.phase} lang={lang} what={t.seen}/>}
+   {queue.phase!=="ready"&&<Unread phase={queue.phase} lang={lang} what={t.waiting}/>}
   </Card>
   <div className={cx.end}/>
   <span hidden><Clock/></span>

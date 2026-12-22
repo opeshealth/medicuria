@@ -13,6 +13,7 @@ import {Archive,Check,ClipboardPlus,Paperclip,Plus,Printer,Send,UserPlus,type Lu
 import {ConfirmSheet,FormDialog,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {DualPreview} from "../drawn-support/DualPreview";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
+import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Bi=[string,string];
@@ -224,10 +225,10 @@ export function PrintListButton({l,title,cols,rows,source}:{l:L;title:Bi;cols:Bi
   const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
   if(!occ.ok||!Array.isArray(occ.data?.wards)){setLive("failed");return;}
   const out:{bed:string;patientId:string;news2:number|null;status:string}[]=[];
-  for(const w of occ.data.wards.slice(0,50)){
-   const b=await bff<{beds?:{bed:string;status:string;patientId?:string|null;lastNews2?:number|null}[]}>("beds","GET","board/"+w.wardId.toLowerCase());
-   if(!b.ok||!Array.isArray(b.data?.beds)){setLive("failed");return;}
-   for(const x of b.data.beds)if(x.patientId&&uuid.test(x.patientId))out.push({bed:w.name+" · "+x.bed,patientId:x.patientId.toLowerCase(),news2:x.lastNews2??null,status:x.status});
+  const wards=occ.data.wards.slice(0,50),boards=await readBoards(wards.map(w=>w.wardId.toLowerCase()),id=>bff<{beds?:{bed:string;status:string;patientId?:string|null;lastNews2?:number|null}[]}>("beds","GET","board/"+id));
+  for(const [i,w] of wards.entries()){
+   const beds=boards[i];if(!beds){setLive("failed");return;}
+   for(const x of beds)if(x.patientId&&uuid.test(x.patientId))out.push({bed:w.name+" · "+x.bed,patientId:x.patientId.toLowerCase(),news2:x.lastNews2??null,status:x.status});
   }
   setLive(out);
  };

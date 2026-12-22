@@ -607,6 +607,14 @@
     {
       "date": "2026-12-21",
       "note": "Engineering only (nothing compiled or tested), round 4 emergency: GET /api/v1/triage/emergency/board now returns stageCounts (TREATMENT, OBSERVATION, LEAVING_TO_CONFIRM over every visible case; contract medicuria-m03-emergency-case-events-v1.yaml) and the list chips use them (E30). The list's arrival filter reads the hospital's arrival modes from the emergency settings (E28, list only). Link to an existing record opens identity reconciliation M01-S05 (E24); Attach file points to the stored-documents card (E25). Mass casualty Identify sends the M29 IDENTIFY command with a patient of the department and keeps how it was checked as a DESCRIBE step; Open the emergency file opens that patient's case (10-H7)."
+    },
+    {
+     "date": "2026-12-22",
+     "note": "2026-12-22 engineering only, no requirement status changed (unit tests run; no build, type check, browser or PostgreSQL test run yet): the doctor's home reads the queue and the critical results first and the slow lists after them, asks for no list twice and for nothing per patient; a list on its way or refused is never shown as nothing to do; with nobody to call the main button opens the patient queue (tests/doctor_home_queue_first.test.mjs). New public read OWN_OPEN_VISITS for M05."
+    },
+    {
+      "date": "2026-12-22",
+      "note": "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run, Java not compiled, no browser run): the facility queue rows carry visitReason and the two waiting views carry the reporting standing (contract 1.7.0), so the triage queue is read once and not patient by patient; the queue never says 0 waiting while it is being read. Tests: apps/web/components/triage/signed-cases.test.ts, tests/clinical_wiring_bff.test.mjs, tests/test_triage_to_consultation_contract.py."
     }
   ]
 }

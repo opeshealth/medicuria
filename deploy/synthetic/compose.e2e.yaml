@@ -320,6 +320,7 @@ services:
     environment:
       MEDICURIA_EDGE_HTTP2: ${MEDICURIA_EDGE_HTTP2:-1}
       MEDICURIA_EDGE_UPSTREAM_SOCKETS: ${MEDICURIA_EDGE_UPSTREAM_SOCKETS:-64}
+      MEDICURIA_EDGE_KEEPALIVE_MS: ${MEDICURIA_EDGE_KEEPALIVE_MS:-65000}
       MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_PORT: ${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
@@ -438,6 +439,8 @@ services:
       MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition
       MEDICURIA_PHARMACY_OIDC_AUDIENCE: medicuria-synthetic-pharmacy
       MEDICURIA_OPS_WEB_ORIGIN: https://${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+      # Page size on a desktop: drawn (as the drawings) or large. Change the value and recreate the web service; no release needed.
+      MEDICURIA_DISPLAY_SIZE: ${MEDICURIA_DISPLAY_SIZE:-drawn}
       MEDICURIA_OPS_API_ORIGIN: https://ops-api-synthetic.test:8443
       MEDICURIA_CLINICAL_API_ORIGIN: https://clinical-api-synthetic.test:8443
       MEDICURIA_TRUSTED_CELL_ORIGIN: https://clinical-cell.synthetic.internal

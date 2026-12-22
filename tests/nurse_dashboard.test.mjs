@@ -30,6 +30,7 @@ function load(file){
  const localRequire=name=>{
   if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  if(name==="next/navigation")return {usePathname:()=>"/workforce/nurse"};
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/nurse.mjs"))return nurse;
@@ -233,7 +234,7 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
  assert.match(view("team","fr"),/Équipe et planning[\s\S]*Planning de la semaine[\s\S]*Personnel par zone/);
  const rep=view("reports","en");
  // Owner decision (README of the drawings): on Reports pages the documents to preview and print come first, the charts after.
- order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time, minutes","Arrivals by hour","Documents to preview and print","Document","Paper","In platform","Preview"]);
+ order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time","Arrivals by hour","Documents to preview and print","Document","Paper","In platform","Preview"]);
  assert.ok((rep.match(/href="\/ui\/printables\/[^"]+"/g)||[]).length>=1,"each document opens its blank template");
  for(const w of ["Print shift report","Export to Excel"]){assert.ok(rep.includes(w),w+" is shown");assert.doesNotMatch(rep,new RegExp('data-not-connected="[^"]*"><svg[\\s\\S]*?'+w),w+" is on (the shift report actions are built)");}
  assert.match(view("reports","fr"),/Rapports[\s\S]*Imprimer le rapport de poste[\s\S]*Documents à voir et imprimer/);
@@ -295,8 +296,8 @@ test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient,
  const tiles=open.match(/data-nurse-today="true"[\s\S]*?<\/ul>/)[0];
  const at=["To triage","Medicines due","Vital signs due","Doctor&#x27;s orders","Samples to collect","Inpatients"].map(w=>tiles.indexOf(w));
  assert.ok(at.every((i,n)=>i>=0&&(n===0||i>at[n-1])),String(at));
- // Doctor's orders and Samples have no list behind them yet: a quiet dash at the figure's place, the reason for screen readers, no banner.
- assert.equal((tiles.match(/<b aria-hidden="true">\u2014<\/b>/g)||[]).length,2);assert.doesNotMatch(tiles,/Not available yet/);
+ // 22 Dec 2026: every tile has a list behind it. Until it is read the figure is a dash with the word for it, never a zero.
+ assert.equal((tiles.match(/<b aria-hidden="true" title="[^"]+">\u2014<\/b>/g)||[]).length,6);assert.doesNotMatch(tiles,/<b>0<\/b>/);assert.doesNotMatch(tiles,/Not available yet/);
 });
 
 test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{

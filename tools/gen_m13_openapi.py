@@ -18,6 +18,10 @@ OPTIONAL = {"sourceStatus"}
 # The same, for one record only: an older screen sends no reason, and a count scope has only the parts that narrow it.
 OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass")}
 NOTES = {
+    "configList": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
+    "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
+    "movementList": "Every movement waiting for a second person, then the 200 latest decided ones.",
+    "transferList": "Every transfer waiting for a second person, then the 200 latest decided ones.",
     "releaseReservation": "Frees the reserved stock. reason (3 to 400 letters) is kept on the dispense and in the audit record; the drawn screen asks for it.",
     "releaseQuarantine": ("Returns a batch to use; a different person from the one who quarantined it. reason (3 to 200 letters) is kept on the batch and in the "
                           "audit record; the drawn screen asks for it."),

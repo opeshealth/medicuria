@@ -334,6 +334,18 @@ export async function readWardChecks(call,encounterId){
  return planOf(await call("GET",WARD_CHECK_ROUTES.checks(encounterId)));
 }
 /**
+ * The same checks for every stay of one list, in one read: {encounterId: plan}. A stay the service could not read has its failure, never an
+ * empty plan. null when the service does not know this read (404 or 400): the caller then asks stay by stay.
+ */
+export async function readWardChecksTogether(call,encounterIds){
+ const ids=encounterIds.filter(validId).map(x=>x.toLowerCase());
+ if(!ids.length)return {};
+ const r=await call("GET","ward-checks",undefined,"encounters="+ids.join(","));
+ if(!r?.ok)return [400,404].includes(r?.status)?null:Object.fromEntries(encounterIds.map(id=>[id,{phase:failureOf(r)}]));
+ const items=new Map((Array.isArray(r.data?.items)?r.data.items:[]).map(x=>[String(x?.encounterId).toLowerCase(),x]));
+ return Object.fromEntries(encounterIds.map(id=>{const x=items.get(id.toLowerCase());return [id,x?.wardChecks?planOf({ok:true,data:x.wardChecks}):{phase:x?.code==="not_found"?"notFound":x?.code==="encounter_not_in_bed"?"notInBed":"unavailable"}];}));
+}
+/**
  * POST a check to one patient with its reason. body: {commandId, expectedVersion, kind (screen id), reason}. The same commandId is sent again
  * after a lost reply, so the check is never added twice. Answers {ok:true, plan} or {ok:false, failure, definite}.
  */

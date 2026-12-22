@@ -123,6 +123,6 @@ public class ConfigService {
 
  public List<Map<String,Object>> list(Actor a,String kind){
   a.require(Perm.READ);kind(kind);
-  return db.scoped(a,()->db.rows("SELECT config_id,kind,config_key,version,body,source_citation,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note FROM "+S+"governed_config_versions WHERE kind=? ORDER BY config_key,version DESC LIMIT 200",kind));
+  return db.scoped(a,()->db.whole("SELECT config_id,kind,config_key,version,body,source_citation,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note FROM "+S+"governed_config_versions WHERE kind=? ORDER BY config_key,version DESC",kind));
  }
 }

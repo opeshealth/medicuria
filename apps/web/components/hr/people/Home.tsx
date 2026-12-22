@@ -14,6 +14,7 @@ import {Bars,Btn,Kpi,Kpis,NotConnected,Pill} from "./blocks";
 import {createSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
+import {AccountRequestsCard} from "./AccountRequests";
 import {DecisionsCard,MyRequestsCard} from "./Decisions";
 import {useOrg,useWaiting,fmtDate,type Waiting} from "./lists";
 
@@ -85,6 +86,7 @@ export function WorkHome(){
    <Kpi key={a.id} icon={a.icon} label={pick(a.title,lang)} value={n} sub={t("waiting for me","en attente pour moi")} tone={n?"warn":"ok"} href={HR_PATH.area(a.id)}/>)}</Kpis>
   <div className="home2">
    <div>
+    <AccountRequestsCard/>
     <DwCard title={t("Waiting for me","En attente pour moi")}>
      {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
       w.items.length?<><WaitingTable items={w.items} limit={8}/>{w.items.length>8&&<Btn label={`${t("View all","Tout voir")} (${w.items.length})`} icon={Inbox} href={HR_PATH.waiting}/>}</>:
@@ -117,6 +119,7 @@ export function WaitingPage(){
  const shown=w.items.filter(x=>kind==="All"||x.c.key===kind);
  return <>
   <DwHead title={t("Waiting for me","En attente pour moi")} sub={t("Oldest first.","Les plus anciens d’abord.")} icon={icon("Inbox")}/>
+  <AccountRequestsCard/>
   <div className="cx-card">
    {kinds.length>0&&<DwChips label={t("Kind of work","Type de travail")} value={kind} onChange={setKind} chips={[{key:"All",label:t("All","Tous"),count:w.items.length},...kinds.map(k=>({key:k,label:pick(col(k)!.title,lang),count:w.items.filter(x=>x.c.key===k).length}))]}/>}
    {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}

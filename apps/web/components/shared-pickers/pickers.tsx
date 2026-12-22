@@ -5,7 +5,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
-import {cachedGetJson} from "../../lib/request-cache.mjs";
+import {readNamesTogether} from "../../lib/registry/names-together";
 import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
 import css from "./pickers.module.css";
 
@@ -265,7 +265,6 @@ export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;
  /** True only while the registry has not answered yet for this patient. Check it before putting a name in a sentence or acting on a row. */
  loading?:boolean};
 const LOADING_IDENTITY:PatientIdentity=Object.freeze({name:null,age:null,loading:true});
-const IDENTITY_READS=4;
 export function usePatientIdentities(patientIds:string[]):Record<string,PatientIdentity>{
  const [found,setFound]=useState<Record<string,PatientIdentity>>({});
  /** Patients whose read has a final answer (a record, or a refusal): they are not asked again. A read that failed on the way is tried again at the next change of the list. */
@@ -274,33 +273,22 @@ export function usePatientIdentities(patientIds:string[]):Record<string,PatientI
  useEffect(()=>{
   const queue=(key?key.split(","):[]).filter(patient=>uuid.test(patient)&&!settled.current.has(patient));
   if(!queue.length)return;
-  const controller=new AbortController();
-  const worker=async()=>{
-   for(let patient=queue.shift();patient&&!controller.signal.aborted;patient=queue.shift()){
-    const id=patient;
-    let identity:PatientIdentity|null=null;
-    try{
-     // ttlMs 0: nothing is kept, but panels that ask for the same patient at the same moment share one request.
-     const r=await cachedGetJson("/api/registry/proxy/read/"+encodeURIComponent(id),{signal:controller.signal,ttlMs:0});
-     if(controller.signal.aborted)return;
-     if(r.status===401||r.status===403||r.status===404)settled.current.add(id);
-     const v=r.status===200&&r.body&&typeof r.body==="object"?r.body as {patientId?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown;administrativeSex?:unknown}:null;
-     if(v&&v.patientId===id){
-      settled.current.add(id);
-      const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
-      const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
-      const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-      const sex=typeof v.administrativeSex==="string"?v.administrativeSex:null;
-      identity={name,age,sex};
-     }
-    }catch{/* the name stays unknown */}
-    if(controller.signal.aborted)return;
-    // The read is over: with what it found, or with no name (which also ends "loading"). An earlier answer is never replaced by a failed one.
-    const read=identity;
-    setFound(p=>read?{...p,[id]:read}:id in p?p:{...p,[id]:{name:null,age:null}});
+  const controller=new AbortController(),asked=new Map(queue.map(id=>[id.toLowerCase(),id]));
+  // The whole list in one read: the names arrive together, not row by row. ttlMs 0: nothing is kept, but panels asking at the same moment share it.
+  void readNamesTogether(queue,answers=>{
+   const read:Record<string,PatientIdentity>={},without:Record<string,PatientIdentity>={};
+   for(const [lower,v] of Object.entries(answers)){
+    const id=asked.get(lower);if(!id)continue;
+    if(v!==undefined)settled.current.add(id);
+    if(!v){without[id]={name:null,age:null};continue;}
+    const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
+    const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
+    const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
+    read[id]={name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null};
    }
-  };
-  for(let i=0;i<IDENTITY_READS;i++)void worker();
+   // The read is over: with what it found, or with no name (which also ends "loading"). An earlier answer is never replaced by a failed one.
+   setFound(p=>({...without,...p,...read}));
+  },{signal:controller.signal});
   return()=>controller.abort();
  },[key]);
  return useMemo(()=>{

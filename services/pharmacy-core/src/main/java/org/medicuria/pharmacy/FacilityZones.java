@@ -28,6 +28,7 @@ public final class FacilityZones {
  private final Map<String,String> connection;private final ZoneId deployment;private final Clock clock;
  private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).followRedirects(HttpClient.Redirect.NEVER).build();
  private final Map<Scope,Held> held=new ConcurrentHashMap<>();
+ private final Set<Scope> renewing=ConcurrentHashMap.newKeySet();
  private final Map<Scope,Token> tokens=new ConcurrentHashMap<>();
 
  private FacilityZones(Map<String,String> connection,ZoneId deployment,Clock clock){this.connection=connection;this.deployment=deployment;this.clock=clock;}
@@ -47,14 +48,27 @@ public final class FacilityZones {
  /** Empty when no zone can be told. */
  public Optional<ZoneId> read(UUID cell,UUID facility){
   if(connection.isEmpty())return Optional.ofNullable(deployment);
-  Scope s=new Scope(cell,facility);Held h=held.get(s);Instant now=clock.instant();
-  if(h==null||!now.isBefore(h.next())){
-   try{h=new Held(ask(s,now),true,now.plus(KEEP));}
-   catch(InterruptedException e){Thread.currentThread().interrupt();h=kept(h,now);}
-   catch(IOException|RuntimeException e){h=kept(h,now);}
-   held.put(s,h);
+  Scope s=new Scope(cell,facility);Held h=held.get(s);
+  // The zone is asked for before every read of the pharmacy. Once it is known nobody waits for another service again: the known zone answers at once
+  // and one person's request has it asked for again beside the work. Only the very first answer is waited for, once for everybody who came together.
+  if(h!=null&&h.known()){if(!clock.instant().isBefore(h.next()))renew(s);}
+  else synchronized(held){
+   h=held.get(s);
+   if(h==null||!clock.instant().isBefore(h.next()))h=askAndKeep(s);
   }
   return h.known()?Optional.ofNullable(h.zone()!=null?h.zone():deployment):Optional.empty();
+ }
+ /** One question at a time per hospital, on a thread of its own. */
+ private void renew(Scope s){
+  if(renewing.add(s))Thread.ofVirtual().name("facility-zone").start(()->{try{askAndKeep(s);}finally{renewing.remove(s);}});
+ }
+ private Held askAndKeep(Scope s){
+  Instant now=clock.instant();Held h;
+  try{h=new Held(ask(s,now),true,now.plus(KEEP));}
+  catch(InterruptedException e){Thread.currentThread().interrupt();h=kept(held.get(s),now);}
+  catch(IOException|RuntimeException e){h=kept(held.get(s),now);}
+  held.put(s,h);
+  return h;
  }
  private static Held kept(Held h,Instant now){return new Held(h==null?null:h.zone(),h!=null&&h.known(),now.plus(RETRY));}
  private ZoneId ask(Scope s,Instant now)throws IOException,InterruptedException{

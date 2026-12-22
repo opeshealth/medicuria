@@ -8,7 +8,7 @@
  * hospital's database gave them (DOC-n, V1177); the other kinds keep the number of their own form.
  */
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,Hash,ListTree,LogOut,Lock,Check,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,X,type LucideIcon} from "lucide-react";
+import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,Hash,ListTree,LogOut,Lock,Check,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,UserSearch,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -21,6 +21,7 @@ import {dischargeSummaryPrintPath,referralLetterPrintPath} from "../../lib/print
 import {combineSources,dischargeDoc,documentDetail,documentRows,failureState,filterByType,labOrders,labReportDoc,mergeVisitReads,prescriptionDocs,referralDocs,
  sectionLabel,typeCounts,visitsToRead,MAX_LAB_ORDERS,MAX_REFERRAL_PAGES,MAX_VISITS,REFERRAL_PAGE,TYPES} from "../../lib/clinical-documents/clinical-documents.mjs";
 import {Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
+import type {MoreItem} from "../dashboards/doctor/PageMore";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {DetailPanel} from "../ui/DetailPanel";
 import type {EncounterRow} from "../shared-pickers/pickers";
@@ -55,7 +56,7 @@ type Opened={doc:Doc;phase:"loading"|"ready"|"denied"|"failed";note:Note|null};
 const READ_TIMEOUT_MS=20000;
 const ICON:Record<DocType,LucideIcon>={note:FileText,lab:FlaskConical,imaging:ScanLine,referral:Send,discharge:LogOut,prescription:Pill};
 const TEXT={
- en:{intro:"Notes, laboratory and imaging reports, referral letters, discharges and prescriptions of one patient, newest first.",
+ en:{intro:"Certificates, summaries and letters. A signed document cannot be changed, only amended.",onePatient:"One patient’s documents",pickFirst:"Choose the patient of this document first.",
   list:"Documents",types:"Document type",all:"All",note:"Notes",lab:"Lab reports",imaging:"Imaging reports",referral:"Referral letters",discharge:"Discharge summaries",prescription:"Prescriptions",
   one_note:"Clinical note",one_lab:"Laboratory report",one_imaging:"Imaging report",one_referral:"Referral letter",one_discharge:"Discharge summary",one_prescription:"Prescription",
   title:"Document",date:"Date",status:"Status",open:"Open",untitled:"Untitled note",confidential:"Confidential",amendment:"Amendment",
@@ -81,7 +82,7 @@ const TEXT={
   oneDraft:"Draft",oneSigned:"Signed",stateTabs:"Document state",stateChips:"Show",noNumber:"This kind of document is numbered on its own form",
   jobPrints:"Documents this job prints",documents:"documents",platformTemplate:"Platform template",toBeBuilt:"To be built",notCounted:"not counted yet",
   male:"Male",female:"Female",years:"{n} years"},
- fr:{intro:"Notes, comptes rendus de laboratoire et d'imagerie, lettres d'orientation, sorties et ordonnances d'un patient, du plus récent au plus ancien.",
+ fr:{intro:"Certificats, résumés et lettres. Un document signé ne se modifie plus, il se rectifie.",onePatient:"Documents d’un patient",pickFirst:"Choisissez d’abord le patient de ce document.",
   list:"Documents",types:"Type de document",all:"Tous",note:"Notes",lab:"Comptes rendus de laboratoire",imaging:"Comptes rendus d'imagerie",referral:"Lettres d'orientation",discharge:"Résumés de sortie",prescription:"Ordonnances",
   one_note:"Note clinique",one_lab:"Compte rendu de laboratoire",one_imaging:"Compte rendu d'imagerie",one_referral:"Lettre d'orientation",one_discharge:"Résumé de sortie",one_prescription:"Ordonnance",
   title:"Document",date:"Date",status:"État",open:"Ouvrir",untitled:"Note sans titre",confidential:"Confidentiel",amendment:"Modification",
@@ -220,16 +221,19 @@ function printDocument(node:HTMLElement|null,title:string){
 }
 
 /** role "nurse": the nurse drawing (3-nurse.html, Clinical documents) has its own four "New" buttons; every other role keeps the doctor set. */
-export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
+/** `pageMore`: the page's own More button (the doctor's page); with it, the patient chooser stands behind More or a New button, as the drawing has none. */
+export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMore?:(byPatient:MoreItem)=>ReactNode}={}){
+ const [byPatient,setByPatient]=useState(false);
  useFacilityProfile();
  const [lang]=useShellLanguage();
  const t=TEXT[lang as Lang];
- const head=usePrintLetterhead(lang as Lang);
  const staff=useStaffNames();
  const [patient,setPatient]=useState(""),[seeded,setSeeded]=useState(false);
  const [sources,setSources]=useState<Source[]|null>(null),[capped,setCapped]=useState(false);
  const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0),[query,setQuery]=useState("");
  const [opened,setOpened]=useState<Opened|null>(null);
+ // The letterhead is read when a document is opened, not for the list.
+ const head=usePrintLetterhead(lang as Lang,opened!==null);
  const [sending,setSending]=useState(false),[sendOk,setSendOk]=useState(false);
  const [createKind,setCreateKind]=useState<NurseDocumentKind|null>(null);
  const [doctorKind,setDoctorKind]=useState<"sick"|"report"|null>(null);
@@ -309,7 +313,7 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
  const results=Array.isArray(data.results)?data.results as LabResult[]:[];
  // 18 Dec: inside drawing 2's wrapper (Dw2Page), so the head, tabs, cards and list tools take the drawing's own classes.
  return <Dw2Page data-documents-drawn=""><section className={styles.root} lang={lang} data-clinical-documents="">
-  <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro}/>
+  <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro} actions={pageMore?.({key:"one-patient",icon:UserSearch,label:t.onePatient,onClick:()=>setByPatient(true)})}/>
   {role==="nurse"?<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="nurse">
    <button type="button" className={styles.newButton} aria-expanded={createKind==="nursing"} onClick={()=>setCreateKind(k=>k==="nursing"?null:"nursing")} data-nurse-new-note="nursing"><PenLine aria-hidden="true"/><span className={styles.newText}>{t.newNursingNote}</span></button>
    <button type="button" className={styles.newButton} aria-expanded={carePlanOpen} onClick={()=>setCarePlanOpen(v=>!v)} data-nurse-new-note="careplan"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newCarePlan}</span></button>
@@ -326,7 +330,8 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
   {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
   {role==="nurse"&&carePlanOpen&&<NurseCarePlanRoute/>}
   {!nurse&&doctorKind&&uuid.test(patient)&&<DoctorDocumentCreate patientId={patient} kind={doctorKind} lang={lang as Lang} onClose={()=>setDoctorKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
-  {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
+  {!nurse&&doctorKind&&!uuid.test(patient)&&<StateMessage kind="empty" message={t.pickFirst}/>}
+  {seeded&&(!pageMore||byPatient||!!doctorKind||uuid.test(patient))&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
   {nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.stateTabs} active={stateTab} onChange={setStateTab}
    tabs={[{key:"all",label:t.all,icon:Files,count:docs.length},{key:"draft",label:t.oneDraft,icon:PenLine,count:stateCounts.draft},{key:"signed",label:t.oneSigned,icon:FileSignature,count:stateCounts.signed}]}/>}
   {!nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.types} active={filter} onChange={setFilter}

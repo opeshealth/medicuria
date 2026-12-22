@@ -38,13 +38,14 @@ export const headAction=styles.headAct;
 
 /** count null: the drawn chip whose list has no data behind it yet: shown with "—"; pressable, and the page says its list is not connected. */
 export type Chip={id:string;label:string;count:number|null};
-/** Drawn .nur-tools: the search box and "n of t" on one line, then the filter chips with their counts. */
-export function ListTools({lang,query,onQuery,shown,total,chips,chip,onChip,label}:{lang:DrawnLang;query:string;onQuery:(q:string)=>void;shown:number;total:number;chips?:Chip[];chip?:string;onChip?:(id:string)=>void;label?:string}){
+/** Drawn .nur-tools: the search box and "n of t" on one line, then the filter chips with their counts.
+ *  total null: the list has not been read, so no figure is given ("0 of 0" would say it is empty). */
+export function ListTools({lang,query,onQuery,shown,total,chips,chip,onChip,label}:{lang:DrawnLang;query:string;onQuery:(q:string)=>void;shown:number;total:number|null;chips?:Chip[];chip?:string;onChip?:(id:string)=>void;label?:string}){
  const t=DRAWN_TEXT[lang];
  return <div data-drawn-tools="">
   <div className={styles.bar}>
    <label className={styles.search}><Search aria-hidden="true"/><input type="search" placeholder={t.search} aria-label={label??t.search} value={query} onChange={e=>onQuery(e.target.value)}/></label>
-   <span className={styles.count} role="status">{t.of.replace("{n}",String(shown)).replace("{t}",String(total))}</span>
+   <span className={styles.count} role="status">{total===null?"":t.of.replace("{n}",String(shown)).replace("{t}",String(total))}</span>
   </div>
   {chips&&chips.length>0&&onChip?<div className={styles.chips} role="group" aria-label={label??t.search}>
    {chips.map(c=>c.count===null?/* enable-nurse-2: on; the list behind it says it is not connected */<button key={c.id} type="button" className={styles.chip} aria-pressed={(chip??"all")===c.id} aria-label={c.label+" · "+t.notYet} onClick={()=>onChip(c.id)}><span>{c.label}</span><em aria-hidden="true">—</em></button>

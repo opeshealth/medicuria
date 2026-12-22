@@ -78,8 +78,12 @@ const guarded = (req, res) => {
   try { handler(req, res); }
   catch (e) { console.error("SYNTHETIC tls edge request failed", e && e.code); try { if (!res.headersSent) res.writeHead(502); res.end(); } catch { /* client gone */ } }
 };
+// The web server calls the services through this edge over HTTP/1.1. Node closes an idle connection after 5 seconds, so nearly every page load
+// began with a new TLS handshake for each of its calls. An idle connection now stays open a little over a minute.
+const KEEPALIVE_MS = Math.max(1000, Number(process.env.MEDICURIA_EDGE_KEEPALIVE_MS) || 65000);
 const listener = () => {
   const server = HTTP2 ? http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, guarded) : https.createServer(tlsOptions, guarded);
+  server.keepAliveTimeout = KEEPALIVE_MS;
   // A broken connection or session (reset, bad TLS hello, protocol error) is that client's problem, never the edge's.
   server.on("sessionError", () => {});
   server.on("clientError", (_e, socket) => { try { socket.destroy(); } catch { /* already closed */ } });

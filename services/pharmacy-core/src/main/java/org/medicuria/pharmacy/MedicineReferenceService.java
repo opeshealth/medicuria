@@ -80,8 +80,8 @@ public class MedicineReferenceService {
  public Map<String,Object> pending(Actor a){
   a.require(Perm.READ);
   return db.scoped(a,()->m(
-   "references",db.rows("SELECT reference_id,product_code,strength,usual_adult_dose,caution,reorder_level,medicine_class,source,proposed_by,proposed_at FROM "+S+"medicine_reference WHERE status='PROPOSED' ORDER BY proposed_at LIMIT 200"),
-   "relations",db.rows("SELECT relation_id,kind,product_code,other_code,severity,action,advice,source,proposed_by,proposed_at FROM "+S+"medicine_relations WHERE status='PROPOSED' ORDER BY proposed_at LIMIT 200")));
+   "references",db.whole("SELECT reference_id,product_code,strength,usual_adult_dose,caution,reorder_level,medicine_class,source,proposed_by,proposed_at FROM "+S+"medicine_reference WHERE status='PROPOSED' ORDER BY proposed_at"),
+   "relations",db.whole("SELECT relation_id,kind,product_code,other_code,severity,action,advice,source,proposed_by,proposed_at FROM "+S+"medicine_relations WHERE status='PROPOSED' ORDER BY proposed_at")));
  }
 
  // ------------------------------------------------------------------ reference commands

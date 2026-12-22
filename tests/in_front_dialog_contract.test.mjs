@@ -46,7 +46,7 @@ test("InFrontDialog look: flat, tokens only, below the top bar, full screen with
  assert.match(rules,/::backdrop\{background:var\(--overlay\)\}/);
  const phone=rules.slice(rules.indexOf("@media (max-width:600px)"));
  assert.ok(rules.includes("@media (max-width:600px)"),"phone rule exists");
- assert.match(phone,/block-size:100dvh/);
+ assert.match(phone,/block-size:var\(--window-h\)/);
  assert.match(phone,/var\(--space-8\)/,"48px controls on phones");
  assert.match(rules,/min-block-size:var\(--control-height\)/,"44px close button on larger screens");
  assert.match(rules,/\.head\{[^}]*flex:none/,"header stays visible while the body scrolls");

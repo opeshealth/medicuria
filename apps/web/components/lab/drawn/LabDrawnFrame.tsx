@@ -33,7 +33,7 @@ type Blocked=""|"off"|"setup"|"signin"|"denied";
 type Step={kind:"order";id:string;reject?:boolean;correct?:boolean}|{kind:"critical";id:string}|{kind:"patient";id:string}|{kind:"register"}|null;
 /** openOrder(id,true) opens the Reject form at once (drawn row button "Reject"). lastId: the id the service gave the last saved command.
  *  setWide: the result report's paper needs the drawn 890px panel. followUp: the drawn switch between the results and the awaited results. */
-type Steps={openOrder:(id:string,reject?:boolean,correct?:boolean)=>void;openScan:()=>void;lastId:()=>string;setWide:(wide:boolean)=>void;followUp:boolean;toggleFollowUp:()=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;openRegister:()=>void;close:()=>void;toast:(m:string)=>void;changed:number};
+type Steps={openOrder:(id:string,reject?:boolean,correct?:boolean)=>void;openScan:()=>void;lastId:()=>string;setWide:(wide:boolean)=>void;followUp:boolean;toggleFollowUp:()=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;openRegister:()=>void;close:()=>void;toast:(m:string)=>void;/** Where the page puts its More button: the end of the heading card. */headSlot:HTMLElement|null;changed:number};
 const StepContext=createContext<Steps|null>(null);
 export function useSteps():Steps{const x=useContext(StepContext);if(!x)throw new Error("Laboratory steps need LabDrawnScreen");return x;}
 
@@ -87,10 +87,10 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
  const [ask,setAsk]=useState<{title:string;message:string;ok:string;resolve:(v:boolean)=>void}|null>(null);
  const confirm=useCallback((request:Parameters<Lab["confirm"]>[0])=>new Promise<boolean>(resolve=>setAsk({title:String(request.title??""),message:String(request.message??""),ok:String(request.confirmLabel??""),resolve})),[]);
  const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,confirm]);
- const [scanOpen,setScanOpen]=useState(false);
+ const [scanOpen,setScanOpen]=useState(false),[headSlot,setHeadSlot]=useState<HTMLElement|null>(null);
  const steps=useMemo<Steps>(()=>({openOrder:(id,reject,correct)=>setStep({kind:"order",id,...(reject?{reject:true}:{}),...(correct?{correct:true}:{})}),openScan:()=>setScanOpen(true),lastId:()=>savedId.current,setWide,followUp,toggleFollowUp:()=>setFollowUp(x=>!x),
   openCritical:id=>setStep({kind:"critical",id}),openPatient:id=>setStep({kind:"patient",id}),
-  openRegister:()=>setStep({kind:"register"}),close:()=>{setStep(null);setProblem("");},toast,changed}),[toast,changed,followUp]);
+  openRegister:()=>setStep({kind:"register"}),close:()=>{setStep(null);setProblem("");},toast,changed,headSlot}),[toast,changed,followUp,headSlot]);
  // An order handed over by the dashboard or another page, or named in the address, opens on its step once.
  useEffect(()=>{
   if(!isFlow(page))return;
@@ -121,7 +121,7 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
  return <LabContext.Provider value={lab}><StepContext.Provider value={steps}>
   <Dw6 className={drawnOverrides.host}><section className="page cx" lang={lang} data-lab-page={page} aria-busy={busy}>
    <div className={pages.bar} style={{margin:0,alignItems:"flex-start"}}><div><h2>{title}</h2><div className={f.sub}>{sub}</div></div><span className={pages.spacer}/>
-    {!blocked&&!topScan&&scanButton}</div>
+    {!blocked&&!topScan&&scanButton}<div ref={setHeadSlot}/></div>
    <LabScanDialog open={scanOpen} lang={lang} onClose={()=>setScanOpen(false)} onOrder={id=>setStep({kind:"order",id})}/>
    {blocked?<div role="alert" className={pages.w+" "+f.wr}><span><b>{t.blocked[blocked][0]}</b> {t.blocked[blocked][1]}</span>
      <button type="button" className={pages.chip} onClick={()=>{setBlocked("");setChanged(n=>n+1);}}><RotateCw aria-hidden="true"/>{t.retry}</button></div>

@@ -13659,6 +13659,33 @@
   "max": 88000
  },
  {
+  "key": "m29.display.pageSize",
+  "module": "M29",
+  "labelEn": "Size of the staff pages on a desktop screen (drawn = the size of the drawings, large = about 16% larger at 1440 px)",
+  "labelFr": "Taille des pages du personnel sur un écran d'ordinateur (drawn = la taille des maquettes, large = environ 16 % plus grand à 1440 px)",
+  "type": "string",
+  "default": "drawn",
+  "allowed": [
+   "drawn",
+   "large"
+  ],
+  "scope": "facility",
+  "ownerService": "web",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "basis": "The drawings fit their 1672 px page to the window (0.86 at 1440 px, at most 0.96); drawn follows them. Phones, tablets and bedside screens are never made smaller, and each person can still choose Large text in My profile. Owner rule: the default follows the drawing and it is a setting.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_DISPLAY_SIZE (drawn or large) on the web server; it applies when the web server restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_DISPLAY_SIZE (drawn ou large) sur le serveur web ; s'applique au redémarrage du serveur web. Pas encore d'écran de paramètres.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "m29.facilityProfile.taxNumber",
   "module": "M29",
   "labelEn": "Tax number (NIU) on prints",
@@ -14810,17 +14837,15 @@
   "max": 336,
   "scope": "facility",
   "ownerService": "staff-signin",
-  "readApi": "POST /internal/workforce/staff-accounts/{accountId}/one-time-password",
-  "writeApi": "",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
   "screenId": "M33-S01",
   "permission": "m33:read",
   "effect": "next_code",
   "basis": "Owner order, 22 December 2026: staff are added on screen and sign in first with a one-time password. Three days cover a weekend between the handover and the first shift; a shorter time is safer. A password issued earlier keeps its own end. When it has ended an administrator issues a new one.",
   "table": "medicuria_signin.settings.one_time_password_hours",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
-  "gapEn": "Stored in the sign-in service (default 72). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
-  "gapFr": "Enregistré dans le service de connexion (72 par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
   "web": {
    "read": ""
   }
@@ -14834,17 +14859,41 @@
   "default": "ACC",
   "scope": "facility",
   "ownerService": "staff-signin",
-  "readApi": "POST /internal/workforce/staff-accounts",
-  "writeApi": "",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
   "screenId": "M33-S01",
   "permission": "m33:read",
   "effect": "next_code",
   "basis": "Used only when the account is made without a staff ID from the HR file. It must differ from the HR prefix, so the two counters can never give the same staff ID to two people. Staff IDs already given never change.",
   "table": "medicuria_signin.settings.staff_account_id_prefix",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
-  "gapEn": "Stored in the sign-in service (default ACC). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
-  "gapFr": "Enregistré dans le service de connexion (ACC par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.staff.accountApprover",
+  "module": "M33",
+  "labelEn": "Who approves staff accounts",
+  "labelFr": "Qui approuve les comptes du personnel",
+  "type": "enum",
+  "default": "HUMAN_RESOURCES",
+  "values": [
+   "HUMAN_RESOURCES",
+   "SECOND_ADMINISTRATOR"
+  ],
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S01",
+  "permission": "m33:read",
+  "effect": "next_request",
+  "basis": "Owner decision, 22 December 2026: the administrator adds and Human Resources approve. The kind of approver is stamped on each request, so a later change does not touch what already waits. Nobody approves an account they prepared or their own: that is a rule, not a setting.",
+  "table": "medicuria_signin.settings.staff_account_approver",
+  "state": "working",
+  "clinical": false,
   "web": {
    "read": ""
   }

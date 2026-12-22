@@ -12,6 +12,8 @@ import java.util.*;
 public final class ImagingOrderReads {
  /** "My reports" total: imaging requests the actor made in a period. Binds: tenant, facility, actor, from, to. */
  public static final String IMAGING_REQUESTS_BY_ACTOR="SELECT count(*) FROM imaging_requests WHERE tenant_id=? AND facility_id=? AND requester_id=? AND created_at>=? AND created_at<?";
+ /** How many requests each visit has that were not cancelled or declined, and how many of them are verified. Binds: tenant, facility, patients (uuid[]), visits (uuid[]). Returns encounter_id, requests, verified. */
+ public static final String REQUESTS_BY_VISIT="SELECT encounter_id,count(*),count(*) FILTER (WHERE lifecycle_state='VERIFIED') FROM imaging_requests WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND encounter_id=ANY(?) AND cancelled_at IS NULL AND lifecycle_state NOT IN ('CANCELLED','DECLINED') GROUP BY encounter_id";
  private ImagingOrderReads(){}
  public record OrderSummary(UUID orderId,UUID patientId,String status,String code,String display,Instant orderedAt,UUID orderedBy){}
 

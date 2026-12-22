@@ -17,6 +17,7 @@ import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
+import {listRows} from "./stock-lists";
 import {STOCK_CLASSES,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {RULE_SETTINGS,ruleChanges,type RuleSetting} from "./stock-rules";
@@ -47,7 +48,7 @@ export function useSourceOptions(sources:string[],withRetired=false):Record<stri
  useEffect(()=>{
   let live=true;
   for(const src of key?key.split(","):[])
-   void call<unknown>(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
+   void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
   return ()=>{live=false;};
  },[key,withRetired]);
  return opts;
@@ -186,7 +187,7 @@ function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
  const [pick,setPick]=useState<string|null>(null);const [tick,setTick]=useState(0);
  useEffect(()=>{let live=true;
   void call<Quote[]>("M21/procurement/"+itemId+"/quotations").then(r=>{if(live)setRows(Array.isArray(r)?r:[]);}).catch(()=>{if(live)setRows([]);});
-  void call<unknown>(OPTION_SOURCES.suppliers.path).then(r=>{if(live)setNames(Object.fromEntries(toOptions("suppliers",r)));}).catch(()=>{});
+  void listRows(OPTION_SOURCES.suppliers.path).then(r=>{if(live)setNames(Object.fromEntries(toOptions("suppliers",r)));}).catch(()=>{});
   return ()=>{live=false;};},[itemId,tick]);
  const form=(STOCK_FORMS.quotations??[]).find(f=>f.id==="choose");
  if(!rows||!form)return null;

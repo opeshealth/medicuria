@@ -168,7 +168,7 @@ export function SettingsPage({role}:{role:RoleKey}){
  const n=Object.keys(draft).length;
  const allRows=sections.flatMap(x=>x.rows);
  const label=(k:string)=>{const r=allRows.find(x=>x.k===k);return r?bi(r.label,lang):k;};
- const shown=(k:string,v:string|undefined)=>{const r=allRows.find(x=>x.k===k);if(v==null||v==="")return "—";const o=r?.opts?.find(x=>x[0]===v);return o?o[1]:v+(unit(r?.unit)?" "+unit(r?.unit):"");};
+ const shown=(k:string,v:string|undefined)=>{const r=allRows.find(x=>x.k===k);if(v==null||v==="")return "—";const o=r?.opts?.find(x=>x[0]===v);return o?o[fr&&o[2]?2:1]!:v+(unit(r?.unit)?" "+unit(r?.unit):"");};
  const valueOf=(k:string)=>k in draft?draft[k]:stored?.values[k];
  const set=(k:string,v:string)=>{setErr("");setDraft(d=>{const x={...d};if(v===(stored?.values[k]??""))delete x[k];else x[k]=v;return x;});};
  const words=(code:string)=>code==="maker_checker_required"?(fr?"Une autre personne doit approuver : vous avez proposé ce changement.":"Another person must approve: you proposed this change.")
@@ -220,7 +220,7 @@ export function SettingsPage({role}:{role:RoleKey}){
     return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><b>{name}</b><small>{r.help?bi(r.help,lang):""}</small></div>
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
       :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled checked={false} aria-label={name}/><span/><em>—</em></label>
-      :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>
+      :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{fr&&o[2]?o[2]:o[1]}</option>)}</select>
       :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
     </div>;})}
   </section>
@@ -247,5 +247,5 @@ function useSettingsStore(){
  return {...state,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
-const SETTING_KEYS=["lock","try","len","ema","rev","bk","keep","off","lang","tz"];
+const SETTING_KEYS=["lock","try","len","ema","rev","bk","keep","off","lang","tz","otp","pfx","appr"];
 type SettingUnit=string|readonly [string,string]|undefined;

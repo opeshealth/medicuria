@@ -4,6 +4,8 @@ import {useEffect,useState} from "react";
 import {uuid} from "../../../lib/clinical-bff";
 import {readTwice} from "../../../lib/read-again.mjs";
 import {readAllPages} from "../../../lib/pharmacy/formulary-pages.mjs";
+import {medicineLabel,type MedicineListState} from "../../../lib/pharmacy/medicine-names.mjs";
+import {nextReadDelay} from "../../../lib/pharmacy/keep-reading.mjs";
 import {quantityInPacks,sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -13,32 +15,45 @@ import {s} from "./kit";
 /** Medicine names for product references: one read of the formulary (the same read as the pharmacy screens). Every status is read so a
  * reference to a superseded version still shows its name; product codes (the pick list) come from APPROVED entries only. */
 export type MedicineDetailInfo={permittedUse:string;route:string;formulation:string;restrictions:string[]};
-type MedicineRead={names:Record<string,string>;details:Record<string,MedicineDetailInfo>};
-let medicineRead:Promise<MedicineRead|null>|null=null;
+type MedicineRead={names:Record<string,string>;details:Record<string,MedicineDetailInfo>;state:MedicineListState};
+const NOTHING_READ:MedicineRead={names:{},details:{},state:"reading"};
+let medicineRead:Promise<MedicineRead>|null=null;
 function readMedicines(){
- if(!medicineRead)medicineRead=(async()=>{try{
+ if(!medicineRead)medicineRead=(async():Promise<MedicineRead>=>{let refused=false;try{
   type Page={items?:{id:string;status?:string;productCode?:string;productDisplayEn?:string;formulation?:string;route?:string;permittedUse?:string;restrictions?:string[]}[];total?:number};
   const {items,complete}=await readAllPages<NonNullable<Page["items"]>[number]>(async page=>{
    const r=await readTwice(()=>fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)}).catch(()=>new Response(null,{status:503})));
-   return r.ok?await r.json() as Page:null;});
-  // An incomplete list still names what it holds, and is read again the next time a page asks.
+   if(r.status===401||r.status===403)refused=true;
+   return r.ok?await r.json() as Page:null;},{maxPages:400});
+  // An incomplete list still names what it holds, and is read again.
   if(!complete)medicineRead=null;
-  if(!items.length&&!complete)return null;
   const detailOfEntry=(e:NonNullable<Page["items"]>[number]):MedicineDetailInfo=>({permittedUse:s(e.permittedUse),route:s(e.route),formulation:s(e.formulation),restrictions:Array.isArray(e.restrictions)?e.restrictions.map(String).filter(Boolean):[]});
-   return {names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];})),
+   return {state:complete?"ready":refused?"refused":"failed",names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];})),
     details:Object.fromEntries(items.flatMap(e=>[[s(e.id).toLowerCase(),detailOfEntry(e)],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),detailOfEntry(e)]]:[])]))};
- }catch{medicineRead=null;return null;}})();
+ }catch{medicineRead=null;return {...NOTHING_READ,state:"failed"};}})();
  return medicineRead;
 }
-export type MedicineNames=((code:unknown)=>string)&{list:{code:string;name:string}[];detailOf:(code:unknown)=>MedicineDetailInfo|null;
+/** The medicines list as the screens hold it. A list that could not be read whole is asked for again by itself; another person signing in starts afresh. */
+function useMedicineBook():MedicineRead{
+ const [book,setBook]=useState<MedicineRead>(NOTHING_READ);
+ useEffect(()=>{
+  let live=true,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
+  const run=()=>void readMedicines().then(r=>{if(!live)return;
+   setBook(old=>r.state==="ready"?r:{state:r.state,names:{...old.names,...r.names},details:{...old.details,...r.details}});
+   if(r.state==="failed")timer=setTimeout(run,nextReadDelay(failures++));});
+  const onReset=()=>{medicineRead=null;setBook(NOTHING_READ);};
+  run();window.addEventListener("medicuria:session-reset",onReset);
+  return()=>{live=false;clearTimeout(timer);window.removeEventListener("medicuria:session-reset",onReset);};
+ },[]);
+ return book;
+}
+export type MedicineNames=((code:unknown)=>string)&{/** Whether the medicines list was read. */state:MedicineListState;/** Ids of the list entries, as the pharmacy carries them. */ids:string[];list:{code:string;name:string}[];detailOf:(code:unknown)=>MedicineDetailInfo|null;
  /** A typed quantity in packs of this medicine ("2 × box of 14 (28 in all)"); empty when the medicine carries no pack note. */
  packs:(code:unknown,quantity:unknown)=>string};
 export function useMedicineNames(lang:Lang):MedicineNames{
- const [names,setNames]=useState<Record<string,string>|null>(null);
- const [details,setDetails]=useState<Record<string,MedicineDetailInfo>|null>(null);
- useEffect(()=>{let live=true;void readMedicines().then(r=>{if(live){setNames(r?.names??{});setDetails(r?.details??{});}});return()=>{live=false;};},[]);
- const name=(code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);}return uuid.test(k)?(names===null?(lang==="fr"?"Lecture du nom…":"Reading the name…"):lang==="fr"?"Nom du médicament indisponible":"Medicine name unavailable"):k;};
- return Object.assign(name,{list:Object.entries(names??{}).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details?.[s(code).toLowerCase()]??null,packs:(code:unknown,quantity:unknown)=>quantityInPacks(quantity,details?.[s(code).toLowerCase()]?.formulation,lang)});
+ const {names,details,state}=useMedicineBook();
+ const name=(code:unknown)=>{const n=medicineLabel(names,code,state,lang);if(!names[s(code).toLowerCase()])return n;const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);};
+ return Object.assign(name,{state,ids:Object.keys(names).filter(k=>uuid.test(k)).map(k=>k.toUpperCase()),list:Object.entries(names).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details[s(code).toLowerCase()]??null,packs:(code:unknown,quantity:unknown)=>quantityInPacks(quantity,details[s(code).toLowerCase()]?.formulation,lang)});
 }
 
 /** Where a prescription stands, in the drawing's status words (r.st), from the pharmacy service's dispense state. */

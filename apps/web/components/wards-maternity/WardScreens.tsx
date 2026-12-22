@@ -9,6 +9,7 @@ import {useEffect,useState} from "react";
 import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
+import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {SpecPage,type PageSpec,type PageText} from "../drawn-work/DrawnWork";
@@ -145,10 +146,10 @@ async function wardPatients():Promise<WardPatient[]|null>{
  const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
  if(!occ.ok||!Array.isArray(occ.data?.wards))return null;
  const out:WardPatient[]=[];
- for(const w of occ.data.wards.slice(0,50)){
-  const b=await bff<{beds?:{bed:string;patientId?:string|null}[]}>("beds","GET","board/"+w.wardId.toLowerCase());
-  if(!b.ok||!Array.isArray(b.data?.beds))return null;
-  for(const x of b.data.beds)if(x.patientId)out.push({patientId:x.patientId.toLowerCase(),bed:w.name+" · "+x.bed});
+ const wards=occ.data.wards.slice(0,50),boards=await readBoards(wards.map(w=>w.wardId.toLowerCase()),id=>bff<{beds?:{bed:string;patientId?:string|null}[]}>("beds","GET","board/"+id));
+ for(const [i,w] of wards.entries()){
+  const beds=boards[i];if(!beds)return null;
+  for(const x of beds)if(x.patientId)out.push({patientId:x.patientId.toLowerCase(),bed:w.name+" · "+x.bed});
  }
  return out;
 }
@@ -163,7 +164,9 @@ function WardOrders({l}:{l:"en"|"fr"}){
   const pts=await wardPatients();
   if(!pts){if(live){setRows([]);setNotes([tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])]);}return;}
   const out:Row[]=[];const miss=new Set<string>();
-  for(const p of pts.slice(0,60)){
+  // Four patients at a time: one after another kept the page on "Loading" for a full ward.
+  const queue=pts.slice(0,60);
+  const onePatient=async(p:WardPatient)=>{
    const r=await fetch("/api/beds/proxy/order-search?"+new URLSearchParams({patient:p.patientId,limit:"50"}).toString(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
    const found=r&&r.status===200?parseOrderSearch(await r.json().catch(()=>null)):null;
    if(!found)miss.add(tw(l,["Laboratory and imaging orders could not be read for your role.","Les demandes de laboratoire et d’imagerie n’ont pas pu être lues pour votre rôle."]));
@@ -172,7 +175,8 @@ function WardOrders({l}:{l:"en"|"fr"}){
    const blood=b&&b.status===200?await b.json().catch(()=>null) as {requestId?:string;product?:string;units?:number;status?:string;createdAt?:string}[]|null:null;
    if(!Array.isArray(blood))miss.add(tw(l,["Blood requests could not be read for your role.","Les demandes de sang n’ont pas pu être lues pour votre rôle."]));
    for(const x of Array.isArray(blood)?blood:[])if(typeof x?.requestId==="string")out.push({key:"bl"+x.requestId,what:(x.units??"")+" × "+(x.product??"").replace(/_/g," ").toLowerCase(),where:tw(l,["Blood bank","Banque de sang"]),state:String(x.status??""),patientId:p.patientId,bed:p.bed,at:x.createdAt??""});
-  }
+  };
+  await Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{for(let p=queue.shift();p;p=queue.shift())await onePatient(p);}));
   out.sort((a,b)=>b.at.localeCompare(a.at));
   if(live){setRows(out);setNotes([...miss]);}
  })();return()=>{live=false;};},[l]);
@@ -250,10 +254,10 @@ function WardInpatients({l}:{l:"en"|"fr"}){
   if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)setRows("failed");return;}
   const out:R[]=[];
   const ISO:Record<string,[string,string]>={CONTACT:["Contact isolation","Isolement contact"],DROPLET:["Droplet isolation","Isolement gouttelettes"],AIRBORNE:["Airborne isolation","Isolement air"]};
-  for(const w of occ.data.wards.slice(0,50)){
-   const b=await bff<{beds?:Bd[]}>("beds","GET","board/"+w.wardId.toLowerCase());
-   if(!b.ok||!Array.isArray(b.data?.beds)){if(live)setRows("failed");return;}
-   for(const x of b.data.beds)if(x.patientId){
+  const wards=occ.data.wards.slice(0,50),boards=await readBoards(wards.map(w=>w.wardId.toLowerCase()),id=>bff<{beds?:Bd[]}>("beds","GET","board/"+id));
+  for(const [i,w] of wards.entries()){
+   const beds=boards[i];if(!beds){if(live)setRows("failed");return;}
+   for(const x of beds)if(x.patientId){
     const al:string[]=[];
     if(x.meta?.iso&&x.meta.iso!=="NONE")al.push(tw(l,ISO[x.meta.iso]??[x.meta.iso,x.meta.iso]));
     if(x.meta?.acuity&&x.meta.acuity!=="STANDARD")al.push(tw(l,x.meta.acuity==="CRITICAL"?["Critical","Critique"]:["High acuity","Soins renforcés"]));
@@ -274,8 +278,8 @@ function WardInpatients({l}:{l:"en"|"fr"}){
   <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
    <div className="list-rows-wrap"><table className="list-rows"><caption className="sr-only">{tw(l,["Inpatients","Patients hospitalisés"])}</caption>
     <thead><tr>{[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]].map(c=><th key={c[0]} scope="col">{tw(l,c as [string,string])}</th>)}<th scope="col"><span className="sr-only">{tw(l,["Open","Ouvrir"])}</span></th></tr></thead>
-    <tbody>{shown.map(r=><tr key={r.key}><td>{r.bed}</td><td>{patientLabel(who[r.patientId],l)}</td><td>{r.alerts.join(" · ")||"—"}</td><td>{tw(l,ST[r.status]??[r.status,r.status])}</td>
-     <td><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
+    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}</td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
+     <td data-action=""><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
  </>;

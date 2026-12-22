@@ -24,14 +24,19 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class StockRequestApi {
  private final WorkforceAdmission admission;
  private final StockRequestService service;
- public StockRequestApi(WorkforceAdmission admission, StockRequestService service) {
-  this.admission = admission; this.service = service;
+ private final HrPendingDecisions hr;
+ public StockRequestApi(WorkforceAdmission admission, StockRequestService service, HrPendingDecisions hr) {
+  this.admission = admission; this.service = service; this.hr = hr;
  }
  private OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
 
+ /** X-Medicuria-Hr-Token (optional) is the caller's own HR token, passed by the web proxy: their department in the staff register gives
+  *  their unit (setting request_unit_from_department). It is forwarded to hr-payroll-core only, never stored or logged. */
  @GetMapping("/request-units")
- public List<Map<String, Object>> requestUnits(@AuthenticationPrincipal Jwt jwt) {
-  return service.requestUnits(actor(jwt));
+ public List<Map<String, Object>> requestUnits(@RequestHeader(value = "X-Medicuria-Hr-Token", required = false) String hrToken,
+   @AuthenticationPrincipal Jwt jwt) {
+  OperationWorkflow.Actor a = actor(jwt);
+  return service.requestUnits(a, hr.departments(a.actor(), hrToken).orElse(null));
  }
  /** Every request unit and who may ask for it (stock office list "Who may ask"). */
  @GetMapping("/request-unit-directory")
@@ -136,6 +141,11 @@ public final class StockRequestApi {
  public Map<String, Object> backOrder(@PathVariable String requestNo,
    @RequestBody StockRequestService.VersionedCommand r, @AuthenticationPrincipal Jwt jwt) {
   return service.createBackOrder(actor(jwt), requestNo, r);
+ }
+ @GetMapping("/issued-lines")
+ public List<Map<String, Object>> issuedLines(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset,
+   @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.issuedLines(actor(jwt), ListPage.of(limit, offset, q));
  }
  /** Enquiries opened by a short receipt (drawn under Adjustments). */
  @GetMapping("/short-deliveries")

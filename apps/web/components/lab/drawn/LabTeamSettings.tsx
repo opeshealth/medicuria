@@ -13,7 +13,7 @@ import {serviceWords} from "../../../lib/service-words";
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
-import {CalendarPlus,Check,Plus,Send} from "lucide-react";
+import {CalendarPlus,Check,ClipboardList,Plus,Send} from "lucide-react";
 import {SidePanel} from "./SidePanel";
 import {useLab,rows,s,when,type Row} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -28,7 +28,8 @@ import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {WardPicker} from "../../shared-pickers/pickers";
 import {listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
 import type {LabPageText} from "../lab-pages-text";
-import {DrawnRow,EmptyLine,fromLocal} from "../lab-drawn-bits";
+import {DrawnRow,EmptyLine,ReadLine,StaleLine,fromLocal} from "../lab-drawn-bits";
+import {LabHeadMore} from "./LabMore";
 import {pages as css,f} from "../lab-classes";
 
 const weekMonday=(iso:string):string=>{
@@ -48,13 +49,14 @@ const OPEN_TASK=new Set(["PLANNED","ASSIGNED"]);
 /** The laboratory's own tasks (GET/POST tasks, V1178): the whole department for the laboratory view, otherwise the reader's own. */
 const TASK_KINDS:[string,string,string][]=[["BENCH","Bench work","Travail de paillasse"],["SAMPLES","Samples and tests","Échantillons et analyses"],["QUALITY_CONTROL","Quality control","Contrôle qualité"],["EQUIPMENT","Equipment","Équipement"],["STOCK","Stock","Stock"],["OTHER","Other","Autre"]];
 const TASK_STATE:Record<string,[string,string]>={NOT_ASSIGNED:["Not assigned","Non attribuée"],ASSIGNED:["Assigned","Attribuée"],IN_PROGRESS:["In progress","En cours"],DONE:["Done","Terminée"],CANCELLED:["Cancelled","Annulée"]};
-function LabTasks({t}:{t:LabPageText}){
+/** Drawn: one list under the tabs, "Assign a task" above it at the right. onTasks gives the rows to the page, for the count on its tab. */
+function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
  const {lang,get,post,busy,t:lt}=useLab();const fr=lang==="fr",i=fr?1:0;
  const directory=useStaffDirectory();
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false),[form,setForm]=useState<{task:Row|null}|null>(null),[err,setErr]=useState("");
  const blank={what:"",kind:"BENCH",prio:"ROUTINE",due:"",who:"",note:""};
  const [v,setV]=useState(blank);
- const load=useCallback(async()=>{const r=await get<Row>("tasks",true);if(r){setData(r);setFailed(false);}else setFailed(true);},[get]);
+ const load=useCallback(async()=>{const r=await get<Row>("tasks",true);if(r){setData(r);setFailed(false);onTasks(rows(r.tasks));}else setFailed(true);},[get,onTasks]);
  useEffect(()=>{void load();},[load]);
  const list=rows(data?.tasks),task=form?.task??null;
  const nameOf=(r:Row)=>directory.find(s(r.assigneeId))?.displayName||s(r.assigneeName)||"—";
@@ -69,9 +71,10 @@ function LabTasks({t}:{t:LabPageText}){
  const step=async(r:Row,progress:string)=>{if(await post("tasks/"+s(r.taskId)+"/progress",{progress,expectedVersion:Number(r.version)}))void load();};
  const open=(r:Row|null)=>{setV({...blank,who:s(r?.assigneeId)});setErr("");setForm({task:r});};
  return <section aria-label={fr?"Tâches du laboratoire":"Laboratory tasks"}>
-  <div className={css.bar}><h3 className={css.secTitle}>{fr?"Tâches du laboratoire":"Laboratory tasks"}</h3><span className={css.spacer}/>
-   {data?.canAssign===true&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>open(null)}><Plus aria-hidden="true"/>{t.assignTask}</button>}</div>
-  {!data?<EmptyLine>{failed?lt.listFailedTitle:lt.loading}</EmptyLine>:!list.length?<EmptyLine>{fr?"Aucune tâche du laboratoire.":"No laboratory task."}</EmptyLine>
+  {data?.canAssign===true&&<div className={css.bar}><span className={css.spacer}/>
+   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>open(null)}><Plus aria-hidden="true"/>{t.assignTask}</button></div>}
+  {failed&&data&&<StaleLine reload={()=>void load()}/>}
+  {!data?<ReadLine failed={failed} reload={()=>void load()}/>:!list.length?<EmptyLine>{fr?"Aucune tâche du laboratoire.":"No laboratory task."}</EmptyLine>
    :list.map(r=>{const closed=r.status==="DONE"||r.status==="CANCELLED";return <DrawnRow key={s(r.taskId)} c="1fr 220px 150px 140px 200px" children={[
     <b key="n">{s(r.what)}<small>{[TASK_KINDS.find(x=>x[0]===r.taskKind)?.[i+1],plainCode(s(r.priority),lang),s(r.note)].filter(Boolean).join(" · ")}</small></b>,
     s(r.assigneeId)?<span key="w">{nameOf(r)}</span>:<span key="w" className={css.red}>{t.teamNobody}</span>,
@@ -97,7 +100,9 @@ function LabTasks({t}:{t:LabPageText}){
 export function Team({t}:{t:LabPageText}){
  const {lang,t:lt,confirm}=useLab();
  const [tab,setTab]=useState<"tasks"|"timetable"|"technicians">("tasks");
- const [tasks,setTasks]=useState<Row[]|null>(null),[tasksFailed,setTasksFailed]=useState(false);
+ const [tasks,setTasks]=useState<Row[]|null>(null),[tasksFailed,setTasksFailed]=useState<"denied"|"failed"|null>(null);
+ // The laboratory's own rows, kept while another tab is open; null until they were read.
+ const [labTasks,setLabTasks]=useState<Row[]|null>(null),[wardOpen,setWardOpen]=useState(false);
  // What this person gave to others. A person who may not assign is refused this read (403) and sees no such list; any other failure is said.
  const [given,setGiven]=useState<Row[]|null>(null),[givenState,setGivenState]=useState<"loading"|"ready"|"denied"|"failed">("loading");
  const [assigning,setAssigning]=useState(false);
@@ -110,8 +115,8 @@ export function Team({t}:{t:LabPageText}){
   const [r,g]=await Promise.all([nursingCall("GET","my-tasks",undefined,"limit=100"),nursingCall("GET","tasks-assigned-by-me",undefined,"limit=100")]);
   if(g.ok&&Array.isArray(g.data.tasks)){setGiven(g.data.tasks as Row[]);setGivenState("ready");}
   else{setGiven(null);setGivenState(!g.ok&&g.status===403?"denied":"failed");}
-  if(r.ok&&Array.isArray(r.data.tasks)){setTasks(r.data.tasks as Row[]);setTasksFailed(false);}
-  else{setTasks(null);setTasksFailed(true);}
+  if(r.ok&&Array.isArray(r.data.tasks)){setTasks(r.data.tasks as Row[]);setTasksFailed(null);}
+  else{setTasks(null);setTasksFailed(!r.ok&&r.status===403?"denied":"failed");}
  },[]);
  useEffect(()=>{void loadTasks();},[loadTasks]);
  const patientName=usePatientNames([...(tasks??[]),...(given??[])].map(r=>s(r.patientId)));
@@ -181,10 +186,11 @@ export function Team({t}:{t:LabPageText}){
  },[published,leave]);
  /** Own tasks and tasks given to others, each once. */
  const known=[...new Map([...(tasks??[]),...(given??[])].map(x=>[s(x.taskId),x])).values()];
+ const openLab=(labTasks??[]).filter(x=>x.status!=="DONE"&&x.status!=="CANCELLED");
  /** A task names the account of the person; the timetable names their staff record. The staff directory holds both. */
  const openTasksFor=(staffId:string)=>{
   const account=s(directory.find(staffId)?.userRef).toLowerCase();
-  return account?known.filter(x=>s(x.assignedTo).toLowerCase()===account&&OPEN_TASK.has(s(x.status))).length:0;
+  return account?known.filter(x=>s(x.assignedTo).toLowerCase()===account&&OPEN_TASK.has(s(x.status))).length+openLab.filter(x=>s(x.assigneeId).toLowerCase()===account).length:0;
  };
  const personName=(ref:unknown)=>directory.find(s(ref))?.displayName||"—";
  // Drawn "Assign" / "Change" on a task: give it to another person. The nursing service checks the right to assign and the version last read.
@@ -234,10 +240,16 @@ export function Team({t}:{t:LabPageText}){
   }
   return [...seen.values()];
  },[published,today]);
+ /** Ward (nursing) tasks are not drawn: they show under the laboratory's list when there are some or their read failed, and from More otherwise. */
+ const wardShown=wardOpen||known.length>0||tasksFailed==="failed"||givenState==="failed";
  /** Drawn counts: tasks still open, and the people on this week's roster. Nothing is shown while a list has not been read. */
- const tabCount={tasks:tasks||given?` (${known.filter(x=>OPEN_TASK.has(s(x.status))).length})`:"",timetable:"",technicians:published?` (${technicians.length})`:""};
+ const tabCount={tasks:labTasks?` (${openLab.length+(wardShown?known.filter(x=>OPEN_TASK.has(s(x.status))).length:0)})`:"",timetable:"",technicians:published?` (${technicians.length})`:""};
 
+ const wardWord=lang==="fr"?"Attribuer une tâche de service":"Assign a ward task",givenWord=lang==="fr"?"Tâches de service que vous avez attribuées":"Ward tasks you assigned";
  return <div className={css.page}>
+  {tab==="tasks"&&<LabHeadMore items={[
+   {key:"ward",icon:Plus,label:wardWord,onClick:()=>{setWardOpen(true);setAssigning(true);setAssignErr("");setSaved(false);}},
+   ...(known.length?[]:[{key:"list",icon:ClipboardList,label:lang==="fr"?"Tâches de service":"Ward tasks",onClick:()=>setWardOpen(o=>!o)}])]}/>}
   <div className={css.bar} role="group" aria-label={t.title.team}>{(Object.keys(t.teamTabs) as (keyof typeof t.teamTabs)[]).map(k=>
    <button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.teamTabs[k]}{tabCount[k]}</button>)}</div>
   <SidePanel open={!!changing} onClose={()=>setChanging(null)} title={changing&&s(changing.assignedTo)?t.teamChange:t.teamAssign} closeLabel={t.close}>{changing&&<>
@@ -250,14 +262,12 @@ export function Team({t}:{t:LabPageText}){
    <div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={changeBusy||!isId(newPerson)} onClick={()=>void submitChange()}><Check aria-hidden="true"/>{t.teamAssignSave}</button>
     <button type="button" className={css.chip} onClick={()=>setChanging(null)}>{t.cancel}</button></div></>}
   </SidePanel>
-  {tab==="tasks"&&<LabTasks t={t}/>}
-  {/* The ward (nursing) tasks that were here before stay under the laboratory's own. */}
-  {tab==="tasks"&&<>
-   <div className={css.bar}><span className={css.spacer}/>
-    <button type="button" className={css.chip+" "+css.chipPrimary} aria-pressed={assigning} onClick={()=>{setAssigning(a=>!a);setAssignErr("");setSaved(false);}}><Plus aria-hidden="true"/>{t.assignTask}</button></div>
+  {tab==="tasks"&&<LabTasks t={t} onTasks={setLabTasks}/>}
+  {tab==="tasks"&&wardShown&&<>
+   <h3 className={css.secTitle}>{lang==="fr"?"Tâches de service":"Ward tasks"}</h3>
    {saved&&<p className={css.okNote} role="status">{lt.saved}</p>}
-   {assigning&&<div className={css.formBox} aria-label={t.assignTask}>
-    <h3 className={css.secTitle}>{t.assignTask}</h3>
+   {assigning&&<div className={css.formBox} role="group" aria-label={wardWord}>
+    <h3 className={css.secTitle}>{wardWord}</h3>
     <div className={css.formGrid}>
      <div className={css.pick}><WardPicker id="tm-ward" value={ward} onChange={setWard} lang={lang} label={t.teamWard}/></div>
      <div><label htmlFor="tm-policy">{t.teamCategory}</label>
@@ -282,14 +292,14 @@ export function Team({t}:{t:LabPageText}){
      <button type="button" className={css.chip+" "+css.chipPrimary} disabled={!ward||!policyId||!isId(assignee)} onClick={()=>void submitAssign()}><Check aria-hidden="true"/>{t.teamAssignSave}</button>
      <button type="button" className={css.chip} onClick={()=>setAssigning(false)}>{t.cancel}</button></div>
    </div>}
-   {!tasks?<EmptyLine>{tasksFailed?lt.listFailedTitle:lt.loading}</EmptyLine>
+   {!tasks?tasksFailed==="denied"?<EmptyLine kind="denied">{lang==="fr"?"Votre compte ne peut pas lire les tâches de service.":"Your account may not read ward tasks."}</EmptyLine>:<ReadLine failed={tasksFailed==="failed"} reload={()=>void loadTasks()}/>
     :tasks.length?tasks.map(taskRow)
-    :<div className={css.formBox}><EmptyLine>{t.teamMyTasksEmpty}</EmptyLine></div>}
-   {givenState!=="denied"&&<section aria-label={lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}>
-    <h3 className={css.secTitle}>{lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}</h3>
-    {!given?<EmptyLine>{givenState==="failed"?(lang==="fr"?"Les tâches que vous avez attribuées n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.":"The tasks you assigned could not be read. This does not mean there are none."):lt.loading}</EmptyLine>
+    :<EmptyLine>{t.teamMyTasksEmpty}</EmptyLine>}
+   {givenState!=="denied"&&<section aria-label={givenWord}>
+    <h3 className={css.secTitle}>{givenWord}</h3>
+    {!given?<ReadLine failed={givenState==="failed"} reload={()=>void loadTasks()} words={lang==="fr"?"Les tâches que vous avez attribuées n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.":"The tasks you assigned could not be read. This does not mean there are none."}/>
      :given.length?given.map(taskRow)
-     :<EmptyLine>{lang==="fr"?"Vous n’avez attribué aucune tâche.":"You have not assigned any task."}</EmptyLine>}
+     :<EmptyLine>{lang==="fr"?"Vous n’avez attribué aucune tâche de service.":"You have not assigned any ward task."}</EmptyLine>}
    </section>}
   </>}
   {tab==="timetable"&&<>
@@ -319,8 +329,8 @@ export function Team({t}:{t:LabPageText}){
      <button type="button" className={css.chip} onClick={()=>setSettingShift(false)}>{t.cancel}</button></div>
    </div>}
    {!draft&&!settingShift&&<p className={css.hint}>{t.teamNoDraft} <Link href="/workforce/hr/roster">{t.teamOpenRoster}</Link></p>}
-   {deptFailed?<EmptyLine>{t.teamNoDept}</EmptyLine>
-    :!rosterLoaded?<EmptyLine>{lt.loading}</EmptyLine>
+   {deptFailed?<ReadLine failed reload={()=>void loadRoster()} words={t.teamNoDept}/>
+    :!rosterLoaded?<EmptyLine kind="loading">{lt.loading}</EmptyLine>
     :!grid?<EmptyLine>{t.teamNoRoster}</EmptyLine>
     :<div>
      <DrawnRow c="210px repeat(7,1fr)" children={[<b key="h">{t.teamTechnician}</b>,
@@ -332,8 +342,8 @@ export function Team({t}:{t:LabPageText}){
     </div>}
   </>}
   {tab==="technicians"&&<div>
-   {deptFailed?<EmptyLine>{t.teamNoDept}</EmptyLine>
-    :!technicians.length?<EmptyLine>{published===null?lt.loading:t.teamNoRoster}</EmptyLine>
+   {deptFailed?<ReadLine failed reload={()=>void loadRoster()} words={t.teamNoDept}/>
+    :!technicians.length?<EmptyLine kind={rosterLoaded?"empty":"loading"}>{rosterLoaded?t.teamNoRoster:lt.loading}</EmptyLine>
     :technicians.map(p=><DrawnRow key={p.name+p.sub} c="1fr 220px 180px 150px" children={[
      <b key="n">{p.name}<small>{p.sub}</small></b>,
      <span key="r">{lang==="fr"?"Technicien de laboratoire":"Lab technician"}</span>,
@@ -420,8 +430,7 @@ export function Settings({t}:{t:LabPageText}){
   [headerSet?pill(t.setHeaderSet,css.ok):pill(t.setHeaderNotSet),<Link key="c" className={css.chip} href={LETTERHEAD_ROUTE} title={t.setProfile}>{t.change}</Link>],
  ];
  return <div className={css.page}>
-  {!now&&!failed&&<EmptyLine>{lt.loading}</EmptyLine>}
-  {failed&&<EmptyLine>{lt.listFailedTitle}</EmptyLine>}
+  {(!now||failed)&&<ReadLine failed={failed} reload={()=>void load()}/>}
   {stale&&<p className={css.err} role="alert">{t.setStale}</p>}
   {t.settingsRows.map(([title,hint],i)=><div key={title}>
    <DrawnRow c="1fr 150px 90px" children={[<><b>{title}</b><small>{hint}</small></>,rowsSpec[i][0],rowsSpec[i][1]]}/>
@@ -493,7 +502,7 @@ export function StockRequests({t}:{t:LabPageText}){
     onClick={()=>setTab(i)}>{n} ({list?(!statusAt(i)?list.length:list.filter(r=>r.status===statusAt(i)||(statusAt(i)==="DRAFT"&&r.status==="HEAD_APPROVAL")).length):"—"})</button>)}
   </div>
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
-  {!list?<EmptyLine>{failed?lt.listFailedTitle+" "+t.stockManageNote:lt.loading}</EmptyLine>
+  {!list?<EmptyLine kind={failed?"failed":"loading"}>{failed?lt.listFailedTitle+" "+t.stockManageNote:lt.loading}</EmptyLine>
    :shown.length?<div>{shown.map(r=><DrawnRow key={r.requestNo} c="180px 1fr 140px 150px 120px" children={[
     <b key="n">{r.requestNo}<small>{serviceWords(r.unitCode,lang)}</small></b>,
     <span key="w">{when(r.createdAt)}</span>,

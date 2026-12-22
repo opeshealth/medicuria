@@ -11,6 +11,7 @@ import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {readBoards} from "../../lib/beds/read-boards";
 import {facilityDay} from "../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {alertVerdict,listState} from "../../lib/dashboards/alert-verdict.mjs";
@@ -24,6 +25,8 @@ import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../draw
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {useStaffNames} from "../signing/Signatures";
+import {PageMore} from "../dashboards/doctor/PageMore";
+import {askForAttendance} from "../app-shell/HomeOrWorkday";
 import {WARD_ROUTES} from "./ward-routes";
 
 import {wardRoleFor,type WardRole} from "./ward-routes";
@@ -42,15 +45,15 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const [phase,setPhase]=useState<Phase>("loading");
  const [wards,setWards]=useState<WardRow[]>([]);
  const [beds,setBeds]=useState<(BedRow&{wardLabel:string})[]>([]);
+ const [unreadWards,setUnreadWards]=useState<string[]>([]);
  const load=useCallback(async()=>{
   const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
   if(!occ.ok){setPhase(occ.status===401||occ.status===403?"denied":"unavailable");return;}
   const ws=Array.isArray(occ.data.wards)?occ.data.wards:[];
   const all:(BedRow&{wardLabel:string})[]=[];
-  for(const x of ws.slice(0,12)){
-   const b=await bff<{beds:BedRow[]}>("beds","GET","board/"+x.wardId);
-   if(b.ok&&Array.isArray(b.data.beds))for(const bed of b.data.beds)all.push({...bed,wardLabel:x.ward});
-  }
+  const first=ws.slice(0,12),boards=await readBoards(first.map(x=>x.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
+  first.forEach((x,i)=>{for(const bed of boards[i]??[])all.push({...bed,wardLabel:x.ward});});
+  setUnreadWards(first.filter((_,i)=>boards[i]===null).map(x=>x.name||x.ward));
   setWards(ws);setBeds(all);setPhase("ready");
  },[]);
  useEffect(()=>{void load();},[load]);
@@ -127,7 +130,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const labourDanger=Array.isArray(labours)?labours.filter(x=>x.lastAlert||x.theatreCalledAt):[];
  const overdue=occupied.filter(b=>b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now);
  // T8: "Nothing urgent" only when vital-sign alerts, women in labour and today's mothers were all read (a clerk is never given the maternity lists).
- const attn=alertVerdict([listState(alerts),...(role==="clerk"?[]:[listState(labours),mothersRead===null?"loading" as const:mothersRead==="off"?"unread" as const:"ok" as const])]);
+ const attn=alertVerdict([listState(alerts),unreadWards.length>0?"unread" as const:"ok" as const,...(role==="clerk"?[]:[listState(labours),mothersRead===null?"loading" as const:mothersRead==="off"?"unread" as const:"ok" as const])]);
  const freeBeds=wards.reduce((n,x)=>n+x.free,0);
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=facilityDay(Date.now(),profile.timeZone).split("-").reverse().join("/");
@@ -150,7 +153,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    <HeroLink primary icon={m?HeartPulse:c?UserPlus:Play} label={m?w("Labour ward"):c?w("Admissions"):w("Next patient")} href={m?WARD_ROUTES.maternity+"?view=labour":c?screenPath("M04-S03"):first?screenPath("M04-S04"):screenPath("M04-S04")}/>
    <HeroLink icon={BedDouble} label={w("Bed board")} href={screenPath("M04-S04")}/>
    {!c&&<HeroLink icon={m?HeartPulse:UserPlus} label={m?w("Antenatal clinic"):w("Admissions")} href={m?WARD_ROUTES.maternity+"?view=anc":screenPath("M04-S03")}/>}
-  </Hero>
+   <PageMore always lang={l} items={[{key:"attendance",icon:Clock,label:pick(l,"My shifts and attendance","Mes postes et ma présence"),onClick:askForAttendance}]}/></Hero>
   <Kpis label={w("On the wards")} items={[
    // "On the wards" counts from the occupancy totals of every ward, not from the bed lists read below (those stop at 12 wards).
    {key:"on",icon:Users,label:w("On the wards"),value:wards.reduce((n,x)=>n+x.occupied,0),href:screenPath("M04-S01")},
@@ -177,7 +180,9 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
        <span key="a" className="cx-row"><PatientTaskLink screen="M04-S03" patient={x.patientId} encounter={x.encounterId} className="button-secondary b"><Play aria-hidden="true"/><span>{w("Open")}</span></PatientTaskLink>
         {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/>}
     </Card>
-   :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?<Empty>{w("Nobody here.")}</Empty>:<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
+   :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?(unreadWards.length>0?null:<Empty>{w("Nobody here.")}</Empty>):<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}
+     {/* A bed board that could not be read is named: its patients are missing from the list, the ward is not empty. */}
+     {unreadWards.length>0&&<StateMessage kind="unavailable" lang={l} message={pick(l,"These wards could not be read, so their patients are not listed: ","Ces services n'ont pas pu être lus, leurs patients ne sont donc pas listés : ")+unreadWards.join(", ")} onRetry={()=>void load()} retryLabel={pick(l,"Try again","Réessayer")}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
    <Grid2>
     <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
     <Card id="wh-attn" title={w("Needs attention")}>
@@ -189,6 +194,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
      {overdue.length===0&&labourDanger.length===0&&mothersToday.length===0&&!(Array.isArray(alerts)&&alerts.length>0)?(attn==="clear"?<Empty>{w("Nothing urgent.")}</Empty>:attn==="loading"?<StateMessage kind="loading" message={pick(l,"Loading…","Chargement…")} lang={l}/>:null):overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
      {Array.isArray(alerts)&&alerts.slice(0,8).map(a=><DueRow key={a.alertId} title={patientLabel(alertWho[a.patientId],l)} sub={pick(l,"Vital-sign alert","Alerte de constantes")+(a.reason?" · "+a.reason:"")}/>)}
      {(labours==="off"||mothersRead==="off")&&<NotConnected lang={l} why={pick(l,"The danger signs of maternity could not be read. This does not mean there are none.","Les signes de danger de la maternité n'ont pas pu être lus. Cela ne signifie pas qu'il n'y en a pas.")}/>}
+     {unreadWards.length>0&&<NotConnected lang={l} why={pick(l,"Overdue rounds could not be read on every ward.","Les tournées en retard n'ont pas pu être lues dans tous les services.")}/>}
      {alerts==="off"&&<NotConnected lang={l} why={pick(l,"Vital-sign alerts could not be read for your role; only overdue rounds are shown.","Les alertes de constantes n'ont pas pu être lues pour votre rôle ; seules les tournées en retard sont affichées.")}/>}
     </Card>
    </Grid2>

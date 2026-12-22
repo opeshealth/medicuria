@@ -86,3 +86,19 @@ export async function readConsultationHistory(request,options={}){
  if(!validConsultationHistory(result.body))return reject(503,"invalid_source_record");
  return ok(result.body);
 }
+const PROGRESS_KEYS="diagnosis,encounterId,notes,patientId,results,sent,signed",yesNo=v=>v===null||typeof v==="boolean";
+/** How far each own consultation in progress has got (contract medicuria-m05-consultation-summary-v1, /consultations/progress): yes, no, or null when the caller may not read the step. */
+export function validConsultationProgress(b){
+ return !!b&&Object.keys(b).join(",")==="items"&&Array.isArray(b.items)&&b.items.length<=200&&
+  b.items.every(r=>r&&Object.keys(r).sort().join(",")===PROGRESS_KEYS&&validUuid(r.patientId)&&validUuid(r.encounterId)&&[r.notes,r.sent,r.results,r.diagnosis,r.signed].every(yesNo));
+}
+/** GET /api/clinical/consultations/summary?view=progress -> /api/v1/clinical/consultations/progress (note.read). One read for the whole list; nothing of the query crosses. */
+export async function readConsultationProgress(request,options={}){
+ if(new URL(request.url).search!=="?view=progress")return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"note.read"});
+ if(scope.error)return scope.error;
+ const result=await safeFetch(scope.origin,"/api/v1/clinical/consultations/progress",scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(result.status!==200)return reject(result.status===401?401:result.status===403?403:result.status===404?404:503,"progress_unavailable");
+ if(!validConsultationProgress(result.body))return reject(503,"invalid_source_record");
+ return ok(result.body);
+}

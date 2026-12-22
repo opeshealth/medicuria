@@ -34,12 +34,14 @@ import {NurseTransfusion} from "./NurseTransfusion";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {MAX_ALLERGY_READS,SOURCES,allergyUrl,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
+import {MAX_ALLERGY_READS,SOURCES,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
  ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,initialValues,listedChecks,newsFor,nextBed,observationEntries,ordersOf,overdue,
- readWardChecks,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
+ readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
  type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type Values,type Worry,
 } from "./ward-round.mjs";
+import {readAllergies} from "../../lib/dashboards/read-allergies";
+import {PageMore} from "../dashboards/doctor/PageMore";
 import styles from "./ward-round.module.css";
 
 type Lang="en"|"fr";
@@ -53,7 +55,7 @@ type Shown={lines:string[];alerts:Worry|null};
 type Heading="h1"|"h2";
 
 /** The M10 ward-check calls go through the same-origin nursing proxy (CSRF header on POST, no scope sent). */
-const call:NursingCall=(method,route,body)=>nursingCall(method,route,body);
+const call:NursingCall=(method,route,body,query)=>nursingCall(method,route,body,query);
 /** Icons of the drawing (tabler) as their Lucide equivalents, one stroke width. */
 const ICON:Record<CheckId,typeof HeartPulse>={vitals:HeartPulse,pain:Activity,oxygen:Wind,glucose:Droplets,fluids:Droplet,wound:Bandage,drip:Syringe,falls:Footprints,incident:NotebookText,review:Stethoscope};
 const REFUSED=[400,401,403,404,409,422];
@@ -172,14 +174,19 @@ function Head({as:H,id,title,sub,children,focus}:{as:Heading;id:string;title:str
  </div>;
 }
 
-/** The stay's check lists, read once per occupied bed (four at a time). */
+/** The stay's check lists, read together for the whole ward; bed by bed (four at a time) only from a service that does not know that read yet. */
 function usePlans(list:{encounterId:string}[]){
  const [plans,setPlans]=useState<Map<string,Plan>>(new Map());
  const ids=list.map(b=>b.encounterId).join(",");
  useEffect(()=>{
   let live=true;const queue=ids?ids.split(","):[];
   const worker=async()=>{for(let e=queue.shift();e;e=queue.shift()){const p=await readWardChecks(call,e);if(!live)return;const id=e;setPlans(m=>new Map(m).set(id,p));}};
-  void Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
+  void (async()=>{
+   const first=queue.slice(0,50),all=first.length?await readWardChecksTogether(call,first):{};
+   if(!live)return;
+   if(all){setPlans(m=>new Map([...m,...Object.entries(all)]));queue.splice(0,50);}
+   await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
+  })();
   return()=>{live=false;};
  },[ids]);
  const set=useCallback((encounterId:string,p:Plan)=>setPlans(m=>new Map(m).set(encounterId,p)),[]);
@@ -589,9 +596,7 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
   void get(url,"board",c.signal).then(async r=>{
    if(c.signal.aborted)return;setBoard(r);if(!hasRows(r))return;
    const ids=[...new Set(((r.rows??[]) as {patientId:string|null}[]).map(b=>b.patientId).filter((p):p is string=>validRecordId(p)))].slice(0,MAX_ALLERGY_READS);
-   const queue=[...ids];
-   const worker=async()=>{for(let p=queue.shift();p;p=queue.shift()){const a=await get(allergyUrl(p)!,"allergy",c.signal);if(c.signal.aborted)return;const id=p;setAllergies(m=>new Map(m).set(id,a as Read<Allergy>));}};
-   await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
+   await readAllergies(ids,read=>setAllergies(m=>new Map([...m,...read])),c.signal);
   });
   return()=>c.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -605,13 +610,13 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  useEffect(()=>{if(handedWard)setWard(handedWard);},[handedWard]);
  const beds:WardRoundBed[]=useMemo(()=>((board&&hasRows(board)?board.rows??[]:[]) as {bedId:string;bed:string;room:string;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt:string|null;lastNews2?:number|null}[])
   .map(b=>({bedId:b.bedId,bed:b.bed,room:b.room||null,patientId:b.patientId,encounterId:b.encounterId,assignedAt:b.assignedAt??null,lastRoundAt:b.lastRoundAt,lastNews2:b.lastNews2,allergy:allergyStateOf(b.patientId?allergies.get(b.patientId):undefined)})),[board,allergies]);
- const picker=wardRows.length>1?<div className={styles.wardPick}><label htmlFor="ward-round-ward" className={styles.label}><Bed aria-hidden="true"/>{t.ward}</label>
-  <select id="ward-round-ward" className={styles.in} value={ward} onChange={e=>{setHanded(null);setWard(e.target.value);}}>{wardRows.map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.ward}</option>)}</select></div>:null;
+ // The drawing has no ward selector: the ward stands under the title, the other wards are chosen under "More".
+ const picker=wardRows.length>1?<PageMore always lang={lang} items={wardRows.map(w=>({key:w.wardId,icon:w.wardId===ward?Check:Bed,label:t.ward+": "+(w.name||w.ward)+(w.wardId===ward?" ✓":""),onClick:()=>{setHanded(null);setWard(w.wardId);}}))}/>:null;
  // Drawn "Use without connection": no offline queue serves the round (the medication round refuses offline too, and bedside
  // capture keeps its draft only on this screen), so the button honestly says what still works without a connection.
  const offline=<><button type="button" className="button-secondary" aria-expanded={showOffline} aria-controls="ward-round-offline-note" onClick={()=>setShowOffline(v=>!v)} data-ward-round-offline=""><CloudOff aria-hidden="true"/>{t.useOffline}</button>
   {showOffline&&<p id="ward-round-offline-note" className={styles.empty} role="status">{t.offlineLater}</p>}</>;
- const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={t.intro}>{picker}</Head>{handed?.ward===""&&<p className={styles.empty} role="status">{BEDSIDE_TEXT[lang].notInBed}</p>}</>;
+ const head=<><div className={styles.offlineRow}>{offline}</div><Head as={heading} id="ward-round-title" title={t.title} sub={current?t.intro+" · "+(current.name||current.ward):t.intro}>{picker}</Head>{handed?.ward===""&&<p className={styles.empty} role="status">{BEDSIDE_TEXT[lang].notInBed}</p>}</>;
  const state=(phase:string|undefined,message?:string)=><section className={styles.root} aria-labelledby="ward-round-title">{head}<div className={styles.card}>
   <p className={styles.empty} role="status">{message??stateText(phase)}</p>
   {failed(phase)&&<button type="button" className={styles.sm} onClick={()=>setTick(n=>n+1)}><RotateCw aria-hidden="true"/>{t.tryAgain}</button>}</div></section>;

@@ -9,12 +9,18 @@ import {dayStart} from "./dashboards/my-work-totals.ts";
 let current:Profile=NEUTRAL_PROFILE;
 let reading:Promise<void>|null=null;
 const listeners=new Set<()=>void>();
+function take(p:Profile):void{
+ current=p;
+ if(p.configured)setFacilityLanguage(p.values.defaultLanguage);
+ listeners.forEach(f=>f());
+}
+/** Browser only: the profile the server read for this page counts as the page's read, so no screen asks for it again. */
+export function adoptFacilityProfile(p:Profile):void{if(p!==current)take(p);}
 function load():void{
+ if(current!==NEUTRAL_PROFILE)return;
  reading??=readFacilityProfile().then(p=>{
   if(p===NEUTRAL_PROFILE)reading=null;
-  current=p;
-  if(p.configured)setFacilityLanguage(p.values.defaultLanguage);
-  listeners.forEach(f=>f());
+  take(p);
  });
 }
 const subscribe=(f:()=>void)=>{listeners.add(f);return ()=>{listeners.delete(f);};};

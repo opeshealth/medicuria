@@ -358,7 +358,7 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
     m?<Link key="m" className={css.med} href={m}>{medicine(r.code)}</Link>:<b key="m">{medicine(r.code)}</b>,y.why[r.why],
     r.waiting.length?<span key="w">{r.waiting.map((w,i)=>{const h=prescriptionHref(w.orderRef);return <span key={i}>{i>0&&<br/>}{h?<Link className={css.med} href={h}>{person(w)}</Link>:<b>{person(w)}</b>} × {s(w.quantity)} {s(w.unit)}</span>;})}</span>:y.nobody,
     <span key="a">{r.waiting.length>0&&<Btn x={x} icon={Replace} label={y.substitute} href={screenPath("M13-S02")+"?view="+SUBSTITUTION_VIEW} onGo={()=>stashOrder(r.waiting[0])}/>} <Btn x={x} icon={ShoppingCart} label={y.request} href="/workforce/stock-requests"/>
-     <br/><span className={css.g}>{y.sameGroup} {catalogue===null?"…":sameGroup(r.code).length?sameGroup(r.code).join(", "):y.sameGroupNone}</span></span>];})}/>
+     <br/><span className={css.g}>{y.sameGroup} {catalogue===null?x.loading:sameGroup(r.code).length?sameGroup(r.code).join(", "):y.sameGroupNone}</span></span>];})}/>
    <p className={css.g+" "+css.note}>{y.outFoot}</p>
   </>}
  </div>;

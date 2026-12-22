@@ -21,7 +21,7 @@ import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "..
 import {nursingCall} from "../../lib/nursing/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../shared-pickers/pickers";
-import {ordersOf,readWardChecks,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
+import {ordersOf,readWardChecks,readWardChecksTogether,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Lang="en"|"fr";
@@ -72,6 +72,10 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
    setBeds(list);setPhase(list.length?"ready":"none");
    const queue=[...list];
    const call=nursingCall as unknown as NursingCall;
+   // The whole ward in one read; a service that does not know that read yet is asked stay by stay.
+   const all=list.length?await readWardChecksTogether(call,list.map(b=>b.encounterId as string).slice(0,50)):{};
+   if(c.signal.aborted)return;
+   if(all){setPlans(m=>({...m,...all}));queue.splice(0,50);}
    const worker=async()=>{for(let b=queue.shift();b;b=queue.shift()){const p=await readWardChecks(call,b.encounterId as string);if(c.signal.aborted)return;const id=b.encounterId as string;setPlans(m=>({...m,[id]:p}));}};
    await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
   })();

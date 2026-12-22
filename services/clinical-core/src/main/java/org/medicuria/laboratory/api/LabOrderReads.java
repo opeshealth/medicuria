@@ -16,6 +16,8 @@ public final class LabOrderReads {
  /** "My reports": of the reports the actor acknowledged in the period, those acknowledged within the hospital's target after their release. Binds: tenant, facility, actor, from, to, target minutes. */
  public static final String RESULTS_REVIEWED_ON_TIME_BY_ACTOR="SELECT count(*) FROM lab_report_acknowledgements k JOIN lab_reports r ON r.tenant_id=k.tenant_id AND r.facility_id=k.facility_id AND r.report_id=k.report_id"
   +" WHERE k.tenant_id=? AND k.facility_id=? AND k.acknowledged_by=? AND k.acknowledged_at>=? AND k.acknowledged_at<? AND k.acknowledged_at<=r.released_at+make_interval(mins=>?)";
+ /** How many orders each visit has that were not cancelled, and how many of them are verified. Binds: tenant, facility, patients (uuid[]), visits (uuid[]). Returns encounter_id, orders, verified. */
+ public static final String ORDERS_BY_VISIT="SELECT encounter_id,count(*),count(*) FILTER (WHERE status='VERIFIED') FROM lab_orders WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND encounter_id=ANY(?) AND status<>'CANCELLED' GROUP BY encounter_id";
  private LabOrderReads(){}
  /** code is the order's test codes joined by ", "; display the reviewed test names (the code where a test has no name). */
  public record OrderSummary(UUID orderId,UUID patientId,String status,String code,String display,Instant orderedAt,UUID orderedBy){}

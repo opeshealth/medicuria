@@ -311,6 +311,22 @@ public final class CarePlanJdbc {
   });
  }
 
+ /** The open care plans of several stays with the title and review date of the newest revision, oldest plan first (Inpatients page). Row-level security scopes the rows, as for {@link #forEncounter} and {@link #get}. */
+ public List<Map<String,Object>> openOf(TrustedAccessContext a,List<UUID> encounters){
+  NursingDb.need(a,"nursing_plan:read");
+  return NursingDb.tx(connections,c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT p.plan_id,p.patient_id,p.encounter_id,p.status,p.version,r.content->>'title',r.content->>'reviewDate' FROM nursing_care_plans p JOIN nursing_care_plan_revisions r ON r.tenant_id=p.tenant_id AND r.facility_id=p.facility_id AND r.plan_id=p.plan_id AND r.revision_no=p.latest_revision "
+     +"WHERE p.encounter_id=ANY(?) AND p.status NOT IN ('COMPLETED','CANCELLED') ORDER BY p.created_at,p.plan_id LIMIT 500")){
+    s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("uuid",encounters.toArray()));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("planId",r.getString(1));m.put("patientId",r.getString(2));m.put("encounterId",r.getString(3));m.put("status",r.getString(4));m.put("version",r.getLong(5));m.put("title",r.getString(6));m.put("reviewDate",r.getString(7));out.add(m);
+    }}
+   }
+   return out;
+  });
+ }
+
  public List<Map<String,Object>> forEncounter(TrustedAccessContext a,UUID encounter){
   NursingDb.need(a,"nursing_plan:read");
   return NursingDb.tx(connections,c->{

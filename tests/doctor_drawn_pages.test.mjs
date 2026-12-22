@@ -168,7 +168,7 @@ test("total-doctor-pages round 3: drawn profile tabs, record tokens and working 
 test("the pages' lesser actions and sibling pages are under one More button in the heading card",()=>{
  const base="apps/web/components/dashboards/doctor/";
  const more=read(base+"PageMore.tsx");
- assert.match(more,/if\(all\.length===1\)return entry\(all\[0\],s\.button\);/);assert.match(more,/lang==="fr"\?"Plus":"More"/);assert.match(more,/e\.key==="Escape"/);
+ assert.match(more,/if\(all\.length===1&&!always\)return entry\(all\[0\],s\.button\);/);assert.match(more,/lang==="fr"\?"Plus":"More"/);assert.match(more,/e\.key==="Escape"/);
  for(const f of ["OrdersPage.tsx","ResultsInbox.tsx","pages/ReferralsPage.tsx","pages/PatientsPage.tsx","drawn/DoctorInpatients.tsx"])assert.match(read(base+f),/<PageMore /,f);
  assert.match(read("apps/web/components/nursing/NurseIdentityProfile.tsx"),/<PageMore /);
  for(const f of ["DrawnMore.tsx","OrdersPage.tsx","ResultsInbox.tsx","pages/PageKit.tsx","pages/ReferralsPage.tsx","pages/PatientsPage.tsx","drawn/Kit.tsx","drawn/DoctorAppointments.tsx","drawn/DoctorFollowUps.tsx","drawn/DoctorInpatients.tsx"])

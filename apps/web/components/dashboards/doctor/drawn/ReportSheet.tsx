@@ -27,7 +27,7 @@ export const REPORT_TYPES=[["all","Consolidated report (everything)","Rapport co
  ["cons","Consultations","Consultations",["about","register","waiting","limits","sign"]],["rx","Prescriptions","Prescriptions",["about","rx","limits","sign"]],
  ["lab","Laboratory orders and results","Examens de laboratoire et résultats",["about","results","lab","limits","sign"]],["img","Imaging","Imagerie",["about","img","limits","sign"]],
  ["blood","Blood requests","Demandes de sang",["about","blood","limits","sign"]],["ward","Inpatients","Patients hospitalisés",["about","wards","limits","sign"]],
- ["ref","Referrals and follow-ups","Références et suivis",["about","referrals","follow","limits","sign"]],["safe","Safety and matters needing action","Sécurité et points à traiter",["about","matters","safety","limits","sign"]],
+ ["ref","Referrals and follow-ups","Orientations et suivis",["about","referrals","follow","limits","sign"]],["safe","Safety and matters needing action","Sécurité et points à traiter",["about","matters","safety","limits","sign"]],
  ["doc","Documents","Documents",["about","documents","limits","sign"]]] as const satisfies readonly (readonly [string,string,string,readonly SectionKey[]])[];
 export type ReportType=typeof REPORT_TYPES[number][0];
 
@@ -54,10 +54,10 @@ const TEXT={
   certify:"I confirm that this report reflects the records under my care on the date above.",doctor:"Physician · date and time",director:"Medical Director",directorLine:"Name, date and stamp",comments:"Director’s comments:",checkCode:"Check code",
   male:"male",female:"female",notRecorded:"sex not recorded",years:"{n} years",today:"Today’s patient list",handover:"Clinical handover sheet",bedCol:"Bed",tasks:"Your tasks",diagnosisCol:"Diagnosis",reportNo:"Report number"},
  fr:{sheetTitle:"Rapport d’activité clinique",consolidated:"Rapport clinique consolidé",generalTitle:"Rapport général",about:"À propos de ce rapport",summary:"Résumé",matters:"Points à traiter",figures:"Chiffres d’activité et leur signification",register:"Registre des consultations",
-  waiting:"Patients en attente",wards:"Patients hospitalisés",results:"Résultats à examiner",rx:"Prescriptions",lab:"Examens de laboratoire demandés",img:"Examens d’imagerie demandés",blood:"Demandes de sang",referrals:"Références",follow:"Suivis prévus aujourd’hui",
+  waiting:"Patients en attente",wards:"Patients hospitalisés",results:"Résultats à examiner",rx:"Prescriptions",lab:"Examens de laboratoire demandés",img:"Examens d’imagerie demandés",blood:"Demandes de sang",referrals:"Orientations",follow:"Suivis prévus aujourd’hui",
   safety:"Sécurité des patients et transmissions",documents:"Documents",limits:"Limites de ce rapport",sign:"Certification",
   item:"Élément",detail:"Détail",preparedBy:"Établi par",preparedFor:"Destinataire",preparedForValue:"Directeur médical ; à la disposition des inspecteurs de la santé",period:"Période couverte",until:"jusqu’à l’heure d’impression",
-  sourceWord:"Sources",sourceValue:"File d’attente, consultations, demandes, résultats, liste des hospitalisés, références, suivis, incidents et documents",confidential:"Confidentialité",confidentialValue:"Les patients sont désignés par numéro de dossier, sexe et âge seulement",
+  sourceWord:"Sources",sourceValue:"File d’attente, consultations, demandes, résultats, liste des hospitalisés, orientations, suivis, incidents et documents",confidential:"Confidentialité",confidentialValue:"Les patients sont désignés par numéro de dossier, sexe et âge seulement",
   sumQueue:"{waiting} patients attendent, dont {urgent} urgents. {open} de vos consultations sont encore ouvertes. L’attente la plus longue est de {longest}.",sumPeriod:"Sur la période, vous avez vu {seen} patients et signé {signed} notes.",
   sumWards:"{stays} patients hospitalisés sont sous votre responsabilité. {results} résultats sont à examiner, dont {critical} critiques. {orders} demandes et prescriptions ont été faites sur la période.",sumMatters:"{n} points demandent une action ; ils figurent sous « Points à traiter ».",
   matter:"Point",position:"Situation actuelle",responsible:"Responsable",byWhen:"Échéance",AT_ONCE:"Immédiatement",TODAY:"Aujourd’hui",END_OF_SHIFT:"Avant la fin du poste",HOSPITAL_POLICY:"Selon la règle de l’hôpital",
@@ -67,7 +67,7 @@ const TEXT={
   bed:"lit {b}",stayLine:"{who}{place}, jour {d}.",diagnosis:"Diagnostic : {d}.",noDiagnosis:"Aucun diagnostic n’est enregistré.",unreadDiagnosis:"Le diagnostic n’a pas pu être lu.",unreadPlace:"place non lue",noWard:"Aucun patient hospitalisé.",
   test:"Examen",received:"Reçu",flag:"Alerte",critical:"Critique",normal:"—",noResult:"Aucun résultat en attente.",raised:"{n} demandes ont été faites.",order:"Demande",orderedAt:"Demandé le",
   noRx:"Aucun médicament prescrit.",noLab:"Aucun examen de laboratoire demandé.",noImg:"Aucun examen d’imagerie demandé.",noBlood:"Aucune demande de sang.",units:"{n} unités",
-  refLine:"{who} a été référé le {d} : {why} ({state}).",noRef:"Aucune référence.",purpose:"Objet",due:"Prévu le",noFollow:"Aucun suivi prévu.",
+  refLine:"{who} a été référé le {d} : {why} ({state}).",noRef:"Aucune orientation.",purpose:"Objet",due:"Prévu le",noFollow:"Aucun suivi prévu.",
   incidentLine:"Incident {no} : {what}, patient {who}, {d}. Dommage : {h}. Examen : {state}.",noPatient:"aucun désigné",noIncident:"Aucun incident déclaré.",handLine:"Transmission {no} du {d} par {from} : {n} patients, {state}.",noHandover:"Aucune transmission sur la période.",
   document:"Document",date:"Date",state:"État",noDocument:"Aucun document.",untitled:"Note sans titre",consultation:"Consultation",noRegister:"Aucune consultation signée n’est datée de cette période.",
   limitsText:"Ce rapport montre la situation au moment de l’impression : la file, les hospitalisés, les résultats à examiner, les tâches et les suivis sont ceux de maintenant, même si un jour passé est choisi. Il ne contient ni chiffres financiers ni travail d’autres médecins. Une section vide signifie que rien n’a été enregistré, non que rien ne s’est passé.",

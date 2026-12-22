@@ -34,6 +34,8 @@ export async function getJson(url:string,signal:AbortSignal):Promise<{status:num
 /** Patient details shared across panels and quick revisits: names change rarely; a bed may change, so it is kept shorter than the 30-second refresh.
  * Allergy flags are safety data and are never kept: identical reads on the way are only shared. */
 const NAME_TTL_MS=30_000,PLACEMENT_TTL_MS=25_000,ALLERGY_TTL_MS=0;
+/** Slow lists of the home that only add a line to "Needs attention" (measured 22 December: referrals 3.3 s, triage queue 2.8 s). */
+const LATER:readonly SourceId[]=["medication","referrals","triage"],LATER_WAIT_MS=3000;
 const failed=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 
 /** The instant whose calendar day the day lists (clinic, theatre) read: noon of a chosen YYYY-MM-DD day, or now. */
@@ -49,7 +51,7 @@ export function dayInstant(day?:string|null):Date{
  * home reads only the names of the results it shows (the queue panel names its own rows).
  * `day` (YYYY-MM-DD, from the home's date control) moves the day lists to that day; every other list is "now".
  */
-export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView="lists"):DoctorData{
+export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView="lists",/** Resolves when the page's first list (the home's queue) has answered: the lists of LATER start then. */first?:Promise<void>):DoctorData{
  // The shared reads belong to this user, facility and session. Set before the panels inside this page start theirs; in the browser only.
  const scope=[state.scopeKey,state.user,state.facility].join("|");
  if(typeof window!=="undefined")setRequestCacheScope(scope);
@@ -84,8 +86,12 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
    if(!signal.aborted)setNames(n=>({...n,[id]:v}));
   });
   const early:Promise<unknown>[]=[];
+  // The home: the queue and the critical results are asked for first. The three slow lists behind single lines of "Needs attention" follow, so they
+  // never hold a connection or a database reader the queue is waiting for; they start by themselves after LATER_WAIT_MS at the latest.
+  const turn=view==="home"&&first?Promise.race([first,new Promise<void>(go=>setTimeout(go,LATER_WAIT_MS))]):null;
   void (async()=>{
    const results=await Promise.all(sources.map(async source=>{
+    if(turn&&LATER.includes(source.id)){await turn;if(signal.aborted)return [source.id,null] as const;}
     const {status,body}=await getJson(sourceUrl(source,now),signal);
     const rows=status>=200&&status<300?source.parse(body):null;
     const phase=readPhase(status,rows);

@@ -217,7 +217,7 @@ async function proxyGaps(){
   const routes=spec.contracts.flatMap(contractRoutes);
   for(const [verb,v] of Object.entries(VERBS)){
    const method=v.upstreamMethod??v.method;
-   const subject=v.subject==="configVersion"?"rules-1":ID;
+   const subject=v.subject==="configVersion"?"rules-1":v.subject==="entryVersion"?ID+"-1":ID;
    if(!served(routes,method,v.path(subject)))gaps.push(spec.proxy+" "+v.method+" "+verb);
   }
  }

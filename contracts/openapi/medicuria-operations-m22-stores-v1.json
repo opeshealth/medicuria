@@ -200,7 +200,39 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/reports/expiry": {
@@ -240,7 +272,39 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/items/{itemId}/adjustments": {
@@ -495,7 +559,39 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/items/{itemId}/transfers": {
@@ -1110,7 +1206,39 @@
           }
         },
         "x-java-service-method": "service.itemsOverview",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/stores-bins": {
@@ -1151,7 +1279,39 @@
           }
         },
         "x-java-service-method": "service.storesAndBins",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/ledger": {
@@ -1193,7 +1353,39 @@
         },
         "x-java-service-method": "service.ledger",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/batch-reconciliation": {
@@ -1235,7 +1427,39 @@
         },
         "x-java-service-method": "service.batchReconciliation",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/transfers": {
@@ -1277,7 +1501,39 @@
         },
         "x-java-service-method": "service.transfers",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/held-batches": {
@@ -1319,7 +1575,39 @@
         },
         "x-java-service-method": "service.heldBatches",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/counts": {
@@ -1360,7 +1648,39 @@
           }
         },
         "x-java-service-method": "service.allCounts",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/ward-consumption": {
@@ -1442,7 +1762,39 @@
           }
         },
         "x-java-service-method": "service.controlledSummary",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/audit": {
@@ -1486,6 +1838,38 @@
         "x-required-permission-any": [
           "m22:read",
           "m21:read"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
         ]
       }
     },
@@ -1746,7 +2130,39 @@
             "description": "Unprocessable."
           }
         },
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter. Par rows also carry bins (comma list of bins holding the item)."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter. Par rows also carry bins (comma list of bins holding the item).",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/topup-days": {
@@ -2536,7 +2952,39 @@
           "422": {
             "description": "Unprocessable."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/recalls": {
@@ -3957,6 +4405,30 @@
                           },
                           "valueMinor": {
                             "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "itemsInUse": {
+                      "type": "integer",
+                      "description": "Stock items not retired."
+                    },
+                    "outOfStockItems": {
+                      "type": "integer",
+                      "description": "Items in use with nothing available (on hand less reserved and held)."
+                    },
+                    "vitalOut": {
+                      "type": "array",
+                      "description": "Every vital item (VEN class V) out of stock.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         }
                       }
