@@ -36,9 +36,9 @@ class HrPgIntegrationTest {
  MutableClock clock;Db db;StaffService staff;TimeService time;PayrollService payroll;JdbcTemplate admin;DataSource runtimeDs;
  final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID();
  // one distinct identity per role so every maker-checker rule is exercised
- final UUID officerId=UUID.randomUUID(),managerId=UUID.randomUUID(),rosterMgrId=UUID.randomUUID(),rosterRevId=UUID.randomUUID(),prepId=UUID.randomUUID(),approverId=UUID.randomUUID(),
+ final UUID officerId=UUID.randomUUID(),managerId=UUID.randomUUID(),rosterMgrId=UUID.randomUUID(),rosterRevId=UUID.randomUUID(),prepId=UUID.randomUUID(),approverId=UUID.randomUUID(),accountantId=UUID.randomUUID(),
   rulesMakerId=UUID.randomUUID(),rulesCheckerId=UUID.randomUUID(),instructorId=UUID.randomUUID(),confirmerId=UUID.randomUUID(),reconcilerId=UUID.randomUUID(),attId=UUID.randomUUID(),attRevId=UUID.randomUUID();
- Actor officer,officerConf,manager,rosterMgr,rosterRev,prep,approver,rulesMaker,rulesChecker,instructor,confirmer,reconciler,attendance,attReviewer,exporter,reader;
+ Actor officer,officerConf,manager,rosterMgr,rosterRev,prep,accountant,approver,rulesMaker,rulesChecker,instructor,confirmer,reconciler,attendance,attReviewer,exporter,reader;
  UUID dept,pos;
  static final String EMP="SYNTH-EMP",CTRY="CM",CUR="XAF";
 
@@ -64,6 +64,7 @@ class HrPgIntegrationTest {
   rosterMgr=a(rosterMgrId,Perm.ROSTER_MANAGE,Perm.ROSTER_READ,Perm.LEAVE_REQUEST,Perm.LEAVE_READ);
   rosterRev=a(rosterRevId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ,Perm.OVERTIME_AUTHORIZE);
   prep=a(prepId,Perm.PAYROLL_PREPARE,Perm.PAYROLL_READ);
+  accountant=a(accountantId,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
   approver=a(approverId,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
   rulesMaker=a(rulesMakerId,Perm.RULES_MANAGE,Perm.PAYROLL_READ);rulesChecker=a(rulesCheckerId,Perm.RULES_APPROVE,Perm.PAYROLL_READ);
   instructor=a(instructorId,Perm.PAYMENT_INSTRUCT,Perm.PAYROLL_READ);confirmer=a(confirmerId,Perm.PAYMENT_CONFIRM,Perm.PAYROLL_READ);reconciler=a(reconcilerId,Perm.RECONCILE,Perm.PAYROLL_READ);
@@ -300,9 +301,14 @@ class HrPgIntegrationTest {
  UUID openPeriod(){
   return id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-10-01"),LocalDate.parse("2026-10-31"))))));
  }
+ /** The accountant's check of a sent run (V1537): with the default of three steps the director can approve only afterwards. */
+ Map<String,Object> checked(Map<String,Object> sent){
+  return body(ok(payroll.check(accountant,k(),id(sent),new PayrollService.Transition(ver(sent)))));
+ }
+ /** A run that is calculated, sent and checked by the accountant: SUBMITTED, waiting for the director. */
  Map<String,Object> submittedRun(UUID period){
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),period)));
-  return body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  return checked(body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run))))));
  }
  Map<String,Object> approvedRun(String...bases){
   for(int i=0;i<bases.length;i++)activeStaff("S"+(i+1),bases[i]);
@@ -476,7 +482,7 @@ class HrPgIntegrationTest {
   @SuppressWarnings("unchecked") Map<String,Object> line=((List<Map<String,Object>>)payroll.getRun(prep,id(run)).get("lines")).get(0);
   assertEquals(0,new BigDecimal("31000").compareTo((BigDecimal)line.get("employerCharges")));
   // the stored hash covers the employer figure and still verifies at approval
-  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  Map<String,Object> sub=checked(body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run))))));
   ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_runs SET total_employer_charges=0 WHERE id=?",id(run)),"employer total is immutable");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_lines SET employer_charges=0"),"lines are append-only");
@@ -535,8 +541,16 @@ class HrPgIntegrationTest {
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
   assertEquals("run_already_live",code(()->payroll.calculate(prep,k(),p)));
   assertEquals("invalid_transition",code(()->payroll.decide(approver,k(),id(run),new PayrollService.Decision(ver(run),true,null))),"must be submitted first");
-  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  Map<String,Object> sent=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
   Actor prepAsApprover=a(prepId,Perm.PAYROLL_APPROVE);
+  // three steps by default: the officer sends, the accountant checks, the director approves, and they are three different people
+  assertEquals("invalid_transition",code(()->payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null))),"no approval before the accountant's check");
+  assertEquals("reviewer_must_be_independent",code(()->payroll.check(prepAsApprover,k(),id(sent),new PayrollService.Transition(ver(sent)))),"the preparer cannot check");
+  assertEquals("permission_denied",code(()->payroll.check(prep,k(),id(sent),new PayrollService.Transition(ver(sent)))));
+  Map<String,Object> sub=checked(sent);
+  assertEquals("SUBMITTED",sub.get("status"));assertEquals(accountantId.toString(),String.valueOf(sub.get("checkedBy")));
+  assertEquals("invalid_transition",code(()->payroll.check(approver,k(),id(sub),new PayrollService.Transition(ver(sub)))),"checked once");
+  assertEquals("approver_must_be_independent",code(()->payroll.decide(accountant,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))),"the checker cannot approve");
   assertEquals("approver_must_be_independent",code(()->payroll.decide(prepAsApprover,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
   assertEquals("permission_denied",code(()->payroll.decide(prep,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
   // tampering with stored lines after calculation is detected at approval (batch hash)
@@ -755,7 +769,7 @@ class HrPgIntegrationTest {
   assertEquals(1,r1.stream().filter(x->x.equals("OK201")).count(),r1.toString());
   assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.payroll_runs WHERE status='CALCULATED'"));
   Map<String,Object> run=payroll.getRun(prep,admin.queryForObject("SELECT id FROM medicuria_hr.payroll_runs",UUID.class));
-  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  Map<String,Object> sub=checked(body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run))))));
   Actor a2=a(UUID.randomUUID(),Perm.PAYROLL_APPROVE);
   CyclicBarrier gate2=new CyclicBarrier(2);
   Future<String> g1=pool.submit(()->{gate2.await();try{return "OK"+payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null)).status();}catch(Violation v){return v.code();}});
@@ -998,9 +1012,18 @@ class HrPgIntegrationTest {
  }
  @Test void payrollRunMakerCheckerIsBoundToTheAuthenticatedActorInTheDatabase(){
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
-  Map<String,Object> sub=submittedRun(p);UUID run=id(sub);
+  Map<String,Object> calc=body(ok(payroll.calculate(prep,k(),p)));UUID run=id(calc);
+  Map<String,Object> sent=body(ok(payroll.submit(prep,k(),run,new PayrollService.Transition(ver(calc)))));
   UUID stranger=UUID.randomUUID();
   String approveAs="UPDATE medicuria_hr.payroll_runs SET status='APPROVED',approved_by='%s',approved_at=now(),version=version+1 WHERE id='"+run+"'";
+  // V1537: the database itself refuses an approval without the accountant's check, a check by the preparer, and a check in another person's name
+  assertTrue(asRuntime(approverId,approveAs.formatted(approverId)).contains("the accountant checks this run"),"no approval before the check");
+  String checkAs="UPDATE medicuria_hr.payroll_runs SET checked_by='%s',checked_at=now(),version=version+1 WHERE id='"+run+"'";
+  assertTrue(asRuntime(prepId,checkAs.formatted(prepId)).contains("m24_maker_checker"),"the preparer cannot check");
+  assertTrue(asRuntime(stranger,checkAs.formatted(accountantId)).contains("m24_maker_checker"),"checked_by must be the session actor");
+  Map<String,Object> sub=checked(sent);
+  assertTrue(asRuntime(stranger,checkAs.formatted(stranger)).contains("m24_maker_checker"),"a recorded check is immutable");
+  assertTrue(asRuntime(accountantId,approveAs.formatted(accountantId)).contains("run_approver_not_checker"),"the checker cannot approve");
   // the runtime role cannot name somebody else as approver (a forged checker id would satisfy the V001 CHECKs; V002 refuses it)
   assertTrue(asRuntime(stranger,approveAs.formatted(approverId)).contains("m24_maker_checker"),"approved_by must be the session actor");
   assertTrue(asRuntime(null,approveAs.formatted(approverId)).contains("no authenticated actor"),"no actor in the session => fail closed");
@@ -1012,7 +1035,8 @@ class HrPgIntegrationTest {
   Actor submitterB=a(otherPrep,Perm.PAYROLL_PREPARE,Perm.PAYROLL_APPROVE);
   UUID p2=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
   Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),p2)));
-  Map<String,Object> s2=body(ok(payroll.submit(submitterB,k(),id(r2),new PayrollService.Transition(ver(r2)))));
+  // checked first, so the refusals below come from the submitter rule and not from the missing check
+  Map<String,Object> s2=checked(body(ok(payroll.submit(submitterB,k(),id(r2),new PayrollService.Transition(ver(r2))))));
   assertEquals(otherPrep.toString(),String.valueOf(s2.get("submittedBy")));
   assertEquals("approver_must_be_independent",code(()->payroll.decide(submitterB,k(),id(s2),new PayrollService.Decision(ver(s2),true,null))),"service refuses submitter-approver");
   assertTrue(asRuntime(otherPrep,"UPDATE medicuria_hr.payroll_runs SET status='APPROVED',approved_by='"+otherPrep+"',approved_at=now(),version=version+1 WHERE id='"+id(s2)+"'").contains("m24_maker_checker"),"database refuses submitter-approver");
@@ -1086,7 +1110,7 @@ class HrPgIntegrationTest {
   UUID oct=openPeriod();
   Map<String,Object> r1=body(ok(payroll.calculate(prep,k(),sept)));
   assertEquals("NO_EARLIER_APPROVED_RUN",((Map<String,Object>)payroll.getRun(prep,id(r1)).get("variance")).get("basis"),"nothing to compare with yet");
-  Map<String,Object> s1r=body(ok(payroll.submit(prep,k(),id(r1),new PayrollService.Transition(ver(r1)))));
+  Map<String,Object> s1r=checked(body(ok(payroll.submit(prep,k(),id(r1),new PayrollService.Transition(ver(r1))))));
   ok(payroll.decide(approver,k(),id(s1r),new PayrollService.Decision(ver(s1r),true,null)));
   // October: a new employee, an approved arrears adjustment for S1, and S2 unchanged
   activeStaff("S3","500000");
@@ -1167,7 +1191,7 @@ class HrPgIntegrationTest {
   ok(payroll.reverse(approver,k(),id(run),new ReverseRequest(ver(cur),"redo")));
   UUID period=(UUID)cur.get("periodId");
   Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),period)));
-  Map<String,Object> s2=body(ok(payroll.submit(prep,k(),id(r2),new PayrollService.Transition(ver(r2)))));
+  Map<String,Object> s2=checked(body(ok(payroll.submit(prep,k(),id(r2),new PayrollService.Transition(ver(r2))))));
   Map<String,Object> a2=body(ok(payroll.decide(approver,k(),id(s2),new PayrollService.Decision(ver(s2),true,null))));
   ok(payroll.instruct(instructor,k(),id(a2),new PayrollService.Transition(ver(a2))));
   assertEquals("****9999",admin.queryForObject("SELECT account_mask FROM medicuria_hr.payment_instructions WHERE staff_id=? AND status='INSTRUCTED'",String.class,s));

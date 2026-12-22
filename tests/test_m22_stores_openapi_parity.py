@@ -19,14 +19,14 @@ def java_routes(source):
 class M22StoresContractTest(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads(CONTRACT.read_text(encoding="utf-8"))
-        self.apis = [(JAVA / n).read_text(encoding="utf-8") for n in ("StockControlApi.java", "StockOfficeApi.java", "StockOfficeCommandsApi.java", "StockOfficeFormsApi.java", "StockLinkedRecordsApi.java")]
+        self.apis = [(JAVA / n).read_text(encoding="utf-8") for n in ("StockControlApi.java", "StockOfficeApi.java", "StockOfficeCommandsApi.java", "StockOfficeFormsApi.java", "StockLinkedRecordsApi.java", "StockOfficeReadsApi.java")]
         self.api = "\n".join(self.apis)
-        self.svc = "\n".join((JAVA / n).read_text(encoding="utf-8") for n in ("StockControlService.java", "StockOfficeService.java", "StockOfficeCommandsService.java", "StockOfficeFormsService.java", "StockLinkedRecordsService.java"))
+        self.svc = "\n".join((JAVA / n).read_text(encoding="utf-8") for n in ("StockControlService.java", "StockOfficeService.java", "StockOfficeCommandsService.java", "StockOfficeFormsService.java", "StockLinkedRecordsService.java", "StockOfficeReadsService.java"))
 
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(set().union(*(java_routes(a) for a in self.apis)), contract)
-        self.assertEqual(95, len(contract))  # StockControlApi + StockOfficeApi + StockLinkedRecordsApi incl. the V524 drawn-completion office section, StockOfficeCommandsApi and StockOfficeFormsApi (round 2); kept equal to the controller route count
+        self.assertEqual(107, len(contract))  # StockOfficeReadsApi (drawn office figures and the invoice with lines) and StockControlApi + StockOfficeApi + StockLinkedRecordsApi incl. the V524 drawn-completion office section, StockOfficeCommandsApi and StockOfficeFormsApi (round 2); kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -68,8 +68,8 @@ class M22StoresContractTest(unittest.TestCase):
             "CupboardRequest": ("quantity", "commandId"),
             "KitLineInput": ("itemId", "quantityPerKit"),
             "KitRequest": ("nameEn", "nameFr", "lines", "commandId"),
-            "DonationRequest": ("donor", "programme", "itemId", "itemTitle", "quantity", "unit", "valueMinor", "currency", "restriction", "expiryDate", "commandId"),
-            "LoanRequest": ("kind", "counterparty", "itemId", "itemTitle", "quantity", "unit", "dueDate", "commandId"),
+            "DonationRequest": ("donor", "programme", "itemId", "itemTitle", "quantity", "unit", "valueMinor", "currency", "restriction", "expiryDate", "commandId", "lot", "bin"),
+            "LoanRequest": ("kind", "counterparty", "itemId", "itemTitle", "quantity", "unit", "dueDate", "commandId", "lot", "bin", "expiryDate"),
             "ComplaintRequest": ("itemId", "itemTitle", "lot", "description", "commandId"),
             "InspectionRequest": ("storeCode", "kind", "result", "note", "commandId"),
             "DisposalRequest": ("itemId", "lot", "bin", "quantity", "reason", "method", "commandId"),
@@ -88,6 +88,8 @@ class M22StoresContractTest(unittest.TestCase):
             "ItemCostCentreRequest": ("costCentre", "commandId"),
             "ReorderRequisitionsRequest": ("commandId",),
             "SignRequest": ("accept", "note", "commandId"),
+            "InvoiceLine": ("lineNo", "quantity", "unitPriceMinor"),
+            "InvoiceWithLinesRequest": ("invoiceRef", "currency", "lines", "commandId"),
         }
         for name, fields in records.items():
             m = re.search(r"public record %s\(([^)]*)\)" % name, self.svc)
@@ -107,7 +109,7 @@ class M22StoresContractTest(unittest.TestCase):
             ("commandId", "note"), ("decision", "commandId"), ("itemId", "lot", "commandId"),
             ("reason", "commandId"), ("lot", "reason", "commandId"),
             ("release", "decisionNote", "commandId"),
-            records["VarianceReasonRequest"], records["BelowParRequest"], records["ItemCostCentreRequest"], records["SignRequest"],
+            records["VarianceReasonRequest"], records["BelowParRequest"], records["ItemCostCentreRequest"], records["SignRequest"], records["InvoiceWithLinesRequest"],
             ("kind", "page", "subjectRef", "subjectId", "witnessId", "fields", "commandId"),  # FormRequest (fields is a Map)
             ("titleFr", "purchaseUnit", "issueUnit", "packFactor", "lotTracked", "expiryTracked", "sterile", "hazardous", "assetFlag", "freezeSensitive", "venClass", "abcClass", "barcode", "storageCondition", "defaultStore", "defaultZone", "defaultRack", "defaultShelf", "defaultBin", "preferredSupplierRef", "leadTimeDays", "safetyStock", "minimumLevel", "commandId")})
 

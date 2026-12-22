@@ -8,10 +8,6 @@
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ComponentType,type CSSProperties,type ReactNode} from "react";
 import {CircleCheck,Clock,Play,RotateCw,Eye} from "lucide-react";
-import {Dw16} from "../drawn/Dw16";
-import {Dw17} from "../drawn/Dw17";
-import {Dw18} from "../drawn/Dw18";
-import {Dw19} from "../drawn/Dw19";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -21,7 +17,8 @@ import {W,type Lang} from "./support-text";
 import {HOME_TEXT} from "../app-shell/RoleDashboard";
 import css from "./support.module.css";
 
-const DW:Record<HomeSpec["dw"],ComponentType<{children:ReactNode;className?:string}>>={16:Dw16,17:Dw17,18:Dw18,19:Dw19};
+/** The drawing wrapper (Dw16 to Dw19) this home is drawn in. SupportHome16 to SupportHome19 each hand in their own, so one home loads one sheet. */
+export type DrawingWrap=ComponentType<{children:ReactNode;className?:string}>;
 type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
 type Read={phase:Phase;rows?:ReturnType<typeof rowsOf>};
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
@@ -55,17 +52,16 @@ export function useSupportHome(spec:HomeSpec){
 
 function Pill({tone,children}:{tone:Tone;children:ReactNode}){return <span className={cx("pill",tone,css[tone])}>{children}</span>;}
 
-export function SupportHome({workArea,user}:{workArea?:string|null;user?:string|null}){
+export function SupportHomeIn({Dw,workArea,user}:{Dw:DrawingWrap;workArea?:string|null;user?:string|null}){
  const spec=supportHomeFor(workArea);
- return spec?<SupportHomeView spec={spec} user={user}/>:null;
+ return spec?<SupportHomeView Dw={Dw} spec={spec} user={user}/>:null;
 }
 
-function SupportHomeView({spec,user}:{spec:HomeSpec;user?:string|null}){
+function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:string|null}){
  const [lang]=useShellLanguage();const l:Lang=lang==="fr"?"fr":"en",w=W[l];
  const {reads,reload}=useSupportHome(spec);
  const fp=useFacilityProfile() as {values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
- const Dw=DW[spec.dw];
  const data=useMemo(()=>{const d:Data={};for(const s of spec.sources){const r=reads[s.id];if(r?.phase==="ready"&&r.rows)d[s.id]=r.rows;}return d;},[reads,spec]);
  const unread=spec.sources.filter(s=>reads[s.id]&&reads[s.id].phase!=="ready"&&reads[s.id].phase!=="loading");
  const loading=spec.sources.some(s=>!reads[s.id]||reads[s.id].phase==="loading");

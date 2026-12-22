@@ -1,6 +1,7 @@
 "use client";
 import {useEffect} from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {useRouter} from "next/navigation";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {ClipboardList,LogIn,Settings2,ShieldCheck} from "lucide-react";
@@ -13,29 +14,38 @@ import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {HOME_ACTION_LIMIT,RoleAlerts,RoleHome,RoleWorklists,useRoleDashboard,type HomeAction} from "./RoleDashboard";
 import {roleActions} from "../../lib/app-shell/role-dashboard.mjs";
-import {NurseDashboard,isNursingArea} from "../dashboards/nurse/NurseDashboard";
-import {WorkforceAttendance} from "../hr/WorkforceAttendance";
+import {isNursingArea} from "../../lib/dashboards/nurse.mjs";
 import {HomeOrWorkday} from "./HomeOrWorkday";
-import {DoctorDashboard} from "../dashboards/doctor/DoctorDashboard";
 import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
-import {OfficeDashboard} from "../dashboards/office/OfficeDashboard";
-import {TriageDashboard,isTriageArea} from "../dashboards/triage/TriageDashboard";
-import {DiagnosticsDashboard} from "../dashboards/diagnostics/DiagnosticsDashboard";
+import {isTriageArea} from "../../lib/dashboards/triage.mjs";
 import {diagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
-import {ImagingHome} from "../imaging-drawn/ImagingDrawnPages";
-import {StockOfficeHome} from "../stock-office/StockOfficePages";
-import {DirectorWorkspace} from "../analytics/director/DirectorWorkspace";
-import {SupportHome} from "../drawn-support/AreaHome";
+import {SupportHome} from "../drawn-support/SupportHome";
 import {supportHomeFor} from "../drawn-support/area-homes";
-import {TheatreRoleHome} from "../surgery-and-theatre/TheatreHome";
 import {theatreRoleFor} from "../surgery-and-theatre/theatre-data";
-import {WardRoleHome,wardRoleFor} from "../wards-maternity/WardsHome";
+import {wardRoleFor} from "../wards-maternity/ward-routes";
 import {ownHomeArea,profileHome} from "../../lib/app-shell/role-profile.mjs";
 import {screenPath as adminItScreenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {roleForProfile as adminItRoleFor} from "../../lib/identity-and-access/admin-it/model";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import {FallbackRoleWidgets,hasFallbackRoleWidget} from "./FallbackRoleWidgets";
 import styles from "./workspace-home.module.css";
+
+/**
+ * Each account's home is loaded only for the person whose home it is, with its own code and stylesheet; before, every signed-in page carried all of them.
+ * The server still renders the chosen home and links its stylesheet, so nothing shows unstyled. No `loading` on purpose: while a home is being
+ * fetched the page that is already shown stays, instead of an empty space that would make the content jump.
+ */
+const WorkforceAttendance=dynamic(()=>import("../hr/WorkforceAttendance").then(m=>m.WorkforceAttendance));
+const NurseDashboard=dynamic(()=>import("../dashboards/nurse/NurseDashboard").then(m=>m.NurseDashboard));
+const DoctorDashboard=dynamic(()=>import("../dashboards/doctor/DoctorDashboard").then(m=>m.DoctorDashboard));
+const OfficeDashboard=dynamic(()=>import("../dashboards/office/OfficeDashboard").then(m=>m.OfficeDashboard));
+const TriageDashboard=dynamic(()=>import("../dashboards/triage/TriageDashboard").then(m=>m.TriageDashboard));
+const DiagnosticsDashboard=dynamic(()=>import("../dashboards/diagnostics/DiagnosticsDashboard").then(m=>m.DiagnosticsDashboard));
+const ImagingHome=dynamic(()=>import("../imaging-drawn/ImagingDrawnPages").then(m=>m.ImagingHome));
+const StockOfficeHome=dynamic(()=>import("../stock-office/StockOfficePages").then(m=>m.StockOfficeHome));
+const DirectorWorkspace=dynamic(()=>import("../analytics/director/DirectorWorkspace").then(m=>m.DirectorWorkspace));
+const TheatreRoleHome=dynamic(()=>import("../surgery-and-theatre/TheatreHome").then(m=>m.TheatreRoleHome));
+const WardRoleHome=dynamic(()=>import("../wards-maternity/WardsHome").then(m=>m.WardRoleHome));
 
 type Lang="en"|"fr";
 /** Role menu profiles (role-nav.json) whose home is the ward doctor's or the nurse's dashboard. */

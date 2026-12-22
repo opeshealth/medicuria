@@ -2,6 +2,7 @@ import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mj
 // Diagnostics role homes (pharmacist M13, laboratory M11, imaging M12, blood bank M15): data rules, BFF allow-lists, EN/FR rendering and style rules.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";
 import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
@@ -23,7 +24,8 @@ function load(relative){
  const module={exports:{}};cache.set(file,module);
  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const from=createRequire(file);
- new Function("require","module","exports",out)(name=>{
+ const localRequire=name=>{
+  if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
   if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
@@ -34,7 +36,8 @@ function load(relative){
   if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);const f=[".ts",".tsx","/index.ts","/index.tsx"].map(x=>t+x).find(x=>existsSync(x));return load(path.relative(root,f??t+".tsx"));}
   if(name==="lucide-react")return appRequire(name);
   return from(name);
- },module,module.exports);return module.exports;
+ };
+ new Function("require","module","exports",out)(localRequire,module,module.exports);return module.exports;
 }
 const NOW=Date.UTC(2026,11,4,12,0,0);
 const ok=(rows,capped=false)=>({phase:rows.length?"ready":"empty",rows,capped});

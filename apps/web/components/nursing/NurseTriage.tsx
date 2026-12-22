@@ -12,6 +12,8 @@
  * the payment gate, the role (403) and the revision (412). Emergencies stay first in the list (AGENTS section 5): the server order is kept
  * and emergencies are put on top, even though the drawn sub-line says "longest wait first".
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,HeartPulse,History,Info,MessageSquare,MousePointerClick,NotebookText,Scale,Send,Smile,Stethoscope,Thermometer,TriangleAlert,Users,Wind,Activity} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

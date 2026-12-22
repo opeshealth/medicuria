@@ -7127,14 +7127,23 @@
      "200": {
       "description": "reviewTargetMinutes, criticalResultBy, overdueTaskBy, unsignedDocumentBy, openConsultationBy, incidentBy, version, changedAt, changedBy, reasonCode"
      },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
      "401": {
       "description": "Authentication required"
      },
      "403": {
       "description": "Permission denied"
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
      "503": {
-      "description": "unavailable (fail closed)"
+      "description": "module_not_authorized (default), or unavailable (fail closed)"
      }
     }
    },
@@ -7224,6 +7233,9 @@
      "403": {
       "description": "Permission denied"
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
      "409": {
       "description": "Conflict: stale version or reused command id"
      },
@@ -7231,7 +7243,7 @@
       "description": "Validation refused"
      },
      "503": {
-      "description": "unavailable (fail closed)"
+      "description": "module_not_authorized (default), or unavailable (fail closed)"
      }
     }
    }

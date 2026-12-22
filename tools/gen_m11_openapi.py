@@ -307,5 +307,5 @@ def build():
 
 
 if __name__ == "__main__":
-    OUT.write_text(json.dumps(build(), indent=1) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps(build(), indent=1) + "\n", encoding="utf-8", newline="\n")
     print("wrote", OUT.relative_to(ROOT))

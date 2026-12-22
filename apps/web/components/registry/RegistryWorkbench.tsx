@@ -1,4 +1,6 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";

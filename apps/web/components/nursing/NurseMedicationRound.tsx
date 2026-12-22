@@ -17,6 +17,8 @@
  * No medicine, dose, unit, site or reason is written here: they come from the order, the MAR and the hospital's approved lists. The route codes
  * below only choose which drawn fields are shown (site, rate); they decide nothing about the dose.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw3";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
 import {uuidV4} from "../../lib/uuid";

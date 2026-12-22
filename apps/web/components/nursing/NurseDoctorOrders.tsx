@@ -14,6 +14,8 @@
  *    for that patient, where the dose is checked and recorded (allergy, dose and witness checks stay there, unchanged).
  * One command id per intent (lib/nursing/task-direction commandIds): a retry after a lost answer is a replay, never a second record.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw3";
 import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";

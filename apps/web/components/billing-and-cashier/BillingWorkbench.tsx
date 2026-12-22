@@ -1,4 +1,6 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw1";
 import {onQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {billingTabPath,billingTabForHref,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell,useDrawnSidebar,useSidebarRoutes} from "../app-shell/ShellControls";

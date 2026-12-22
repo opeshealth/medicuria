@@ -6,6 +6,8 @@
  * stop) open the task screens that already do them under the service's checks, carrying the order in memory; they are offered only
  * when the order's status allows them and the person's role menu has the screen. Coming back re-reads the order from the service.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw5} from "../drawn/Dw5";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ArrowRight,ClipboardCheck,FileText,PauseCircle,Pill,RefreshCw,ShieldCheck,Stethoscope,Syringe,Truck} from "lucide-react";
@@ -120,7 +122,7 @@ export function PrescriptionDetail({orderId}:{orderId:string}){
   <button type="button" className={steps.length?"button-secondary":"button"} onClick={()=>void reload()}><RefreshCw aria-hidden="true"/>{x.refresh}</button>
  </>:undefined;
 
- return <RecordPage kind="prescription" title={x.title} lead={medicine||undefined} state={state} onRetry={()=>void reload()} actions={actions}>
+ return <RecordPage kind="prescription" wrap={Dw5} title={x.title} lead={medicine||undefined} state={state} onRetry={()=>void reload()} actions={actions}>
   {o&&<>
    <RecordPatient patientId={o.patientId}/>
    <Facts title={x.details} icon={ClipboardCheck} facts={[

@@ -1,8 +1,8 @@
 import {notFound} from "next/navigation";
-import {GrantAdminWorkbench,type Screen} from "./GrantAdminWorkbench";
-import {ScreensWorkbench,type ScreensId} from "./ScreensWorkbench";
-import {PractitionerRegistry} from "../signing/PractitionerRegistry";
-import {AdminItWithClassic} from "./admin-it/AdminItWithClassic";
+import type {Screen} from "./GrantAdminWorkbench";
+import type {ScreensId} from "./ScreensWorkbench";
+import {GrantAdminWorkbench,PractitionerRegistry,ScreensWorkbench} from "./M33Lazy";
+import {AdminItWithClassic} from "./admin-it/AdminItWithClassicLazy";
 import {pageFor,roleForProfile} from "../../lib/identity-and-access/admin-it/model";
 import type {ReactNode} from "react";
 const grantIds=["M33-S03","M33-S05"] as const;

@@ -29,7 +29,7 @@ const PANEL_ICON:Record<PanelId,typeof Search>={patients:BedDouble,needs:Triangl
 export function DoctorWorklists({state,workArea,only="lists",lang:asked}:{state:ShellState;workArea?:string;only?:"lists"|"notes";lang?:Lang}){
  const [shellLang]=useShellLanguage();
  const lang:Lang=asked??(shellLang==="fr"?"fr":"en");
- const data=useDoctorData(state);
+ const data=useDoctorData(state,null,only);
  return <DoctorWorklistsView data={data} state={state} lang={lang} workArea={workArea} only={only}/>;
 }
 

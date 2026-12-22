@@ -190,5 +190,6 @@ test("staff self-service grants (own gate scan, own workday) reach every staff a
   // Only these grants on the HR audience: the HR module is not offered.
   if(p.ents.hr.every(x=>STAFF_SELF_PERMS.includes(x)))assert.equal(session(card.persona,{gateOn:true}).statuses.M24,"role",card.persona+" sees no HR module");
  }
- assert.equal(session("wardnurse",{gateOn:true}).statuses.M24,"role");
+ // The nurse drawing has a roster page: a ward nurse reads the roster and holds no other HR right.
+ assert.deepEqual(personas.get("wardnurse").ents.hr.filter(x=>!STAFF_SELF_PERMS.includes(x)),["m24:roster_read"]);
 });

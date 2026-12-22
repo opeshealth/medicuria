@@ -94,8 +94,9 @@ export function CaseView({caseId}:{caseId:string}){
   escalate:async(v:Record<string,string>)=>{
    const to=v.to==="charge"?"CHARGE":v.to==="doctor"?"DOCTOR":null;const why=(v.why??"").trim().slice(0,2000);
    const e=await record(row.caseId,row.patientId,"ESCALATION",to,why||null);if(e)return refusalText(e,fr);
-   if(to&&!(await sendEscalationAlert(to,tr("Emergency escalation","Signalement urgences")+" · "+label,name+" · "+why,L)))
-    return tr("Escalation recorded, but the alert message could not be sent. Try again.","Signalement enregistré, mais le message d’alerte n’a pas pu être envoyé. Réessayez.");},
+   const told=to?await sendEscalationAlert(to,tr("Emergency escalation","Signalement urgences")+" · "+label,name+" · "+why,L):"told";
+   // The escalation is on the file by now; only a delivered message counts as told, otherwise the person must be called.
+   if(told!=="told")setNotice(told==="unsure"?tr("Escalation recorded. The alert is not confirmed as received: call them now.","Signalement enregistré. Rien ne confirme que l’alerte a été reçue : appelez maintenant."):tr("Escalation recorded, but the alert reached nobody: call them now.","Signalement enregistré, mais l’alerte n’a atteint personne : appelez maintenant."));},
   // The second opinion becomes the priority in force: it is revised on the triage case, which every queue reads, and kept on the file with its reason.
   second:async(v:Record<string,string>)=>{
    const why=(v.why??"").trim().slice(0,2000),key=row.caseId+"|"+v.priority+"|"+why;

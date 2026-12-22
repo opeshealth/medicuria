@@ -222,6 +222,7 @@
   },
   "/api/v1/pharmacy/batches/{id}/quarantine-release": {
    "post": {
+    "description": "Returns a batch to use; a different person from the one who quarantined it. reason (3 to 200 letters) is kept on the batch and in the audit record; the drawn screen asks for it.",
     "operationId": "releaseQuarantine",
     "parameters": [
      {
@@ -242,6 +243,26 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "reason": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [],
+        "type": "object"
+       }
+      }
+     },
+     "required": false
+    },
     "responses": {
      "200": {
       "description": "OK"
@@ -607,7 +628,7 @@
     "operationId": "configList",
     "parameters": [
      {
-      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]} and SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}; defaults apply until a version is approved).",
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean} and PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,
@@ -641,7 +662,7 @@
     "operationId": "configPropose",
     "parameters": [
      {
-      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]} and SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}; defaults apply until a version is approved).",
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean} and PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,
@@ -909,6 +930,7 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    },
    "post": {
+    "description": "Scope: productCode, locationCode (one shelf), medicineClass (group of the approved reference), any mix, or all stock when all are empty. 409 count_scope_too_large above 2000 lines; no_stock_to_count when nothing matches.",
     "operationId": "startCount",
     "parameters": [
      {
@@ -928,15 +950,23 @@
         "additionalProperties": false,
         "properties": {
          "locationCode": {
-          "type": "string"
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "medicineClass": {
+          "type": [
+           "string",
+           "null"
+          ]
          },
          "productCode": {
           "type": "string"
          }
         },
         "required": [
-         "productCode",
-         "locationCode"
+         "productCode"
         ],
         "type": "object"
        }
@@ -1214,6 +1244,7 @@
   },
   "/api/v1/pharmacy/dispenses": {
    "get": {
+    "description": "The dispenses of this facility, unfinished ones first, then the latest handed over, at most 500. Each carries orderedQuantity, partialReasonCode, batchNo, prescriptionNumber and, once handed over, handedOverAt, handedOverBy and recipientRef.",
     "operationId": "dispenseList",
     "parameters": [],
     "responses": {
@@ -1238,6 +1269,7 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    },
    "post": {
+    "description": "Reserves on the earliest-expiring eligible batch. A patient who needs counselling (setting DISPENSING/COUNSELLING_REQUIRED_FOR) is put on the counselling list in the same transaction, once for an order, with topic NEW_MEDICINE or CONTROLLED_MEDICINE.",
     "operationId": "reserve",
     "parameters": [
      {
@@ -1398,6 +1430,7 @@
   },
   "/api/v1/pharmacy/dispenses/{id}/handover": {
    "post": {
+    "description": "409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER before the stock was reserved.",
     "operationId": "handover",
     "parameters": [
      {
@@ -1746,6 +1779,7 @@
   },
   "/api/v1/pharmacy/dispenses/{id}/reservation-release": {
    "post": {
+    "description": "Frees the reserved stock. reason (3 to 400 letters) is kept on the dispense and in the audit record; the drawn screen asks for it.",
     "operationId": "releaseReservation",
     "parameters": [
      {
@@ -1766,6 +1800,26 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "reason": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [],
+        "type": "object"
+       }
+      }
+     },
+     "required": false
+    },
     "responses": {
      "200": {
       "description": "OK"
@@ -1840,7 +1894,7 @@
   },
   "/api/v1/pharmacy/exceptions": {
    "get": {
-    "description": "Resolved stop exceptions expose stopConfirmationStatus as PENDING or CONFIRMED.",
+    "description": "Resolved stop exceptions expose stopConfirmationStatus as PENDING or CONFIRMED. Each row names its patient (patientRef, patientLabel) and medicine; showing names is audited as a disclosure.",
     "operationId": "exceptionList",
     "parameters": [],
     "responses": {
@@ -2148,6 +2202,54 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    }
   },
+  "/api/v1/pharmacy/exceptions/{id}/retry-stop": {
+   "post": {
+    "description": "Sends the settled outcome of a stop to the prescribing service again when it did not confirm it. 409 invalid_transition unless the exception is a STOP_REQUESTED one already RESOLVED by two people. Answers stopConfirmationStatus PENDING or CONFIRMED.",
+    "operationId": "retryStop",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "409": {
+      "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
   "/api/v1/pharmacy/feed/orders/{order}": {
    "put": {
     "operationId": "feedOrder",
@@ -2392,6 +2494,33 @@
      },
      "409": {
       "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/low-stock": {
+   "get": {
+    "description": "Medicines whose usable stock (active, not expired, not reserved) is at or below the reorder level of the approved reference: productCode, medicineClass, unit, available, reorderLevel. One line for each unit; a medicine without an approved level is not listed.",
+    "operationId": "lowStock",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
      },
      "503": {
       "description": "module_not_authorized"
@@ -3315,6 +3444,18 @@
          "items": {
           "additionalProperties": true,
           "properties": {
+           "allergyAfterOrder": {
+            "description": "an allergy was recorded after this version of the order arrived and no pharmacist reviewed it since (drawn reason on Medication Review)",
+            "type": "boolean"
+           },
+           "allergyChangedAt": {
+            "description": "newest allergy entry in force, when the clinical record could be read",
+            "format": "date-time",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
            "allergyOnRecord": {
             "description": "true for HAS_ALLERGIES, false for NO_KNOWN_ALLERGIES, null otherwise (drawn chip Has allergy)",
             "type": [
@@ -3358,6 +3499,25 @@
              "null"
             ]
            },
+           "prescriptionItems": {
+            "description": "how many medicines carry this prescription number",
+            "type": "integer"
+           },
+           "prescriptionNumber": {
+            "description": "pharmacy number shared by the orders of one patient that arrived together (setting DISPENSING/PRESCRIPTION_GROUP_MINUTES); display only; null for an order received before numbers existed",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "receivedAt": {
+            "description": "when the order first reached the pharmacy",
+            "format": "date-time",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
            "sourceStatus": {
             "description": "the prescriber's own word: HELD, CANCELLED, DISCONTINUED or COMPLETED",
             "type": [
@@ -3379,6 +3539,11 @@
            "substitutionWaiting": {
             "description": "a proposed change of medicine waits for its approver",
             "type": "boolean"
+           },
+           "updatedAt": {
+            "description": "when the current version arrived",
+            "format": "date-time",
+            "type": "string"
            }
           },
           "type": "object"
@@ -3409,6 +3574,7 @@
   },
   "/api/v1/pharmacy/reports/summary/{days}": {
    "get": {
+    "description": "Figures of 1, 7 or 30 days ending today, and the same handed-over figures of the period before (previous). byClass groups by the medicine class of the approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode.",
     "operationId": "reportSummary",
     "parameters": [
      {

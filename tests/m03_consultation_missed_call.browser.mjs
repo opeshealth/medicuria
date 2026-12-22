@@ -96,6 +96,7 @@ try{
   await page.route("**/api/hr/proxy/staff-directory",r=>r.fulfill({json:{items:[{id:"55555555-5555-4555-8555-555555555555",userRef:COLLEAGUE,displayName:"Synthetic colleague",role:"General practitioner",department:"Outpatients"}]}}));
   await page.route("**"+api,r=>{reads++;return queueStatus===200?r.fulfill({json:{entries:queue,assignedPoints:1,hidden:0,truncated:false}}):r.fulfill({status:queueStatus,json:{status:queueStatus}});});
   await page.route("**"+api+"/*",async r=>{
+   assert.equal(r.request().method(),"POST","a request to a ticket is a command");
    const body=r.request().postDataJSON(),id=r.request().url().split("/").pop();sent.push(body);
    // A refusal the test has prepared: what the service did meanwhile is applied first, then the answer is given.
    if(next){const refusal=next;next=null;refusal.meanwhile?.();return r.fulfill({status:refusal.status,json:{status:refusal.status,code:refusal.code}});}
@@ -105,6 +106,13 @@ try{
    const state={CALL:"CALLED",NO_ANSWER:"WAITING",START:"IN_CONSULTATION",COMPLETE:"COMPLETED",REMOVE:"REMOVED"}[body.action];
    if(body.action==="COMPLETE"||body.action==="REMOVE")queue=queue.filter(x=>x!==e);else e.state=state;
    return r.fulfill({json:{entryId:id,state,revision:e.revision,encounterId:e.encounterId,replay:false}});
+  });
+  // The screen also READS the doctor's own later stages (GET my-stages) on opening and once a minute. A read is not a command: it is answered
+  // here (this route is asked before the one above) and counted apart, so "sent" holds every command and nothing else.
+  let stageReads=0;
+  await page.route("**"+api+"/my-stages",r=>{
+   assert.equal(r.request().method(),"GET","the later stages are only read");stageReads++;
+   return r.fulfill({json:{investigations:[],completed:[],hidden:0,truncated:false,unavailable:[]}});
   });
   await page.context().addCookies([{url:"https://127.0.0.1",name:"__Host-synq_ops_csrf",value:"synthetic-session",secure:true}]);
   await page.goto("http://127.0.0.1:"+server.address().port+"/"+lang);
@@ -342,6 +350,7 @@ try{
   await page.reload();
   while(reads===before)await page.waitForTimeout(20);
   await page.waitForFunction(()=>!document.querySelector("[data-consultation-queue]"));
+  assert.ok(stageReads>0,"the later stages were read");
   assert.deepEqual(errors,[]);
   await page.close();console.log(lang+" passed at "+(phone?375:1280)+"px: loading names, held list and Show changes, Finish question, refusal sentences, removal form, layout from 320px to 1440px, ended session.");
 

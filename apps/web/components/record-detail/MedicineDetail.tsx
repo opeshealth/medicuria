@@ -6,6 +6,8 @@
  * and never hides the rest. Institutional drug reference and stock data is never deleted, so this page offers no delete action:
  * changes to the entry stay in the formulary editor under its two-person approval.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw5} from "../drawn/Dw5";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {useCallback,useMemo} from "react";
 import {BookOpen,Layers,Package,ShieldAlert,Tags,UserCheck} from "lucide-react";
@@ -83,7 +85,7 @@ export function MedicineDetail({entryId}:{entryId:string}){
   :f==="off"&&off?<StateMessage kind="unavailable" message={off} lang={lang}/>
   :<StateMessage kind="unavailable" message={d.sectionFailed} lang={lang}/>;
 
- return <RecordPage kind="medicine" title={x.title} lead={e?name:undefined} state={state} onRetry={()=>void reload()}>
+ return <RecordPage kind="medicine" wrap={Dw5} title={x.title} lead={e?name:undefined} state={state} onRetry={()=>void reload()}>
   {e&&<>
    <Facts title={x.medicine} icon={BookOpen} facts={[
     {label:x.name,value:name},

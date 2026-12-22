@@ -11,7 +11,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=rel=>readFileSync(path.join(root,rel),"utf8").replace(/\r\n/g,"\n");
 const DIR="apps/web/components/dashboards/doctor/drawn";
 const pages=readdirSync(path.join(root,DIR)).filter(f=>/^Doctor.*\.tsx$/.test(f));
-const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx")+read("apps/web/app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
 
 const ROUTES={"M03-S01":"DoctorPatientQueue","M03-S05":"DoctorPatientQueue","M04-S01":"DoctorPatientQueue","M02-S01":"DoctorAppointments","M02-S03":"DoctorAppointments",
  "M02-S04":"DoctorFollowUps","M04-S06":"DoctorFollowUps","M04-S07":"DoctorFollowUps","M04-S02":"DoctorInpatients","M04-S04":"DoctorInpatients","M04-S03":"DoctorInpatients",

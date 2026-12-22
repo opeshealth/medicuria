@@ -326,7 +326,7 @@
   "menu": "JOB-LABORATORYMANAGER",
   "en": "Laboratory manager",
   "fr": "Responsable du laboratoire",
-  "like": "lab-config-maker",
+  "like": "lab-technician",
   "second": false
  },
  {
@@ -336,7 +336,7 @@
   "menu": "JOB-LABORATORYMANAGER",
   "en": "Laboratory manager, colleague",
   "fr": "Responsable du laboratoire, collègue",
-  "like": "lab-config-maker",
+  "like": "lab-technician",
   "second": true
  },
  {

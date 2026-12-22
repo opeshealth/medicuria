@@ -4,13 +4,14 @@
  * note, the "Other … screens" row, the chart cards under the list (count rows and ring), the read of one JSON list, and the wrapper that shows
  * the drawn page first only when no patient was handed to the screen. Every figure is what a read returned; nothing is invented.
  */
-import {useEffect,useState,type ComponentType,type ReactNode,type SVGProps,type MouseEvent} from "react";
+import {startTransition,useEffect,useState,type ComponentType,type ReactNode,type SVGProps,type MouseEvent} from "react";
 import Link from "next/link";
 import {ChevronRight,CircleDashed} from "lucide-react";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {TabbedScreenStack} from "../../app-shell/TabbedScreenStack";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {cachedGetJson} from "../../../lib/request-cache.mjs";
 import {handOffActivePatient,takeActivePatient} from "../../../lib/patient-context/active-patient";
 import s from "./drawn-more.module.css";
 
@@ -75,7 +76,8 @@ export function CountRing({rows,label,total:totalWord}:{rows:readonly Count[];la
 }
 
 export type ReadPhase="off"|"reading"|"ready"|"denied"|"login"|"failed";
-/** One GET of a same-origin list. A refusal or a failure is said as such, never as an empty list. */
+/** One GET of a same-origin list. A refusal or a failure is said as such, never as an empty list. Panels that ask for the same list in the same
+ * instant share one request; nothing is kept, and a later `again` always reads again. */
 export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,again=0):{phase:ReadPhase;data:T|null}{
  const [state,setState]=useState<{phase:ReadPhase;data:T|null}>({phase:url?"reading":"off",data:null});
  useEffect(()=>{
@@ -85,13 +87,14 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
   setState(previous=>({phase:"reading",data:previous.data}));
   void (async()=>{
    try{
-    const r=await fetch(url,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
+    const r=await cachedGetJson(url,{signal:controller.signal,ttlMs:0,sameMoment:true});
     if(!live)return;
     if(r.status===401){setState({phase:"login",data:null});return;}
     if(r.status===403||r.status===404){setState({phase:"denied",data:null});return;}
     if(r.status===503){setState({phase:"off",data:null});return;}
-    if(!r.ok){setState({phase:"failed",data:null});return;}
-    const data=parse(await r.json());
+    // Status 0: no network, no answer in time, or an answer that is not JSON.
+    if(r.status<200||r.status>=300){setState({phase:"failed",data:null});return;}
+    const data=parse(r.body);
     if(live)setState(data===null?{phase:"failed",data:null}:{phase:"ready",data});
    }catch{if(live)setState({phase:"failed",data:null});}
    finally{clearTimeout(timer);}
@@ -112,7 +115,8 @@ export function DrawnFirst({drawn,existing,drawnLabel,existingLabel}:{drawn:Reac
   const keyed=typeof window!=="undefined"&&!!window.location.search&&new URLSearchParams(window.location.search).size>0;
   const taken=keyed?null:takeActivePatient();
   if(taken)handOffActivePatient({patient:taken.patient,encounter:taken.encounter||null,triageCase:taken.triageCase??null});
-  setMode(keyed||taken?"task":"menu");
+  // A transition: the page chosen here loads its own code, and the screen must not go blank while it does.
+  startTransition(()=>setMode(keyed||taken?"task":"menu"));
  },[]);
  // A task link on the drawn page that leads to this same address (Results inbox "Open" on a critical result) writes its hand-over and
  // navigates nowhere new, so this page does not mount again: the hand-over is read here and the existing screen opens on it.
@@ -125,7 +129,7 @@ export function DrawnFirst({drawn,existing,drawnLabel,existingLabel}:{drawn:Reac
   const taken=takeActivePatient();
   if(!taken)return;
   handOffActivePatient({patient:taken.patient,encounter:taken.encounter||null,triageCase:taken.triageCase??null});
-  setMode("task");
+  startTransition(()=>{setMode("task");});
  };
  if(mode==="unknown")return null;
  if(mode==="task")return <>{existing}</>;

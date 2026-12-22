@@ -6,6 +6,8 @@
  * its own loading, empty, not-permitted, switched-off and failed state, so one failing source never hides the others.
  * The patient arrives in memory from the previous screen (or from the shared picker): never in the address or browser storage.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw2} from "../drawn/Dw2";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,ClipboardCheck,Droplets,ExternalLink,HeartPulse,ListChecks,Pill,Printer,RefreshCw,Stethoscope,type LucideIcon} from "lucide-react";
@@ -250,7 +252,7 @@ export default function PatientCareChart(){
  const visitIsAdmission=!!current&&(current.stage==="ACTIVE"||current.stage==="DISCHARGE_PLANNED");
  const kindTabs=[{key:"all" as const,label:t.allKinds,count:all.length},...(KINDS as readonly Kind[]).filter(k=>k!=="other").map(k=>({key:k as Kind,label:t.kinds[k as Kind],count:counts[k as Kind]}))];
 
- return <DrawnFrame drawing={2} variant="nt"><section className={styles.root} lang={lang} data-care-chart>
+ return <DrawnFrame wrap={Dw2} variant="nt"><section className={styles.root} lang={lang} data-care-chart>
   <DrawnHead icon={ClipboardCheck} title={t.title} lead={t.intro} actions={uuid.test(patient)?<>
     <button type="button" className="nt-b" disabled={loading} onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
     <button type="button" className="nt-b" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button></>:undefined}/>

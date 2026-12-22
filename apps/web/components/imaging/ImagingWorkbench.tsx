@@ -1,4 +1,6 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw8";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
 import {serverMessage as generalMessage,stateLabel} from "../../lib/clinical/server-message";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";

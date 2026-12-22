@@ -11,6 +11,7 @@
  */
 import {DecisionsCard} from "../../hr/people/Decisions";
 import {PeopleFrame} from "../../hr/people/Frame";
+import {Dw12} from "../../drawn/Dw12"; // after the HR sheets and before the workspace kit, whose overrides must come after it
 import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,Search,type LucideIcon} from "lucide-react";
 import {Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CriticalAlert,StateMessage} from "../../dashboards/kit";
@@ -808,7 +809,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const allowed=MENUS[role].includes(view);
  const ctx={L,doc};
  return <>
-  <Dw n="12" home={view==="home"} attrs={{"data-director-workspace":"","data-view":view,lang:L}}>
+  <Dw wrap={Dw12} home={view==="home"} attrs={{"data-director-workspace":"","data-view":view,lang:L}}>
    <DwCtx.Provider value={ctx}><div className={dirCss.page}>
     {askedRole&&<p className="note">{TITLE[role][L==="fr"?1:0]}</p>}
     {allowed?body[view]:<Head icon={ShieldAlert} title={tr("Not allowed","Non autorisé")} sub={tr("Your job cannot open this page.","Votre poste ne permet pas d’ouvrir cette page.")}><Btn primary icon={ArrowLeft} label={tr("Back to work","Revenir")} onClick={()=>go("home")}/></Head>}

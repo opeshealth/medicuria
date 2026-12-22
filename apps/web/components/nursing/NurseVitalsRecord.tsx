@@ -15,6 +15,8 @@
  * request verification for each reading), on the stay's revision read from /summary. One set of observation and command ids per intent:
  * a retry after a lost answer resends the same commands and skips the ones already confirmed, so no reading is stored twice.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw3";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";

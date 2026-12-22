@@ -5,6 +5,8 @@
  * cards, with one honest line naming what is missing and, where the work is already done on an existing stores or procurement screen, a
  * link to that screen under the drawn list. Request figures come only from the stock request service; nothing is made up.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw7";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {CirclePlus,Activity,ArrowLeftRight,ArrowRight,ArrowRightLeft,BookOpen,Box,BriefcaseMedical,Calculator,CalendarClock,ChartColumn,CircleHelp,ClipboardCheck,Diff,FileBadge,FileOutput,

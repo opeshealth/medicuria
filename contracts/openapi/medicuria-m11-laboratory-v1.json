@@ -227,6 +227,45 @@
     }
    }
   },
+  "/api/v1/clinical/lab/config/retirements": {
+   "get": {
+    "operationId": "listLabRetirementProposals",
+    "summary": "Proposals to retire a configuration version, open ones first, with what they would retire (V1178)",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/order-flow-settings": {
    "get": {
     "operationId": "getOrderFlowSettings",
@@ -993,6 +1032,84 @@
    "get": {
     "operationId": "getBenchWorklist",
     "summary": "Received specimens awaiting results (no analyzer binding: M36), at most 500, with requestedAt (when the order was placed) beside receivedAt, testNames, patientRecordNumber and, where the patient register is connected, administrativeSex, ageYears and ageEstimated",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/analyser-messages": {
+   "get": {
+    "operationId": "listAnalyserMessages",
+    "summary": "Analyser messages whose sample number the laboratory does not know, WAITING first, then MATCHED and REJECTED (V1179). Facility-wide laboratory view (lab:facility) only. At most 500; total and waiting are the full counts",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/analyser-connections": {
+   "get": {
+    "operationId": "listAnalyserConnections",
+    "summary": "Connection log: each source with its last message and today's count, and the latest messages (at most 500; total is the full count). Reports what arrived, never whether a line is up. Needs lab:facility too",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1876,6 +1993,330 @@
     }
    }
   },
+  "/api/v1/clinical/lab/reports/range/{range}": {
+   "get": {
+    "operationId": "labReportRange",
+    "summary": "The drawn laboratory reports between two hospital days, both included (yyyy-MM-dd_yyyy-MM-dd, at most one year)",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    },
+    "parameters": [
+     {
+      "name": "range",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/lab/reports/range/{range}/{section}": {
+   "get": {
+    "operationId": "labReportRangeSection",
+    "summary": "The same reports for one laboratory section (sectionCode of the test catalogue). Quality control belongs to analyzers and is not cut by section",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    },
+    "parameters": [
+     {
+      "name": "range",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "section",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/lab/day-figures": {
+   "get": {
+    "operationId": "getLabDayFigures",
+    "summary": "Dashboard tiles: samplesReceived, resultsVerified, inProgress and pending for today so far and for the previous day up to the same hour (hospital time zone), and late, the orders past their target now. Needs lab:facility too",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/qc-summary": {
+   "get": {
+    "operationId": "getQcSummary",
+    "summary": "Quality control today against the daily control plan: analyzersPlanned, analyzersDone, controlsDue, failedToday, warningsThisWeek, and each planned control with its target, tolerance and today's run (V1178)",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/tasks": {
+   "get": {
+    "operationId": "listLabTasks",
+    "summary": "Laboratory tasks, open ones first: every task for the facility-wide laboratory view or the supervisor, otherwise the caller's own. At most 500; total is the full count (V1178)",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createLabTask",
+    "summary": "Write a laboratory task and give it to a person or to nobody yet (V1178)",
+    "x-required-capability": "lab:config_propose",
+    "x-outbox-events": [
+     "lab.task.created"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "priority",
+         "taskKind",
+         "what"
+        ],
+        "properties": {
+         "assigneeId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "dueAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "priority": {
+          "type": "string",
+          "enum": [
+           "ROUTINE",
+           "URGENT",
+           "ASAP",
+           "STAT"
+          ]
+         },
+         "taskKind": {
+          "type": "string",
+          "enum": [
+           "BENCH",
+           "SAMPLES",
+           "QUALITY_CONTROL",
+           "EQUIPMENT",
+           "STOCK",
+           "OTHER"
+          ]
+         },
+         "what": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/outside-labs": {
    "get": {
     "operationId": "listOutsideLaboratories",
@@ -2122,7 +2563,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, and managerMayValidate (V1208, m08.manager.mayValidate, on by default; when off the laboratory manager job is refused validation and release with 403 manager_validation_off). readerIsSupervisor and settingsShown say what applies to the caller",
+    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories. readerIsSupervisor and settingsShown say what applies to the caller",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2224,7 +2665,8 @@
           "minimum": 0
          },
          "managerMayValidate": {
-          "type": "boolean"
+          "type": "string",
+          "maxLength": 400
          },
          "phoneAcknowledgement": {
           "type": "boolean"
@@ -2445,6 +2887,174 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/config/versions/{id}/retirement": {
+   "post": {
+    "operationId": "proposeLabRetirement",
+    "summary": "Propose to retire an active version, with its source and a note; nothing changes until another person approves (V1178)",
+    "x-required-capability": "lab:config_propose",
+    "x-outbox-events": [
+     "lab.retirement.proposed"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "sourceRef"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "sourceRef": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/config/retirements/{id}/review": {
+   "post": {
+    "operationId": "reviewLabRetirement",
+    "summary": "APPROVE retires the version in the same step, REJECT needs a note; never by the proposer (V1178)",
+    "x-required-capability": "lab:config_review",
+    "x-outbox-events": [
+     "lab.retirement.approved",
+     "lab.retirement.rejected",
+     "lab.config.retired"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "decision"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "decision": {
+          "type": "string",
+          "description": "ACTIVATE | REJECT on configuration review; APPROVE | REJECT on a proposal to retire; VERIFIED | RETURNED on result verification"
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
          }
         }
        }
@@ -3596,6 +4206,170 @@
     }
    }
   },
+  "/api/v1/clinical/lab/analyser-messages/{id}/match": {
+   "post": {
+    "operationId": "matchAnalyserMessage",
+    "summary": "Tie a waiting message to a received sample and say how it was checked: the value becomes an ENTERED result in the caller's name, so another person verifies it (V1179). Needs lab:facility too",
+    "x-required-capability": "lab:result_enter",
+    "x-outbox-events": [
+     "lab.analyser_message.matched",
+     "lab.result.entered"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "accessionNo",
+         "checkedHow",
+         "commandId"
+        ],
+        "properties": {
+         "accessionNo": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "checkedHow": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/analyser-messages/{id}/reject": {
+   "post": {
+    "operationId": "rejectAnalyserMessage",
+    "summary": "Close a waiting message that belongs to no sample, with a reason; it stays on record (V1179). Needs lab:facility too",
+    "x-required-capability": "lab:result_enter",
+    "x-outbox-events": [
+     "lab.analyser_message.rejected"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reasonCode": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/results/{id}/supersede": {
    "post": {
     "operationId": "supersedeLabResult",
@@ -4679,6 +5453,280 @@
     }
    }
   },
+  "/api/v1/clinical/lab/qc-plan": {
+   "post": {
+    "operationId": "changeQcPlan",
+    "summary": "Set the daily control of one analyzer and level (new version; expectedVersion 0 when there was none). daily false ends it (V1178)",
+    "x-required-capability": "lab:config_propose",
+    "x-outbox-events": [
+     "lab.qc_plan.changed"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "analyzerCode",
+         "commandId",
+         "controlLevel",
+         "daily",
+         "expectedVersion"
+        ],
+        "properties": {
+         "analyzerCode": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "controlLevel": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "controlName": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "daily": {
+          "type": "boolean"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "targetValue": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "tolerance": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "unit": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/tasks/{id}/assign": {
+   "post": {
+    "operationId": "assignLabTask",
+    "summary": "Give an open task to another person, or to nobody when assigneeId is not sent (V1178)",
+    "x-required-capability": "lab:config_propose",
+    "x-outbox-events": [
+     "lab.task.assigned"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "assigneeId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "dueAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/tasks/{id}/progress": {
+   "post": {
+    "operationId": "progressLabTask",
+    "summary": "STARTED or DONE by the person the task is given to; CANCELLED by the laboratory supervisor (V1178)",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [
+     "lab.task.progressed"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "progress"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "progress": {
+          "type": "string",
+          "enum": [
+           "STARTED",
+           "DONE",
+           "CANCELLED"
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/outside-labs/{id}/approve": {
    "post": {
     "operationId": "approveOutsideLaboratory",
@@ -5221,1053 +6269,6 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/config/retirements": {
-   "get": {
-    "operationId": "listLabRetirementProposals",
-    "summary": "Proposals to retire a configuration version, open ones first, with what they would retire (V1178)",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/analyser-messages": {
-   "get": {
-    "operationId": "listAnalyserMessages",
-    "summary": "Analyser messages whose sample number the laboratory does not know, WAITING first, then MATCHED and REJECTED (V1179). Facility-wide laboratory view (lab:facility) only. At most 500; total and waiting are the full counts",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/analyser-connections": {
-   "get": {
-    "operationId": "listAnalyserConnections",
-    "summary": "Connection log: each source with its last message and today's count, and the latest messages (at most 500; total is the full count). Reports what arrived, never whether a line is up. Needs lab:facility too",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/reports/range/{range}": {
-   "get": {
-    "operationId": "labReportRange",
-    "summary": "The drawn laboratory reports between two hospital days, both included (yyyy-MM-dd_yyyy-MM-dd, at most one year)",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    },
-    "parameters": [
-     {
-      "name": "range",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ]
-   }
-  },
-  "/api/v1/clinical/lab/reports/range/{range}/{section}": {
-   "get": {
-    "operationId": "labReportRangeSection",
-    "summary": "The same reports for one laboratory section (sectionCode of the test catalogue). Quality control belongs to analyzers and is not cut by section",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    },
-    "parameters": [
-     {
-      "name": "range",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "section",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ]
-   }
-  },
-  "/api/v1/clinical/lab/day-figures": {
-   "get": {
-    "operationId": "getLabDayFigures",
-    "summary": "Dashboard tiles: samplesReceived, resultsVerified, inProgress and pending for today so far and for the previous day up to the same hour (hospital time zone), and late, the orders past their target now. Needs lab:facility too",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/qc-summary": {
-   "get": {
-    "operationId": "getQcSummary",
-    "summary": "Quality control today against the daily control plan: analyzersPlanned, analyzersDone, controlsDue, failedToday, warningsThisWeek, and each planned control with its target, tolerance and today's run (V1178)",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/tasks": {
-   "get": {
-    "operationId": "listLabTasks",
-    "summary": "Laboratory tasks, open ones first: every task for the facility-wide laboratory view or the supervisor, otherwise the caller's own. At most 500; total is the full count (V1178)",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
-     }
-    }
-   },
-   "post": {
-    "operationId": "createLabTask",
-    "summary": "Write a laboratory task and give it to a person or to nobody yet (V1178)",
-    "x-required-capability": "lab:config_propose",
-    "x-outbox-events": [
-     "lab.task.created"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId",
-         "priority",
-         "taskKind",
-         "what"
-        ],
-        "properties": {
-         "assigneeId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "dueAt": {
-          "type": "string",
-          "format": "date-time"
-         },
-         "note": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "priority": {
-          "type": "string",
-          "enum": [
-           "ROUTINE",
-           "URGENT",
-           "ASAP",
-           "STAT"
-          ]
-         },
-         "taskKind": {
-          "type": "string",
-          "enum": [
-           "BENCH",
-           "SAMPLES",
-           "QUALITY_CONTROL",
-           "EQUIPMENT",
-           "STOCK",
-           "OTHER"
-          ]
-         },
-         "what": {
-          "type": "string",
-          "maxLength": 400
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/config/versions/{id}/retirement": {
-   "post": {
-    "operationId": "proposeLabRetirement",
-    "summary": "Propose to retire an active version, with its source and a note; nothing changes until another person approves (V1178)",
-    "x-required-capability": "lab:config_propose",
-    "x-outbox-events": [
-     "lab.retirement.proposed"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId",
-         "sourceRef"
-        ],
-        "properties": {
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "note": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "sourceRef": {
-          "type": "string",
-          "maxLength": 400
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/config/retirements/{id}/review": {
-   "post": {
-    "operationId": "reviewLabRetirement",
-    "summary": "APPROVE retires the version in the same step, REJECT needs a note; never by the proposer (V1178)",
-    "x-required-capability": "lab:config_review",
-    "x-outbox-events": [
-     "lab.retirement.approved",
-     "lab.retirement.rejected",
-     "lab.config.retired"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId",
-         "decision"
-        ],
-        "properties": {
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "decision": {
-          "type": "string",
-          "description": "ACTIVATE | REJECT on configuration review; APPROVE | REJECT on a proposal to retire; VERIFIED | RETURNED on result verification"
-         },
-         "note": {
-          "type": "string",
-          "maxLength": 400
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/analyser-messages/{id}/match": {
-   "post": {
-    "operationId": "matchAnalyserMessage",
-    "summary": "Tie a waiting message to a received sample and say how it was checked: the value becomes an ENTERED result in the caller's name, so another person verifies it (V1179). Needs lab:facility too",
-    "x-required-capability": "lab:result_enter",
-    "x-outbox-events": [
-     "lab.analyser_message.matched",
-     "lab.result.entered"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "accessionNo",
-         "checkedHow",
-         "commandId"
-        ],
-        "properties": {
-         "accessionNo": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "checkedHow": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/analyser-messages/{id}/reject": {
-   "post": {
-    "operationId": "rejectAnalyserMessage",
-    "summary": "Close a waiting message that belongs to no sample, with a reason; it stays on record (V1179). Needs lab:facility too",
-    "x-required-capability": "lab:result_enter",
-    "x-outbox-events": [
-     "lab.analyser_message.rejected"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId",
-         "reasonCode"
-        ],
-        "properties": {
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "reasonCode": {
-          "type": "string",
-          "maxLength": 400
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/qc-plan": {
-   "post": {
-    "operationId": "changeQcPlan",
-    "summary": "Set the daily control of one analyzer and level (new version; expectedVersion 0 when there was none). daily false ends it (V1178)",
-    "x-required-capability": "lab:config_propose",
-    "x-outbox-events": [
-     "lab.qc_plan.changed"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "analyzerCode",
-         "commandId",
-         "controlLevel",
-         "daily",
-         "expectedVersion"
-        ],
-        "properties": {
-         "analyzerCode": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "controlLevel": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "controlName": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "daily": {
-          "type": "boolean"
-         },
-         "expectedVersion": {
-          "type": "integer",
-          "minimum": 0
-         },
-         "targetValue": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "tolerance": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "unit": {
-          "type": "string",
-          "maxLength": 400
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/tasks/{id}/assign": {
-   "post": {
-    "operationId": "assignLabTask",
-    "summary": "Give an open task to another person, or to nobody when assigneeId is not sent (V1178)",
-    "x-required-capability": "lab:config_propose",
-    "x-outbox-events": [
-     "lab.task.assigned"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId",
-         "expectedVersion"
-        ],
-        "properties": {
-         "assigneeId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "dueAt": {
-          "type": "string",
-          "format": "date-time"
-         },
-         "expectedVersion": {
-          "type": "integer",
-          "minimum": 0
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/tasks/{id}/progress": {
-   "post": {
-    "operationId": "progressLabTask",
-    "summary": "STARTED or DONE by the person the task is given to; CANCELLED by the laboratory supervisor (V1178)",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [
-     "lab.task.progressed"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId",
-         "expectedVersion",
-         "progress"
-        ],
-        "properties": {
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "expectedVersion": {
-          "type": "integer",
-          "minimum": 0
-         },
-         "progress": {
-          "type": "string",
-          "enum": [
-           "STARTED",
-           "DONE",
-           "CANCELLED"
-          ]
          }
         }
        }

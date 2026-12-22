@@ -1988,6 +1988,20 @@
                   },
                   "commandId": {
                     "type": "string"
+                  },
+                  "lot": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Batch of the gift; optional, null when not known yet."
+                  },
+                  "bin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Bin the gift stands in; optional, null when not known yet."
                   }
                 }
               }
@@ -2111,6 +2125,28 @@
                   },
                   "commandId": {
                     "type": "string"
+                  },
+                  "lot": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Batch of the lent or borrowed stock; optional."
+                  },
+                  "bin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Bin of the lent or borrowed stock; optional."
+                  },
+                  "expiryDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "Expiry date of the batch; optional."
                   }
                 }
               }
@@ -6520,10 +6556,6 @@
                   "currency": {
                     "type": "string"
                   },
-                  "commandId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
                   "lines": {
                     "type": "array",
                     "items": {
@@ -6547,6 +6579,10 @@
                         }
                       }
                     }
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }

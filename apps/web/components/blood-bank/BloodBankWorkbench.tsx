@@ -4,6 +4,9 @@
  * verification, transfusion monitoring. Every read and action goes through the /api/blood-bank/proxy BFF. Nothing is assumed here: storage
  * locations, screening rules and compatibility rules are the hospital's own, and with no approved rule the service blocks the action.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw16";
+import "../drawn/Dw17";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
 import {Activity,Check,CheckCheck,CircleAlert,CircleCheck,CircleX,ClipboardCheck,Eye,FlaskConical,PackagePlus,Play,Plus,Printer,RotateCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube,Trash2,Undo2,Unlock,UserSearch} from "lucide-react";

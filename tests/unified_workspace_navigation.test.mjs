@@ -318,7 +318,10 @@ const DRAWN_9_21=[["R31","9-hr","HR officer"],["R31R","9-hr","HR officer"],["JOB
  ["R52","19-health-programmes","Clinician"],["R51","19-health-programmes","Surveillance officer"],["R53","19-health-programmes","Coverage officer"],["R54","19-health-programmes","Finance officer"],["R55","19-health-programmes","Hospital director"],
  ["R18P","20-patient-portal-staff-phone","Administrator"],
  ["R37","21-records-corrections","Medical records officer"],["JOB-MEDICALRECORDSOFFICER","21-records-corrections","Medical records officer"],["R09","21-records-corrections","Appointments clerk"]];
-const DRAWN_EXTRA={"15-administration-it|System administrator":["Module competency"],"15-administration-it|Security and privacy officer":["Data erasure requests"],
+// A ward manager is drawn in two drawings: 14 (the wards) and 13 (theatre). The one menu holds both, so theatre's three pages follow the ward pages; the
+// hospital setting theatre_ward_manager_menu can hide them.
+const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a procedure","Readiness"],
+ "15-administration-it|System administrator":["Module competency"],"15-administration-it|Security and privacy officer":["Data erasure requests"],
  "17-insurance-referrals-transport|Transport dispatcher":["Trip costs"],"17-insurance-referrals-transport|Ambulance crew":["Trip costs"],
  "18-support-services-clinics|Dietitian":["Meal substitutions","Kitchen incidents"],"18-support-services-clinics|Kitchen lead":["Meal substitutions","Kitchen incidents"],
  "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};

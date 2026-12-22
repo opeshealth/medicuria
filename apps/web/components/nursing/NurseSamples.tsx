@@ -15,6 +15,8 @@
  * from the expected number, and the service refuses a mismatch (label_mismatch); the container is named by the nurse. The drawing has no
  * read-back or container field: both are added to the drawn card (CONFLICTS in FILES.md). One command id per intent: a lost answer replays.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Clock,FlaskConical,MousePointerClick,NotebookText,Printer,ScanBarcode,Send,TestTube,TriangleAlert} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

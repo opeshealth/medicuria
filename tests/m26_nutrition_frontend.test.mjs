@@ -119,7 +119,7 @@ test("client call() never throws: offline, HTTP failures, and success are classi
 
 test("the four canonical routes and the guarded proxy exist", () => {
  // legacy module URLs only redirect; the canonical workstation route maps each screen id to its component
- const canonical = read("app/workforce/clinical/[screenId]/page.tsx");
+ const canonical = read("app/workforce/clinical/[screenId]/page.tsx")+read("app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
  for (const [dir, comp, id] of [["worklist", "Worklist", "M26-S01"], ["orders", "Orders", "M26-S02"], ["production", "Production", "M26-S03"], ["delivery", "Delivery", "M26-S04"]]) {
   const page = `app/workforce/nutrition/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);

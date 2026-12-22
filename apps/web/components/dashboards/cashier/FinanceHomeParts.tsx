@@ -8,6 +8,7 @@ import type {LucideIcon} from "lucide-react";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {fill,initials,type Lang,type Src,type T,type Who} from "./finance-home";
+import "../../drawn/Dw1"; // the drawing's own sheet first: the overrides below come after it
 import "../../billing-and-cashier/cx/cx-overrides.css";
 
 /* total-cashier (13 Dec 2026): the homes use the drawing's own CSS (cx.module.css, copied from 1-cashier-billing-finance.html); the old

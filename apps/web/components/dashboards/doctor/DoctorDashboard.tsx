@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode,type Ref} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
@@ -9,7 +9,7 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
-import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,navigable,nextToAttend,queueCounts,resultsToReview,shortRef,acuityCounts,parseBloodAsked,
+import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,HOME_LINES,readyOnHome,navigable,nextToAttend,queueCounts,resultsToReview,shortRef,acuityCounts,parseBloodAsked,
  type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
@@ -319,7 +319,7 @@ export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lan
 function DoctorDashboardDesk({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
  const [day,setDay]=useState<string|null>(null);
- const read=useDoctorData(state,day);
+ const read=useDoctorData(state,day,"home");
  // The queue is read once, by the queue panel; its answer feeds the counts and the large actions (QueueRead -> rows and a phase).
  const [queue,setQueue]=useState<QueueRead|null>(null),[reload,setReload]=useState(0);
  const queuePhase:Loaded=!queue?"loading":queue.state==="ready"?(queue.entries.length?"ready":"empty"):queue.state==="failed"?"unavailable":queue.state==="hidden"?"off":queue.state;
@@ -371,7 +371,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const needsHref=resultsHref??(worklist?worklist+"?list=needs":undefined);
  const followUpsHref=navigable(state.statuses.M02)?routes.get("M02-S04"):undefined;
  // The drawn "Results ready" card shows two lines: the results that are not already the critical alert, else the critical ones.
- const plain=results.filter(r=>!r.critical),readyResults=(plain.length?plain:results).slice(0,2);
+ const readyResults=readyOnHome(d);
  const resultWhat=(r:Result)=>r.critical?(r.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)
   :t.verifiedWhat.replace("{what}",r.source==="imaging"?(r.procedure??t.imaging):t.labResult+(r.interpretation?" · "+plainCode(r.interpretation,lang):""));
  // A critical imaging finding is acknowledged by the doctor on M12-S01; M12-S07 is the radiologist's verification queue.
@@ -419,7 +419,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
      <div className={styles.items} data-doctor-attention>
       {attentionDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
       {critical.length+attention.length+returned.items.length>0?<ul>
-        {critical.slice(0,2).map(r=><li key={"c"+(r.source??"")+r.id}><ScreenLink screen={resultScreen(r)} className={styles.item+" "+styles.itemUrgent} patientId={r.patientId}>
+        {critical.slice(0,HOME_LINES).map(r=><li key={"c"+(r.source??"")+r.id}><ScreenLink screen={resultScreen(r)} className={styles.item+" "+styles.itemUrgent} patientId={r.patientId}>
          <SideItem patient main={nameOf(r.patientId)} sub={mrn(r.patientId,lang)} side={resultWhat(r)} sideSub={t.reviewRequired}/></ScreenLink></li>)}
         {returned.items.length>0&&<li key="returned" data-doctor-returned="">{ordersHref?<Link href={ordersHref} className={styles.item+" "+styles.itemUrgent} onClick={e=>workspaceNavigationIntent(e,ordersHref)}>
          <SideItem main={returnedWords(lang)} side={t.attentionCount.replace("{n}",String(returned.items.length))}/></Link>
@@ -511,12 +511,38 @@ function HourColumns({lang,starts,timeZone}:{lang:Lang;starts:readonly string[];
   <span className={styles.hourWord}>{String(h).padStart(2,"0")}h</span></div>;})}</div>;
 }
 
+/** The longest a card below the screen waits before it is read anyway (for printing and screen readers). */
+const BELOW_WAIT_MS=4000;
+/** True once the card is about to be scrolled into view, or after a short wait: a card nobody sees yet does not compete with the queue and the alerts. */
+function useNearScreen(){
+ const ref=useRef<HTMLElement>(null),[near,setNear]=useState(false);
+ useEffect(()=>{
+  const el=ref.current;
+  if(!el||typeof IntersectionObserver==="undefined"){setNear(true);return;}
+  const show=()=>{setNear(true);stop();};
+  const seen=new IntersectionObserver(all=>{if(all.some(x=>x.isIntersecting))show();},{rootMargin:"200px"});
+  const timer=setTimeout(show,BELOW_WAIT_MS);
+  const stop=()=>{seen.disconnect();clearTimeout(timer);window.removeEventListener("beforeprint",show);};
+  seen.observe(el);window.addEventListener("beforeprint",show);
+  return stop;
+ },[]);
+ return {ref,near};
+}
+
 /** "Latest activity": the caller's own recent actions (server reads only the caller's own audit rows). The drawn table keeps its header and frame. */
-function LatestActivity({lang,t,w}:{lang:Lang;t:T;w:(typeof HOME_WORDS)[Lang]}){
- const read=useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=8",parseOwnActivity);
+function LatestActivity(p:ActivityWords){
+ const {ref,near}=useNearScreen();
+ // Not asked yet is drawn as "reading": it must never look like a list that could not be read, or like an empty one.
+ return near?<ActivityRead {...p}/>:<ActivityCard {...p} read={{phase:"reading",data:null}} cardRef={ref}/>;
+}
+type ActivityWords={lang:Lang;t:T;w:(typeof HOME_WORDS)[Lang]};
+function ActivityRead(p:ActivityWords){
+ return <ActivityCard {...p} read={useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=8",parseOwnActivity)}/>;
+}
+function ActivityCard({lang,t,w,read,cardRef}:ActivityWords&{read:ReturnType<typeof useJsonRead<ActivityItem[]>>;cardRef?:Ref<HTMLElement>}){
  const rows=(read.data??[]).slice(0,8);
  const who=usePatientIdentities(rows.map(r=>r.patientId).filter((x):x is string=>!!x));
- return <section className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase={read.phase==="ready"?(rows.length?"ready":"empty"):read.phase}>
+ return <section ref={cardRef} className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase={read.phase==="ready"?(rows.length?"ready":"empty"):read.phase}>
   <CardHead id="doctor-activity-title" icon={History} title={t.activity}/>
   <div className={styles.activityTable}><table className="tb list-rows">
    <thead><tr><th scope="col"><Clock className={styles.thIconBig} aria-hidden="true"/>{t.time}</th><th scope="col"><NotebookText className={styles.thIcon} aria-hidden="true"/>{t.colWhat}</th>

@@ -1,4 +1,7 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw3";
+import "../drawn/Dw14";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus} from "../../lib/ui/dialog";

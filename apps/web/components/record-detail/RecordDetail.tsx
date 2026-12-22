@@ -10,7 +10,7 @@ import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ClipboardList,ExternalLink,FolderOpen,History,Link2,type LucideIcon} from "lucide-react";
 import {PatientBanner} from "../dashboards/kit";
-import {DRAWING_OF,DrawnBack,DrawnFacts,DrawnFrame,DrawnHead,DrawnLinks,DrawnTable,DrawnTimeline,Panel,StateMessage,useVariant} from "./drawn-kit";
+import {DRAWING_OF,DrawnBack,DrawnFacts,DrawnFrame,DrawnHead,DrawnLinks,DrawnTable,DrawnTimeline,Panel,StateMessage,useVariant,type DrawingWrap} from "./drawn-kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber,sexShort} from "../../lib/registry/patient-search";
@@ -114,14 +114,17 @@ export function FailureMessage({failure,onRetry}:{failure:Failure;onRetry?:()=>v
   action={failure==="signin"?<Link className="button-secondary" href="/login"><ExternalLink aria-hidden="true"/>{lang==="fr"?"Se connecter":"Sign in"}</Link>:undefined}/>;
 }
 
-/** The page frame. `kind` names the record so the way back goes to the list it is opened from. */
-export function RecordPage({kind,title,lead,state,onRetry,actions,children}:{
- kind:RecordKind;title:string;lead?:string;state:{kind:"loading"}|{kind:"ready"}|{kind:"failed";failure:Failure};onRetry:()=>void;actions?:ReactNode;children?:ReactNode;
+/**
+ * The page frame. `kind` names the record so the way back goes to the list it is opened from. `wrap` is the drawing's wrapper (Dw1, Dw5 and so on):
+ * every kind listed in DRAWING_OF must hand it in.
+ */
+export function RecordPage({kind,wrap,title,lead,state,onRetry,actions,children}:{
+ kind:RecordKind;wrap?:DrawingWrap;title:string;lead?:string;state:{kind:"loading"}|{kind:"ready"}|{kind:"failed";failure:Failure};onRetry:()=>void;actions?:ReactNode;children?:ReactNode;
 }){
  const {lang,t}=useDetailText();
  const list=RECORD_PAGES[kind].list;
  const drawn=DRAWING_OF[kind];
- if(drawn)return <DrawnFrame drawing={drawn.drawing} variant={drawn.variant}>
+ if(drawn&&wrap)return <DrawnFrame wrap={wrap} variant={drawn.variant}>
   <article lang={lang} data-record-kind={kind} data-drawing={drawn.drawing}>
    <DrawnBack href={screenPath(list)} label={t.backTo+" "+screenLabel(list,lang).toLowerCase()} icon={ArrowLeft}/>
    <DrawnHead icon={ClipboardList} title={title} lead={lead} actions={state.kind==="ready"?actions:undefined}/>

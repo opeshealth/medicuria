@@ -4,6 +4,8 @@
  * with the decimal places of the hospital's own currency list; when those are not known the amount is shown in minor units with
  * the currency code, never rounded or guessed. Issuing, cancelling, refunds and printing stay on the existing billing screens.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw1} from "../drawn/Dw1";
 import {useCallback,useMemo} from "react";
 import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -53,7 +55,7 @@ export function InvoiceDetail({invoiceId}:{invoiceId:string}){
  const i=state.kind==="ready"?state.data:null;
  const money=useMoney(i?.currency);
  const lines=rows(i?.lines),allocations=rows(i?.allocations),payments=rows(i?.payments);
- return <RecordPage kind="invoice" title={x.invoice} lead={i&&s(i.invoiceNumber)?x.number+" "+s(i.invoiceNumber):undefined} state={state} onRetry={()=>void reload()}>
+ return <RecordPage kind="invoice" wrap={Dw1} title={x.invoice} lead={i&&s(i.invoiceNumber)?x.number+" "+s(i.invoiceNumber):undefined} state={state} onRetry={()=>void reload()}>
   {i&&<>
    <RecordPatient patientId={i.patientRef}/>
    <Facts facts={[
@@ -122,7 +124,7 @@ export function PaymentDetail({paymentId}:{paymentId:string}){
  const inv=invoice.kind==="ready"?invoice.data:null;
  const money=useMoney(inv?.currency);
  const rc=receipt.kind==="ready"?receipt.data:null;
- return <RecordPage kind="payment" title={x.payment} lead={p&&s(p.receiptNumber)?x.receipt+" "+s(p.receiptNumber):undefined} state={state} onRetry={()=>void reload()}>
+ return <RecordPage kind="payment" wrap={Dw1} title={x.payment} lead={p&&s(p.receiptNumber)?x.receipt+" "+s(p.receiptNumber):undefined} state={state} onRetry={()=>void reload()}>
   {p&&<>
    {inv&&<RecordPatient patientId={inv.patientRef}/>}
    <Facts facts={[

@@ -1,4 +1,6 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw1";
 import {useDrawnSidebar} from "../app-shell/ShellControls";
 import {DrawnInsurance} from "../billing-and-cashier/cx/InsuranceRoute";
 import Link from "next/link";

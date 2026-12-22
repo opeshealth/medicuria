@@ -1,4 +1,6 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../../drawn/Dw3";
 import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from "react";
 import {NURSE_SCREEN_EXTRAS_DRAWN,readNurseScreenExtras,type NurseScreenExtras} from "../../nursing/nurse-doctor-report";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";

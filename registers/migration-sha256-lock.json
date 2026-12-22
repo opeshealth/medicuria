@@ -225,6 +225,13 @@
     "V1177__m05_own_documents_and_m10_doctor_report_settings.sql": "f030f26d94f17c1dc09c06128c96748c2c8d48f0e5970c5fd6a36d59b7bc18c9",
     "V1178__m11_lab_department_work_and_settings.sql": "85e3dadc483361e42752f3495d230e9168182fadb0384d95579a647599997ed6",
     "V1179__m11_analyser_messages.sql": "3c3c72153a3c6d5a205413ecc5f3649fae1b759eb0e55c2b464df5ba9f436d4d",
-    "V1180__m10_incident_drafts_and_additions.sql": "fd40c145794f180a1f1e7a322fd498401b481f44c899e18aa72891574c7139c1"
+    "V1180__m10_incident_drafts_and_additions.sql": "fd40c145794f180a1f1e7a322fd498401b481f44c899e18aa72891574c7139c1",
+    "V1181__m10_maternity_alerts_to_the_doctor.sql": "60c31b09c9480bc9198d14d2f6e9c55e938323c074d8d1606905548302d0fec5",
+    "V1182__m04_accepted_transfer_move_due.sql": "3c26e846e66b71fe35eebac449dba4108a9e43947334488a0f19c3e7bf484caa",
+    "V1187__m12_imaging_arrival_screening.sql": "4179c20f0715ff163658a145abbc93e087edba6ff8b196a8a7831858380b9772",
+    "V1188__m12_imaging_acquisition_machine.sql": "9137425c3f47f7a38696a56a83d680cf8850a039994e8a1cc05b36643ddeae04",
+    "V1202__m10_nurse_screen_extras_settings.sql": "a2b93830f95b0d34499717518bc7686af713e0a7006b797b28699564e5d3ed44",
+    "V1207__m10_doctor_may_report_incidents_setting.sql": "d7ff602f7024cb027539b2296e3d4f7c23b87ae5035543f8a4de2aff5495801f",
+    "V1208__m11_lab_manager_may_validate_setting.sql": "ea70bebb720d395ebf7627bcf9b3ebf15f805db808db8aef2e6b91290a3b044a"
   }
 }

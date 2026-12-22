@@ -1,5 +1,7 @@
 "use client";
 
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw20";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

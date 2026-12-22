@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";
 import {fileURLToPath} from "node:url";
 import roleNav,{dashboardProfile} from "../apps/web/lib/app-shell/role-nav.mjs";
 import {ownHomeArea,profileHome} from "../apps/web/lib/app-shell/role-profile.mjs";
@@ -18,6 +19,7 @@ function load(relative){
  const compiled=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const from=createRequire(file);
  const localRequire=name=>{
+  if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
   if(name==="next/navigation")return {useSearchParams:()=>new URLSearchParams(),usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};

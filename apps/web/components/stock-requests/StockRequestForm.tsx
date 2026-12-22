@@ -4,6 +4,8 @@
  * "Stock requests" page: choose items from the store's catalogue on the left, the request on the right, then Submit to stock office
  * or Save draft. The catalogue, the available figures, the request number and every check come from the server.
  */
+// The reception sheet before reception-kit, whose overrides must come after it.
+import "../drawn/Dw4";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";

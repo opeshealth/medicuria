@@ -28,6 +28,9 @@ export function parseQueue(body:unknown):QueueTicket[]|null;
 export function sourceUrl(source:Source,now?:Date):string;
 export function navigable(status?:string):boolean;
 export function selectSources(statuses:Record<string,string|undefined>|undefined):Source[];
+export type DoctorView="home"|"notes"|"lists";
+export const VIEW_SOURCES:Readonly<Record<DoctorView,readonly SourceId[]|undefined>>;
+export function viewSources(statuses:Record<string,string|undefined>|undefined,view?:DoctorView):Source[];
 export function readPhase(status:number,rows:unknown[]|null):Phase;
 export function parseName(body:unknown):PatientName|null;
 export function parsePlacement(body:unknown):Placement|null;
@@ -42,6 +45,9 @@ export function assignedPatients(assigned:Encounter[]|undefined,placements?:Reco
 export function resultsToReview(data:{labCritical?:Result[];labResults?:Result[];imagingResults?:Result[]}):Result[];
 export function urgentItems(data:Data):Urgent[];
 export function criticalResults(data:Data):Result[];
+export const HOME_LINES:number;
+export function readyOnHome(data:Data):Result[];
+export function homePatients(data:Data):Result[][];
 export function attentionItems(data:Data):Urgent[];
 export function queueCounts(rows:QueueTicket[]|undefined):{waiting:number;inConsultation:number};
 /** The stages after the consultation has started (consultation-queue/my-stages). `partial`: the read was cut or imaging may not be read, so patients may be missing. */

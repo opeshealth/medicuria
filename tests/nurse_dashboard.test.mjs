@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync,statSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const appRequire=createRequire(path.join(root,"apps/web/package.json"));
@@ -26,7 +27,8 @@ function load(file){
  const module={exports:{}};cache.set(file,module);
  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const from=createRequire(file);
- new Function("require","module","exports",out)(name=>{
+ const localRequire=name=>{
+  if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
@@ -35,7 +37,8 @@ function load(file){
   if(name.includes("navigation-intent"))return {workspaceNavigationIntent(){}};
   if(name.startsWith(".")){const r=resolveLocal(file,name);if(r)return load(r);}
   return from(name);
- },module,module.exports);return module.exports;
+ };
+ new Function("require","module","exports",out)(localRequire,module,module.exports);return module.exports;
 }
 const {NurseDashboard}=load(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"));
 
@@ -238,7 +241,9 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
 
 test("ModuleHome hands nursing areas to this home with a small hook and keeps the generic cards for others",()=>{
  const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
- assert.match(src,/import \{NurseDashboard,isNursingArea\} from "\.\.\/dashboards\/nurse\/NurseDashboard";/);
+ // The home is loaded for the nurse alone; which areas are nursing is asked without loading it.
+ assert.match(src,/const NurseDashboard=dynamic\(\(\)=>import\("\.\.\/dashboards\/nurse\/NurseDashboard"\)\.then\(m=>m\.NurseDashboard\)\);/);
+ assert.match(src,/import \{isNursingArea\} from "\.\.\/\.\.\/lib\/dashboards\/nurse\.mjs";/);
  assert.match(src,/isNursingArea\(workArea\)/);assert.match(src,/nurse\?<NurseDashboard state=\{state\} lang=\{lang\} workArea=\{workArea\}\/>/);
  assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/);
 });

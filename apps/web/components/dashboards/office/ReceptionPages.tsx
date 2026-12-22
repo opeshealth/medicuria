@@ -36,6 +36,7 @@ import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferF
 import {historyLabel} from "../../scheduling/appointment-detail.mjs";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
+import type {RECEPTION_PAGES} from "./reception-views";
 
 /**
  * The reception drawing's own pages (4-reception.html, 13 December 2026), opened from the drawn menu as /workforce?desk=<page>.
@@ -45,7 +46,6 @@ import {StockPage} from "./ReceptionStock";
  * place, switched off or empty, and says "Not available yet": nothing is invented.
  */
 type Lang="en"|"fr";
-export const RECEPTION_PAGES=["identify","register","appointments","queue","patients","documents","messages","workday","tasks","handover","incidents","team","reports","help","stock"] as const;
 export type ReceptionPageId=(typeof RECEPTION_PAGES)[number]|"arrivals";
 type PointsState={kind:"loading"|"denied"|"failed"}|{kind:"ready";points:Point[];canManage?:boolean};
 type Appt={id?:unknown;patientId?:unknown;startsAt?:unknown;status?:unknown;resourceCode?:unknown};

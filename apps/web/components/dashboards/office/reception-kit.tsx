@@ -4,7 +4,6 @@ import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart
 import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {Dw4} from "../../drawn/Dw4";
 import "./reception-overrides.css";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 
@@ -101,10 +100,6 @@ export function reason(a:Arrival,lang:Lang){
 }
 export const initials=(n:string)=>n.split(/\s+/).filter(w=>/^\p{L}/u.test(w)).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 
-/** The reception screen: the drawing's own sheet (Dw4 loads 4-reception.css and emits .dw-4 > .cx) around one `.cx-home` page. */
-export function Home({children,className,...rest}:{children:ReactNode;className?:string;style?:CSSProperties;[k:`data-${string}`]:string|undefined}){
- return <Dw4><div className={"cx-home"+(className?" "+className:"")} {...rest}>{children}</div></Dw4>;
-}
 export function Head({icon:I,title,sub,acts}:{icon:LucideIcon;title:string;sub:string;acts?:ReactNode}){
  return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div>
   {acts&&<div className="cx-acts">{acts}</div>}</div>;

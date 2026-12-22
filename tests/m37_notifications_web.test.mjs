@@ -165,8 +165,8 @@ test("M37-S03 names receivers without typed ids, sets the critical note rule, an
  assert.ok(part("en").includes("notNamed"));assert.deepEqual(part("en"),part("fr"));
  assert.ok(note.includes("settings/critical-acknowledgement-note")&&note.includes("{rule,expectedRevision:revision}")&&wb.includes("<CriticalNoteRule "));
  const pages=read(root+"components/dashboards/office/ReceptionPages.tsx"),desk=read(root+"components/dashboards/office/ReceptionDesk.tsx");
- for (const k of ["heldAny","heldNoReceiver","heldNobodyOnDuty","msgHeld"]) assert.equal(pages.split(k+":").length-1,2,k+" present in EN and FR");
- assert.equal(desk.split("alertHeld:").length-1,2);assert.ok(desk.includes('held_reason==="role_not_addressable"'));
+ for (const k of ["heldAny","heldNoReceiver","heldNobodyOnDuty","msgHeld"]) assert.equal(pages.split(k+":\"").length-1,2,k+" present in EN and FR"); // the defined texts, not a use of the word before a colon
+ assert.equal(desk.split("alertHeld:\"").length-1,2);assert.ok(desk.includes('setSt("unsure");const seen=await alertOutcome(item?.id);setSt(seen==="told"?"sent":seen);'),"alerted is said only after delivery");
 });
 
 test("M37-S03 role route form validation mirrors the server rules", async () => {

@@ -21,11 +21,14 @@ import type {PrintedDoc} from "../../billing-and-cashier/PrintPreview";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
-import {ReceptionDesk,RECEPTION_VIEWS,type ReceptionWho} from "./ReceptionDesk";
+import type {ReceptionWho} from "./ReceptionDesk";
+import {RECEPTION_VIEWS} from "./reception-views";
 import {useSearchParams} from "next/navigation";
-import {FinanceHome,financeJobFor} from "../cashier/FinanceHome";
-import type {Job as FinanceJob} from "../cashier/finance-home";
+import {financeJobFor,type Job as FinanceJob} from "../cashier/finance-home";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+/** Reception and the billing jobs each load their own home and stylesheet. The server still renders it, styled, so there is no loading state to show. */
+const ReceptionDesk=dynamic(()=>import("./ReceptionDesk").then(m=>m.ReceptionDesk));
+const FinanceHome=dynamic(()=>import("../cashier/FinanceHome").then(m=>m.FinanceHome));
 /** The embedded billing workbench is large and only the finance home shows it: load it on demand, in the browser, after the home has painted. */
 const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";

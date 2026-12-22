@@ -624,7 +624,7 @@ final class LabPgIntegrationTest {
       INSERT INTO lab_orders (tenant_id,facility_id,order_id,command_id,patient_id,encounter_id,
         ordering_clinician_id,priority,status,requested_at,accepted_at,accepted_by)
       SELECT ?,?,gen_random_uuid(),gen_random_uuid(),?,gen_random_uuid(),?,'ROUTINE','RECEIVED',at,at,?
-      FROM anchor CROSS JOIN generate_series(1,200)
+      FROM anchor CROSS JOIN generate_series(1,500)
       RETURNING *
     ), specimens AS (
       SELECT q.*, 'LAB' || lpad(translate(upper(to_hex((row_number() OVER ())::int)), '01','GH'),10,'Z') AS label
@@ -642,8 +642,10 @@ final class LabPgIntegrationTest {
   var facilityQueues = new LabOrderService(fx.kernel(facilityReader));
   var facilityOrders = facilityQueues.listOrders(facilityReader, "RECEIVED", null);
   var facilityBench = facilityQueues.worklist(facilityReader);
-  assertEquals(100, facilityOrders.size());
-  assertEquals(200, facilityBench.size());
+  // Both lists are cut at 500 rows; the order list also says how many match (the 500 seeded orders and the allowed one).
+  assertEquals(500, facilityOrders.size());
+  assertEquals(500, facilityBench.size());
+  assertEquals(501L, ((Number) facilityQueues.listOrdersPage(facilityReader, "RECEIVED", null).get("total")).longValue());
   assertFalse(facilityOrders.stream().anyMatch(row -> allowed.order().toString().equals(row.get("orderId"))));
   assertFalse(facilityBench.stream().anyMatch(row -> allowed.specimen().toString().equals(row.get("specimenId"))));
 
@@ -653,6 +655,7 @@ final class LabPgIntegrationTest {
   assertEquals(expectedOrder, queues.listOrders(admitted, null, null).stream().map(row -> row.get("orderId")).toList());
   assertEquals(expectedOrder, queues.listOrders(admitted, "RECEIVED", null).stream().map(row -> row.get("orderId")).toList());
   assertEquals(List.of(allowed.specimen().toString()), queues.worklist(admitted).stream().map(row -> row.get("specimenId")).toList());
+  assertEquals(1L, ((Number) queues.listOrdersPage(admitted, null, null).get("total")).longValue(), "the total never counts patients the reader may not see");
   assertTrue(queues.listOrders(admitted, "CANCELLED", null).isEmpty());
   assertTrue(queues.listOrders(admitted, null, otherPatient).isEmpty());
   assertEquals(expectedOrder, queues.listOrders(admitted, null, allowed.patient()).stream().map(row -> row.get("orderId")).toList());

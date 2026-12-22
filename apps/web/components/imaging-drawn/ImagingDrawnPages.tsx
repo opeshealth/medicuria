@@ -10,6 +10,8 @@
  * groups) say so plainly. No number is made up. M12 stays behind its gate (Issue #71): when it is not switched
  * on the page says so and reads nothing else.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw8";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {Archive,TriangleAlert,BookOpen,Banknote,CalendarDays,CalendarPlus,ChartColumn,CheckCheck,CircleHelp,ClipboardCheck,DoorOpen,Droplet,Eye,FilePen,FilePlus,FileText,

@@ -4,6 +4,8 @@
  * The history is the steps the laboratory service time-stamped (requested, accepted, collected, received, rejected, entered,
  * verified, released); nothing is inferred. The one next step opens the existing laboratory screen with the order carried in memory.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw6} from "../drawn/Dw6";
 import Link from "next/link";
 import {useCallback,useMemo} from "react";
 import {ClipboardCheck,FileText,FlaskConical,PackageCheck,TestTube,type LucideIcon} from "lucide-react";
@@ -68,7 +70,7 @@ export function LabOrderDetail({orderId}:{orderId:string}){
  ]:[];
  const next=order?NEXT[s(order.status)]:undefined;
  const NextIcon=next?.icon;
- return <RecordPage kind="labOrder" title={x.title} lead={order?testNames(order.tests):undefined} state={state} onRetry={()=>void reload()}
+ return <RecordPage kind="labOrder" wrap={Dw6} title={x.title} lead={order?testNames(order.tests):undefined} state={state} onRetry={()=>void reload()}
   actions={next&&NextIcon?<Link className="button-primary" href={screenPath(next.screen)} onClick={()=>handoffLabTask(next.screen,{order:orderId})}><NextIcon aria-hidden="true"/>{t[next.label]}</Link>:undefined}>
   {order&&<>
    <RecordPatient patientId={order.patientId} detail={testNames(order.tests)}/>

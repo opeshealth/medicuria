@@ -1068,7 +1068,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -1377,7 +1377,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -1820,10 +1820,17 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
+     ]
+    },
+    {
+     "en": "Verification and release",
+     "fr": "Validation et diffusion",
+     "ids": [
+      "M11-S07"
      ]
     }
    ]
@@ -2258,7 +2265,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -2361,6 +2368,11 @@
        "href": "/workforce/nurse?view=my-patients",
        "en": "My patients",
        "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/surgery/recovery-and-handover",
+       "en": "Patients from theatre",
+       "fr": "Patients venant du bloc"
       }
      ]
     },
@@ -2610,6 +2622,11 @@
        "href": "/workforce/nurse?view=my-patients",
        "en": "My patients",
        "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/surgery/recovery-and-handover",
+       "en": "Patients from theatre",
+       "fr": "Patients venant du bloc"
       }
      ]
     },
@@ -3229,7 +3246,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -3405,7 +3422,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -3481,7 +3498,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -3557,7 +3574,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -3741,7 +3758,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -4141,7 +4158,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -4597,7 +4614,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -4876,6 +4893,11 @@
        "href": "/workforce/nurse?view=my-patients",
        "en": "My patients",
        "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/surgery/recovery-and-handover",
+       "en": "Patients from theatre",
+       "fr": "Patients venant du bloc"
       }
      ]
     },

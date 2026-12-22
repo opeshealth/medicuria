@@ -2322,9 +2322,7 @@ paths:
     get:
       operationId: myWorkday
       summary: My workday
-      description: >-
-        Requires `m24:self_workday_read`. Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed
-        on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.
+      description: Requires `m24:self_workday_read`.
       parameters:
       - name: date
         in: query
@@ -2626,7 +2624,7 @@ paths:
     get:
       operationId: rosterCheck
       summary: Roster check
-      description: Requires `m24:roster_read`. Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with day, templateCode, onDuty and minimum).
+      description: Requires `m24:roster_read`.
       parameters:
       - name: id
         in: path
@@ -2681,6 +2679,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ShiftRequest'
+  /rosters/{id}/copy-last-week:
+    post:
+      operationId: rosterCopyWeek
+      summary: Roster copy week
+      description: Requires `m24:roster_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
   /shifts/{id}/remove:
     post:
       operationId: shiftRemove
@@ -2761,39 +2794,6 @@ paths:
         '200':
           $ref: '#/components/responses/Result'
         '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/Invalid'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Transition'
-  /rosters/{id}/copy-last-week:
-    post:
-      operationId: rosterCopyLastWeek
-      summary: Copy last week into a draft roster
-      description: Requires `m24:roster_manage`. Copies the department's published shifts of the previous seven days, seven days later, into this DRAFT roster. Inactive staff or staff on approved leave become vacancies; overtime is not copied as authorised.
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      x-permission: m24:roster_manage
-      responses:
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '200':
           $ref: '#/components/responses/Result'
         '404':
           $ref: '#/components/responses/NotFound'
@@ -3440,8 +3440,7 @@ paths:
     get:
       operationId: balances
       summary: Balances
-      description: 'Requires `m24:leave_read`. One item per leave type: leaveType, paid, balance,
-        earned (accrued since hire), takenOrApproved (APPROVED days), waiting (SUBMITTED days); balance = earned - takenOrApproved - waiting.'
+      description: Requires `m24:leave_read`.
       parameters:
       - name: staffId
         in: path
@@ -3877,10 +3876,8 @@ paths:
   /runs/{id}/check:
     post:
       operationId: runCheck
-      summary: Run check by the accountant
-      description: 'Requires `m24:payroll_approve`. The accountant''s check of a sent run whose stamped approval_steps is 3 (setting pay_run_approval_steps):
-        status stays SUBMITTED and checkedBy is recorded. Never the preparer or the sender (reviewer_must_be_independent); the approver must then
-        be another person (approver_must_be_independent). A 3-step run cannot be approved before this check (invalid_transition, CHECK_REQUIRED).'
+      summary: Run check
+      description: Requires `m24:payroll_approve`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3896,6 +3893,8 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '200':
+          $ref: '#/components/responses/Result'
+        '201':
           $ref: '#/components/responses/Result'
         '404':
           $ref: '#/components/responses/NotFound'
@@ -6818,7 +6817,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: permission_denied, grant_denied, an independence rule (*_must_be_independent) or decider_is_subject (nobody decides a pay record about themselves)
+      description: permission_denied, grant_denied or an independence rule (*_must_be_independent)
       content:
         application/json:
           schema:

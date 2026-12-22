@@ -116,6 +116,15 @@ export const navigable=status=>status==="available"||status==="check";
 /** Reads this session may attempt: the module must be one the server lets it open. */
 export function selectSources(statuses){return SOURCES.filter(s=>navigable(statuses?.[s.module]));}
 
+/** The lists each page draws. The home and "Notes to sign" read only these; undefined (the full worklists) reads every list. */
+export const VIEW_SOURCES=Object.freeze({
+ home:Object.freeze(["clinic","labCritical","labResults","imagingResults","medication","referrals","triage","alerts"]),
+ notes:Object.freeze(["notes"]),
+ lists:undefined,
+});
+/** Reads of one page: those its panels draw, among the reads this session may attempt. */
+export function viewSources(statuses,view="lists"){const only=VIEW_SOURCES[view];return selectSources(statuses).filter(s=>!only||only.includes(s.id));}
+
 /** ready | empty | denied | login | unavailable from an HTTP status and a parsed body. */
 export function readPhase(status,rows){
  if(status===401)return "login";
@@ -214,6 +223,15 @@ export function criticalResults(data){
  return resultsToReview({labCritical:(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status===""),imagingResults:(data.imagingResults??[]).filter(r=>r.critical)})
   .sort((a,b)=>(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
+/** The home names at most this many critical results in "Needs attention", and this many lines in "Results ready". */
+export const HOME_LINES=2;
+/** The lines of the drawn "Results ready" card: the results that are not already the critical alert, else the critical ones. */
+export function readyOnHome(data){
+ const results=resultsToReview(data),plain=results.filter(r=>!r.critical);
+ return (plain.length?plain:results).slice(0,HOME_LINES);
+}
+/** The patients the home itself names (the queue panel names its own rows): no other patient record is read for this page. */
+export function homePatients(data){return [criticalResults(data).slice(0,HOME_LINES),readyOnHome(data)];}
 // ---- work sent back to the doctor: imaging returned or declined, laboratory orders returned, blood requests refused, pharmacist questions.
 // Each parser gives null when the body is not the documented contract, so a broken read is said and never looks like "nothing sent back".
 const longText=v=>typeof v==="string"&&v.trim()?v.trim().slice(0,1000):null;

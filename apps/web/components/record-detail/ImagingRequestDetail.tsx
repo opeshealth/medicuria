@@ -4,6 +4,8 @@
  * the acquisition, its report versions and the event history the imaging service recorded. No image is shown here; the
  * existing imaging screens keep the viewer, the reporting and every action.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw8} from "../drawn/Dw8";
 import {useCallback} from "react";
 import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -36,7 +38,7 @@ export function ImagingRequestDetail({requestId}:{requestId:string}){
  const bookings=rows(r?.bookings),reports=rows(r?.reports),events=rows(r?.events);
  const acquisition=r?.acquisition&&typeof r.acquisition==="object"?r.acquisition as Row:null;
  const latest=[...reports].filter(v=>v.status==="VERIFIED").sort((a,b)=>Number(b.versionNo)-Number(a.versionNo))[0];
- return <RecordPage kind="imagingRequest" title={x.title} lead={r?[s(r.procedureDisplay),s(r.accessionNumber)].filter(Boolean).join(" · "):undefined} state={state} onRetry={()=>void reload()}>
+ return <RecordPage kind="imagingRequest" wrap={Dw8} title={x.title} lead={r?[s(r.procedureDisplay),s(r.accessionNumber)].filter(Boolean).join(" · "):undefined} state={state} onRetry={()=>void reload()}>
   {r&&<>
    <RecordPatient patientId={r.patientId} detail={s(r.procedureDisplay)}/>
    <Facts facts={[

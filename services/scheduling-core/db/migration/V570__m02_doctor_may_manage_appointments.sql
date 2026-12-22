@@ -62,7 +62,6 @@ GRANT SELECT,INSERT,UPDATE ON medicuria_schedule.doctor_appointment_settings TO 
 GRANT SELECT,INSERT ON medicuria_schedule.doctor_appointment_setting_versions TO medicuria_schedule_runtime;
 REVOKE ALL ON FUNCTION medicuria_schedule.doctor_appointment_versioned() FROM PUBLIC;
 REVOKE ALL ON FUNCTION medicuria_schedule.doctor_appointment_history_immutable() FROM PUBLIC;
-COMMIT;
 
 -- M39 cell write fence on the two new tables (same idempotent call as V565; an already fenced table is skipped).
 DO $fence$
@@ -71,3 +70,4 @@ BEGIN
   PERFORM medicuria_schedule_fence.m39_attach_cell_write_fence();
  END IF;
 END $fence$;
+COMMIT;

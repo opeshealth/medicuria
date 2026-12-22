@@ -1,6 +1,8 @@
 "use client";
 // M20-S07 Insurance payers and plans: the payer set-up that used to sit at the foot of eligibility review, on its own page so an
 // administrator can reach it from the menu. Same component, same insurance-core endpoints, same maker/activator split.
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw1";
 import {useDrawnSidebar} from "../app-shell/ShellControls";
 import {DrawnInsurance} from "../billing-and-cashier/cx/InsuranceRoute";
 import Link from "next/link";

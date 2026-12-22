@@ -1,4 +1,7 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "./drawn/Dw16";
+import "./drawn/Dw17";
 import {uuidV4} from "../lib/uuid";
 import {stateLabel} from "../lib/clinical/server-message";
 import {RecordLink} from "./record-detail/RecordDetail";

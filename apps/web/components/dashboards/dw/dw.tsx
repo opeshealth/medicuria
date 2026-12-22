@@ -5,13 +5,11 @@
  * The caller imports that sheet BEFORE this file so the overrides in dw.module.css win. Data and every command come from the screens; nothing
  * here invents a figure. A screen with no service says so ("Not connected", with the reason) and its action is disabled; it never shows a sample.
  */
-import {createContext,useContext,useEffect,useId,useRef,useState,type CSSProperties,type FormEvent,type ReactNode} from "react";
+import {createContext,useContext,useEffect,useId,useRef,useState,type ComponentType,type CSSProperties,type FormEvent,type ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
 import {CircleCheck,Info,X,Check} from "lucide-react";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
-import {Dw10} from "../../drawn/Dw10";
-import {Dw12} from "../../drawn/Dw12";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {CriticalAlerts} from "../kit";
 import m from "./dw.module.css";
@@ -27,10 +25,9 @@ export const useDw=()=>useContext(DwCtx);
 export const useTr=()=>{const {L}=useDw();return (en:string,fr:string)=>L==="fr"?fr:en;};
 
 /** The wrapper of a drawn screen: dw-<n> carries the drawing's tokens and every rule. `home` puts the hospital seal behind the screen (facility setting). */
-export function Dw({n,home,children,attrs}:{n:"10"|"12";home?:boolean;children:ReactNode;attrs?:Record<string,string>}){
+export function Dw({wrap:W,home,children,attrs}:{/** Dw10 or Dw12, imported by the page before this file so its sheet comes first. */wrap:ComponentType<{children:ReactNode;className?:string}>;home?:boolean;children:ReactNode;attrs?:Record<string,string>}){
  const fp=useFacilityProfile();
  const seal=home&&fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
- const W=n==="10"?Dw10:Dw12;
  return <W className={m.root}><div className={seal?m.glass:undefined} data-seal-home={seal?"":undefined} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined} {...attrs}>{children}</div></W>;
 }
 export const Head=({icon:I,title,sub,children}:{icon:LucideIcon;title:string;sub:ReactNode;children?:ReactNode})=>

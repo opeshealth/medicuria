@@ -1,9 +1,10 @@
 "use client";
+import {Home} from "./reception-home";
 import {useEffect} from "react";
 import {useRouter} from "next/navigation";
 import {LoaderCircle,Package,RefreshCw,ShieldX} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
-import {Head,List,Home,Pill,useRead,type Col} from "./reception-kit";
+import {Head,List,Pill,useRead,type Col} from "./reception-kit";
 
 /**
  * Reception's "Stock requests". The drawn page (list, New / Edit form, request, receipt, printed sheet) is the shared department page

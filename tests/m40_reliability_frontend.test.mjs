@@ -102,7 +102,7 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
  // The old folder addresses redirect to the registered readable address (commit ac03920fc). That address is
  // rewritten (next.config.ts) to the shared workstation renderer, which must still render the same component,
  // so no screen goes missing.
- const renderer = read("app/workforce/clinical/[screenId]/page.tsx");
+ const renderer = read("app/workforce/clinical/[screenId]/page.tsx")+read("app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
  const config = read("next.config.ts");
  assert.match(config, /destination:screen\.route\.startsWith\("\/portal\/"\)\?[^:]+:"\/workforce\/clinical\/"\+screen\.id/);
  for (const [dir, comp, id] of [["health", "Health", "M40-S01"], ["incidents", "Incidents", "M40-S02"], ["backups", "Backups", "M40-S03"], ["recovery", "Recovery", "M40-S04"], ["validation", "Validation", "M40-S05"], ["telemetry", "Telemetry", "M40-S06"]]) {

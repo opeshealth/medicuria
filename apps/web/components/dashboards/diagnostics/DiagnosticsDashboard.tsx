@@ -1,4 +1,7 @@
 "use client";
+// The drawings' own sheets first, so the laboratory and pharmacy overrides come after them.
+import {Dw5} from "../../drawn/Dw5";
+import {Dw6} from "../../drawn/Dw6";
 import {createContext,createElement,lazy,Suspense,useContext,useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
@@ -34,8 +37,6 @@ import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMes
 import {TriangleAlert as IconAlertTriangle,Barcode as IconBarcode,CalendarDays as IconCalendar,ChartLine as IconChartLine,SquareCheck as IconCheckbox,CircleCheck as IconCircleCheck,
  Clock as IconClock,FileText as IconFileText,FlaskConical as IconFlask,ListChecks as IconListDetails,Printer as IconPrinter,QrCode as IconQrcode,Search as IconSearch,TestTube as IconTestPipe,
  PackageCheck,Package as IconPackage,ShieldCheck as IconShieldCheck,Wrench as IconTool,CalendarX as IconCalendarX,CalendarClock as IconCalendarClock,type LucideIcon as Icon} from "lucide-react";
-import {Dw5} from "../../drawn/Dw5";
-import {Dw6} from "../../drawn/Dw6";
 import styles from "./diagnostics.module.css";
 import lab from "./lab-home.module.css";
 import ph from "./pharmacy-home.module.css";

@@ -1,4 +1,7 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../drawn/Dw16";
+import "../drawn/Dw17";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";

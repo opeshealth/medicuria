@@ -7,183 +7,71 @@ import {theatreViewerRole} from "../../../../components/surgery-and-theatre/view
 import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import {TabbedScreenStack} from "../../../../components/app-shell/TabbedScreenStack";
-import nextDynamic from "next/dynamic";
 import type {ReactNode} from "react";
-const ClinicalReadWorkspace=nextDynamic(()=>import("../ClinicalReadWorkspace"));
-const StaffPreferences=nextDynamic(()=>import("../StaffPreferences"));
-const TriageQueueWorkspace=nextDynamic(()=>import("../TriageQueueWorkspace"));
-const TriageReassessmentReview=nextDynamic(()=>import("../TriageReassessmentReview"));
-const LongitudinalReadWorkspace=nextDynamic(()=>import("../LongitudinalReadWorkspace"));
+// Every screen below is loaded on its own, with its own stylesheet (see ./screens).
+import {
+ ClinicalReadWorkspace,StaffPreferences,TriageQueueWorkspace,TriageReassessmentReview,LongitudinalReadWorkspace,SharedOps001Workspace,
+ InboxNotificationDetail,NotificationWorkbench,SchedulingWorkbench,ReferralWorkbench,GovernedConfigPanel,ProxyAccessWorkbench,M14Workbench,
+ SpecialtyPackageScreen,InsuranceWorkbench,PayersAndPlans,BloodBankWorkbench,SpecialtyWorkbench,BillingWorkbench,M36Workbench,RegistryWorkbench,
+ PatientIdentityPanel,BedBoard,EncounterOverview,EncounterWorklist,AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,
+ DiagnosisWorkbench,LabWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardRoundPage,
+ ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
+ TriageAssessmentWorkspace,NoteWorkbench,ObservationCapture,AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue,ObservationWorkspace,
+ IntegrationWorkbench,OperationsWorkbench,TransportBoardPanel,MaintenancePanel,MortuaryWorkbench,TemplateDesigner,TemplatePreview,DocumentArchive,
+ DocumentContentPanel,DocumentSigningPanel,ClinicalDocuments,DoctorWorklists,ResultsInbox,OrdersPage,DrawnFirst,NurseTriage,NurseIdentityProfile,
+ NurseStockRequests,NurseVitalsRecordRoute,NurseDoctorOrders,NurseSamples,NurseMedicationRound,DoctorPatientsPage,DoctorReferralsPage,
+ DoctorPatientQueue,DoctorAppointments,DoctorFollowUps,DoctorInpatients,DoctorPatients,DoctorWorkday,DoctorTasks,DoctorTeam,DoctorReports,
+ DoctorHandover,DoctorIncidents,DoctorHelp,DoctorNotifications,DoctorMessages,ConsultationJump,DoctorAllWorkflows,M29Hierarchy,M29ImpactScreen,
+ PrivacyWorkbench,AuditWorkbench,Directory,Employment,Roster,Attendance,Preparation,Approval,Worklist,Orders,Production,Delivery,Dashboard,Analytics,
+ Reports,Exports,Terminology,Formulary,Packages,Approvals,Activation,StatusBoard,Queue,Conflicts,Transfers,History,Fleet,Provisioning,Qualification,
+ Releases,Migration,Configuration,Health,Incidents,Backups,Recovery,Validation,Telemetry,Posture,StatDashboard,StatAreas,StatAttention,StatReports,
+ StatArchive,StatRecords,StatTemplates,HelpAndSafeNavigation,TransportRegisterScreen,SupportClinicsScreen,RecordsScreen
+} from "./screens";
 import {ScreenHeading} from "../ScreenHeading";
-import HelpAndSafeNavigation from "../HelpAndSafeNavigation";
 import UnintegratedScreen from "../UnintegratedScreen";
-const SharedOps001Workspace=nextDynamic(()=>import("../SharedOps001Workspace"));
 import type {Ops001Screen} from "../SharedOps001Workspace";
 import type {CanonicalRouteSpec} from "../UnintegratedScreen";
 import canonical from "../../../../../../registers/canonical-screens.json";
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
 import {screenLabel} from "../../../../lib/app-shell/workforce-routes.mjs";
-const InboxNotificationDetail=nextDynamic(()=>import("../../../../components/notifications/InboxNotificationDetail").then(m=>m.InboxNotificationDetail));
 import type {Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
-const NotificationWorkbench=nextDynamic(()=>import("../../../../components/notifications/NotificationWorkbench").then(m=>m.NotificationWorkbench));
 import type {Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
-const SchedulingWorkbench=nextDynamic(()=>import("../../../../components/scheduling/SchedulingWorkbench").then(m=>m.SchedulingWorkbench));
 import type {Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
-const ReferralWorkbench=nextDynamic(()=>import("../../../../components/referrals/ReferralWorkbench").then(m=>m.ReferralWorkbench));
 import {PatientPortalGate} from "../../../../components/patient-portal/PatientPortalGate";
 import type {Screen as PatientScreen} from "../../../../components/patient-portal/PatientPortal";
-const GovernedConfigPanel=nextDynamic(()=>import("../../../../components/clinical/GovernedConfigPanel").then(m=>m.GovernedConfigPanel));
-const ProxyAccessWorkbench=nextDynamic(()=>import("../../../../components/patient-portal/ProxyAccessWorkbench").then(m=>m.ProxyAccessWorkbench));
-const M14Workbench=nextDynamic(()=>import("../../../../components/surgery-and-theatre/M14Workbench").then(m=>m.M14Workbench));
-const SpecialtyPackageScreen=nextDynamic(()=>import("../../../../components/specialty/SpecialtyPackageScreen").then(m=>m.SpecialtyPackageScreen));
 import {packageScreen} from "../../../../lib/specialty/package-screens";
 import type {ScreenId as M14ScreenId} from "../../../../lib/surgery-and-theatre/theatre-workflow";
 import type {Screen as InsuranceScreen} from "../../../../components/insurance/InsuranceWorkbench";
-const InsuranceWorkbench=nextDynamic(()=>import("../../../../components/insurance/InsuranceWorkbench").then(m=>m.InsuranceWorkbench));
-const PayersAndPlans=nextDynamic(()=>import("../../../../components/insurance/PayersAndPlans").then(m=>m.PayersAndPlans));
-const BloodBankWorkbench=nextDynamic(()=>import("../../../../components/blood-bank/BloodBankWorkbench").then(m=>m.BloodBankWorkbench));
 import type {Screen as BloodBankScreen} from "../../../../lib/blood-bank/screens";
 import type {Screen as SpecialtyScreen} from "../../../../components/specialty/SpecialtyWorkbench";
-const SpecialtyWorkbench=nextDynamic(()=>import("../../../../components/specialty/SpecialtyWorkbench").then(m=>m.SpecialtyWorkbench));
 import type {Tab as BillingTab} from "../../../../components/billing-and-cashier/BillingWorkbench";
-const BillingWorkbench=nextDynamic(()=>import("../../../../components/billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench));
-const M36Workbench=nextDynamic(()=>import("../../../../components/devices-and-gateways/M36Workbench").then(m=>m.M36Workbench));
 import type {Screen as DeviceScreen} from "../../../../lib/devices-and-gateways/screens";
 import type {Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
-const RegistryWorkbench=nextDynamic(()=>import("../../../../components/registry/RegistryWorkbench").then(m=>m.RegistryWorkbench));
-const PatientIdentityPanel=nextDynamic(()=>import("../../../../components/registry/PatientIdentityPanel").then(m=>m.PatientIdentityPanel));
 import type {Screen as BedScreen} from "../../../../components/beds/BedBoard";
-const BedBoard=nextDynamic(()=>import("../../../../components/beds/BedBoard").then(m=>m.BedBoard));
-const EncounterOverview=nextDynamic(()=>import("../../../../components/encounters/EncounterOverview").then(m=>m.EncounterOverview));
-const EncounterWorklist=nextDynamic(()=>import("../../../../components/encounters/EncounterWorklist").then(m=>m.EncounterWorklist));
-const AdmissionWorkbench=nextDynamic(()=>import("../../../../components/encounters/EncounterCommands").then(m=>m.AdmissionWorkbench));
-const DischargeAuthorityWorkbench=nextDynamic(()=>import("../../../../components/encounters/EncounterCommands").then(m=>m.DischargeAuthorityWorkbench));
-const DischargePlanningWorkbench=nextDynamic(()=>import("../../../../components/encounters/EncounterCommands").then(m=>m.DischargePlanningWorkbench));
-const DiagnosisWorkbench=nextDynamic(()=>import("../../../../components/diagnoses/DiagnosisWorkbench").then(m=>m.DiagnosisWorkbench));
 import type {Screen as LabScreen} from "../../../../components/lab/LabWorkbench";
-const LabWorkbench=nextDynamic(()=>import("../../../../components/lab/LabWorkbench").then(m=>m.LabWorkbench));
 import type {Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
-const PharmacyWorkbench=nextDynamic(()=>import("../../../../components/pharmacy/PharmacyWorkbench").then(m=>m.PharmacyWorkbench));
-// <total-pharmacy-lab> The pharmacist's pages exactly as drawn (5-pharmacy.html); the only UI on these routes for the pharmacist (R11).
-const PharmacyDrawnPage=nextDynamic(()=>import("../../../../components/pharmacy/drawn/PharmacyDrawnPages").then(m=>m.PharmacyDrawnPage));
-// The drawn department "Stock requests" page (shared layer of drawings 1 to 6) is the one live department page; the pharmacist's and doctor's drawn stubs opened it nowhere, so their Stock requests items render it here (the stock office keeps its own queues).
-const DepartmentStockRequests=nextDynamic(()=>import("../../../../components/stock-requests/StockRequestList").then(m=>m.StockRequestList));
 import {pharmacyRoute} from "../../../../components/pharmacy/drawn/route";
 import {labRoute} from "../../../../components/lab/lab-drawn-route";
-const LabDrawnScreen=nextDynamic(()=>import("../../../../components/lab/drawn/LabDrawnFrame").then(m=>m.LabDrawnScreen));
 // </total-pharmacy-lab>
 import type {Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
-const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/NursingWorkbench").then(m=>m.NursingWorkbench));
-const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
 import {wardRoundRole} from "../../../../components/nursing/ward-round.mjs";
 import roleNav,{dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import type {Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
-const ImagingWorkbench=nextDynamic(()=>import("../../../../components/imaging/ImagingWorkbench").then(m=>m.ImagingWorkbench));
 import type {AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
-const AllergyWorkbench=nextDynamic(()=>import("../../../../components/allergies/AllergyWorkbench").then(m=>m.AllergyWorkbench));
 import type {MedicationScreen} from "../../../../components/medication/MedicationWorkbench";
-const MedicationWorkbench=nextDynamic(()=>import("../../../../components/medication/MedicationWorkbench").then(m=>m.MedicationWorkbench));
 import type {DoseAdministrationScreen} from "../../../../components/dose-administration/DoseAdministrationWorkbench";
-const DoseAdministrationWorkbench=nextDynamic(()=>import("../../../../components/dose-administration/DoseAdministrationWorkbench").then(m=>m.DoseAdministrationWorkbench));
-const EmergencyIntakeWorkbench=nextDynamic(()=>import("../../../../components/triage/EmergencyIntakeWorkbench").then(m=>m.EmergencyIntakeWorkbench));
-const TriageCommandPanel=nextDynamic(()=>import("../../../../components/triage/TriageCommandPanel").then(m=>m.TriageCommandPanel));
-const TriageAssessmentWorkspace=nextDynamic(()=>import("../../../../components/triage/TriageAssessmentWorkspace").then(m=>m.TriageAssessmentWorkspace));
-const NoteWorkbench=nextDynamic(()=>import("../../../../components/notes/NoteWorkbench"));
-const ObservationCapture=nextDynamic(()=>import("../../../../components/observations/ObservationCapture"));
-const AlertWorklist=nextDynamic(()=>import("../../../../components/observations/ObservationGovernance").then(m=>m.AlertWorklist));
-const FacilityAlertSettings=nextDynamic(()=>import("../../../../components/observations/ObservationGovernance").then(m=>m.FacilityAlertSettings));
-const PolicyReview=nextDynamic(()=>import("../../../../components/observations/ObservationGovernance").then(m=>m.PolicyReview));
-const QuarantineQueue=nextDynamic(()=>import("../../../../components/observations/ObservationGovernance").then(m=>m.QuarantineQueue));
-const ObservationWorkspace=nextDynamic(()=>import("../../../../components/observations/ObservationWorkspace"));
 import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import type {Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
-const IntegrationWorkbench=nextDynamic(()=>import("../../../../components/integrations/IntegrationWorkbench").then(m=>m.IntegrationWorkbench));
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
 import mortuaryCatalog from "../../../../lib/mortuary-screen-catalog.json";
-const OperationsWorkbench=nextDynamic(()=>import("../../../../components/OperationsWorkbench").then(m=>m.OperationsWorkbench));
-const TransportBoardPanel=nextDynamic(()=>import("../../../../components/transport/TransportBoardPanel").then(m=>m.TransportBoardPanel));
 import transportStyles from "../../../../components/transport/transport-workspace.module.css";
-const MaintenancePanel=nextDynamic(()=>import("../../../../components/maintenance/MaintenancePanel").then(m=>m.MaintenancePanel));
-const MortuaryWorkbench=nextDynamic(()=>import("../../../../components/MortuaryWorkbench").then(m=>m.MortuaryWorkbench));
-const TemplateDesigner=nextDynamic(()=>import("../../../../components/forms-and-documents/TemplateDesigner").then(m=>m.TemplateDesigner));
-const TemplatePreview=nextDynamic(()=>import("../../../../components/forms-and-documents/TemplatePreview").then(m=>m.TemplatePreview));
-const DocumentArchive=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentArchive").then(m=>m.DocumentArchive));
-const DocumentContentPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentContentPanel").then(m=>m.DocumentContentPanel));
-const DocumentSigningPanel=nextDynamic(()=>import("../../../../components/forms-and-documents/DocumentSigningPanel").then(m=>m.DocumentSigningPanel));
-const ClinicalDocuments=nextDynamic(()=>import("../../../../components/clinical-documents/ClinicalDocuments"));
-// The doctor's patient lists and notes to sign, moved off the doctor's home so the home is exactly the owner's drawing (2-doctor.html, 13 December 2026).
-const DoctorWorklists=nextDynamic(()=>import("../../../../components/dashboards/doctor/DoctorWorklists").then(m=>m.DoctorWorklists));
-// The doctor's drawn Results inbox and Orders & prescriptions pages (2-doctor.html); shown first only when the screen is opened from the menu.
-const ResultsInbox=nextDynamic(()=>import("../../../../components/dashboards/doctor/ResultsInbox").then(m=>m.ResultsInbox));
-const OrdersPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/OrdersPage").then(m=>m.OrdersPage));
-const DrawnFirst=nextDynamic(()=>import("../../../../components/dashboards/doctor/DrawnMore").then(m=>m.DrawnFirst));
-// Nurse "Patients" (3-nurse.html) and the doctor's Referrals page (clinical pages agent) keep their components.
-// ---- NURSE TOTAL REPLACEMENT (3-nurse.html, 13 Dec 2026): begin ----
-const NurseTriage=nextDynamic(()=>import("../../../../components/nursing/NurseTriage").then(m=>m.NurseTriage));
-// ---- NURSE TOTAL REPLACEMENT: end ----
-// <total-nurse-2> begin: the nurse's drawn Patient identity profile and Stock requests (3-nurse.html, 13 Dec 2026)
-const NurseIdentityProfile=nextDynamic(()=>import("../../../../components/nursing/NurseIdentityProfile").then(m=>m.NurseIdentityProfile));
-const NurseStockRequests=nextDynamic(()=>import("../../../../components/nursing/NurseStockRequests").then(m=>m.NurseStockRequests));
-// <total-nurse-2> end
-// <total-nurse-3> begin: the nurse's drawn Record vital signs, Doctor's orders and Samples pages (3-nurse.html, 13 Dec 2026)
-const NurseVitalsRecordRoute=nextDynamic(()=>import("../../../../components/nursing/NurseVitalsRecord").then(m=>m.NurseVitalsRecordRoute));
-const NurseDoctorOrders=nextDynamic(()=>import("../../../../components/nursing/NurseDoctorOrders").then(m=>m.NurseDoctorOrders));
-const NurseSamples=nextDynamic(()=>import("../../../../components/nursing/NurseSamples").then(m=>m.NurseSamples));
-// <total-nurse-3> end
-// <total-nurse-med> the nurse's Medication round as drawn (3-nurse.html, <DOSE>): it replaces M09-S01..S05 for a nurse.
-const NurseMedicationRound=nextDynamic(()=>import("../../../../components/nursing/NurseMedicationRound").then(m=>m.NurseMedicationRound));
-// </total-nurse-med>
-const DoctorPatientsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/PatientsPage").then(m=>m.PatientsPage));
-const DoctorReferralsPage=nextDynamic(()=>import("../../../../components/dashboards/doctor/pages/ReferralsPage").then(m=>m.ReferralsPage));
-// doctor-total-replacement (13 Dec 2026, owner: "a total swap ... delete all the old UI"): the doctor's drawn pages (2-doctor.html, components/dashboards/doctor/drawn).
-const DoctorPatientQueue=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorPatientQueue").then(m=>m.DoctorPatientQueue));
-const DoctorAppointments=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorAppointments").then(m=>m.DoctorAppointments));
-const DoctorFollowUps=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorFollowUps").then(m=>m.DoctorFollowUps));
-const DoctorInpatients=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorInpatients").then(m=>m.DoctorInpatients));
-const DoctorPatients=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorPatients").then(m=>m.DoctorPatients));
-const DoctorWorkday=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorWorkday").then(m=>m.DoctorWorkday));
-const DoctorTasks=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorTasks").then(m=>m.DoctorTasks));
-const DoctorTeam=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorTeam").then(m=>m.DoctorTeam));
-const DoctorReports=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorReports").then(m=>m.DoctorReports));
-const DoctorHandover=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHandover").then(m=>m.DoctorHandover));
-const DoctorIncidents=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorIncidents").then(m=>m.DoctorIncidents));
-const DoctorHelp=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorHelp").then(m=>m.DoctorHelp));
-const DoctorNotifications=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorNotifications").then(m=>m.DoctorNotifications));
-// S6 (drawn doctor completion): the doctor's Messages page (M37 inbox + compose) rides M37-S03 for physicians, and the drawn
-// "All workflows" catalogue rides G-S05 for physicians; both are physician-only branches below — other roles keep their screens.
-const DoctorMessages=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/DoctorMessages").then(m=>m.DoctorMessages));
-const ConsultationJump=nextDynamic(()=>import("../../../../components/encounters/ConsultationJump").then(m=>m.ConsultationJump));
 const CONSULTATION_SCREENS:readonly string[]=["M04-S02","M05-S02","M05-S04","M05-S05","M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03","M17-S01","M17-S02","M17-S03","M17-S04"];
-const DoctorAllWorkflows=nextDynamic(()=>import("../../../../components/dashboards/doctor/drawn/AllWorkflows").then(m=>m.AllWorkflows));
 // Doctor "Stock requests" (below Help in 2-doctor.html) renders DepartmentStockRequests above, with the other drawn roles.
 // end doctor-total-replacement imports
 /** Menus whose home is the doctor's (ModuleHome PHYSICIAN_PROFILES): their encounter worklist and clinical documents carry the lists that left the home. */
 const PHYSICIAN_MENUS=new Set(["R01","R03","R04"]);
-const M29Hierarchy=nextDynamic(()=>import("../../../../components/facility-configuration/M29Hierarchy").then(m=>m.M29Hierarchy));
-const M29ImpactScreen=nextDynamic(()=>import("../../../../components/facility-configuration/M29Impact").then(m=>m.M29ImpactScreen));
 import type {Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
-const PrivacyWorkbench=nextDynamic(()=>import("../../../../components/privacy/PrivacyWorkbench").then(m=>m.PrivacyWorkbench));
 import type {Screen as AuditScreen} from "../../../../components/audit/AuditWorkbench";
-const AuditWorkbench=nextDynamic(()=>import("../../../../components/audit/AuditWorkbench").then(m=>m.AuditWorkbench));
-const Directory=nextDynamic(()=>import("../../../../components/hr/Directory").then(m=>m.Directory));
-const Employment=nextDynamic(()=>import("../../../../components/hr/Employment").then(m=>m.Employment));
-const Roster=nextDynamic(()=>import("../../../../components/hr/Roster").then(m=>m.Roster));
-const Attendance=nextDynamic(()=>import("../../../../components/hr/Attendance").then(m=>m.Attendance));
-const Preparation=nextDynamic(()=>import("../../../../components/hr/Preparation").then(m=>m.Preparation));
-const Approval=nextDynamic(()=>import("../../../../components/hr/Approval").then(m=>m.Approval));
-const Worklist=nextDynamic(()=>import("../../../../components/nutrition/Worklist").then(m=>m.Worklist));
-const Orders=nextDynamic(()=>import("../../../../components/nutrition/Orders").then(m=>m.Orders));
-const Production=nextDynamic(()=>import("../../../../components/nutrition/Production").then(m=>m.Production));
-const Delivery=nextDynamic(()=>import("../../../../components/nutrition/Delivery").then(m=>m.Delivery));
-const Dashboard=nextDynamic(()=>import("../../../../components/analytics/Dashboard"));
-const Analytics=nextDynamic(()=>import("../../../../components/analytics/Analytics"));
-const Reports=nextDynamic(()=>import("../../../../components/analytics/Reports"));
-const Exports=nextDynamic(()=>import("../../../../components/analytics/Exports"));
-const Terminology=nextDynamic(()=>import("../../../../components/content/Terminology").then(m=>m.Terminology));
-const Formulary=nextDynamic(()=>import("../../../../components/content/Formulary").then(m=>m.Formulary));
-const Packages=nextDynamic(()=>import("../../../../components/content/Packages").then(m=>m.Packages));
-const Approvals=nextDynamic(()=>import("../../../../components/content/Approvals").then(m=>m.Approvals));
-const Activation=nextDynamic(()=>import("../../../../components/content/Activation").then(m=>m.Activation));
 
 /** Screen routing is part of the real application, not an image catalogue.
  * An HTTP 200 is only route coverage; domain writes remain OFF unless explicitly integrated.
@@ -210,38 +98,10 @@ type ShellState=Awaited<ReturnType<typeof loadShellState>>;
 type ScreenContext={screen:CanonicalRouteSpec;screenId:string;searchParams?:Promise<Record<string,string|string[]|undefined>>;shellState:ShellState;nurse:boolean;physician:boolean};
 const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
 
-const StatusBoard=nextDynamic(()=>import("../../../../components/offline/StatusBoard"));
-const Queue=nextDynamic(()=>import("../../../../components/offline/Queue"));
-const Conflicts=nextDynamic(()=>import("../../../../components/offline/Conflicts"));
-const Transfers=nextDynamic(()=>import("../../../../components/offline/Transfers"));
-const History=nextDynamic(()=>import("../../../../components/offline/History"));
-const Fleet=nextDynamic(()=>import("../../../../components/fleet/Fleet"));
-const Provisioning=nextDynamic(()=>import("../../../../components/fleet/Provisioning"));
-const Qualification=nextDynamic(()=>import("../../../../components/fleet/Qualification"));
-const Releases=nextDynamic(()=>import("../../../../components/fleet/Releases"));
-const Migration=nextDynamic(()=>import("../../../../components/fleet/Migration"));
-const Configuration=nextDynamic(()=>import("../../../../components/fleet/Configuration"));
-const Health=nextDynamic(()=>import("../../../../components/reliability/Health"));
-const Incidents=nextDynamic(()=>import("../../../../components/reliability/Incidents"));
-const Backups=nextDynamic(()=>import("../../../../components/reliability/Backups"));
-const Recovery=nextDynamic(()=>import("../../../../components/reliability/Recovery"));
-const Validation=nextDynamic(()=>import("../../../../components/reliability/Validation"));
-const Telemetry=nextDynamic(()=>import("../../../../components/reliability/Telemetry"));
-const Posture=nextDynamic(()=>import("../../../../components/reliability/Posture"));
-const StatDashboard=nextDynamic(()=>import("../../../../components/statistics/StatDashboard").then(m=>m.StatDashboard));
-const StatAreas=nextDynamic(()=>import("../../../../components/statistics/StatAreas").then(m=>m.StatAreas));
-const StatAttention=nextDynamic(()=>import("../../../../components/statistics/StatAttention").then(m=>m.StatAttention));
-const StatReports=nextDynamic(()=>import("../../../../components/statistics/StatReports").then(m=>m.StatReports));
-const StatArchive=nextDynamic(()=>import("../../../../components/statistics/StatArchive").then(m=>m.StatArchive));
-const StatRecords=nextDynamic(()=>import("../../../../components/statistics/StatRecords").then(m=>m.StatRecords));
-const StatTemplates=nextDynamic(()=>import("../../../../components/statistics/StatTemplates").then(m=>m.StatTemplates));
 import {M33Workstation} from "../../../../components/identity-and-access/M33Workstation";
 // Drawn pages that stand in for the old workbenches on the shared addresses; the old screen is handed to each so a step the drawn page does not carry yet stays reachable.
-import {AdminItWithClassic} from "../../../../components/identity-and-access/admin-it/AdminItWithClassic";
+import {AdminItWithClassic} from "../../../../components/identity-and-access/admin-it/AdminItWithClassicLazy";
 import {ADMIN_IT_SCREEN_IDS,canOpen,pageFor,roleForProfile} from "../../../../lib/identity-and-access/admin-it/model";
-import {TransportRegisterScreen} from "../../../../components/transport/TransportRegisterScreen";
-import {SupportClinicsScreen} from "../../../../components/support-clinics/SupportClinicsScreen";
-import {RecordsScreen} from "../../../../components/records/RecordsScreen";
 import {DrawnWithClassic} from "../../../../components/app-shell/DrawnWithClassic";
 
 // Existing module owners' screen components, not newly generated copies.

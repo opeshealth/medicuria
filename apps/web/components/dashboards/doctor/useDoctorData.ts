@@ -3,8 +3,8 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {cachedGetJson,setRequestCacheScope} from "../../../lib/request-cache.mjs";
-import {LIMITS,SOURCES,navigable,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,selectSources,sourceUrl,
- type Allergy,type Data,type PatientName,type Phase,type Placement,type SourceId} from "../../../lib/dashboards/doctor.mjs";
+import {LIMITS,SOURCES,homePatients,navigable,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,sourceUrl,viewSources,
+ type Allergy,type Data,type DoctorView,type PatientName,type Phase,type Placement,type SourceId} from "../../../lib/dashboards/doctor.mjs";
 
 export type Loaded=Phase|"loading"|"off";
 /** A patient detail: the value, "denied"/"unavailable" when the read failed, undefined while loading. */
@@ -45,10 +45,15 @@ export function dayInstant(day?:string|null):Date{
 /**
  * Reads every panel the session may open, then enriches the rows with names (M01), beds (M04) and allergy flags (M07).
  * Restarts when the user, facility, module statuses or a refresh change; an aborted read never writes state.
+ * `view` limits the reads to what the page draws: the home and "Notes to sign" show no bed or allergy flag, so none is read for them, and the
+ * home reads only the names of the results it shows (the queue panel names its own rows).
  * `day` (YYYY-MM-DD, from the home's date control) moves the day lists to that day; every other list is "now".
  */
-export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
- const sources=useMemo(()=>selectSources(state.statuses),[state.statuses]);
+export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView="lists"):DoctorData{
+ // The shared reads belong to this user, facility and session. Set before the panels inside this page start theirs; in the browser only.
+ const scope=[state.scopeKey,state.user,state.facility].join("|");
+ if(typeof window!=="undefined")setRequestCacheScope(scope);
+ const sources=useMemo(()=>viewSources(state.statuses,view),[state.statuses,view]);
  const key=[state.scopeKey,state.user,state.facility,...sources.map(s=>s.id)].join("|");
  const offPhases=()=>Object.fromEntries(SOURCES.map(s=>[s.id,sources.includes(s)?"loading":"off"])) as Record<SourceId,Loaded>;
  const [phases,setPhases]=useState<Record<SourceId,Loaded>>(offPhases);
@@ -67,7 +72,7 @@ export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
  useEffect(()=>{
   const controller=new AbortController(),signal=controller.signal,now=dayInstant(day),fresh=forced.current;
   forced.current=false;
-  setRequestCacheScope([state.scopeKey,state.user,state.facility].join("|"));
+  setRequestCacheScope(scope);
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
   if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});setSettled(false);}
   void (async()=>{
@@ -99,7 +104,7 @@ export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
     }));
    }
    if(namesConnected){
-    const ids=patientsToName([active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
+    const ids=patientsToName(view==="home"?homePatients(got):[active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
     jobs.push(pool(ids,LIMITS.concurrency,async id=>{
      const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:NAME_TTL_MS,fresh});
      const v=r.status===200?parseName(r.body)??"unavailable":failed(r.status);

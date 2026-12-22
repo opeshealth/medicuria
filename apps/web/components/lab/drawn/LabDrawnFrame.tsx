@@ -7,6 +7,8 @@
  * Every read and command still goes through /api/lab/proxy, with one command id per intent, so a retry after a lost answer does not act twice;
  * the laboratory service decides who may do what (second person for receipt and validation, critical acknowledgement).
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import "../../drawn/Dw6";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import {Clock4,QrCode,RotateCw,X} from "lucide-react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";

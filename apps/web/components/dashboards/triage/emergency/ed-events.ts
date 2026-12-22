@@ -8,6 +8,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
+import {alertOutcome,type AlertOutcome} from "../../../../lib/alert-outcome";
 
 export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL_MODE"|"STAGE"|"OBS_BED"|"OBS_REVIEW"|"OUTCOME"|"DOCUMENT"|"CARE_NOTE"|"ESCALATION"|"SECOND_OPINION"|"OUTCOME_CONFIRMED"|"HANDOVER_SENT"|"HANDOVER_ACCEPTED"|"MORTUARY_SENT";code:string|null;note:string|null;recordedBy:string;recordedAt:string;
  /** V1169: the receiver of a hand-off, the mortuary seal, and when the next observation review is due. */
@@ -158,8 +159,9 @@ export function refusalText(code:string,fr:boolean):string{
 
 /** Escalate also sends one urgent M37 message: DOCTOR to "alert:doctor-on-duty" (setting m37.doctorOnDutyRole), CHARGE to "alert:emergency"
  *  (setting m37.emergencyAlertRole). The server resolves the role; the key is kept per intent until it answers, so a retry sends once. */
+/** "told" only when the message was delivered; see lib/alert-outcome. */
 const alertKeys=new Map<string,string>();
-export async function sendEscalationAlert(to:"DOCTOR"|"CHARGE",title:string,body:string,locale:string):Promise<boolean>{
+export async function sendEscalationAlert(to:"DOCTOR"|"CHARGE",title:string,body:string,locale:string):Promise<AlertOutcome|"failed">{
  const intent=JSON.stringify([to,title,body]);
  let key=alertKeys.get(intent);if(!key){key=uuidV4();alertKeys.set(intent,key);}
  try{
@@ -167,8 +169,10 @@ export async function sendEscalationAlert(to:"DOCTOR"|"CHARGE",title:string,body
    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},
    body:JSON.stringify({recipientRef:to==="DOCTOR"?"alert:doctor-on-duty":"alert:emergency",title,body:body.slice(0,2000),severity:"CRITICAL",locale,commandId:key})});
   if(r.ok||r.status===401||r.status===403)alertKeys.delete(intent);
-  return r.ok;
- }catch{return false;}
+  if(!r.ok)return "failed";
+  const item=await r.json().catch(()=>null) as {id?:unknown}|null;
+  return await alertOutcome(item?.id);
+ }catch{return "failed";}
 }
 
 /** V843 ambulance pre-alerts: open ones and today's, read and recorded through /api/clinical/triage/emergency/pre-alerts. */
