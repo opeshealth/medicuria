@@ -3,8 +3,10 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Lock,LockOpen,LogOut,UserRound} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {SCREEN_LOCK_ROUTE,unlockAnswer} from "./screen-lock.mjs";
-import {Seal} from "../brand/Brand";
+import {Seal,WhiteSeal} from "../brand/Brand";
 import {Dw2} from "../drawn/Dw2";
+import {LoginAnatomy,LoginStatus} from "../../app/login/LoginAnatomy";
+import {LOGIN_TEXT} from "../../app/login/login-text";
 import "../../styles/gate.css";
 import styles from "./app-shell.module.css";
 
@@ -19,7 +21,7 @@ const T={
   descriptor:"Système intégré d’information hospitalière",note:"Réservé au personnel autorisé. Chaque accès est enregistré."},
 } as const;
 
-type Hospital={name?:string|null;city?:string|null;sealMediaType?:string|null;sealBase64?:string|null};
+type Hospital={name?:string|null;city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;address?:string|null;phone?:string|null};
 
 /**
  * The lock screen of the doctor and nurse drawings (gate "lock"): it covers the whole shell, keeps the work underneath, and opens only
@@ -28,8 +30,8 @@ type Hospital={name?:string|null;city?:string|null;sealMediaType?:string|null;se
  * The look is the drawing’s gate (class names gbrand, gform, gseal, gclock, gwho, gfield, gnote and sm are the drawing’s). The seal and
  * name are the hospital’s own facility settings, read by the shell once the person has signed in.
  */
-export function ScreenLock({lang,personName,idleMinutes,hospital,onUnlocked,onSignedOut}:{lang:"en"|"fr";personName:string|null;idleMinutes:number|null;hospital?:Hospital;onUnlocked:()=>void;onSignedOut:()=>void}){
- const t=T[lang];
+export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnlocked,onSignedOut}:{lang:"en"|"fr";personName:string|null;personJob?:string|null;idleMinutes:number|null;hospital?:Hospital;onUnlocked:()=>void;onSignedOut:()=>void}){
+ const t=T[lang],g=LOGIN_TEXT[lang];
  const dialog=useRef<HTMLDialogElement>(null);
  const input=useRef<HTMLInputElement>(null);
  const [pin,setPin]=useState("");
@@ -37,6 +39,12 @@ export function ScreenLock({lang,personName,idleMinutes,hospital,onUnlocked,onSi
  const [message,setMessage]=useState<string|null>(null);
  const [ended,setEnded]=useState(false);
  const [now,setNow]=useState<Date|null>(null);
+ const [online,setOnline]=useState(true);
+ useEffect(()=>{
+  const read=()=>setOnline(navigator.onLine);read();
+  window.addEventListener("online",read);window.addEventListener("offline",read);
+  return()=>{window.removeEventListener("online",read);window.removeEventListener("offline",read)};
+ },[]);
  useEffect(()=>{
   const d=dialog.current;
   if(d&&!d.open&&typeof d.showModal==="function")d.showModal();
@@ -76,21 +84,28 @@ export function ScreenLock({lang,personName,idleMinutes,hospital,onUnlocked,onSi
  return <dialog ref={dialog} className={styles.lockScreen} aria-labelledby="screen-lock-title" data-screen-lock>
   <Dw2>
    <div id="gate" className="gx">
+    <LoginStatus online={online} onlineText={g.serverOnline} offlineText={g.serverOffline}/>
     <div className="gbrand">
      <div><Seal hospitalName={hospital?.name} city={hospital?.city} sealMediaType={hospital?.sealMediaType} sealBase64={hospital?.sealBase64} size={112} id="lock-seal" className="gseal"/></div>
      <div>
       <h1>{hospital?.name||"Medicuria"}</h1>
       <p>{t.descriptor}</p>
      </div>
+     <LoginAnatomy locale={lang} labels={{hr:g.heartRate,bp:g.bloodPressure,temp:g.temperature,breath:g.breathing,only:g.illustration}}/>
+     <div className="gfoot2">
+      <span>{[hospital?.address,hospital?.phone].filter(Boolean).join(" · ")}</span>
+      <span>{g.poweredBy} <b>Medicuria IHIS</b></span>
+     </div>
     </div>
     <div className="gform">
+     <WhiteSeal className="gx-white-seal" sealMediaType={hospital?.sealMediaType} sealBase64={hospital?.sealBase64}/>
      {now&&<>
       <p className="gclock" aria-hidden="true">{String(now.getHours()).padStart(2,"0")}:{String(now.getMinutes()).padStart(2,"0")}</p>
       <p className="gsub" aria-hidden="true">{now.toLocaleDateString(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p>
      </>}
      <h2 id="screen-lock-title">{t.title}</h2>
      <p className="gsub">{t.kept}</p>
-     {personName&&<div className="gwho"><span aria-hidden="true"><UserRound size={24}/></span><div><b><span className="visually-hidden">{t.signedIn} </span>{personName}</b></div></div>}
+     {personName&&<div className="gwho"><span aria-hidden="true"><UserRound size={24}/></span><div><b><span className="visually-hidden">{t.signedIn} </span>{personName}</b>{personJob&&<small>{personJob}</small>}</div></div>}
      {!ended&&<form onSubmit={submit} noValidate>
       <label htmlFor="screen-lock-pin">{t.pin}<span className="gfield">
        <input ref={input} id="screen-lock-pin" name="pin" type="password" inputMode="numeric" autoComplete="off" className="in gx-pin" value={pin} maxLength={256}
@@ -100,7 +115,7 @@ export function ScreenLock({lang,personName,idleMinutes,hospital,onUnlocked,onSi
       <button type="submit" className="sm p" disabled={busy} data-screen-unlock><LockOpen size={20} aria-hidden="true"/>{busy?t.checking:t.unlock}</button>
      </form>}
      {message&&<p id="screen-lock-message" className="gx-msg" role="alert">{message}</p>}
-     <button type="button" className="sm alt" onClick={()=>void signOut()} disabled={busy&&!ended} data-screen-lock-signout><LogOut size={20} aria-hidden="true"/>{t.notMe}</button>
+     <button type="button" className="sm gx-quiet" onClick={()=>void signOut()} disabled={busy&&!ended} data-screen-lock-signout><LogOut size={20} aria-hidden="true"/>{t.notMe}</button>
      {idleMinutes&&<small className="gx-note">{t.idle(idleMinutes)}</small>}
      <p className="gnote">{t.note}</p>
     </div>

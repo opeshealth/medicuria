@@ -98,3 +98,16 @@
 @media(min-width:901px) and (max-width:1500px){.dw-2 #gate.gx .gbrand h1{font-size:clamp(2rem,3.3vw,3rem)}}
 @media(min-width:901px) and (max-width:1340px){.dw-2 #gate.gx .gbrand h1{font-size:clamp(1.75rem,3vw,2.5rem)}.dw-2 #gate.gx .gbrand>div:not(.ganat){max-width:60%}.dw-2 #gate.gx .gbrand p{max-width:none}}
 @media(max-width:900px){.dw-2 #gate.gx .gbrand h1{font-size:2rem;max-width:none}}
+
+/* Sign-in page: quiet links that are buttons, and the drawing's one-line footer across the whole brand panel, under the figure. */
+.dw-2 #gate.gx button.gx-link{padding:0;border:0;background:transparent;font-family:inherit;text-decoration:underline;cursor:pointer}
+.dw-2 #gate.gx .gx-links form{margin:0}
+.dw-2 #gate.gx .gx-method{margin-top:var(--space-1)}
+.dw-2 #gate.gx .gfoot2{position:relative;width:100%}
+@media(max-width:600px){.dw-2 #gate.gx button.gx-link{min-height:var(--control-height-bedside)}}
+/* Lock screen: "Not me: sign out" is a quiet line, as drawn, and the job stands under the name. */
+.dw-2 #gate.gx .gform button.sm.gx-quiet{background:transparent!important;color:var(--sidebar-fg)!important;height:auto!important;min-height:var(--control-height);font-size:var(--type-helper);font-weight:600}
+.dw-2 #gate.gx .gform button.sm.gx-quiet:hover{background:var(--nav-hover)!important;filter:none}
+.dw-2 #gate.gx .gwho small{display:block}
+/* The hospital seal in white at the top of the form (owner, 22 December 2026). */
+.dw-2 #gate.gx .gx-white-seal{display:block;width:72px;height:72px;margin:0 0 var(--space-3)}

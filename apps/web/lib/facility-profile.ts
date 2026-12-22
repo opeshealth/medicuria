@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useSyncExternalStore} from "react";
+import {createContext,useContext,useEffect,useSyncExternalStore} from "react";
 import {NEUTRAL_PROFILE,readFacilityProfile,type Profile} from "./facility-configuration/facility-settings.ts";
 import {setFacilityLanguage} from "./app-shell/lang-sync.ts";
 import {facilityDay,showDateTime,showLongDate,type DateStyle} from "./facility-format.ts";
@@ -18,10 +18,14 @@ function load():void{
  });
 }
 const subscribe=(f:()=>void)=>{listeners.add(f);return ()=>{listeners.delete(f);};};
+/** What the server already knew when it made the page (name, address, seal: the public hospital identity), so the first picture carries the
+ * hospital's own seal and name instead of the default ones. It is used only until the full profile is read. */
+export const FacilitySeed=createContext<Profile>(NEUTRAL_PROFILE);
 /** The profile of the signed-in facility. A screen that shows dates calls it once, so it renders again when the profile arrives. */
 export function useFacilityProfile():Profile{
  useEffect(load,[]);
- return useSyncExternalStore(subscribe,()=>current,()=>NEUTRAL_PROFILE);
+ const seed=useContext(FacilitySeed),read=useSyncExternalStore(subscribe,()=>current,()=>NEUTRAL_PROFILE);
+ return read===NEUTRAL_PROFILE?seed:read;
 }
 /** Date and time in the hospital's format and time zone. style.part gives the date alone, or the time alone. */
 export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,current.values,style,current.timeZone);}

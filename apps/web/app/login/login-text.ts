@@ -1,14 +1,13 @@
 /** Every word of the public sign-in page, English and French. The sign-in and lock words follow the drawing’s gate (2-doctor.html). */
 export const LOGIN_TEXT={
  en:{
-  tagline:"Africa medical intelligence synchronized",
   descriptor:"Integrated Hospital Information System",
   heading:"Sign in",
-  intro:"Use your staff ID and your password or PIN.",
+  intro:"Use your staff ID and your PIN.",
   signIn:"Staff sign-in",
   patientSignIn:"Open patient portal",
   patientInfo:"Patient portal info & forms",
-  heroNote:"Role-scoped, bilingual (EN/FR) session with audit-tracked clinical & billing boundaries.",
+  staffId:"Staff ID",pin:"PIN",password:"Password",usePassword:"Use my password instead",usePin:"Use my PIN instead",working:"Signing in.",needBoth:"Type your staff ID and your PIN or password.",
   note:"Authorised staff only. Every access is recorded.",
   poweredBy:"Powered by",
   language:"Language",
@@ -31,14 +30,13 @@ export const LOGIN_TEXT={
   lockout:"Too many wrong tries lock the account. An administrator unlocks it.",
  },
  fr:{
-  tagline:"L’intelligence médicale africaine synchronisée",
   descriptor:"Système intégré d’information hospitalière",
   heading:"Se connecter",
-  intro:"Utilisez votre matricule et votre mot de passe ou votre code PIN.",
+  intro:"Utilisez votre matricule et votre code PIN.",
   signIn:"Connexion du personnel",
   patientSignIn:"Ouvrir le portail patient",
   patientInfo:"Informations & formulaires du portail patient",
-  heroNote:"Session bilingue (FR/EN) limitée au rôle avec traçabilité clinique et financière.",
+  staffId:"Matricule",pin:"Code PIN",password:"Mot de passe",usePassword:"Utiliser plutôt mon mot de passe",usePin:"Utiliser plutôt mon code PIN",working:"Connexion en cours.",needBoth:"Saisissez votre matricule et votre code PIN ou mot de passe.",
   note:"Réservé au personnel autorisé. Chaque accès est enregistré.",
   poweredBy:"Propulsé par",
   language:"Langue",

@@ -8,7 +8,9 @@ import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {ArrowRight,ChevronDown,CircleHelp,FileText,Languages,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
 import {LoginAnatomy,LoginStatus} from "./LoginAnatomy";
 import styles from "./login.module.css";
-import {Logo,Seal} from "../../components/brand/Brand";
+import {Seal,WhiteSeal} from "../../components/brand/Brand";
+import {readPublicIdentity} from "../../lib/patient-portal/read-public-identity";
+import {StaffSignInForm} from "./StaffSignInForm";
 import {Dw2} from "../../components/drawn/Dw2";
 import "../../styles/gate.css";
 import {LoginRolePicker} from "./LoginRolePicker";
@@ -20,7 +22,9 @@ export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion �
 /**
  * The sign-in gate of the drawings (2-doctor.html, function gate): brand panel on the left, the form panel on the right. The drawing's own
  * class names (gbrand, gform, gseal, gsub, gmsg, glang, gnote, gfoot2, sm) are used as they are, with the drawing's sheet loaded by Dw2.
- * The seal is the default Medicuria seal: the hospital's own seal is a facility setting that only a signed-in session can read.
+ * Name, address, telephone and seal are the hospital's own, from its profile in the facility settings (public identity contract: no patient or
+ * staff data). An administrator changes them there; without a profile the page shows Medicuria and its default seal.
+ * The two fields are on this page when the sign-in service answers under this same web address; otherwise the button opens the service's page.
  */
 export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[]}>}){
  const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
@@ -28,10 +32,16 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  const operations=params.workspace==="operations";
  const verifiedStaff=!operations&&!process.env.MEDICURIA_OPS_OIDC_ISSUER&&Boolean(process.env.MEDICURIA_OIDC_ISSUER);
  const loginUrl=(language:"en"|"fr")=>"/login?lang="+language+(operations?"&workspace=operations":"");
- let available=verifiedStaff;
- if(!verifiedStaff){
-  try{await opsDiscovery(opsConfig());available=true;}catch{/* Show retry control when issuer is unreachable. */}
- }
+ let available=verifiedStaff,fieldsHere=false;
+ const check=async()=>{
+  if(verifiedStaff)return;
+  try{
+   const config=opsConfig(),found=await opsDiscovery(config);available=true;
+   fieldsHere=!operations&&new URL(found.authorization_endpoint).origin===new URL(config.webOrigin).origin;
+  }catch{/* Show retry control when issuer is unreachable. */}
+ };
+ const [{identity:hospital}]=await Promise.all([readPublicIdentity(2000),check()]);
+ const contact=[hospital.address,hospital.phone].filter(Boolean).join(" · ");
  const roleGroups=DRAWN_SIGN_IN_GROUPS.map(({drawing,en,fr,roles})=>({drawing,en,fr,roles:roles.map(({id,en,fr})=>({id,en,fr}))}));
 
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
@@ -42,21 +52,21 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
     <LoginStatus online={available} onlineText={t.serverOnline} offlineText={t.serverOffline}/>
     <div className="gbrand">
      <div className="gx-top" data-login-seal-banner>
-      <Seal className="gseal" size={112} id="login-official-seal"/>
-      <p className={styles.brand}><Logo height={48} reversed/></p>
+      <Seal className="gseal" size={112} id="login-official-seal" hospitalName={hospital.hospitalName} city={hospital.city} sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64}/>
      </div>
      <div>
-      <h1 id="login-h" data-login-tagline>{t.tagline}</h1>
+      <h1 id="login-h" data-login-hospital>{hospital.hospitalName??"Medicuria"}</h1>
       <p>{t.descriptor}</p>
      </div>
      <LoginAnatomy locale={locale} labels={{hr:t.heartRate,bp:t.bloodPressure,temp:t.temperature,breath:t.breathing,only:t.illustration}}/>
      <div className="gfoot2">
-      <span>{t.heroNote}</span>
-      <span>{t.poweredBy} <b>OPES Health Systems</b></span>
+      <span>{contact}</span>
+      <span>{t.poweredBy} <b>Medicuria IHIS</b></span>
      </div>
     </div>
 
     <div className="gform">
+     <WhiteSeal className="gx-white-seal" sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64}/>
      <h2>{t.heading}</h2>
      <p className="gsub">{t.intro}</p>
      {!available?(
@@ -69,28 +79,25 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
      ):(
       <>
        {params.error&&<p id="gmsg" className="gx-msg" role="alert">{t.error}</p>}
-       <div className="gx-actions">
+       {fieldsHere?<StaffSignInForm locale={locale} words={{staffId:t.staffId,pin:t.pin,password:t.password,usePassword:t.usePassword,usePin:t.usePin,signIn:t.heading,working:t.working,needBoth:t.needBoth}}/>
+       :<div className="gx-actions">
         <a className="sm p" data-login-primary href={verifiedStaff?screenPath("G-S01"):"/api/operations/auth/start"}>
          {t.signIn}<ArrowRight aria-hidden="true"/>
         </a>
-        {demo?(
-         <form method="post" action="/api/operations/auth/demo-start">
-          <input type="hidden" name="role" value="patient"/>
-          <button type="submit" className="sm alt" data-login-patient>
-           <UserRound aria-hidden="true"/>{t.patientSignIn}
-          </button>
-         </form>
-        ):(
-         <Link className="sm alt" data-login-patient href={"/portal/patient?lang="+locale}>
-          <UserRound aria-hidden="true"/>{t.patientSignIn}
-         </Link>
-        )}
-       </div>
+       </div>}
       </>
      )}
      <a className="sm gx-forgot" href={screenPath("G-S02")+"?lang="+locale}><CircleHelp aria-hidden="true"/>{t.forgot}</a>
      <small className="gx-lockout">{t.lockout}</small>
      <ul className="gx-links">
+      {available&&<li>{demo?(
+       <form method="post" action="/api/operations/auth/demo-start">
+        <input type="hidden" name="role" value="patient"/>
+        <button type="submit" className="gx-link" data-login-patient><UserRound aria-hidden="true"/>{t.patientSignIn}</button>
+       </form>
+      ):(
+       <Link className="gx-link" data-login-patient href={"/portal/patient?lang="+locale}><UserRound aria-hidden="true"/>{t.patientSignIn}</Link>
+      )}</li>}
       <li><Link className="gx-link" href={"/portal?lang="+locale}><FileText aria-hidden="true"/>{t.patientInfo}</Link></li>
       {demo&&<li><a className="gx-link" href="#demo-h"><ChevronDown aria-hidden="true"/>{t.demo}</a></li>}
      </ul>

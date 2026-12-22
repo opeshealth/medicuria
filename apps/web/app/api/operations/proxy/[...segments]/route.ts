@@ -656,7 +656,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
    return send("json_required",415);
   // An attachment carries its file (base64); the service checks the hospital's size setting (at most 20 MiB).
-  const bound=adminRecordAttach.test(path)?28*1048576:path==="documents"?20*1048576:32768;
+  const bound=adminRecordAttach.test(path)?28*1048576:path==="documents"?20*1048576:
+   // The hospital profile carries the seal (64 KB) and the logo (18 KB) as base64: up to 112,000 characters, plus the text fields.
+   m29Profile.test(path)?131072:32768;
   const hinted=Number(request.headers.get("content-length")||"0");
   if(hinted>bound)return send("payload_too_large",413);
   const read=await readBoundedBody(request,bound);

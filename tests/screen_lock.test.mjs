@@ -23,7 +23,7 @@ function loadTsx(file){
   if(n.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(n==="react"||n.startsWith("react/")||n==="lucide-react")return appRequire(n);
   if(n.includes("clinical-bff"))return {csrfHeader:()=>({})};
-  if(n.startsWith(".")&&!path.extname(n)){const base=path.resolve(path.dirname(file),n);if(existsSync(base+".tsx"))return loadTsx(base+".tsx");}
+  if(n.startsWith(".")&&!path.extname(n)){const base=path.resolve(path.dirname(file),n);for(const kind of [".tsx",".ts"])if(existsSync(base+kind))return loadTsx(base+kind);}
   return req(n);
  },mod,mod.exports);
  return mod.exports;

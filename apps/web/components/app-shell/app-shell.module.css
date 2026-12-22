@@ -339,8 +339,10 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 @media(min-width:1024px) and (max-width:1279px){.shell:not([data-rail-expanded]) .sidebar a:is(:focus-visible,:hover)>span,.shell:not([data-rail-expanded]) .railToggle:is(:focus-visible,:hover)>span,.shell:not([data-rail-expanded]) .allAreasToggle:is(:focus-visible,:hover)>span{position:fixed;inset-inline-start:calc(var(--rail-width) + var(--space-2));top:var(--tip-top,50%);transform:translateY(-50%);width:auto;height:auto;margin:0;padding:var(--space-1) var(--space-2);overflow:visible;clip-path:none;white-space:nowrap;z-index:var(--layer-tooltip);background:var(--navy);color:var(--surface);border-radius:var(--radius-control);font-size:var(--type-small);pointer-events:none}}
 
 /* Screen lock (doctor and nurse drawings, gate "lock"): covers the whole shell, flat, tokens only. The gate inside it is drawn by styles/gate.css and the drawing's sheet. */
-.lockScreen{position:fixed;inset:0;z-index:var(--layer-modal);width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar-bg);color:var(--sidebar-fg);display:block;overflow:auto}
-.lockScreen::backdrop{background:var(--overlay)}
+/* globals.css sizes every modal dialog as a 560px box (html body dialog:modal, also on phones). The lock is a page, not a box: it must win over
+   both rules, or it is squeezed and patient details stay readable beside it. The backdrop is solid for the same reason. */
+html body dialog.lockScreen:modal{position:fixed;inset:0;z-index:var(--layer-modal);box-sizing:border-box;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar-bg);color:var(--sidebar-fg);display:block;overflow:auto}
+html body dialog.lockScreen:modal::backdrop{background:var(--sidebar-bg)}
 @media(prefers-reduced-motion:reduce){.lockScreen{transition:none}}
 /* Drawn frame (owner's drawings, 13 Dec 2026): on a desktop the top bar is one 68px row (a long hospital, department or staff name wraps inside its own box instead of pushing the bar onto a second row), and the page sits 8px under the bar, 21px from the sidebar and 16px from the right edge. */
 @media(min-width:1280px){.top{flex-wrap:nowrap}.place{flex:0 0 auto}.main{padding:8px 16px 20px 21px}}

@@ -174,7 +174,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    const labTests=labRows.filter(o=>{const e=typeof o.encounterId==="string"?o.encounterId.toLowerCase():typeof o.encounter==="string"?o.encounter.toLowerCase():null;return e===enc||e===null;}).length;
    const imgRows=rows(img,"items").filter(o=>typeof o.patientId==="string"&&(o.patientId as string).toLowerCase()===pat&&(typeof o.encounterId!=="string"||(o.encounterId as string).toLowerCase()===enc));
    const critRows=rows(crit,"notifications").filter(n=>typeof n.patientId==="string"&&(n.patientId as string).toLowerCase()===pat&&!["ACKNOWLEDGED","RESOLVED","CLOSED"].includes(String(n.status??"").toUpperCase()));
-   if(!lab&&!img&&!crit){setGate({phase:"failed",tests:0,criticalOpen:0});return;}
+   // "No critical result is waiting" may only be said after the critical results were really read; any other answer blocks finishing.
+   if(!crit||!Array.isArray(crit.notifications)){setGate({phase:"failed",tests:0,criticalOpen:0});return;}
    setGate({phase:"ready",tests:labTests+imgRows.length,criticalOpen:critRows.length});
   })();
   return()=>c.abort();},[gateOpen,gateRetry,visit.patient,visit.encounter]);

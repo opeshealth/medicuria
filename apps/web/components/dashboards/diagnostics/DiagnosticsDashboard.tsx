@@ -749,7 +749,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
  // Drawn: Scan Barcode, Enter Results and Validate Results open a side panel here ("panel:..."); the others open their page.
- const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),"/workforce/clinical/M11-S01?register=1"],[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
+ const quick:[Icon,string,string|null][]=[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null],[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
   [IconFileText,w("Enter Results","Saisir les résultats"),"panel:enter"],[IconCircleCheck,w("Validate Results","Valider les résultats"),"panel:validate"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Gérer le CQ"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
  // Alerts of the drawing, each with a second line, a time and its page. Every line comes from a read of this page; a time nobody recorded is a dash.

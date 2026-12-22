@@ -193,7 +193,7 @@ public final class SignInServer {
     if (store.deviceBlocked(config.cell(), deviceHash(x))) {
       store.auditBlockedDevice(config.cell(), typed, clock.instant());
       event(x, null, typed, false);
-      html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused")));
+      html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused"), method == CredentialStore.Method.PIN));
       return;
     }
     var r = store.signIn(config.cell(), typed, method, secret.toCharArray(), true, clock.instant());
@@ -204,7 +204,7 @@ public final class SignInServer {
       case MUST_SET_PIN -> { f.stage = Stage.PIN; f.staffId = r.staffId(); f.userRef = r.userRef();
         html(x, 200, Pages.newPin(f.lang, f.csrf, pinLength(), Map.of())); }
       default -> { event(x, null, typed, false);
-        html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused"))); }
+        html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused"), method == CredentialStore.Method.PIN)); }
     }
   }
 

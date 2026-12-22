@@ -43,10 +43,12 @@ async function render(language="en",demo=true,{staffIssuer,operationsIssuer=true
  }
  finally{for(const key of keys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}}
 }
-test("the public login carries the Medicuria name in both languages",async()=>{
+// Owner 2026-12-22: the hospital's name and seal lead the page; Medicuria stands below as "Powered by Medicuria IHIS", without its slogan.
+test("the public login is the hospital's page, powered by Medicuria IHIS, in both languages",async()=>{
  for(const language of ["en","fr"]){
   const html=await render(language);
-  assert.match(html,/<p class="brand"><img[^>]*alt="Medicuria"[^>]*data-brand-logo/);
+  assert.match(html,/<b>Medicuria IHIS<\/b>/);
+  assert.doesNotMatch(html,/data-brand-logo|intelligence, synchroni/i);
  }
 });
 // Owner 2026-12-19: the demo list holds only roles whose dashboard was drawn, in one drop-down grouped by drawing.

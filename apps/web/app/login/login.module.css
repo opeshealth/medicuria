@@ -9,8 +9,6 @@
  background:var(--sidebar-bg);
 }
 .page svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
-.page .brand{margin:0;line-height:0}
-.page .brand img{height:clamp(36px,5vh,48px);width:auto}
 /* Quick role and workspace access (synthetic demo only): a flat card under the gate, on the same navy page. */
 .panel{
  width:min(720px,calc(100% - 2 * var(--space-4)));
@@ -70,9 +68,6 @@
  cursor:pointer;
 }
 .pickerSubmit:disabled,.pickerSelect:disabled{opacity:.6;cursor:not-allowed}
-@media(max-width:900px){
- .page .brand img{height:32px}
-}
 @media(max-width:600px){
  /* Phones: every tap target on the sign-in page is at least 48px (AGENTS section 6). */
  .pickerSelect,.pickerSubmit{min-height:48px}

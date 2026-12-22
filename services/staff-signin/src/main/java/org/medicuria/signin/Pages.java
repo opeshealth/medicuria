@@ -16,8 +16,8 @@ final class Pages {
 
   private static final String GATE = resource("/drawn-gate.css");
 
-  // The Medicuria mark (apps/web/lib/brand/marks.mjs markSvg), shown in the round seal place. The hospital's own seal is a facility setting
-  // that these pages, which run before anyone is signed in, cannot read.
+  // The Medicuria mark (apps/web/lib/brand/marks.mjs markSvg), shown in the round seal place until the hospital has its own seal
+  // (HospitalIdentity).
   private static final String MARK = "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M4 24A20 20 0 0 1 24 4h30a6 6 0 0 1 6 6v30a20 20 0 0 1-20 20H10a6 6 0 0 1-6-6z\" fill=\"#0B5FA5\"/>"
       + "<path d=\"M12 32h8.5l5-13 6.5 26 6.5-26 5 13H52\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
 
@@ -33,7 +33,10 @@ final class Pages {
   private static final String I_HELP = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01\"/></svg>";
   private static final String I_BACK = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg>";
 
-  static String signIn(String lang, String state, String csrf, String typedId, String error) {
+  static String signIn(String lang, String state, String csrf, String typedId, String error) { return signIn(lang, state, csrf, typedId, error, false); }
+
+  /** pin: PIN is chosen, as in the person's last try, so that a second try is not checked as a password by mistake. */
+  static String signIn(String lang, String state, String csrf, String typedId, String error, boolean pin) {
     String href = "/start?state=" + esc(state) + "&amp;lang=";
     var b = gate(lang, Text.t(lang, "title"), Text.t(lang, "intro"));
     if (error != null) b.append("<div class=\"alert\" role=\"alert\" id=\"err\">").append(I_ALERT).append("<span>").append(esc(error)).append("</span></div>");
@@ -44,8 +47,8 @@ final class Pages {
         .append(error != null ? " aria-invalid=\"true\" autofocus" : " autofocus").append(">").append(I_ID).append("</span></label>")
         .append("<span class=\"hint\" id=\"staff_id_hint\">").append(Text.t(lang, "staff_id.hint")).append("</span></div>");
     b.append("<fieldset><legend>").append(Text.t(lang, "method")).append("</legend><div class=\"choices\">")
-        .append("<label class=\"choice\"><input type=\"radio\" name=\"method\" value=\"PASSWORD\" checked><span>").append(I_KEY).append(Text.t(lang, "method.password")).append("</span></label>")
-        .append("<label class=\"choice\"><input type=\"radio\" name=\"method\" value=\"PIN\"><span>").append(I_PIN).append(Text.t(lang, "method.pin")).append("</span></label>")
+        .append("<label class=\"choice\"><input type=\"radio\" name=\"method\" value=\"PASSWORD\"").append(pin ? "" : " checked").append("><span>").append(I_KEY).append(Text.t(lang, "method.password")).append("</span></label>")
+        .append("<label class=\"choice\"><input type=\"radio\" name=\"method\" value=\"PIN\"").append(pin ? " checked" : "").append("><span>").append(I_PIN).append(Text.t(lang, "method.pin")).append("</span></label>")
         .append("</div></fieldset>");
     b.append("<div class=\"gx-field\"><label for=\"secret\">").append(Text.t(lang, "secret")).append(req(lang)).append("<span class=\"gfield\">")
         .append("<input class=\"in\" type=\"password\" id=\"secret\" name=\"secret\" required autocomplete=\"current-password\" maxlength=\"256\">").append(I_LOCK).append("</span></label></div>");
@@ -111,6 +114,10 @@ final class Pages {
   }
 
   private static StringBuilder drawn22(String lang, String title, String otherLang, String langAction) {
+    var hospital = HospitalIdentity.current();
+    String name = hospital.name() == null ? "Medicuria" : hospital.name();
+    String contact = String.join(" \u00b7 ", java.util.stream.Stream.of(hospital.address(), hospital.phone()).filter(java.util.Objects::nonNull).toList());
+    String seal = hospital.seal() == null ? MARK : "<img alt=\"\" width=\"102\" height=\"102\" style=\"width:100%;height:100%;object-fit:contain\" src=\"data:image/png;base64," + hospital.seal() + "\">";
     var b = new StringBuilder(8192).append("<!DOCTYPE html><html lang=\"").append("fr".equals(lang) ? "fr" : "en")
         .append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>")
         .append(esc(title)).append(" · Medicuria</title><style>").append(DRAWN_22).append(DRAWN_22_OVERRIDE).append("</style></head><body><div class=\"dw-22\"><header><b>MEDICURIA</b>");
@@ -242,13 +249,17 @@ final class Pages {
 
   /** The gate of the drawings: brand panel on the left, the form panel on the right. Callers add the form, then call {@link #finish}. */
   private static StringBuilder gate(String lang, String title, String intro) {
+    var hospital = HospitalIdentity.current();
+    String name = hospital.name() == null ? "Medicuria" : hospital.name();
+    String contact = String.join(" \u00b7 ", java.util.stream.Stream.of(hospital.address(), hospital.phone()).filter(java.util.Objects::nonNull).toList());
+    String seal = hospital.seal() == null ? MARK : "<img alt=\"\" width=\"102\" height=\"102\" style=\"width:100%;height:100%;object-fit:contain\" src=\"data:image/png;base64," + hospital.seal() + "\">";
     var b = new StringBuilder(8192).append("<!DOCTYPE html><html lang=\"").append("fr".equals(lang) ? "fr" : "en")
         .append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>")
         .append(esc(title)).append(" \u00b7 Medicuria</title><style>").append(GATE).append("</style></head><body>")
-        .append("<div id=\"gate\" class=\"gx\"><div class=\"gbrand\"><div class=\"gx-top\"><div class=\"gseal\">").append(MARK).append("</div></div>")
-        .append("<div><h1>Medicuria</h1><p>").append(Text.t(lang, "gate.descriptor")).append("</p></div>")
-        .append("<div class=\"gfoot2\"><span></span><span>").append(Text.t(lang, "gate.powered")).append(" <b>OPES Health Systems</b></span></div></div>")
-        .append("<main class=\"gform\"><h2>").append(esc(title)).append("</h2>");
+        .append("<div id=\"gate\" class=\"gx\"><div class=\"gbrand\"><div class=\"gx-top\"><div class=\"gseal\">").append(seal).append("</div></div>")
+        .append("<div><h1>").append(esc(name)).append("</h1><p>").append(Text.t(lang, "gate.descriptor")).append("</p></div>")
+        .append("<div class=\"gfoot2\"><span>").append(esc(contact)).append("</span><span>").append(Text.t(lang, "gate.powered")).append(" <b>Medicuria IHIS</b></span></div></div>")
+        .append("<main class=\"gform\">").append(hospital.whiteSeal() ? "<img alt=\"\" width=\"72\" height=\"72\" style=\"display:block;object-fit:contain;margin:0 0 12px;filter:brightness(0) invert(1)\" src=\"data:image/png;base64," + hospital.seal() + "\">" : "").append("<h2>").append(esc(title)).append("</h2>");
     if (intro != null) b.append("<p class=\"gsub\">").append(intro).append("</p>");
     return b;
   }
