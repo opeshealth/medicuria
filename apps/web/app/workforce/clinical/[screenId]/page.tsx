@@ -26,7 +26,7 @@ import {
  Reports,Exports,Terminology,Formulary,Packages,Approvals,Activation,StatusBoard,Queue,Conflicts,Transfers,History,Fleet,Provisioning,Qualification,
  Releases,Migration,Configuration,Health,Incidents,Backups,Recovery,Validation,Telemetry,Posture,StatDashboard,StatAreas,StatAttention,StatReports,
  StatArchive,StatRecords,StatTemplates,HelpAndSafeNavigation,TransportRegisterScreen,SupportClinicsScreen,RecordsScreen
-} from "./screens";
+,FirstDaySetup} from "./screens";
 import {ScreenHeading} from "../ScreenHeading";
 import UnintegratedScreen from "../UnintegratedScreen";
 import type {Ops001Screen} from "../SharedOps001Workspace";
@@ -96,6 +96,8 @@ function adminItProfile(profile:string|null|undefined):string|null{
 }
 type ShellState=Awaited<ReturnType<typeof loadShellState>>;
 type ScreenContext={screen:CanonicalRouteSpec;screenId:string;searchParams?:Promise<Record<string,string|string[]|undefined>>;shellState:ShellState;nurse:boolean;physician:boolean};
+// Pharmacist, radiologist, nurse and ward manager, directors, administrators, clinical content and settings approvers.
+const SETUP_MENUS=new Set(["R11","R19","R06","R07","R38","R39","R40","R47","R61"]);
 const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
 
 import {M33Workstation} from "../../../../components/identity-and-access/M33Workstation";
@@ -141,10 +143,17 @@ export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}
 export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
  const lang=await requestLanguage();
+ if(screenId==="first-day-setup")return {title:(lang==="fr"?"Mise en service clinique":"First-day clinical set-up")+" · Medicuria"};
  return {title:screen||extendedScreens[screenId]?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
 }
 export default async function OperationalScreen({params,searchParams}:{params:Promise<{screenId:string}>;searchParams?:Promise<Record<string,string|string[]|undefined>>}){
  const {screenId}=await params;
+ // First-day clinical set-up: the rules the wards need, who proposes and who approves. It shows no patient data; each service decides what this person may read or do.
+ if(screenId==="first-day-setup"){
+  const setup=await loadShellState();
+  if(!SETUP_MENUS.has(dashboardProfile(setup.roleProfile)??""))redirect("/workforce?refused=1");
+  return <FirstDaySetup pharmacyProposes={setup.pharmacyRules===true} pharmacyReviews={setup.pharmacyRules===true&&setup.pharmacyDispenser==="pharmacist"}/>;
+ }
  // The patient records behind a figure: the address names the figure (area, indicator, breakdown, period), never a person.
  if(screenId==="M28-S26"){
   const access=(await loadShellState()).statuses.M28;
@@ -182,12 +191,12 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   // Kept pending owner decision (patient safety): substitution decisions are not drawn, so the drawn dispense drawer opens the existing flow.
   if(route.page==="substitution")return <PharmacyWorkbench screen="M13-S02"/>;
    // The drawn prescription, drug and batch detail pages and the expiry/out-of-stock lists (5-pharmacy.html) are built inside the existing workbench, which reads the record from the address: opening one from the drawn flow renders that page there, as for substitution above. The stock count keeps the drawn inventory page (its workbench page is an empty stub).
-   if(route.focus?.order||route.focus?.medicine||route.focus?.batch||route.focus?.view==="expiry"||route.focus?.view==="out")return <PharmacyWorkbench screen={screenId as PharmacyScreen}/>;
+   if(route.focus?.order||route.focus?.medicine||route.focus?.batch||route.focus?.view==="expiry"||route.focus?.view==="out")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>;
    if(screenId==="M13-S03"&&(searchParams?await searchParams:{})["view"]==="interactions")return <PharmacyWorkbench screen="M13-S03"/>;
   if(route.page==="stockreq"){if(shellState.statuses.M22==="role"||shellState.statuses.M22==="off")redirect("/workforce?refused=1");return <DepartmentStockRequests/>;}
   // Head-of-pharmacy money tabs of the supplier profile: only for the server-side pharmacy.stock.approve grant. The shell state carries it as the
   // boolean pharmacyAccounts (no grant list reaches the browser).
-  return <PharmacyDrawnPage page={route.page} focus={route.focus} accounts={shellState.pharmacyAccounts===true} records={shellState.pharmacyRecords===true} technician={pharmacyTechnician}/>;
+  return <PharmacyDrawnPage page={route.page} focus={route.focus} accounts={shellState.pharmacyAccounts===true} records={shellState.pharmacyRecords===true} rules={shellState.pharmacyRules===true} technician={pharmacyTechnician}/>;
  }
  if(drawnRole==="R15"){
   const m11=shellState.statuses.M11;
@@ -336,7 +345,7 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  }
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
- if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen}/>;
+ if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>;
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.

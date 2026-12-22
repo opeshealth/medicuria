@@ -10,7 +10,7 @@ import {compareAmounts,sumAmounts} from "../../../lib/hr/pay-money";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {DwCard,DwKv,DwPill,DwWho} from "../dw/Dw";
 import {fmtDay,fmtTime} from "../ui";
-import {runPeriod,runTone,type Adjustment,type Line,type Period,type Run} from "./data";
+import {monthDays,payHome,runPeriod,runTone,type RuleSet,type Adjustment,type Line,type Period,type Run} from "./data";
 import {componentsDoc,payslipDoc,registerDoc,summaryDoc} from "./docs";
 import {Acts,ActionFail,Alert,Crumb,Failed,Kpis,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,PayList,Timeline,useApi,useCommand,usePay,refusal,type FieldSpec,type Page,type PayRow,type TimelineItem} from "./kit";
 import {payHref} from "./routes";
@@ -23,6 +23,11 @@ export function RunsList({embedded,acts=true}:{embedded?:boolean;acts?:boolean})
  const router=useRouter();
  const runs=useApi<Page<Run>>("runs",{page:0,size:100},[],true);
  const periods=useApi<{items:Period[]}>("periods",undefined,[]);
+ const rules=useApi<RuleSet[]>("rule-sets",undefined,[]);
+ // A new month opens with the codes of the latest month, or of the pay rules when it is the first: codes that match nothing pay nobody.
+ const newMonth=()=>{const last=[...(periods.data?.items??[])].sort((a,b)=>b.periodEnd.localeCompare(a.periodEnd))[0],home=payHome(rules.data??[]);
+  const d=last?monthDays(last.periodEnd,1):monthDays(new Date().toISOString().slice(0,10));
+  return {employer:last?.employerCode??home.employer,country:last?.countryCode??home.country,currency:last?String(last.currency).trim():home.currency,start:d.start,end:d.end};};
  const [dlg,setDlg]=useState<null|"calc"|"period">(null);
  const cmd=useCommand();
  const open=(periods.data?.items??[]).filter(p=>p.status==="OPEN");
@@ -52,7 +57,7 @@ export function RunsList({embedded,acts=true}:{embedded?:boolean;acts?:boolean})
   {dlg==="calc"&&<PayForm title={t("runs.calculate")} fields={calcFields} submit={t("runs.calcSubmit")} onClose={()=>setDlg(null)}
    offReason={open.length===0?t("runs.noOpenPeriod"):undefined}
    onSubmit={async v=>{const r=await call<Run>("POST",`periods/${v.period}/runs`,{body:{}});if(r.ok){runs.reload();router.push(payHref("runs",r.data.id));return null;}return refusal(lang,r);}}/>}
-  {dlg==="period"&&<PayForm title={t("runs.newPeriod")} intro={t("runs.periodIntro")} fields={periodFields} submit={t("c.save")} onClose={()=>setDlg(null)}
+  {dlg==="period"&&<PayForm title={t("runs.newPeriod")} intro={t("runs.periodIntro")} initial={newMonth()} fields={periodFields} submit={t("c.save")} onClose={()=>setDlg(null)}
    onSubmit={async v=>{
     const employer=v.employer.trim().toUpperCase(),country=v.country.trim().toUpperCase(),currency=v.currency.trim().toUpperCase();
     if(!/^[A-Z0-9_-]{1,32}$/.test(employer)||!/^[A-Z]{2}$/.test(country)||!/^[A-Z]{3}$/.test(currency))return t("run.codeHint");

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sendToPharmacy, notSentText, INTERACTION_ACK } from "../apps/web/lib/medication/send-to-pharmacy.mjs";
+import { sendToPharmacy, notSentText, dispenseUnitNeeded, INTERACTION_ACK } from "../apps/web/lib/medication/send-to-pharmacy.mjs";
 
 const ok = (data) => ({ ok: true, status: 200, data }), no = (status, error) => ({ ok: false, status, error });
 const fake = (answers) => { const calls = []; return { calls, call: async (method, route, body) => { calls.push({ method, route, body }); const a = answers[route.split("/")[0]]; return typeof a === "function" ? a(body) : a; } }; };
@@ -60,4 +60,32 @@ test("the consultation drawer sends the dispense quantity and calls the one-acti
   assert.match(ui, /sendToPharmacy\(medicationCall,o\.value\.orderId,/);
   assert.match(ui, /notSentText\(/);
   assert.doesNotMatch(ui, /Record prescription/);
+});
+
+test("a dose measured in mg or ml never becomes the unit the pharmacy hands over", () => {
+  // The pharmacy counts boxes, tablets and bottles: "20 mg to dispense" matches no stock and could not be reserved.
+  for (const dose of ["MG", "mg", "G", "MCG", "ML", "IU"]) assert.equal(dispenseUnitNeeded(dose, ""), true, dose);
+  for (const [dose, chosen] of [["MG", "UNIT"], ["ML", "ML"], ["UNIT", ""], ["TABLET", ""], ["", ""]]) assert.equal(dispenseUnitNeeded(dose, chosen), false, dose + "/" + chosen);
+  const ui = readFileSync("apps/web/components/consultation/ConsultationDrawers.tsx", "utf8");
+  assert.match(ui, /if\(dispenseUnitNeeded\(rx\.unitCode,rx\.qtyUnit\)\)\{/);
+});
+
+test("a hospital that is not set up yet is named as the reason, never a passing failure", () => {
+  const passing = notSentText("unavailable", false);
+  for (const r of ["rule_package_unconfigured", "rule_evaluator_unconfigured", "safety_registry_unconfigured"])
+    for (const fr of [false, true]) { const t = notSentText(r, fr); assert.notEqual(t, notSentText("unavailable", fr), r); assert.match(t, fr ? /pharmacien/ : /pharmacist/); assert.ok(!/[_{}]/.test(t)); }
+  assert.match(passing, /just now/);
+  // A patient registered today has no allergy answer yet: the words say what to do and where.
+  assert.match(notSentText("safety_inputs_incomplete", false), /Allergies/);
+  assert.match(notSentText("safety_inputs_incomplete", true), /Allergies/);
+});
+
+test("a refused admission, bed or discharge step says what is missing, not 'try again'", () => {
+  // adt-commands answers every clash as state_conflict; without its own words the doctor was told only to try again.
+  const words = readFileSync("apps/web/components/dashboards/doctor/drawn/encounter-commands.ts", "utf8");
+  assert.match(words, /case "conflict":case "state_conflict":[^\n]*return conflict;/);
+  const board = readFileSync("apps/web/components/beds/BedBoard.tsx", "utf8");
+  for (const code of ["bed_not_clean", "ward_privilege_required", "consent_required", "bed_not_proposed", "admission_not_approved"])
+    assert.match(board, new RegExp(` ${code}:\\{en:"[^"]{30,}",fr:"[^"]{30,}"\\}`), code);
+  assert.match(board, /BED_REFUSED\[r\.error\]\?\.\[lang\]\?\?serverMessage\(r\.error,lang\)/);
 });

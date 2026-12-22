@@ -8,6 +8,7 @@ import {StaffPicker} from "./StaffPicker";
 import {WorkforceAttendance} from "./WorkforceAttendance";
 import {AttendanceImport} from "./AttendanceImport";
 import {useRef,useState} from "react";
+import {leaveFigure} from "../../lib/hr/hire-date";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
@@ -184,7 +185,7 @@ function Inner(){
   <TabPanel idPrefix="at" tabKey="balances" active={tab==="balances"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.lookup")}>
     <h2>{t("at.lookup")}</h2>
-    {!bal?<p>{t("at.pickStaff")}</p>:balances.phase==="loading"?<Loading/>:balances.phase==="failed"&&balances.failure?<FailureView failure={balances.failure} onRetry={balances.reload}/>:balances.data&&balances.data.length>0?<dl className={styles.kv}>{balances.data.map((b:any)=><div key={b.leaveType}><dt>{b.leaveType}{b.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}</dt><dd>{b.balance}</dd></div>)}</dl>:<p>{t("common.none")}</p>}
+    {!bal?<p>{t("at.pickStaff")}</p>:balances.phase==="loading"?<Loading/>:balances.phase==="failed"&&balances.failure?<FailureView failure={balances.failure} onRetry={balances.reload}/>:balances.data&&balances.data.length>0?<dl className={styles.kv}>{balances.data.map((b:any)=><div key={b.leaveType}><dt>{b.leaveType}{b.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}</dt><dd>{leaveFigure(b.balance,lang==="fr")}</dd></div>)}</dl>:<p>{t("common.none")}</p>}
     <h3>{t("at.holidays")}</h3>
     {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
     <ul className={styles.list}>{(policy.data?.holidays??[]).map((h:any)=><li key={h.holidayDate} className={styles.card}>{fmtDay(h.holidayDate)} · {h.name}</li>)}</ul>

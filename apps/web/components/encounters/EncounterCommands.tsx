@@ -1,4 +1,5 @@
 "use client";
+import {cliniciansOf} from "../../lib/hr/clinicians";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -176,7 +177,7 @@ export function EncounterStatePanel({embedded=false,...options}:EmbeddedEncounte
 export function AdmissionWorkbench(){
  const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
  const [reason,setReason]=useState(""),[bed,setBed]=useState(""),[ward,setWard]=useState(""),[clinician,setClinician]=useState("");
- const staff=useStaffDirectory();
+ const staff=useStaffDirectory(),clinicians=cliniciansOf(staff.entries);
 e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(t.confirmLeave,lang);
  useEffect(()=>{setReason("");setBed("");setWard("");setClinician("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
@@ -199,7 +200,7 @@ e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(t.confirm
   <div className={styles.panel}><h2>{t.clinicianTitle}</h2>
    <p className="form-note">{t.clinicianNote}</p>
    <fieldset disabled={e.busy||staff.phase!=="ready"} className="form-section" data-columns={2}><legend className="visually-hidden">{t.clinicianTitle}</legend>
-    <Field lang={lang} label={t.clinician} wide hint={staff.phase==="failed"?t.directoryDown:undefined}><select id="ad-clinician" value={clinician} onChange={v=>setClinician(v.target.value)}><option value="">{t.chooseColleague}</option>{staff.entries.filter(x=>x.userRef).map(x=><option key={x.userRef} value={x.userRef!}>{x.displayName+" · "+stateLabel(x.role,lang)}</option>)}</select></Field>
+    <Field lang={lang} label={t.clinician} wide hint={staff.phase==="failed"?t.directoryDown:clinicians.all?(lang==="fr"?"Aucun poste de médecin n’est enregistré dans la liste du personnel : tout le personnel est montré.":"No doctor’s job is recorded in the staff list, so all staff are shown."):undefined}><select id="ad-clinician" value={clinician} onChange={v=>setClinician(v.target.value)}><option value="">{t.chooseColleague}</option>{clinicians.people.map(x=><option key={x.userRef} value={x.userRef!}>{x.displayName+" · "+stateLabel(x.role,lang)}</option>)}</select></Field>
    </fieldset>
    <div className={styles.actions}><Action icon={UserCheck} id="ad-assign" label={t.assign} reason={active||(clinician?"":t.needClinician)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.assign_clinician",{clinicianId:clinician})}/></div>
   </div>

@@ -1,0 +1,9 @@
+/* Consent for care, said where the record would open (CareConsentNotice). Flat: one border, tokens only. */
+.box{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--warning-border);border-radius:var(--radius-card);background:var(--warning-bg)}
+.box[data-stops]{border-color:var(--danger-border);background:var(--danger-bg)}
+.note{display:flex;align-items:flex-start;gap:var(--space-2);flex:1 1 280px;min-width:0;margin:0}
+.note svg{flex:none;width:18px;height:18px;margin-top:2px}
+.form{display:grid;gap:var(--space-2);flex:1 1 100%}
+.form select{width:100%;max-width:480px;min-height:44px}
+.acts{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+@media(max-width:640px){.form select,.acts button{min-height:48px}.acts button{flex:1 1 100%}}

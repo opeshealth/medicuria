@@ -40,7 +40,9 @@ test("stock for a medicine: matched on its code, soonest expiry first, only usab
  assert.deepEqual(stockForProduct(rows,"",""),{batches:[],totals:[]});
  assert.deepEqual(stockForProduct(null,"AMOX500"),{batches:[],totals:[]});
  assert.equal(usableBatch({status:"RECALLED",expiryDate:"2030-01-01"},"2026-12-09"),false);
- assert.equal(usableBatch({status:"ACTIVE",expiryDate:"2026-12-09"},"2026-12-09"),true);
+ // The pharmacy service reserves and hands over only while the expiry is after today (DispenseService).
+ assert.equal(usableBatch({status:"ACTIVE",expiryDate:"2026-12-09"},"2026-12-09"),false);
+ assert.equal(usableBatch({status:"ACTIVE",expiryDate:"2026-12-10"},"2026-12-09"),true);
 });
 
 test("a prescription offers only the steps its status allows and the role menu offers",()=>{

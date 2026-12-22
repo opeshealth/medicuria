@@ -357,7 +357,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
 
 // ---------------- Drug detail ----------------
 type Entry=Row&{id?:string;productCode?:string;productDisplayEn?:string;productDisplayFr?:string;formulation?:string;status?:string;versionNo?:number};
-export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:string;lang:Lang;get:PharmacyGet;stateWord:(status:unknown)=>string}){
+export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{medicine:string;/** May register batches and record movements; the service decides again. */records?:boolean;lang:Lang;get:PharmacyGet;stateWord:(status:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
  const [entry,setEntry]=useState<Entry|null|false>(null);
@@ -426,19 +426,20 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord}:{medicine:strin
   {[stock,moves,given].some(r=>r===false)&&<Retry x={x} lang={lang} onRetry={retry}/>}
   {entry===false&&UUID.test(ref)&&<Note tone="n" icon={Info}>{x.notInFormulary}</Note>}
   <div className={css.bar}>
-   <Btn x={x} primary icon={Truck} label={x.receive} onClick={openStock("receive")}/>
+   {records&&<><Btn x={x} primary icon={Truck} label={x.receive} onClick={openStock("receive")}/>
    <Btn x={x} icon={SlidersHorizontal} label={x.adjust} onClick={openStock("adjust")}/>
-   <Btn x={x} icon={Plus} label={x.register} onClick={openStock("register")}/>
+   <Btn x={x} icon={Plus} label={x.register} onClick={openStock("register")}/></>}
    <Btn x={x} icon={ShoppingCart} label={x.request} href="/workforce/stock-requests"/>
    <Btn x={x} icon={Printer} label={x.drugSheet} onClick={()=>setDoc("drugsheet")}/>
   </div>
+  {!records&&<p className={css.g}>{lang==="fr"?"Le pharmacien et le préparateur en pharmacie réceptionnent les livraisons et ajustent le stock.":"The pharmacist and the pharmacy technician receive deliveries and adjust the stock."}</p>}
   <TabBar360<MedTab> lang={lang} label={["Medicine","Médicament"]} active={medTab} onChange={setMedTab} tabs={MED_TABS}/>
   {medTab==="over"&&<>
   <Two a={<Card title={x.medicineCard}><Kv items={[
     [x.generic,entry===null?x.loading:name],[x.brand,refText(refRow?.brandNames,"b")],[x.form,e?.formulation?sellingUnitLabel(s(e.formulation),lang):"—"],[x.strength,refText(refRow?.strength,"s")],
     [x.code,s(e?.productCode)||(UUID.test(ref)?"—":ref)],[x.group,groupText||notYet("g")],
     [x.formulary,e?(s(e.status)==="APPROVED"?x.approved:stateWord(e.status))+(e.versionNo!=null?", "+x.version+" "+s(e.versionNo):""):"—"],
-    [x.controlled,controlledText||(typeof refObj?.controlled==="boolean"?(refObj.controlled?x.yesWord:x.noWord):notYet("c"))],[x.price,notYet("p")]]}/></Card>}
+    [x.controlled,controlledText||(Array.isArray(controlCfg)?(lang==="fr"?"Non classé (Information sur les médicaments, Classer)":"Not classified (Drug Information, Classify)"):"")||(typeof refObj?.controlled==="boolean"?(refObj.controlled?x.yesWord:x.noWord):notYet("c"))],[x.price,notYet("p")]]}/></Card>}
    b={<><Card title={x.stock}><Kv items={[[x.available,stockKnown?available:"—"],[x.reserved,stockKnown?reservedTotal:"—"],[x.reorder,refText(refRow?.reorderLevel,"r")],[x.state,stockKnown?(any?x.inStock:x.outOfStock):"—"],
      [x.batchCount,stockKnown?String(batchIds.size):"—"],[x.suppliers,supplierNames.join(", ")||"—"]]}/></Card>
     <Card title={x.dosing}><Kv items={[[x.usual,refText(refRow?.usualAdultDose,"u")],[x.caution,s(refRow?.caution)||cautionText||notYet("c")]]}/>{!refRow&&<p className={css.g+" "+css.note}>{x.dosingGap}</p>}{refRow&&<p className={css.g+" "+css.note}>{x.refSource} {s(refRow.source)}</p>}</Card></>}/>

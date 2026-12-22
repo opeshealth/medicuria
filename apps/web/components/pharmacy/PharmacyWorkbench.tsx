@@ -245,7 +245,7 @@ function Table({head,rows,pick,selected,idKey,empty,action=false}:{head:string[]
  return <div className={"list-rows-wrap "+styles.listWrap}><table className="list-rows"><thead><tr>{pick&&<th scope="col">{idKey}</th>}{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i} data-handed={selected===i||undefined}>{pick&&<td data-action=""><button type="button" className="button-open" aria-pressed={selected===i} onClick={()=>pick(i)}><MousePointerClick {...I}/>{idKey}</button></td>}{r.map((c,j)=><td key={j} data-label={head[j]||undefined} data-primary={j===0?"":undefined} data-action={action&&j===r.length-1?"":undefined}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
-export function PharmacyWorkbench({screen}:{screen:Screen}){
+export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May register batches and record movements (pharmacy.stock.propose). */records?:boolean}){
  useFacilityProfile();
  // The drawing's two record pages open inside the screens the pharmacist already has: ?order= on the queue, ?medicine= on stock.
  const address=useSearchParams();
@@ -315,7 +315,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
   {detail&&<DrawnHost>
   {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
-  {detail==="medicine"&&<DrugDetailPage key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
+  {detail==="medicine"&&<DrugDetailPage records={records} key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
   {detail==="batch"&&<BatchExpiryPage key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="expiry"&&<ExpiryListPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}

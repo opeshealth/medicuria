@@ -84,6 +84,8 @@ final class EmergencyIntakeHttpPgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='patient.registered.provisional'",patient));
    var again=call("POST",P,tok("NURSE"),body(cmd,"WALK_IN"));
    assertEquals(200,again.statusCode(),again.body());assertTrue(again.body().contains("\"replay\":true"));assertEquals(patient.toString(),field(again.body(),"patientId"));
+   // The privacy service is told once, in the same transaction, that consent could not be taken; the replay tells it nothing new.
+   assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='emergency_consent' AND aggregate_id=? AND event_type='emergency.consent.not_possible' AND payload->>'patientId'=?",kase,patient.toString()));
    assertEquals(1L,count("SELECT count(*) FROM patient_master_index WHERE patient_id=?",patient));
    assertEquals(409,call("POST",P,tok("NURSE"),body(cmd,"TRANSFER")).statusCode(),"same command id, other request");
    // the same command id from another facility is a different command: it creates its own patient in ITS facility

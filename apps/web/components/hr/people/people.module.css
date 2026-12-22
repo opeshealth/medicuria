@@ -59,6 +59,12 @@
 .viewbar button[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg);font-weight:600}
 .pvbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .pvbar b{margin-right:auto}
+/* The seven days of a person's week: columns on a desktop, one line a day on a phone. */
+.week{list-style:none;margin:0;padding:12px 14px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.week li{border:1px solid var(--border-drawn);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:0;min-height:72px}
+.week li[aria-current="date"]{border-color:var(--selected-fg);background:var(--selected-bg)}
+.week small{color:var(--muted);font-size:12.5px}
+.week b small{display:block;font-weight:400}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .lines{margin:0;padding-left:18px}
 @media(max-width:900px){
@@ -67,5 +73,10 @@
  .root.root :global(.listtools) :global(.b),.root.root :global(.fsel) select,.root.root :global(.fsel) input{min-height:48px}
  .dialog{width:calc(100vw - 16px);padding:14px}
  .dialog :global(.b),.confirm.confirm{min-height:48px}
+}
+@media(max-width:900px){
+ .week{grid-template-columns:minmax(0,1fr)}
+ .week li{flex-direction:row;flex-wrap:wrap;gap:8px 12px;align-items:center;min-height:48px}
+ .week li>small:first-child{min-width:112px}
 }
 @media print{.dialog::backdrop{display:none}}

@@ -30,6 +30,10 @@ export async function sendToPharmacy(call,orderId,commandId,allergiesReadDigest)
  if(done.ok)return {sent:true};
  return {sent:false,reason:done.status===403?"not_permitted":done.error||"unavailable"};
 }
+/** Units that measure a dose. The pharmacy counts what it hands over (box, tablet, bottle), so these never become the dispensing unit by default. */
+const MEASURED=new Set(["KG","G","MG","MCG","UG","NG","L","DL","ML","CL","UL","IU","[IU]","MIU","U","MEQ","MMOL","MOL","%"]);
+/** True when the prescriber must choose the dispensing unit: none was chosen and the dose is a measured amount. */
+export const dispenseUnitNeeded=(doseUnit,dispenseUnit)=>!String(dispenseUnit??"").trim()&&MEASURED.has(String(doseUnit??"").trim().toUpperCase());
 /** What to tell the prescriber when the order stayed a draft. */
 export function notSentText(reason,fr){
  const text={
@@ -41,7 +45,11 @@ export function notSentText(reason,fr){
   rule_rejected:["Saved as a draft, not sent: a safety rule refuses this prescription. Change it or cancel it.","Enregistrée comme brouillon, non envoyée : une règle de sécurité refuse cette prescription. Modifiez-la ou annulez-la."],
   allergies_not_acknowledged:["Saved as a draft, not sent: this patient has a recorded allergy. Open Orders and prescriptions, read the allergies and confirm.","Enregistrée comme brouillon, non envoyée : ce patient a une allergie enregistrée. Ouvrez Ordonnances et prescriptions, lisez les allergies et confirmez."],
   allergies_changed:["Saved as a draft, not sent: the patient's allergies changed after you read them. Open Orders and prescriptions, read them again and confirm.","Enregistrée comme brouillon, non envoyée : les allergies du patient ont changé depuis votre lecture. Ouvrez Ordonnances et prescriptions, relisez-les et confirmez."],
-  safety_inputs_incomplete:["Saved as a draft, not sent: the patient's safety information (allergies, weight) is incomplete.","Enregistrée comme brouillon, non envoyée : les informations de sécurité du patient (allergies, poids) sont incomplètes."],
+  safety_inputs_incomplete:["Saved as a draft, not sent: the patient's safety information is incomplete. Open Allergies, record the allergy status (also when there is none), check the weight, then send it from Orders and prescriptions.","Enregistrée comme brouillon, non envoyée : les informations de sécurité du patient sont incomplètes. Ouvrez Allergies, enregistrez le statut allergique (même sans allergie), vérifiez le poids, puis envoyez-la depuis Ordonnances et prescriptions."],
+  // A hospital that has not finished its set-up: trying again does not help, so the words name who completes it.
+  rule_package_unconfigured:["Saved as a draft, not sent: the hospital's prescribing safety rules are not set up yet. Ask the pharmacist to complete it, then send the prescription from Orders and prescriptions.","Enregistrée comme brouillon, non envoyée : les règles de sécurité de prescription de l’hôpital ne sont pas encore configurées. Demandez au pharmacien de le compléter, puis envoyez la prescription depuis Ordonnances et prescriptions."],
+  rule_evaluator_unconfigured:["Saved as a draft, not sent: the hospital's prescribing safety rules are not set up yet. Ask the pharmacist to complete it, then send the prescription from Orders and prescriptions.","Enregistrée comme brouillon, non envoyée : les règles de sécurité de prescription de l’hôpital ne sont pas encore configurées. Demandez au pharmacien de le compléter, puis envoyez la prescription depuis Ordonnances et prescriptions."],
+  safety_registry_unconfigured:["Saved as a draft, not sent: the hospital's list of required safety information is not set up yet. Ask the pharmacist to complete it, then send the prescription from Orders and prescriptions.","Enregistrée comme brouillon, non envoyée : la liste des informations de sécurité exigées par l’hôpital n’est pas encore configurée. Demandez au pharmacien de le compléter, puis envoyez la prescription depuis Ordonnances et prescriptions."],
  }[reason]??["Saved as a draft, but it could not be sent to the pharmacy just now. Open Orders and prescriptions to send it.","Enregistrée comme brouillon, mais l’envoi à la pharmacie a échoué. Ouvrez Ordonnances et prescriptions pour l’envoyer."];
  return text[fr?1:0];
 }

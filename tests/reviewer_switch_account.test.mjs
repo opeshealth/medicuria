@@ -1,4 +1,6 @@
 // The reviewing hospital administrator's "Switch account" (owner, 22 December 2026), and the retired access administrator job.
+import * as returnPage from "../apps/web/lib/app-shell/return-page.mjs";
+import {personMark} from "../apps/web/lib/app-shell/person-mark.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -66,6 +68,8 @@ function browser({mode,secret=SECRET}={}){
    if(name.endsWith("session-renewal.mjs"))return {sessionId,reportSignOut:async()=>true};
    if(name.endsWith("auth-navigation-error.mjs"))return {operationsSignInError:(_,status,error)=>new Reply({error},status)};
    if(name.endsWith("synthetic-preview/oidc.mjs"))return {syntheticInProcessEnabled:()=>false};
+   if(name.endsWith("return-page.mjs"))return returnPage;
+   if(name.endsWith("person-mark.mjs"))return {personMark};
    if(name.endsWith("screen-lock-cookies"))return {clearScreenLock:()=>{}};
    if(name.endsWith("check-in/return.mjs"))return {CHECKIN_RETURN_COOKIE:"checkin",checkInPath:()=>null};
    return {};

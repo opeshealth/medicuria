@@ -116,6 +116,20 @@ public final class SafetyGovernedConfig {
    r->{var o=new java.util.LinkedHashMap<String,Object>();o.put("kind",r.getString(1));o.put("version",(long)r.getInt(2));o.put("status",r.getString(3));o.put("payload",SafetyJson.parseObject(r.getString(4)));o.put("evidenceRef",r.getString(5));o.put("proposedBy",r.getObject(6,UUID.class).toString());return o;},tenant,kind,version);
  }
 
+ /**
+  * Which versions of every kind exist and in what state (first-day set-up page, 22 December 2026). Anybody working in the hospital may read the state, so a
+  * refusal can say what is missing; the content of a DRAFT or of the version in force is given only to the people who propose or approve it.
+  */
+ public static List<Map<String,Object>> list(Connection c,TrustedAccessContext a){
+  need(a,"facility:view");
+  boolean content=a.capabilities().contains("safety:config:propose")||a.capabilities().contains("safety:config:approve");
+  return tx(c,conn->SafetySql.query(conn,"SELECT config_kind,config_version,status,payload::text,evidence_ref,proposed_by,approved_by FROM safety_governed_config WHERE tenant_id=? ORDER BY config_kind,config_version DESC",r->{
+   Map<String,Object> o=new LinkedHashMap<>();UUID by=r.getObject(6,UUID.class),ok=r.getObject(7,UUID.class);
+   o.put("kind",r.getString(1));o.put("version",(long)r.getInt(2));o.put("status",r.getString(3));
+   if(content&&!"RETIRED".equals(r.getString(3)))o.put("payload",SafetyJson.parseObject(r.getString(4)));
+   o.put("evidenceRef",r.getString(5));o.put("proposedBy",by.toString());o.put("proposedByMe",by.equals(a.actorId()));o.put("approvedBy",ok==null?null:ok.toString());return o;},a.tenantId()));
+ }
+
  private interface Work<T>{T run(Connection c) throws SQLException;}
  private static <T> T tx(Connection c,Work<T> w){
   try{return w.run(c);}catch(SQLException e){throw new SafetyRefused(SafetySql.map(e));}

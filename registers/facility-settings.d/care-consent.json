@@ -1,0 +1,123 @@
+[
+ {
+  "key": "privacy.careConsentApproval",
+  "module": "M32",
+  "labelEn": "How consent for care counts: at the desk at once (AT_DESK), or after a second and a third person approve it (SECOND_PERSON)",
+  "labelFr": "Prise d'effet du consentement aux soins : dès la réception (AT_DESK), ou après l'accord d'une deuxième et d'une troisième personne (SECOND_PERSON)",
+  "type": "enum",
+  "default": "AT_DESK",
+  "values": [
+   "AT_DESK",
+   "SECOND_PERSON"
+  ],
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision, 22 December 2026: consent recorded at reception counts at once; extra approval is a setting a hospital switches on. Only for care by the hospital's own team; other purposes keep three people. The mode is stamped on each consent and the database checks it.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "approval",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "approval",
+      "labelEn": "AT_DESK or SECOND_PERSON",
+      "labelFr": "AT_DESK ou SECOND_PERSON",
+      "type": "select",
+      "required": true,
+      "options": [
+       "AT_DESK",
+       "SECOND_PERSON"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "privacy.careConsentValidDays",
+  "module": "M32",
+  "labelEn": "Days a consent for care stays valid",
+  "labelFr": "Durée de validité du consentement aux soins (jours)",
+  "type": "integer",
+  "default": 365,
+  "min": 1,
+  "max": 3650,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "One year, the period the reception form already used. A new visit after that asks again.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "validDays",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "validDays",
+      "labelEn": "Days (1 to 3650)",
+      "labelFr": "Jours (1 à 3650)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 3650
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "privacy.careConsentEmergencyHours",
+  "module": "M32",
+  "labelEn": "Hours of care allowed while consent is not possible (emergency or unable to answer)",
+  "labelFr": "Heures de soins autorisées tant que le consentement est impossible (urgence ou patient incapable de répondre)",
+  "type": "integer",
+  "default": 72,
+  "min": 1,
+  "max": 720,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Vital interest: care without consent is limited in time. Three days cover a weekend admission before a relative is reached; staff can renew it. The end is stamped on each follow-up.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "emergencyHours",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "emergencyHours",
+      "labelEn": "Hours (1 to 720)",
+      "labelFr": "Heures (1 à 720)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     }
+    ]
+   }
+  }
+ }
+]

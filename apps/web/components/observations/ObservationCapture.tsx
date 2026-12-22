@@ -95,14 +95,12 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;batch.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setVitals(BLANK_VITALS);setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");setOutcome(null);},[]);
  const vitalsDirty=!!(vitals.rr||vitals.spo2||vitals.sbp||vitals.dbp||vitals.hr||vitals.temp||vitals.o2flow||vitals.pain||vitals.glucose||vitals.weight||vitals.height);
  const dirty=!!(code||value||unit||at||method||detail||device||kind!=="numeric"||source!=="MANUAL_ENTRY"||vitalsDirty);
+ const askDiscard=useCallback(()=>ask({title:lang==="fr"?"Modifications non enregistrées":"Unsaved changes",message:lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?",tone:"danger"}),[ask,lang]);
  const changeContext=useCallback(async(nextPatient:string,nextEncounter:string)=>{
   if(pending.current)return;
-  if(dirty){
-   const ok=await ask({title:lang==="fr"?"Modifications non enregistrées":"Unsaved changes",message:lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?",tone:"danger"});
-   if(!ok)return;
-  }
+  if(dirty&&!await askDiscard())return;
   handoff.current=null;handoffBoundary.current=null;clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");
- },[ask,clearPrivate,dirty,lang]);
+ },[askDiscard,clearPrivate,dirty]);
  const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
  useEffect(()=>{
   // Embedded: the chart already names the patient and visit; the page's one-use hand-overs are left for the page.
@@ -120,6 +118,25 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   return()=>{epoch.current++;listEpoch.current++;};
  },[]); // eslint-disable-line react-hooks/exhaustive-deps -- read once on open
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",unload);return()=>{window.removeEventListener("beforeunload",unload);};},[dirty]);
+ // A link inside the platform changes the page without unloading it, so the browser never asks: this page asks before typed readings are lost.
+ // The accepted click is sent again, so the link still carries the patient to the next page. Nothing leaves while a reading is being saved.
+ useEffect(()=>{
+  let accepted:HTMLAnchorElement|null=null;
+  const follow=(event:MouseEvent)=>{
+   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   const anchor=event.target instanceof Element?event.target.closest<HTMLAnchorElement>("a[href]"):null;
+   if(!anchor||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;
+   if(anchor===accepted){accepted=null;return;}
+   const next=new URL(anchor.href,location.href);
+   if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;
+   if(!dirty&&!pending.current)return;
+   event.preventDefault();event.stopImmediatePropagation();
+   if(pending.current)return;
+   void askDiscard().then(ok=>{if(!ok||pending.current)return;accepted=anchor;anchor.click();});
+  };
+  document.addEventListener("click",follow,true);
+  return()=>document.removeEventListener("click",follow,true);
+ },[dirty,askDiscard]);
  const liveScore=useMemo(()=>{
   if(vitals.scale==="PEWS"){
    return calculatePews({behaviorScore:vitals.pewsBehavior,cardiovascularScore:vitals.pewsCardio,respiratoryScore:vitals.pewsResp,persistentNebsOrVomiting:vitals.pewsPersistent});

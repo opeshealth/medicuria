@@ -62,7 +62,7 @@ export default function MyLeaveScreen() {
         <View style={{ gap: space(3) }}>
           {(load.data.balances ?? []).length ? <SectionTitle>{t.balances}</SectionTitle> : null}
           {(load.data.balances ?? []).map((b) => (
-            <ListRow key={b.leaveType} title={b.leaveType} values={[{ label: t.days, value: b.paid ? b.balance : t.unpaid }]} />
+            <ListRow key={b.leaveType} title={b.leaveType} values={[{ label: t.days, value: b.paid ? b.balance ?? t.hireDateToConfirm : t.unpaid }]} />
           ))}
 
           <SectionTitle>{t.requestTitle}</SectionTitle>

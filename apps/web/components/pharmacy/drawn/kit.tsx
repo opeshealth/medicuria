@@ -104,9 +104,9 @@ export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,o
 }
 
 /** The drawing's drawer (#veil and #box): Close at the top right, the title, the body, the error line and one wide action button. */
-export type Modal={title:string;body:ReactNode;ok?:()=>void|Promise<void>;label?:string;icon?:LucideIcon;wide?:boolean;okOff?:string|false};
+export type Modal={/** Read again at every draw: a patient's name may arrive after the drawer opened. */title:ReactNode;body:ReactNode;ok?:()=>void|Promise<void>;label?:string;icon?:LucideIcon;wide?:boolean;okOff?:string|false};
 export function Drawer({m,onClose,err}:{m:Modal|null;onClose:()=>void;err:string}){
- const {say}=useSay();const box=useRef<HTMLDivElement>(null);const back=useRef<Element|null>(null);
+ const {say}=useSay();const titleId=useId();const box=useRef<HTMLDivElement>(null);const back=useRef<Element|null>(null);
  useEffect(()=>{if(!m)return;back.current=document.activeElement;box.current?.querySelector<HTMLElement>("button,input,select,textarea")?.focus();
   return()=>{(back.current as HTMLElement|null)?.focus?.();};},[m]);
  useEffect(()=>{if(!m)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();
@@ -115,9 +115,9 @@ export function Drawer({m,onClose,err}:{m:Modal|null;onClose:()=>void;err:string
   addEventListener("keydown",key);return()=>removeEventListener("keydown",key);},[m,onClose]);
  if(!m)return null;const Icon=m.icon;
  return <div className={css.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
-  <div ref={box} className={cx(css.box,m.wide&&css.wide)} role="dialog" aria-modal="true" aria-label={m.title}>
+  <div ref={box} className={cx(css.box,m.wide&&css.wide)} role="dialog" aria-modal="true" aria-labelledby={titleId}>
    <button type="button" className={css.b} style={{float:"right"}} onClick={onClose}><X aria-hidden="true"/> {say("Close","Fermer")}</button>
-   <h2>{m.title}</h2>{m.body}{m.ok&&<div className={css.err} role="alert">{err}</div>}
+   <h2 id={titleId}>{m.title}</h2>{m.body}{m.ok&&<div className={css.err} role="alert">{err}</div>}
    {m.ok&&<button type="button" className={cx(css.b,css.p)} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={Boolean(m.okOff)} onClick={()=>void m.ok?.()}>{Icon&&<Icon aria-hidden="true"/>}<span>{m.label??say("Save","Enregistrer")}</span></button>}
   </div></div>;
 }

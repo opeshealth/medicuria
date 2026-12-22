@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 import {READS_BACK} from "../steady-reads.mjs";
+import {lockMarkerPresent} from "../../components/app-shell/screen-lock.mjs";
 
 const QUEUE_REFRESH_MS=30_000;
 /** A card that appeared less than this before the common beat has just read its data; it waits for the next one. */
@@ -38,6 +39,8 @@ export function useAutoRefresh(refresh:()=>unknown,enabled=true,everyMs=QUEUE_RE
   let inFlightSince=0;
   const run=()=>{
    if(document.visibilityState!=="visible"||!navigator.onLine)return;
+   // Behind the screen lock every read is refused: a refusal must not replace the page, and what is typed on it, under the cover.
+   if(lockMarkerPresent(document.cookie))return;
    if(inFlightSince&&Date.now()-inFlightSince<everyMs*2)return;
    const result=latest.current();
    if(result&&typeof (result as PromiseLike<unknown>).then==="function"){

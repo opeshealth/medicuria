@@ -39,8 +39,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Node contract tests
         run: |
-          node --test             tests/identity_document_required.test.mjs tests/session_memory.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/adt_commands_bff.test.mjs \
-            tests/app_shell_web.test.mjs tests/steady_reads.test.mjs \
+          node --test             tests/idle_lock_keeps_work.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/adt_commands_bff.test.mjs \
+            tests/app_shell_web.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs \
             tests/clinical_bff_csrf.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
@@ -119,6 +119,7 @@ jobs:
             tests/consultation_lab_test_names.test.mjs \
             tests/consultation_patient_summary.test.mjs \
             tests/consultation_patient_card.test.mjs \
+            tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
             tests/consultation_progress.test.mjs \
@@ -180,13 +181,14 @@ jobs:
             tests/role_menu_grants.test.mjs \
             tests/saves_are_real.test.mjs \
             tests/screen_server_route_parity.test.mjs tests/emergency_access_overview_route.test.mjs tests/viewer_read_rights.test.mjs \
-            tests/send_to_pharmacy.test.mjs \
+            tests/send_to_pharmacy.test.mjs tests/care_consent_at_desk.test.mjs \
             tests/doctor_consultations_calls.test.mjs \
             tests/shell_top_bar_and_size.test.mjs \
             tests/server_code_fallbacks.test.mjs \
             tests/settings_cash_denominations.test.mjs \
             tests/settings_editor_value_types.test.mjs \
             tests/settings_view_address.test.mjs \
+            tests/hr_signin_link.test.mjs tests/first_payroll_and_pin_reset.test.mjs \
             tests/staff_signin_profile.test.mjs \
             tests/statistics_data_layer.test.mjs \
             tests/statistics_paper_registers.test.mjs \
@@ -211,11 +213,15 @@ jobs:
             tests/cashier_patient_search.test.mjs \
             tests/consultation_fee_setup.test.mjs \
             tests/emergency_file_and_staff_dialog.test.mjs \
+            tests/emergency_list_and_record_agree.test.mjs \
             tests/demo_import_v4.test.mjs \
             tests/drawn_support_clinics_records.test.mjs \
             tests/drawn_support_registers.test.mjs \
             tests/emergency_resuscitation.test.mjs \
             tests/hr_waiting_batches.test.mjs \
+            tests/admin_rooms_search_and_setting_rights.test.mjs \
+            tests/hr_staff_file_360.test.mjs \
+            tests/hr_hire_dates_and_jobs.test.mjs \
             apps/web/lib/registry/own-patients.test.mts \
             apps/web/lib/programmes/drawn/rights.test.mts \
             tests/m03_emergency_intake_language.test.mjs \
@@ -232,9 +238,12 @@ jobs:
             tests/parity_theatre_blood_retries.test.mjs \
             tests/parity_theatre_round3.test.mjs \
             tests/pharmacy_drawn_pages.test.mjs \
+            tests/pharmacy_patient_name_before_giving.test.mjs \
             tests/pharmacy_receive_delivery.test.mjs \
+            tests/pharmacy_expired_and_controlled.test.mjs \
             tests/programmes_doctor_access.test.mjs \
-            tests/public_hospital_identity.test.mjs
+            tests/public_hospital_identity.test.mjs \
+            tests/session_memory.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

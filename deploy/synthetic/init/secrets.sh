@@ -800,6 +800,8 @@ if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/job-accounts.s
 sh /init/mobile-gateway.sh "$OUT" "$ISSUER"
 # Round 2 and 3 service links (portal consent and scheduling clients, HR card key, public identity, M20/M16 reminder relays and their M37 routes).
 sh /init/round3-links.sh "$OUT"
+# Consent for care taken at the registration desk opens the record; the emergency intake opens its consent follow-up (adds the CARE policy lines).
+sh /init/care-consent-link.sh "$OUT"
 tune_jvm
 touch "$OUT/.done"
 echo "throwaway secrets generated"

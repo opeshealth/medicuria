@@ -1,0 +1,57 @@
+/** Consent for care (M32): what each answer sends, what the pages say for each state, the proxy's limits, and the set-up of an existing installation. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {careConsentText,CHOICES,consentFailure,consentNotice,consentRequest} from "../apps/web/lib/privacy/care-consent.mjs";
+import {isAllowed,safeQuery} from "../apps/web/lib/privacy/proxy-policy.ts";
+const P="11111111-1111-4111-8111-111111111111",Q="22222222-2222-4222-8222-222222222222";
+const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("\r\n","\n");
+const answer=(state,more={})=>({ok:true,status:200,data:{subjectRef:P,state,allowed:state==="RECORDED"||state==="EMERGENCY",...more}});
+
+test("each answer at the desk becomes one governed call",()=>{
+ assert.deepEqual(consentRequest("given",P),{route:"care-consents",body:{subjectRef:P,decision:"GIVEN",givenBy:"PATIENT"}});
+ assert.equal(consentRequest("relative",P).body.givenBy,"RELATIVE");
+ assert.equal(consentRequest("refused",P).body.decision,"REFUSED");
+ assert.deepEqual(consentRequest("notpossible",P,{emergency:true}),{route:"consent-followups",body:{subjectRef:P,reason:"EMERGENCY",source:"RECEPTION"}});
+ assert.equal(consentRequest("notpossible",P).body.reason,"PATIENT_UNABLE");
+ assert.equal(consentRequest("",P),null);
+});
+test("a closed record says why, in English and French, and offers the button only to those who may",()=>{
+ const n=consentNotice(answer("NOT_RECORDED",{mayRecord:true}),P,"en");
+ assert.equal(n.text,"Consent for care is not recorded. Reception can record it.");assert.equal(n.stops,true);assert.equal(n.mayRecord,true);
+ assert.equal(consentNotice(answer("NOT_RECORDED"),P,"fr").mayRecord,false);
+ for(const s of ["REFUSED","WAITING_APPROVAL","EMERGENCY_ENDED"])assert.equal(consentNotice(answer(s),P,"fr").stops,true,s);
+ const e=consentNotice(answer("EMERGENCY",{careUntil:"2026-12-25T10:00:00Z"}),P,"en",v=>v.slice(0,10));
+ assert.equal(e.stops,false);assert.match(e.text,/still to be collected.*2026-12-25/);
+ assert.equal(consentNotice(answer("RECORDED"),P,"en"),null);
+});
+test("an unread answer, or one about another patient, never says that consent is recorded",()=>{
+ for(const r of [null,{ok:false,status:503,code:"x"},{ok:true,status:200,data:null},{ok:true,status:200,data:{subjectRef:Q,state:"RECORDED",allowed:true}},answer("SOMETHING_NEW")])
+  assert.equal(consentNotice(r,P,"en").state,"UNKNOWN");
+});
+test("both languages carry the same words, and a failure is said loudly",()=>{
+ assert.deepEqual(Object.keys(careConsentText("en")).sort(),Object.keys(careConsentText("fr")).sort());
+ for(const c of CHOICES)assert.ok(careConsentText("fr")[c]);
+ assert.match(consentFailure({status:0},"en"),/cannot be treated/);assert.match(consentFailure({status:403},"fr"),/réception/);
+});
+test("the browser reaches the consent routes for one patient only",()=>{
+ assert.ok(isAllowed("GET","care-consents"));assert.ok(isAllowed("POST","care-consents"));assert.ok(isAllowed("POST","care-consents/settings"));
+ assert.ok(!isAllowed("POST","care-consents/"+P+"/activate"));
+ assert.equal(safeQuery("care-consents",new URLSearchParams({subjectRef:P})).get("subjectRef"),P);
+ assert.equal(safeQuery("care-consents",new URLSearchParams({subjectRef:"x"})),null);
+ assert.equal(safeQuery("care-consents",new URLSearchParams({subjectRef:P,limit:"5"})),null);
+});
+test("registration keeps the page and one key until the consent is saved",()=>{
+ const s=read("apps/web/components/dashboards/office/ReceptionPages.tsx");
+ assert.match(s,/data-reception-consent-retry/);
+ assert.match(s,/key:due\.key,body:due\.request\.body/,"the retry repeats the same command");
+ assert.doesNotMatch(s,/keep this record"\)/,"the desk no longer invents its own purpose codes");
+});
+test("the purpose the desk records is the one the patient record asks for",()=>{
+ const java=read("services/privacy-core/src/main/java/org/medicuria/privacy/CareConsents.java");
+ assert.match(java,/PURPOSE="CARE",RECIPIENT="CARE_TEAM",OPERATION="READ"/);
+ assert.match(read("deploy/synthetic/init/care-consent-link.sh"),/\|CARE\|CARE_TEAM\|READ/);
+ assert.match(read("deploy/synthetic/init/secrets.sh"),/care-consent-link\.sh/);
+ const catalog=read("deploy/synthetic/init/pilot-roles.catalog");
+ for(const who of ["clinician","wardnurse","triagenurse"])assert.match(catalog,new RegExp("^"+who+"\\|privacy\\|\\|m32:care_consent_record$","m"));
+});

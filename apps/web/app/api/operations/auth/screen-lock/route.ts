@@ -2,6 +2,8 @@ import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig,opsCookieOptions,opsDiscovery} from "../../../../../lib/operations-auth";
 import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
 import {KEEP_SECONDS,renewToken,reportSignOut,sameSession,secondsLeft,sessionTimes,signinChannel} from "../../../../../lib/session-renewal.mjs";
+import {sessionTag} from "../../../../../lib/app-shell/scope-key.mjs";
+import {clearReturnPage} from "../../../../../lib/app-shell/return-page.mjs";
 import {HELD_SESSION,clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {LOCKED_MARKER,SCREEN_LOCK_ROUTE} from "../../../../../components/app-shell/screen-lock.mjs";
 
@@ -20,7 +22,7 @@ export const dynamic="force-dynamic";
 const headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff"};
 const json=(body:Record<string,unknown>,status:number)=>NextResponse.json(body,{status,headers});
 
-type Claims={sub:string;exp:number;sid?:unknown;jti?:unknown;session_end?:unknown};
+type Claims={sub:string;exp:number;sid?:unknown;jti?:unknown;session_end?:unknown;auth_time?:unknown;iat?:unknown};
 async function sessionClaims(token:string|undefined,config:ReturnType<typeof opsConfig>):Promise<Claims|null>{
  if(!token)return null;
  const claims=await claimsWithKeptKeys(token,{issuer:config.issuer,audience:config.clientId}) as Partial<Claims>|null;
@@ -32,7 +34,7 @@ async function renew(request:NextRequest,config:ReturnType<typeof opsConfig>){
  const locked=request.cookies.get(LOCKED_MARKER)?.value==="1",token=request.cookies.get(locked?HELD_SESSION:OPS_COOKIE.token)?.value;
  const who=await sessionClaims(token,config);
  if(!token||!who)return json({state:"ended"},200);
- const answer=(state:string,claims:Claims)=>json({state,person:claims.sub,...sessionTimes(claims)},200);
+ const answer=(state:string,claims:Claims)=>json({state,person:claims.sub,tag:sessionTag(claims.sub,claims.auth_time??claims.iat),...sessionTimes(claims)},200);
  if(secondsLeft(who)>KEEP_SECONDS)return answer("active",who);
  if(!config.clientSecret)return answer("waiting",who);
  const next=await renewToken(token,{tokenEndpoint:(await opsDiscovery(config)).token_endpoint,clientId:config.clientId,clientSecret:config.clientSecret});
@@ -132,7 +134,7 @@ export async function POST(request:NextRequest){
    // "Not me: sign out" from the lock screen: the held session and the session cookies go together, and the session is not renewed again.
    await reportSignOut(await sessionClaims(request.cookies.get(HELD_SESSION)?.value??request.cookies.get(OPS_COOKIE.token)?.value,config).catch(()=>null));
    const response=json({signedOut:true},200);
-   clearScreenLock(response);
+   clearScreenLock(response);clearReturnPage(response,opsCookieOptions({maxAge:0}));
    for(const name of [OPS_COOKIE.token,OPS_COOKIE.csrf,OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.reviewer])
     response.cookies.set(name,"",opsCookieOptions({maxAge:0,httpOnly:name!==OPS_COOKIE.csrf}));
    return response;

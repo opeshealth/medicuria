@@ -73,7 +73,9 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/doctor-own-report-settings","ownReport.settings"),r("POST","/doctor-own-report-settings","ownReport.changeSettings"),
   r("GET","/my-activity","activity.mine"),
   // 19 Dec: the signed-in clinician's own work totals for a period (MyWorkTotalsJdbc), My reports
-  r("GET","/my-work-totals","totals.mine"));
+  r("GET","/my-work-totals","totals.mine"),
+  // 22 Dec: how many tasks one named person was given and finished in a period (StaffTaskTotalsJdbc), staff file
+  r("GET","/staff-task-totals","totals.staffTasks"));
  /** Bodies that carry measured values (decimals) or the hospital's ward-round settings (more keys per object). */
  private static final Set<String> RICH_BODIES=Set.of("ward.entry","ward.changeSettings");
  private final BearerAdmission bearer;private final ScopedConnections connections;private final ScopedShifts scopedShifts;private final DepartmentLeads departments;private final NursingModuleGate gate;private final Clock clock;
@@ -140,10 +142,10 @@ public final class NursingHttpHandler implements HttpHandler {
    if(route==null){send(x,pathMatched?405:404,ClinicalResponse.problem(pathMatched?405:404,pathMatched?"method_not_allowed":"not_found"),rid);return;}
    String kind=route.kind();boolean read=route.method().equals("GET");
    // a query string is allowed only on the keyset-paged task lists, and only limit/after
-   int limit=50;UUID after=null;String scopeQ=null;UUID wardQ=null;Instant fromQ=null,toQ=null;String zoneQ=null;List<UUID> staysQ=null;
+   int limit=50;UUID after=null;String scopeQ=null;UUID wardQ=null,staffQ=null,accountQ=null;Instant fromQ=null,toQ=null;String zoneQ=null;List<UUID> staysQ=null;
    String q=uri.getRawQuery();
    if(q!=null){
-    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe","task.createdByMe","task.desk","task.completedByMe","task.comments","dept.tasks","dept.mine","ho.listScoped","hoNote.list","hoStab.unstable","activity.mine","totals.mine","ward.checksTogether","plan.listTogether").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe","task.createdByMe","task.desk","task.completedByMe","task.comments","dept.tasks","dept.mine","ho.listScoped","hoNote.list","hoStab.unstable","activity.mine","totals.mine","totals.staffTasks","ward.checksTogether","plan.listTogether").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
     boolean together=kind.equals("ward.checksTogether")||kind.equals("plan.listTogether");
     Set<String> seen=new HashSet<>();
     for(String kv:q.split("&",-1)){
@@ -156,6 +158,8 @@ public final class NursingHttpHandler implements HttpHandler {
       else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
        else if(p[0].equals("scope")&&p[1].matches("[a-zA-Z]+"))scopeQ=p[1];
        else if(p[0].equals("wardId")&&p[1].matches(U))wardQ=UUID.fromString(p[1]);
+       else if(p[0].equals("staffId")&&kind.equals("totals.staffTasks")&&p[1].matches(U))staffQ=UUID.fromString(p[1]);
+       else if(p[0].equals("accountRef")&&kind.equals("totals.staffTasks")&&p[1].matches(U))accountQ=UUID.fromString(p[1]);
        else if(p[0].equals("from"))fromQ=instant(p[1]);
        else if(p[0].equals("to"))toQ=instant(p[1]);
        else if(p[0].equals("before")&&kind.equals("activity.mine"))fromQ=instant(p[1]);
@@ -448,6 +452,7 @@ public final class NursingHttpHandler implements HttpHandler {
       send(x,200,ok(Map.of("reminded",ids.stream().map(UUID::toString).toList())),rid);}
      case "activity.mine"->send(x,200,ok(new org.medicuria.audit.OwnActivityJdbc(conn::open).mine(a,fromQ,limit)),rid);
      case "totals.mine"->send(x,200,ok(new MyWorkTotalsJdbc(conn::open).mine(a,fromQ,toQ,zoneQ)),rid);
+     case "totals.staffTasks"->send(x,200,ok(new StaffTaskTotalsJdbc(conn::open).of(a,staffQ,accountQ,fromQ,toQ,now)),rid);
      default->throw new IllegalStateException("unrouted");
     }
    }catch(Refused rf){

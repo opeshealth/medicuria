@@ -2,6 +2,7 @@
 /** Reports (9-hr.html, reports()): documents first, then charts. Only figures the HR service returns are drawn; the rest says "Not connected". */
 import {Download,Printer} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
+import {hireDateText} from "../../../lib/hr/hire-date";
 import {col,pick,statusOf} from "../../../lib/hr/people/model";
 import {loadStaffPage,type StaffRow} from "../../../lib/hr/people/source";
 import {DwCard,DwEmpty,DwHead} from "../dw/Dw";
@@ -24,7 +25,7 @@ export function Reports(){
  const byLeave=count(leave.rows.map(r=>statusOf(lc,r.status).l[lang==="fr"?1:0]));
  const staffDoc=()=>p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+new Date().getFullYear(),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
   <table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th></tr></thead>
-   <tbody>{(staff?.rows??[]).map(s=><tr key={s.id}><td>{s.staffNumber}</td><td>{s.familyName} {s.givenName}</td><td>{s.positionTitle}</td><td>{dept(s.departmentCode)}</td><td>{fmtDate(s.hireDate,lang)}</td></tr>)}</tbody></table>});
+   <tbody>{(staff?.rows??[]).map(s=><tr key={s.id}><td>{s.staffNumber}</td><td>{s.familyName} {s.givenName}</td><td>{s.positionTitle}</td><td>{dept(s.departmentCode)}</td><td>{hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}</td></tr>)}</tbody></table>});
  const leaveDoc=()=>p.openPreview({name:t("Leave register","Registre des congés"),no:"LV-"+new Date().getFullYear(),title:t("LEAVE REGISTER","REGISTRE DES CONGÉS"),body:
   <table><thead><tr><th>{t("Employee","Employé")}</th><th>{t("First day","Premier jour")}</th><th>{t("Last day","Dernier jour")}</th><th>{t("Status","Statut")}</th></tr></thead>
    <tbody>{leave.rows.map(r=><tr key={r.id}><td>{r.staffName??"—"}</td><td>{cellValue(lc.fields.find(f=>f.k==="from")!,r.f.from,lang,org)}</td><td>{cellValue(lc.fields.find(f=>f.k==="to")!,r.f.to,lang,org)}</td><td>{statusOf(lc,r.status).l[lang==="fr"?1:0]}</td></tr>)}</tbody></table>});

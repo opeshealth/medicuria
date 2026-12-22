@@ -5,10 +5,11 @@ import {useState} from "react";
 import {call,parseJsonObject} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
 import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
+import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import {fmtDay} from "../ui";
 import {NcForm} from "./forms";
 import {Acts,ActionFail,Failed,Loading,M24,PayBtn,PayForm,PayHead,useApi,useCommand,usePay,refusal} from "./kit";
-import {exampleRules,type RuleSet} from "./data";
+import {exampleRules,payHome,ratesStart,type RuleSet} from "./data";
 import {ratesDocument} from "./ratesDoc";
 
 type Comp={code?:string;kind?:string;type?:string;[k:string]:unknown};
@@ -32,16 +33,20 @@ function DrawnRates({r,cur}:{r:RuleSet;cur:string}){
  const {lang}=usePay();const l=(en:string,fr:string)=>lang==="fr"?fr:en;
  const comps=Array.isArray((r.rules as {components?:unknown}|null)?.components)?((r.rules as {components:Comp[]}).components):[];
  const upTo=l("Up to (monthly)","Jusqu’à (mensuel)");
- const rates=comps.filter(c=>!Array.isArray(c.bands)&&String(c.kind??"").toUpperCase()!=="EARNING");
- const band=(code:string)=>comps.find(c=>String(c.code??"").toUpperCase()===code&&Array.isArray(c.bands));
+ const rates=comps.filter(c=>!Array.isArray(c.brackets)&&!Array.isArray(c.bands)&&String(c.kind??"").toUpperCase()!=="EARNING");
+ // The service stores bands as "brackets" with a decimal rate (0.1 = 10 %), and a contribution's rate under "rate" with its kind saying who pays.
+ const listOf=(c:Comp|undefined)=>(Array.isArray(c?.brackets)?c.brackets:Array.isArray(c?.bands)?c.bands:null) as Comp[]|null;
+ const pct=(v:unknown)=>/^\d+(\.\d+)?$/.test(String(v??""))?String(Number((Number(v)*100).toFixed(6)))+" %":"—";
+ const side=(c:Comp,employer:boolean)=>(String(c.kind??"").toUpperCase()==="EMPLOYER_CONTRIBUTION")===employer?pct(c.rate):"—";
+ const band=(code:string)=>comps.find(c=>String(c.code??"").toUpperCase()===code&&listOf(c));
  const tb=(label:string,cols:string[],rows:string[][])=>rows.length?<div className="cx-tb"><table className="list-rows" aria-label={label}><thead><tr>{cols.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
   <tbody>{rows.map((row,i)=><tr key={i}>{row.map((c,j)=><td key={j} data-l={cols[j]}><div>{j===0?<b>{c}</b>:c}</div></td>)}</tr>)}</tbody></table></div>
   :<DwEmpty>{l("The approved rule set has no such entry.","Le jeu de règles approuvé n’a pas cette entrée.")}</DwEmpty>;
  return <>
   <DwCard title={l("Rates","Taux")}>{tb(l("Rates","Taux"),[l("Deduction","Retenue"),l("Employee","Salarié"),l("Employer","Employeur"),upTo],
-   rates.map(c=>[String(c.code??"—"),val(c,"employeeRate","employee","rate"),val(c,"employerRate","employer"),val(c,"ceiling","cap","upTo","limit")]))}</DwCard>
-  {["IRPP","RAV","TDL"].map(code=>{const c=band(code);const bands=(c?.bands as Comp[]|undefined)??[];
-   return <DwCard key={code} title={code}>{tb(code,[upTo,"%",cur||l("Amount","Montant")],bands.map(b=>[val(b,"upTo","limit","to"),val(b,"rate","percent"),val(b,"amount","value")]))}</DwCard>;})}
+   rates.map(c=>[String(c.code??"—"),side(c,false),side(c,true),val(c,"ceiling","cap","upTo","limit")]))}</DwCard>
+  {["IRPP","RAV","TDL"].map(code=>{const c=band(code);const bands=listOf(c)??[];
+   return <DwCard key={code} title={code}>{tb(code,[upTo,"%",cur||l("Amount","Montant")],bands.map(b=>[val(b,"upTo","limit","to"),pct(b.rate),val(b,"amount","value")]))}</DwCard>;})}
  </>;
 }
 
@@ -55,6 +60,7 @@ export function Deductions({embedded}:{embedded?:boolean}){
  const all=rules.data??[];
  const drafts=all.filter(x=>x.status==="DRAFT");
  const current=[...all].filter(x=>x.status==="APPROVED").sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom)||b.ruleVersion-a.ruleVersion)[0];
+ const home=payHome(all);
  const decide=(r:RuleSet,approve:boolean,note?:string)=>call("POST",`rule-sets/${r.id}/decision`,{body:{expectedVersion:r.version,approve,...(note?{note}:{})}});
  const name=(r:RuleSet)=>`${r.countryCode} · ${r.employerCode} · ${t("ded.version",{v:r.ruleVersion})}`;
  return <>
@@ -77,16 +83,20 @@ export function Deductions({embedded}:{embedded?:boolean}){
   {all.filter(x=>x!==current&&x.status!=="DRAFT").length>0&&<DwCard title={t("ded.earlier")}>
    <ul className="tl">{all.filter(x=>x!==current&&x.status!=="DRAFT").map(r=><li key={r.id}><b>{name(r)}</b><small>{fmtDay(r.effectiveFrom)} · {r.sourceReference}</small>
     <span><DwPill tone={r.status==="REJECTED"?"urg":"rou"}>{enumLabel(lang,"rules",r.status)}</DwPill></span></li>)}</ul></DwCard>}
-  {dlg==="rates"&&<NcForm kind="rates" onClose={()=>setDlg(null)} onSend={async v=>{
-   if(!current)return t("ded.none");
+  {/* The first rates of a hospital have nothing to start from: the same form then also asks the country, the employer code and the currency. */}
+  {dlg==="rates"&&<NcForm kind="rates" onClose={()=>setDlg(null)} initial={{...home,currency:home.currency||facilityCurrencyCode()||"",from:ratesStart(new Date().toISOString().slice(0,10),current)}}
+   first={[...(current?[]:[{name:"country",label:t("ded.country"),required:true,maxLength:2,hint:t("run.codeHint")},{name:"employer",label:t("ded.employer"),required:true,maxLength:32,hint:t("ded.employerHint")},
+    {name:"currency",label:t("run.currency"),required:true,maxLength:3}]),{name:"from",label:t("ded.effective"),type:"date" as const,required:true,hint:t("ded.fromHint")}]} onSend={async v=>{
+   const country=(current?.countryCode??v.country).trim().toUpperCase(),employer=(current?.employerCode??v.employer).trim().toUpperCase(),currency=String(current?.currency??v.currency).trim().toUpperCase();
+   if(!/^[A-Z]{2}$/.test(country)||!/^[A-Z0-9_-]{1,32}$/.test(employer)||!/^[A-Z]{3}$/.test(currency))return t("run.codeHint");
    let doc:Record<string,unknown>;
-   try{doc=ratesDocument(current,v);}catch{return t("ded.badJson");}
-   const r=await call("POST","rule-sets",{body:{countryCode:current.countryCode,employerCode:current.employerCode,currency:String(current.currency).trim(),
-    effectiveFrom:new Date().toISOString().slice(0,10),rules:doc,sourceReference:"Rates form (11-payroll)"}});
+   try{doc=ratesDocument(current??{rules:null,currency},v);}catch{return t("ded.badRates");}
+   const r=await call("POST","rule-sets",{body:{countryCode:country,employerCode:employer,currency,
+    effectiveFrom:v.from,rules:doc,sourceReference:"Rates form (11-payroll)"}});
    if(r.ok)rules.reload();
    return refusal(lang,r);}}/>}
   {dlg==="doc"&&<PayForm title={t("ded.proposeDoc")} intro={t("ded.docIntro")} submit={t("c.sendApproval")} onClose={()=>setDlg(null)}
-   initial={{from:new Date().toISOString().slice(0,10),json:exampleRules(String(current?.currency??"").trim())}}
+   initial={{...home,from:ratesStart(new Date().toISOString().slice(0,10),current),json:exampleRules(String(current?.currency??"").trim())}}
    fields={[{name:"country",label:t("ded.country"),required:true,maxLength:2,hint:t("run.codeHint")},{name:"employer",label:t("ded.employer"),required:true,maxLength:32},
     {name:"currency",label:t("run.currency"),required:true,maxLength:3,hint:t("run.codeHint")},{name:"from",label:t("ded.effective"),type:"date",required:true},
     {name:"source",label:t("ded.source"),required:true,maxLength:300},{name:"json",label:t("ded.json"),type:"area",required:true,rows:10}]}

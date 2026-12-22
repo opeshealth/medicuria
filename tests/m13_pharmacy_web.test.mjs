@@ -60,7 +60,7 @@ test("M13-S01..S07 render through the one canonical route, bilingual, labelled, 
  const ui=read(root+"components/pharmacy/PharmacyWorkbench.tsx");
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M13");
  assert.equal(canon.length,7);
- assert.ok(page.includes('screen.module==="M13"')&&page.includes("<PharmacyWorkbench screen={screenId as PharmacyScreen}/>"));
+ assert.ok(page.includes('screen.module==="M13"')&&page.includes("<PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>"));
  // The register keeps the authority's action wording; the plain-wording pass (32b074062) renamed three buttons on screen.
  const plain={"Open dispensing workbench":"Verify and reserve","Reserve selected stock":"Reserve stock","Consume release authorization":"Confirm the release"};
  for(const c of canon){assert.ok(ui.includes('"'+c.id+'"'),c.id);assert.ok(ui.includes(c.name),c.name);assert.ok(ui.includes('"'+(plain[c.primary_action]??c.primary_action)+'"'),c.primary_action);}

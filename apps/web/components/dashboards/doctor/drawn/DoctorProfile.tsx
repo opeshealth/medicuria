@@ -18,6 +18,7 @@ import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
 import {Contact,ArrowLeftRight,BadgeCheck,Banknote,Briefcase,CalendarDays,Clock,FileSignature,FileText,Folder,GraduationCap,History,KeyRound,LayoutDashboard,Lock,LogOut,Pencil,Plane,ShieldCheck,SlidersHorizontal,Smartphone,User,UserRound,Users} from "lucide-react";
 import {call,hasActiveLicence,type Result} from "../../../../lib/hr/client";
+import {hireDateText} from "../../../../lib/hr/hire-date";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {ContactsForm} from "../../../profile/MyProfile";
@@ -182,7 +183,7 @@ export function DoctorProfile(){
  if(!emp)return <Page data-drawn-doctor="profile">{head}<OwnStaffId lang={L}/><p role="status">{t.notLinked}</p></Page>;
  /** Shown in Overview and in Job & permissions; one tab is drawn at a time, so its id stays single. */
  const appointment=<Sheet icon={CalendarDays} title={t.appointment} id="dp-appointment">
-    <Facts t={t} rows={[[t.position,emp.positionTitle],[t.department,emp.departmentName],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,day(emp.hireDate)],
+    <Facts t={t} rows={[[t.position,emp.positionTitle],[t.department,emp.departmentName],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,hireDateText(emp,L==="fr",day)],
      [t.reportsTo,null],[t.room,(c?.consultationPoints??[]).join(", ")||null],[t.extension,null],[t.onCall,null]]}/>
    </Sheet>;
  const activityList=<Sheet icon={History} title={t.actTitle} id="dp-activity"><table className="list-rows"><caption><Missing why={t.activityWhy}/></caption>

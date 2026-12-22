@@ -31,7 +31,7 @@ try {
  const posts=[];
  await page.route("https://fixture.test/**",async route=>{
   const u=new URL(route.request().url()),method=route.request().method(),j=(status,data)=>route.fulfill({status,json:data});
-  if(u.pathname==="/")return route.fulfill({contentType:"text/html",body:'<div id="root"></div><script src="/bundle.js"></script>'});
+  if(u.pathname==="/")return route.fulfill({contentType:"text/html",body:'<!doctype html><meta charset="utf-8"><script>window.process={env:{}}</script><div id="root"></div><script src="/bundle.js"></script>'});
   if(u.pathname==="/bundle.js")return route.fulfill({contentType:"application/javascript",body:bundle});
   if(u.pathname.includes("/registry/proxy/read/"))return j(200,{patientId:p,legalName:"Synthetic patient"});
   if(u.pathname.endsWith("/practitioners/all"))return deniedDirectory?j(403,{code:"permission_denied"}):j(200,{practitioners:[{practitionerId:sender,displayName:"Sending doctor"},{practitionerId:other,displayName:"Receiving doctor"}]});
@@ -55,31 +55,38 @@ try {
   return j(201,{id,replay:false});
  });
  const button=name=>page.getByRole("button",{name,exact:true});
+ const tab=name=>page.getByRole("tab",{name:new RegExp("^"+name)});
  const shows=async text=>page.getByText(text,{exact:true}).first().waitFor();
- await page.goto("https://fixture.test/");await button("Open my follow-up worklist").click();
- await button("Review").click();await shows("Policy required");
- assert.equal(await page.getByLabel("Due date and time (UTC)").inputValue(),"");
- await page.getByLabel("Due date and time (UTC)").fill("2030-01-02T08:00");await page.getByLabel("Approved policy reference and version").fill("SYN-APPROVAL-V3");
- await button("Record approved deadline").click();await shows("Action recorded.");
- assert.equal(posts.at(-1)[1].dueAt,"2030-01-02T08:00:00.000Z");
- await page.getByLabel("Receiving clinician",{exact:true}).selectOption(other);await button("Offer handoff").click();
- await page.getByText(/Offer pending.*Receiving doctor/).waitFor();
- // The item opens in front of the worklist: close it before using the tabs behind it.
- await page.keyboard.press("Escape");await button("Offered to me").click();await shows("No items in this view.");
- mine=false;await button("Refresh worklist").click();await button("Review").click();
- assert.equal(await button("Record follow-up").count(),0);
- await button("Decline offer").click();await shows("No items in this view.");
- mine=true;await button("Assigned to me").click();await button("Review").click();await page.getByLabel("Receiving clinician",{exact:true}).selectOption(other);await button("Offer handoff").click();await page.getByText(/Offer pending.*Receiving doctor/).waitFor();
- mine=false;await page.keyboard.press("Escape");await button("Offered to me").click();await button("Review").click();await button("Accept responsibility").click();
+ const dialog=()=>page.locator("dialog[open]");
+ /** Row actions open the item in front of the list; the item is closed before the list behind it is used. */
+ const act=async name=>{await page.getByRole("row").filter({hasText:"SYN-TRACE"}).getByRole("button",{name:new RegExp("^"+name)}).click();await dialog().waitFor();};
+ const inside=name=>dialog().getByRole("button",{name,exact:true});
+ const close=async()=>{if(!await dialog().count())return;await page.keyboard.press("Escape");await page.waitForTimeout(60);if(await dialog().count()){const leave=dialog().getByRole("button",{name:/^(Discard|Abandonner)/});if(await leave.count())await leave.first().click();}await dialog().waitFor({state:"detached"});};
+ await page.goto("https://fixture.test/");await shows("No due date");
+ await act("Set due date");assert.equal(await inside("Record due date").isDisabled(),true,"no deadline is suggested");
+ await page.locator("#lab-expected-policy").fill("SYN-APPROVAL-V3");assert.equal(await inside("Record due date").isDisabled(),true,"the policy alone is not enough");
+ await page.locator("#lab-expected-due").fill("02/01/2030 08:00");await page.locator("#lab-expected-policy").focus();
+ await inside("Record due date").click();await shows("Saved.");
+ // The hospital's clock is Africa/Douala (one hour ahead of UTC): 08:00 there is 07:00 UTC.
+ assert.equal(posts.at(-1)[1].dueAt,"2030-01-02T07:00:00.000Z");assert.equal(posts.at(-1)[1].policyRef,"SYN-APPROVAL-V3");await close();
+ const offer=async()=>{await act("Hand over");await dialog().getByLabel(/^Receiving clinician/).selectOption(other);await inside("Offer hand-over").click();await dialog().getByText("Offered to",{exact:true}).waitFor();assert.ok((await dialog().innerText()).includes("Receiving doctor"));await close();};
+ await offer();await tab("Offered to me").click();await shows("Nothing waiting here.");
+ mine=false;await button("Refresh list").click();
+ const answerOffer=async()=>{await page.getByRole("row").filter({hasText:"SYN-TRACE"}).getByRole("button").first().click();await dialog().waitFor();};
+ await answerOffer();assert.equal(await inside("Record follow-up").count(),0);assert.equal(await inside("Offer hand-over").count(),0);
+ await inside("Decline").click();await shows("Nothing waiting here.");await close();
+ mine=true;await tab("Assigned to me").click();await button("Refresh list").click();await offer();
+ mine=false;await tab("Offered to me").click();await button("Refresh list").click();await answerOffer();await inside("Accept responsibility").click();
  // The question is asked in the dialog's own bar (no second modal): answer it there.
- await page.locator("[data-in-front-question]").getByRole("button",{name:"Accept responsibility",exact:true}).click();await shows("No items in this view.");
- await button("Overdue").click();await button("Review").click();await page.getByLabel("Contact outcome").selectOption("ESCALATED");
- conflict=true;await button("Record follow-up").click();await page.getByText(/This item changed/).waitFor();
- await button("Record follow-up").click();await page.getByText(/Last follow-up.*Escalated/).waitFor();
- failRead=true;await page.keyboard.press("Escape");await button("Refresh worklist").click();await page.getByRole("alert").waitFor();assert.equal(await button("Record follow-up").count(),0);
- failRead=false;deniedDirectory=true;await page.reload();await button("Open my follow-up worklist").click();await button("Review").click();await shows("The facility practitioner directory is unavailable to this session.");
- assert.ok(await button("Offer handoff").isDisabled());assert.ok(await page.getByLabel("Contact outcome").isEnabled());
- await page.goto("https://fixture.test/?fr");await button("Ouvrir ma liste de suivi").click();await button("Examiner").click();await page.getByLabel("Issue du contact").waitFor();
+ await page.locator("[data-in-front-question]").getByRole("button",{name:"Accept responsibility",exact:true}).click();await shows("Nothing waiting here.");await close();
+ await tab("Overdue").click();await act("Record follow-up");assert.equal(await inside("Record follow-up").isDisabled(),true);await dialog().getByLabel(/^What happened/).selectOption("ESCALATED");
+ conflict=true;await inside("Record follow-up").click();await page.getByText(/This item changed/).first().waitFor();
+ if(!await dialog().count())await act("Record follow-up");
+ await dialog().getByLabel(/^What happened/).selectOption("ESCALATED");await inside("Record follow-up").click();await page.getByText(/Escalated ·/).first().waitFor();
+ failRead=true;await close();await button("Refresh list").click();await page.getByText(/could not be (loaded|refreshed)/).first().waitFor();
+ failRead=false;deniedDirectory=true;await page.reload();await act("Hand over");await shows("The list of clinicians could not be read, so a hand-over cannot be offered.");
+ assert.ok(await inside("Offer hand-over").isDisabled());await close();await act("Record follow-up");assert.ok(await dialog().getByLabel(/^What happened/).isEnabled());
+ await page.goto("https://fixture.test/?fr");await act("Noter un suivi");await dialog().getByLabel(/^Ce qui s’est passé/).waitFor();
  assert.deepEqual(posts.map(p=>p[0]),["plan","offer","decline","offer","accept","chase","chase"]);assert.deepEqual(errors,[]);
- console.log("PASS real Chromium: empty deadline, UTC plan, named offer, decline/redirect, accepted handoff, scoped controls, overdue, stale refresh, escalation, unread queue, directory refusal, French workbench");
+ console.log("PASS real Chromium: empty deadline, hospital-time plan stored in UTC, named offer, decline/redirect, accepted handoff, scoped controls, overdue, stale refresh, escalation, unread queue, directory refusal, French workbench");
 } finally {if(browser)await browser.close();await rm(temporary,{recursive:true,force:true});}

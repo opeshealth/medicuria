@@ -3,10 +3,11 @@
 import {CalendarPlus,History,Inbox,LogIn,Play,Search} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
+import {leaveFigure} from "../../../lib/hr/hire-date";
 import {call} from "../../../lib/hr/client";
 import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {AREAS,ROLE_TITLE,col,listed,pick,statusOf} from "../../../lib/hr/people/model";
-import {COLLECTIONS} from "../../../lib/hr/people/catalogue";
+import {COLLECTIONS,type Collection} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {EXPIRY_FALLBACK_DAYS,isConnected,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
 import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
@@ -92,7 +93,7 @@ export function WorkHome(){
      {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
       w.items.length?<><WaitingTable items={w.items} limit={8}/>{w.items.length>8&&<Btn label={`${t("View all","Tout voir")} (${w.items.length})`} icon={Inbox} href={HR_PATH.waiting}/>}</>:
       <DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
-     {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
+     <Unread lists={w.failed} again={w.reload}/>
      {w.notAllowed>0&&<p className="fnote">{notAllowedWords(t,w.notAllowed)}</p>}
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
@@ -101,7 +102,7 @@ export function WorkHome(){
    </div>
    <div>
     <ExpiringCard t={t}/>
-    {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave?(leave.length?<DwKv rows={leave.map(b=>[b.leaveType,b.balance] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
+    {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave?(leave.length?<DwKv rows={leave.map(b=>[b.leaveType,leaveFigure(b.balance,lang==="fr")] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
      :<DwCard title={t("Staff by department","Personnel par service")}>{staff?(byDept.length?<><Bars rows={byDept}/>{staff.total>staff.rows.length&&<p className="fnote">{t(`The first ${staff.rows.length} of ${staff.total} are counted.`,`Les ${staff.rows.length} premiers sur ${staff.total} sont comptés.`)}</p>}</>:<DwEmpty>{t("No staff to count.","Aucun employé à compter.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>}
     <DwCard title={t("My attendance today","Ma présence du jour")}>
      <DwKv rows={[[t("Clocked in","Arrivée"),clock?new Date(clock.startsAt).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"—"],[t("Clocked out","Départ"),clock?.endsAt?new Date(clock.endsAt).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"—"]]}/>
@@ -114,6 +115,11 @@ export function WorkHome(){
 }
 
 /** Lists another person of the hospital decides: said apart, because they did not fail. */
+/** The lists that did not answer, by name, and a button that reads them again. */
+function Unread({lists,again}:{lists:Collection[];again:()=>void}){
+ const {t,lang}=usePeople();
+ return lists.length?<p className="fnote" role="alert">{t("Did not answer: ","Sans réponse : ")}{lists.map(c=>pick(c.title,lang)).join(", ")}. <button type="button" className="lnk" onClick={again}>{t("Try again","Réessayer")}</button></p>:null;
+}
 const notAllowedWords=(t:(en:string,fr:string)=>string,n:number)=>n===1?t("1 list is not open to your job; other people decide it.","1 liste n’est pas ouverte à votre poste ; d’autres personnes la traitent."):t(`${n} lists are not open to your job; other people decide them.`,`${n} listes ne sont pas ouvertes à votre poste ; d’autres personnes les traitent.`);
 
 export function WaitingPage(){
@@ -129,7 +135,7 @@ export function WaitingPage(){
    {kinds.length>0&&<DwChips label={t("Kind of work","Type de travail")} value={kind} onChange={setKind} chips={[{key:"All",label:t("All","Tous"),count:w.items.length},...kinds.map(k=>({key:k,label:pick(col(k)!.title,lang),count:w.items.filter(x=>x.c.key===k).length}))]}/>}
    {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
   </div>
-  {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
+  <Unread lists={w.failed} again={w.reload}/>
   {w.notAllowed>0&&<p className="fnote">{notAllowedWords(t,w.notAllowed)}</p>}
   {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} lists you can see have no service yet; their waiting items are not counted.`,`${w.unconnected} listes visibles n’ont pas encore de service ; leurs éléments en attente ne sont pas comptés.`)}/>}
   <UnconnectedLists role={role}/>

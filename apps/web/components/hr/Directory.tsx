@@ -1,6 +1,7 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
 import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
+import {hireDateText} from "../../lib/hr/hire-date";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -16,7 +17,7 @@ import {PrintListButton} from "./HrPrint";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwPages,DwPill,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
-type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
+type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};
 const STATUSES=["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"] as const;
 type Org={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
 
@@ -73,7 +74,7 @@ function Inner(){
        <span className={styles.mono}><StaffIdCell r={r}/></span>,
        `${deptName(r.departmentCode)} · ${r.positionTitle}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
-       fmtDay(r.hireDate),
+       hireDateText(r,lang==="fr",fmtDay),
        <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
@@ -83,7 +84,7 @@ function Inner(){
      for(let p=0;p<20;p++){
       const res=await call<Page<Row>>("GET","staff",{query:{q:q.trim()||undefined,departmentId:dept||undefined,status:status||undefined,page:p,size:100}});
       if(!res.ok)return res;
-      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptName(r.departmentCode),r.positionTitle,fmtDay(r.hireDate),enumLabel(lang,"staff",r.status)]);
+      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptName(r.departmentCode),r.positionTitle,hireDateText(r,lang==="fr",fmtDay),enumLabel(lang,"staff",r.status)]);
       if((p+1)*100>=res.data.total)break;
      }
      return out;

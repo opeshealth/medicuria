@@ -22,6 +22,7 @@ import {BedDouble,Check,ClipboardPlus,LogOut,Send,X} from "lucide-react";
 import {confirmAccessible} from "../../kit";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
+import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
 import {proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
@@ -70,17 +71,17 @@ function useEncounterForms(lang:Lang){
  const t=TEXT[lang];
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
  const [summary,setSummary]=useState<EncounterSummary|null>(null);
- const [summaryError,setSummaryError]=useState("");
+ const [summaryError,setSummaryError]=useState(""),[consentStops,setConsentStops]=useState(false),[attempt,setAttempt]=useState(0);
  const [message,setMessage]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const ledger=useRef(commandLedger()).current;
- useEffect(()=>{setSummary(null);setMessage("");setError("");
+ useEffect(()=>{setSummary(null);setSummaryError("");setMessage("");setError("");
   if(!patient||!encounter)return;
   let live=true;
   void readEncounterSummary(patient,encounter).then(r=>{if(!live)return;
    if("revision" in r)setSummary(r);
    else setSummaryError(refusedWords(r.code,lang));});
-  return()=>{live=false;};},[patient,encounter,lang]);
- const pickPatient=(v:string)=>{setPatient(v);setEncounter("");};
+  return()=>{live=false;};},[patient,encounter,lang,attempt]);
+ const pickPatient=(v:string)=>{setConsentStops(false);setPatient(v);setEncounter("");};
  const pickEncounter=(v:string)=>setEncounter(v);
  /** Runs one ADT command; true when it was accepted, false otherwise. */
  const run=async(operation:string,inputs:Record<string,string>,okWords:string,confirm?:string):Promise<boolean>=>{
@@ -102,7 +103,8 @@ function useEncounterForms(lang:Lang){
   <PatientPicker id="adt-patient" lang={lang} label={t.patient} value={patient} onChange={pickPatient}/>
   {patient&&<EncounterPicker id="adt-encounter" lang={lang} label={t.encounter} patient={patient} value={encounter} onChange={pickEncounter}/>}
   {summary&&<p role="status">{t.stage} {summary.stage}{status?" · "+status:""}</p>}
-  {summaryError&&<p role="alert">{summaryError}</p>}
+  {patient&&summaryError&&<CareConsentNotice patientId={patient} lang={lang} source="CONSULTATION" onStop={setConsentStops} onSaved={()=>setAttempt(n=>n+1)}/>}
+  {summaryError&&!consentStops&&<p role="alert">{summaryError}</p>}
  </>;
  return {t,patient,encounter,summary,ledger,pickers,message,error,busy,run,setError,setMessage};
 }

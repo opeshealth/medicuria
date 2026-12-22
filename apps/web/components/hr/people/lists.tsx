@@ -42,7 +42,7 @@ export type Waiting={c:Collection;r:Row};
 /** Everything waiting for this role in the lists the HR service serves, oldest first. Lists it does not serve are counted, not guessed.
  * A list this job may not read is not asked, and one the service refuses is counted apart (notAllowed): neither is a list that did not answer. */
 export function useWaiting(role:Role,ready=true){
- const [st,setSt]=useState<{phase:"loading"|"ready";items:Waiting[];failed:number;notAllowed:number}>({phase:"loading",items:[],failed:0,notAllowed:0});
+ const [st,setSt]=useState<{phase:"loading"|"ready";items:Waiting[];failed:Collection[];notAllowed:number}>({phase:"loading",items:[],failed:[],notAllowed:0});
  const [tick,setTick]=useState(0);
  useEffect(()=>{
   // The role is only final once the person's rights are known: reading before that sent every list twice.
@@ -58,7 +58,7 @@ export function useWaiting(role:Role,ready=true){
    const items=all.flatMap(({c,res})=>res.ok?res.data.rows.filter(r=>offersFor(c,r.status,role,role==="self").some(isWaitingAction)).map(r=>({c,r})):[]);
    items.sort((a,b)=>a.r.createdAt.localeCompare(b.r.createdAt));
    const refused=all.filter(x=>!x.res.ok&&x.res.kind==="forbidden").length;
-   setSt({phase:"ready",items,failed:all.filter(x=>!x.res.ok).length-refused,notAllowed:connected.length-open.length+refused});
+   setSt({phase:"ready",items,failed:all.filter(x=>!x.res.ok&&x.res.kind!=="forbidden").map(x=>x.c),notAllowed:connected.length-open.length+refused});
   });
   return()=>ctl.abort();
  },[role,ready,tick]);

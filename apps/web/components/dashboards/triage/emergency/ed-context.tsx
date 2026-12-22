@@ -11,6 +11,7 @@ import {setPatientHandoff} from "../../../encounters/patient-handoff";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type AcuityLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import {WAITING_TEXT,type OpenedArrival,type WaitingArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {BEING_TRIAGED,WAITS_DOCTOR,stepWords,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
 import type {EmText,Lang} from "./emergency-text";
 import type {Role,View} from "./ed-config";
 import type {Loaded} from "./useEmergencyReads";
@@ -33,8 +34,10 @@ export function useEd(){const v=useContext(Ctx);if(!v)throw new Error("EdProvide
 
 export const BEFORE_CALL=new Set(["ARRIVED","WAITING"]);
 export const TRIAGE_STAGES=new Set(["ARRIVED","WAITING","CALLED"]);
-export const BEING_STAGES=new Set(["ASSESSING","ASSESSED"]);
+export const BEING_STAGES=new Set(BEING_TRIAGED);
 export const DOCTOR_STAGES=new Set(["PRIORITIZED","ASSIGNED"]);
+/** Everyone whose triage is signed and who waits for the doctor; DOCTOR_STAGES are those the hand-over screen can already take. */
+export const WAITING_DOCTOR=new Set(WAITS_DOCTOR);
 export const LEFT=new Set(["HANDED_OVER","CLOSED"]);
 
 /** Gone from the department: handed over with no emergency step since, closed, or the outcome confirmed and handed on. */
@@ -65,7 +68,6 @@ export function targetOf(r:QueueRow){
  return caseRoute(r.caseId,r.patientId);
 }
 export const reassessHref=(r:QueueRow)=>qs(SCREENS.reassess,r.caseId,r.patientId);
-export const triageHref=(r:QueueRow)=>qs(SCREENS.assess,r.caseId,r.patientId);
 
 /**
  * The "Triage" press for a patient registered at reception: opens the triage case (one case however often it is pressed), then the triage queue on
@@ -89,6 +91,11 @@ export function OpenLink({href,patientId,label,primary,icon:I=ArrowRight}:{href:
  const waiting=[...useEd().arrivals.values()].find(a=>a.patientId===patientId);
  if(waiting)return <TriageArrival a={waiting} label={label} primary={primary} icon={I}/>;
  return <Link className={(primary?"button-primary":"button-secondary")+" b"} href={href} onClick={e=>{if(isEncounterNavigation(e))setPatientHandoff(patientId);workspaceNavigationIntent(e,href);}}><I aria-hidden="true"/><span>{label}</span></Link>;
+}
+/** The one triage button of the record: the step this patient is at, on the screen that does it. Nothing once the triage is signed. */
+export function StepLink({r}:{r:QueueRow}){
+ const ed=useEd(),at=triageStepOf(r);
+ return at&&<OpenLink primary icon={Stethoscope} href={qs(at.screen==="assess"?SCREENS.assess:SCREENS.queue,r.caseId,r.patientId)} patientId={r.patientId} label={stepWords(at.step,ed.L)}/>;
 }
 /** The drawn "Open" button of a row: opens the emergency patient file of this workspace. */
 export function OpenCase({r,label}:{r:QueueRow;label?:string}){

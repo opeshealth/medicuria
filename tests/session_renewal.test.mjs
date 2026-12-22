@@ -32,6 +32,8 @@ function route(file,{known,answer,ended=[]}){
   if(name.endsWith("issuer-keys.mjs"))return {claimsWithKeptKeys:async token=>known[token]&&known[token].exp>now()?known[token]:null};
   if(name.endsWith("screen-lock-cookies"))return {HELD_SESSION:HELD,clearScreenLock:clear};
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER:MARKER,SCREEN_LOCK_ROUTE:LOCK};
+  if(name.endsWith("scope-key.mjs"))return {sessionTag:(sub,at)=>sub+":"+(at??"")};
+  if(name.endsWith("return-page.mjs"))return {clearReturnPage:response=>{for(const n of ["return","person"])response.cookies.set(n,"",{maxAge:0});}};
   if(name.endsWith("session-renewal.mjs"))return {...renewal,signinChannel:()=>null,reportSignOut:async claims=>{ended.push(claims?.sid??null);return true;},renewToken:async token=>{calls.push(token);return answer;}};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
@@ -135,7 +137,7 @@ test("lock, unlock, sign-out and renewal never overlap in one browser",async()=>
  assert.deepEqual(names,["medicuria-session"]);assert.equal(await oneAtATime(async()=>8,null),8,"an old browser still works");
  const shell=read("apps/web/components/app-shell/AppShell.tsx"),lock=read("apps/web/components/app-shell/ScreenLock.tsx"),keeper=read("apps/web/components/app-shell/SessionKeeper.tsx");
  assert.match(shell,/oneAtATime\(\(\)=>fetch\(SCREEN_LOCK_ROUTE/);assert.match(shell,/oneAtATime\(\(\)=>fetch\("\/api\/operations\/auth\/logout"/);
- assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(ask\)/);
+ assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(askSession\)/);
 });
 
 test("the end is said in words, English and French, and the typed form stays; another person's session reads the page again",()=>{

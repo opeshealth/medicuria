@@ -60,7 +60,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
  const server=createServer(async(request,response)=>{
   const url=new URL(request.url,"http://fixture.invalid");
   if(url.pathname==="/fixture.js"){response.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});response.end(await readFile(path.join(bundleDirectory,"fixture.js")));return;}
-  if(!url.pathname.startsWith("/api/")){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
+  if(!url.pathname.startsWith("/api/")){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><script>window.process={env:{}}</script><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
   if(fixture.deny){send(response,fixture.deny,{error:fixture.deny===503?"module_not_authorized":"permission_denied"});return;}
   if(url.pathname==="/api/hr/proxy/me/workday"){
    const date=url.searchParams.get("date")||"2026-11-29";
@@ -87,26 +87,23 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   browser=await chromium.launch({headless:true,...(process.env.MEDICURIA_CHROME_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE}:{})});
   const context=await browser.newContext({locale:"en-US",viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");
-  await page.getByText("My shifts and attendance",{exact:true}).click();
-  await page.getByText(/Clock-out pending/).waitFor();
-  await page.getByLabel("Work date").fill("2026-11-28");
-  await page.getByText("No attendance recorded for this date.").waitFor();
-  await page.getByText("My shifts and attendance",{exact:true}).click();
+  // The nurse's own shifts are on My work now, not under every nursing page.
+  await page.getByRole("button",{name:"Open care plan",exact:true}).first().waitFor();assert.equal(await page.getByText("My shifts and attendance",{exact:true}).count(),0);
   await page.getByRole("button",{name:"Open care plan",exact:true}).click();
   await page.getByRole("heading",{name:"Nursing care plan",exact:true}).waitFor();
   assert.equal(new URL(page.url()).pathname,"/workforce/nursing/nursing-care-plan");
-  assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").getAttribute("data-patient"),PATIENT);assert.equal(await page.locator("#nw-enc").inputValue(),ENCOUNTER);
+  assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").getAttribute("data-patient"),PATIENT);assert.equal(await page.locator("#nw-enc").count(),0,"the patient came with the task: no second choice of patient is offered");
   await page.locator("#nw-title").fill("Synthetic care draft");
   await page.getByRole("button",{name:"Handover",exact:true}).click();
   await page.getByRole("button",{name:"Keep editing",exact:true}).click();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
-  assert.equal(await page.locator("#nw-enc").isDisabled(),true);
+  assert.equal(await page.locator("#nw-enc").count(),0);
   fixture.failSave=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();
   await page.getByText(/Action refused: nursing unavailable/).waitFor();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
   fixture.malformed=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();await page.getByText(/Action refused: invalid response/).waitFor();
   assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft","malformed acknowledgement retains input");
   fixture.hold=true;await page.getByRole("button",{name:"Create draft",exact:true}).evaluate(element=>{element.click();element.click();});
   for(let i=0;i<50&&!fixture.complete;i++)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(fixture.complete);
-  assert.equal(fixture.posts.length,3);assert.equal(fixture.posts[0].body.commandId,fixture.posts[1].body.commandId);assert.equal(fixture.posts[1].body.commandId,fixture.posts[2].body.commandId);assert.equal(fixture.posts[2].body.patientId,PATIENT);
+  assert.equal(fixture.posts.length,3);assert.equal(fixture.posts[0].body.commandId,fixture.posts[1].body.commandId);assert.equal(fixture.posts[1].body.commandId,fixture.posts[2].body.commandId);assert.equal(fixture.posts[2].body.patientId,PATIENT);assert.equal(fixture.posts[2].body.encounterId,ENCOUNTER);
   assert.equal(await page.locator("#nw-title").isDisabled(),true);fixture.hold=false;fixture.complete();fixture.complete=null;
   await page.waitForFunction(()=>!document.querySelector("fieldset[aria-busy=true]"));
   await page.getByRole("button",{name:"Care tasks",exact:true}).click();await page.getByRole("button",{name:"Record task outcome",exact:true}).waitFor();

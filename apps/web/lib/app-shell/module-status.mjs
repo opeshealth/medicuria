@@ -4,6 +4,7 @@
  * service-token exchange). When no signal can decide, the status stays "check", never "available".
  */
 import {moduleAuthorized} from "../issue71-module-gate.mjs";
+import {SETTING_RIGHTS} from "../facility-configuration/setting-rights.mjs";
 
 export const STATUS=Object.freeze({AVAILABLE:"available",OFF:"off",SETUP:"setup",ROLE:"role",UNREACHABLE:"unreachable",CHECK:"check",SIGNIN:"signin"});
 
@@ -83,6 +84,8 @@ const READS=Object.freeze({
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
  "read.stockRequests":["operations",["m22:request"]],
  "read.adminSteps":["operations",["m31:read"]],
+ // The access review is read with the right that shows who has access (AdminStepStore.steps).
+ "read.accessReviewSteps":["operations",["m31:read","m33:read"]],
  "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
  "read.inbox":["operations",["m37:inbox"]],
  "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
@@ -100,7 +103,7 @@ const READS=Object.freeze({
  */
 const SIDE_TASKS=Object.freeze({
  "home.M10":["clinical","nursing_",["nursing_task:desk_perform","nursing_handover_note:reception:read","nursing_handover_note:write"],"nursing_task:desk_perform"],
- "home.M32":["privacy","m32:",["m32:directive_create","m32:read"],"m32:directive_create"],
+ "home.M32":["privacy","m32:",["m32:directive_create","m32:read","m32:care_consent_record"],"m32:directive_create"],
  "home.M40":["reliability","m40:",["m40:support_request"],"m40:support_request"],
 });
 /** "role" when the service listed the rights and only side tasks are among them; otherwise "check": the area's own status decides. */
@@ -110,6 +113,14 @@ function homeStatuses(exchange){
   return [id,held.includes(mark)&&held.every(p=>side.includes(p))?STATUS.ROLE:STATUS.CHECK];
  }));
 }
+/** "set.<right>": may this person change the settings behind that right? The exact right, since m19:config is not m19:config_read. Unknown stays "check". */
+function settingStatuses(exchange){
+ return Object.fromEntries(Object.entries(SETTING_RIGHTS).map(([right,[service]])=>{
+  const result=exchange?.[service];
+  if(result?.ok&&Array.isArray(result.permissions))return ["set."+right,result.permissions.includes(right)?STATUS.AVAILABLE:STATUS.ROLE];
+  return ["set."+right,result?.status===403?STATUS.ROLE:STATUS.CHECK];
+ }));
+}
 /** "available" only when the service's token carries the permission; anything else is "role" (not offered). The reads above may also be "check". */
 export function featureStatuses(exchange){
  const answer=([service,prefixes],unknown)=>{
@@ -117,7 +128,7 @@ export function featureStatuses(exchange){
   if(result?.ok&&Array.isArray(result.permissions))return holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE;
   return result?.status===403?STATUS.ROLE:unknown;
  };
- return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
+ return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
 }
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */

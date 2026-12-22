@@ -2,6 +2,7 @@
 import {orderSearchUrl,parseOrderSearch} from "../../lib/dashboards/order-search";
 import {findPatients,type FoundPatient,type PatientSearch} from "../../lib/registry/find-patients";
 import {matchOwn,OWN_SEARCH_WORDS,readOwnPatients,type OwnList,type OwnPatients} from "../../lib/registry/own-patients";
+import {searchAddress} from "../../lib/app-shell/search-words.ts";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
@@ -107,7 +108,7 @@ export function GlobalSearchModal({
  lang: "en" | "fr";
  /** Drawing 8 (8-F13): titled "Find a patient or order" dialog from the drawn top-bar search. */
  drawnFind?: boolean;
- /** Reception (drawing 4): the drawn Patients page. A patient opens there on their record (&patient=), the full search on the words (&q=). */
+ /** Reception (drawing 4): the drawn Patients page. A patient opens there on their record (&patient=), the full search on the words (&search=, search-words.ts). */
  patientsDesk?: string | null;
  /** "All my pages" of the account menu: every page of the session under its work area, not only the first matches, and no patient search. */
  allPages?: boolean;
@@ -397,7 +398,7 @@ export function GlobalSearchModal({
      <button
       type="button"
       className={styles.searchFullBtn}
-      onClick={() => { const base = patientsDesk ?? patientSearchHref, q = query.trim(); go(q ? `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(q)}` : base); }}
+      onClick={() => go(searchAddress(patientsDesk ?? patientSearchHref, query))}
      >
       <span>{t.fullSearch}</span>
       <ArrowRight size={16} aria-hidden="true" />

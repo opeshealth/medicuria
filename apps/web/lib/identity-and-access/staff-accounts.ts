@@ -40,7 +40,13 @@ export const endJob=(id:string,reason:string)=>send<{status:string;sessions_ende
 export const issuePassword=(id:string)=>send<OneTimePassword>("staff-accounts/"+id+"/one-time-password",{});
 /** For a person who cannot get in with their own password any more: it and the PIN stop working, and their sessions end. */
 export const replacePassword=(id:string,reason:string)=>send<OneTimePassword>("staff-accounts/"+id+"/one-time-password",{reset:true,reason});
+/** The PIN stops working; the password stays. The person signs in with their password and chooses a new PIN: nobody else ever sees one. */
+export const resetPin=(id:string,reason:string)=>send<{account:StaffAccount}>("staff-accounts/"+id+"/pin-reset",{reason});
 export const unlockAccount=(id:string,reason:string)=>send<{account:StaffAccount}>("staff-accounts/"+id+"/unlock",{reason});
+
+/** A PIN reset helps only somebody who has their own password and a running job that signs in with a PIN. The server checks it again. */
+export const canResetPin=(a:Pick<StaffAccount,"account_status"|"state"|"one_time_password"|"jobs">,jobs:readonly StaffJob[])=>a.account_status==="ACTIVE"&&a.state==="active"&&a.one_time_password==="used"
+ &&!a.jobs.some(j=>j.status==="ACTIVE"&&jobs.find(x=>x.code===j.code)?.password_only===true);
 
 type Two=readonly [string,string];
 const say=(x:Two,l:Lang)=>x[l==="fr"?1:0];
@@ -68,7 +74,7 @@ const REFUSALS:Record<string,Two>={
  no_approved_job:["No job is approved yet, so no password can be given.","Aucun poste n’est encore approuvé : aucun mot de passe ne peut être donné."],
  already_active:["This person has already chosen their own password. Press New one-time password if they cannot sign in.","Cette personne a déjà choisi son mot de passe. Appuyez sur Nouveau mot de passe à usage unique si elle ne peut plus se connecter."],
  password_only:["This job signs in with a password only, so there is no PIN to reset.","Ce poste se connecte avec un mot de passe seulement : il n’y a pas de code à réinitialiser."],
- no_sign_in_yet:["No one-time password was given yet, so there is nothing to unlock.","Aucun mot de passe à usage unique n’a encore été donné : il n’y a rien à débloquer."],
+ no_sign_in_yet:["No one-time password was given yet. Give that first.","Aucun mot de passe à usage unique n’a encore été donné. Commencez par là."],
  already_issued:["The password was made, but it could not be shown. Press again to make a new one; the first one stops working.","Le mot de passe a été créé, mais n’a pas pu être affiché. Appuyez de nouveau pour en créer un autre ; le premier ne marchera plus."],
  invalid_request:["Something in the form is not valid. Check it and try again.","Une valeur du formulaire n’est pas valable. Vérifiez et réessayez."],
  not_configured:["Staff accounts are not set up on this system.","Les comptes du personnel ne sont pas configurés sur ce système."],

@@ -5,6 +5,7 @@ export const QUEUE_URL:string;
 export function caseIdOf(arrivalId:string):string;
 export function commandIdOf(arrivalId:string):string;
 export function parseWaitingArrivals(body:unknown):{rows:WaitingArrival[];hidden:number}|null;
+export function saidAtReception(arrivals:readonly unknown[],caseId:string):{en:string|null;fr:string|null};
 export function withoutQueued(waiting:WaitingArrival[],queue:readonly {patientId:string}[]|null|undefined):WaitingArrival[];
 export function mergeByArrival<A extends {arrivedAt:string},B extends {arrivedAt:string}>(queue:readonly A[],waiting:readonly B[]):(A|B)[];
 export function openWaitingArrival(waiting:WaitingArrival,options?:{fetcher?:typeof fetch;headers?:Record<string,string>}):Promise<OpenedArrival>;

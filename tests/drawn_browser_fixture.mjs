@@ -47,7 +47,7 @@ export async function drawnFixture({name,entry,api,viewport={width:1440,height:1
   const json=(route,status,value)=>route.fulfill({status,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify(value)});
   await page.route(ORIGIN+"/**",async route=>{
    const request=route.request(),url=new URL(request.url());
-   if(url.pathname==="/"||url.pathname.startsWith("/workforce")){await route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic drawn fixture</title><link rel="stylesheet" href="/apps/web/app/globals.css"></head><body style="margin:0"><div id="root"></div><script src="/bundle.js"></script></body></html>'});return;}
+   if(url.pathname==="/"||url.pathname.startsWith("/workforce")){await route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic drawn fixture</title><link rel="stylesheet" href="/apps/web/app/globals.css"></head><body style="margin:0"><script>window.process={env:{}}</script><div id="root"></div><script src="/bundle.js"></script></body></html>'});return;}
    if(url.pathname==="/bundle.js"){await route.fulfill({contentType:"application/javascript",body:bundle});return;}
    if(url.pathname==="/apps/web/app/globals.css"){await route.fulfill({contentType:"text/css",body:globals});return;}
    if(await stylesheets.serve(route,url))return;

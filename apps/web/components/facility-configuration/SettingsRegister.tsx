@@ -7,6 +7,8 @@ import type {FormEvent} from "react";
 import {screens,screenPath,screenLabel,moduleLabel,permissionLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {programmePageReference,programmeDisplayText} from "../../lib/programmes/pages";
 import {csrf} from "../../lib/facility-configuration/api";
+import {settingRight,whoChanges} from "../../lib/facility-configuration/setting-rights.mjs";
+import {useMayChange} from "../../lib/app-shell/viewer-access";
 import {TEXT,changedAt,changedBy,describe,limits,proposal,reviewState,rowsOf,valueAt} from "../../lib/facility-configuration/facility-settings";
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
 import {showTime} from "../../lib/facility-profile";
@@ -82,7 +84,9 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
  const meta=(row:Record<string,unknown>)=>s.web.valuePath&&data&&typeof data==="object"?data as Record<string,unknown>:row;
  const show=(row:Record<string,unknown>)=>s.type==="secret"?(row.value===null||row.value===undefined||row.value===""?words.notSet:t.secret):s.web.valuePath?describe(row.value,words):plain(row,locale);
  // Where the service says whether the reader may change the value, a reader who may not sees who can, and no form that would end in a refusal.
- const mayWrite=!!s.web.write&&(!s.web.write.mayPath||(read?.state==="ready"&&valueAt(data,s.web.write.mayPath)===true));
+ // Elsewhere the right named in the register is compared with the rights of this sign-in (module-status.mjs, "set.").
+ const holdsRight=useMayChange(settingRight(s.permission));
+ const mayWrite=!!s.web.write&&holdsRight&&(!s.web.write.mayPath||(read?.state==="ready"&&valueAt(data,s.web.write.mayPath)===true));
  const single=rows.length===1&&(s.web.valuePath||rows[0]===data);
  const current=!s.web.read?t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
   rows.length===0?t.noEntries:single?show(rows[0]):fill(t.entries,{n:rows.length});
@@ -115,7 +119,8 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
    {owner&&<span className={styles.note}>{t.whereChanged}: <Link data-screen-id={s.screenId} href={owner.href}>{owner.label}</Link></span>}
    {mayWrite&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.propose}</button>}
   </div>
-  {!mayWrite&&s.web.write&&read&&read.state!=="loading"&&<p className={styles.note} role="note">{locale==="fr"?s.web.write.whoFr:s.web.write.whoEn}</p>}
+  {s.web.write?.mayPath?!mayWrite&&read&&read.state!=="loading"&&<p className={styles.note} role="note">{locale==="fr"?s.web.write.whoFr:s.web.write.whoEn}</p>
+   :!holdsRight&&<p className={styles.note} role="note" data-setting-who>{whoChanges(s.permission,locale)}</p>}
   {mayWrite&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={t.propose} description={name} icon={Pencil} lang={locale}>
    <ProposalForm s={s} locale={locale} read={read?.state==="ready"?read.data:undefined} onClose={()=>setEditing(false)} onSent={()=>{setEditing(false);setDone(t.sent);reload();}}/>
   </InFrontDialog>}

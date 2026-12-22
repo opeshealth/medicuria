@@ -37,12 +37,21 @@ export function sessionNotice(answer,person){
 /**
  * One page's keeper. ask() sends the request and gives the server's answer, or null when none came. inUse() is true while the person uses the
  * screen or the screen is locked. look() asks only when a renewal is due and the session is in use; look(true) asks at once.
+ * A screen that is not used is not kept signed in, but its end is counted down and said: it never ends without a word. Once it has ended,
+ * look(true) asks although nobody touched the page yet: the person comes back from signing in again in the other tab.
  */
 export function createKeeper({ask,inUse,show,now=Date.now}){
  let due=0,busy=false,last=null,lastAt=0;
  return {
   async look(atOnce=false){
-   if(busy||(!atOnce&&now()<due)||!inUse())return;
+   if(busy||(!atOnce&&now()<due))return;
+   if(!inUse()&&!(atOnce&&last?.state==="ended")){
+    if(!last||last.state==="ended")return;
+    const left=(last.expiresIn??0)-(now()-lastAt)/1000;
+    if(left<=0){last={state:"ended"};show(last);}
+    else if(left<=WARN_UNRENEWED_SECONDS)show({...last,state:"waiting",expiresIn:left,endsIn:null});
+    return;
+   }
    busy=true;
    try{
     const answer=await ask();

@@ -16,6 +16,8 @@ public final class Rules {
   }
  }
  public static final Set<String> PERMISSIONS=Set.of("m32:read","m32:directive_create",
+  // Narrow desk permissions: record a consent for care; report that consent could not be taken (the emergency intake's service account).
+  "m32:care_consent_record","m32:consent_followup_open",
   "m32:directive_verify","m32:directive_activate","m32:directive_revoke",
   "m32:disclosure_request","m32:disclosure_review","m32:policy_evaluate",
   "m32:case_create","m32:case_review","m32:retention_manage","m32:retention_review",

@@ -3,6 +3,7 @@
 import {Check,DoorOpen,Eye,FileBadge,IdCard,Layers,Plus,Users,CircleUser,Printer,X} from "lucide-react";
 import Link from "next/link";
 import {useState} from "react";
+import {certificateRefusal,hireDateText} from "../../../lib/hr/hire-date";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {call,showMoney} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
@@ -90,7 +91,7 @@ export function StaffRecord({id}:{id:string}){
    {open&&<PayBtn label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/>}
    <PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.contractManage} onClick={()=>setForm("allowanceGive")}/>
    <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.contractManage} onClick={()=>setForm("finalSettle")}/>
-   <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={lines.items.some(x=>paid(x.run))?null:t("staff.noRun")}
+   <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={certificateRefusal(d,lang==="fr")??(lines.items.some(x=>paid(x.run))?null:t("staff.noRun"))}
     onClick={()=>prev.open(certDoc(lang,{name,number:d.staffNumber,position:d.positionTitle,hireDate:fmtDay(d.hireDate)},
      lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/></>}/>
   <div className="stack"><div>
@@ -114,7 +115,7 @@ export function StaffRecord({id}:{id:string}){
    </DwCard>
   </div><div>
    <DwCard title={t("staff.numbers")}>
-    <DwKv rows={[[t("staff.number"),d.staffNumber],[t("staff.id"),d.staffId??"—"],[t("staff.hired"),fmtDay(d.hireDate)],
+    <DwKv rows={[[t("staff.number"),d.staffNumber],[t("staff.id"),d.staffId??"—"],[t("staff.hired"),hireDateText(d,lang==="fr",fmtDay)],
      [t("staff.contract"),contract?`${showMoney(contract.baseAmount,lang)} ${String(contract.currency).trim()} · ${contract.payBasis}`:t("staff.noContract")],
      [t("staff.account"),approved[0]?.accountMask??t("c.unknown")],["CNPS · NIU",t("c.unknown")]]}/>
     <Acts><PayBtn label={t("staff.askAccount")} icon={IdCard} href={`${screenPath("M24-S02")}?staffId=${d.id}`}/></Acts>

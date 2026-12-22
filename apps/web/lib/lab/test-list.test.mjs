@@ -2,7 +2,7 @@
 // Run: node --test apps/web/lib/lab/test-list.test.mjs
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {changesOf,csvOf,criticalLeftBehind,listTable,matchesTest,pageOf,rangeText,testLines} from "./test-list.ts";
+import {changesOf,criticalText,csvOf,criticalLeftBehind,withoutCritical,listTable,matchesTest,pageOf,rangeText,testLines} from "./test-list.ts";
 
 const FBC={testCode:"FBC",display:"Numération formule sanguine",specimenTypeCode:"EDTA",sectionCode:"HEMA",readyInMinutes:120,requiredAnalytes:["HB","PLT"]};
 const HIV={testCode:"HIV",display:"=HIV screening",specimenTypeCode:"EDTA",requiredAnalytes:["HIV12"]};
@@ -38,6 +38,19 @@ test("the list with ranges has one row per result line, with prices one row per 
  assert.equal(prices.rows.length,2);assert.ok(prices.rows[0].includes("4,000 XAF"));assert.ok(!prices.head.includes("Normal range"));
  const ranges=listTable({...INPUT,columns:"ranges"});
  assert.ok(!ranges.head.includes("Price"));assert.ok(ranges.rows[0].includes("12.0–17.0"));
+});
+test("the list says when a result is critical, and names every line without a critical limit",()=>{
+ const t=listTable({...INPUT,columns:"ranges"}),at=t.head.indexOf("Critical when");
+ assert.deepEqual(t.rows.map(r=>r[at]),["<7.0 or >20","No critical limits set","No critical limits set"]);
+ assert.equal(listTable({...INPUT,columns:"ranges",lang:"fr"}).rows[0][at],"<7.0 ou >20");
+ assert.equal(criticalText({upperBound:"20"},"or"),">20");
+ assert.ok(!listTable({...INPUT,columns:"ranges",crits:null}).head.includes("Critical when"),"limits that could not be read are not called missing");
+ assert.ok(!listTable({...INPUT,columns:"prices"}).head.includes("Critical when"));
+});
+test("a test is without critical limits while one of its lines has none in its unit",()=>{
+ assert.equal(withoutCritical(FBC,REFS,CRITS),true);
+ assert.equal(withoutCritical({...FBC,requiredAnalytes:["HB"]},REFS,CRITS),false);
+ assert.equal(withoutCritical({...FBC,requiredAnalytes:["HB"]},REFS,[{...CRITS[0],unit:"g/L"}]),true,"a limit in another unit protects nobody");
 });
 test("the file repeats the test on every row and gives the price as a number with its currency",()=>{
  const t=listTable({...INPUT,columns:"both",file:true});

@@ -281,4 +281,7 @@ const only = process.argv.slice(2), parts = {"stock-reasons": stockReasons, "lab
 const unknown = only.filter(x => !parts[x]);
 if (unknown.length) { console.log(`unknown part: ${unknown.join(", ")}; known: ${Object.keys(parts).join(", ")}`); process.exit(1); }
 for (const [name, run] of only.length ? only.map(x => [x, parts[x]]) : [["laboratory", laboratory], ["laboratory names", labNames], ["imaging", imaging], ["formulary", formulary], ["medication reference", medicationReference], ["pharmacy", pharmacy]]) {
-  try { await run(); } catch (e) { failed++
+  try { await run(); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); }
+}
+console.log(failed ? `${failed} step(s) failed` : "demo configuration in force");
+process.exitCode = failed ? 1 : 0;

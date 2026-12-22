@@ -134,7 +134,14 @@ const dict={
   folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient",overrideDischarge:"Libération d’urgence (dérogation)",clearanceBlocked:"Sortie suspendue en attente de règlement financier ou d’exonération."}
 } as const;
 /** Words for the refusal of a bed that is not cleaned yet (ward setting m04.wards.cleanBeforeReuse). */
-const NOT_CLEAN={en:"this bed is not cleaned yet. Mark it clean once it is ready.",fr:"ce lit n’est pas encore nettoyé. Marquez-le propre dès qu’il est prêt."};
+/** What is missing when the service refuses a bed, and who completes it. */
+const BED_REFUSED:Record<string,{en:string;fr:string}>={
+ bed_not_clean:{en:"this bed is not cleaned yet. Mark it clean once it is ready.",fr:"ce lit n’est pas encore nettoyé. Marquez-le propre dès qu’il est prêt."},
+ ward_privilege_required:{en:"you are not named for this ward. Another person who manages beds must name you under the ward's staff rights.",fr:"vous n’êtes pas désigné pour ce service. Une autre personne qui gère les lits doit vous désigner dans les droits du personnel du service."},
+ consent_required:{en:"the patient's consent to admission is not recorded. Record it first, then assign the bed.",fr:"le consentement du patient à l’admission n’est pas enregistré. Enregistrez-le d’abord, puis attribuez le lit."},
+ bed_not_proposed:{en:"this is not the bed proposed for this admission. Choose the proposed bed or propose this one first.",fr:"ce n’est pas le lit proposé pour cette admission. Choisissez le lit proposé ou proposez d’abord celui-ci."},
+ admission_not_approved:{en:"the admission is not approved yet. A person other than the one who asked must approve it.",fr:"l’admission n’est pas encore approuvée. Une autre personne que le demandeur doit l’approuver."},
+};
 type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
 
 /** The ward number is shown only when it differs from the ward code, and the name only when it differs too, so "W-07" never appears twice. */
@@ -292,7 +299,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    if(intent&&(r.ok||(r.status>0&&r.status<500)))delete intents.current[intent];
    if(!r.ok){
     if(r.error==="financial_clearance_required"&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>});
-    setNotice(t.denied+(r.error==="bed_not_clean"?NOT_CLEAN[lang]:serverMessage(r.error,lang)));
+    setNotice(t.denied+(BED_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
     return;
    }
    setNotice(t.success);
