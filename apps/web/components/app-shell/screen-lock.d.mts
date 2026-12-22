@@ -5,3 +5,8 @@ export const ACTIVITY_EVENTS:string[];
 export function lockMarkerPresent(cookie:unknown):boolean;
 export function idleDelay(minutes:unknown):number|null;
 export function unlockAnswer(status:number,body:unknown):"unlocked"|"signOut"|"refused"|"unavailable";
+export const LAST_USED_STORE:string;
+export const LOCK_CHANNEL:string;
+export function lastUsedEntry(tag:string|null,at:number):string;
+export function idleLeft(now:number,idleMs:number,ownLast:number,stored:string|null,tag:string|null):number;
+export function lockChange(at:{marked:boolean;locked:boolean;message?:{type?:string;tag?:string|null}|null;tag:string|null}):"none"|"lock"|"open"|"reload";

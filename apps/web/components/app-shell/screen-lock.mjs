@@ -27,3 +27,31 @@ export function unlockAnswer(status,body){
  if(status===403)return "refused";
  return "unavailable";
 }
+
+/** Where the last use of the screen is kept for all open tabs: time and one-way tag of the sign-in, nothing else. */
+export const LAST_USED_STORE="medicuria.lastUsed";
+/** The channel on which one tab tells the others that the screen was locked or unlocked. */
+export const LOCK_CHANNEL="medicuria-screen-lock";
+/** What is stored for one use of the screen. */
+export function lastUsedEntry(tag,at){return (tag||"none")+":"+at;}
+/**
+ * Milliseconds left before the idle lock. The clock belongs to one sign-in: a time stored by another sign-in on the same computer is
+ * ignored, and so is a time in the future. Use in any tab of the same sign-in counts.
+ */
+export function idleLeft(now,idleMs,ownLast,stored,tag){
+ let last=ownLast;
+ if(typeof stored==="string"){
+  const cut=stored.lastIndexOf(":"),at=Number(stored.slice(cut+1));
+  if(cut>0&&stored.slice(0,cut)===(tag||"none")&&Number.isSafeInteger(at)&&at<=now&&at>last)last=at;
+ }
+ return Math.max(0,idleMs-(now-last));
+}
+/**
+ * What an open tab does when the lock may have changed in another tab. A tab opens again only for an unlock of the same sign-in; when the
+ * lock is gone for any other reason (signed out, someone else signed in) the page is read again, so nobody sees the last person's work.
+ */
+export function lockChange({marked,locked,message,tag}){
+ if(marked)return locked?"none":"lock";
+ if(!locked)return "none";
+ return message?.type==="unlocked"&&!!tag&&message.tag===tag?"open":"reload";
+}

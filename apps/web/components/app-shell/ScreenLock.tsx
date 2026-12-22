@@ -34,6 +34,8 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
  const t=T[lang],g=LOGIN_TEXT[lang];
  const dialog=useRef<HTMLDialogElement>(null);
  const input=useRef<HTMLInputElement>(null);
+ /** True once the right PIN was accepted: only then may the dialog close. */
+ const opened=useRef(false);
  const [pin,setPin]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState<string|null>(null);
@@ -49,10 +51,40 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
   const d=dialog.current;
   if(d&&!d.open&&typeof d.showModal==="function")d.showModal();
   input.current?.focus();
-  // Escape never closes the lock screen.
+  // Escape never closes the lock screen, also not a second Escape (browsers then close a dialog without asking): it opens again at once.
   const stay=(event:Event)=>event.preventDefault();
   d?.addEventListener("cancel",stay);
-  return()=>d?.removeEventListener("cancel",stay);
+  if(!d)return;
+  const outside=(target:EventTarget|null)=>!(target instanceof Node&&d.contains(target));
+  // No shortcut of the page behind works (Ctrl+K and the like), and no key, click or focus reaches it.
+  const keys=(event:KeyboardEvent)=>{
+   const typed=event.getModifierState("AltGraph"),chord=!typed&&(event.ctrlKey||event.metaKey||event.altKey),letter=event.key.toLowerCase();
+   const allowed=["a","c","v","x","z"].includes(letter)&&!event.altKey;
+   if(event.key!=="Escape"&&!outside(event.target)&&(!chord||allowed))return;
+   event.stopImmediatePropagation();
+   // Moving on with Tab and reading the page again stay possible: a refresh shows the lock again.
+   if(event.key!=="Tab"&&event.key!=="F5"&&!(chord&&letter==="r"))event.preventDefault();
+  };
+  const block=(event:Event)=>{if(outside(event.target)){event.stopImmediatePropagation();event.preventDefault();}};
+  const focus=(event:FocusEvent)=>{if(outside(event.target)&&event.target!==document&&event.target!==window){event.stopImmediatePropagation();input.current?.focus();}};
+  // A window that the page opens while it is locked would lie on top: the lock goes back to the top.
+  const reopen=()=>{if(!opened.current&&d.isConnected&&!d.open){d.showModal();input.current?.focus();}};
+  d.addEventListener("close",reopen);
+  const onTop=()=>{
+   const others=[...document.querySelectorAll<HTMLDialogElement>("dialog:modal")].filter(other=>other!==d);
+   if(others.length===before)return;
+   before=others.length;
+   if(d.open)d.close();
+   d.showModal();input.current?.focus();
+  };
+  let before=document.querySelectorAll("dialog:modal").length-1;
+  const watch=new MutationObserver(onTop);
+  watch.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["open"]});
+  window.addEventListener("keydown",keys,true);window.addEventListener("focusin",focus,true);
+  const pointer=["pointerdown","mousedown","click","dblclick","contextmenu","touchstart"];
+  for(const name of pointer)window.addEventListener(name,block,{capture:true,passive:false});
+  return()=>{d.removeEventListener("cancel",stay);d.removeEventListener("close",reopen);watch.disconnect();window.removeEventListener("keydown",keys,true);window.removeEventListener("focusin",focus,true);
+   for(const name of pointer)window.removeEventListener(name,block,{capture:true});};
  },[]);
  useEffect(()=>{
   setNow(new Date());
@@ -75,7 +107,7 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,onUnl
    outcome=unlockAnswer(res.status,await res.json().catch(()=>null));
   }catch{/* reported as unavailable */}
   setPin("");setBusy(false);
-  if(outcome==="unlocked"){dialog.current?.close();onUnlocked();return;}
+  if(outcome==="unlocked"){opened.current=true;dialog.current?.close();onUnlocked();return;}
   if(outcome==="signOut"){setEnded(true);setMessage(t.signOut);return;}
   setMessage(outcome==="refused"?t.refused:t.unavailable);
   input.current?.focus();

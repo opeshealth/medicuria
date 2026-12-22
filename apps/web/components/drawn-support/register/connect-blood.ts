@@ -5,9 +5,10 @@
  * M15 is a gated module: a 503 module_not_authorized reads as "not switched on", never as an empty list.
  */
 import {allUnits,api,type LabResult,type Result,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
-import {asRows,b,day,fromClient,str,upper,words} from "./connect-util";
-import {bff,csrfHeader} from "../../../lib/clinical-bff";
-import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
+import {b,day,fromClient,str,upper,words} from "./connect-util";
+import {findPatients} from "../../../lib/registry/find-patients";
+import {bff} from "../../../lib/clinical-bff";
+import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {facilityDayOf,showTime} from "../../../lib/facility-profile";
 import type {ActResult,Bi,Connector,Connectors,Input,RegRow} from "./types";
 
@@ -67,14 +68,9 @@ async function patientOf(v:unknown):Promise<string|null>{
  if(PATIENT_REF.test(x))return x.toLowerCase();
  if(x.length<2||x.length>80)return null;
  try{
-  const res=await fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",
-   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},body:JSON.stringify({query:x,limit:10})});
-  if(!res.ok)return null;
-  const body:unknown=await res.json();
-  const rows=Array.isArray(body)?body:asRows(body)??[];
-  const want=x.toUpperCase();
-  const hits=(rows as Record<string,unknown>[]).filter(r=>[r.mrn,r.recordNumber].some(n=>typeof n==="string"&&n.trim().toUpperCase()===want));
-  const id=hits.length===1?str(hits[0].patientId??hits[0].id).toLowerCase():"";
+  // The record number is the first block of the patient reference (registry search by recordPrefix).
+  const hits=/^[0-9a-f]{8}$/i.test(x)?(await findPatients(x)).patients.filter(p=>p.id.startsWith(x.toLowerCase())):[];
+  const id=hits.length===1?hits[0].id:"";
   return PATIENT_REF.test(id)?id:null;
  }catch{return null;}
 }

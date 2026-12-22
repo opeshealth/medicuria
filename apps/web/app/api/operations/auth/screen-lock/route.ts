@@ -3,6 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig,opsCookieOptions} from "../../../../../lib/operations-auth";
 import {fetchIssuerJwks} from "../../../../../lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "../../../../../lib/app-shell/verified-claims.mjs";
+import {HELD_SESSION,clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {LOCKED_MARKER,SCREEN_LOCK_ROUTE} from "../../../../../components/app-shell/screen-lock.mjs";
 
 /**
@@ -15,7 +16,6 @@ import {LOCKED_MARKER,SCREEN_LOCK_ROUTE} from "../../../../../components/app-she
  * Same Origin and CSRF checks as sign-out. The PIN is forwarded once and never logged or kept.
  */
 export const dynamic="force-dynamic";
-const HELD="__Secure-medicuria_screen_lock";
 const headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff"};
 const json=(body:Record<string,unknown>,status:number)=>NextResponse.json(body,{status,headers});
 
@@ -36,11 +36,6 @@ async function claimsOf(token:string|undefined,config:ReturnType<typeof opsConfi
  return claims&&typeof claims.sub==="string"&&typeof claims.exp==="number"?{sub:claims.sub,exp:claims.exp}:null;
 }
 
-function clearLock(response:NextResponse){
- response.cookies.set(HELD,"",opsCookieOptions({path:SCREEN_LOCK_ROUTE,maxAge:0}));
- response.cookies.set(LOCKED_MARKER,"",{...opsCookieOptions({maxAge:0}),httpOnly:false});
-}
-
 /** The hospital's settings: wrong PINs before sign-out, idle minutes before the screen locks itself. Only for a signed-in or locked session. */
 export async function GET(request:NextRequest){
  let config;
@@ -48,7 +43,7 @@ export async function GET(request:NextRequest){
  const channel=signinBackChannel();
  if(!channel)return json({error:"screen_lock_unavailable"},503);
  try{
-  const who=await claimsOf(request.cookies.get(OPS_COOKIE.token)?.value??request.cookies.get(HELD)?.value,config);
+  const who=await claimsOf(request.cookies.get(OPS_COOKIE.token)?.value??request.cookies.get(HELD_SESSION)?.value,config);
   if(!who)return json({error:"identity_denied"},401);
   const res=await fetch(channel.url+"/internal/screen-lock-settings",{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
   if(!res.ok)return json({error:"screen_lock_unavailable"},503);
@@ -73,17 +68,17 @@ export async function POST(request:NextRequest){
    if(!token||!who)return json({error:"identity_denied"},401);
    const maxAge=Math.max(1,who.exp-Math.floor(Date.now()/1000));
    const response=json({locked:true},200);
-   response.cookies.set(HELD,token,opsCookieOptions({path:SCREEN_LOCK_ROUTE,maxAge,sameSite:"strict"}));
+   response.cookies.set(HELD_SESSION,token,opsCookieOptions({path:SCREEN_LOCK_ROUTE,maxAge,sameSite:"strict"}));
    response.cookies.set(LOCKED_MARKER,"1",{...opsCookieOptions({maxAge}),httpOnly:false});
    response.cookies.set(OPS_COOKIE.token,"",opsCookieOptions({maxAge:0}));
    return response;
   }
   if(body.action==="unlock"){
-   const held=request.cookies.get(HELD)?.value;
+   const held=request.cookies.get(HELD_SESSION)?.value;
    const who=await claimsOf(held,config);
    if(!held||!who){
     // The held session expired or is gone: nothing can be unlocked, the person signs in again.
-    const response=json({result:"refused",signOut:true},403);clearLock(response);return response;
+    const response=json({result:"refused",signOut:true},403);clearScreenLock(response);return response;
    }
    const pin=typeof body.pin==="string"?body.pin:"";
    if(!pin||pin.length>256)return json({result:"refused",signOut:false},403);
@@ -93,26 +88,26 @@ export async function POST(request:NextRequest){
    if(res.status===200){
     const response=json({result:"ok"},200);
     response.cookies.set(OPS_COOKIE.token,held,opsCookieOptions({maxAge:Math.max(1,who.exp-Math.floor(Date.now()/1000))}));
-    clearLock(response);
+    clearScreenLock(response);
     return response;
    }
    if(res.status===403){
     const answer=await res.json().catch(()=>({})) as {signOut?:unknown};
     if(answer.signOut===true){
      const response=json({result:"refused",signOut:true},403);
-     clearLock(response);
+     clearScreenLock(response);
      return response;
     }
     return json({result:"refused",signOut:false},403);
    }
    // A sub that is not a sign-in account (400) cannot be unlocked with a PIN either.
-   if(res.status===400){const response=json({result:"refused",signOut:true},403);clearLock(response);return response;}
+   if(res.status===400){const response=json({result:"refused",signOut:true},403);clearScreenLock(response);return response;}
    return json({error:"screen_lock_unavailable"},503);
   }
   if(body.action==="signout"){
    // "Not me: sign out" from the lock screen: the held session and the session cookies go together.
    const response=json({signedOut:true},200);
-   clearLock(response);
+   clearScreenLock(response);
    for(const name of [OPS_COOKIE.token,OPS_COOKIE.csrf,OPS_COOKIE.state,OPS_COOKIE.verifier])
     response.cookies.set(name,"",opsCookieOptions({maxAge:0,httpOnly:name!==OPS_COOKIE.csrf}));
    return response;

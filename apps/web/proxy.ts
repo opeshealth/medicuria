@@ -5,6 +5,7 @@ import {queryLanguage, LANGUAGE_HEADER} from "./lib/app-shell/display-language";
 import {OPS_COOKIE,opsConfig} from "./lib/operations-auth";
 import {fetchIssuerJwks} from "./lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
+import {LOCKED_MARKER} from "./components/app-shell/screen-lock.mjs";
 
 // Staff pages and forms. A layout redirect still streams the page body, so a visitor without a verified session is stopped here, before anything is rendered.
 const STAFF_PAGES=/^[/](workforce|platform|documents|hospital-documents|ui)([/]|$)/;
@@ -45,6 +46,13 @@ export async function proxy(request: NextRequest) {
     if(destination){const response=NextResponse.redirect(new URL(destination,request.url),307);response.headers.set("Cache-Control","private, no-store");return response;}
   }
   if(STAFF_PAGES.test(request.nextUrl.pathname)&&await signedOut(request)){
+    // The screen is locked: the session token is held for the lock address only, so this is not a sign-out. The address stays and only the lock
+    // page is rendered, never the page behind it. The marker grants nothing: without a held session the lock page goes to the sign-in page.
+    if(!request.nextUrl.pathname.startsWith("/portal/")&&request.cookies.get(LOCKED_MARKER)?.value==="1"){
+      const response=NextResponse.rewrite(new URL("/locked",request.url));
+      response.headers.set("Cache-Control","private, no-store");
+      return response;
+    }
     const to=request.nextUrl.pathname.startsWith("/portal/")?"/portal/patient":"/login";
     const response=new NextResponse(null,{status:307,headers:{Location:new URL(to,request.url).toString(),"Cache-Control":"private, no-store"}});
     return response;

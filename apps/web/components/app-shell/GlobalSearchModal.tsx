@@ -1,11 +1,11 @@
 "use client";
 import {orderSearchUrl,parseOrderSearch} from "../../lib/dashboards/order-search";
-import {uuidV4} from "../../lib/uuid";
+import {findPatients,type FoundPatient,type PatientSearch} from "../../lib/registry/find-patients";
+import {recordNumber} from "../../lib/registry/patient-search";
 import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowRight,LayoutGrid,Search,UserRound,X} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {csrfHeader} from "../../lib/clinical-bff";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import styles from "./app-shell.module.css";
 
@@ -14,14 +14,6 @@ export type SearchableScreen = {
  label: string;
  moduleLabel: string;
  route: string;
-};
-
-type PatientHit = {
- id: string;
- name: string;
- mrn?: string;
- dob?: string;
- phone?: string;
 };
 
 type ResultItem =
@@ -37,6 +29,8 @@ const T = {
   empty: "Type at least 2 characters to search patients, or filter authorized screens below.",
   noMatch: "No matching patients or screens found.",
   fullSearch: "Open full patient search",
+  noName: "Name not known",
+  problem: { denied: "Your job may not search patients. You can still open the screens below.", signin: "Your sign-in has ended. Sign in again to search patients.", limited: "Too many searches in one minute. Wait a moment and type again.", failed: "The patient search could not be run. Try again.", short: "Type a name, a phone number, a record number or a date of birth (day/month/year)." },
   close: "Close search",
   searching: "Searching patients…",
   hint: "Use ↑ ↓ to navigate, Enter to open, Esc to close",
@@ -59,6 +53,8 @@ const T = {
   empty: "Saisissez au moins 2 caractères pour rechercher un patient, ou filtrez vos écrans autorisés.",
   noMatch: "Aucun patient ni écran correspondant.",
   fullSearch: "Ouvrir la recherche patient complète",
+  noName: "Nom inconnu",
+  problem: { denied: "Votre poste ne permet pas de rechercher des patients. Vous pouvez ouvrir les écrans ci-dessous.", signin: "Votre session est terminée. Reconnectez-vous pour rechercher des patients.", limited: "Trop de recherches en une minute. Patientez un instant puis saisissez à nouveau.", failed: "La recherche de patients n’a pas pu être faite. Réessayez.", short: "Saisissez un nom, un téléphone, un numéro de dossier ou une date de naissance (jour/mois/année)." },
   close: "Fermer la recherche",
   searching: "Recherche de patients…",
   hint: "Utilisez ↑ ↓ pour naviguer, Entrée pour ouvrir, Échap pour fermer",
@@ -123,7 +119,9 @@ export function GlobalSearchModal({
   }, 250);
   return () => { clearTimeout(timer); controller.abort(); };
  }, [open, drawnFind, query]);
- const [patients, setPatients] = useState<PatientHit[]>([]);
+ const [patients, setPatients] = useState<FoundPatient[]>([]);
+ /** Why no patients are shown, when the search was not simply answered: never told as "nobody found". */
+ const [problem, setProblem] = useState<Exclude<PatientSearch["state"], "ready"> | null>(null);
  const [loading, setLoading] = useState(false);
  const [activeIndex, setActiveIndex] = useState(0);
 
@@ -142,53 +140,22 @@ export function GlobalSearchModal({
  useEffect(() => {
   if (!open || !canSearchPatients) return;
   const q = query.trim();
+  setProblem(null);
+  setPatients([]);
   if (q.length < 2) {
-   setPatients([]);
    setLoading(false);
    return;
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(async () => {
-   setLoading(true);
-   try {
-    const res = await fetch("/api/registry/proxy/search", {
-     method: "POST",
-     headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": uuidV4(), ...csrfHeader() },
-     credentials: "same-origin",
-     cache: "no-store",
-     body: JSON.stringify({ query: q, legalName: q, limit: 6 }),
-     signal: ctrl.signal,
-    });
-    if (!res.ok) {
-     setPatients([]);
-     return;
-    }
-    const body = await res.json();
-    const raw: unknown[] = Array.isArray(body)
-     ? body
-     : Array.isArray(body?.items)
-      ? body.items
-      : Array.isArray(body?.patients)
-       ? body.patients
-       : [];
-    const mapped: PatientHit[] = raw
-     .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
-     .slice(0, 6)
-     .map((r) => ({
-      id: String(r.patientId ?? r.id ?? ""),
-      name: String(r.legalName ?? r.fullName ?? r.name ?? "Unnamed patient"),
-      mrn: typeof r.mrn === "string" ? r.mrn : typeof r.recordNumber === "string" ? r.recordNumber : undefined,
-      dob: typeof r.dateOfBirth === "string" ? r.dateOfBirth : undefined,
-      phone: typeof r.phone === "string" ? r.phone : undefined,
-     }))
-     .filter((p) => p.id.length > 0);
-    setPatients(mapped);
-   } catch {
-    if (!ctrl.signal.aborted) setPatients([]);
-   } finally {
-    if (!ctrl.signal.aborted) setLoading(false);
-   }
-  }, 180);
+  setLoading(true);
+  const timer = setTimeout(() => {
+   void findPatients(q, { signal: ctrl.signal, limit: 6 }).catch((): PatientSearch => ({ state: "failed", patients: [] })).then((found) => {
+    if (ctrl.signal.aborted) return;
+    setPatients(found.patients);
+    setProblem(found.state === "ready" ? null : found.state);
+    setLoading(false);
+   });
+  }, 350);
   return () => {
    clearTimeout(timer);
    ctrl.abort();
@@ -209,12 +176,12 @@ export function GlobalSearchModal({
    patientSearchHref ??
    screenPath("M01-S03");
   for (const p of patients) {
-   const meta = [p.mrn && `MRN ${p.mrn}`, p.dob, p.phone].filter(Boolean).join(" · ");
+   const born = p.dob && /^\d{4}-\d{2}-\d{2}$/.test(p.dob) ? p.dob.split("-").reverse().join("/") : null;
    out.push({
     kind: "patient",
     key: `p-${p.id}`,
-    title: p.name,
-    subtitle: meta || p.id.slice(0, 8).toUpperCase(),
+    title: p.name ?? t.noName,
+    subtitle: [recordNumber(p.id), born].filter(Boolean).join(" · "),
     href: patientsDesk ? `${patientsDesk}&patient=${encodeURIComponent(p.id)}` : patientTarget,
     patientId: p.id,
    });
@@ -229,7 +196,7 @@ export function GlobalSearchModal({
    });
   }
   return out;
- }, [patients, matchingScreens, screens, patientSearchHref, patientsDesk]);
+ }, [patients, matchingScreens, screens, patientSearchHref, patientsDesk, t]);
 
  useEffect(() => {
   setActiveIndex(0);
@@ -306,6 +273,7 @@ export function GlobalSearchModal({
    <div className={styles.searchDialogBody}>
     {drawnFind && <p className={styles.searchDialogMeta} data-order-search={orders === "off" ? "not-connected" : "connected"}><strong>{t.ordersLabel}:</strong> {orders === null ? t.ordersHint : orders === "denied" ? t.ordersDenied : orders === "off" ? t.ordersNotConnected : t.ordersFound(orders)}</p>}
     {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
+    {!loading && problem && <p className={styles.searchDialogMeta} role="status" data-patient-search={problem}>{t.problem[problem]}</p>}
     {allResults.length > 0 && (
      <div id={listId} role="listbox" aria-label={title}>
       {patientResults.length > 0 && (
@@ -368,7 +336,7 @@ export function GlobalSearchModal({
       ))}
      </div>
     )}
-    {!loading && allResults.length === 0 && (
+    {!loading && !problem && allResults.length === 0 && (
      <p className={styles.searchDialogMeta}>{allPages ? t.noPage : query.trim() ? t.noMatch : t.empty}</p>
     )}
    </div>

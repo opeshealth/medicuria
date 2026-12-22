@@ -5,6 +5,7 @@ import {OPS_COOKIE,opsCallback,opsConfig,opsCookieOptions,
 import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
 import {patientCookieName} from "../../../../../lib/patient-portal/patient-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {CHECKIN_RETURN_COOKIE,checkInPath} from "../../../../../lib/check-in/return.mjs";
 
 const FLOW_COOKIES=[OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.demoRole];
@@ -45,6 +46,8 @@ export async function GET(request:NextRequest){
    target.cookies.set(CHECKIN_RETURN_COOKIE,"",opsCookieOptions({maxAge:0}));
    for(const name of FLOW_COOKIES)
     target.cookies.set(name,"",opsCookieOptions({maxAge:0}));
+  // A new sign-in never starts behind the lock of the person who used this computer before, and drops the session held for them.
+  clearScreenLock(target);
    return target;
   };
   if(demo?.portal){

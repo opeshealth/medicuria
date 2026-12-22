@@ -1,6 +1,7 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
+import {findPatients} from "../../lib/registry/find-patients";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -98,9 +99,8 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   const c=new AbortController();
   const timer=setTimeout(()=>{void (async()=>{
    try{
-    const r=await fetch("/api/registry/proxy/search",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-     credentials:"same-origin",cache:"no-store",body:JSON.stringify({query:q,legalName:q,limit:20}),signal:c.signal});
-    if(r.ok){const next=knownHits(await r.json());setHits(next);setF(x=>x.known&&!next.some(h=>h.id===x.known)?{...x,known:""}:x);}
+    const found=await findPatients(q,{signal:c.signal});
+    if(found.state==="ready"&&!c.signal.aborted){const next=knownHits({items:found.patients.map(p=>({patientId:p.id,legalName:p.name,dateOfBirth:p.dob}))});setHits(next);setF(x=>x.known&&!next.some(h=>h.id===x.known)?{...x,known:""}:x);}
    }catch{/* search is a help only: no hits keeps the provisional path */}
   })();},300);
   return()=>{clearTimeout(timer);c.abort();};

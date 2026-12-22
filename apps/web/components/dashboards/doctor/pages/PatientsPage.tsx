@@ -18,8 +18,7 @@ import Link from "next/link";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {SOURCES,parserFor} from "../../../../lib/dashboards/nurse.mjs";
 import {BarChart3,ChevronLeft,ChevronRight,FileHeart,IdCard,PieChart,Search,ShieldCheck,Siren,User,UserPlus,UserRound,Users,CalendarDays,Activity,MousePointerClick,FolderOpen,Signature,LockOpen} from "lucide-react";
-import {uuidV4} from "../../../../lib/uuid";
-import {csrfHeader} from "../../../../lib/clinical-bff";
+import {findPatients} from "../../../../lib/registry/find-patients";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {parseQueue,type QueueTicket} from "../../../../lib/dashboards/doctor.mjs";
 import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
@@ -93,12 +92,9 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
   const c=new AbortController();setHits(h=>({state:"busy",rows:h.rows}));
   const timer=setTimeout(()=>{void (async()=>{
    try{
-    const r=await fetch("/api/registry/proxy/search",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-     credentials:"same-origin",cache:"no-store",body:JSON.stringify({query:q,legalName:q,limit:20}),signal:c.signal});
-    if(!r.ok){setHits({state:"failed",rows:[]});return;}
-    const body=await r.json() as unknown;
-    const raw=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[];patients?:unknown[]}).items??(body as {patients?:unknown[]}).patients??[]):[];
-    setHits({state:"ready",rows:(raw as unknown[]).filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({id:String(x.patientId??x.id??"").toLowerCase(),mrn:typeof x.mrn==="string"?x.mrn:typeof x.recordNumber==="string"?x.recordNumber:null})).filter(h=>UUID.test(h.id))});
+    const found=await findPatients(q,{signal:c.signal});
+    if(c.signal.aborted)return;
+    setHits(found.state==="ready"||found.state==="short"?{state:"ready",rows:found.patients.map(p=>({id:p.id,mrn:null}))}:{state:"failed",rows:[]});
    }catch{if(!c.signal.aborted)setHits({state:"failed",rows:[]});}
   })();},250);
   return()=>{clearTimeout(timer);c.abort();};

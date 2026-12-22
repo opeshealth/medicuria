@@ -304,8 +304,11 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 /* Screen lock (doctor and nurse drawings, gate "lock"): covers the whole shell, flat, tokens only. The gate inside it is drawn by styles/gate.css and the drawing's sheet. */
 /* globals.css sizes every modal dialog as a 560px box (html body dialog:modal, also on phones). The lock is a page, not a box: it must win over
    both rules, or it is squeezed and patient details stay readable beside it. The backdrop is solid for the same reason. */
-html body dialog.lockScreen:modal{position:fixed;inset:0;z-index:var(--layer-modal);box-sizing:border-box;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar-bg);color:var(--sidebar-fg);display:block;overflow:auto}
+html body dialog.lockScreen,html body dialog.lockScreen:modal{visibility:visible;position:fixed;inset:0;z-index:var(--layer-modal);box-sizing:border-box;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar-bg);color:var(--sidebar-fg);display:block;overflow:auto}
 html body dialog.lockScreen:modal::backdrop{background:var(--sidebar-bg)}
+/* While locked nothing else in the document is drawn, printed or read out, wherever it hangs (menus, drawers, print copies). The page keeps its
+   place and what was typed. */
+html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){visibility:hidden!important}
 @media(prefers-reduced-motion:reduce){.lockScreen{transition:none}}
 /* Drawn frame (owner's drawings, 13 Dec 2026): on a desktop the top bar is one 68px row (a long hospital, department or staff name wraps inside its own box instead of pushing the bar onto a second row), and the page sits 8px under the bar, 21px from the sidebar and 16px from the right edge. */
 @media(min-width:1280px){.top{flex-wrap:nowrap}.place{flex:0 0 auto}.main{padding:8px 16px 20px 21px}}

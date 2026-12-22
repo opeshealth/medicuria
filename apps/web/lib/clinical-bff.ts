@@ -1,6 +1,6 @@
 /** Same-origin BFF client shared by the M01 registry and M04 bed screens. Never builds scope; the server derives it from the session. */
 import {invalidateRequests} from "./request-cache.mjs";
-import {uuidV4} from "./uuid";
+import {uuidV4} from "./uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const reason=/^[A-Z][A-Z0-9_]{2,63}$/;
 export const evidence=/^[A-Za-z0-9:._/-]{8,200}$/;

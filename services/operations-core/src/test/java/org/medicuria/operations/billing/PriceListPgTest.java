@@ -78,7 +78,7 @@ final class PriceListPgTest {
   assertEquals(LINES,f.config().list(a,"tariff-prices").size());
   assertEquals(LINES,f.config().tariffPrices(a).size());
   var last=f.prices().page(a,q("procedure 1800",null,null,null,null,12,null));
-  assertEquals(List.of("PRO-2800"),codes(last));
+  assertEquals(List.of("PRO-1800","PRO-2800"),codes(last));   // the number is looked for in the code and in the name
  }
 
  @Test void theSearchFindsCodeFrenchAndEnglishNamesWithoutAccentsAndNeverReadsAWildcard(){

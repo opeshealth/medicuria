@@ -25,7 +25,7 @@ import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
 import {ScreenLock} from "./ScreenLock";
-import {ACTIVITY_EVENTS,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,idleDelay,lockMarkerPresent} from "./screen-lock.mjs";
+import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
@@ -524,7 +524,32 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  const [locked,setLocked]=useState(false);
  const [lockSettings,setLockSettings]=useState<{unlockTries:number;idleMinutes:number}|null>(null);
  const [lockName,setLockName]=useState<string|null>(null);
- useEffect(()=>{if(lockMarkerPresent(document.cookie)){setLocked(true);try{setLockName(sessionStorage.getItem(LOCK_NAME_STORE));}catch{/* storage unavailable */}}},[]);
+ // True while the lock is being asked for: the cover is already up but the marker is not there yet.
+ const lockingRef=useRef(false);
+ // Nothing of the shell stays open under the lock, or opens again after it.
+ useEffect(()=>{if(!locked)return;setSearchOpen(false);setPagesOpen(false);setShortcutsOpen(false);setProfileOpen(false);setOpen(false);},[locked]);
+ // Every open tab follows the lock: on arrival, on return to the tab (also with the back button) and when another tab says so.
+ const lockedRef=useRef(false);
+ lockedRef.current=locked;
+ const signInTag=state.sessionTag??null;
+ const tellTabs=(type:"locked"|"unlocked"|"signedOut")=>{
+  if(typeof BroadcastChannel!=="function")return;
+  const channel=new BroadcastChannel(LOCK_CHANNEL);channel.postMessage({type,tag:signInTag});channel.close();
+ };
+ useEffect(()=>{
+  const follow=(message?:{type?:string;tag?:string|null}|null)=>{
+   const next=lockChange({marked:lockMarkerPresent(document.cookie),locked:lockedRef.current,message:message??null,tag:signInTag});
+   if(next==="lock"){setLocked(true);try{setLockName(sessionStorage.getItem(LOCK_NAME_STORE));}catch{/* storage unavailable */}}
+   else if(next==="open"){setLocked(false);router.refresh();}
+   else if(next==="reload")window.location.reload();
+  };
+  follow();
+  const seen=()=>{if(document.visibilityState==="visible"&&!lockingRef.current)follow();};
+  const channel=typeof BroadcastChannel==="function"?new BroadcastChannel(LOCK_CHANNEL):null;
+  channel?.addEventListener("message",event=>follow(event.data));
+  document.addEventListener("visibilitychange",seen);window.addEventListener("pageshow",seen);window.addEventListener("focus",seen);
+  return()=>{channel?.close();document.removeEventListener("visibilitychange",seen);window.removeEventListener("pageshow",seen);window.removeEventListener("focus",seen);};
+ },[signInTag,router]);
  const lockable=state.signedIn||locked;
  useEffect(()=>{
   if(!lockable)return;
@@ -537,10 +562,14 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  },[lockable,activeScope]);
  const lockScreen=async()=>{
   setProfileOpen(false);
+  if(lockedRef.current||lockingRef.current)return;
   try{sessionStorage.setItem(LOCK_NAME_STORE,personName);}catch{/* storage unavailable */}
+  lockingRef.current=true;
+  // The cover goes up at once, before the server answers; without an answer the sign-in ends below.
+  if(lockSettings){setLockName(personName);setLocked(true);}
   try{
    const res=await fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"lock"})});
-   if(res.ok){setLockName(personName);setLocked(true);return;}
+   if(res.ok){setLockName(personName);setLocked(true);lockingRef.current=false;tellTabs("locked");return;}
   }catch{/* falls back below */}
   // No PIN screen lock here: the session-lock screen ends the sign-in instead, so the screen is never left open.
   forgetSession();
@@ -557,11 +586,22 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  const idleMs=state.signedIn&&!locked&&lockSettings?idleDelay(lockSettings.idleMinutes):null;
  useEffect(()=>{
   if(!idleMs)return;
-  let timer=window.setTimeout(()=>void lockRef.current(),idleMs);
-  const used=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void lockRef.current(),idleMs);};
+  // The clock belongs to this sign-in and starts when the page opens; use in another tab of the same sign-in counts too.
+  let last=Date.now(),kept=0,timer=0;
+  const left=()=>{let stored:string|null=null;try{stored=localStorage.getItem(LAST_USED_STORE);}catch{/* storage unavailable */}return idleLeft(Date.now(),idleMs,last,stored,signInTag);};
+  const check=()=>{window.clearTimeout(timer);const wait=left();if(wait<=0){void lockRef.current();return;}timer=window.setTimeout(check,wait);};
+  const used=()=>{
+   // The computer slept or the timer was held back: what is overdue locks now, the touch does not renew it.
+   if(left()<=0){check();return;}
+   last=Date.now();
+   if(last-kept>1000){kept=last;try{localStorage.setItem(LAST_USED_STORE,lastUsedEntry(signInTag,last));}catch{/* storage unavailable */}}
+  };
+  const back=()=>{if(document.visibilityState==="visible")check();};
+  used();check();
   for(const name of ACTIVITY_EVENTS)window.addEventListener(name,used,{passive:true,capture:true});
-  return()=>{window.clearTimeout(timer);for(const name of ACTIVITY_EVENTS)window.removeEventListener(name,used,{capture:true});};
- },[idleMs]);
+  document.addEventListener("visibilitychange",back);
+  return()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",back);for(const name of ACTIVITY_EVENTS)window.removeEventListener(name,used,{capture:true});};
+ },[idleMs,signInTag]);
  const signOut=async()=>{
   setSignOutError(false);
   forgetSession();
@@ -586,8 +626,8 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  const offlineHref=state.signedIn&&isNavigableStatus(state.statuses.M38)?SCREEN_INDEX.get("M38-S01")?.route??null:null;
  return <div className={styles.shell} lang={lang} data-screen-locked={locked||undefined} data-drawn-bar={ownBar?"":undefined} data-drawn-role={drawn?.role} data-drawn-set={drawn?drawn.set:state.signedIn?"b":undefined} data-phone-bar={phoneTop?"top":undefined} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} personJob={state.signedIn?titleLine:null} idleMinutes={lockSettings?.idleMinutes??null} hospital={{name:facility.hospitalName,city:facility.city,address:facility.address,phone:facility.phone,sealMediaType:facility.sealMediaType,sealBase64:facility.sealBase64}}
-   onUnlocked={()=>{setLocked(false);try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}router.refresh();}}
-   onSignedOut={()=>{forgetSession();try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}window.location.href="/";}}/>}
+   onUnlocked={()=>{setLocked(false);tellTabs("unlocked");try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}router.refresh();}}
+   onSignedOut={()=>{forgetSession();tellTabs("signedOut");try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}window.location.href="/";}}/>}
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} data-shell-header className={styles.top}>
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
@@ -694,8 +734,8 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
     <SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider>
    </div>
   </div>
-  {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}
-  {state.signedIn&&canListAreas&&<GlobalSearchModal open={pagesOpen} onClose={()=>setPagesOpen(false)} screens={everyPage} patientSearchHref={null} canSearchPatients={false} lang={lang} allPages onNavigate={setCurrentHref}/>}
-  {state.signedIn&&<KeyboardShortcutsModal open={shortcutsOpen} onClose={()=>setShortcutsOpen(false)} lang={lang}/>}
+  {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}
+  {state.signedIn&&canListAreas&&<GlobalSearchModal open={pagesOpen&&!locked} onClose={()=>setPagesOpen(false)} screens={everyPage} patientSearchHref={null} canSearchPatients={false} lang={lang} allPages onNavigate={setCurrentHref}/>}
+  {state.signedIn&&<KeyboardShortcutsModal open={shortcutsOpen&&!locked} onClose={()=>setShortcutsOpen(false)} lang={lang}/>}
  </div>;
 }
