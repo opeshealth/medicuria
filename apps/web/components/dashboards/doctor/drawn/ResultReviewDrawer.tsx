@@ -23,6 +23,7 @@ import {usePatientAllergyStatus} from "../../../../lib/allergies/use-patient-all
 import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {notReported,type EmptyLine} from "../../../lab/lab-workflow";
 import {printElement} from "../../../consultation/print-document";
 import {fill,text,type Desk,type ResultItem} from "../desk";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang,type Tone} from "./Kit";
@@ -45,8 +46,8 @@ const TEXT={
 } as const;
 type Row=Record<string,unknown>;
 type Alert={id:string;version:number;may:boolean};
-type Loaded={values:Row[];unverified:number;/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
-const EMPTY:Loaded={values:[],unverified:0,report:null,study:null,alerts:[]};
+type Loaded={values:Row[];unverified:number;/** Lines the released report has no value for. */notReported:EmptyLine[];/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
+const EMPTY:Loaded={values:[],unverified:0,notReported:[],report:null,study:null,alerts:[]};
 const rowsOf=(b:unknown,k:string)=>Array.isArray((b as Row|null)?.[k])?(b as Record<string,Row[]>)[k]:[];
 const show=(num:unknown,words:unknown)=>num!==null&&num!==undefined&&num!==""?String(num):text(words);
 
@@ -62,7 +63,7 @@ async function load(item:ResultItem):Promise<Loaded|null>{
  const [values,reports]=await Promise.all([bff<Row>("lab","GET","orders/"+item.sourceId+"/results"),bff<Row>("lab","GET","orders/"+item.sourceId+"/reports")]);
  if(!values.ok||!reports.ok)return null;
  const all=rowsOf(values.data,"results"),last=rowsOf(reports.data,"reports").sort((a,b)=>Number(b.reportVersion)-Number(a.reportVersion))[0];
- return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"),unverified:all.filter(v=>v.status==="ENTERED").length,report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
+ return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"),unverified:all.filter(v=>v.status==="ENTERED").length,notReported:notReported(last),report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
 }
 
 export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:{lang:Lang;item:ResultItem;who:PatientIdentity|undefined;desk:Desk;/** Set when it is opened from Reviewed. */done?:{action:string|null}|null;
@@ -140,6 +141,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    {data&&(item.source==="LAB"||item.source==="LAB_CRITICAL")&&<>
     {data.values.length?table([t.test,t.result,t.range,t.unit,t.flag],data.values.map(r=>{const flag=text(r.interpretation);return [text(r.analyteName)??stateLabel(r.analyteCode,lang),<b key="v">{show(r.valueNumeric,r.valueText)??stateLabel(r.valueKind,lang)}</b>,range(r),text(r.unit)??"—",
      <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)}</Pill>];})):<p>{t.none}</p>}
+    {data.notReported.length>0&&<p className={cx.note}>{(lang==="fr"?"Non rendu : ":"Not reported: ")+data.notReported.map(l=>stateLabel(l.analyteCode,lang)).join(", ")}</p>}
     {data.unverified>0&&<p className={cx.note}>{fill(t.unverified,{n:data.unverified})}</p>}
     <small>{t.earlier+(before.length?before.join("; "):t.noEarlier)}</small></>}
   </div>

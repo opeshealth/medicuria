@@ -117,10 +117,11 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "module_not_authorized","release_authority_unavailable","release_outcome_unknown","service_token_unavailable","database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "module_not_authorized","release_authority_unavailable","release_outcome_unknown","service_token_unavailable","database_role_denied","allergy_status_unread"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","service_access_denied","tenant_not_mapped","tenant_mapping_mismatch","reviewer_must_be_independent","approver_must_be_independent",
-     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent"->HttpStatus.FORBIDDEN;
+     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent",
+     "pharmacist_required","technician_dispensing_off","allergy_needs_pharmacist"->HttpStatus.FORBIDDEN;
     case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","idempotency_key_required","malformed_request"->HttpStatus.UNPROCESSABLE_ENTITY;
     default->HttpStatus.CONFLICT;
    };

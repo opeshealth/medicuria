@@ -109,6 +109,133 @@ final class ReceptionArrivalChargesPgTest {
   assertThrows(org.springframework.dao.DataAccessException.class,()->d.identify(UUID.randomUUID(),UUID.randomUUID(),"EMERGENCY_PAY_LATER",null));
  }
 
+ // ------------------------------------------------------------------ V1321: one fee per arrival, from its consultation point
+ /** Reception desk whose hospital priced the general fee (CC2, 500), cardiology (CC1, 1000 + 10% tax) and the follow-up at the test clinic (CCF, 200). */
+ private final class Points {
+  final Desk d=new Desk();final BillingPgTest.Fx f=d.f;
+  final ConsultationFeePoints points=new ConsultationFeePoints(f.core,f.billing,d.capture);
+  final UUID arrival=UUID.randomUUID(),patient=UUID.randomUUID();
+  Points(){
+   f.cfg("charge-codes",f.m("code","CCF","description","Test follow-up","currency","XTS","revenueAccountCode","A_REV"));
+   f.cfg("tariff-prices",f.m("chargeCode","CCF","currency","XTS","unitPriceMinor",200,"effectiveFrom",Instant.now().minusSeconds(3600).toString(),"basisRef","TEST-TARIFF"));
+   link("ARRIVAL","CC2");link("CARDIO","CC1");link("CLINIC:FOLLOW_UP","CCF");
+   assertTrue(d.identify(arrival,patient,"SEND_TO_CASHIER",null));
+  }
+  void link(String source,String code){f.cfg("service-tariffs",f.m("sourceKind",ConsultationFeeService.KIND,"sourceCode",source,"chargeCode",code));}
+  boolean at(String point,String visitType){return points.apply(f.cell,f.fac,new ConsultationFeePoints.Seen(arrival,point,visitType,false));}
+  /** Charge codes of the fees that stand for this arrival: there must never be more than one. */
+  List<String> live(){return host.admin().queryForList("SELECT charge_code FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND source_ref=? AND status<>'REVERSED'",String.class,f.cell,f.fac,arrival.toString());}
+  long audits(String action){return d.count("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE cell_id=? AND facility_id=? AND entity_type='CONSULTATION_FEE' AND entity_id=? AND action=?",f.cell,f.fac,arrival,action);}
+  Object due(){return d.row(arrival).get("amountDueMinor");}
+  void pay(long amount){f.openShift(d.desk,0);d.fees.collect(f.c(d.desk),arrival,f.m("tenderCode","CASH","amountMinor",amount,"receivedMinor",amount,"businessKey","k-"+UUID.randomUUID()));}
+ }
+
+ @Test void anArrivalPaysTheFeeOfItsPointAndOnlyThatOne(){
+  ready();var p=new Points();
+  assertTrue(p.at("CARDIO","NEW_PROBLEM"));p.d.priceAndDraft();
+  assertEquals(List.of("CC1"),p.live());assertEquals(1100L,((Number)p.due()).longValue());
+  // a retry, the overlap and another pass charge nothing more
+  assertFalse(p.d.identify(p.arrival,p.patient,"SEND_TO_CASHIER",null));assertFalse(p.at("CARDIO","NEW_PROBLEM"));p.d.priceAndDraft();
+  assertEquals(List.of("CC1"),p.live());assertEquals(1L,p.f.count("m19_charges"));
+ }
+
+ @Test void thePointWithItsVisitTypeWinsAndAPointWithoutAFeePaysTheGeneralFee(){
+  ready();var follow=new Points();follow.at("CLINIC","FOLLOW_UP");follow.d.priceAndDraft();assertEquals(List.of("CCF"),follow.live());
+  var first=new Points();first.at("CLINIC","NEW_PROBLEM");first.d.priceAndDraft();assertEquals(List.of("CC2"),first.live());
+  var unknown=new Points();assertFalse(unknown.at(null,null));unknown.d.priceAndDraft();assertEquals(List.of("CC2"),unknown.live());
+ }
+
+ @Test void aPointChangedBeforePaymentLeavesTheOneRightFeeAndMayChangeBack(){
+  ready();var p=new Points();p.d.priceAndDraft();assertEquals(List.of("CC2"),p.live());
+  assertTrue(p.at("CARDIO",null));p.d.priceAndDraft();
+  assertEquals(List.of("CC1"),p.live());assertEquals(1100L,((Number)p.due()).longValue());
+  // sent back to a point on the general fee, then to cardiology again: always one fee, each change audited
+  assertTrue(p.at("CLINIC",null));p.d.priceAndDraft();assertEquals(List.of("CC2"),p.live());assertEquals(500L,((Number)p.due()).longValue());
+  assertTrue(p.at("CARDIO",null));p.d.priceAndDraft();assertEquals(List.of("CC1"),p.live());
+  assertEquals(3L,p.audits("FEE_CHANGED"));
+  assertEquals("AWAITING_PAYMENT",p.d.row(p.arrival).get("state"));
+  p.pay(1100);assertEquals("PAID",p.f.billing.clearance.visit(p.d.m03,p.arrival,p.patient).get("state"));
+  p.f.balancedLedger();
+ }
+
+ @Test void afterPaymentTheFeeIsKeptAndTheChangeIsRecordedOnce(){
+  ready();var p=new Points();p.d.priceAndDraft();p.pay(500);
+  assertTrue(p.at("CARDIO",null));assertFalse(p.at("CARDIO",null));p.d.priceAndDraft();
+  assertEquals(List.of("CC2"),p.live());assertEquals(1L,p.f.count("m19_charges"));
+  assertEquals("PAID",p.d.row(p.arrival).get("state"));assertEquals(ConsultationFeePoints.KEPT,p.d.row(p.arrival).get("reason"));
+  assertEquals(1L,p.audits("FEE_KEPT"));assertEquals(true,p.f.billing.clearance.visit(p.d.m03,p.arrival,p.patient).get("cleared"));
+ }
+
+ @Test void aCancelledArrivalLosesItsUnpaidFeeAndKeepsAPaidOne(){
+  ready();var p=new Points();p.d.priceAndDraft();var gone=new ConsultationFeePoints.Seen(p.arrival,"CARDIO",null,true);
+  assertTrue(p.points.apply(p.f.cell,p.f.fac,gone));assertFalse(p.points.apply(p.f.cell,p.f.fac,gone));
+  assertEquals(List.of(),p.live());assertEquals("CANCELLED",p.d.row(p.arrival).get("state"));p.f.balancedLedger();
+  var paid=new Points();paid.d.priceAndDraft();paid.pay(500);
+  assertFalse(paid.points.apply(paid.f.cell,paid.f.fac,new ConsultationFeePoints.Seen(paid.arrival,"CARDIO",null,true)));
+  assertEquals(List.of("CC2"),paid.live());
+ }
+
+ @Test void aChangeThatCannotBeChargedLeavesTheEarlierFeeStanding(){
+  ready();var p=new Points();p.d.priceAndDraft();p.link("FREE","CC0");
+  assertThrows(BillingException.class,()->p.at("FREE",null));
+  assertEquals(List.of("CC2"),p.live());assertEquals("AWAITING_PAYMENT",p.d.row(p.arrival).get("state"));
+ }
+
+ @Test void theDatabaseRefusesASecondLiveFeeForOneArrival(){
+  ready();var p=new Points();p.d.priceAndDraft();var f=p.f;UUID other=f.account();
+  var e=assertThrows(BillingException.class,()->f.billing.capture(f.c(f.clerk),f.m("accountId",other.toString(),"chargeCode","CC1","quantity",1,"sourceKind",ConsultationFeeService.KIND,"sourceRef",p.arrival.toString())));
+  assertEquals("charge_already_captured",e.getMessage());
+ }
+
+ /**
+  * The clinical read of both charge points, on tables that carry only the columns the capture login may read (the clinical database is another
+  * service's): the point reception chose, the ticket that moved, two arrivals of one day, a cancelled arrival, and a triage case.
+  */
+ @Test void theClinicalReadFollowsTheTicketAtBothChargePoints()throws Exception{
+  ready();var p=new Points();var f=p.f;UUID tenant=UUID.randomUUID(),cardio=UUID.randomUUID(),clinic=UUID.randomUUID();
+  String schema="fee_point_"+UUID.randomUUID().toString().replace("-","");
+  var admin=host.admin();
+  try{
+   admin.execute("CREATE SCHEMA "+schema);
+   admin.execute("CREATE TABLE "+schema+".consultation_points(tenant_id uuid,facility_id uuid,point_id uuid,code text)");
+   admin.execute("CREATE TABLE "+schema+".consultation_arrivals(tenant_id uuid,facility_id uuid,arrival_id uuid,patient_id uuid,point_id uuid,state text,visit_type text,recorded_at timestamptz)");
+   admin.execute("CREATE TABLE "+schema+".consultation_queue_entries(tenant_id uuid,facility_id uuid,entry_id uuid,patient_id uuid,point_id uuid,triage_case_id uuid,state text,queued_at timestamptz,started_at timestamptz)");
+   admin.execute("CREATE TABLE "+schema+".medicuria_triage_secure_outbox_quarantine(tenant_id uuid,facility_id uuid,patient_id uuid,case_id uuid,event_type text,created_at timestamptz)");
+   admin.update("INSERT INTO "+schema+".consultation_points VALUES(?,?,?,'CARDIO'),(?,?,?,'CLINIC')",tenant,f.fac,cardio,tenant,f.fac,clinic);
+   String arrive="INSERT INTO "+schema+".consultation_arrivals VALUES(?,?,?,?,?,'REGISTERED',?,clock_timestamp()-make_interval(mins=>?))";
+   String ticket="INSERT INTO "+schema+".consultation_queue_entries VALUES(?,?,gen_random_uuid(),?,?,?,?,clock_timestamp()-make_interval(mins=>?),NULL)";
+   admin.update(arrive,tenant,f.fac,p.arrival,p.patient,cardio,"FOLLOW_UP",10);
+   var settings=new ChargeCaptureWorker.Settings(f.cell,tenant,f.fac,Instant.now().minusSeconds(86400),"","","","");
+   ReceptionArrivalCharges.Opener open=()->{var c=admin.getDataSource().getConnection();c.setAutoCommit(false);try(var s=c.createStatement()){s.execute("SET LOCAL search_path TO "+schema);}return c;};
+   // RECEPTION: the point chosen at identification
+   assertEquals(1,p.points.refresh(settings,open));p.d.priceAndDraft();assertEquals(List.of("CC1"),p.live());
+   assertEquals(0,p.points.refresh(settings,open));
+   // staff move the ticket to another point before payment
+   admin.update(ticket,tenant,f.fac,p.patient,cardio,null,"REMOVED",9);admin.update(ticket,tenant,f.fac,p.patient,clinic,null,"WAITING",5);
+   assertEquals(1,p.points.refresh(settings,open));p.d.priceAndDraft();assertEquals(List.of("CCF"),p.live());
+   // a second arrival of the day: one ticket no longer prices either of them, each keeps its own point
+   admin.update(arrive,tenant,f.fac,UUID.randomUUID(),p.patient,clinic,"FOLLOW_UP",4);
+   assertEquals(1,p.points.refresh(settings,open));p.d.priceAndDraft();assertEquals(List.of("CC1"),p.live());
+   admin.update("UPDATE "+schema+".consultation_arrivals SET state='CANCELLED' WHERE arrival_id=?",p.arrival);
+   assertEquals(1,p.points.refresh(settings,open));assertEquals(List.of(),p.live());assertEquals(0,p.points.refresh(settings,open));
+   // TRIAGE: the case takes the patient's arrival, then the point triage sent the patient to
+   var t=new Points();UUID triage=UUID.randomUUID();
+   admin.update("INSERT INTO "+schema+".consultation_points VALUES(?,?,?,'CARDIO'),(?,?,?,'CLINIC')",tenant,t.f.fac,cardio,tenant,t.f.fac,clinic);
+   admin.update(arrive,tenant,t.f.fac,t.arrival,t.patient,cardio,"NEW_PROBLEM",10);
+   admin.update("UPDATE "+schema+".consultation_arrivals SET patient_id=? WHERE arrival_id=?",UUID.randomUUID(),t.arrival);
+   UUID walked=UUID.randomUUID();admin.update(arrive,tenant,t.f.fac,UUID.randomUUID(),walked,cardio,"NEW_PROBLEM",10);
+   var at=admin.queryForObject("INSERT INTO "+schema+".medicuria_triage_secure_outbox_quarantine VALUES(?,?,?,?,'ARRIVAL',clock_timestamp()) RETURNING created_at",java.sql.Timestamp.class,tenant,t.f.fac,walked,triage).toInstant();
+   assertTrue(t.d.capture.record(t.f.cell,t.f.fac,new ChargeCaptureService.Item(ConsultationFeeService.KIND,triage,ConsultationFeePoints.GENERAL,"Consultation fee",walked,null,java.math.BigDecimal.ONE,at)));
+   var there=new ChargeCaptureWorker.Settings(t.f.cell,tenant,t.f.fac,Instant.now().minusSeconds(86400),"","","","");
+   t.points.refresh(there,open);
+   String stored="SELECT source_code FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_ref=?";
+   assertEquals("CARDIO:NEW_PROBLEM",admin.queryForObject(stored,String.class,t.f.cell,t.f.fac,triage));
+   admin.update(ticket,tenant,t.f.fac,walked,clinic,triage,"WAITING",0);
+   t.points.refresh(there,open);
+   assertEquals("CLINIC:NEW_PROBLEM",admin.queryForObject(stored,String.class,t.f.cell,t.f.fac,triage));
+  }finally{admin.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE");}
+ }
+
  @Test void theDatabaseRefusesAChargePointOtherThanTriageOrReception(){
   ready();var d=new Desk();
   assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update(

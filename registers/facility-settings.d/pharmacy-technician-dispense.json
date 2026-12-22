@@ -1,0 +1,22 @@
+[
+ {
+  "key": "m13.dispensing.technicianMayDispense",
+  "module": "M13",
+  "labelEn": "Pharmacy technicians may dispense ordinary medicines",
+  "labelFr": "Les préparateurs en pharmacie peuvent dispenser les médicaments ordinaires",
+  "type": "BOOLEAN",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": true,
+  "allowed": "true or false (config key TECHNICIAN_MAY_DISPENSE, body {\"required\":true}). It only ever narrows: it gives nobody a right, and no value lets a technician release a controlled medicine, dispense against an allergy on record, approve a change of medicine or approve stock.",
+  "basis": "Hospital practice given with the training request of 22 December 2026: technicians and assistants dispense at the counter. A technician holds pharmacy.dispense without pharmacy.exception.resolve; pharmacy-core refuses with 403 technician_dispensing_off when the setting is off.",
+  "table": "medicuria_pharmacy.governed_config_versions"
+ }
+]

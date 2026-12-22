@@ -51,13 +51,15 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private final ConsultationFeeService fees;
  /** Consultation fee at reception, read instead of the triage ARRIVAL source when the facility chose RECEPTION (V1277). */
  private final ReceptionArrivalCharges reception;
+ /** The fee of the point where the patient consults (V1321), read before pricing at both charge points. */
+ private final ConsultationFeePoints points;
  private ScheduledExecutorService exec;
  private volatile boolean running;
  /** Current wait between runs, in seconds. Reset to the interval when a run finds work, doubled up to the idle maximum when it does not. */
  private long delaySeconds=-1;
  // M39: the source connections declare the cell placement like every other connection of this service.
  private final org.medicuria.operations.CellPlacements placements;
- public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,ReceptionArrivalCharges reception,org.medicuria.operations.CellPlacements placements){this.core=core;this.capture=capture;this.fees=fees;this.reception=reception;this.placements=placements;}
+ public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,ReceptionArrivalCharges reception,ConsultationFeePoints points,org.medicuria.operations.CellPlacements placements){this.core=core;this.capture=capture;this.fees=fees;this.reception=reception;this.points=points;this.placements=placements;}
 
  record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){
   /** Null when capture is not configured. A partly configured capture stops the start instead of billing a guessed scope. */
@@ -131,6 +133,10 @@ public class ChargeCaptureWorker implements SmartLifecycle {
    if(atReception&&ConsultationFeeService.KIND.equals(source.kind()))continue;
    try{if(read(s,source)>0)work=true;}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",source.kind(),e.getClass().getSimpleName());}
   }
+  // Before pricing, so a new arrival is charged the fee of its consultation point at once. If it cannot be read, the general fee is charged and
+  // corrected on a later run while it is unpaid.
+  try{if(points.refresh(s,()->source(s,false))>0)work=true;}
+  catch(SQLException|RuntimeException e){LOG.error("m19 consultation fee points not read: {}",e.getClass().getSimpleName());}
   try{int charged=capture.price(s.cell(),s.facility(),200);if(charged>0){work=true;LOG.info("m19 capture charged={}",charged);}}
   catch(RuntimeException e){LOG.error("m19 capture pricing failed: {}",e.getClass().getSimpleName());}
   // The consultation fee is posted and put on a draft invoice at once, so the cashier only issues it and takes the payment.

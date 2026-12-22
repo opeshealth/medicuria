@@ -42,7 +42,7 @@ public class ConfigService {
    case "DISPENSING"->{
     // PRESCRIPTION_GROUP_MINUTES takes {"minutes":0..1440}; 0 gives every medicine its own number.
     if(body.keySet().equals(Set.of("minutes"))){if(!(body.get("minutes") instanceof Integer n)||n<0||n>1440)throw new Violation("invalid_configuration");return;}
-    // PARTIAL_REASON_REQUIRED takes {"required":true|false}; PARTIAL_REASONS takes {"codes":[...]} (checked with the key in propose).
+    // PARTIAL_REASON_REQUIRED, COUNSELLING_BLOCKS_HANDOVER and TECHNICIAN_MAY_DISPENSE take {"required":true|false}; PARTIAL_REASONS takes {"codes":[...]} (checked with the key in propose).
     if(body.keySet().equals(Set.of("required"))){if(!(body.get("required") instanceof Boolean))throw new Violation("invalid_configuration");return;}
     if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.isEmpty()||l.size()>64)throw new Violation("invalid_configuration");
     for(Object c:l)if(!(c instanceof String s)||s.length()>40)throw new Violation("invalid_configuration");else Domain.code(s,"invalid_configuration");
@@ -61,7 +61,7 @@ public class ConfigService {
  /** The one field the body of each DISPENSING key carries; an unknown key is refused. */
  private static String dispensingShape(String key){
   return switch(key){
-   case DispenseService.PARTIAL_REASON_REQUIRED,DispenseService.COUNSELLING_BLOCKS_HANDOVER->"required";
+   case DispenseService.PARTIAL_REASON_REQUIRED,DispenseService.COUNSELLING_BLOCKS_HANDOVER,DispenseService.TECHNICIAN_MAY_DISPENSE->"required";
    case DispenseService.PRESCRIPTION_GROUP_MINUTES->"minutes";
    case DispenseService.PARTIAL_REASONS_KEY,DispenseService.SECOND_CHECK_SCOPE,DispenseService.COUNSELLING_REQUIRED_FOR->"codes";
    default->throw new Violation("invalid_code");

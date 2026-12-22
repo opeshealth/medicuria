@@ -16,6 +16,10 @@ GRANT SELECT (tenant_id,facility_id,patient_id,case_id,event_type,created_at) ON
 -- Consultation fee at reception (operations V1277, setting consultation_fee_charge_point=RECEPTION): the identified arrival and the payment choice
 -- reception made for it. References, codes, the pay-later reason and its author only; no declared name, phone or intake answers.
 GRANT SELECT (tenant_id,facility_id,arrival_id,patient_id,state,payment_intent,pay_later_reason,updated_by,updated_at) ON consultation_arrivals TO medicuria_m19_capture_reader;
+-- One fee per arrival, from its consultation point (operations V1321, ConsultationFeePoints): the point and visit type of the arrival, and the
+-- triage case and queue time of the ticket that says where the patient was sent. Codes, references and times only. Running this file again is safe.
+GRANT SELECT (point_id,visit_type,recorded_at) ON consultation_arrivals TO medicuria_m19_capture_reader;
+GRANT SELECT (triage_case_id,queued_at) ON consultation_queue_entries TO medicuria_m19_capture_reader;
 DO $p$
 DECLARE t text;
 BEGIN

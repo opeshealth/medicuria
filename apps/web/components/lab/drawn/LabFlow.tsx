@@ -35,7 +35,7 @@ import {staffName,useStaffNames,type StaffList} from "../../notes/use-staff-name
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {currentPrintRelease,printWithRelease,subscribePrintRelease} from "../../print/print-release";
 import {useLab,useLabList,usePatientLabel,useTestNames,rows,s,when,words,type Row} from "../lab-kit";
-import {canCallPatient,labStepFor,type LabStep} from "../lab-workflow";
+import {canCallPatient,labStepFor,linesLeftEmpty,mayAddLines,notReported,type LabStep} from "../lab-workflow";
 import {asCode,plainCode,type Lang} from "../lab-text";
 import {printLabel} from "../specimen-label";
 import {LAB_PAGE_ROUTES,LAB_PAGE_TEXT} from "../lab-pages-text";
@@ -252,7 +252,8 @@ export function OrderPanel({id,problem,reject,correct}:{id:string;problem:string
  // The row button "Reject" opens the form at once, also for the person who collected the sample: rejecting needs no second person.
  if(reject&&(step==="receive"||step==="awaitReceipt"))return <Receive {...props} direct/>;
  // While a result waits for the second person, a value may still be corrected or a missing one entered. The service refuses who may not.
- const mayEnter=order.status==="PROCESSED"&&(step==="verify"||step==="awaitVerify");
+ // Where lines may stay empty, the first verified line already completes the order: the rest can still be entered until the release.
+ const mayEnter=mayAddLines(order,!!latest,step);
  const foot=<OrderFoot order={order} reports={reports} enter={mayEnter&&!entering?()=>setEntering(true):undefined}/>;
  if(mayEnter&&entering)return <><Enter {...props}/>{foot}</>;
  const panel=()=>{switch(step){
@@ -508,9 +509,11 @@ function Validate({order,results,problem}:P){
 
 function Release({order,results,problem}:P){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
- const verified=results.filter(r=>r.status==="VERIFIED");
+ const verified=results.filter(r=>r.status==="VERIFIED"),empty=linesLeftEmpty(order);
  return <><Head title={say("Release result","Libérer le résultat")} now={5} order={order}/>
   {verified.map(r=><div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)}</small></div>)}
+  {empty.map(l=><div key={"n"+l.testCode+"|"+l.analyteCode} className={f.m}><b>{testNames(l.testCode)} {plainCode(l.analyteCode,lang)}: {say("Not reported","Non rendu")}</b></div>)}
+  {empty.length>0&&<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{say("Lines without a value go out as “Not reported”. Enter them first if they were measured.","Les lignes sans valeur partent comme « Non rendu ». Saisissez-les d’abord si elles ont été mesurées.")}</W>}
   <W tone="b" icon={<Send aria-hidden="true"/>}>{say("The doctor sees it at once. The patient sees it when the hospital allows it.","Le médecin le voit aussitôt. Le patient le voit quand l’hôpital le permet.")}</W>
   <Problem text={problem}/>
   <div className={f.acts}><Act primary onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceLabResults();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act></div></>;
@@ -524,11 +527,12 @@ function ReleaseCorrection({order,results,reports,problem}:P){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
  const latest=reports[reports.length-1],inReport=new Set(words(latest?.resultIds));
  const changed=results.filter(r=>r.status==="VERIFIED"&&!inReport.has(s(r.resultId)));
- const why=s(changed.find(r=>r.amendmentReasonCode)?.amendmentReasonCode),[note,setNote]=useState("");
+ // A line that was empty at the release and measured later corrects no earlier value: the new version says so.
+ const why=s(changed.find(r=>r.amendmentReasonCode)?.amendmentReasonCode)||(changed.length?"LATE_RESULT":""),[note,setNote]=useState("");
  const release=()=>void post("reports/"+s(latest?.reportId)+"/amendments",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(ok=>{if(ok){announceLabResults();toast(say("Corrected report released to the doctor","Compte rendu corrigé libéré au médecin"));}});
  return <><Head title={say("Release the corrected report","Libérer le compte rendu corrigé")} now={5} order={order}/>
   {changed.map(r=>{const old=results.find(x=>s(x.resultId)===s(r.amendsResultId));return <div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b>
-   <small>{say("Correction of","Correction de")} {old?valueWords(old,lang):"—"} · {amendWhy(r.amendmentReasonCode,lang)}</small>
+   <small>{r.amendsResultId?<>{say("Correction of","Correction de")} {old?valueWords(old,lang):"—"} · {amendWhy(r.amendmentReasonCode,lang)}</>:say("Not reported before, added now","Non rendu auparavant, ajouté maintenant")}</small>
    <small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)} · {when(r.verifiedAt)}</small></div>;})}
   <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The first report is kept. The new one is marked “Corrected” and the doctor is told.","Le premier compte rendu est conservé. Le nouveau est marqué « Corrigé » et le médecin est prévenu.")}</W>
   <label htmlFor="la-note">{say("Note for the doctor (optional)","Note pour le médecin (facultatif)")}</label><input id="la-note" className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/>
@@ -578,7 +582,8 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
    <tbody>{[...byTest].map(([code,list])=>{const test=tests[code];return <Fragment key={code}>
     <tr><td colSpan={5} style={{border:0,padding:"9px 6px 3px"}}><b>{s(test?.display)||plainCode(code,lang)}</b> <span style={grey}>{[s(test?.terminologyCode)?(s(test?.terminologySystem)+" "+s(test?.terminologyCode)).trim():"",plainCode(s(test?.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</span></td></tr>
     {list.map(r=>{const flag=flagLetters(r);return <tr key={s(r.resultId)}><td style={cell}>{plainCode(s(r.analyteCode),lang)}</td><td style={{...cell,fontWeight:flag?700:500,color:flag?"var(--danger)":"inherit"}}>{r.valueKind==="NOT_PERFORMED"?valueWords(r,lang):rawValue(r)||"—"}</td>
-     <td style={{...cell,color:"var(--danger)",fontWeight:700}}>{flag}</td><td style={cell}>{s(r.unit)}</td><td style={cell}>{rangeText(r)||"—"}</td></tr>;})}</Fragment>;})}</tbody></table>
+     <td style={{...cell,color:"var(--danger)",fontWeight:700}}>{flag}</td><td style={cell}>{s(r.unit)}</td><td style={cell}>{rangeText(r)||"—"}</td></tr>;})}
+    {notReported(report).filter(l=>l.testCode===code).map(l=><tr key={"n"+l.analyteCode}><td style={cell}>{plainCode(l.analyteCode,lang)}</td><td style={{...cell,...grey}} colSpan={4}>{say("Not reported","Non rendu")}</td></tr>)}</Fragment>;})}</tbody></table>
   <p style={{...grey,marginTop:12}}>{say("H: above range · L: below range · HH or LL: critical value · !: outside the range. Ranges are those approved by this hospital's laboratory.","H : au-dessus de l’intervalle · L : au-dessous · HH ou LL : valeur critique · ! : hors intervalle. Les intervalles sont ceux approuvés par le laboratoire de cet hôpital.")}</p>
   <p style={{marginTop:8}}><b>{say("Comment:","Commentaire :")}</b> {comments.join(". ")||"—"}</p>
   <div style={{flex:1}}/>

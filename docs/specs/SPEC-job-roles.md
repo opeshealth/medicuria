@@ -99,7 +99,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M11 | `labverifier` | M11 result verifier | Laboratory scientist |
 | M11 | `labtechbench` | M11 bench technician without facility access | Laboratory scientist |
 | M11 | `labreceiver` | M11 second laboratory technician (specimen receipt) | Laboratory scientist |
-| M11 | `labconfigmaker` | M11 configuration maker | Laboratory manager |
+| M11 | `labconfigmaker` | M11 configuration maker | Laboratory manager, Laboratory scientist |
 | M11 | `labconfigchecker` | M11 configuration checker | Laboratory manager |
 | M12 | `imagingorder` | M12 ordering clinician | Doctor |
 | M12 | `imagingtech` | M12 radiographer | Radiographer |

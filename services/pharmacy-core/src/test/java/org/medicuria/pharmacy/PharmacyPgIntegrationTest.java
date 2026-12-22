@@ -33,7 +33,8 @@ class PharmacyPgIntegrationTest {
   volatile long safetyRevision=7;volatile Duration ttl=Duration.ofMinutes(5);volatile boolean loseConsume=false;volatile Outcome outcome=Outcome.AUTHORIZED;volatile long decisionRevision=-1;
   final Map<UUID,Decision> decided=new ConcurrentHashMap<>();
   @Override public Ticket requestTicket(Actor a,TicketRequest r){issued.incrementAndGet();return new Ticket(UUID.randomUUID(),r.dispenseId(),safetyRevision,r.orderVersion(),r.reservationDigest(),Instant.now().plus(ttl));}
-  volatile boolean visible=true;
+  volatile boolean visible=true;volatile String allergy="NO_KNOWN_ALLERGIES";
+  @Override public String allergyState(Actor a,UUID patient){return allergy;}
   @Override public boolean prescriptionVisible(Actor a,UUID order){return visible;}
   @Override public Decision consume(Actor a,ConsumeRequest r){
    Decision d=new Decision(UUID.randomUUID(),r.ticketId(),r.dispenseId(),outcome,decisionRevision>0?decisionRevision:r.safetyRevision(),outcome==Outcome.DENIED?"SYN_DENIED":null);
@@ -77,7 +78,7 @@ class PharmacyPgIntegrationTest {
  @BeforeEach void scope(){
   assumeTrue("1".equals(System.getenv("MEDICURIA_PHARMACY_PG_TEST")));
   ENV.values.clear();ENV.enable();NOW.set(null);
-  m08.safetyRevision=7;m08.ttl=Duration.ofMinutes(5);m08.loseConsume=false;m08.outcome=Outcome.AUTHORIZED;m08.decisionRevision=-1;m08.failConfirm=false;
+  m08.safetyRevision=7;m08.ttl=Duration.ofMinutes(5);m08.loseConsume=false;m08.outcome=Outcome.AUTHORIZED;m08.decisionRevision=-1;m08.failConfirm=false;m08.allergy="NO_KNOWN_ALLERGIES";
   cell=UUID.randomUUID();fac=UUID.randomUUID();
   maker=actor(UUID.randomUUID(),ALL);checker=actor(UUID.randomUUID(),ALL);pharm=actor(UUID.randomUUID(),ALL);second=actor(UUID.randomUUID(),ALL);feed=actor(UUID.randomUUID(),Set.of(Perm.FEED));
  }
@@ -155,6 +156,52 @@ class PharmacyPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*)"+audit,cell,fac,pharm.id()));
   assertEquals("3",scalar("SELECT jsonb_array_length(details->'patients')::text"+audit,cell,fac,pharm.id()));
   assertFalse(scalar("SELECT details::text"+audit,cell,fac,pharm.id()).contains("Synthetic Patient"));
+ }
+
+ /** The rights the technician job holds in this service (deploy/synthetic/init). */
+ Actor technician(){return actor(UUID.randomUUID(),Set.of(Perm.READ,Perm.RESERVE,Perm.DISPENSE,Perm.RELEASE_REQUEST,Perm.RELEASE_CONSUME,Perm.RELEASE_READ,Perm.RELEASE_CONFIRM,Perm.STOCK_PROPOSE,Perm.CONFIG_PROPOSE));}
+ @Test void aTechnicianDispensesAnOrdinaryMedicineAlone(){
+  configure();batch(PROD,"TECH-1",days(90),"10");Actor tech=technician();
+  UUID d=id(dispense.reserve(tech,k(),res(order("1"),"1")),"dispenseId");
+  dispense.requestRelease(tech,k(),d);
+  dispense.prepare(tech,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A","SYN_CHECK_B")));
+  assertEquals("AUTHORIZED",body(dispense.consume(tech,k(),d)).get("outcome"));
+  dispense.handover(tech,k(),d,hand("1",null));
+  assertEquals("HANDED_OVER",scalar("SELECT status FROM medicuria_pharmacy.dispenses WHERE dispense_id=?",d));
+ }
+ @Test void aTechnicianStopsWhereAPharmacistDecides(){
+  configure();batch(PROD,"TECH-2",days(90),"10");Actor tech=technician();
+  UUID o=order("1"),d=id(dispense.reserve(tech,k(),res(o,"1")),"dispenseId");
+  m08.allergy="HAS_ALLERGIES";
+  assertEquals("allergy_needs_pharmacist",refused(()->dispense.requestRelease(tech,k(),d)));
+  m08.allergy="UNKNOWN";
+  assertEquals("allergy_status_unread",refused(()->dispense.requestRelease(tech,k(),d)),"an unread allergy record is never taken as no allergy");
+  m08.allergy="HAS_ALLERGIES";
+  dispense.requestRelease(pharm,k(),d); // the pharmacist decides
+  assertEquals("pharmacist_required",refused(()->dispense.reviewDecision(tech,k(),o,new DispenseService.ReviewDecision("AUTHORIZE",null,null))));
+  UUID hold=id(dispense.putHold(pharm,k(),o,new DispenseService.HoldOrder("synthetic hold reason",null)),"holdId");
+  assertEquals("pharmacist_required",refused(()->dispense.releaseHold(tech,k(),hold,null)));
+  dispense.releaseHold(pharm,k(),hold,null);
+  UUID own=id(dispense.putHold(tech,k(),o,new DispenseService.HoldOrder("synthetic hold reason",null)),"holdId");
+  dispense.releaseHold(tech,k(),own,null);
+  assertEquals("permission_denied",refused(()->exceptions.sweep(tech,k())));
+ }
+ @Test void aControlledMedicineIsReleasedByAPharmacistNeverByATechnician(){
+  configure(PROD,true,"100");batch(PROD,"TECH-3",days(90),"10");Actor tech=technician(),other=technician();
+  UUID d=prepared(order("1"),"1");
+  assertEquals("pharmacist_required",refused(()->dispense.consume(tech,k(),d)));
+  assertEquals("pharmacist_required",refused(()->dispense.consume(other,k(),d)));
+  dispense.consume(second,k(),d);
+  assertEquals("witness_required",refused(()->dispense.handover(tech,k(),d,hand("1",null))),"the witness stays");
+ }
+ @Test void theHospitalCanSwitchTechnicianDispensingOff(){
+  configure();batch(PROD,"TECH-4",days(90),"10");Actor tech=technician();
+  UUID d=id(dispense.reserve(tech,k(),res(order("1"),"1")),"dispenseId");
+  assertEquals("invalid_code",refused(()->config.propose(maker,k(),"DISPENSING",new ConfigService.Propose("TECHNICIAN_MAY_DISPENSE",Map.of("codes",List.of("NO")),"synthetic test citation"))));
+  active("DISPENSING","TECHNICIAN_MAY_DISPENSE",Map.of("required",false));
+  assertEquals("technician_dispensing_off",refused(()->dispense.requestRelease(tech,k(),d)));
+  dispense.requestRelease(pharm,k(),d); // a pharmacist is not touched by the setting
+  assertEquals("technician_dispensing_off",refused(()->dispense.prepare(tech,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A","SYN_CHECK_B")))));
  }
 
  @Test void withEmptyConfigurationTheModuleRefusesToAct(){

@@ -249,7 +249,7 @@ public class CountsCounsellingService {
  }
 
  public Reply doneCounselling(Actor a,UUID key,UUID id,DoneCounselling b){
-  a.require(Perm.DISPENSE);
+  a.require(Perm.DISPENSE);DispenseService.pharmacistOnly(a); // counselling is asked for by anyone at the counter and given by a pharmacist
   if(b.note()!=null&&b.note().length()>1000)throw new Violation("invalid_text");
   if(!b.explainedBack())throw new Violation("counselling_explained_back_required");
    return db.command(a,key,"counselling.done",List.of(id,b),()->{

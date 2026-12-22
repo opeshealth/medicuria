@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {canCallPatient,handoffLabTask,labStepFor,takeLabTask} from "./lab-workflow.ts";
+import {canCallPatient,handoffLabTask,labStepFor,linesLeftEmpty,mayAddLines,notReported,takeLabTask} from "./lab-workflow.ts";
 
 const ME="11111111-1111-4111-8111-111111111111",OTHER="22222222-2222-4222-8222-222222222222",ORDER="33333333-3333-4333-8333-333333333333";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
@@ -82,4 +82,29 @@ test("no dead end: the collector and the enterer are not sent to a step the serv
 test("a value already saved is sent again only when the person changed it",()=>{
  const flow=read("./drawn/LabFlow.tsx");
  assert.match(flow,/const edited=\(l:Line\)=>!l\.current\|\|!!vals\[l\.key\]&&\(/,"an untouched line is never sent, whatever unit or type the form shows");
+});
+
+test("empty lines: named before the release, and only where the order allows them",()=>{
+ const panels=[{testCode:"ECBU",missingAnalytes:["CASTS","PH"]}];
+ assert.deepEqual(linesLeftEmpty({emptyLinesAllowed:true,panels}),[{testCode:"ECBU",analyteCode:"CASTS"},{testCode:"ECBU",analyteCode:"PH"}]);
+ assert.deepEqual(linesLeftEmpty({emptyLinesAllowed:false,panels}),[]);
+ assert.deepEqual(linesLeftEmpty({emptyLinesAllowed:true,panels:[{testCode:"OLD",missingAnalytes:null}]}),[],"an unknown panel lists nothing");
+ assert.deepEqual(notReported({notReported:[{testCode:"ECBU",analyteCode:"PH"}]}),[{testCode:"ECBU",analyteCode:"PH"}]);
+ assert.deepEqual(notReported(null),[]);
+});
+
+test("a line can still be entered after the first is validated, until the report is released",()=>{
+ const order={status:"VERIFIED",emptyLinesAllowed:true,panels:[{testCode:"ECBU",missingAnalytes:["PH"]}]};
+ assert.equal(mayAddLines(order,false,"release"),true);
+ assert.equal(mayAddLines(order,true,"report"),false,"after the release only a correction is possible");
+ assert.equal(mayAddLines({...order,emptyLinesAllowed:false},false,"release"),false);
+ assert.equal(mayAddLines({status:"PROCESSED"},false,"verify"),true);
+ assert.equal(mayAddLines({status:"PROCESSED"},false,"enter"),false);
+});
+
+test("the release step, the paper and the doctor's drawer say Not reported in both languages",()=>{
+ const flow=read("./drawn/LabFlow.tsx"),drawer=read("../dashboards/doctor/drawn/ResultReviewDrawer.tsx");
+ assert.equal(flow.match(/say\("Not reported","Non rendu"\)/g)?.length,2);
+ assert.match(flow,/notReported\(report\)\.filter\(l=>l\.testCode===code\)/);
+ assert.match(drawer,/"Non rendu : ":"Not reported: "/);
 });

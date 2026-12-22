@@ -178,7 +178,7 @@
            "type": "string",
            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
           },
-          "description": "Required only for TEST proposals. Every listed analyte must be verified for release under the ordered revision."
+          "description": "Required only for TEST proposals. The result lines of the test. Release needs every line verified, or at least one when the order allows empty lines (emptyLinesAllowed)."
          },
          "sectionCode": {
           "type": "string",
@@ -630,7 +630,7 @@
   "/api/v1/clinical/lab/orders/{id}": {
    "get": {
     "operationId": "getLabOrder",
-    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order",
+    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order; emptyLinesAllowed is the empty-line rule stamped on this order when it was requested, and each panel gives requiredAnalytes and missingAnalytes (no verified value yet)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1608,7 +1608,7 @@
   "/api/v1/clinical/lab/orders/{id}/reports": {
    "get": {
     "operationId": "listLabReports",
-    "summary": "Report lineage of an order, with the registered names of who released and who acknowledged (releasedByName, acknowledgedByName)",
+    "summary": "Report lineage of an order, with the registered names of who released and who acknowledged (releasedByName, acknowledgedByName); notReported lists the ordered result lines (testCode, analyteCode) this report version has no value for, to be shown as Not reported",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2612,7 +2612,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories. readerIsSupervisor and settingsShown say what applies to the caller",
+    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2709,13 +2709,15 @@
           "type": "string",
           "format": "uuid"
          },
+         "emptyLinesAllowed": {
+          "type": "boolean"
+         },
          "expectedVersion": {
           "type": "integer",
           "minimum": 0
          },
          "managerMayValidate": {
-          "type": "string",
-          "maxLength": 400
+          "type": "boolean"
          },
          "phoneAcknowledgement": {
           "type": "boolean"

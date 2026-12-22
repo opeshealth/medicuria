@@ -28,3 +28,10 @@ test("the details belong to a test only",()=>{
  const b=labSettingBody("REJECTION_REASON",{reasonCode:"HEMOLYSED",display:"Haemolysed",sectionCode:"HEMA",sourceRef:"SRC-1"});
  assert.equal("sectionCode" in b,false);
 });
+
+test("a decimal comma, as typed in French, is sent as a point; words are refused",()=>{
+ const range={testCode:"T1",analyteCode:"A1",unit:"g/L",sourceRef:"SRC-1"};
+ assert.equal(labSettingBody("REFERENCE_INTERVAL",{...range,lowerBound:"3,9",upperBound:"5.6"}).lowerBound,"3.9");
+ assert.equal(labSettingBody("REFERENCE_INTERVAL",{...range,lowerBound:"low"}),null);
+ assert.equal(labSettingBody("REFERENCE_INTERVAL",{...range,lowerBound:"9",upperBound:"5"}),null,"lower above upper");
+});

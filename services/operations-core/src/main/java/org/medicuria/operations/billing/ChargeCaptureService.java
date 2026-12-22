@@ -65,6 +65,21 @@ public class ChargeCaptureService {
   return charged;
  }
 
+ /**
+  * The charge code and currency of the ACTIVE mapping of a service. An arrival takes the fee of its consultation point and visit type when the
+  * hospital mapped one, otherwise the general fee ({@link ConsultationFeePoints#candidates}); every other service has exactly one code to look for.
+  * Call inside a scoped transaction.
+  */
+ Optional<Map<String,Object>> mapping(OperationWorkflow.Actor a,String kind,String sourceCode){
+  List<String> codes=ConsultationFeeService.KIND.equals(kind)?ConsultationFeePoints.candidates(sourceCode):List.of(sourceCode);
+  for(String code:codes){
+   List<Map<String,Object>> m=core.jdbc.queryForList("SELECT c.code,c.currency FROM medicuria_operations.m19_service_tariffs s JOIN medicuria_operations.m19_charge_codes c ON c.cell_id=s.cell_id AND c.facility_id=s.facility_id AND c.code=s.charge_code AND c.status='ACTIVE' "+
+    "WHERE s.cell_id=? AND s.facility_id=? AND s.source_kind=? AND s.source_code=? AND s.status='ACTIVE'",a.cell(),a.facility(),kind,code);
+   if(!m.isEmpty())return Optional.of(m.getFirst());
+  }
+  return Optional.empty();
+ }
+
  private record Plan(UUID existingCharge,String chargeCode,String currency,UUID accountId){}
 
  private void charge(OperationWorkflow.Actor a,Map<String,Object> item){
@@ -75,10 +90,8 @@ public class ChargeCaptureService {
    // A charge already made for this record (an earlier pass that stopped half way) is linked, never repeated.
    List<UUID> done=core.jdbc.queryForList("SELECT charge_id FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? ORDER BY created_at LIMIT 1",UUID.class,a.cell(),a.facility(),kind,ref);
    if(!done.isEmpty())return new Plan(done.getFirst(),null,null,null);
-   List<Map<String,Object>> m=core.jdbc.queryForList("SELECT c.code,c.currency FROM medicuria_operations.m19_service_tariffs s JOIN medicuria_operations.m19_charge_codes c ON c.cell_id=s.cell_id AND c.facility_id=s.facility_id AND c.code=s.charge_code AND c.status='ACTIVE' "+
-    "WHERE s.cell_id=? AND s.facility_id=? AND s.source_kind=? AND s.source_code=? AND s.status='ACTIVE'",a.cell(),a.facility(),kind,item.get("source_code"));
-   if(m.isEmpty())throw BillingException.notConfigured("service_not_mapped");
-   String code=(String)m.getFirst().get("code"),currency=m.getFirst().get("currency").toString().trim();
+   Map<String,Object> m=mapping(a,kind,(String)item.get("source_code")).orElseThrow(()->BillingException.notConfigured("service_not_mapped"));
+   String code=(String)m.get("code"),currency=m.get("currency").toString().trim();
    // Checked before an account is opened, so a service without a price leaves no empty account behind.
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_tariff_prices WHERE cell_id=? AND facility_id=? AND charge_code=? AND status='ACTIVE' AND effective_from<=clock_timestamp() AND (effective_until IS NULL OR effective_until>clock_timestamp()))",Boolean.class,a.cell(),a.facility(),code)))
     throw BillingException.notConfigured("tariff_not_configured");

@@ -236,6 +236,7 @@
     "V1209__m10_department_tasks.sql": "4e4da4a96279104db4886f09b83bfbd918f47d2dd9fd562cd63b14d750976901",
     "V1210__m12_arrival_screenings_cell_write_fence.sql": "8e483f0122ec83464e9fef172094a9c4b3ed15a44c54e92556f386abbfb18c76",
     "V1211__m08_allergies_read_before_signing.sql": "dcf9d6af43fe9b93b51e09938621b44b3f4fb37558f5bed6ffbcffc921d46903",
-    "V1212__clinical_foreign_key_indexes_2.sql": "5ba5a3bd526d9f490fb135b919d43b0d9154513b4600798d83cce7c0cb8accd4"
+    "V1212__clinical_foreign_key_indexes_2.sql": "5ba5a3bd526d9f490fb135b919d43b0d9154513b4600798d83cce7c0cb8accd4",
+    "V1213__m11_lab_empty_result_lines_setting.sql": "0e4da3dedac7b8e4224167fc729c137f313a7906c0060caec5434c4bba10c202"
   }
 }

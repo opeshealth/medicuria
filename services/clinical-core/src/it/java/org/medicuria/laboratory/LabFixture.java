@@ -108,10 +108,10 @@ final class LabFixture {
 
  /** One accepted, collected and received specimen for a fresh order of the given test. */
  record Received(UUID patient, UUID order, UUID specimen, String accession) {}
- Received receivedSpecimen(UUID clinician, UUID labTech, String testCode) throws SQLException {
+ Received receivedSpecimen(UUID clinician, UUID labTech, String... testCodes) throws SQLException {
   UUID patient = patient();
   var oc = ctx(clinician);
-  UUID order = new LabOrderService(kernel(oc)).createOrder(oc, UUID.randomUUID(), new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of(testCode), null, null), Instant.now()).id();
+  UUID order = new LabOrderService(kernel(oc)).createOrder(oc, UUID.randomUUID(), new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of(testCodes), null, null), Instant.now()).id();
   var lc = ctx(labTech);
   var svc = new LabOrderService(kernel(lc));
   svc.accept(lc, UUID.randomUUID(), order, Instant.now());

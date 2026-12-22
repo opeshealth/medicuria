@@ -35,7 +35,8 @@ test("a record address opens the drawn page that holds it; any other screen is n
  assert.deepEqual(pharmacyRoute("M13-S03",{view:"interactions"}),{page:"interactions"});
  for(const x of ["M04-S01","M19-S01","M11-S01","M37-S01","M28-S02"])assert.deepEqual(pharmacyRoute(x,{}),{none:true},x);
  const page=read(web+"app/workforce/clinical/[screenId]/page.tsx");
- const start=page.indexOf('if(drawnRole==="R11")'),block=page.slice(start,page.indexOf("// </total-pharmacy-lab>",start));
+ assert.match(page,/const pharmacyDrawn=drawnRole==="R11"\|\|/);
+ const start=page.indexOf('if(pharmacyDrawn)'),block=page.slice(start,page.indexOf("// </total-pharmacy-lab>",start));
  assert.match(block,/if\("none" in route\)redirect\("\/workforce\?refused=1"\)/);
  assert.match(block,/if\(lab===null\)redirect\("\/workforce\?refused=1"\)/);
  // Kept pending owner decision (patient safety): the one old pharmacy screen left is the substitution flow, opened from the drawer's "Change medicine".

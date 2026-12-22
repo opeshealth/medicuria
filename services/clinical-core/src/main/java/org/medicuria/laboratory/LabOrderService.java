@@ -482,6 +482,8 @@ public final class LabOrderService {
     "(i.tenant_id,i.facility_id,i.order_id,i.test_code,a) AND r.status='VERIFIED') ORDER BY a) END " +
     "FROM lab_order_items i JOIN lab_config_versions c ON (c.tenant_id,c.facility_id,c.config_id)=(i.tenant_id,i.facility_id,i.test_config_id) " +
     "WHERE i.order_id=? ORDER BY i.test_code", LabRows.map("testCode","version","requiredAnalytes","missingAnalytes"), orderId));
+   // The rule stamped on this order by the database (V1213): may lines stay empty when each test has a verified line. The page then says "Not reported".
+   o.put("emptyLinesAllowed", one(c, "SELECT empty_lines_allowed FROM lab_orders WHERE order_id = ?", r -> r.getBoolean(1), orderId));
    // collectedByMe: whether the reader collected it, so the page can say a second person must receive it (self_receipt_refused) without exposing the staff id.
    o.put("specimens", query(c, "SELECT " + SPECIMEN_COLS + ",COALESCE(collected_by = ?::uuid, false) FROM lab_specimens WHERE order_id = ? ORDER BY created_at, specimen_id", SPECIMEN_ROW, a.actorId(), orderId));
    return o;

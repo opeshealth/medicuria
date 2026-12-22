@@ -59,7 +59,10 @@ NOTES = {
     "confirmStop": ("The pharmacist writes what was done after the prescriber stopped the order: the reserved stock is freed and the prescriber reads it on the order. "
                     "409 outcome_unknown_use_status_lookup while a release answer is missing."),
     "consume": ("Takes the one-use release decision. 403 release_approver_must_be_independent when a controlled medicine (or every medicine, setting "
-                "DISPENSING/SECOND_CHECK_SCOPE) was prepared by the same person."),
+                "DISPENSING/SECOND_CHECK_SCOPE) was prepared by the same person; 403 pharmacist_required when a technician (no pharmacy.exception.resolve) "
+                "releases such a medicine; 403 technician_dispensing_off when the hospital switched technician dispensing off."),
+    "requestRelease": ("Asks the medication service for the release ticket. A technician is refused with 403 allergy_needs_pharmacist when an allergy is on "
+                       "record, 503 allergy_status_unread when the record could not be read, and 403 technician_dispensing_off when switched off."),
 }
 RECORD = re.compile(r"record (\w+)\(([^)]*)\)")
 
@@ -125,7 +128,8 @@ def build():
                                           "RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, "
                                           "PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, "
                                           "COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, "
-                                          "COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean} and PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}; "
+                                          "COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean}, PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440} and "
+                                          "TECHNICIAN_MAY_DISPENSE {\"required\":boolean}, default true; "
                                           "defaults apply until a version is approved).")
         if method == "resolve":
             op["description"] = ("A different authorized worker confirms the local outcome. For a locally resolved stop, "

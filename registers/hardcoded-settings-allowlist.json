@@ -4231,6 +4231,38 @@
    "reason": "Product subtitle 'Integrated Hospital Information System (IHIS)', not a hospital name."
   },
   {
+   "file": "apps/web/lib/lab/test-list.test.mjs",
+   "kind": "duration",
+   "text": "readyInMinutes:60",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the laboratory test list; not a default and never shown."
+  },
+  {
+   "file": "apps/web/lib/lab/test-list.test.mjs",
+   "kind": "price",
+   "text": "amount:\"4000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the laboratory test list; not a default and never shown."
+  },
+  {
+   "file": "apps/web/lib/lab/test-list.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 4,
+   "category": "example_text",
+   "reason": "Test input for the laboratory test list; not a default and never shown."
+  },
+  {
+   "file": "apps/web/lib/lab/test-list.test.mjs",
+   "kind": "duration",
+   "text": "readyInMinutes:120",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the laboratory test list; not a default and never shown."
+  },
+  {
    "file": "apps/web/lib/lab/settings.test.mjs",
    "kind": "duration",
    "text": "readyInMinutes:\"120",

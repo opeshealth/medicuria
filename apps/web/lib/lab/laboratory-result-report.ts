@@ -42,9 +42,9 @@ export async function loadP04(reference:string|null,read:Read):Promise<Loaded>{
 
 const WORDS:Record<Locale,Record<string,string>>={
  en:{report:"Report version",released:"Released",amended:"Amended",reason:"reason",acknowledged:"Clinically reviewed",notReviewed:"Not yet clinically reviewed",order:"Laboratory order",
-  range:"range",received:"received",readBack:"read back confirmed",noReadBack:"waiting for acknowledgement",escalated:"escalated",noCritical:"No critical result was raised for this order"},
+  notReported:"Not reported",range:"range",received:"received",readBack:"read back confirmed",noReadBack:"waiting for acknowledgement",escalated:"escalated",noCritical:"No critical result was raised for this order"},
  fr:{report:"Version du rapport",released:"Validé",amended:"Rectifié",reason:"motif",acknowledged:"Revu cliniquement",notReviewed:"Pas encore revu cliniquement",order:"Demande de laboratoire",
-  range:"intervalle",received:"reçu",readBack:"relecture confirmée",noReadBack:"en attente d’accusé de réception",escalated:"escaladé",noCritical:"Aucun résultat critique pour cette demande"},
+  notReported:"Non rendu",range:"intervalle",received:"reçu",readBack:"relecture confirmée",noReadBack:"en attente d’accusé de réception",escalated:"escaladé",noCritical:"Aucun résultat critique pour cette demande"},
 };
 
 export function presentP04(records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
@@ -60,7 +60,9 @@ export function presentP04(records:Record<string,unknown>,locale:Locale,zone="UT
  fields.encounter_1=cell(order.encounterId);
  for(const n of [2,3,4])fields["encounter_"+n]={gap:"noSource"};
  fields.labResults_1=cell(results.map(r=>[s(r.testCode),s(r.analyteCode)].filter(Boolean).join(" ")+": "+[s(r.valueNumeric??r.valueText),s(r.unit)].filter(Boolean).join(" ")
-  +(s(r.interpretation)?" ("+s(r.interpretation)+")":"")+(r.referenceLower!=null||r.referenceUpper!=null?" ["+w.range+" "+s(r.referenceLower??"…")+" – "+s(r.referenceUpper??"…")+"]":"")).join("\n"));
+  +(s(r.interpretation)?" ("+s(r.interpretation)+")":"")+(r.referenceLower!=null||r.referenceUpper!=null?" ["+w.range+" "+s(r.referenceLower??"…")+" – "+s(r.referenceUpper??"…")+"]":""))
+  // Lines the released report has no value for are named, never left out (V1213).
+  .concat(list(latest.notReported).map(r=>[s(r.testCode),s(r.analyteCode)].filter(Boolean).join(" ")+": "+w.notReported)).join("\n"));
  fields.labResults_2=cell(list(order.specimens).filter(x=>s(x.accessionNo)).map(x=>s(x.accessionNo)+(s(x.receivedAt)?" / "+w.received+" "+stamp(x.receivedAt,zone):"")).join("; "));
  fields.labResults_3={gap:"notRecorded"};
  // Specimen section, shared with P03 (lib/lab/print-specimens.ts): the order's own specimens only.

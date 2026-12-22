@@ -7,7 +7,7 @@
  * one quiet line that it is not available yet. No number is made up and no button pretends to work.
  */
 import {useCallback,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
-import {Check,ClipboardCheck,Clock4,FileText,Phone,Plus,Send,X} from "lucide-react";
+import {Check,ChevronLeft,ChevronRight,ClipboardCheck,Clock4,FileText,Pencil,Phone,Plus,Send,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffNames} from "../notes/use-staff-names";
@@ -29,6 +29,8 @@ import {DrawnTable as Table,EmptyLine as Empty,ReadLine,StaleLine} from "./lab-d
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
+import {changesOf,criticalLeftBehind,matchesTest,pageOf,rangeText,testLines,type ChangeField,type Price} from "../../lib/lab/test-list";
+import {LabTestListOutput} from "./LabTestListOutput";
 
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
 /** A drawn line: one white row with the drawn column widths. */
@@ -71,7 +73,40 @@ function useConfig(){
  useEffect(()=>{void load();},[load]);
  return {lists,failed,load};
 }
-const bounds=(r:Row)=>r.lowerBound!=null||r.upperBound!=null?s(r.lowerBound??"…")+"–"+s(r.upperBound??"…"):"—";
+const bounds=(r:Row)=>rangeText(r);
+/**
+ * What this person may do with the laboratory's settings (GET my-capabilities): propose, or approve what somebody else proposed. Unknown is
+ * never "not allowed": the buttons then stay and the laboratory service decides, as it does for every command anyway.
+ */
+function useSettingRights():{propose:boolean;review:boolean}{
+ const [may,setMay]=useState({propose:true,review:true});
+ useEffect(()=>{let live=true;
+  void fetch("/api/clinical/my-capabilities",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).then(r=>r.ok?r.json() as Promise<{capabilities?:unknown}>:null).then(v=>{
+   if(live&&Array.isArray(v?.capabilities))setMay({propose:v.capabilities.includes("lab:config_propose"),review:v.capabilities.includes("lab:config_review")});}).catch(()=>{/* unknown: the service decides */});
+  return()=>{live=false;};},[]);
+ return may;
+}
+/** The words of the test list and of a change that the page's own text does not hold. */
+const LIST={
+ en:{unitRange:"Result lines, unit and normal range",more:"more",of:"of",previous:"Previous",next:"Next",pages:"Pages of the list",change:"Change",
+  noPropose:"Your role can read these settings but not change them.",noReview:"Your role cannot approve a change.",waiting:"A change to this test is waiting for approval.",
+  isNew:"New",now:"now",unitChange:"The range in the old unit is proposed for removal at the same time. Both need approval.",oldKept:"The new range was sent. The range in the old unit is still in use: its removal was not sent.",
+  critical:(u:string)=>`The critical limit of this line is in ${u}. Results in the new unit raise no critical alert until a critical limit in that unit is also approved.`,
+  fields:{name:"Name",terminology:"Terminology",sample:"Sample",section:"Section",analytes:"Result lines",readyIn:"Ready in (min)",container:"Container",volume:"Volume (mL)",collect:"How to collect",unit:"Unit",range:"Range"} as Record<ChangeField,string>},
+ fr:{unitRange:"Lignes de résultat, unité et valeurs normales",more:"de plus",of:"sur",previous:"Précédent",next:"Suivant",pages:"Pages de la liste",change:"Modifier",
+  noPropose:"Votre rôle peut lire ces réglages mais pas les modifier.",noReview:"Votre rôle ne peut pas approuver un changement.",waiting:"Un changement de cette analyse attend une approbation.",
+  isNew:"Nouveau",now:"actuellement",unitChange:"Le retrait de l’intervalle dans l’ancienne unité est proposé en même temps. Les deux doivent être approuvés.",oldKept:"Le nouvel intervalle est envoyé. L’intervalle dans l’ancienne unité reste en service : son retrait n’a pas été envoyé.",
+  critical:(u:string)=>`La limite critique de cette ligne est en ${u}. Les résultats dans la nouvelle unité ne déclenchent aucune alerte critique tant qu’une limite critique dans cette unité n’est pas aussi approuvée.`,
+  fields:{name:"Nom",terminology:"Terminologie",sample:"Échantillon",section:"Section",analytes:"Lignes de résultat",readyIn:"Délai (min)",container:"Récipient",volume:"Volume (mL)",collect:"Comment prélever",unit:"Unité",range:"Intervalle"} as Record<ChangeField,string>},
+};
+const PAGE_ROWS=50;
+/** The lines and the buttons under a long list: which rows of how many are on screen, so nothing is hidden without a word. */
+function Pager({at,total,go,lang}:{at:{page:number;pages:number;from:number;to:number};total:number;go:(page:number)=>void;lang:"en"|"fr"}){
+ const w=LIST[lang];
+ return <div className={css.bar} role="group" aria-label={w.pages}><span role="status">{at.from}–{at.to} {w.of} {total}</span>
+  {at.pages>1&&<><button type="button" className={css.chip} disabled={at.page===0} onClick={()=>go(at.page-1)}><ChevronLeft aria-hidden="true"/>{w.previous}</button>
+   <button type="button" className={css.chip} disabled={at.page>=at.pages-1} onClick={()=>go(at.page+1)}>{w.next}<ChevronRight aria-hidden="true"/></button></>}</div>;
+}
 const words=(v:unknown)=>Array.isArray(v)?v.map(s).filter(Boolean):[];
 
 /**
@@ -79,32 +114,29 @@ const words=(v:unknown)=>Array.isArray(v)?v.map(s).filter(Boolean):[];
  * ACTIVE tariff prices of those charge codes. null while reading; "refused" when billing does not open its configuration to this job (the
  * drawn dash and the reason stay). Nothing is priced here: the amount is billing's own.
  */
-function useLabTestPrices():Map<string,string>|null|"refused"{
- const [v,setV]=useState<Map<string,string>|null|"refused">(null);
+function useLabTestPrices():Map<string,Price>|null|"refused"{
+ const [v,setV]=useState<Map<string,Price>|null|"refused">(null);
  useEffect(()=>{let live=true;void (async()=>{
-  const fmt=(minor:number,cur:string)=>{let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:cur}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
-   return (minor/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+cur;};
+  const fmt=(minor:number,cur:string):Price=>{let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:cur}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+   return {text:(minor/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+cur,amount:(minor/10**dp).toFixed(dp),currency:cur};};
   // First the laboratory's own price read (GET lab-test-prices: LAB_TEST prices only, open to lab:read); then the full billing configuration.
   const own=await billingCall<Row[]>("GET","lab-test-prices");
   if(!live)return;
-  if(own.ok&&Array.isArray(own.data)){const out=new Map<string,string>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency)));}setV(out);return;}
+  if(own.ok&&Array.isArray(own.data)){const out=new Map<string,Price>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency)));}setV(out);return;}
   const [maps,prices]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices")]);
   if(!live)return;
   if(!maps.ok||!prices.ok||!Array.isArray(maps.data)||!Array.isArray(prices.data)){setV("refused");return;}
   const now=Date.now();
-  const price=new Map<string,string>();
+  const price=new Map<string,Price>();
   for(const p of prices.data){
    if(s(p.status)!=="ACTIVE")continue;
    const from=Date.parse(s(p.effective_from)),until=Date.parse(s(p.effective_until));
    if(Number.isFinite(from)&&from>now||Number.isFinite(until)&&until<=now)continue;
    const minor=Number(p.unit_price_minor);if(!Number.isFinite(minor))continue;
-   const cur=s(p.currency);
    // The currency's own minor unit (ISO 4217 through Intl: none for XAF, two for EUR); an unknown code shows the stored figure.
-   let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:cur}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
-   const amount=(minor/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp});
-   price.set(s(p.charge_code),amount+" "+cur);
+   price.set(s(p.charge_code),fmt(minor,s(p.currency)));
   }
-  const out=new Map<string,string>();
+  const out=new Map<string,Price>();
   for(const m of maps.data){if(s(m.status)==="ACTIVE"&&s(m.source_kind)==="LAB_TEST"){const x=price.get(s(m.charge_code));if(x)out.set(s(m.source_code),x);}}
   setV(out);
  })();return()=>{live=false;};},[]);
@@ -121,13 +153,15 @@ const PROPOSE:Record<"en"|"fr",{titles:Record<Kind,string>;kind:string;send:stri
 function TestCatalog({t}:{t:LabPageText}){
  const {lang,post,get,busy,confirm,t:lt}=useLab();
  const {lists,failed,load}=useConfig();
+ const own=lang==="fr"?"fr":"en",w=LIST[own],may=useSettingRights();
+ const [page,setPage]=useState(0);
  // Sample types is not drawn: the tab shows only where the hospital switched it on (GET lab-settings, showSampleTypesTab, off by default).
  // One person may retire a setting only where the hospital switched the second person off (retireSecondPerson); the service enforces it.
  const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
  useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
  const prices=useLabTestPrices();
- const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))??"—":"—";
+ const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))?.text??"—":"—";
  // Proposals to retire (GET config/retirements): they wait on the same tab as the other proposals, for another person's decision.
  const [retiring,setRetiring]=useState<Row[]|null>(null),[retiringFailed,setRetiringFailed]=useState(false);
  const loadRetiring=useCallback(async()=>{
@@ -143,7 +177,9 @@ function TestCatalog({t}:{t:LabPageText}){
  // The drawn section chips: the sections the hospital's own tests carry, never a list made up here.
  const [sec,setSec]=useState("");
  const sections=[...new Set(active("TEST").map(r=>s(r.sectionCode)).filter(Boolean))];
- const tests=active("TEST").filter(r=>(!needle||[s(r.testCode),s(r.display),s(r.terminologyCode)].join(" ").toLowerCase().includes(needle))&&(!sec||s(r.sectionCode)===sec));
+ const tests=active("TEST").filter(r=>matchesTest(r,query)&&(!sec||s(r.sectionCode)===sec));
+ // A new search, section or tab starts at its first page.
+ useEffect(()=>{setPage(0);},[needle,sec,tab]);
  /** The minutes a result takes, as the drawing writes it: "2 h" when whole hours, otherwise minutes. */
  const readyText=(r:Row)=>{const m=Number(r.readyInMinutes);return !Number.isFinite(m)||m<=0?"—":m%60===0?(m/60)+" "+t.hours:m+" "+t.min;};
  const volumeText=(r:Row)=>r.volumeMl!=null&&s(r.volumeMl)!==""?s(r.volumeMl)+" mL":"";
@@ -158,27 +194,42 @@ function TestCatalog({t}:{t:LabPageText}){
  const [pf,setPf]=useState<Record<string,string>>({});
  const {toast}=useSteps();
  // Drawn: a proposal opens in the side panel; the opened test closes first, so one panel is in front.
- const openPropose=(kind:Kind,prefill:Record<string,string>={})=>{setOpen("");setProposeKind(kind);setPf(prefill);setProposeErr("");};
+ const [was,setWas]=useState<Row|null>(null);
+ const openPropose=(kind:Kind,prefill:Record<string,string>={},from:Row|null=null)=>{setOpen("");setWas(from);setProposeKind(kind);setPf(prefill);setProposeErr("");};
  const pfSet=(k:string)=>(e:{target:{value:string}})=>setPf(x=>({...x,[k]:e.target.value}));
  const pfField=(k:string,label:string,extra:Record<string,unknown>={})=>
   <div key={k}><label htmlFor={"pf-"+k}>{label}</label><input id={"pf-"+k} className={css.input} value={pf[k]??""} autoComplete="off" spellCheck={false} maxLength={k==="sourceRef"?300:200} onChange={pfSet(k)} {...extra}/></div>;
+ /** The person changes the unit of a range in use. */
+ const newUnit=proposeKind==="REFERENCE_INTERVAL"&&!!was&&was.kind==="REFERENCE_INTERVAL"&&!!(pf.unit??"").trim()&&s(was.unit)!==(pf.unit??"").trim()&&s(was.testCode)===(pf.testCode??"").trim()&&s(was.analyteCode)===(pf.analyteCode??"").trim();
+ const leftBehind=proposeKind==="REFERENCE_INTERVAL"&&(pf.unit??"").trim()?criticalLeftBehind({testCode:(pf.testCode??"").trim(),analyteCode:(pf.analyteCode??"").trim(),unit:(pf.unit??"").trim()},active("CRITICAL_LIMIT")):null;
+ /** One line per changed value, "12–17 → 12–16", for the person who approves. */
+ const changeLines=(kind:Kind,r:Row):string[]=>{
+  if(kind==="REJECTION_REASON"||kind==="ESCALATION_TIMER")return [];
+  const found=changesOf({...r,kind},active(kind));
+  const left=kind==="REFERENCE_INTERVAL"?criticalLeftBehind(r,active("CRITICAL_LIMIT")):null;
+  return [...(found?found.map(c=>w.fields[c.field]+": "+c.from+" → "+c.to):[w.isNew]),...(left?[w.critical(s(left.unit))]:[])];
+ };
  const submitPropose=async()=>{
   if(!proposeKind)return;
   const form={...pf,...(proposeKind==="ESCALATION_TIMER"?{timerSeconds:String(Math.round(Number(pf.timerMin)*60))}:{})};
   const body=labSettingBody(proposeKind,form);
   if(!body){setProposeErr(t.pfInvalid);return;}
   setProposeErr("");
-  if(await post("config/"+proposeKind,body)){setProposeKind(null);setPf({});toast(PROPOSE[lang==="fr"?"fr":"en"].sent);void load();}
+  if(await post("config/"+proposeKind,body)){
+   // The unit is part of a range's identity in the service: a new unit is a new range, so the one in the old unit is proposed for removal with it.
+   const removed=!newUnit||await post("config/versions/"+s(was?.configId)+"/retirement",{sourceRef:body.sourceRef});
+   setProposeKind(null);setPf({});setWas(null);toast(removed?PROPOSE[own].sent:w.oldKept);void load();if(newUnit)void loadRetiring();}
   else setProposeErr(lt.notSaved);
  };
- const proposeBtn=(label:string,kind:Kind,prefill:Record<string,string>)=>(
-  <button key={label} type="button" className={css.chip} disabled={busy} onClick={()=>openPropose(kind,prefill)}>{label}</button>);
+ const proposeBtn=(label:string,kind:Kind,prefill:Record<string,string>,from:Row|null=null)=>(
+  <button key={label} type="button" className={css.chip} disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose(kind,prefill,from)}>{label}</button>);
+ const rangeForm=(r:Row)=>({testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:s(r.lowerBound),upperBound:s(r.upperBound)});
  const state=<span className={css.pill+" "+css.ok}>{t.active}</span>;
  const decide=async(kind:Kind,r:Row,decision:"ACTIVATE"|"REJECT")=>{
   const id=s(r.configId),note=(notes[id]??"").trim();
   if(decision==="REJECT"&&!note){setNoteError(id);return;}
   setNoteError("");
-  if(!await confirm({title:decision==="ACTIVATE"?t.approve:t.reject,message:(decision==="ACTIVATE"?t.approveConfirm:t.rejectConfirm)+" "+t.kinds[kind]+": "+value(kind,r),confirmLabel:decision==="ACTIVATE"?t.approve:t.reject,tone:decision==="ACTIVATE"?"primary":"danger"}))return;
+  if(!await confirm({title:decision==="ACTIVATE"?t.approve:t.reject,message:(decision==="ACTIVATE"?t.approveConfirm:t.rejectConfirm)+" "+t.kinds[kind]+": "+value(kind,r)+[...changeLines(kind,r)].map(x=>". "+x).join(""),confirmLabel:decision==="ACTIVATE"?t.approve:t.reject,tone:decision==="ACTIVATE"?"primary":"danger"}))return;
   if(await post("config/versions/"+id+"/review",{decision,...(decision==="REJECT"?{note}:{})}))void load();
  };
  /** What a proposal would retire, in the words of its kind; a proposal carries no bounds, so the unit says which range or limit it is. */
@@ -209,22 +260,23 @@ function TestCatalog({t}:{t:LabPageText}){
   switch(tab){
    // Drawn table: code, test, section, sample, analytes, price, ready in, state, Open. Section and ready in are the hospital's own settings (V523);
    // the price is read from billing (M19 service tariffs LAB_TEST and tariff prices); a dash when billing has no price or refuses the read.
-   case "tests":return <Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,t.cols.analytes,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!tests.length&&<Empty inside>{needle||sec?t.noMatch:t.noTests}</Empty>}>
-     {tests.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>{s(r.sectionCode)?plainCode(s(r.sectionCode),lang):"—"}</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td>
-      <td>{words(r.requiredAnalytes).length||"—"}</td><td title={prices instanceof Map?undefined:t.priceFromBilling}>{priceOf(r)}</td><td>{readyText(r)}</td><td>{state}</td>
-      <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>;
+   // The owner asked to read the ranges here (22 December 2026): the drawn count of analytes is the lines themselves, the first three, the rest under Open.
+   case "tests":{const at=pageOf(tests,page,PAGE_ROWS);return <><Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,w.unitRange,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!tests.length&&<Empty inside>{needle||sec?t.noMatch:t.noTests}</Empty>}>
+     {at.rows.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>{s(r.sectionCode)?plainCode(s(r.sectionCode),lang):"—"}</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td>
+      <td>{(()=>{const lines=testLines(r,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT"));return <>{lines.slice(0,3).map(l=><div key={l.analyte+l.unit}>{plainCode(l.analyte,lang)}: {lists.REFERENCE_INTERVAL?bounds(l.ref??{}):"?"} {l.unit}</div>)}{lines.length>3?<div className={css.muted}>+ {lines.length-3} {w.more}</div>:!lines.length&&"—"}</>;})()}</td><td title={prices instanceof Map?undefined:t.priceFromBilling}>{priceOf(r)}</td><td>{readyText(r)}</td><td>{state}</td>
+      <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>{tests.length>0&&<Pager at={at} total={tests.length} go={setPage} lang={own}/>}</>;}
    // Drawn rows: sample type, container, volume, Edit; the sample types are those of the hospital's tests, the container and volume those the tests of that type carry.
    case "sampleTypes":{const types=[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))];
     const of=(code:string,pick:(r:Row)=>string)=>[...new Set(active("TEST").filter(r=>s(r.specimenTypeCode)===code).map(pick).filter(Boolean))].join(", ")||"—";
     return types.length?<div>{types.map(code=><DrawnRow key={code} c="1fr 1fr 100px 90px">{[<b key="n">{plainCode(code,lang)}</b>,of(code,r=>s(r.containerText)),of(code,volumeText),
      <button key="e" type="button" className={css.chip} onClick={()=>openPropose("TEST",{specimenTypeCode:code})}>{t.edit}</button>]}</DrawnRow>)}</div>:<Empty>{t.noRows}</Empty>;}
    // Drawn table: test, analyte, unit, reference range, source, state, Propose change. The critical limits have their own tab.
-   case "ranges":{const list=ranges("REFERENCE_INTERVAL");
-    return <Table label={t.catalogTabs.ranges} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.range,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&none}>
-     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td>{bounds(r)}</td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REFERENCE_INTERVAL",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})}</td></tr>)}</Table>;}
-   case "critical":{const k=TAB_KIND[tab],list=ranges(k);
-    return <Table label={t.catalogTabs[tab]} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.criticalWhen,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&none}>
-     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td><span className={css.red}>{critical(r)}</span></td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"CRITICAL_LIMIT",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})}</td></tr>)}</Table>;}
+   case "ranges":{const list=ranges("REFERENCE_INTERVAL");const at=pageOf(list,page,PAGE_ROWS);
+    return <><Table label={t.catalogTabs.ranges} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.range,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&none}>
+     {at.rows.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td>{bounds(r)}</td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REFERENCE_INTERVAL",rangeForm(r),r)}</td></tr>)}</Table>{list.length>0&&<Pager at={at} total={list.length} go={setPage} lang={own}/>}</>;}
+   case "critical":{const k=TAB_KIND[tab],list=ranges(k);const at=pageOf(list,page,PAGE_ROWS);
+    return <><Table label={t.catalogTabs[tab]} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.criticalWhen,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&none}>
+     {at.rows.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td><span className={css.red}>{critical(r)}</span></td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"CRITICAL_LIMIT",rangeForm(r),r)}</td></tr>)}</Table>{list.length>0&&<Pager at={at} total={list.length} go={setPage} lang={own}/>}</>;}
    case "reasons":{const list=active("REJECTION_REASON");
     return <Table label={t.catalogTabs.reasons} head={[t.cols.code,t.cols.reason,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&unset}>
      {list.map(r=><tr key={s(r.configId)}><td>{s(r.reasonCode)}</td><td>{s(r.display)||plainCode(s(r.reasonCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REJECTION_REASON",{reasonCode:s(r.reasonCode),display:s(r.display)})}</td></tr>)}</Table>;}
@@ -232,14 +284,14 @@ function TestCatalog({t}:{t:LabPageText}){
     return <Table label={t.catalogTabs.timer} head={[t.cols.after,t.cols.escalateTo,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&unset}>
      {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{plainCode(s(r.escalateToRoleCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>;}
    case "waiting":return <Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!waiting.length&&!retiring?.length&&<Empty inside>{t.noRows}</Empty>}>
-     {waiting.map(({kind,r})=>{const id=s(r.configId);return <tr key={id}><td>{t.kinds[kind]}</td><td>{value(kind,r)}</td><td>{who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
-      <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:<span className={css.decide}>
+     {waiting.map(({kind,r})=>{const id=s(r.configId);return <tr key={id}><td>{t.kinds[kind]}</td><td>{value(kind,r)}{changeLines(kind,r).map(x=><div key={x} className={css.muted} style={{whiteSpace:"normal"}}>{x}</div>)}</td><td>{who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
+      <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:!may.review?<span className={css.muted}>{w.noReview}</span>:<span className={css.decide}>
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decide(kind,r,"ACTIVATE")}><Check aria-hidden="true"/>{t.approve}</button>
        <input className={css.input} aria-label={t.rejectNote} placeholder={t.rejectNote} maxLength={300} value={notes[id]??""} aria-invalid={noteError===id||undefined} onChange={e=>{const v=e.target.value;setNotes(x=>({...x,[id]:v}));}}/>
        <button type="button" className={css.chip} disabled={busy} onClick={()=>void decide(kind,r,"REJECT")}><X aria-hidden="true"/>{t.reject}</button>
        {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}
      {(retiring??[]).map(r=>{const id=s(r.retirementId);return <tr key={id}><td>{t.kinds[r.kind as Kind]??s(r.kind)}</td><td>{retireValue(r)}</td><td>{r.proposedByMe?t.you:s(r.proposedByName)||who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
-      <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:<span className={css.decide}>
+      <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:!may.review?<span className={css.muted}>{w.noReview}</span>:<span className={css.decide}>
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decideRetirement(r,"APPROVE")}><Check aria-hidden="true"/>{t.approve}</button>
        <input className={css.input} aria-label={t.rejectNote} placeholder={t.rejectNote} maxLength={300} value={notes[id]??""} aria-invalid={noteError===id||undefined} onChange={e=>{const v=e.target.value;setNotes(x=>({...x,[id]:v}));}}/>
        <button type="button" className={css.chip} disabled={busy} onClick={()=>void decideRetirement(r,"REJECT")}><X aria-hidden="true"/>{t.reject}</button>
@@ -247,8 +299,8 @@ function TestCatalog({t}:{t:LabPageText}){
   }
  };
  // The analytes of the opened test with their ranges and limits, all from the hospital's settings.
- const analyteRows=chosen?words(chosen.requiredAnalytes).map(a=>{const pick=(k:Kind)=>active(k).find(r=>s(r.testCode)===s(chosen.testCode)&&s(r.analyteCode)===a);
-  const ref=pick("REFERENCE_INTERVAL"),lim=pick("CRITICAL_LIMIT");return [a,s(ref?.unit??lim?.unit)||"—",ref?bounds(ref):"—",lim?critical(lim):"—"];}):[];
+ const lines=chosen?testLines(chosen,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT")):[];
+ const pendingHere=chosen&&(waiting.some(x=>s(x.r.testCode)===s(chosen.testCode))||(retiring??[]).some(r=>s(r.testCode)===s(chosen.testCode)));
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.catalog}>{/* <total-pharmacy-lab> the drawn Test Catalog tabs (6-laboratory.html): Tests, Sample types, Reference ranges, Critical limits, Rejection reasons, Escalation timer, Waiting for approval. */}{(["tests","sampleTypes","ranges","critical","reasons","timer","waiting"] as Tab[]).filter(k=>k!=="sampleTypes"||sampleTypes).map(k=><button key={k} type="button" className={k==="critical"?css.chip+" "+css.chipCrit:css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
   {/* Drawn on every tab: the search, the section chips, then Propose new test at the right. Another person approves the proposal. */}
@@ -256,7 +308,9 @@ function TestCatalog({t}:{t:LabPageText}){
    {/* The hospital's own sections, from its tests; "All sections" stands there even while no test carries a section. */}
    <div className={css.inRow} role="group" aria-label={t.cols.section}>
     {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>
-   <span className={css.spacer}/><button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.proposeTest}</button></div>
+   <span className={css.spacer}/><LabTestListOutput lang={own} all={active("TEST")} shown={tests} filter={[query.trim(),sec?plainCode(sec,lang):""].filter(Boolean).join(" · ")} refs={lists?.REFERENCE_INTERVAL?active("REFERENCE_INTERVAL"):null} crits={active("CRITICAL_LIMIT")} prices={prices instanceof Map?prices:null} ready={readyText}/>
+   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.proposeTest}</button></div>
+  {tab==="tests"&&lists&&!lists.REFERENCE_INTERVAL&&<StaleLine reload={()=>void load()}/>}
   {body()}
   {tab==="tests"&&prices==="refused"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
   {/* Drawn: the side panel with the title of what is proposed; Send for approval. */}
@@ -266,12 +320,14 @@ function TestCatalog({t}:{t:LabPageText}){
    {/* A test the hospital offers fills in the code, the name and its reference; sample type and analytes stay for the laboratory to enter. */}
    {proposeKind==="TEST"&&<OfferedLabPicker lang={lang==="fr"?"fr":"en"} value={pf.terminologySystem===LAB_REFERENCE_SYSTEM?pf.terminologyCode??"":""} onPick={(x,display)=>setPf(v=>({...v,testCode:x.refCode,display,terminologySystem:LAB_REFERENCE_SYSTEM,terminologyCode:x.refCode,sourceRef:"Cameroon national laboratory reference CM-2026-12-06 ("+x.refCode+")"}))}/>}
    <div>
-    {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest)}{pfField("display",t.pfDisplay)}{pfField("terminologySystem",t.pfTermSystem)}{pfField("terminologyCode",t.pfTermCode)}{pfField("specimenTypeCode",t.pfSpecimen)}{pfField("requiredAnalytes",t.pfAnalytes)}{pfField("sectionCode",t.pfSection)}{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
+    {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest)}{pfField("display",t.pfDisplay)}{pfField("terminologySystem",t.pfTermSystem)}{pfField("terminologyCode",t.pfTermCode)}{pfField("specimenTypeCode",t.pfSpecimen,{list:"pf-samples"})}<datalist id="pf-samples">{[...new Set(active("TEST").map(r=>s(r.specimenTypeCode)).filter(Boolean))].map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</datalist>{pfField("requiredAnalytes",t.pfAnalytes)}{pfField("sectionCode",t.pfSection)}{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
     {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<>{pfField("testCode",t.pfTest)}{pfField("analyteCode",t.pfAnalyte)}{pfField("unit",t.cols.unit)}{pfField("lowerBound",t.pfLower,{inputMode:"decimal"})}{pfField("upperBound",t.pfUpper,{inputMode:"decimal"})}</>}
     {proposeKind==="REJECTION_REASON"&&<>{pfField("reasonCode",t.pfReason)}{pfField("display",t.pfDisplay)}</>}
     {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"})}{pfField("escalateToRoleCode",t.pfEscalateTo)}</>}
     {pfField("sourceRef",t.pfSource)}
    </div>
+   {newUnit&&<p className={css.hint} role="status">{w.unitChange}</p>}
+   {leftBehind&&<p className={css.err} role="alert">{w.critical(s(leftBehind.unit))}</p>}
    <p className={css.hint}>{t.pfNote}</p>
    {proposeErr&&<p className={css.err} role="alert">{proposeErr}</p>}
    <div className={flow.acts}>
@@ -282,14 +338,17 @@ function TestCatalog({t}:{t:LabPageText}){
   <SidePanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
     <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: {priceOf(chosen)}{prices instanceof Map?"":" ("+t.priceFromBilling+")"}</small></div>
-    <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen]}>{analyteRows.map(x=><tr key={x[0]}>{x.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</Table>
+    <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>{lines.map(l=><tr key={l.analyte+l.unit}><td>{plainCode(l.analyte,lang)}</td><td>{l.unit||"—"}</td><td>{bounds(l.ref??{})}</td><td>{l.crit?critical(l.crit):"—"}</td>
+      <td><button type="button" className={css.chip} disabled={busy||!may.propose||!lists?.REFERENCE_INTERVAL} title={may.propose?undefined:w.noPropose} aria-label={w.change+": "+plainCode(l.analyte,lang)} onClick={()=>openPropose("REFERENCE_INTERVAL",l.ref?rangeForm(l.ref):{testCode:s(chosen.testCode),analyteCode:l.analyte,unit:l.unit},l.ref??null)}><Pencil aria-hidden="true"/>{w.change}</button></td></tr>)}</Table>
+    {pendingHere&&<p className={css.hint} role="status">{w.waiting}</p>}
+    {!may.propose&&<p className={css.hint}>{w.noPropose}</p>}
     {(s(chosen.containerText)||volumeText(chosen)||s(chosen.collectionNote))&&<div className={css.m}><b>{t.howToCollect}</b>
      <small>{[plainCode(s(chosen.specimenTypeCode),lang),s(chosen.containerText),volumeText(chosen)].filter(Boolean).join(" · ")}</small>{s(chosen.collectionNote)&&<small>{s(chosen.collectionNote)}</small>}</div>}
     <div className={css.m}><b>{t.history}</b><small>{t.version} {s(chosen.version)} · {t.cols.source}: {s(chosen.sourceRef)||"—"}</small></div>
     <div className={css.bar}>
-      <button type="button" className={css.chip} disabled={busy} onClick={()=>openPropose("REFERENCE_INTERVAL",{testCode:s(chosen.testCode),analyteCode:words(chosen.requiredAnalytes)[0]??""})}>{t.proposeRange}</button>
-      <button type="button" className={css.chip} disabled={busy} onClick={()=>openPropose("TEST",{testCode:s(chosen.testCode),display:s(chosen.display),terminologySystem:s(chosen.terminologySystem),terminologyCode:s(chosen.terminologyCode),specimenTypeCode:s(chosen.specimenTypeCode),requiredAnalytes:words(chosen.requiredAnalytes).join(", "),sectionCode:s(chosen.sectionCode),readyInMinutes:s(chosen.readyInMinutes),containerText:s(chosen.containerText),volumeMl:s(chosen.volumeMl),collectionNote:s(chosen.collectionNote)})}>{t.edit}</button>
-      <button type="button" className={css.chip} disabled={busy} onClick={()=>void retireChosen()}>{t.proposeRetire}</button>
+      <button type="button" className={css.chip} disabled={busy||!may.propose} onClick={()=>openPropose("REFERENCE_INTERVAL",{testCode:s(chosen.testCode),analyteCode:words(chosen.requiredAnalytes)[0]??""})}>{t.proposeRange}</button>
+      <button type="button" className={css.chip} disabled={busy||!may.propose} onClick={()=>openPropose("TEST",{testCode:s(chosen.testCode),display:s(chosen.display),terminologySystem:s(chosen.terminologySystem),terminologyCode:s(chosen.terminologyCode),specimenTypeCode:s(chosen.specimenTypeCode),requiredAnalytes:words(chosen.requiredAnalytes).join(", "),sectionCode:s(chosen.sectionCode),readyInMinutes:s(chosen.readyInMinutes),containerText:s(chosen.containerText),volumeMl:s(chosen.volumeMl),collectionNote:s(chosen.collectionNote)})}>{t.edit}</button>
+      <button type="button" className={css.chip} disabled={busy||!(onePerson?may.review:may.propose)} onClick={()=>void retireChosen()}>{t.proposeRetire}</button>
      </div>
    </>}
   </SidePanel>

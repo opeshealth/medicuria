@@ -30,6 +30,8 @@ const SHARED = {
   analyticsviewer: ["jobdoctor", "jobstatistician"],
   // Owner decision of 21 December 2026 (9b08b7846): the laboratory manager also enters and verifies results.
   labtech: ["joblaboratorymanager", "joblaboratoryscientist"],
+  // 22 December 2026: the scientist proposes a range or a test (lab:config_propose); only the manager approves (labconfigchecker stays with one job).
+  labconfigmaker: ["joblaboratorymanager", "joblaboratoryscientist"],
   labverifier: ["joblaboratorymanager", "joblaboratoryscientist"],
   programmesclinician: ["jobdoctor", "jobspecialistdoctor"],
   rosterplanner: ["jobdoctor", "jobhrofficer"],

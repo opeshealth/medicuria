@@ -52,6 +52,22 @@ export function labStepFor(order:Rec|null|undefined,results:unknown,staffId:stri
  if(status==="VERIFIED")return "release";
  return "closed";
 }
+/** One result line no value was given for. */
+export type EmptyLine={testCode:string;analyteCode:string};
+/** The lines a released report has no value for, as the service lists them on the report. Shown and printed as "Not reported", never as a blank or a dash. */
+export function notReported(report:Rec|null|undefined):EmptyLine[]{
+ return recs(report?.notReported).map(r=>({testCode:String(r.testCode??""),analyteCode:String(r.analyteCode??"")})).filter(r=>r.testCode&&r.analyteCode);
+}
+/** Before release: the lines still without a verified value, only on an order whose lines may stay empty. */
+export function linesLeftEmpty(order:Rec|null|undefined):EmptyLine[]{
+ if(order?.emptyLinesAllowed!==true)return [];
+ return recs(order.panels).flatMap(p=>(Array.isArray(p.missingAnalytes)?p.missingAnalytes:[]).map(a=>({testCode:String(p.testCode??""),analyteCode:String(a)})));
+}
+/** A line may be left empty and filled in later, until the report is released. */
+export function mayAddLines(order:Rec|null|undefined,released:boolean,step:string):boolean{
+ if(order?.status==="PROCESSED")return step==="verify"||step==="awaitVerify";
+ return order?.status==="VERIFIED"&&!released&&linesLeftEmpty(order).length>0&&(step==="release"||step==="verify"||step==="awaitVerify");
+}
 /** Whether the order's patient can be called now: only while a specimen is awaited, and only when the service reports calls (lastCalledAt is present). */
 export function canCallPatient(order:Rec|null|undefined):boolean{
  return !!order&&("lastCalledAt" in order)&&(order.status==="ACCEPTED"||order.status==="RECOLLECT_REQUIRED");

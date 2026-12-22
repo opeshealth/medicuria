@@ -8,7 +8,7 @@ import org.medicuria.operations.domain.OperationWorkflow;
 
 /**
  * Consultation fee before triage (owner patient-arrival flow, V486). Every triage arrival is a billable service of kind {@value #KIND}; the
- * capture worker charges it only through the hospital's ACTIVE mapping TRIAGE_ARRIVAL/ARRIVAL and the ACTIVE tariff of the mapped charge code
+ * capture worker charges it only through the hospital's ACTIVE mapping of the arrival's consultation point, else TRIAGE_ARRIVAL/ARRIVAL ({@link ConsultationFeePoints}), and the ACTIVE tariff of the mapped charge code
  * (amount and currency are never in code), on the account of that visit. This service then posts the charge and puts it on a draft invoice,
  * lists the arrivals for the cashier, and lets the cashier issue that invoice and take the payment in one intent. The payment changes the
  * derived visit clearance, which is what releases the patient to the triage call; emergencies never wait for it (M03).

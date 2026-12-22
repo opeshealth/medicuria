@@ -46,7 +46,7 @@ public class DispenseService {
  /** Governed configuration kind DISPENSING (V562), maker-checker like every pharmacy setting. Key PARTIAL_REASON_REQUIRED, body {"required":true|false};
   *  key PARTIAL_REASONS, body {"codes":[...]}. Until the hospital approves a version, the defaults apply: a reason is required, from {@link #DEFAULT_PARTIAL_REASONS}. */
  public static final String DISPENSING_KIND="DISPENSING",PARTIAL_REASON_REQUIRED="PARTIAL_REASON_REQUIRED",PARTIAL_REASONS_KEY="PARTIAL_REASONS",SECOND_CHECK_SCOPE="SECOND_CHECK_SCOPE",
-  COUNSELLING_REQUIRED_FOR="COUNSELLING_REQUIRED_FOR",COUNSELLING_BLOCKS_HANDOVER="COUNSELLING_BLOCKS_HANDOVER",PRESCRIPTION_GROUP_MINUTES="PRESCRIPTION_GROUP_MINUTES";
+  COUNSELLING_REQUIRED_FOR="COUNSELLING_REQUIRED_FOR",COUNSELLING_BLOCKS_HANDOVER="COUNSELLING_BLOCKS_HANDOVER",PRESCRIPTION_GROUP_MINUTES="PRESCRIPTION_GROUP_MINUTES",TECHNICIAN_MAY_DISPENSE="TECHNICIAN_MAY_DISPENSE";
  /** Who is put on the Counselling page when stock is reserved: a medicine new to the patient, a controlled medicine; NONE switches it off. Default: both. */
  static final Set<String> COUNSELLING_CASES=Set.of("NEW_MEDICINE","CONTROLLED","NONE"),DEFAULT_COUNSELLING=Set.of("NEW_MEDICINE","CONTROLLED");
  /** Orders of one patient that arrive within this time share a prescription number (display only). 0 gives every medicine its own number. */
@@ -61,6 +61,29 @@ public class DispenseService {
  private boolean counsellingBlocksHandover(){
   Map<String,Object> body=dispensingSetting(COUNSELLING_BLOCKS_HANDOVER);
   return body!=null&&Boolean.TRUE.equals(body.get("required"));
+ }
+ /**
+  * A pharmacy technician or assistant: may dispense but does not hold the pharmacist's own right to settle exceptions. A person who holds both jobs is a
+  * pharmacist here. Recognised by what is missing, so a right that never arrives can only make somebody a technician, never a pharmacist.
+  */
+ static boolean technician(Actor a){return !a.grants().contains(Perm.EXCEPTION_RESOLVE);}
+ /** The steps that stay with a pharmacist whatever the settings say. */
+ static void pharmacistOnly(Actor a){if(technician(a))throw new Violation("pharmacist_required");}
+ /** Setting TECHNICIAN_MAY_DISPENSE (default yes): the hospital can switch the technician's counter work off. It never adds a right to anybody. */
+ private void technicianAllowed(Actor a){
+  if(!technician(a))return;
+  boolean off=db.scoped(a,()->{Map<String,Object> body=dispensingSetting(TECHNICIAN_MAY_DISPENSE);return body!=null&&Boolean.FALSE.equals(body.get("required"));});
+  if(off)throw new Violation("technician_dispensing_off");
+ }
+ /**
+  * Giving a medicine to a patient with an allergy on record is a pharmacist's decision. An allergy record that could not be read refuses too: it is
+  * never taken as "no allergy". A patient who was not assessed passes, with the warning the screen shows to everybody.
+  */
+ private void technicianAllergyCheck(Actor a,UUID patient){
+  if(!technician(a))return;
+  String state=authority.allergyRead(a,patient).state();
+  if("HAS_ALLERGIES".equals(state))throw new Violation("allergy_needs_pharmacist");
+  if(!"NO_KNOWN_ALLERGIES".equals(state)&&!"NOT_ASSESSED".equals(state))throw new Violation("allergy_status_unread");
  }
  private Set<String> counsellingCases(){
   Map<String,Object> body=dispensingSetting(COUNSELLING_REQUIRED_FOR);
@@ -196,7 +219,7 @@ public class DispenseService {
  }
  /** Drawn "Confirm the stop": the pharmacist writes what was done; the reserved stock is freed and the doctor reads the answer on the prescription. */
  public Reply confirmStop(Actor a,UUID key,UUID id,ConfirmStop b){
-  a.require(Perm.DISPENSE);
+  a.require(Perm.DISPENSE);pharmacistOnly(a);
   String done=Domain.text(b.whatWasDone(),3,1000,"invalid_text").strip();
   return db.command(a,key,"order.stop.confirm",List.of(id,b),()->{
    UUID order=Db.uuid(db.one("SELECT order_ref FROM "+S+"order_stops WHERE stop_id=?",id).get("orderRef"));
@@ -395,7 +418,7 @@ public class DispenseService {
  }
 
  public Reply prepare(Actor a,UUID key,UUID id,Prepare b){
-  a.require(Perm.DISPENSE);
+  a.require(Perm.DISPENSE);technicianAllowed(a);
   if(b.checks()==null||b.checks().size()>64)throw new Violation("malformed_request");
   return db.command(a,key,"prepare",List.of(id,b),()->{
    Map<String,Object> d=lock(id);
@@ -413,6 +436,7 @@ public class DispenseService {
  public Reply requestRelease(Actor a,UUID key,UUID id){
   a.require(Perm.RELEASE_REQUEST);
   if(key==null)throw new Violation("idempotency_key_required");
+  technicianAllowed(a);
   authority.preflight(a);
   TicketRequest request=db.scoped(a,()->{
    Map<String,Object> d=db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=?",id);
@@ -422,6 +446,7 @@ public class DispenseService {
    if(d.get("unitSystem")==null||d.get("unitCode")==null)throw new Violation("unit_system_required");
    return new TicketRequest(ReleaseAuthority.commandId(id,"issue"),id,Db.uuid(d.get("orderRef")),((Number)d.get("orderVersion")).longValue(),Db.uuid(d.get("patientRef")),(String)d.get("reservationDigest"),new Quantity(new BigDecimal(d.get("quantity").toString()),(String)d.get("unitSystem"),(String)d.get("unitCode")));
   });
+  technicianAllergyCheck(a,request.patientRef());
   Ticket t;
   // The derived command id makes a retry after a lost response a replay of the same ticket, so nothing is issued twice.
   try{t=authority.requestTicket(a,request);}catch(OutcomeUnknown e){throw new Violation("release_outcome_unknown",List.of(e.reason()));}
@@ -451,6 +476,7 @@ public class DispenseService {
  public Reply consume(Actor a,UUID key,UUID id){
   a.require(Perm.RELEASE_CONSUME);
   if(key==null)throw new Violation("idempotency_key_required");
+  technicianAllowed(a);
   authority.preflight(a); // an identity failure must surface before the intent commits, so it can never strand the dispense in CONSUME_PENDING
   Consuming step=db.scoped(a,()->{
    Map<String,Object> d=lock(id);
@@ -460,7 +486,11 @@ public class DispenseService {
    if(!"PREPARED".equals(status))throw new Violation("invalid_transition");
    if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
    // The second check: the person who prepared a controlled medicine (or any medicine, when the hospital says so) never takes its release decision.
-   if(Boolean.TRUE.equals(db.one("SELECT "+SECOND_PERSON+" AS two_people FROM "+S+"dispenses d WHERE d.dispense_id=?",id).get("twoPeople"))&&a.id().equals(d.get("preparedBy")))throw new Violation("release_approver_must_be_independent");
+   // It is a pharmacist's check: a technician prepares such a medicine and hands it over, but never releases it.
+   if(Boolean.TRUE.equals(db.one("SELECT "+SECOND_PERSON+" AS two_people FROM "+S+"dispenses d WHERE d.dispense_id=?",id).get("twoPeople"))){
+    pharmacistOnly(a);
+    if(a.id().equals(d.get("preparedBy")))throw new Violation("release_approver_must_be_independent");
+   }
    var live=db.rows("SELECT ticket_id,safety_revision,order_version,reservation_digest,expires_at,status FROM "+S+"release_tickets WHERE dispense_id=? AND status='ISSUED' FOR UPDATE",id);
    if(live.isEmpty())throw new Violation("release_ticket_required");
    Map<String,Object> t=live.getFirst();
@@ -529,7 +559,7 @@ public class DispenseService {
 
  // ------------------------------------------------------------------- M13-S04 physical handover
  public Reply handover(Actor a,UUID key,UUID id,Handover b){
-  a.require(Perm.DISPENSE);
+  a.require(Perm.DISPENSE);technicianAllowed(a);
   Domain.text(b.recipientRef(),1,120,"invalid_text");
   Domain.code(b.recipientCheckCode(),"invalid_code");
   BigDecimal q=Domain.qty(b.quantity());
@@ -719,8 +749,10 @@ public class DispenseService {
   a.require(Perm.DISPENSE);
   String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,400,"invalid_text");
   return db.command(a,key,"order.hold.release",List.of(id,b),()->{
-   Map<String,Object> h=db.one("SELECT status,order_ref FROM "+S+"order_holds WHERE hold_id=? FOR UPDATE",id);
+   Map<String,Object> h=db.one("SELECT status,order_ref,held_by FROM "+S+"order_holds WHERE hold_id=? FOR UPDATE",id);
    if(!"ACTIVE".equals(h.get("status")))throw new Violation("invalid_transition");
+   // A technician lifts only their own hold: another person's hold may be a clinical decision.
+   if(!a.id().equals(Db.uuid(h.get("heldBy"))))pharmacistOnly(a);
    db.jdbc.update("UPDATE "+S+"order_holds SET status='RELEASED',released_by=?,released_at=?,release_reason=?,row_version=row_version+1 WHERE hold_id=?",a.id(),db.ts(db.now()),reason,id);
    db.audit(a,key,"ORDER_HOLD",id,"RELEASED","ACTIVE","RELEASED",m());
    return new Reply(200,m("holdId",id,"orderRef",h.get("orderRef"),"status","RELEASED"));
@@ -757,6 +789,7 @@ public class DispenseService {
  public Reply reviewDecision(Actor a,UUID key,UUID order,ReviewDecision b){
   a.require(Perm.DISPENSE);
   if(b.decision()==null||!REVIEW_DECISIONS.contains(b.decision()))throw new Violation("invalid_code");
+  if("AUTHORIZE".equals(b.decision()))pharmacistOnly(a);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,1000,"invalid_text");
   if(!"AUTHORIZE".equals(b.decision()))Domain.text(note,3,1000,"invalid_text");
   return db.command(a,key,"order.review",List.of(order,b),()->{

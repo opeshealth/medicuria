@@ -144,7 +144,8 @@ test("the grants that open those entries keep every two-person step on two peopl
   clinician:["m31:approve","m31:publish"],surgeon:["m31:approve","m31:publish"],
   anaesthetist:["medication:prescribe","medication:administer","medication:authorize"],theatrenurse:["nursing_task:verify"],
   wardnurse:["imaging:request","imaging:verify"],triagenurse:["observation.verify"],wardmanager:["m24:attendance_capture","m24:leave_request","m24:roster_manage"],
-  pharmtech:["m21:approve","m22:approve","m22:release"],billing:["m21:receive","m21:approve","m24:payroll_approve","m24:payment_confirm","m24:payroll_prepare","m28:export_approve"],
+  // Technicians dispense (22 December 2026) but never take a pharmacist's or an approver's part.
+  pharmtech:["m21:approve","m22:approve","m22:release","pharmacy.exception.resolve","pharmacy.stock.approve","pharmacy.config.review","pharmacy.substitution.approve","medication:override","medication:prescribe","allergy:record"],billing:["m21:receive","m21:approve","m24:payroll_approve","m24:payment_confirm","m24:payroll_prepare","m28:export_approve"],
   storekeeper:["m21:match","m21:approve"],biomedtech:["m36:verify","m36:review","m36:activate"],hrofficer:["m33:account_onboard","m33:account_verify"],
   coveragemaker:["m20:auth_request","m20:auth_record","m20:adjudicate"],privacyreviewer:["m18:proxy_verify","m18:proxy_activate"],
   docauthor:["patient:merge-decide","patient:update"],imagingreporter:["imaging:verify"],dietitian:["allergy:record"],

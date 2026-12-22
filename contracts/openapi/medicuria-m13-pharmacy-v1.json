@@ -630,7 +630,7 @@
     "operationId": "configList",
     "parameters": [
      {
-      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean} and PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}; defaults apply until a version is approved).",
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean}, PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440} and TECHNICIAN_MAY_DISPENSE {\"required\":boolean}, default true; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,
@@ -664,7 +664,7 @@
     "operationId": "configPropose",
     "parameters": [
      {
-      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean} and PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}; defaults apply until a version is approved).",
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean}, PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440} and TECHNICIAN_MAY_DISPENSE {\"required\":boolean}, default true; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,
@@ -1686,7 +1686,7 @@
   },
   "/api/v1/pharmacy/dispenses/{id}/release-consumption": {
    "post": {
-    "description": "Takes the one-use release decision. 403 release_approver_must_be_independent when a controlled medicine (or every medicine, setting DISPENSING/SECOND_CHECK_SCOPE) was prepared by the same person.",
+    "description": "Takes the one-use release decision. 403 release_approver_must_be_independent when a controlled medicine (or every medicine, setting DISPENSING/SECOND_CHECK_SCOPE) was prepared by the same person; 403 pharmacist_required when a technician (no pharmacy.exception.resolve) releases such a medicine; 403 technician_dispensing_off when the hospital switched technician dispensing off.",
     "operationId": "consume",
     "parameters": [
      {
@@ -1734,6 +1734,7 @@
   },
   "/api/v1/pharmacy/dispenses/{id}/release-request": {
    "post": {
+    "description": "Asks the medication service for the release ticket. A technician is refused with 403 allergy_needs_pharmacist when an allergy is on record, 503 allergy_status_unread when the record could not be read, and 403 technician_dispensing_off when switched off.",
     "operationId": "requestRelease",
     "parameters": [
      {

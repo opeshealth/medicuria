@@ -314,8 +314,67 @@ final class LabPgIntegrationTest {
   assertEquals(1L, count("SELECT count(*) FROM lab_critical_notifications WHERE result_id=?", res));
  }
 
+ /** lab.emptyResultLinesAllowed, changed through the settings service as an administrator does. */
+ private void emptyLines(boolean allowed) {
+  var a = fx.ctx(maker);
+  var service = new LabSettingsService(fx.kernel(a));
+  service.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, allowed, "HOSPITAL_POLICY",
+   (Integer) service.view(a).get("version"), Instant.now());
+  assertEquals(allowed, service.view(a).get("emptyLinesAllowed"));
+ }
+
+ @Test void emptyLinesAreReleasedAsNotReportedUnlessTheHospitalWantsEveryLine() throws Exception {
+  ready();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1", "SYN-A2", "SYN-A3")));
+  // default, before any settings row: one verified line is enough, but nothing at all is not, and an unvalidated value still blocks
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  assertEquals(true, orders(clinician).orderDetail(fx.ctx(clinician), r.order()).get("emptyLinesAllowed"));
+  assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now())), "no line has a value");
+  UUID first = enter(tech, r, "SYN-A1", "1", "SYN-U");
+  assertEquals("separation_of_duties", refusal(() -> verify(tech, first)), "the second person is still needed");
+  verify(verifier, first);
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()));
+  UUID late = enter(tech, r, "SYN-A3", "3", "SYN-U"); // a line measured later is still accepted before the release
+  assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now())), "a value waits for validation");
+  verify(verifier, late);
+  UUID report = reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now()).id();
+  assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", report));
+  assertEquals(List.of(Map.of("testCode", "SYN-T1", "analyteCode", "SYN-A2")), reports(clinician).forOrder(fx.ctx(clinician), r.order()).get(0).get("notReported"));
+  // an unchanged report is not issued again; a line measured after the release goes out in a new version, so it is never lost
+  assertEquals("no_verified_amendment", refusal(() -> reports(verifier).amend(fx.ctx(verifier), UUID.randomUUID(), report, "SYN_CORRECTION", null, null, Instant.now())));
+  verify(verifier, enter(tech, r, "SYN-A2", "2", "SYN-U"));
+  UUID second = reports(verifier).amend(fx.ctx(verifier), UUID.randomUUID(), report, "SYN_CORRECTION", null, null, Instant.now()).id();
+  assertEquals(3L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", second));
+  assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", report), "the first version is untouched");
+  // the strict choice applies to orders requested after it; an earlier order keeps its own rule, and the caller cannot change or choose the stamp
+  var before = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  emptyLines(false);
+  var strict = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  verify(verifier, enter(tech, before, "SYN-A1", "1", "SYN-U"));
+  verify(verifier, enter(tech, strict, "SYN-A1", "1", "SYN-U"));
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_orders WHERE order_id=?", before.order()));
+  assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", strict.order()));
+  assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), strict.order(), null, Instant.now())));
+  assertTrue(attempt(fx.ctx(tech), "UPDATE lab_orders SET empty_lines_allowed=true WHERE order_id=?", strict.order()).startsWith("42501"), "the service role cannot change the stamp");
+  try (Connection c = admin()) {
+   SQLException e = assertThrows(SQLException.class, () -> LabFixture.exec(c, "UPDATE lab_orders SET empty_lines_allowed=true WHERE order_id=?", strict.order()));
+   assertEquals("23514", e.getSQLState());
+  }
+ }
+
+ @Test void everyOrderedTestNeedsItsOwnVerifiedLine() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  setUpTest("SYN-T2");
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1", "SYN-T2");
+  verify(verifier, results(tech).enter(fx.ctx(tech), UUID.randomUUID(), r.specimen(), quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now()).id());
+  assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()), "a one-line test still needs its result");
+  assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now())));
+ }
+
  @Test void panelReleaseUsesEveryAnalyteOfTheOrderedRevision() throws Exception {
   ready();
+  emptyLines(false); // the strict choice: every line of the ordered revision
   var makerContext = fx.ctx(maker);
   var catalogue = new LabConfigService(fx.kernel(makerContext));
   var historical = LabFixture.test("SYN-T1", "SYN-SPECIMEN", null);
@@ -853,6 +912,7 @@ final class LabPgIntegrationTest {
 
  @Test void anAnalyteThatCouldNotBeMeasuredIsReportedWithItsReasonAndVerified() throws Exception {
   ready();
+  emptyLines(false);
   fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1", "SYN-A2")));
   var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
   verify(verifier, enter(tech, r, "SYN-A1", "5", "SYN-U"));

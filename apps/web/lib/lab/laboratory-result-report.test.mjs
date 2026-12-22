@@ -94,3 +94,9 @@ test("P03 is bound to the real order: refused without an order or a labelled spe
  const noPatient=presentP03((await loadP03(ORDER,reader({["orders/"+ORDER]:order}))).records,"en").fields;
  assert.deepEqual(noPatient.label_1,{gap:"notRecorded"});assert.deepEqual(noPatient.patient_1,{gap:"notRecorded"});
 });
+
+test("P04 names the lines the released report has no value for",()=>{
+ const records={order:{orderId:ORDER,specimens:[]},results:{results:[{resultId:"r1",testCode:"ECBU",analyteCode:"PH",valueNumeric:"6"}]},reports:{reports:[{reportVersion:1,resultIds:["r1"],notReported:[{testCode:"ECBU",analyteCode:"CASTS"}]}]}};
+ assert.deepEqual(presentP04(records,"en").fields.labResults_1,{value:"ECBU PH: 6\nECBU CASTS: Not reported"});
+ assert.match(presentP04(records,"fr").fields.labResults_1.value,/ECBU CASTS: Non rendu/);
+});

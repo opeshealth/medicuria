@@ -92,7 +92,7 @@ itadmin|fleet||m39:fleet_read,m39:route_read
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
 wardnurse|operations||m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,m31:read,m31:print
-wardmanager|operations||m37:inbox,documents:read,documents:attach,m22:request,m15:read,m15:request,m14:read
+wardmanager|operations||m37:inbox,documents:read,documents:attach,m22:request,m15:read,m15:request,m14:read,m14:book
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
@@ -121,7 +121,7 @@ mortuary|clinical|care|death:mortuary_read,patient:read,patient:view
 # Transfusion nurse: also takes custody of an issued blood unit (the issuer can never receive their own issue). Ward nurses above are the second bedside checker and a receiver.
 transfusionnurse|operations||m15:custody_receive,documents:read,documents:attach
 # Own notification inbox (read only, addressed to the signed-in person).
-imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach
+imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach,m22:request
 imagingreporter|operations||m37:inbox,documents:read,documents:attach
 registrar|operations||m37:inbox,m37:create,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
@@ -172,7 +172,7 @@ analyticschecker|specialty||m17:statistics_read
 # statistician), never an approval, export or settings grant.
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
 # Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
-hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read
 hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,m37:inbox
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
@@ -237,7 +237,7 @@ surgeon|clinical|care|attachment:read,attachment:register,maternity:caesarean_ca
 # Payer authorization: whoever drafts the request (insurance clerk, billing) never records the payer's decision; the claims reviewer records it.
 # Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
 # approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.
-dispatcher|operations||m25:dispatch,m25:track,m25:cancel,m25:escalate,m25:cost,m23:read
+dispatcher|operations||m25:dispatch,m25:track,m25:cancel,m25:escalate,m25:cost,m23:read,m37:inbox
 procurementapprover|operations||m21:close
 # Theatre: the ward nurse receives a patient back from theatre; the receiving ward nurse sees the stay and its bed. The theatre nurse does the
 # checklist, counts and intraoperative record and sees the patient and allergies.
@@ -272,7 +272,14 @@ triagenurse|clinical||observation.read,observation.write
 wardnurse|hr||m24:roster_read
 wardmanager|hr||m24:roster_read,m24:leave_read,m24:attendance_review
 # Pharmacy technician: sees stores stock, requests stock and raises requisitions; approvals stay with the stores and procurement approvers.
-pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create
+pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create,m22:request,m37:inbox
+# Pharmacy technicians dispense at the counter (22 December 2026: in this hospital technicians and assistants dispense, two people are pharmacists).
+# Pharmacy setting TECHNICIAN_MAY_DISPENSE (shipped yes) switches it off. The service knows a technician by the missing pharmacy.exception.resolve and
+# keeps for the pharmacist: an allergy on record, the release of a controlled medicine, another person's hold, the review approval and counselling.
+# Never add here: pharmacy.exception.resolve, pharmacy.stock.approve, pharmacy.config.review, pharmacy.substitution.approve, medication:override.
+pharmtech|pharmacy||pharmacy.dispense,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
+# The name, age and allergies of every registered patient (scope care), and the prescription itself. Reading only, apart from the release steps.
+pharmtech|clinical|care|patient:read,patient:view,facility:view,allergy:read,medication:read,medication:facility,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
 # Accountant: reads payroll and reconciles payments; payroll approval and payment confirmation stay with the payroll approver.
 billing|hr||m24:payroll_read,m24:reconcile
 # Accountant: financial reports and export requests; export approval stays with the analytics checker.
@@ -280,7 +287,7 @@ billing|analytics||m28:read_financial,m28:report_read,m28:report_run,m28:export_
 # Billing supervisor: decides the write-off of a refused claim on Approvals, never one they asked for.
 billingsupervisor|insurance||m20:read,m20:settle
 # Insurance clerk: reads the patient billing account.
-insuranceclerk|operations||m19:read
+insuranceclerk|operations||m19:read,m37:inbox
 # HR officer: reads workforce accounts; preparing them stays with the platform administrator.
 # Human Resources approve the staff accounts and jobs that an administrator prepared (owner decision, December 2026). This one right reads and
 # decides those requests: no preparing, no one-time password, no suspending. Since 22 December 2026 there is no access administrator job (owner:
@@ -332,7 +339,9 @@ gateattendant|operations||m37:inbox
 # Laboratory staff ask the stores for reagents (drawn Stock requests, owner decision 2026-12-21); approving and issuing stay with the stores.
 labtech|operations||m37:inbox,m22:read,m22:request,m19:lab_price_read
 pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request
-pharmacist|clinical||m22:request
+# The pharmacist read allergies as "not known": the right was only on the pharmacy service, and the clinical service answers for a patient in scope
+# (care) only (22 December 2026).
+pharmacist|clinical|care|m22:request,allergy:read
 # Drawn role menus of 18 December 2026: what each new demo sign-in needs to open the entries of its drawn menu (read only unless the menu's own step).
 storesapprover|operations||m21:read
 storessupervisor|operations||m21:read
@@ -375,7 +384,7 @@ wardnurse|reliability||m40:support_request
 registrar|reliability||m40:support_request
 billing|reliability||m40:support_request
 # Document store (operations V1140): images and attachments kept on the hospital backup drive or server.
-midwife|operations||documents:read,documents:attach
+midwife|operations||documents:read,documents:attach,m37:inbox
 bloodbankreview|operations||documents:read,documents:attach
 bloodbanktech|operations||documents:read,documents:attach
 bloodscreenreviewer|operations||documents:read,documents:attach
@@ -384,15 +393,8 @@ transfusionphysician|operations||documents:read,documents:attach
 # Rights the drawn pages of these jobs need (22 December 2026; the owner's rule: follow the drawing, carry on). Reading, own notifications and asking
 # only: nothing here approves, signs or gives a dose.
 dietitian|operations||m37:inbox
-insuranceclerk|operations||m37:inbox
-dispatcher|operations||m37:inbox
 anaesthetist|operations||m37:inbox
-midwife|operations||m37:inbox
 auditor|operations||m33:read,m37:inbox
 auditor|analytics||m28:report_read
 programmesowner|programmes||programmes:coverage:read,programmes:finance:read
-imagingtech|operations||m22:request
 theatrenurse|operations||m22:request
-wardmanager|operations||m14:book
-# The hospital director sees every bed and ward (owner, 22 December 2026: "director and admin and etc should be able to see all staff and beds"). Reading only.
-hospitaldirector|clinical|aggregate|bed:read

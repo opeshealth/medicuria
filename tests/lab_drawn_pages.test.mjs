@@ -183,7 +183,7 @@ test("nothing the older screens did is lost: record page, patient view, request,
  // Steps: cancel before and after collection, the bedside instructions, entry again while nobody validated, one value at a time.
  assert.match(flow,/order\.status==="REQUESTED"\|\|order\.status==="COLLECTED"\)&&<CancelOrder/);
  assert.equal((flow.match(/<CollectionNote order=\{order\}\/>/g)||[]).length,2,"at acceptance and at collection");
- assert.match(flow,/mayEnter=order\.status==="PROCESSED"/);assert.match(flow,/"Include this result","Inclure ce résultat"/);
+ assert.match(flow,/mayEnter=mayAddLines\(order/);assert.match(flow,/"Include this result","Inclure ce résultat"/);
  assert.match(flow,/id="le-pick"/,"the sample is chosen when several are on the bench");
  // Notes on the sign-off, the critical acknowledgement and the corrected report; another reason and another unit for a correction.
  assert.match(flow,/"\/acknowledge",signNote\.trim\(\)\?\{note:signNote\.trim\(\)\}:\{\}/);
@@ -195,3 +195,13 @@ test("nothing the older screens did is lost: record page, patient view, request,
  assert.match(flow,/new Event\(LAB_RESULTS_CHANGED\)\);announceQueueChanged\(\);/);assert.equal((flow.match(/announceLabResults\(\);/g)||[]).length,3);
  assert.match(pages,/"critical\/sweep\/last",true/);assert.match(pages,/<OfferedLabPicker /);assert.match(flow,/t\.rangesMissing/);
 });
+// 22 December 2026 (owner): the laboratory sees, changes, prints and exports its tests with ranges and prices.
+test("the test catalog: scientist proposes, manager approves, and the list prints and exports",()=>{
+ const pages=read(web+"components/lab/LabDrawnPages.tsx"),out=read(web+"components/lab/LabTestListOutput.tsx"),jobs=read("deploy/synthetic/init/job-accounts.catalog");
+ const members=job=>jobs.split("\n").find(l=>l.startsWith(job+"|")).split("|")[2].split(/[,;]/);
+ assert.ok(members("joblaboratoryscientist").includes("labconfigmaker"));assert.ok(!members("joblaboratoryscientist").includes("labconfigchecker"));
+ assert.ok(members("joblaboratorymanager").includes("labconfigchecker"));
+ assert.match(pages,/r\.proposedByMe\?[^:]+:!may\.review\?/,"no approve button on the own proposal, nor without the right");
+ assert.match(pages,/"\/retirement",\{sourceRef:body\.sourceRef\}/,"a new unit removes the range in the old one");
+ assert.match(read(web+"components/print/ListOutput.tsx"),/<PrintLetterhead model=\{model\}/);assert.match(out,/documentKind="LAB_TEST_LIST"/);
+ assert.match(out,/\.\.\.\(prices\?\["prices" as const\]:\[\]\)/,"no price 

@@ -22,7 +22,9 @@ export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):R
   }
   case "REFERENCE_INTERVAL":case "CRITICAL_LIMIT":{
    const b=take(["testCode","analyteCode","unit"]);
-   const bounds=Object.fromEntries(["lowerBound","upperBound"].filter(k=>v(k)).map(k=>[k,v(k)]));
+   // A decimal comma, as French is typed, becomes the point the service reads; anything that is not a number is refused here.
+   const bounds=Object.fromEntries(["lowerBound","upperBound"].filter(k=>v(k)).map(k=>[k,v(k).replace(",",".")]));
+   if(!Object.values(bounds).every(x=>/^-?\d{1,18}(\.\d{1,12})?$/.test(x))||bounds.lowerBound&&bounds.upperBound&&Number(bounds.lowerBound)>Number(bounds.upperBound))return null;
    return b&&Object.keys(bounds).length?{...b,...bounds,sourceRef}:null;
   }
   case "REJECTION_REASON":{const b=take(["reasonCode","display"]);return b?{...b,sourceRef}:null;}

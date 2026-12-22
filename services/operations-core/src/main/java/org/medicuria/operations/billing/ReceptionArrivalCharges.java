@@ -123,7 +123,7 @@ public class ReceptionArrivalCharges {
   OperationWorkflow.Actor actor=ChargeCaptureService.principal(cell,facility);
   if(a.intent()!=null&&!INTENTS.contains(a.intent()))throw new IllegalStateException("unknown_payment_intent");
   return core.scoped(actor,()->{
-   boolean item=capture.record(cell,facility,new ChargeCaptureService.Item(ConsultationFeeService.KIND,a.arrivalRef(),"ARRIVAL","Consultation fee",a.patientRef(),null,BigDecimal.ONE,a.identifiedAt()));
+   boolean item=capture.record(cell,facility,new ChargeCaptureService.Item(ConsultationFeeService.KIND,a.arrivalRef(),ConsultationFeePoints.GENERAL,"Consultation fee",a.patientRef(),null,BigDecimal.ONE,a.identifiedAt()));
    if(a.intent()==null)return item;
    boolean payLater="EMERGENCY_PAY_LATER".equals(a.intent());
    int n=core.jdbc.update("INSERT INTO medicuria_operations.m19_arrival_payment_intents(cell_id,facility_id,arrival_ref,patient_ref,payment_intent,pay_later_reason,decided_by,identified_at,charge_point) "+
