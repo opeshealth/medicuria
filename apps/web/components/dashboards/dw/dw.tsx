@@ -34,7 +34,7 @@ export function Dw({wrap:W,home,children,attrs}:{/** Dw10 or Dw12, imported by t
 export const Head=({icon:I,title,sub,children}:{icon:LucideIcon;title:string;sub:ReactNode;children?:ReactNode})=>
  <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div><div className="cx-acts">{children}</div></div>;
 export const Card=({title,extra,id,children}:{title?:ReactNode;extra?:ReactNode;id?:string;children:ReactNode})=>
- <div className="cx-card" role="region" aria-labelledby={title&&id?id:undefined}>{title&&<div className="ch"><h2 id={id}>{title}</h2>{extra}</div>}{children}</div>;
+ <div className="cx-card" role="region" id={title?undefined:id} aria-labelledby={title&&id?id:undefined}>{title&&<div className="ch"><h2 id={id}>{title}</h2>{extra}</div>}{children}</div>;
 export type Kpi={label:string;value:ReactNode;icon:LucideIcon;tone?:"ok"|"warn"|"urg"|"off";hint?:string;go?:()=>void};
 export const Kpis=({items}:{items:Kpi[]})=><div className="cx-kpis">{items.map(k=>{
  const body=<><span><k.icon aria-hidden="true"/></span><div><small>{k.label}</small><b>{k.value}</b>{k.hint&&<small>{k.hint}</small>}</div></>;

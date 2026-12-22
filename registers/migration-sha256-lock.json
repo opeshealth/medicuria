@@ -239,6 +239,7 @@
     "V1212__clinical_foreign_key_indexes_2.sql": "5ba5a3bd526d9f490fb135b919d43b0d9154513b4600798d83cce7c0cb8accd4",
     "V1213__m11_lab_empty_result_lines_setting.sql": "0e4da3dedac7b8e4224167fc729c137f313a7906c0060caec5434c4bba10c202",
     "V1214__m05_work_by_job_setting.sql": "f6674e8c009dd13c8b6863c609cf9628ee94eb67116b64360174a919e1dd245c",
-    "V1215__m01_identity_document_type_setting.sql": "479fa990375edc12b81a909bf047a511ef142479bb0a2518181e1a9df4e588ae"
+    "V1215__m01_identity_document_type_setting.sql": "479fa990375edc12b81a909bf047a511ef142479bb0a2518181e1a9df4e588ae",
+    "V1216__m04_admission_consent_optional.sql": "d415334d6b5fc39b0583521557b007cab2e702ff2f17cfef51e1ea97500b0d17"
   }
 }

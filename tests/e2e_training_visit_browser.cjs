@@ -170,7 +170,7 @@ async function pointThroughTheScreen(at) {
   await assign.waitFor({ timeout: 20000 });
   await assign.locator("select").nth(0).selectOption("DOCTOR");
   const people = assign.locator("select").nth(1), doctor = people.locator("option").filter({ hasText: DOCTOR_NAME }).first();
-  await doctor.waitFor({ state: "attached", timeout: 15000 });
+  await doctor.waitFor({ state: "attached", timeout: 15000 }).catch(async () => { throw new Error("the doctor cannot be chosen; the list offers: " + (await people.locator("option").allInnerTexts()).join(", ").slice(0, 300)); });
   await people.selectOption(await doctor.getAttribute("value"));
   await accepted(await press(page, assign.getByRole("button", { name: "Assign" }), /\/consultation\/points\/[^/]+\/staff$/), "assigning the doctor");
   await card.locator("ul li").filter({ hasText: DOCTOR_NAME }).first().waitFor({ timeout: 15000 });
@@ -562,6 +562,8 @@ async function collectSample(at, s) {
   const nextMinute = (Math.floor(s.orderedAt / 60000) + 1) * 60000 + 2000 - Date.now();
   if (nextMinute > 0) await sleep(nextMinute);
   const box = await openOrder(page, ROUTES.labOrders, s, "Collect");
+  // The panel reads the sample first ("Loading…"), then shows its number.
+  await box.getByText(/LAB[A-HJ-NP-Z2-9]{10}/).first().waitFor({ timeout: 20000 }).catch(() => {});
   const read = (await box.innerText()).match(/LAB[A-HJ-NP-Z2-9]{10}/);
   must(read, "the collection panel shows no specimen number");
   s.accession = read[0];
@@ -637,7 +639,7 @@ const emergency = { patientId: "" };
 async function emergencyArrival(at) {
   const page = at(await as(WHO.emergency));
   await go(page, ROUTES.emergencyArrival);
-  const form = page.locator("#em-arr form").first();
+  const form = page.locator("form[data-drawn-arrival]").first();
   await form.waitFor({ timeout: 30000 });
   await form.locator('select[name="arrival"]').selectOption("WALK_IN");
   await form.locator("#ei-concern-in").fill("SYNTHETIC chest pain");

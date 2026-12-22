@@ -57,6 +57,14 @@ final class ConsultationFeePgTest {
   assertEquals("FEE_NOT_CONFIGURED",d.visit(visit,patient).get("state"));
  }
 
+ /** The page "Consultation fee" in Billing setup opens before and after a fee is set (it answered nothing at all until 22 December 2026). */
+ @Test void theFeeSetUpPageOpens(){
+  ready();var d=new Desk();
+  var page=new ConsultationFeeSetup(d.f.core,null).read(d.desk);   // no clinical link configured: the points are said to be unread
+  assertEquals(false,page.get("holdsPatient"));assertEquals(false,page.get("pointsAvailable"));
+  assertTrue(((List<?>)page.get("fees")).isEmpty());
+ }
+
  /** Shipped: a price nobody set never stops care. The patient goes on, the reason is kept, and the hospital may choose to hold instead. */
  @Test void anArrivalWithoutAConfiguredFeeGoesOnUnlessTheHospitalHoldsIt(){
   ready();var d=new Desk();UUID visit=UUID.randomUUID(),patient=UUID.randomUUID();

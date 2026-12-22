@@ -40,7 +40,7 @@ public class ConsultationFeeSetup {
       m.put("proposedByMe",a.actor().equals(r.get("created_by")));
       return m;
      }).toList());
-   return null;
+   return out;   // never null: scoped() refuses an empty answer
   });
   Optional<List<Map<String,Object>>> points=points(a);
   // Not readable is said, never shown as "this hospital has no consultation point".
