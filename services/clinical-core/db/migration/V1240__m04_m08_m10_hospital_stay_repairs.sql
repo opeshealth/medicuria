@@ -108,6 +108,7 @@ CREATE TABLE adt_discharge_cancellations (
  FOREIGN KEY (tenant_id, patient_id) REFERENCES patient_master_index(tenant_id, patient_id)
 );
 CREATE INDEX adt_discharge_cancellations_visit ON adt_discharge_cancellations (tenant_id, facility_id, encounter_id);
+CREATE INDEX adt_discharge_cancellations_patient ON adt_discharge_cancellations (tenant_id, patient_id);
 
 -- 3 ------------------------------------------------------------------------------------------------ infusion times, who supplied the medicine
 ALTER TABLE adt_fluid_balance_entries

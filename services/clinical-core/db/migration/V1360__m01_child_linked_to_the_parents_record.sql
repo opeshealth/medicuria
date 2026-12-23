@@ -13,6 +13,7 @@ ALTER TABLE patient_identity_attributes ADD CONSTRAINT patient_identity_attribut
  CHECK ((attribute_kind = 'PARENT') = (related_patient_id IS NOT NULL) AND related_patient_id IS DISTINCT FROM patient_id);
 CREATE UNIQUE INDEX patient_identity_attributes_parent_uq ON patient_identity_attributes(tenant_id, facility_id, related_patient_id, patient_id)
  WHERE status = 'ACTIVE' AND related_patient_id IS NOT NULL;
+CREATE INDEX patient_identity_attributes_related_fk_idx ON patient_identity_attributes (tenant_id, related_patient_id) WHERE related_patient_id IS NOT NULL;
 -- The related record is part of the content no update may change.
 CREATE OR REPLACE FUNCTION m01_identity_attribute_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN

@@ -36,6 +36,8 @@ CREATE TABLE restricted_record_openings (
  FOREIGN KEY (tenant_id, patient_id) REFERENCES patient_master_index (tenant_id, patient_id),
  CONSTRAINT restricted_record_openings_note_with_reason CHECK (note IS NULL OR reason_code IS NOT NULL)
 );
+CREATE INDEX restricted_record_marks_patient_fk ON restricted_record_marks (tenant_id, patient_id);
+CREATE INDEX restricted_record_openings_patient_fk ON restricted_record_openings (tenant_id, patient_id);
 CREATE INDEX restricted_record_openings_patient ON restricted_record_openings (tenant_id, facility_id, patient_id, opened_at DESC);
 CREATE INDEX restricted_record_openings_actor ON restricted_record_openings (tenant_id, facility_id, actor_id, patient_id, opened_at DESC);
 CREATE TABLE restricted_record_settings (

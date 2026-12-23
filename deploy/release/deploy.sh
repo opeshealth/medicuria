@@ -862,7 +862,7 @@ if [ "$REHEARSE" = 1 ]; then
   done
   row_counts > "$WORK/after"; ok=1
   step "rows after the first time"; compare_counts "$WORK/before" "$WORK/after" || ok=0
-  echo "  the largest tables:"; sort -k3,3nr "$WORK/after" | head -n 30 | sed 's/^/    /'
+  echo "  the largest tables:"; sort -k3,3nr "$WORK/after" | awk 'NR<=30{print "    " $0}' # not head: it closes the pipe early, sort is stopped, and the rehearsal ends as if interrupted
   step "the same again, as a repeated release does it"
   STAMP=$(date +%Y%m%d-%H%M%S); apply_all
   row_counts > "$WORK/again"

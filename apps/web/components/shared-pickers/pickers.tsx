@@ -5,7 +5,7 @@ import {ChevronDown,Search as SearchIcon} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {readNamesTogether,rememberedName,type NameRecord} from "../../lib/registry/names-together";
 import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
@@ -178,7 +178,7 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
 
  // The chosen patient's name can arrive just after the click. The shown words then change and lose their selection, and typing would be added behind them.
  const shown=value&&words===null?entry(value):"";
- useEffect(()=>{if(shown&&document.activeElement===box.current)box.current?.select();},[shown]);
+ useLayoutEffect(()=>{if(shown&&document.activeElement===box.current)box.current?.select();},[shown]);
 
  const close=()=>{setOpen(false);setActive("");};
  const reset=()=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);p.run++;setBusy(false);setWords(null);setFound(null);setNote("");close();};
@@ -201,7 +201,8 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
     aria-activedescendant={current?id+"-opt-"+current:undefined} aria-describedby={id+"-status"} aria-description={t.findHint} title={t.findHint}
     value={words??(value?entry(value):"")} maxLength={200} autoComplete="off" spellCheck={false} placeholder={t.choose}
     onClick={()=>setOpen(true)} onFocus={e=>{if(value)e.currentTarget.select();}}
-    onChange={e=>{const next=e.target.value;setWords(next);setOpen(true);if(value)onChange("");search(next.split(" · ")[0],400);}}
+    onChange={e=>{const raw=e.target.value,next=shown&&raw.length>shown.length&&raw.startsWith(shown)?raw.slice(shown.length).trimStart():raw; /* typed behind a chosen patient: only what was typed counts */
+     setWords(next);setOpen(true);if(value)onChange("");search(next.split(" · ")[0],400);}}
     onBlur={e=>{if(document.activeElement!==e.currentTarget)reset();}}
     onKeyDown={e=>{
      if(e.nativeEvent.isComposing)return;
