@@ -52,6 +52,7 @@ public final class EncounterProvisioningHttpHandler implements HttpHandler {
    try{patients.requireActive(id.get(),patient);}
    catch(PatientIdentityJdbc.Refused r){
     if(r.code().equals("patient_merged")){reply(x,409,"patient_merged",rid);return;}
+    if(r.code().equals("patient_deceased")){reply(x,409,"patient_deceased",rid);return;}
     if(r.code().equals("unavailable")){reply(x,503,"unavailable",rid);return;}
     reply(x,404,"not_found",rid);return;
    }

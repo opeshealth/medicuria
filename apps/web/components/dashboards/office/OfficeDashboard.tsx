@@ -1,8 +1,12 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
+import {BedMark} from "../../ui/BedMark";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,BellRing,Check,CircleCheck,ClipboardList,FileCheck,FileText,Filter,Printer,QrCode,Search,ShieldCheck,X} from "lucide-react";
+import {DischargesWaiting} from "../../billing-and-cashier/DischargesWaiting";
+import {InsurerSharesToCheck} from "../../billing-and-cashier/InsurerSharesToCheck";
+import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -516,7 +520,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
       <thead>
        <tr style={{borderBottom:"1px solid var(--border-subtle, #e2e8f0)",textAlign:"left"}}>
         <th style={{padding:"0.5rem"}}>{fr?"Patient":"Patient"}</th>
-        <th style={{padding:"0.5rem"}}>{fr?"Service / Lit":"Ward / Bed"}</th>
+        <th style={{padding:"0.5rem"}}><BedMark/>{fr?"Service / Lit":"Ward / Bed"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"En-cours non facturé (4181)":"Unbilled WIP (4181)"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Facturé dû (4111)":"Billed Due (4111)"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Dette en cours (4181 + 4111)":"Outstanding Debt (4181 + 4111)"}</th>
@@ -537,11 +541,13 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
         const adv=Number(r.depositsHeldMinor??0);
         const net=Number(r.netPayableMinor??0);
         // Only the billing service decides that an account is settled; a missing figure is never read as "cleared".
-        const cleared=r.cleared===true;
+        // The state is the answer the ward gets before it frees the bed (paid, insured, credit, exemption or released by management).
+        const status=dischargeStatus(r,ctx.lang);
+        const cleared=status?status.done:r.cleared===true;
         const bd=(r.chargeBreakdown&&typeof r.chargeBreakdown==="object")?(r.chargeBreakdown as Record<string,number>):{};
         return <tr key={aid} style={{borderBottom:"1px solid var(--border-subtle, #f1f5f9)"}}>
          <td style={{padding:"0.55rem 0.5rem"}}><strong>{pname}</strong></td>
-         <td style={{padding:"0.55rem 0.5rem"}}>{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
+         <td style={{padding:"0.55rem 0.5rem"}}>{r.bedCode?<BedMark/>:null}{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
          <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>
           <div>{fmt(wip,r.currency)}</div>
           <small style={{opacity:0.75,fontSize:"0.75rem"}}>
@@ -554,7 +560,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
          <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}><strong>{fmt(net,r.currency)}</strong></td>
          <td style={{padding:"0.55rem 0.5rem"}}>
           <Badge tone={cleared?"good":"warning"}>
-           {cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
+           {status?status.text:cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
           </Badge>
          </td>
          <td style={{padding:"0.55rem 0.5rem"}}>
@@ -729,6 +735,8 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    </div>}
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
+   {board.id==="finance"&&<DischargesWaiting lang={ctx.lang} digitsOf={c=>ctx.digits[c]} onReleased={refresh}/>}
+   {board.id==="finance"&&<InsurerSharesToCheck lang={ctx.lang} digitsOf={c=>ctx.digits[c]}/>}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
    {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench style={{marginBlockEnd:"var(--space-5)"}}>
     <BillingWorkbench initial="S04" embed/>

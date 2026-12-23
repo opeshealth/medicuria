@@ -338,7 +338,7 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  // The handover note says how many notes wait; while it is read nothing is said, and a read that failed says so and never "none".
  assert.doesNotMatch(t,/handover notes to read|Handover notes could not be read/);
  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/ReceptionDesk.tsx"),"utf8");
- assert.match(src,/setHoCount\(r\.ok&&Array\.isArray\(r\.data\.notes\)\?r\.data\.notes\.length:"failed"\)/);
+ assert.match(src,/const n=r\.ok&&Array\.isArray\(r\.data\.notes\)\?r\.data\.notes\.length:null;lastNotes=n;setHoCount\(n\?\?"failed"\)/);
  assert.match(src,/!canHandover\|\|hoCount===null\?null:hoCount==="failed"\?/);
  for(const w of ['handoverFailed:"Handover notes could not be read."','handoverToRead:"handover notes to read."','handoverFailed:"Les notes de transmission n’ont pas pu être lues."','handoverToRead:"notes de transmission à lire."'])assert.ok(src.includes(w),w);
  // Before the arrivals read answers, no count is printed as zero.
@@ -445,14 +445,20 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  // The desk calls and reads through the front-desk queue (consultation:arrival), never the clinical queue that needs triage:read / triage:queue.
  assert.match(src,/useRead<\{entries:Entry\[\]\}>\(RECEPTION_QUEUE_API,/);assert.doesNotMatch(src,/\bQUEUE_API\b|postQueueAction/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
  // The duplicate check reads the register before a record is made; a failed read stops the save.
- assert.match(src,/if\(found===null\)\{setError\(t\.searchFailed\);return;\}/);
+ assert.match(src,/if\(found===null&&!unchecked\)\{setError\(limited\?t\.searchLimited:t\.searchFailed\);return;\}/);
+ // The limit per minute: asked again for a few seconds, never for an emergency, which is registered whatever the limit says.
+ assert.match(src,/why!=="rate_limited"\)return found;/);assert.match(src,/if\(emergency\|\|!here\.current\|\|Date\.now\(\)>=until\)\{limited=true;return null;\}/);
+ assert.match(src,/unchecked=found===null&&limited&&emergency;/);assert.match(src,/if\(typed\.current!==v\)\{setError\(t\.changedWhileChecking\);return;\}/);
+ assert.equal((src.match(/searchWaiting:"/g)??[]).length,2);assert.equal((src.match(/notChecked:" (?:The check|La recherche)/g)??[]).length,2);
+ assert.match(src,/nearRead\.includes\(null\)\?null:/,"a refused near-name search stops the save too");
+ assert.match(src,/map\(w=>\[nameWords\(w\),w\] as const\)\.filter\(/,"the same words are searched once: the service limits searches per minute");
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.
   const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/reception-overrides.css"),"utf8");
   assert.match(css,/\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 32px;\s*min-height: var\(--control-height\)/);
   assert.match(css,/@media \(max-width:767px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
  assert.match(src,/sexShort\(/);assert.doesNotMatch(src,/"other"|"unknown"|intersex/);
  // Health IDs are read from OHN links only, never created here.
- assert.match(src,/\/api\/programmes\/proxy\/identity-links\?patient=/);assert.doesNotMatch(src,/identity-links"[^\n]*POST/);
+ assert.match(src,/\/api\/programmes\/proxy\/identity\/health-id-links\?patientRef=/);assert.doesNotMatch(src,/(?:identity|health-id)-links[^\n]*POST/);
 });
 
 test("registration: a failed or missing duplicate check can never be ticked past",()=>{

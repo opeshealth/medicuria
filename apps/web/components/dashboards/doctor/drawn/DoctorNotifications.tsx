@@ -22,11 +22,13 @@ import {uuidV4} from "../../../../lib/uuid";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {showTime,facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {facilityDay} from "../../../../lib/facility-format";
-import {useJsonRead} from "../DrawnMore";
+import {shownPhase,useJsonRead} from "../DrawnMore";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {Btn,Card,Head,Page,Panel,Pill,Table,Tabs,Unread,cx,fill,useLang,type Lang} from "./Kit";
 import {NotificationPrefs} from "./NotificationPrefs";
 import {useDrawnReception} from "../../../app-shell/ShellControls";
 import {noticeWhen} from "../../../../lib/app-shell/notice-words";
+import {notificationHref} from "../../../../lib/notification-links";
 import {markNoticesRead,noticeFacts} from "../../../../lib/app-shell/notice-read";
 import {NurseReportForDoctor} from "../../../nursing/NurseReportForDoctor";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
@@ -103,6 +105,8 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  const router=useRouter();
  const [again,setAgain]=useState(0);
  const inbox=useJsonRead<Item[]>("/api/operations/proxy/connectors/M37/inbox",parseInbox,again);
+ // New messages appear by themselves; the list, the opened one and what is typed stay on screen while it reads.
+ useAutoRefresh(()=>setAgain(n=>n+1));
  // Ids the service confirmed as read since the inbox was fetched, so opening one does not reload the page under the reader.
  const [marked,setMarked]=useState<ReadonlySet<string>>(new Set());
  const items=useMemo(()=>(inbox.data??[]).map(i=>!i.read&&marked.has(i.id)?{...i,read:true}:i),[inbox.data,marked]);
@@ -110,8 +114,8 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  // The reception drawing's page: null for every other role, whose page stays as it is.
  const desk=useDrawnReception(),wanted=useSearchParams()?.get("item")??null;
  const [q,setQ]=useState(""),[page,setPage]=useState(1);
- // Opened from the bell on one notification.
- useEffect(()=>{if(desk&&wanted){setChosen(wanted);setView("detail");}},[desk,wanted]);
+ // Opened from the bell on one notification: its own page for reception, the preview beside the list for every other role.
+ useEffect(()=>{if(!wanted)return;setChosen(wanted);if(desk)setView("detail");},[desk,wanted]);
  useEffect(()=>setPage(1),[q,tab,day,typeF]);
  const openOne=(id:string)=>{setChosen(id);setProblem("");setView("detail");};
  // Back to the list drops ?item=, so the same notification can be opened from the bell again.
@@ -120,7 +124,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  /** Empty when acknowledged, otherwise the service's code. The note is sent only by a page that offers the field; the service decides whether it is needed. */
  const ack=useCallback(async(id:string,note?:string):Promise<string>=>{let key=keys.current.get(id);if(!key){key=uuidV4();keys.current.set(id,key);}
   try{const r=await fetch("/api/operations/proxy/connectors/M37/"+encodeURIComponent(id)+"/acknowledge",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify(note===undefined?{}:{note})});
-   if(r.status>0&&r.status<500)keys.current.delete(id);if(r.ok)return "";
+   if(r.status>0&&r.status<500&&r.status!==401)keys.current.delete(id);if(r.ok)return "";
    const b=await r.json().catch(()=>null) as {error?:unknown}|null;return typeof b?.error==="string"?b.error:"failed";}catch{return "failed";}},[]);
  const markRead=useCallback(async(ids:string[])=>{const done=await markNoticesRead(ids);
   if(done.size){setMarked(m=>new Set([...m,...done]));window.dispatchEvent(new Event("medicuria:inbox-updated"));}
@@ -140,7 +144,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  const types=useMemo(()=>[...new Set(items.map(i=>i.templateRef).filter((x):x is string=>!!x))].sort(),[items]);
  const words=q.trim().toLowerCase();
  const list=byTab.filter(i=>(!desk||!words||[i.title,i.body,i.patientName,i.reference].filter(Boolean).join(" ").toLowerCase().includes(words))&&(!typeF||i.templateRef===typeF)&&(day==="all"||!i.createdAt?day==="all":(facilityDay(i.createdAt,zone)===today)===(day==="today")));
- const ready=inbox.phase==="ready";
+ const inboxPhase=shownPhase(inbox),ready=inboxPhase==="ready";
  const pick=items.find(i=>i.id===chosen)??null;
  // As drawn for reception, a notification that is previewed or opened is marked read, once. Other roles mark read with the button only.
  const toRead=desk&&pick&&!pick.read?pick.id:null,tried=useRef<string|null>(null);
@@ -154,7 +158,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
   const close=<Btn tall icon={X} onClick={()=>router.back()}>{t.close}</Btn>;
   if(!pick)return <Page data-drawn-doctor="notification">
    <Head icon={BellRing} title={t.notification} id="nt-title" actions={<><Btn tall icon={ArrowLeft} onClick={toList}>{t.backList}</Btn>{close}</>}/>
-   <Unread phase={inbox.phase} lang={lang} what={t.what}/>{ready&&<p className={cx.empty} role="status">{t.notFound}</p>}</Page>;
+   <Unread phase={inboxPhase} lang={lang} what={t.what}/>{ready&&<p className={cx.empty} role="status">{t.notFound}</p>}</Page>;
   const record=pick.reference||pick.patientName||"—",todo=pick.acked?null:actionNeeded(pick)||urgent(pick)?t.mustAck:t.noAction;
   if(view==="print"){
    const place=hospital.values,city=place.city;
@@ -203,7 +207,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
    <div className={cx.grid2}>
     <Card icon={Bell} title={t.title} id="nt-list">
      {problem&&<p className={cx.note} role="alert">{problem}</p>}
-     <Unread phase={inbox.phase} lang={lang} what={t.what}/>
+     <Unread phase={inboxPhase} lang={lang} what={t.what}/>
      {ready&&<>{desk&&list.length===0?<p className={cx.empty}>{t.noMatch}</p>:<Table lang={lang} caption={t.title} empty={list.length===0} cols={[{icon:Bell,label:t.notification},{icon:Shapes,label:t.type},{icon:Clock,label:t.when},{icon:Tag,label:t.marks},{icon:MousePointerClick,label:t.actionCol}]}>
       {shown.map(i=><tr key={i.id} data-unread={i.read?undefined:""}><td>{desk?<button type="button" className={nt.pick} aria-pressed={chosen===i.id} onClick={()=>setChosen(i.id)}><b className={cx.n}>{i.title||"—"}</b>{(i.body||i.patientName)&&<small>{i.body||i.patientName}</small>}</button>
         :<><b className={cx.n}>{i.title||"—"}</b>{i.patientName&&<small>{i.patientName}</small>}</>}</td>
@@ -222,7 +226,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
       {pick.patientName&&<p>{pick.patientName}</p>}{pick.body&&<p className={nt.text}>{pick.body}</p>}
       {/* a nurse's report to the doctor: who, what and when, with the patient to open (nothing for any other message) */}
       {pick.templateRef==="staff-message"&&<NurseReportForDoctor messageId={pick.id}/>}<small>{pick.createdAt?showTime(pick.createdAt):"—"}</small>
-      <div className={cx.acts}>{!pick.acked&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}</div></>}
+      <div className={cx.acts}>{!pick.acked&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}<Btn tall icon={ExternalLink} href={notificationHref(pick.id)}>{t.details}</Btn></div></>}
     </Card>
    </div>
   </Panel>

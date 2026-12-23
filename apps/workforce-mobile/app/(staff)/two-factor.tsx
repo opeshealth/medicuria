@@ -13,12 +13,12 @@ import { signInSecurityPage } from '../../src/security/twoFactor';
 const TEXT = {
   en: {
     body: 'Two-step sign-in, recovery codes and password reset are managed on the Medicuria sign-in page, so they stay the same on the web and on this phone.',
-    open: 'Open sign-in security page',
+    open: 'Open',
     missing: 'The sign-in address is not set in this app. Ask the IT administrator.',
   },
   fr: {
     body: 'La connexion en deux étapes, les codes de secours et la réinitialisation du mot de passe se gèrent sur la page de connexion Medicuria, pour rester identiques sur le web et sur ce téléphone.',
-    open: 'Ouvrir la page de sécurité de connexion',
+    open: 'Ouvrir',
     missing: 'L’adresse de connexion n’est pas configurée dans cette application. Contactez l’administrateur informatique.',
   },
 } as const;

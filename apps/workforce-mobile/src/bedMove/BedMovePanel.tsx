@@ -9,6 +9,9 @@ import { P, useCan } from '../medicuria/permissions';
 import { errorText } from '../consult/text';
 import { Pick } from '../allergy/AllergyPanel';
 import { beds, freeBed, MOVE_REASONS, moveToBed, placement, wards, type Bed, type Placement, type WardSummary } from './api';
+import { ApiError } from '../api/client';
+import { showDateTime } from '../drawn/wire/util';
+import { maybeRecorded } from '../ward/answers';
 import { useBedMoveText } from './text';
 
 export function BedMovePanel({ encounterId }: { encounterId: string }) {
@@ -18,6 +21,7 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
   const canRead = useCan(P.bedRead);
   const can = canAssign && canRead;
   const [place, setPlace] = useState<Placement | null | 'none'>(null);
+  const [placeErr, setPlaceErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<WardSummary[] | null>(null);
   const [ward, setWard] = useState<WardSummary | null>(null);
@@ -29,7 +33,7 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
   const [busy, setBusy] = useState(false);
   const key = useRef(idempotencyKey());
 
-  const loadPlace = useCallback(() => { placement(encounterId).then(setPlace, () => setPlace('none')); }, [encounterId]);
+  const loadPlace = useCallback(() => { setPlaceErr(null); placement(encounterId).then(setPlace, (e) => { if (e instanceof ApiError && e.status === 404) setPlace('none'); else setPlaceErr(errorText(e, language)); }); }, [encounterId, language]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (can) loadPlace(); }, [can, loadPlace]);
   if (!can) return null;
@@ -40,7 +44,7 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
     if (!target) return;
     setBusy(true);
     try { const r = await moveToBed(encounterId, target.bedId, reason as typeof MOVE_REASONS[number], key.current); setMsg({ ok: true, text: r.replay ? t.replay : t.moved }); setOpen(false); loadPlace(); }
-    catch (e) { setMsg({ ok: false, text: errorText(e, language) }); }
+    catch (e) { if (!maybeRecorded(e)) key.current = idempotencyKey(); setMsg({ ok: false, text: errorText(e, language) }); }
     finally { setBusy(false); }
   };
   const free = bedList?.filter(freeBed) ?? [];
@@ -48,8 +52,8 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
   return (
     <Card style={{ gap: space(3) }}>
       <AppText variant="headline" accessibilityRole="header">{t.move}</AppText>
-      {place === null ? <StateView kind="loading" message={t.loading} /> : place === 'none' ? <AppText>{t.notPlaced}</AppText>
-        : <ListRow title={`${place.ward} · ${t.bed} ${place.bed}`} subtitle={`${t.current} · ${t.since} ${new Date(place.assignedAt).toLocaleString()}`} />}
+      {placeErr ? <StateView kind="error" message={placeErr} onRetry={loadPlace} retryLabel={t.retry} /> : place === null ? <StateView kind="loading" message={t.loading} /> : place === 'none' ? <AppText>{t.notPlaced}</AppText>
+        : <ListRow title={`${place.ward} · ${t.bed} ${place.bed}`} subtitle={`${t.current} · ${t.since} ${showDateTime(place.assignedAt, language)}`} />}
       {!open ? (place !== 'none' && place ? <RowAction label={t.move} icon="swap" tone="primary" onPress={start} /> : null) : (
         <View style={{ gap: space(3) }}>
           {err ? <StateView kind="error" message={err} onRetry={start} retryLabel={t.retry} /> : null}
@@ -62,12 +66,12 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
           )) : (
             <>
               <ListRow title={`${t.ward}: ${ward.name || ward.ward}`} actions={<RowAction label={t.chooseWard} icon="back" onPress={() => setWard(null)} />} />
-              {!bedList ? <StateView kind="loading" message={t.loading} /> : free.length === 0 ? <StateView kind="empty" message={t.noFree} /> : (
+              {!bedList ? (err ? null : <StateView kind="loading" message={t.loading} />) : free.length === 0 ? <StateView kind="empty" message={t.noFree} /> : (
                 <>
                   <AppText variant="secondary" weight="semibold">{t.chooseBed}</AppText>
-                  <Pick label={t.bed} options={free.map((b) => b.bedId)} value={target?.bedId ?? ''} onChange={(id) => setTarget(free.find((b) => b.bedId === id) ?? null)}
+                  <Pick label={t.bed} options={free.map((b) => b.bedId)} value={target?.bedId ?? ''} onChange={(id) => { key.current = idempotencyKey(); setTarget(free.find((b) => b.bedId === id) ?? null); }}
                     names={Object.fromEntries(free.map((b) => [b.bedId, b.bed]))} />
-                  <Pick label={t.reason} options={MOVE_REASONS} value={reason} onChange={(v) => setReason(v || reason)} names={t.v} />
+                  <Pick label={t.reason} options={MOVE_REASONS} value={reason} onChange={(v) => { key.current = idempotencyKey(); setReason(v || reason); }} names={t.v} />
                   {target ? <RowAction label={t.confirm(`${ward.name || ward.ward} · ${t.bed} ${target.bed}`)} icon="tick" tone="primary" disabled={busy} onPress={move} /> : null}
                 </>
               )}

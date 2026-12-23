@@ -48,6 +48,22 @@ public class Platform {
 
  @Bean Clock clock(){return Clock.systemUTC();}
 
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ /**
+  * The rights of a verified token this service knows. One it does not know gives nothing and is named once in the server log: it must not lock the
+  * person out, for a job can get a new right before every service runs the version that knows it. Nothing known at all is a refusal.
+  */
+ static Set<String> known(List<?> grants){
+  if(grants==null||grants.isEmpty()||grants.size()>512)throw new Violation("grant_denied");
+  Set<String> kept=new java.util.HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&Perm.ALL.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Violation("grant_denied");
+  return Set.copyOf(kept);
+ }
  /** Verified JWT (issuer, audience, signature validated by Spring) to scoped actor. */
  public static Actor actorFrom(Jwt jwt,Instant now){
   if(jwt==null)throw new Violation("identity_denied");
@@ -56,9 +72,7 @@ public class Platform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.isEmpty()||grants.size()>64)throw new Violation("grant_denied");
-   Set<String> distinct=new HashSet<>(grants);
-   if(distinct.size()!=grants.size()||!Perm.ALL.containsAll(distinct))throw new Violation("grant_denied");
+   Set<String> distinct=known(grants);
    Number exp=jwt.getClaim("medicuria_grant_expires");
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");

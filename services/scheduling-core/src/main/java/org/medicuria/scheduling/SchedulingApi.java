@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import static org.medicuria.scheduling.SchedulingApplication.*;
 import static org.medicuria.scheduling.SchedulingStore.*;
 
+/**
+ * Addresses of the appointments service. It only reads the request; rights and rules are in the store.
+ */
 @RestController
 @RequestMapping("/api/v1/scheduling")
 public class SchedulingApi {

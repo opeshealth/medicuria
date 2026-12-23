@@ -18,6 +18,10 @@ import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
+/**
+ * Starts the insurance service and holds its door: the token must come from the configured issuer for this service, unknown permissions are dropped, and
+ * an error answer never shows a class name or a stack trace.
+ */
 @SpringBootApplication
 public class InsuranceApplication{
  public static void main(String[] args){SpringApplication.run(InsuranceApplication.class,args);}
@@ -37,20 +41,38 @@ public class InsuranceApplication{
   "m20:coverage","m20:eligibility","m20:auth_request","m20:auth_record","m20:claim_prepare","m20:claim_validate",
   "m20:claim_submit","m20:adjudicate","m20:adjudicate_confirm","m20:appeal","m20:appeal_record","m20:settle","m20:cancel",
   // Decides the write-off of a refused claim (drawing 1, Approvals: the finance manager). It never records money received, which is m20:settle.
-  "m20:writeoff_decide");
+  "m20:writeoff_decide",
+  // The reception desk: the recorded cover of one named patient with the insurer's name, to compare with the card in hand. No list, no claim, no amount.
+  "m20:cover_read");
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}
  }
+ /**
+  * The rights of this service that the token carries. A right this service does not know (another service's, or one of a newer or older release) is left
+  * out and named in the log once: it gives nothing, and it does not take the person's other rights away. Without any known right the answer is grant_denied.
+  */
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ static Set<String> known(List<?> grants,Set<String> known){
+  if(grants==null||grants.isEmpty()||grants.size()>MAX_GRANTS)throw new Problem("grant_denied");
+  Set<String> kept=new HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&known.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Problem("grant_denied");
+  return kept;
+ }
+ private static final int MAX_GRANTS=512;
+
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Problem("identity_denied");
    UUID id=UUID.fromString(jwt.getSubject());
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
-   List<String> perms=jwt.getClaimAsStringList("medicuria_permissions");
-   if(perms==null||perms.size()<1||perms.size()>64||new HashSet<>(perms).size()!=perms.size()
-     ||!PERMISSIONS.containsAll(perms))throw new Problem("grant_denied");
+   Set<String> perms=known(jwt.getClaimAsStringList("medicuria_permissions"),PERMISSIONS);
    Number exp=jwt.getClaim("medicuria_grant_expires");
    if(exp==null||exp.longValue()<=now.getEpochSecond()||exp.longValue()>now.getEpochSecond()+900)
     throw new Problem("grant_expired");

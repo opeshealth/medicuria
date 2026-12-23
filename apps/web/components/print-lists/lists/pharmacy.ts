@@ -1,3 +1,4 @@
+/** Printed lists of the pharmacy. Every page is read, and one that fails stops the list, so a short list never looks complete. */
 import {BookOpen,CalendarClock,ClipboardCheck,Layers,Pill,ShieldAlert,TrendingDown,Truck} from "lucide-react";
 import {readAllPages} from "../../../lib/pharmacy/formulary-pages.mjs";
 import {mayRead} from "../../../lib/app-shell/viewer-access";

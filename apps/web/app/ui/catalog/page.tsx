@@ -1,3 +1,4 @@
+/** Design catalogue: every screen in the register, by module. */
 import {Files,Library,Monitor,Stethoscope,User,Workflow,Wrench} from "lucide-react";
 import Link from "next/link";
 import {catalogPath} from "../../../lib/app-shell/public-page-routes.mjs";

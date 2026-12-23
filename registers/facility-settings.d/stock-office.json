@@ -398,5 +398,41 @@
   "min": 0,
   "max": 1,
   "basis": "Drawing 7-stock-office.html: issue or adjust it to zero first (defaults follow the drawing). With 1, what is left on the shelf stays visible and is used up, transferred, returned or written off afterwards."
+ },
+ {
+  "key": "recall_answers_required_to_close",
+  "module": "M22",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "labelEn": "A recall is closed only after every department that received the batch has answered (1 = yes, 0 = no)",
+  "labelFr": "Un rappel n'est clôturé qu'après la réponse de chaque service ayant reçu le lot (1 = oui, 0 = non)",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Drawing 7-stock-office.html: a recall is open while a department that received the batch has not answered. The stock office can write down the answer of a department that has nobody to do it."
+ },
+ {
+  "key": "recall_close_releases_stock",
+  "module": "M22",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "labelEn": "Closing a recall puts the stock still held back into use (1 = yes, 0 = no: it must first be destroyed or returned to the supplier)",
+  "labelFr": "La clôture d'un rappel remet en service le stock encore bloqué (1 = oui, 0 = non : il doit d'abord être détruit ou retourné au fournisseur)",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "basis": "A recalled batch leaves by destruction or return to the supplier (WHO good storage and distribution practices, TRS 1025 Annex 7); closing the record alone never puts it back into use unless the hospital decides so."
  }
 ]

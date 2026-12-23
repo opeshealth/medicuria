@@ -259,12 +259,22 @@ async function register(page, lang, s) {
   if (real.length) { await reg.locator("#rx-reg-idn").fill(`SYN${uniq}${++documentsMade}`.toUpperCase()); await reg.locator("#rx-reg-iss").fill("SYNTHETIC"); }
   await reg.locator("[data-reception-consent]").selectOption("notpossible");
   const watch = () => [awaitResponse(page, r => isPost(r, /\/api\/registry\/proxy\/register$/)), awaitResponse(page, r => isPost(r, /consent-followups$/))];
-  let [saved, follow] = watch();
-  await reg.locator("[data-reception-save-patient]").click();
+  let saved, follow;
   // A record with the same name or phone (every run registers the same synthetic number): the desk sends nothing and asks to rule it out first.
   const tick = pref(reg.locator("[data-reception-not-same]"), reg.locator('[role=alert] input[type="checkbox"]')).first();
-  const asked = tick.waitFor({ state: "visible", timeout: 20000 }).then(() => null, () => undefined);
-  let sr = await Promise.race([saved, asked]);
+  // The service limits searches per person and minute, and this run searches faster than a person: the desk then says so and saves nothing.
+  // Like the receptionist, wait for the minute to pass and press Save again (once).
+  const limited = reg.getByRole("alert").filter({ hasText: /in one minute|en une minute/ }).first();
+  const press = async () => {
+    [saved, follow] = watch();
+    await reg.locator("[data-reception-save-patient]").click();
+    const none = p => p.then(() => {}, () => new Promise(() => {}));   // a wait that ran out decides nothing
+    return Promise.race([saved.catch(() => undefined), none(tick.waitFor({ state: "visible", timeout: 20000 })).then(() => null),
+      none(limited.waitFor({ state: "visible", timeout: 20000 })).then(() => "limited")]);
+  };
+  let sr = await press();
+  if (sr === "limited") { await page.waitForTimeout(61000); sr = await press(); }
+  if (sr === "limited") throw new Error("the patient search limit still refused the save after a minute");
   if (sr === undefined) throw new Error("registration was not sent and no duplicate question was shown");
   if (sr === null) {
     await tick.check();
@@ -283,7 +293,9 @@ async function register(page, lang, s) {
   const attrs = sql(CLIN, `SELECT count(*) FROM patient_identity_attributes WHERE patient_id='${s.patientId}'`);
   if (Number(attrs) < 3) throw new Error(`only ${attrs} contact/address/ID attributes were kept`);
   // With ?arrival= the desk returns to Confirm identity with the patient chosen.
-  await page.waitForURL(u => u.searchParams.get("desk") === "identify" && u.searchParams.get("patient") === s.patientId, { timeout: 15000 });
+  // The address names the desk only; the patient travels in the history entry (lib/patient-context/plain-address.ts).
+  await page.waitForURL(u => u.searchParams.get("desk") === "identify" && !u.searchParams.has("patient"), { timeout: 15000 });
+  await waitUntil(page, id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, 15000);
 }
 async function registerReplay(page, lang, s) {
   const again = await replay(page, s.regCap);
@@ -468,7 +480,7 @@ async function wrongRole(page, lang, s) {
 }
 
 // Unsaved entries on Register patient (m01.reception.unsavedChangesWarning, reception-kit.tsx useUnsavedWarning): ON -> leaving by a menu link
-// with typed entries asks (window.confirm, while html carries data-reception-unsaved-dialog) and, answered "stay", keeps the page;
+// with typed entries asks (the shared dialog, while html carries data-reception-unsaved-dialog) and, answered "stay", keeps the page;
 // OFF (default) -> leaves freely. Both values are proven; the setting is restored in finally.
 async function unsavedGuard(page, lang, value) {
   const t = T[lang];
@@ -483,20 +495,12 @@ async function unsavedGuard(page, lang, value) {
     const away = page.locator('#app-sidebar nav a[href^="/workforce"]:not([href*="desk=register"])').first(); // the closed profile menu has links too
     if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
     if (!(await away.isVisible())) await shellControls.openPhoneMenu(page); // a phone keeps the menu closed
-    let asked = null;
-    // The page is frozen while the browser asks, so nothing can be read from it then: the mark is noted by the page itself as it asks.
-    await page.evaluate(() => {
-      const ask = window.confirm.bind(window);
-      window.__unsavedHook = null;
-      window.confirm = words => { window.__unsavedHook = document.documentElement.hasAttribute("data-reception-unsaved-dialog"); return ask(words); };
-    });
-    const onDialog = async d => { asked = { message: d.message() }; await d.dismiss(); };
-    page.on("dialog", onDialog);
-    try { await away.click(); await page.waitForTimeout(1500); } finally { page.off("dialog", onDialog); }
+    // The question is the shared dialog of the app (reception-kit.tsx, confirmAccessible), not the browser's own box.
+    const asked = await settingsKit.leaveAndStay(page, lang, () => away.click());
     const desk = new URL(page.url()).searchParams.get("desk");
     if (value === "ON") {
       if (!asked) throw new Error("unsavedChangesWarning=ON: leaving with typed entries did not ask");
-      if ((await page.evaluate(() => window.__unsavedHook)) !== true) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
+      if (!asked.marked) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
       if (desk !== "register") throw new Error("unsavedChangesWarning=ON: answering stay still left the page");
     } else {
       if (asked) throw new Error(`unsavedChangesWarning=OFF: leaving asked "${asked.message}"`);
@@ -701,7 +705,11 @@ async function emergencyPayLater(page, lang, vp, on) {
       if (!text.includes(words)) throw new NotVerified(`ON: queued and paymentDeferred=true, but "${words}" is not shown (stage "${stage}")`);
     } else {
       if (rel.released) throw new Error("OFF: emergency pay-later reached the queue without the cashier");
-      if (stage !== t.chips[2]) throw new Error(`OFF: stage "${stage}", expected ${t.chips[2]} (release: ${rel.blockedReason})`);
+      // Payment is asked for at the triage desk here (charge point TRIAGE): the call itself is refused until the cashier has the money, and
+      // reception's row says the same.
+      if (!rel.steps.some(x => x.step === "triage-QUEUE_CALL" && /payment_not_cleared/.test(x.detail ?? "")))
+        throw new Error(`OFF: the triage call was not refused for payment (stage "${stage}", release: ${rel.blockedReason})`);
+      if (stage !== t.chips[2]) throw new Error(`OFF: triage holds the patient for payment, but reception shows "${stage}"`);
     }
   } finally { const w = await h.restore(); if (w) console.log(w); }
 }

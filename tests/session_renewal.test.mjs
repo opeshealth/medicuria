@@ -18,13 +18,13 @@ const now=()=>Math.floor(Date.now()/1000);
 const reply=(status,body)=>({status,ok:status===200,json:async()=>body});
 
 /** Loads a route with small stand-ins; tokens are names of claims in `known`. */
-function route(file,{known,answer,ended=[]}){
+function route(file,{known,answer,ended=[],channel=null,issuer=true}){
  const js=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  class Reply{constructor(body,status){this.body=body;this.status=status;this.set={};this.cookies={set:(name,value,options)=>{this.set[name]={value,...options};}};}
   static json(body,init={}){return new Reply(body,init.status??200);} static redirect(to,status){return new Reply(String(to),status);}}
  const calls=[],mod={exports:{}};
  const ops={OPS_COOKIE:{token:TOKEN,csrf:CSRF,state:"s",verifier:"v",reviewer:"r",demoRole:"d"},opsConfig:()=>({issuer:"i",clientId:"web",clientSecret:"secret"}),opsCheckOrigin:()=>true,opsCheckCsrf:()=>true,
-  opsCookieOptions:(extra={})=>({httpOnly:true,path:"/",sameSite:"lax",...extra}),opsDiscovery:async()=>({token_endpoint:"https://issuer.test/token"})};
+  opsCookieOptions:(extra={})=>({httpOnly:true,path:"/",sameSite:"lax",...extra}),opsDiscovery:async()=>{if(!issuer)throw new Error("unreachable");return {token_endpoint:"https://issuer.test/token"};}};
  const clear=response=>{response.cookies.set(HELD,"",{maxAge:0});response.cookies.set(MARKER,"",{maxAge:0});};
  new Function("require","module","exports",js)(name=>{
   if(name==="next/server")return {NextResponse:Reply};
@@ -34,7 +34,7 @@ function route(file,{known,answer,ended=[]}){
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER:MARKER,SCREEN_LOCK_ROUTE:LOCK};
   if(name.endsWith("scope-key.mjs"))return {sessionTag:(sub,at)=>sub+":"+(at??"")};
   if(name.endsWith("return-page.mjs"))return {clearReturnPage:response=>{for(const n of ["return","person"])response.cookies.set(n,"",{maxAge:0});}};
-  if(name.endsWith("session-renewal.mjs"))return {...renewal,signinChannel:()=>null,reportSignOut:async claims=>{ended.push(claims?.sid??null);return true;},renewToken:async token=>{calls.push(token);return answer;}};
+  if(name.endsWith("session-renewal.mjs"))return {...renewal,signinChannel:()=>channel,reportSignOut:async claims=>{ended.push(claims?.sid??null);return true;},renewToken:async token=>{calls.push(token);return answer;}};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
  const ask=(cookies,body)=>mod.exports.POST({cookies:{get:name=>name in cookies?{value:cookies[name]}:undefined},json:async()=>body});
@@ -64,6 +64,7 @@ test("behind the lock the held session is renewed and stays held: the page gets 
  const res=await ask({[HELD]:"held",[MARKER]:"1",[TOKEN]:"stray",[CSRF]:"f"},{action:"renew"});
  assert.equal(res.set[HELD].value,"next");assert.equal(res.set[HELD].path,LOCK);assert.equal(res.set[MARKER].value,"1");
  assert.equal(res.set[TOKEN].value,"");assert.equal(res.set[TOKEN].maxAge,0);
+ assert.ok(renewal.sessionLocked(session(900,{iat:now()-1})),"the new token opens no page before the PIN");renewal.markUnlocked(session(1));
  const none=await ask({[MARKER]:"1",[TOKEN]:"stray",[CSRF]:"f"},{action:"renew"});
  assert.equal(none.body.state,"ended","a lock without its held session renews nothing");
 });
@@ -73,6 +74,8 @@ test("a refused account loses the session at once; no answer changes nothing",as
  assert.equal(refused.body.state,"ended");assert.equal(refused.set[TOKEN].maxAge,0);
  const silent=await route(LOCK_FILE,{known:{old:session(500)},answer:{state:"unavailable"}}).ask({[TOKEN]:"old",[CSRF]:"f"},{action:"renew"});
  assert.equal(silent.body.state,"waiting");assert.ok(silent.body.expiresIn<=500);assert.deepEqual(silent.set,{});
+ const away=await route(LOCK_FILE,{known:{old:session(500)},issuer:false}).ask({[TOKEN]:"old",[CSRF]:"f"},{action:"renew"});
+ assert.deepEqual([away.body.state,away.body.person],["waiting","person-a"],"the issuer cannot be reached: the answer still names the person, so their other tabs open");assert.deepEqual(away.set,{});
  const gone=await route(LOCK_FILE,{known:{old:session(-1)},answer:{state:"renewed",token:"old"}}).ask({[TOKEN]:"old",[CSRF]:"f"},{action:"renew"});
  assert.equal(gone.body.state,"ended","a session that has run out is never revived");
 });
@@ -82,6 +85,26 @@ test("a renewal never changes the person or the sign-in",async()=>{
   const res=await route(LOCK_FILE,{known:{old:session(500),next:session(900,other)},answer:{state:"renewed",token:"next"}}).ask({[TOKEN]:"old",[CSRF]:"f"},{action:"renew"});
   assert.equal(res.body.state,"waiting");assert.deepEqual(res.set,{});
  }
+});
+
+test("the right PIN gives a new short token of the same sign-in, and the held one when the issuer does not answer",async()=>{
+ const env={MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"http://signin.test",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:"x".repeat(32)},fetched=globalThis.fetch;
+ globalThis.fetch=async()=>reply(200,{result:"ok"});
+ try{
+  const open=async answer=>{
+   const known={held:session(300,{iat:now()-600}),next:session(900,{iat:now()})},page=route(LOCK_FILE,{known,answer,channel:renewal.signinChannel(env)});
+   await page.ask({[TOKEN]:"held",[CSRF]:"f"},{action:"lock"});assert.ok(renewal.sessionLocked(known.held));
+   const waiting=await page.ask({[TOKEN]:"held",[CSRF]:"f"},{action:"renew"});assert.equal(waiting.body.state,"waiting","a locked session is not renewed without its lock");assert.deepEqual(waiting.set,{});
+   const res=await page.ask({[HELD]:"held",[MARKER]:"1",[CSRF]:"f"},{action:"unlock",pin:"739204"});
+   return {res,locked:renewal.sessionLocked(known.held)};
+  };
+  const fresh=await open({state:"renewed",token:"next"});
+  assert.equal(fresh.res.body.result,"ok");assert.equal(fresh.res.set[TOKEN].value,"next");assert.equal(fresh.res.set[TOKEN].sameSite,"strict");assert.ok(fresh.res.set[TOKEN].maxAge>890&&fresh.res.set[CSRF].value==="f");
+  assert.equal(fresh.locked,false);assert.equal(fresh.res.set[HELD].maxAge,0);
+  const same=await open({state:"unavailable"});assert.equal(same.res.set[TOKEN].value,"held");assert.equal(same.locked,false);
+  const gone=await open({state:"ended"});assert.deepEqual(gone.res.body,{result:"refused",signOut:true});assert.equal(gone.res.set[TOKEN],undefined);
+  renewal.markUnlocked(session(1));
+ }finally{globalThis.fetch=fetched;}
 });
 
 test("sign-out, from the menu and from the lock screen, ends that session for good",async()=>{
@@ -137,7 +160,7 @@ test("lock, unlock, sign-out and renewal never overlap in one browser",async()=>
  assert.deepEqual(names,["medicuria-session"]);assert.equal(await oneAtATime(async()=>8,null),8,"an old browser still works");
  const shell=read("apps/web/components/app-shell/AppShell.tsx"),lock=read("apps/web/components/app-shell/ScreenLock.tsx"),keeper=read("apps/web/components/app-shell/SessionKeeper.tsx");
  assert.match(shell,/oneAtATime\(\(\)=>fetch\(SCREEN_LOCK_ROUTE/);assert.match(shell,/oneAtATime\(\(\)=>fetch\("\/api\/operations\/auth\/logout"/);
- assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(askSession\)/);
+ assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(async\(\)=>\{[^}]*await askSession\(\)/);
 });
 
 test("the end is said in words, English and French, and the typed form stays; another person's session reads the page again",()=>{
@@ -185,4 +208,16 @@ test("the preview issuer renews its own signed token only",async()=>{
  assert.equal(next.status,200);const a=decodeSyntheticToken(first),b=decodeSyntheticToken(next.body.access_token);
  assert.ok(renewal.sameSession(a,b));assert.equal(b.auth_time,a.auth_time);assert.equal(b.session_end,a.auth_time+43200);
  assert.equal(post({grant_type:renewal.RENEWAL_GRANT,subject_token:first.slice(0,-6)+"AAAAAA"}).status,400);
+});
+
+test("a 503 for want of the sign-in service says its cause in the server log, once a minute, without the secret",()=>{
+ const said=[],log=line=>said.push(line),url="http://staff-signin:8095",secret="s".repeat(40),at=(found,env,now)=>renewal.signinFault("the screen lock",found,{env,log,now});
+ at(undefined,{},1e6);at(undefined,{MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:url},1e6);
+ at(undefined,{MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:url,MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET_FILE:"no-such-folder/secret"},1e6);
+ at(undefined,{MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"ftp://x",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:secret},1e6);
+ at(500,{},1e6);at(Object.assign(new TypeError("fetch failed "+secret),{cause:{code:"ECONNREFUSED"}}),{},1e6);
+ for(const [i,word] of ["no address","secret is missing","ENOENT","not valid","answered 500","ECONNREFUSED"].entries())assert.ok(said[i].includes(word),said[i]);
+ at(500,{},1e6+59000);assert.equal(said.length,6,"the same cause is not repeated within a minute");
+ at(500,{},1e6+61000);assert.equal(said.length,7);
+ assert.ok(!said.join("\n").includes(secret));
 });

@@ -1,3 +1,4 @@
+/** One record of a human resources list. An unknown list is answered as not found. */
 import {LeavingCasePage} from "../../../../../../components/hr/people/Leaving";
 import {loadShellState} from "../../../../../../lib/app-shell/load-shell-state";
 import {col} from "../../../../../../lib/hr/people/model";

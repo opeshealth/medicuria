@@ -46,6 +46,17 @@ export function unlockAnswer(status,body){
 export const LAST_USED_STORE="medicuria.lastUsed";
 /** The channel on which one tab tells the others that the screen was locked or unlocked. */
 export const LOCK_CHANNEL="medicuria-screen-lock";
+/**
+ * This tab's one line to the other open tabs. It listens and tells through the same channel object, because a browser gives a message to every
+ * channel object but the one that sent it: told through a second one, the tab heard its own sign-out and read the page again while it was
+ * already leaving for the sign-in page.
+ */
+export function joinTabs(hear,Channel=globalThis.BroadcastChannel){
+ if(typeof Channel!=="function")return {tell(){},leave(){}};
+ const channel=new Channel(LOCK_CHANNEL);
+ channel.addEventListener("message",event=>hear(event.data));
+ return {tell:message=>channel.postMessage(message),leave:()=>channel.close()};
+}
 /** What is stored for one use of the screen. */
 export function lastUsedEntry(tag,at){return (tag||"none")+":"+at;}
 /**
@@ -61,11 +72,20 @@ export function idleLeft(now,idleMs,ownLast,stored,tag){
  return Math.max(0,idleMs-(now-last));
 }
 /**
+ * True when a page opens for a sign-in that nobody used for the whole idle time: every page was closed, so no timer ran and nothing locked. It
+ * locks at once instead of starting a new clock. Only a time stored by this same sign-in counts, never one of another person.
+ */
+export function leftUnused(now,idleMs,stored,tag){
+ return !!tag&&typeof stored==="string"&&stored.startsWith(tag+":")&&idleLeft(now,idleMs,0,stored,tag)<=0;
+}
+/**
  * What an open tab does when the lock may have changed in another tab. A tab opens again only for an unlock of the same sign-in; when the
  * lock is gone for any other reason (signed out, someone else signed in) the page is read again, so nobody sees the last person's work.
  */
 export function lockChange({marked,locked,message,tag}){
  if(marked)return locked?"none":"lock";
+ // Signed out in another tab: this tab of the same sign-in closes too, locked or not.
+ if(message?.type==="signedOut"&&message.tag===tag)return "reload";
  if(!locked)return "none";
  return message?.type==="unlocked"&&!!tag&&message.tag===tag?"open":"reload";
 }

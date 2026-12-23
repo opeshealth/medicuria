@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 @Controller
 class SessionController {
   private static final Pattern REF = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-  private static final Pattern SESSION = Pattern.compile("[A-Za-z0-9_-]{16,64}");
+  static final Pattern SESSION = Pattern.compile("[A-Za-z0-9_-]{16,64}");
   private final SignInServer server;
 
   SessionController(SignInServer server) { this.server = server; }
@@ -36,6 +36,39 @@ class SessionController {
     } catch (Exception e) { return unavailable("session check", e); }
   }
 
+  /**
+   * For the issuer only: a job account was opened with one click, without the sign-in pages. It is written to the sign-in audit like any other
+   * sign-in, so the activity log shows it. Repeating it changes nothing.
+   */
+  @PostMapping("/internal/session-start")
+  ResponseEntity<String> start(HttpServletRequest q) {
+    if (!server.issuerCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
+    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
+    if (!valid(ref, session)) return answer(400, "{\"error\":\"invalid_request\"}");
+    try {
+      server.store().oneClickSignIn(server.cell(), UUID.fromString(ref), session, Instant.now());
+      return answer(200, "{\"recorded\":true}");
+    } catch (Exception e) { return unavailable("one-click sign-in record", e); }
+  }
+
+  /**
+   * For the web server only: the same decision about a running session, so it stops using one that was ended elsewhere without waiting for the
+   * next renewal. A session with a locked screen (V441) is not allowed either; only the PIN frees it, while the issuer may go on renewing the held
+   * token (session-check). Anything but 200 means "not known now", and the web server goes on.
+   */
+  @PostMapping("/internal/session-state")
+  ResponseEntity<String> state(HttpServletRequest q) {
+    if (!server.backChannelCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
+    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
+    Instant signedIn = instant(q.getParameter("signed_in_at"));
+    if (!valid(ref, session) || signedIn == null) return answer(400, "{\"error\":\"invalid_request\"}");
+    try {
+      UUID person = UUID.fromString(ref);
+      boolean allowed = server.store().sessionCheck(server.cell(), person, session, signedIn, Instant.now()).allowed() && !server.store().sessionLocked(server.cell(), person, session);
+      return answer(200, "{\"allowed\":" + allowed + "}");
+    } catch (Exception e) { return unavailable("session state", e); }
+  }
+
   /** For the web server only: the person signed out of this one session. Repeating it changes nothing. */
   @PostMapping("/internal/session-end")
   ResponseEntity<String> end(HttpServletRequest q) {
@@ -46,6 +79,18 @@ class SessionController {
       server.store().endSession(server.cell(), UUID.fromString(ref), session, Instant.now());
       return answer(200, "{\"ended\":true}");
     } catch (Exception e) { return unavailable("sign-out", e); }
+  }
+
+  /** For the web server only: the screen of this one session is locked now. /internal/unlock ends the lock with the person's own PIN. */
+  @PostMapping("/internal/session-lock")
+  ResponseEntity<String> lock(HttpServletRequest q) {
+    if (!server.backChannelCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
+    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
+    if (!valid(ref, session)) return answer(400, "{\"error\":\"invalid_request\"}");
+    try {
+      server.store().lockSession(server.cell(), UUID.fromString(ref), session, Instant.now());
+      return answer(200, "{\"locked\":true}");
+    } catch (Exception e) { return unavailable("screen lock record", e); }
   }
 
   private static boolean valid(String ref, String session) {

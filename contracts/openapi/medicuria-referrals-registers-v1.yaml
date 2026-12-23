@@ -51,6 +51,35 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: Steps in order, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Step'}}}}}
+  /api/v1/referrals/registers/hospitals:
+    get:
+      operationId: refReceivingHospitals
+      summary: The hospitals patients are referred to (V568), offered ones first, then by name. hospitalId is the recipientFacility of a referral.
+      responses:
+        '200': {description: Hospitals, content: {application/json: {schema: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/ReceivingHospital'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: refAddReceivingHospital
+      summary: Add a hospital by name (m16:create or m16:evidence_configure). The same name and town again answers the entry there is (200).
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name], properties: {hospitalId: {type: [string, 'null'], format: uuid, description: Only for a hospital that runs Medicuria itself}, name: {type: string, minLength: 2, maxLength: 160}, town: {type: string, maxLength: 80}, phone: {type: string, maxLength: 40, pattern: '^[0-9+() ./-]*$'}}}}}}
+      responses:
+        '200': {description: The entry there is, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivingHospital'}}}}
+        '201': {description: Added, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivingHospital'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/referrals/registers/hospitals/{id}:
+    post:
+      operationId: refChangeReceivingHospital
+      summary: The administrator (m16:evidence_configure) corrects, hides or shows an entry. Entries are never deleted.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, active, expectedVersion], properties: {name: {type: string, minLength: 2, maxLength: 160}, town: {type: string, maxLength: 80}, phone: {type: string, maxLength: 40, pattern: '^[0-9+() ./-]*$'}, active: {type: boolean}, expectedVersion: {type: integer, minimum: 1}}}}}}
+      responses:
+        '200': {description: Changed, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivingHospital'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /api/v1/referrals/registers/settings:
     get:
       operationId: refRegisterSettings
@@ -87,6 +116,16 @@ components:
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   schemas:
     Error: {type: object, required: [error], properties: {error: {type: string}}}
+    ReceivingHospital:
+      type: object
+      required: [hospitalId, name, town, phone, active, version]
+      properties:
+        hospitalId: {type: string, format: uuid}
+        name: {type: string}
+        town: {type: string}
+        phone: {type: string}
+        active: {type: boolean}
+        version: {type: integer, minimum: 1}
     Fields:
       type: object
       propertyNames: {pattern: '^f[0-9]$'}

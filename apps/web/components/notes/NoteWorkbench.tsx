@@ -1,4 +1,8 @@
 "use client";
+/** Writing, reviewing and signing a clinical note. Whether a second reader is needed is the hospital's rule at the time the note was started. */
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
+import {PaperSheetLine} from "./PaperSheetLine";
+import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -97,9 +101,12 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   setAutoLoad(!!(next.patient&&next.encounter));
  },[confirmDiscard,invalidateRecord,screen]);
  const scrubDenied=useCallback((status:number)=>{
+  // An ended sign-in keeps the note as typed and its command id; the same person signs in again and presses the same button.
+  if(status===401){setPhase("login");return;}
   dropContext();invalidateRecord();activeScope.current={patient:"",encounter:"",note:"",screen};
-  setPatient("");setEncounter("");setNoteId("");setPhase(status===401?"login":"denied");
+  setPatient("");setEncounter("");setNoteId("");setPhase("denied");
  },[invalidateRecord,screen]);
+ useForgetOnNewPerson(()=>scrubDenied(403));
  useEffect(()=>{
   // One-use task hand-off. Clinical text is never put in browser storage.
   if(!consumedHandoff.current||consumedHandoff.current.screen!==screen){
@@ -286,6 +293,22 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    }
   }
  },[body,edits,loadedRevision,note,noteId,send,status,title]);
+ // A draft saves itself 20 seconds after the last change, on the server and never in the browser. The fields are closed while a save runs, so the
+ // cursor goes back where it was. A save that was refused or lost shows its message and is not repeated until something changes again.
+ const autoSave=useRef(saveAllDraft);
+ useEffect(()=>{autoSave.current=saveAllDraft;},[saveAllDraft]);
+ useEffect(()=>{
+  if(!editorDirty||status!=="DRAFT")return;
+  const timer=setTimeout(()=>{
+   const field=document.activeElement as HTMLTextAreaElement|HTMLInputElement|null,typing=!!field&&(field.tagName==="TEXTAREA"||field.tagName==="INPUT")&&field.type!=="checkbox";
+   const at=typing&&field?[field.selectionStart,field.selectionEnd] as const:null;
+   void autoSave.current().then(()=>requestAnimationFrame(()=>{
+    if(!typing||!field||!field.isConnected||document.activeElement!==document.body)return;
+    field.focus({preventScroll:true});if(at)try{field.setSelectionRange(at[0],at[1]);}catch{/* this kind of field has no cursor position */}
+   }));
+  },20000);
+  return()=>clearTimeout(timer);
+ },[title,body,edits,editorDirty,status]);
  useEffect(()=>{
   if(!autoLoad||!ids)return;
   setAutoLoad(false);
@@ -332,7 +355,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   <div className="syn-note-noprint" data-clinical-status={phase}>
    {phase==="loading"&&<StateMessage kind="loading" message={x.loading}/>}
    {phase==="saving"&&<StateMessage kind="loading" message={x.saving}/>}
-   {phase==="login"&&<StateMessage kind="login" message={x.login}/>}
+   {phase==="login"&&<StateMessage kind="login" message={x.login} action={retryButton}/>}
    {phase==="denied"&&<StateMessage kind="denied" message={x.denied}/>}
    {phase==="invalid"&&<StateMessage kind="error" message={x.invalid}/>}
    {phase==="conflict"&&<StateMessage kind="error" message={x.conflict} action={retryButton}/>}
@@ -362,6 +385,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     </div>
     </FormSection>
     <FormSection legend={x.sections}>
+    {note.status==="DRAFT"&&<PaperSheetLine lang={lang==="fr"?"fr":"en"} disabled={busy||status!=="DRAFT"} onAdd={line=>{if(!commandPending.current)setEdits(d=>({...d,history:withPaperLine(d.history??note.sections.history??"",line).slice(0,4096)}));}}/>}
     {SECTION_KEYS.map(key=>{
      const stored=note.sections[key]??"",value=edits[key]??stored,changed=value!==stored;
      return <div key={key} className="syn-note-section">

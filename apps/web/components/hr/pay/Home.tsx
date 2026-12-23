@@ -1,6 +1,6 @@
 "use client";
 /** My work (11-payroll.html "home"): a role's own start page. Every figure is read from the payroll service; a part with no service says so. */
-import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,Receipt,Search,Users,Wallet} from "lucide-react";
+import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,ReceiptText as Receipt,Search,Users,Wallet} from "lucide-react";
 import {useState} from "react";
 import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
@@ -9,7 +9,7 @@ import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
 import {runPeriod,runTone,type AccountChange,type Payment,type Run,type RuleSet} from "./data";
 import {NcForm,type NcKind} from "./forms";
 import {useAllAdjustments} from "./hooks";
-import {Failed,Kpis,NotConnected,PayBtn,PayHead,refusal,useApi,usePay,usePayRole,type Values} from "./kit";
+import {Failed,Kpis,PayBtn,PayHead,refusal,useApi,usePay,usePayRole,type Values} from "./kit";
 import {Payslips} from "./Misc";
 import {payHref} from "./routes";
 import {DeptChart} from "./Catalogue";

@@ -75,7 +75,7 @@
    "status": "BUILT_WIRED",
    "webFile": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx",
    "endpoint": "/api/operations/proxy/M14/ -> apps/web/app/api/operations/proxy/[...segments]/route.ts [/api/v1/operations/]",
-   "note": "roles: Surgeon; Anaesthetist; role-nav.json drawn: R20 -> /workforce/surgery/theatre-schedule#theatre-configuration; call evidence within 40 lines of the label; file also holds sample data"
+   "note": "roles: Surgeon; Anaesthetist; role-nav.json drawn: R20 -> /workforce/surgery/theatre-schedule?view=settings; call evidence within 40 lines of the label; file also holds sample data"
   },
   {
    "id": "13-theatre-0003",

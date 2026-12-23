@@ -120,6 +120,11 @@ final class BillingPgTest {
    for(int i=0;i+1<extra.length;i+=2)body.put((String)extra[i],extra[i+1]);
    return cashier.pay(c(a),body);
   }
+  /** A hospital setting of M19, as the administrator would save it: a later value is a new version, never a deletion. */
+  void setting(String key,int value){
+   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19',?,?::jsonb,?) "+
+    "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1,updated_by=EXCLUDED.updated_by",cell,fac,key,String.valueOf(value),UUID.randomUUID());
+  }
   Map<String,Object> invoice(UUID inv){return billing.invoiceDetail(clerk,inv);}
   long count(String table){return admin().queryForObject("SELECT count(*) FROM medicuria_operations."+table+" WHERE cell_id=? AND facility_id=?",Long.class,cell,fac);}
   void balancedLedger(){
@@ -132,6 +137,33 @@ final class BillingPgTest {
   assertTrue(x.getMessage().startsWith(expected),"expected "+expected+" got "+x.getMessage());return x;
  }
  private static String chain(Throwable t){StringBuilder s=new StringBuilder();while(t!=null){s.append(t.getMessage()).append(' ');t=t.getCause();}return s.toString();}
+
+ /** One cashier on duty can finish the day: the own shift is counted and closed by its cashier unless the hospital wants a second person. */
+ @Test void theCashierClosesTheOwnShiftButNeverAColleaguesWithoutTheGrant(){
+  ready();Fx f=new Fx(false).configured();
+  UUID own=f.openShift(f.cashierA,500);
+  f.pay(f.cashierA,f.issuedInvoice(),"CASH",2200,"own-close","receivedMinor",2200);
+  var other=f.actor("m19:cashier","m19:read");
+  assertThrows(WorkflowViolation.class,()->f.cashier.closeShift(f.c(other),own,f.m("countedCashMinor",2700)));
+  assertThrows(WorkflowViolation.class,()->f.cashier.closeShift(f.c(f.clerk),own,f.m("countedCashMinor",2700)));
+  code("variance_reason_required",()->f.cashier.closeShift(f.c(f.cashierA),own,f.m("countedCashMinor",2690)));
+  assertEquals("CLOSED",f.cashier.closeShift(f.c(f.cashierA),own,f.m("countedCashMinor",2700)).get("status"));
+  assertEquals(Boolean.TRUE,admin().queryForObject("SELECT single_person_allowed AND closed_by=cashier_id FROM medicuria_operations.m19_shifts WHERE facility_id=? AND shift_id=?",Boolean.class,f.fac,own));
+ }
+
+ /** V1392: a bill opened by a person leaves one line with the reader and the patient; the service's own reads and a refused opening leave none. */
+ @Test void openingABillLeavesALineWithTheReaderAndThePatient(){
+  ready();Fx f=new Fx(false).configured();UUID inv=f.issuedInvoice();
+  f.invoice(inv);assertEquals(0,f.count("m19_bill_reads"),"a read inside the service is nobody opening a bill");
+  assertThrows(RuntimeException.class,()->f.billing.openedInvoice(f.clerk,UUID.randomUUID()));
+  assertEquals(0,f.count("m19_bill_reads"));
+  var shown=f.billing.openedInvoice(f.clerk,inv);
+  UUID acct=f.id(shown,"accountId");f.billing.openedAccount(f.clerk,acct);
+  var rows=admin().queryForList("SELECT opened,record_id,patient_ref::text p,actor_id FROM medicuria_operations.m19_bill_reads WHERE facility_id=? ORDER BY read_at",f.fac);
+  assertEquals(List.of("INVOICE","ACCOUNT"),rows.stream().map(r->r.get("opened")).toList());
+  assertEquals(List.of(inv,acct),rows.stream().map(r->r.get("record_id")).toList());
+  for(var r:rows){assertEquals(String.valueOf(shown.get("patientRef")),r.get("p"));assertEquals(f.clerk.actor(),r.get("actor_id"));}
+ }
 
  @Test void everythingFailsClosedWhenNothingIsConfigured(){
   ready();Fx f=new Fx(false);
@@ -257,7 +289,8 @@ final class BillingPgTest {
   assertTrue(types.containsAll(List.of("m19.charge.posted","m19.invoice.issued","m19.payment.confirmed","m19.invoice.settled")),types.toString());
   assertEquals(f.count("m19_outbox"),admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events a WHERE cell_id=? AND facility_id=? AND EXISTS(SELECT 1 FROM medicuria_operations.m19_outbox o WHERE o.event_id=a.event_id)",Long.class,f.cell,f.fac));
   // shift reconciliation: expected 500 + 2200 = 2700
-  code("maker_checker_violation",()->f.cashier.closeShift(f.c(new OperationWorkflow.Actor(f.cashierA.actor(),f.cell,f.fac,Set.of("m19:shift_approve"))),shift,f.m("countedCashMinor",2700)));
+  f.setting("shift_close_second_person",1);
+  code("shift_close_needs_second_person",()->f.cashier.closeShift(f.c(f.cashierA),shift,f.m("countedCashMinor",2700)));
   code("variance_reason_required",()->f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",2650)));
   var closed=f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",2650,"varianceReason","synthetic short count"));
   assertEquals(2700L,((Number)closed.get("expectedCashMinor")).longValue());assertEquals(-50L,((Number)closed.get("varianceMinor")).longValue());
@@ -547,7 +580,12 @@ final class BillingPgTest {
   var d=f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","APPROVE"));
   assertEquals(800L,((Number)d.get("netMinor")).longValue());assertEquals(80L,((Number)d.get("taxMinor")).longValue());
   assertEquals(0,f.billing.pendingDiscounts(f.discounter).size());
-  code("invalid_state",()->f.billing.reverseCharge(f.c(f.clerk),id,f.m("reason","r")));   // only POSTED charges reverse
+  // a charge that is only calculated can be taken back (V1330): once, for good, and without a journal because it never reached the ledger
+  UUID early=f.id(f.billing.capture(f.c(f.clerk),f.m("accountId",acct.toString(),"chargeCode","CC1","quantity",1,"sourceKind","ORDER","sourceRef","d2")),"chargeId");
+  assertEquals("REVERSED",f.billing.reverseCharge(f.c(f.clerk),early,f.m("reason","entered in error")).get("status"));
+  assertEquals(0,f.count("m19_journals"));
+  code("invalid_state",()->f.billing.reverseCharge(f.c(f.clerk),early,f.m("reason","again")));
+  code("invalid_state",()->f.billing.post(f.c(f.clerk),early,f.m()));
   f.billing.post(f.c(f.clerk),id,f.m());
   assertTrue(chain(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m19_charges SET unit_price_minor=1 WHERE charge_id=?",id))).contains("m19_charge_frozen"));
   f.billing.reverseCharge(f.c(f.clerk),id,f.m("reason","entered in error"));
@@ -648,8 +686,8 @@ final class BillingPgTest {
   assertTrue(f.billing.invoices(spy,null,50).isEmpty());
   assertEquals(1,f.billing.invoices(f.clerk,null,50).size());
   assertEquals(0L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r' AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Long.class));
-  // 54 M19 tables (V1320 added m19_deposit_verifications) since the round-2/3 billing additions (expenses, deposits, folios, prints, ...), V1277 m19_arrival_payment_intents and V1279 m19_patient_arrivals; every one is FORCE RLS (checked above)
-  assertEquals(54L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
+  // 56 M19 tables (V1320 added m19_deposit_verifications, V1325 m19_discharge_releases, V1326 m19_correction_requests) since the round-2/3 billing additions (expenses, deposits, folios, prints, ...), V1277 m19_arrival_payment_intents and V1279 m19_patient_arrivals; every one is FORCE RLS (checked above)
+  assertEquals(56L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
   assertNotNull(other);assertNotNull(inv);
   // the runtime role neither owns objects nor bypasses RLS
   assertEquals(Boolean.FALSE,admin().queryForObject("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname='medicuria_operations_runtime'",Boolean.class));

@@ -19,6 +19,7 @@ export const ReferralWorkbench=nextDynamic(()=>import("../../../../components/re
 export const GovernedConfigPanel=nextDynamic(()=>import("../../../../components/clinical/GovernedConfigPanel").then(m=>m.GovernedConfigPanel));
 export const ProxyAccessWorkbench=nextDynamic(()=>import("../../../../components/patient-portal/ProxyAccessWorkbench").then(m=>m.ProxyAccessWorkbench));
 export const M14Workbench=nextDynamic(()=>import("../../../../components/surgery-and-theatre/M14Workbench").then(m=>m.M14Workbench));
+export const TheatreNotices=nextDynamic(()=>import("../../../../components/surgery-and-theatre/TheatreNotices").then(m=>m.TheatreNotices));
 export const SpecialtyPackageScreen=nextDynamic(()=>import("../../../../components/specialty/SpecialtyPackageScreen").then(m=>m.SpecialtyPackageScreen));
 export const DrawnInsurance=nextDynamic(()=>import("../../../../components/billing-and-cashier/cx/InsuranceRoute").then(m=>m.DrawnInsurance));
 export const BloodBankWorkbench=nextDynamic(()=>import("../../../../components/blood-bank/BloodBankWorkbench").then(m=>m.BloodBankWorkbench));
@@ -40,6 +41,7 @@ export const PharmacyDrawnPage=nextDynamic(()=>import("../../../../components/ph
 // The drawn department "Stock requests" page (shared layer of drawings 1 to 6) is the one live department page; the pharmacist's and doctor's drawn stubs opened it nowhere, so their Stock requests items render it here (the stock office keeps its own queues).
 export const DepartmentStockRequests=nextDynamic(()=>import("../../../../components/stock-requests/StockRequestList").then(m=>m.StockRequestList));
 export const LabDrawnScreen=nextDynamic(()=>import("../../../../components/lab/drawn/LabDrawnFrame").then(m=>m.LabDrawnScreen));
+export const WardNurses=nextDynamic(()=>import("../../../../components/wards-maternity/WardLists").then(m=>m.WardNurses));
 export const NursingWorkbench=nextDynamic(()=>import("../../../../components/nursing/NursingWorkbench").then(m=>m.NursingWorkbench));
 export const WardRoundPage=nextDynamic(()=>import("../../../../components/nursing/WardRound").then(m=>m.WardRoundPage));
 export const ImagingWorkbench=nextDynamic(()=>import("../../../../components/imaging/ImagingWorkbench").then(m=>m.ImagingWorkbench));

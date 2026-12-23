@@ -1,6 +1,6 @@
 # Interoperability
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. No partner connected; no FHIR server. All modules: [module table](README.md).
 
 ## Purpose
 
@@ -33,18 +33,18 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (4 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `retry_base_seconds` | Seconds before the first delivery retry | `30` |
-| `retry_cap_seconds` | Longest wait between delivery retries, in seconds | `900` |
-| `default_deadline_seconds` | Delivery deadline when none is given, in seconds | `3600` |
-| `partner_types` | Partner types | `[{"code": "HOSPITAL", "en": "Hospital", "fr": "Hôpital"},...` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `default_deadline_seconds` | Delivery deadline when none is given, in seconds | `3600` | Yes |
+| `partner_types` | Partner types | `[{"code": "HOSPITAL", "en": "Hospital", "fr": "Hôpital"},...` | Yes |
+| `retry_base_seconds` | Seconds before the first delivery retry | `30` | Yes |
+| `retry_cap_seconds` | Longest wait between delivery retries, in seconds | `900` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | Partner enablement and outbound mappings approved by a second person | `workflowRules.integration.partner_enablement_second_person` | On | hardcoded | Data leaves the hospital. |
 | Message replay and dead-letter handling approved by a second person | `workflowRules.integration.replay_second_person` | Off | hardcoded | Shortest real path. |
@@ -58,10 +58,10 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. integration-management-core (about 1,600 lines), 10 migrations, contract; the OHN exchange contract lives in programmes-core.
+- Service: integration-management-core. Contract: 2 files, 27 operations, 12 with a described answer.
 - Acceptance: 0 of 44 items in `registers/acceptance/modules/interoperability.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - No FHIR facade, no partner credentials, no SDK.
 - API product layer (catalogue, sandbox keys, quotas) not built.
@@ -77,7 +77,7 @@ None recorded.
 | Module ID | M35 |
 | File stem | interoperability |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m35-integrations-v1.yaml, medicuria-ohn-exchange-v1.yaml |
+| Contracts (`contracts/openapi/`) | `medicuria-m35-integrations-v1.yaml`, `medicuria-ohn-exchange-v1.yaml` |
 | Screens | M35-S01, M35-S02, M35-S03, M35-S04, M35-S05, M35-S06 |
 | Requirement IDs (`registers/acceptance/specifications/interoperability.json`) | M35-SPEC-LIFECYCLE, M35-UX-PERSONAS, M35-UX-WORKFLOW, M35-S01-FIELDS, M35-S01-ACTION, M35-S02-FIELDS, M35-S02-ACTION, M35-S03-FIELDS, M35-S03-ACTION, M35-S04-FIELDS, M35-S04-ACTION, M35-S05-FIELDS, M35-S05-ACTION, M35-S06-FIELDS, M35-S06-ACTION, M35-SAFETY-H10, M35-UX01, M35-UX02, M35-UX03, M35-UX04, M35-UX05, M35-UX06, M35-UX07, M35-UX08, M35-UX09, M35-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-H10 |

@@ -8,6 +8,7 @@ import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.medication.MedicationModel.Quantity;
 import org.medicuria.medication.MedicationPorts.RulePackage;
 import org.medicuria.medication.api.AcceptedUnknownInputs;
+import org.medicuria.registration.api.DeathMarks;
 import org.medicuria.safety.*;
 import org.medicuria.safety.PatientSafetyState.Snapshot;
 import org.medicuria.security.TrustedAccessContext;
@@ -18,7 +19,9 @@ import org.medicuria.security.TrustedAccessContext;
  * The decision table's primary key makes "one use" true in the database. Hazards: H02, H03. Test: R02.
  */
 public final class MedicationRelease extends MedicationSupport {
- public MedicationRelease(BedOccupancyJdbc.Connections connections,ModuleGate gate){super(connections,gate);}
+ private final MedicationPorts.PatientStatePort states;
+ public MedicationRelease(BedOccupancyJdbc.Connections connections,ModuleGate gate){this(connections,gate,MedicationPorts.NO_PATIENT_STATE);}
+ public MedicationRelease(BedOccupancyJdbc.Connections connections,ModuleGate gate,MedicationPorts.PatientStatePort states){super(connections,gate);this.states=Objects.requireNonNull(states);}
 
  private record Ticket(UUID ticketId,UUID dispenseId,UUID orderId,int orderVersion,UUID patientId,long safetyRevision,int ruleVersion,String ruleHash,String digest,Quantity quantity,Instant issuedAt,Instant expiresAt){}
  private static final String TICKET="SELECT ticket_id,dispense_id,order_id,order_version,patient_id,safety_revision,rule_package_version,rule_package_hash,reservation_digest,quantity_value,quantity_unit_system,quantity_unit_code,issued_at,expires_at FROM medication_release_tickets WHERE tenant_id=? AND ";
@@ -38,6 +41,25 @@ public final class MedicationRelease extends MedicationSupport {
   return PatientSafetyState.lockAndRead(c,a,patient,(List<String>)rules.payload().get("requiredInputIds"),now);
  }
 
+ /**
+  * The pharmacist asked the prescriber a question (M13 keeps the question): one notice for the prescriber leaves through the outbox. The command id is the
+  * question's own id, so sending it again never makes a second notice. Urgent when the prescription is.
+  */
+ public Map<String,Object> questionAsked(TrustedAccessContext a,UUID question,UUID order){
+  String auth=gate.authorizationRef();Objects.requireNonNull(question);need(a,"medication:release:request");
+  UUID patient=patientOf(a,order);
+  String hash=MedicationModel.fingerprint(order,question);
+  return guarded(a,patient,"medication.question.asked",question,auth,"medication:release:request",c->{
+   PatientSafetyState.lock(c,a,patient);
+   var prior=replay(c,a,question,"medication.question.asked",hash);if(prior.isPresent())return prior.get();
+   OrderHead h=lockOrder(c,a,order);
+   if(!h.patientId().equals(patient))throw new SafetyRefused("not_found");
+   boolean urgent=SafetySql.one(c,"SELECT priority<>'routine' FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->r.getBoolean(1),a.tenantId(),order,h.version()).orElse(false);
+   event(c,a,PharmacyQuestionRelay.AGGREGATE,question,1,PharmacyQuestionRelay.ASKED,question,map("questionId",question.toString(),"orderId",order.toString(),"recipientId",h.prescriberId().toString(),"urgent",String.valueOf(urgent)));
+   return finish(c,a,question,"medication.question.asked",hash,auth,patient,map("questionId",question.toString(),"orderId",order.toString()));
+  });
+ }
+
  /** 22.2 step 3. */
  public Map<String,Object> issue(TrustedAccessContext a,UUID command,UUID order,UUID dispense,int orderVersion,UUID patient,String reservationDigest,Quantity proposed,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:request");
@@ -49,6 +71,7 @@ public final class MedicationRelease extends MedicationSupport {
    var prior=replay(c,a,command,"medication.release.issue",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
    if(!h.patientId().equals(patient))throw new SafetyRefused("not_found");
+   if(DeathMarks.deceased(c,a.tenantId(),patient))throw new SafetyRefused(DeathMarks.REFUSAL);   // nothing is released for a patient who died
    if(!"AUTHORIZED".equals(h.status()))throw new SafetyRefused("order_not_active");
    if(h.version()!=orderVersion)throw new SafetyRefused("order_version_changed");
    RulePackage rules=MedicationConfig.activeRules(c,a.tenantId()).orElseThrow(()->new SafetyRefused("rule_package_unconfigured"));
@@ -61,8 +84,8 @@ public final class MedicationRelease extends MedicationSupport {
    if(limit==null)throw new SafetyRefused("invalid_quantity");
    if(!limit.sameUnit(proposed))throw new SafetyRefused("unit_mismatch");
    // Partial dispensing (22.2): consumed tickets and live undecided ones count; expired or denied ones released their share. So did a stopped release that the
-   // pharmacy settled as "not handed over": otherwise the medicine could never be released again after a stop.
-   BigDecimal used=SafetySql.one(c,"SELECT COALESCE(sum(k.quantity_value),0) FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? AND ((d.decision='AUTHORIZED_FOR_HANDOVER' AND NOT EXISTS(SELECT 1 FROM medication_release_stops x WHERE x.tenant_id=k.tenant_id AND x.ticket_id=k.ticket_id AND x.resolution='HANDOVER_DID_NOT_OCCUR' AND NOT EXISTS(SELECT 1 FROM medication_release_handovers y WHERE y.tenant_id=k.tenant_id AND y.ticket_id=k.ticket_id))) OR (d.decision IS NULL AND k.expires_at>?))",r->r.getBigDecimal(1),a.tenantId(),order,now).orElse(BigDecimal.ZERO);
+   // pharmacy settled as "not handed over", and a medicine handed to the wrong person (V1248): otherwise the medicine could never be released again.
+   BigDecimal used=SafetySql.one(c,"SELECT COALESCE(sum(k.quantity_value),0) FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? AND ((d.decision='AUTHORIZED_FOR_HANDOVER' AND NOT EXISTS(SELECT 1 FROM medication_release_stops x WHERE x.tenant_id=k.tenant_id AND x.ticket_id=k.ticket_id AND (x.resolution='GIVEN_IN_ERROR' OR x.resolution='HANDOVER_DID_NOT_OCCUR' AND NOT EXISTS(SELECT 1 FROM medication_release_handovers y WHERE y.tenant_id=k.tenant_id AND y.ticket_id=k.ticket_id)))) OR (d.decision IS NULL AND k.expires_at>?))",r->r.getBigDecimal(1),a.tenantId(),order,now).orElse(BigDecimal.ZERO);
    if(used.add(proposed.value()).compareTo(limit.value())>0)throw new SafetyRefused("release_quantity_exceeded");
    // Pharmacy verification of drug-drug interactions on this exact order version (MedicationInteractions): "not configured" must have been acknowledged, a finding reviewed.
    MedicationInteractions.requireReviewed(c,a,patient,order,h.version());
@@ -102,7 +125,8 @@ public final class MedicationRelease extends MedicationSupport {
    OrderHead h=lockOrder(c,a,t.orderId());
    var rules=MedicationConfig.activeRules(c,a.tenantId());
    String denial=null;long revision=t.safetyRevision();Long cleared=null;
-   if(!now.isBefore(t.expiresAt()))denial="ticket_expired";
+   if(DeathMarks.deceased(c,a.tenantId(),t.patientId()))denial=DeathMarks.REFUSAL;
+   else if(!now.isBefore(t.expiresAt()))denial="ticket_expired";
    else if(!Set.of("AUTHORIZED").contains(h.status()))denial="order_not_active";
    else if(h.version()!=t.orderVersion())denial="order_version_changed";
    else if(rules.isEmpty()||rules.get().version()!=t.ruleVersion()||!rules.get().hash().equals(t.ruleHash()))denial="rule_package_changed";
@@ -144,7 +168,10 @@ public final class MedicationRelease extends MedicationSupport {
   });
  }
 
- /** Closes the handover-may-have-occurred state. */
+ /**
+  * Closes the handover-may-have-occurred state. The pharmacy also says it without a stop: a released medicine that was never collected
+  * (HANDOVER_DID_NOT_OCCUR) and one that reached the wrong person (GIVEN_IN_ERROR). Then the settled row is written here, and the quantity is free again.
+  */
  public Map<String,Object> resolveStop(TrustedAccessContext a,UUID command,UUID ticketId,UUID dispense,String outcome,UUID resolvedBy,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:confirm");
   if(outcome==null||!MedicationModel.STOP_OUTCOMES.contains(outcome)||resolvedBy==null)throw new SafetyRefused("invalid_request");
@@ -154,12 +181,21 @@ public final class MedicationRelease extends MedicationSupport {
    PatientSafetyState.lock(c,a,t.patientId());
    var prior=replay(c,a,command,"medication.release.stop_resolution",hash);if(prior.isPresent())return prior.get();
    if(!t.dispenseId().equals(dispense))throw new SafetyRefused("ticket_binding_mismatch");
-   if(SafetySql.exec(c,"UPDATE medication_release_stops SET resolution=?,resolved_by=?,resolved_at=?,resolution_command_id=? WHERE tenant_id=? AND ticket_id=? AND resolution IS NULL",outcome,resolvedBy,now,command,a.tenantId(),ticketId)!=1)throw new SafetyRefused("no_open_stop");
+   boolean authorized=SafetySql.one(c,"SELECT 1 FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=? AND decision='AUTHORIZED_FOR_HANDOVER'",r->1,a.tenantId(),ticketId).isPresent();
+   boolean handed=SafetySql.one(c,"SELECT 1 FROM medication_release_handovers WHERE tenant_id=? AND ticket_id=?",r->1,a.tenantId(),ticketId).isPresent();
+   boolean wrongPerson="GIVEN_IN_ERROR".equals(outcome);
+   if(wrongPerson&&!handed)throw new SafetyRefused("no_open_stop");
+   if(SafetySql.exec(c,"UPDATE medication_release_stops SET resolution=?,resolved_by=?,resolved_at=?,resolution_command_id=? WHERE tenant_id=? AND ticket_id=? AND resolution IS NULL",outcome,resolvedBy,now,command,a.tenantId(),ticketId)!=1){
+    boolean settled=SafetySql.one(c,"SELECT 1 FROM medication_release_stops WHERE tenant_id=? AND ticket_id=?",r->1,a.tenantId(),ticketId).isPresent();
+    if(settled||!authorized||!(wrongPerson||"HANDOVER_DID_NOT_OCCUR".equals(outcome)&&!handed))throw new SafetyRefused("no_open_stop");
+    SafetySql.exec(c,"INSERT INTO medication_release_stops (tenant_id,facility_id,ticket_id,order_id,reason_code,requested_by,requested_at,resolution,resolved_by,resolved_at,resolution_command_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),ticketId,t.orderId(),wrongPerson?"GIVEN_IN_ERROR":"NOT_HANDED_OVER",resolvedBy,now,outcome,resolvedBy,now,command);
+   }
    return finish(c,a,command,"medication.release.stop_resolution",hash,auth,t.patientId(),map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"resolution",outcome));
   });
  }
 
- /** The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight). Read-only; medication:release:read. */
+ /** The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight, and the patient's age, sex and pregnancy as recorded). Read-only; medication:release:read. */
  public Map<String,Object> prescription(TrustedAccessContext a,UUID order){
   gate.authorizationRef();need(a,"medication:release:read");
   return tx(c->{
@@ -170,6 +206,9 @@ public final class MedicationRelease extends MedicationSupport {
    out.put("prescribedAt",p.prescribedAt());out.put("authorizedAt",p.authorizedAt());out.put("medication",p.medication());out.put("highAlert",p.highAlert());
    out.put("dose",p.dose());out.put("route",p.route());out.put("frequency",p.frequency());out.put("asNeeded",p.asNeeded());out.put("duration",p.duration());
    out.put("quantityOrdered",p.quantityOrdered());out.put("indication",p.indication());out.put("weight",p.weight());
+   out.put("patientState",states.of(c,a,p.patientId(),Instant.now()).json());
+   // Admitted now, or an emergency (V1249): the pharmacy asks this when billing does not know it.
+   out.put("paysLater",org.medicuria.workflowrules.ServicePayment.paysLater(c,a,p.patientId(),Instant.parse(p.prescribedAt())));
    return out;
   });
  }
@@ -183,6 +222,7 @@ public final class MedicationRelease extends MedicationSupport {
    out.put("decision",SafetySql.one(c,"SELECT decision_id,decision,denial_code,safety_revision,decided_at FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",r->map("decisionId",r.getObject(1,UUID.class).toString(),"ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"decision",r.getString(2),"denialCode",r.getString(3),"safetyRevision",r.getLong(4),"decidedAt",r.getTimestamp(5).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
    out.put("handover",SafetySql.one(c,"SELECT handed_over_by,occurred_at FROM medication_release_handovers WHERE tenant_id=? AND ticket_id=?",r->map("handedOverBy",r.getObject(1,UUID.class).toString(),"occurredAt",r.getTimestamp(2).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
    out.put("stop",SafetySql.one(c,"SELECT reason_code,requested_at,resolution FROM medication_release_stops WHERE tenant_id=? AND ticket_id=?",r->map("reasonCode",r.getString(1),"requestedAt",r.getTimestamp(2).toInstant().toString(),"resolution",r.getString(3)),a.tenantId(),t.ticketId()).orElse(null));
+   out.put("patientDeceased",DeathMarks.deceased(c,a.tenantId(),t.patientId()));   // the pharmacy asks again right before it hands over
    return out;
   });
  }

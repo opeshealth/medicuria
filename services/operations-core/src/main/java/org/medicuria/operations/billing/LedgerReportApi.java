@@ -16,7 +16,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public final class LedgerReportApi {
  private final BillingAdmission admission;
  private final LedgerReportService ledger;
- public LedgerReportApi(BillingAdmission admission,LedgerReportService ledger){this.admission=admission;this.ledger=ledger;}
+ private final CorrectionRequestService corrections;
+ public LedgerReportApi(BillingAdmission admission,LedgerReportService ledger,CorrectionRequestService corrections){this.admission=admission;this.ledger=ledger;this.corrections=corrections;}
  private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
  private Cmd cmd(Jwt jwt,String key){
   OperationWorkflow.Actor a=actor(jwt);
@@ -58,8 +59,8 @@ public final class LedgerReportApi {
  @PostMapping("/ledger/periods") public Map<String,Object> lockPeriod(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return ledger.lockPeriod(cmd(jwt,k),body);
  }
- @PostMapping("/ledger/transfers") public Map<String,Object> transferMoney(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  return ledger.transferMoney(cmd(jwt,k),body);
+ @PostMapping("/ledger/transfers") public Object transferMoney(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Cmd c=cmd(jwt,k);return corrections.ask("TREASURY_TRANSFER",c,c.id(),body,()->ledger.transferMoney(c,body));
  }
  @GetMapping("/ledger/transfers") public Map<String,Object> transfers(@AuthenticationPrincipal Jwt jwt){return ledger.transfers(actor(jwt));}
  @GetMapping("/ledger/subledger") public Map<String,Object> subledger(@RequestParam String kind,@RequestParam(required=false) String currency,@AuthenticationPrincipal Jwt jwt){

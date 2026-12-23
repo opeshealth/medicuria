@@ -1,3 +1,4 @@
+/** Work desk of human resources. Another job is sent back to its own work. */
 import {redirect} from "next/navigation";
 import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {opensDesk} from "../../../../lib/app-shell/own-home";

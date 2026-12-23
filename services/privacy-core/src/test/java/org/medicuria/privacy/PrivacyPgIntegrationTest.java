@@ -57,6 +57,8 @@ class PrivacyPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V008__m32_consent_followups.sql")));
    s.execute(Files.readString(Path.of("db","migration","V009__m32_care_consent_at_desk.sql")));
    s.execute(Files.readString(Path.of("db","migration","V010__m32_care_consent_optional.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V011__m32_case_types_due_dates_breach_and_consent_giver.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql")));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -134,8 +136,8 @@ class PrivacyPgIntegrationTest {
   assertEquals(4,admin.queryForObject("SELECT count(*) FROM medicuria_privacy.outbox",Integer.class));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_privacy.audit_events SET action='REWRITE'"));
-  // 10 core tables, V008 consent_followup_settings and consent_followups, V009 care_consent_settings and care_consent_refusals, all FORCE RLS.
-  assertEquals(14,admin.queryForObject(
+  // 10 core tables, V008 consent_followup_settings and consent_followups, V009 care_consent_settings and care_consent_refusals, V011 privacy_breaches, all FORCE RLS.
+  assertEquals(15,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_privacy' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -215,6 +217,21 @@ class PrivacyPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_privacy.authority_evidence SET revoked_at=NULL WHERE proof_id=?",p));
  }
+ @Test void aRequestHasADateAndABreachIsRecordedStepByStep(){
+  var asked=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"PORTABILITY","PRIVACY_REVIEW"));
+  assertEquals(30,admin.queryForObject("SELECT extract(day FROM due_at-created_at)::int FROM medicuria_privacy.privacy_cases WHERE id=?",Integer.class,rid(asked)));
+  Instant found=Instant.now().minusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  var first=new Breach(found,"Names and phone numbers",12,null,null,null);
+  assertEquals("invalid_transition",assertThrows(Problem.class,()->store.recordBreach(privacyCase,key(),rid(asked),first)).code());
+  UUID id=rid(store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"INCIDENT","LOST_PHONE")));
+  assertTrue(admin.queryForObject("SELECT due_at=created_at FROM medicuria_privacy.privacy_cases WHERE id=?",Boolean.class,id));
+  UUID once=key();store.recordBreach(privacyCase,once,id,first);store.recordBreach(privacyCase,once,id,first);
+  store.recordBreach(reviewCase,key(),id,new Breach(found,"Names and phone numbers",12,found.plusSeconds(60),null,"Phone locked"));
+  var all=store.breaches(a(CREATOR,"m32:read"),id);
+  assertEquals(2,all.size());assertEquals("Phone locked",all.getFirst().get("measures"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.privacy_breaches SET people_count=1 WHERE case_id=?",id));
+  assertEquals("invalid_breach",assertThrows(Problem.class,()->new Breach(found,"x",1,found.minusSeconds(1),null,null)).code());
+ }
  @Test void privacyCaseRequiresIndependentClosureAndIsImmutable(){
   var created=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"COMPLAINT","PRIVACY_REVIEW"));
   UUID id=rid(created);
@@ -227,6 +244,50 @@ class PrivacyPgIntegrationTest {
    "UPDATE medicuria_privacy.privacy_cases SET reason='ALTERED' WHERE id=?",id));
   assertEquals("invalid_transition",assertThrows(Problem.class,()->
    store.closeCase(reviewCase,key(),id,new Decision(2,true,"RESOLVED"))).code());
+ }
+ /** An accepted request to limit a use ends what earlier consents allowed; care goes on; a consent given afterwards counts again. */
+ @Test void anAcceptedLimitEndsEarlierConsentsButNeverCare(){
+  var evaluator=a(CREATOR,"m32:policy_evaluate");
+  UUID early=researchConsent();
+  var disclosure=store.requestDisclosure(request,key(),new Disclosure(SUBJECT,early,"RESEARCH","UNIVERSITY","READ","CLINICAL_SUMMARY"));
+  store.reviewDisclosure(review,key(),rid(disclosure),new Decision(1,true,"AUTHORIZED"));
+  assertEquals(true,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"));
+  var refusedCase=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"RESTRICTION","PATIENT_REQUEST"));
+  assertEquals(false,body(store.closeCase(reviewCase,key(),rid(refusedCase),new Decision(1,false,"NOT_JUSTIFIED"))).get("granted"));
+  assertEquals(true,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"));
+  // An installed phone sends approve=true for a refusal and says it in the reason.
+  var fromPhone=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"OBJECTION","PATIENT_REQUEST"));UUID phoneKey=key();
+  var phoneAnswer=new Decision(1,true,"REFUSED_NEEDED_FOR_CARE");
+  assertEquals(false,body(store.closeCase(reviewCase,phoneKey,rid(fromPhone),phoneAnswer)).get("granted"));
+  assertEquals(false,body(store.closeCase(reviewCase,phoneKey,rid(fromPhone),phoneAnswer)).get("granted"));
+  assertEquals(false,admin.queryForObject("SELECT granted FROM medicuria_privacy.privacy_cases WHERE id=?",Boolean.class,rid(fromPhone)));
+  assertEquals(true,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"),"a refused request stops no use");
+  var unclear=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"RESTRICTION","PATIENT_REQUEST"));
+  assertEquals("contradictory_decision",assertThrows(Problem.class,()->store.closeCase(reviewCase,key(),rid(unclear),new Decision(1,false,"ACCEPTED_BY_DESK"))).code());
+  assertEquals("OPEN",admin.queryForObject("SELECT status FROM medicuria_privacy.privacy_cases WHERE id=?",String.class,rid(unclear)));
+  var accepted=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"RESTRICTION","PATIENT_REQUEST"));
+  assertEquals(true,body(store.closeCase(reviewCase,key(),rid(accepted),new Decision(1,true,"ACCEPTED"))).get("granted"));
+  assertEquals(false,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"));
+  assertEquals(true,store.evaluate(evaluator,SUBJECT,"CARE","CARE_TEAM","READ").get("allowed"));
+  assertEquals("USE_LIMITED",admin.queryForObject("SELECT reason FROM medicuria_privacy.disclosures WHERE id=?",String.class,rid(disclosure)));
+  assertEquals("use_limited",assertThrows(Problem.class,()->store.requestDisclosure(request,key(),new Disclosure(SUBJECT,early,"RESEARCH","UNIVERSITY","READ","CLINICAL_SUMMARY"))).code());
+  // The database refuses it by itself.
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_privacy.disclosures(id,cell_id,facility_id,subject_ref,directive_id,purpose,recipient,operation,record_class,requester_id) VALUES(gen_random_uuid(),?,?,?,?,'RESEARCH','UNIVERSITY','READ','X1',?)",CELL,FAC,SUBJECT,early,CREATOR));
+  researchConsent();
+  assertEquals(true,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"));
+ }
+ private UUID researchConsent(){
+  var d=store.create(create,key(),new Directive(SUBJECT,"RESEARCH","UNIVERSITY","READ",Instant.now().minusSeconds(30),Instant.now().plusSeconds(3600)));
+  var v=store.verify(verify,key(),rid(d),new Verification(1,proof(SUBJECT,"RESEARCH","UNIVERSITY")));
+  return rid(store.activate(approve,key(),rid(v),new Version(ver(v))));
+ }
+ @Test void theUsualPeriodsAreDraftsForAnotherPersonAndAreAddedOnce(){
+  var manager=a(CREATOR,"m32:retention_manage");
+  activePolicy("BILLING",100);
+  assertEquals(PrivacyStore.USUAL.size()-1,body(store.proposeUsualPolicies(manager,key())).get("added"));
+  assertEquals(0,body(store.proposeUsualPolicies(manager,key())).get("added"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_privacy.retention_policies WHERE status='ACTIVE'",Integer.class));
+  assertThrows(Problem.class,()->store.proposeUsualPolicies(privacyCase,key()));
  }
  private UUID activePolicy(String cls,int days){
   var made=store.createPolicy(a(CREATOR,"m32:retention_manage"),key(),

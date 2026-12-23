@@ -13,6 +13,7 @@ import {printWithRelease} from "../print/print-release";
 import {PrintSheet,cellText,countRows} from "./PrintSheet";
 import {ListReadError,type ReadProblem} from "./read";
 import {findList} from "./registry";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import type {Lang,Option,Sheet} from "./types";
 import "./print-lists.css";
 
@@ -42,7 +43,7 @@ export function PrintListPage({id}:{id:string}){
  const [picked,setPicked]=useState<Record<string,string>>(()=>Object.fromEntries((def?.params??[]).filter(p=>p.kind!=="choice").map(p=>[p.key,p.kind==="month"?facilityToday().slice(0,7):facilityToday()])));
  // A list opened from another page starts with what was chosen there; it waits for it, so that it is not read twice.
  const [carried,setCarried]=useState(!def?.carries);
- useEffect(()=>{if(!def?.carries)return;const asked=new URLSearchParams(window.location.search);
+ useEffect(()=>{if(!def?.carries)return;const asked=new URLSearchParams(fullAddress().search);
   setPicked(old=>({...old,...Object.fromEntries(def.carries!.flatMap(k=>{const v=asked.get(k);return v&&v.length<=80?[[k,v]]:[];}))}));setCarried(true);},[def]);
  const [options,setOptions]=useState<Record<string,Option[]>>({});
  const [read,setRead]=useState<{sheet?:Sheet;problem?:ReadProblem;at?:string}>({}),[turn,setTurn]=useState(0),[find,setFind]=useState(""),[part,setPart]=useState("");
@@ -84,7 +85,7 @@ export function PrintListPage({id}:{id:string}){
   const rows=sheet.sections.flatMap(s=>s.rows.map(r=>[...(many?[s.title??""]:[]),...sheet.cols.map((_,k)=>{const x=cellText(r[k]);return x==="–"?"":x;})]));
   const url=URL.createObjectURL(new Blob([csvOf([...(many?[lang==="fr"?"Groupe":"Group"]:[]),...sheet.cols.map(c=>c.label[i])],rows,separatorFor(lang))],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=def.id+"-"+facilityToday()+".csv";a.click();URL.revokeObjectURL(url);};
- const body=(at:string,ref:string)=>sheet&&<PrintSheet sheet={sheet} title={title} lang={lang} model={model} reference={ref} printedAt={showTime(at)} printedBy={person} landscape={def.landscape} signs={def.signs} icon={def.icon}/>;
+ const body=(at:string,ref:string)=>sheet&&<PrintSheet sheet={sheet} title={title} lang={lang} model={model} reference={ref} printedAt={showTime(at,{zone:true})} printedBy={person} landscape={def.landscape} signs={def.signs} icon={def.icon}/>;
  return <div className="pl-page" data-print-list={def.id} data-state={sheet?"ready":problem??"reading"}>
   <div className="pl-top"><div><h1>{title}</h1><p>{def.say[i]}{sheet?" · "+countRows(sheet)+" "+t.rows:""}{chosen&&sheet?" · "+chosen:""}</p></div>
    <div className="pl-acts"><Link className="pl-btn" href="/workforce/print-lists"><ArrowLeft aria-hidden="true"/>{t.back}</Link>

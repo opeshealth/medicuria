@@ -73,8 +73,9 @@ export function GateHome({user}:{user:string|null}){
  const who=(p:Pass)=><span key="v"><b>{p.visitorName}</b><small>{[p.code,p.phone].filter(Boolean).join(" · ")}</small></span>;
  const n=(r:Read<unknown>,count:number)=>r.state==="ok"?count:"—";
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-gate-home="">
+  <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className={css.homeTop}>
-   <div className={css.welcome}><span>{w.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><span>{w.role} · {date}</span></div>
+   <div className={css.welcome}><span>{w.welcome}</span><b>{user??""}</b><span>{w.role} · {date}</span></div>
    <button type="button" className={cx("button-primary",css.big)} onClick={()=>setOpen("issue")}><Plus aria-hidden="true"/>{w.issue}</button>
    <button type="button" className={cx("button-secondary",css.big)} onClick={()=>{setFound(null);setOpen("find");}}><Search aria-hidden="true"/>{w.find}</button>
    <GateAttendance lang={lang} kind="BADGE"/>
@@ -97,7 +98,7 @@ export function GateHome({user}:{user:string|null}){
     const form=JSON.stringify(v);if(writing.current?.form!==form)writing.current={form,key:newKey(),at:Date.now()};
     const {key,at}=writing.current,until=new Date(at+hours*3_600_000).toISOString();
     const r=await call<Pass>("POST","visitors/passes",{key,body:{visitorName:v.name,phone:v.phone||null,patientRef:null,wardLabel:v.going||null,validFrom:null,validUntil:until}});
-    if(!r.ok){if(r.status>=400&&r.status<500)writing.current=null;return words(r.code,r.details);}
+    if(!r.ok){if(r.status>=400&&r.status<500&&r.status!==401)writing.current=null;return words(r.code,r.details);}
     writing.current=null;setOpen(null);setSaid({ok:true,text:w.issued(r.data.code)});void load();return null;}}/>}
   {open==="find"&&<FormDialog lang={lang} title={w.find} ok={w.look} close={w.close} onClose={()=>setOpen(null)} fields={[{name:"code",label:w.code,required:true}]}
    onSubmit={async v=>{const code=v.code.toUpperCase().replace(/\s/g,"");if(!/^[A-Z0-9-]{4,32}$/.test(code))return w.errors.not_found;

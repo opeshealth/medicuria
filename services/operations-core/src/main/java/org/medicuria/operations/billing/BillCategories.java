@@ -18,8 +18,8 @@ final class BillCategories {
   */
  private static final String CATEGORY="CASE WHEN c.source_kind IN('CONSULTATION','TRIAGE_ARRIVAL','REGISTRATION') THEN 'CONSULTATION' WHEN c.source_kind IN('LAB_TEST','LABORATORY') THEN 'LAB_TEST' "+
   "WHEN c.source_kind='IMAGING' THEN 'IMAGING' WHEN c.source_kind IN('DISPENSE','EMAR_DOSE','MEDICATION','PHARMACY') THEN 'MEDICATION' "+
-  "WHEN c.source_kind IN('BED','BED_DAY','WARD_ROUND','WARD') THEN 'WARD' WHEN c.source_kind IN('THEATRE','SURGERY') THEN 'THEATRE' WHEN c.source_kind IN('MATERNITY','DELIVERY') THEN 'MATERNITY' "+
-  "WHEN c.source_kind IN('PROCEDURE','PROCEDURES') THEN CASE WHEN EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items b WHERE b.cell_id=c.cell_id AND b.facility_id=c.facility_id "+
+  "WHEN c.source_kind IN('BED','BED_DAY','WARD_ROUND','WARD') THEN 'WARD' WHEN c.source_kind IN('THEATRE','SURGERY') THEN 'THEATRE' WHEN c.source_kind IN('MATERNITY','DELIVERY','BIRTH','ANTENATAL') THEN 'MATERNITY' "+
+  "WHEN c.source_kind IN('TRANSFUSION','PHYSIOTHERAPY','SPECIALTY') THEN 'PROCEDURE' WHEN c.source_kind IN('PROCEDURE','PROCEDURES') THEN CASE WHEN EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items b WHERE b.cell_id=c.cell_id AND b.facility_id=c.facility_id "+
   "AND b.source_kind='PROCEDURE' AND b.source_ref::text=c.source_ref) THEN 'THEATRE' ELSE 'PROCEDURE' END ELSE 'OTHER' END";
 
  /** [{category, amountMinor}] of each invoice, in the drawn order. Call inside the scoped transaction of the list that shows them. */
@@ -38,16 +38,17 @@ final class BillCategories {
   return out;
  }
  /**
-  * The same for what an account owes that is not issued yet: its charges on the listed drafts and, when {@code posted}, its POSTED charges.
+  * The same for what an account owes that is not issued yet: its charges on the listed drafts, when {@code posted} its POSTED charges, and when
+  * {@code ready} the automatic charges the cashier may collect at once ({@link ChargeCaptureService#READY}).
   * Keyed by account. Call inside the scoped transaction of the list that shows them.
   */
- static Map<UUID,List<Map<String,Object>>> ofUnissued(BillingCore core,OperationWorkflow.Actor a,Collection<UUID> accounts,Collection<UUID> drafts,boolean posted){
+ static Map<UUID,List<Map<String,Object>>> ofUnissued(BillingCore core,OperationWorkflow.Actor a,Collection<UUID> accounts,Collection<UUID> drafts,boolean posted,boolean ready){
   Map<UUID,List<Map<String,Object>>> out=new HashMap<>();
   if(accounts.isEmpty())return out;
   for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.account_id,x.category,sum(x.amount) AS amount FROM (SELECT c.account_id,c.net_minor+c.tax_minor AS amount,"+CATEGORY+" AS category "+
-    "FROM medicuria_operations.m19_charges c WHERE c.cell_id=? AND c.facility_id=? AND c.account_id=ANY(?::uuid[]) AND ((?::boolean AND c.status='POSTED') OR (c.status='INVOICED' AND c.invoice_id=ANY(?::uuid[])))) x "+
+    "FROM medicuria_operations.m19_charges c WHERE c.cell_id=? AND c.facility_id=? AND c.account_id=ANY(?::uuid[]) AND ((?::boolean AND c.status='POSTED') OR (?::boolean AND "+ChargeCaptureService.READY+") OR (c.status='INVOICED' AND c.invoice_id=ANY(?::uuid[])))) x "+
     "GROUP BY x.account_id,x.category",
-    a.cell(),a.facility(),accounts.stream().distinct().map(UUID::toString).toArray(String[]::new),posted,drafts.stream().distinct().map(UUID::toString).toArray(String[]::new))){
+    a.cell(),a.facility(),accounts.stream().distinct().map(UUID::toString).toArray(String[]::new),posted,ready,drafts.stream().distinct().map(UUID::toString).toArray(String[]::new))){
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("category",r.get("category"));m.put("amountMinor",((Number)r.get("amount")).longValue());
    out.computeIfAbsent((UUID)r.get("account_id"),k->new ArrayList<>()).add(m);
@@ -65,7 +66,7 @@ final class BillCategories {
   if(whole<=0){out.put("OTHER",paid);return out;}
   for(int i=0;i<categories.size();i++){
    Map<String,Object> m=categories.get(i);
-   long part=i==categories.size()-1?left:Math.round((double)paid*((Number)m.get("amountMinor")).longValue()/whole);
+   long part=i==categories.size()-1?left:BillingService.taxShare(((Number)m.get("amountMinor")).longValue(),paid,whole);
    left-=part;out.merge((String)m.get("category"),part,Long::sum);
   }
   return out;

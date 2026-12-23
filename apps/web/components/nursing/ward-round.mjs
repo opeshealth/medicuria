@@ -14,6 +14,7 @@
 //    (observation-alerts), when the platform's NEWS2 response (lib/triage-news.mjs, owner decision 12-12) is urgent or emergency, or when the
 //    ward-check entry answer came back worrying from the server.
 import {triageNews} from "../../lib/triage-news.mjs";
+import {glucoseToMmol} from "../../lib/triage/vital-range.mjs";
 
 /**
  * Every check the round can offer, in the drawing's order of fields and choices. record: observation (existing M06 commands), entry (M10
@@ -62,7 +63,7 @@ export const CHECKS=Object.freeze([
   {id:"flow",type:"number",unit:"L/min",code:"OXYGEN_FLOW_RATE",required:true,min:0,step:"0.5"},
   {id:"spo2",type:"number",unit:"%",code:"SPO2",required:true,min:0,max:100}]},
  {id:"glucose",record:"observation",server:"BLOOD_SUGAR",fields:[
-  {id:"value",type:"number",unit:"mmol/L",code:"BLOOD_GLUCOSE",required:true,min:0,step:"0.1"},
+  {id:"value",type:"number",unit:"mmol/L",code:"BLOOD_GLUCOSE",required:true,min:0.5,max:50,step:"0.1"},
   {id:"timing",type:"select",options:["BEFORE_MEAL","AFTER_MEAL","FASTING","RANDOM"],initial:"BEFORE_MEAL",required:true},
   {id:"action",type:"select",options:["NONE","SUGAR_GIVEN","INSULIN_PER_ORDER","DOCTOR_ASKED"],initial:"NONE",required:true}]},
  {id:"falls",record:"entry",server:"FALLS_SKIN",fields:[
@@ -141,6 +142,14 @@ const clip=(s,n)=>String(s??"").trim().replace(/\s+/g," ").slice(0,n);
 const num=v=>String(readNumber(v));
 
 /**
+ * The typed answers in the units of the chart. Blood sugar is typed in the unit of the hospital's meters (setting glucoseUnit) and kept in mmol/L:
+ * 1.1 g/L is a normal patient, 1.1 mmol/L a dangerous one. Every check of the form and every saved value uses these, never the typed ones.
+ */
+export function inChartUnits(kindId,values={},glucoseUnit="MMOL_L"){
+ return kindId==="glucose"?{...values,value:glucoseToMmol(values.value,glucoseUnit)}:values;
+}
+
+/**
  * The observations one saved check makes, with the context sentence kept with each of them (observation.record_context, at most 256 characters).
  * Codes and units are the ones the observation capture screen already uses (ObservationCapture PRESETS); fluid amounts use FLUID_INTAKE_ORAL,
  * FLUID_INTAKE_IV, URINE_OUTPUT and FLUID_OUTPUT_OTHER in mL. Returns null for a check that is not recorded as observations.
@@ -172,12 +181,12 @@ export function fluidTotals(values={}){
 }
 
 /** The NEWS2 of a complete vital-signs entry, through the platform's one NEWS2 helper. null until every scored sign is typed. */
-export function newsFor(values={}){
+export function newsFor(values={},who){
  if(!validateCheck("vitals",values).ok)return null;
  return triageNews([
   {code:"RESPIRATORY_RATE",value:values.rr},{code:values.onO2===true?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",value:values.spo2},
   {code:"BP_SYSTOLIC",value:values.sbp},{code:"HEART_RATE",value:values.hr},{code:"BODY_TEMPERATURE",value:values.temp},{code:"AVPU",value:values.avpu},
- ]);
+ ],who);
 }
 
 /**
@@ -252,6 +261,20 @@ export function listedChecks(plan){
 /** "To check today" on the bed list: the listed checks a nurse records (not the incident note or the doctor's review), with their due time. */
 export function toCheckToday(plan){
  return [...listedChecks(plan).values()].filter(c=>c.kind!=="incident"&&c.kind!=="review").map(c=>({kind:c.kind,dueAt:c.dueAt}));
+}
+/**
+ * When a bed's vital signs are next due: the earlier of the time on its ward-check list (the ward round's own list) and the ward's round time.
+ * undefined: the list was read and asks for no vital signs, and no round time is set. null: vital signs are asked for, but no time is set.
+ */
+export function vitalsTime(nextRoundDueAt,plan){
+ const check=plan?.phase==="ready"?toCheckToday(plan).find(c=>c.kind==="vitals"):undefined;
+ const times=[check?.dueAt,nextRoundDueAt].filter(x=>Number.isFinite(Date.parse(x??""))).sort((a,b)=>Date.parse(a)-Date.parse(b));
+ return times[0]??(plan?.phase==="ready"&&!check?undefined:null);
+}
+/** Beds whose vital signs are past their time. null when none is past its time but a bed has no time set: that is never shown as 0. */
+export function vitalsDueCount(times,now=Date.now()){
+ const late=times.filter(x=>overdue(x,now)).length;
+ return late||(times.includes(null)?null:0);
 }
 /** Doctor's orders on the bedside summary: the checks that come from an order, with the order's words. */
 export function ordersOf(plan){
@@ -417,6 +440,7 @@ export const WARD_ROUND_TEXT=Object.freeze({
   save:"Save to chart",saving:"Saving…",cancel:"Cancel",fillIn:"Fill in: {f}",looksWrong:"{f} looks wrong. Check and retype.",
   saved:"Saved to the chart",refused:"Not recorded: the chart refused this entry. Check the values and the patient's chart before trying again.",
   uncertain:"The save could not be confirmed. Press Save again: the same entry is sent, never a second one.",
+  otherPerson:"Someone else has signed in since these values were typed. They were cleared and nothing was recorded. Enter your own values.",
   verifyFailed:"Could not check the patient's stay. Nothing was recorded.",offline:"No connection. Nothing was recorded.",
   worrying:"Worrying",worryCritical:"outside the hospital's alert limits",worryNews:"warning score {n}",
   tellDoctor:"Tell the doctor now",telling:"Sending…",told:"Sent to the doctor or the on-duty team. This is not yet an acknowledgement by a person.",
@@ -488,6 +512,7 @@ export const WARD_ROUND_TEXT=Object.freeze({
   save:"Enregistrer au dossier",saving:"Enregistrement…",cancel:"Annuler",fillIn:"À remplir : {f}",looksWrong:"{f} semble faux. Vérifiez et ressaisissez.",
   saved:"Enregistré au dossier",refused:"Non enregistré : le dossier a refusé cette saisie. Vérifiez les valeurs et le dossier du patient avant de réessayer.",
   uncertain:"L’enregistrement n’a pas pu être confirmé. Appuyez de nouveau sur Enregistrer : la même saisie est renvoyée, jamais une seconde.",
+  otherPerson:"Une autre personne s’est connectée depuis la saisie de ces valeurs. Elles ont été effacées et rien n’a été enregistré. Saisissez vos propres valeurs.",
   verifyFailed:"Impossible de vérifier le séjour du patient. Rien n’a été enregistré.",offline:"Pas de connexion. Rien n’a été enregistré.",
   worrying:"Inquiétant",worryCritical:"en dehors des limites d’alerte de l’hôpital",worryNews:"score d’alerte {n}",
   tellDoctor:"Prévenir le médecin maintenant",telling:"Envoi…",told:"Envoyé au médecin ou à l’équipe de garde. Ce n’est pas encore une prise en compte par une personne.",

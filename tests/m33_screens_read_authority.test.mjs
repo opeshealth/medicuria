@@ -79,6 +79,15 @@ test("each list opens only for the authorities that work with it",async()=>{
  }
 });
 
+test("a person reads their own authorities, never a list with them; without identity or an answer nothing is said",async()=>{
+ const none=recordingService({screens:[],breakGlass:[]});
+ assert.deepEqual(await get(id(nurse),"my-authorities",none.service),{status:200,body:{screens:[],emergencyAccess:[]}});
+ assert.deepEqual(none.calls,["screensAuthority","breakGlassAuthority"]);
+ assert.deepEqual((await get(id(admin),"my-authorities",recordingService({screens:["ONBOARD"],breakGlass:["VIEW"]}).service)).body,{screens:["ONBOARD"],emergencyAccess:["VIEW"]});
+ assert.equal((await get(null,"my-authorities",none.service)).status,401);
+ assert.equal((await get(id(nurse),"my-authorities",recordingService({}).service)).status,403);
+});
+
 test("an authority of the other kind opens nothing: an emergency access reviewer reads no accounts, an account administrator reads no emergency access",async()=>{
  for(const [route,[fn,table]] of Object.entries(READS)){
   const {service,calls}=recordingService(table==="screens"?{screens:[],breakGlass:BG_CAPS}:{screens:SCREENS_CAPS,breakGlass:[]});

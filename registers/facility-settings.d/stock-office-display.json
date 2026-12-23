@@ -5,7 +5,7 @@
   "labelEn": "Stock pages show the link to the earlier screen where the same work can be done (1 = shown, 0 = hidden)",
   "labelFr": "Les pages du magasin montrent le lien vers l'écran antérieur où le même travail se fait (1 = affiché, 0 = masqué)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -15,7 +15,7 @@
   "screenId": "M22-S01",
   "permission": "m22:configure",
   "effect": "immediate",
-  "basis": "Not drawn in 7-stock-office.html; owner order of 21 December: it ships shown and an administrator can hide it"
+  "basis": "Not drawn in 7-stock-office.html, so it ships hidden as the page has shipped it (STOCK_DISPLAY in StockOfficeShared.tsx); an administrator can show it"
  },
  {
   "key": "stock_show_count_freeze",
@@ -41,7 +41,7 @@
   "labelEn": "Stock counts page shows the cycle count plan by ABC and VEN class (1 = shown, 0 = hidden)",
   "labelFr": "La page Inventaires montre le plan d'inventaire tournant par classe ABC et VEN (1 = affiché, 0 = masqué)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -51,7 +51,7 @@
   "screenId": "M22-S01",
   "permission": "m22:configure",
   "effect": "immediate",
-  "basis": "Not drawn in 7-stock-office.html; owner order of 21 December: it ships shown and an administrator can hide it"
+  "basis": "Not drawn in 7-stock-office.html, so it ships hidden as the page has shipped it (STOCK_DISPLAY in StockOfficeShared.tsx); an administrator can show it"
  },
  {
   "key": "stock_show_batch_quick_actions",
@@ -59,7 +59,7 @@
   "labelEn": "Batches and expiry shows Use first and Dispose on each batch row (1 = shown, 0 = hidden)",
   "labelFr": "Lots et péremption montre À utiliser en premier et Détruire sur chaque lot (1 = affiché, 0 = masqué)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -69,7 +69,7 @@
   "screenId": "M22-S01",
   "permission": "m22:configure",
   "effect": "immediate",
-  "basis": "Not drawn in 7-stock-office.html; owner order of 21 December: it ships shown and an administrator can hide it"
+  "basis": "Not drawn in 7-stock-office.html, so it ships hidden as the page has shipped it (STOCK_DISPLAY in StockOfficeShared.tsx); an administrator can show it"
  },
  {
   "key": "stock_show_expiry_windows",
@@ -77,7 +77,7 @@
   "labelEn": "Batches and expiry shows the number of batches expiring within 30, 90 and 180 days (1 = shown, 0 = hidden)",
   "labelFr": "Lots et péremption montre le nombre de lots qui périment sous 30, 90 et 180 jours (1 = affiché, 0 = masqué)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -87,7 +87,7 @@
   "screenId": "M22-S01",
   "permission": "m22:configure",
   "effect": "immediate",
-  "basis": "Not drawn in 7-stock-office.html; owner order of 21 December: it ships shown and an administrator can hide it"
+  "basis": "Not drawn in 7-stock-office.html, so it ships hidden as the page has shipped it (STOCK_DISPLAY in StockOfficeShared.tsx); an administrator can show it"
  },
  {
   "key": "stock_show_send_to_finance",
@@ -95,7 +95,7 @@
   "labelEn": "Stock ledger shows Send to finance, which posts the closed month's stores journal (1 = shown, 0 = hidden)",
   "labelFr": "Le registre des stocks montre Envoyer à la comptabilité, qui transmet le journal du mois clôturé (1 = affiché, 0 = masqué)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -105,6 +105,6 @@
   "screenId": "M22-S01",
   "permission": "m22:configure",
   "effect": "immediate",
-  "basis": "Not drawn in 7-stock-office.html; owner order of 21 December: it ships shown and an administrator can hide it. While it is hidden nobody can post the stores journal from the screens"
+  "basis": "Not drawn in 7-stock-office.html, so it ships hidden as the page has shipped it (STOCK_DISPLAY in StockOfficeShared.tsx); an administrator can show it"
  }
 ]

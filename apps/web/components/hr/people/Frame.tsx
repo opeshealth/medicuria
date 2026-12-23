@@ -3,6 +3,7 @@
  * Frame of the drawn HR workspace screens (9-hr.html): language, the drawn role, the permissions the screen's buttons need, and the two
  * dialogs every screen opens (a form, a document preview). Presentation only: the HR service decides every command.
  */
+import {facilityToday} from "../../../lib/facility-profile";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {Check,Printer,X,type LucideIcon} from "lucide-react";
@@ -137,7 +138,7 @@ function PreviewDialog({spec,onClose}:{spec:PreviewSpec;onClose:()=>void}){
  const [view,setView]=useState<"paper"|"screen">("paper");
  const [size,setSize]=useState<"A4"|"A5"|"80mm">(spec.paper??"A4");
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("button")?.focus();},[]);
- const today=new Date().toISOString().slice(0,10);
+ const today=facilityToday();
  return <dialog ref={ref} className={`${styles.dialog} ${styles.wide}`} aria-labelledby="hrp-pv-title" onKeyDown={containDialogFocus} onClose={onClose} onCancel={e=>{e.preventDefault();onClose();}}>
   <div className={styles.pvbar}>
    <b id="hrp-pv-title">{spec.name}</b>

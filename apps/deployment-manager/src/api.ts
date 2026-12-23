@@ -1,3 +1,4 @@
+/** Calls from the deployment manager's page to its server. A write carries the form token. */
 export class ApiError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {super(message); this.status = status;}

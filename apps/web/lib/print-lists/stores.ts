@@ -51,7 +51,7 @@ const today=(c:Clock)=>facilityDay(c.now??Date.now(),c.zone);
 /** A calendar day (YYYY-MM-DD) in the hospital's format; it has no time zone. */
 const dayText=(v:unknown,c:Clock):string|null=>/^\d{4}-\d{2}-\d{2}/.test(s(v))?showDateTime(s(v).slice(0,10)+"T12:00:00Z",c.format,{part:"date"},"UTC"):null;
 const dateOf=(v:unknown,c:Clock):string|null=>s(v)?showDateTime(instant(v),c.format,{part:"date"},c.zone):null;
-const timeOf=(v:unknown,c:Clock):string|null=>s(v)?showDateTime(instant(v),c.format,{part:"time"},c.zone):null;
+const timeOf=(v:unknown,c:Clock):string|null=>s(v)?showDateTime(instant(v),c.format,{part:"time",noZone:true},c.zone):null;
 const daysTo=(day:string,c:Clock)=>Math.round((Date.parse(day.slice(0,10)+"T00:00:00Z")-Date.parse(today(c)+"T00:00:00Z"))/86_400_000);
 const monthText=(m:string,l:Lang)=>{const t=new Intl.DateTimeFormat(l==="fr"?"fr":"en-GB",{timeZone:"UTC",month:"long",year:"numeric"}).format(new Date(m+"-01T00:00:00Z"));return t.charAt(0).toUpperCase()+t.slice(1);};
 const collator=(l:Lang)=>new Intl.Collator(l==="fr"?"fr":"en",{sensitivity:"base",numeric:true});

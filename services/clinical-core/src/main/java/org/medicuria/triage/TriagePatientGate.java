@@ -15,9 +15,19 @@ public final class TriagePatientGate implements TriageCommandCoordinator.Patient
  private final java.util.function.Function<TrustedAccessContext,PatientExistence> existence;
  /** @param existence builds the existence probe for a caller scope (see PatientExistenceAccess.forCaller) */
  public TriagePatientGate(java.util.function.Function<TrustedAccessContext,PatientExistence> existence){this.existence=Objects.requireNonNull(existence);}
- @Override public void requireActive(TrustedAccessContext identity,UUID patient){
+ private static TrustedAccessContext probe(TrustedAccessContext identity){
   var caps=new HashSet<>(identity.capabilities());caps.add("patient:read");
-  var probe=new TrustedAccessContext(identity.tenantId(),identity.facilityId(),identity.actorId(),caps,identity.permittedPatientIds());
+  return new TrustedAccessContext(identity.tenantId(),identity.facilityId(),identity.actorId(),caps,identity.permittedPatientIds());
+ }
+ @Override public void requireLiving(TrustedAccessContext identity,UUID patient){
+  requireActive(identity,patient);
+  var probe=probe(identity);boolean dead;
+  try{dead=existence.apply(probe).deceased(probe,patient);}
+  catch(PatientIdentityJdbc.Refused r){throw new IllegalStateException("patient registry unavailable");}
+  if(dead)throw new TriagePatientDeceased();
+ }
+ @Override public void requireActive(TrustedAccessContext identity,UUID patient){
+  var probe=probe(identity);
   PatientExistence.Check c;
   try{c=existence.apply(probe).check(probe,patient);}
   catch(PatientIdentityJdbc.Refused r){throw new IllegalStateException("patient registry unavailable");}

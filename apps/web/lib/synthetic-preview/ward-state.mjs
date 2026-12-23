@@ -539,6 +539,7 @@ export function handleWardGet(path, url, claims, jsonRes) {
           ...o,
           ownProposal: Boolean(actor && o.proposedBy === actor),
           clearance: evaluatePatientDischargeClearance(o.patientId),
+          payment: evaluatePatientDischargeClearance(o.patientId).cleared ? {state: "CLEARED", billingState: "PAID"} : {state: "WAITING_FOR_CASHIER", billingState: "UNPAID"},
         })),
       truncated: false,
     });
@@ -712,23 +713,14 @@ export function handleWardPost(path, body, claims, jsonRes) {
     return jsonRes({assignmentId: bed.assignmentId, bedId: bed.bedId}, 201);
   }
 
-  // 4. Release bed assignment (checks financial clearance gate on DISCHARGED unless override flag set)
+  // 4. Release bed assignment (a patient who leaves waits for the cashier; a transfer is not a release)
   const relBed = /^\/api\/v1\/clinical\/bed-assignments\/([0-9a-f-]{36})\/release$/i.exec(path);
   if (relBed && body) {
     const bed = st.beds.find((b) => b.assignmentId === relBed[1].toLowerCase());
     if (!bed) return jsonRes({error: "not_found"}, 404);
-    if (body.reason === "DISCHARGED" && !body.forceEmergencyOverride && bed.patientId) {
-      const clr = evaluatePatientDischargeClearance(bed.patientId);
-      if (!clr.cleared && clr.netPayableMinor > 0) {
-        return jsonRes({
-          error: "financial_clearance_required",
-          code: "financial_clearance_required",
-          outstandingMinor: clr.netPayableMinor,
-          accountId: clr.accountId,
-          currency: clr.currency,
-        }, 409);
-      }
-    }
+    if (body.reason === "TRANSFERRED" || body.reason === "BED_CHANGE") return jsonRes({error: "transfer_is_not_a_release", code: "transfer_is_not_a_release"}, 409);
+    if (body.reason === "DISCHARGED" && bed.patientId
+      && !evaluatePatientDischargeClearance(bed.patientId).cleared) return jsonRes({error: "waiting_for_cashier", code: "waiting_for_cashier"}, 409);
     bed.assignmentId = null;
     bed.encounterId = null;
     bed.patientId = null;
@@ -931,18 +923,8 @@ export function handleWardPost(path, body, claims, jsonRes) {
     const found = st.outcomes.find((o) => o.outcomeId === oid);
     if (!found) return jsonRes({error: "not_found"}, 404);
     if (actOutcome[2] === "confirm") {
-      if (found.outcome === "DISCHARGED" && !body?.forceEmergencyOverride && found.patientId) {
-        const clr = evaluatePatientDischargeClearance(found.patientId);
-        if (!clr.cleared && clr.netPayableMinor > 0) {
-          return jsonRes({
-            error: "financial_clearance_required",
-            code: "financial_clearance_required",
-            outstandingMinor: clr.netPayableMinor,
-            accountId: clr.accountId,
-            currency: clr.currency,
-          }, 409);
-        }
-      }
+      if (["DISCHARGED", "LEFT_AGAINST_ADVICE", "TRANSFERRED_OUT"].includes(found.outcome) && found.patientId && !(found.outcome === "TRANSFERRED_OUT" && body?.withoutPayment?.basis === "URGENT_TRANSFER")
+        && !evaluatePatientDischargeClearance(found.patientId).cleared) return jsonRes({error: "waiting_for_cashier", code: "waiting_for_cashier"}, 409);
       found.status = "CONFIRMED";
       found.confirmedAt = nowIso(0);
       const bed = st.beds.find((b) => b.encounterId === found.encounterId && b.assignmentId);

@@ -6,11 +6,127 @@
     "description": "Drawing 13-theatre.html settings rows and case team (V1072, V1073). Fields added to existing M14 commands; every write keeps its commandId replay, audit record and outbox event in the same transaction. Settings: theatre_turnover_minutes (30), theatre_recovery_score_to_leave (9), theatre_consent_exception_confirm_hours (24), theatre_team_roles. Gated with M14 (Issue #71)."
   },
   "paths": {
+    "/api/v1/operations/M14/cases/{id}/readiness": {
+      "post": {
+        "operationId": "confirmM14Readiness",
+        "summary": "Confirm a booked case ready for theatre",
+        "description": "BOOKED to PRE_OP_VERIFIED. Setting theatre_readiness_check (default 1 = on): identity, site and a consent proof or an approved emergency exception are confirmed after the sign-in list. Permission: m14:readiness. While the setting is 0, withoutCheck true marks the case ready alone (m14:readiness or m14:perform); it is audited as READINESS_NOT_REQUIRED. While the setting is 1, withoutCheck is refused (m14_readiness_check_required, 422). The setting is stamped on the case (readinessRequired) and the database checks it (V1328). The case details return readinessCheckRequired, the setting in force.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "expectedVersion"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "withoutCheck": {
+                    "type": "boolean",
+                    "description": "Only while theatre_readiness_check is 0. The other fields are then not needed."
+                  },
+                  "paymentOverrideReason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "V1336. While M19 procedures_wait_for_payment is 1, an elective case of a patient who is neither admitted nor an emergency becomes ready only once billing calls it settled; otherwise 409 payment_required or payment_price_missing. With this reason it goes on unpaid, stored on the case and audited (READY_WITHOUT_PAYMENT)."
+                  },
+                  "identityConfirmed": {
+                    "type": "boolean"
+                  },
+                  "confirmedLaterality": {
+                    "type": "string",
+                    "enum": [
+                      "LEFT",
+                      "RIGHT",
+                      "BILATERAL",
+                      "MIDLINE",
+                      "NOT_APPLICABLE"
+                    ]
+                  },
+                  "consentProofId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "consentExceptionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "investigationsNote": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "equipmentNote": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/operations/M14/cases/{id}/schedule": {
       "post": {
         "operationId": "scheduleM14Case",
         "summary": "Book a room and time",
-        "description": "The room is refused when another case in it overlaps once theatre_turnover_minutes is kept free after each case (m14_room_turnover_conflict, 409); the minutes are stamped on the case. Permission: m14:schedule.",
+        "description": "The room is refused when another case in it overlaps once theatre_turnover_minutes is kept free after each case (m14_room_turnover_conflict, 409); the minutes are stamped on the case. Permission: m14:schedule. V1331: a case already checked may change room or time and keeps its state. displace=true with displaceReason lets an EMERGENCY take the room of planned cases (setting theatre_emergency_may_displace; else m14_displace_not_allowed 409); a planned case then keeps its state, shows displacedAt and cannot start until it has a new time (m14_case_waits_for_a_new_time 409). An operation under way or another emergency is never displaced (m14_room_turnover_conflict). The reply counts displacedCases.",
         "security": [
           {
             "staffBearer": []
@@ -58,6 +174,13 @@
                   },
                   "expectedVersion": {
                     "type": "integer"
+                  },
+                  "displace": {
+                    "type": "boolean"
+                  },
+                  "displaceReason": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -101,7 +224,7 @@
       "post": {
         "operationId": "recordM14EmergencyException",
         "summary": "Record an emergency exception",
-        "description": "A CONSENT exception gets confirmDueAt = now + theatre_consent_exception_confirm_hours. Permission: m14:emergency_record.",
+        "description": "A CONSENT exception gets confirmDueAt = now + theatre_consent_exception_confirm_hours. Permission: m14:emergency_record. V1331: m14:perform and m14:anaesthesia may record too; with theatre_exception_before_confirmation (default 1) the readiness review accepts a CONSENT exception that is still waiting for the second person.",
         "security": [
           {
             "staffBearer": []
@@ -345,7 +468,10 @@
                     "description": "Added during the operation (V1077); the count is right when countBefore + countAdded = countAfter, otherwise a note is required."
                   },
                   "countPhase": {
-                    "enum": ["FIRST", "CLOSING"],
+                    "enum": [
+                      "FIRST",
+                      "CLOSING"
+                    ],
                     "description": "V1315. FIRST: the count before incision, allowed from PRE_OP_VERIFIED, countBefore = countAfter and no countAdded (invalid_count). CLOSING (default): the count the outcome gate needs. With theatre_team_before_entry and theatre_first_count_before_incision on (default 1), start is refused with m14_team_missing or m14_first_count_missing (422). TEAM_MEMBER may also be recorded from PRE_OP_VERIFIED."
                   }
                 }
@@ -526,6 +652,99 @@
                     ],
                     "minimum": 1,
                     "maximum": 1440
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{id}/closure": {
+      "post": {
+        "operationId": "closeM14Case",
+        "summary": "Close a case without a ward handover",
+        "description": "V1331. DIED, INTENSIVE_CARE, TRANSFERRED or ABANDONED, with a note. No recovery criterion or score is asked. The case is in RECOVERY (counts and sign-out done); only DIED also closes a case IN_PROCEDURE (otherwise invalid_case_state). State becomes COMPLETED; the case detail returns it as closure. Append-only. Permission: m14:perform or m14:anaesthesia.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "outcome",
+                  "note",
+                  "expectedVersion"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "outcome": {
+                    "enum": [
+                      "DIED",
+                      "INTENSIVE_CARE",
+                      "TRANSFERRED",
+                      "ABANDONED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
                   }
                 }
               }

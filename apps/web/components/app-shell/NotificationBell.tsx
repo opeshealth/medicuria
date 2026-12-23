@@ -1,4 +1,5 @@
 "use client";
+/** Bell in the top bar: this person's own notices. Reading a critical notice does not close it; it stays open until somebody acknowledges it. */
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -7,10 +8,15 @@ import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from
 import {markNoticesRead,noticeFacts} from "../../lib/app-shell/notice-read";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
+import {inboxChanged,readInbox} from "../../lib/m37-client";
+import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {readableAddress} from "../../lib/app-shell/public-page-routes.mjs";
 import styles from "./app-shell.module.css";
-import {InFrontDialog} from "../dashboards/kit";
+import {CriticalAlert,CriticalAlerts,InFrontDialog} from "../dashboards/kit";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {criticalWatch} from "../../lib/app-shell/new-critical.mjs";
+import {showTime} from "../../lib/facility-profile";
 
 type NotificationItem = {
  id: string;
@@ -52,6 +58,10 @@ const T = {
   openDetail: "Open detail page",
   openContext: "Open clinical record",
   close: "Close",
+  arrivedOne: "New critical alert",
+  arrivedMany: "{n} new critical alerts",
+  arrivedOpen: "Open",
+  arrivedClose: "Close this notice. The alert stays in your notifications until it is acknowledged.",
   patient: "Patient",
   department: "Unit / Department",
   status: "Status",
@@ -77,6 +87,10 @@ const T = {
   openDetail: "Ouvrir la page de détail",
   openContext: "Ouvrir le dossier clinique",
   close: "Fermer",
+  arrivedOne: "Nouvelle alerte critique",
+  arrivedMany: "{n} nouvelles alertes critiques",
+  arrivedOpen: "Ouvrir",
+  arrivedClose: "Fermer cet avis. L’alerte reste dans vos notifications jusqu’à son acquittement.",
   patient: "Patient",
   department: "Service / Unité",
   status: "Statut",
@@ -117,6 +131,9 @@ export function NotificationBell({
  const [selected, setSelected] = useState<NotificationItem | null>(null);
  // Shown only when the service refused or did not answer; an acknowledgement is displayed only after the service confirms it.
  const [problem, setProblem] = useState<string | null>(null);
+ /** Critical alerts that came in while the person was working: shown on the screen in front of them until opened, read or closed. */
+ const [arrived, setArrived] = useState<ReadonlySet<string>>(new Set());
+ const watch = useRef<{ scope: string | null; seen: ReturnType<typeof criticalWatch> } | null>(null);
  const [acking, setAcking] = useState<ReadonlySet<string>>(new Set());
  const wrapRef = useRef<HTMLDivElement>(null);
  const btnRef = useRef<HTMLButtonElement>(null);
@@ -127,23 +144,14 @@ export function NotificationBell({
    return;
   }
   try {
-   let res = await fetch("/api/operations/proxy/connectors/M37/inbox", {
-    headers: { Accept: "application/json" },
-    credentials: "same-origin",
-    cache: "no-store",
-   });
-   if (res.status === 404) {
-    res = await fetch("/api/operations/proxy/connectors/M37/queue", {
-     headers: { Accept: "application/json" },
-     credentials: "same-origin",
-     cache: "no-store",
-    });
-   }
-   if (!res.ok) {
+   // The home page shows the same list: when both ask at the same time, one request answers both.
+   let res = await readInbox();
+   if (res.status === 404) res = await cachedGetJson("/api/operations/proxy/connectors/M37/queue", { ttlMs: 0 });
+   if (res.status !== 200) {
     setProblem(t.loadFailed);
     return;
    }
-   const body = await res.json();
+   const body = res.body as { items?: unknown; notifications?: unknown } | unknown[] | null;
    const list: unknown[] = Array.isArray(body)
     ? body
     : Array.isArray(body?.items)
@@ -151,12 +159,10 @@ export function NotificationBell({
      : Array.isArray(body?.notifications)
       ? body.notifications
       : [];
-   const mapped: NotificationItem[] = list
+   const all: NotificationItem[] = list
     .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
     // A row without a server id can never be acknowledged, so it is not shown with an acknowledge button under an invented id.
     .filter((x) => (x.item_id ?? x.itemId ?? x.notificationId ?? x.id) != null)
-    // Reception counts every unread item read and shows the 5 newest; the other roles keep the ten newest for both.
-    .slice(0, reception ? undefined : 10)
     .map((x) => ({
      id: String(x.item_id ?? x.itemId ?? x.notificationId ?? x.id),
      title: String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? t.fallbackTitle),
@@ -172,22 +178,37 @@ export function NotificationBell({
      templateRef: typeof x.template_ref === "string" ? x.template_ref : typeof x.templateRef === "string" ? x.templateRef : undefined,
      ...noticeFacts(x),
     }));
-   setItems(mapped);
+   if (watch.current?.scope !== scopeKey) {
+    let store: Storage | null = null;
+    try { store = window.sessionStorage; } catch { /* storage closed */ }
+    watch.current = { scope: scopeKey, seen: criticalWatch(scopeKey, store) };
+   }
+   const fresh = watch.current.seen.take(all);
+   if (fresh.length) setArrived((prev) => new Set([...prev, ...fresh]));
+   // Reception counts every unread item read and shows the 5 newest; the other roles keep the ten newest for both,
+   // and a critical alert that still waits is never cut off by newer ordinary messages.
+   setItems(reception ? all : all.filter((x, n) => n < 10 || (x.severity === "CRITICAL" && !x.acked)));
    setProblem(null);
   } catch {
    setProblem(t.loadFailed);
   }
- }, [t, reception, canRead]);
+ }, [t, reception, canRead, scopeKey]);
 
  useEffect(() => {
   setItems([]);
   setSelected(null);
+  setArrived(new Set());
   void load();
  }, [scopeKey, load]);
+ // New alerts appear by themselves, on the common beat of the page (30 s, and at once when the page is shown again or reconnects).
+ useAutoRefresh(load, canRead);
 
  // The Notifications page and the inbox say when something was read or acknowledged, so the count follows at once.
  useEffect(() => {
-  const changed = () => void load();
+  const changed = () => {
+   inboxChanged();
+   void load();
+  };
   window.addEventListener("medicuria:inbox-updated", changed);
   return () => window.removeEventListener("medicuria:inbox-updated", changed);
  }, [load]);
@@ -220,6 +241,7 @@ export function NotificationBell({
  // Reception counts unread as drawn. For every other role an alert that still needs an acknowledgement keeps counting after it was read.
  const waiting = (i: NotificationItem) => !i.read || (!reception && i.actionRequired);
  const unreadCount = items.filter(waiting).length;
+ const inFront = items.filter((i) => arrived.has(i.id) && !i.read && !i.acked);
 
  // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.
  const ackKeys = useRef(new Map<string, string>());
@@ -262,6 +284,7 @@ export function NotificationBell({
   });
   if (ok) confirmAck(new Set([id]));
   setProblem(ok ? null : t.ackFailed);
+  inboxChanged();
   void load();
  };
 
@@ -277,6 +300,7 @@ export function NotificationBell({
   // The list is read again only on success, because a successful read of the list would clear the message.
   if (done.size === ids.length) {
    setProblem(null);
+   inboxChanged();
    void load();
   } else setProblem(t.readFailed);
  };
@@ -285,6 +309,23 @@ export function NotificationBell({
 
  return (
   <>
+   {inFront.length > 0 && (
+    <div className={styles.arrivedAlert} data-new-critical="">
+     <CriticalAlerts label={t.heading}>
+      <CriticalAlert
+       id="new-critical"
+       title={inFront.length === 1 ? t.arrivedOne : t.arrivedMany.replace("{n}", String(inFront.length))}
+       detail={[inFront[0].title, inFront[0].patientName, inFront[0].createdAt ? showTime(inFront[0].createdAt) : ""].filter(Boolean).join(" · ")}
+       href={inFront.length === 1 ? `${detailPageHref}?item=${encodeURIComponent(inFront[0].id)}` : detailPageHref}
+       actionLabel={t.arrivedOpen}
+       onNavigate={() => { setArrived(new Set()); onNavigate?.(detailPageHref); }}
+      />
+     </CriticalAlerts>
+     <button type="button" className={styles.bellCheck} aria-label={t.arrivedClose} title={t.close} onClick={() => setArrived(new Set())}>
+      <X size={16} aria-hidden="true" />
+     </button>
+    </div>
+   )}
    <div ref={wrapRef} className={styles.bellWrap}>
     <button
      ref={btnRef}
@@ -378,7 +419,7 @@ export function NotificationBell({
        </ul>
       )}
       <Link
-       href={href}
+       href={`${href}?view=all`}
        className={styles.bellFooterLink}
        onClick={() => {
         setOpen(false);
@@ -430,7 +471,7 @@ export function NotificationBell({
          <dt>{t.sla}</dt>
          <dd style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
           <Clock size={14} aria-hidden="true" />
-          {selected.ackDeadlineAt ? new Date(selected.ackDeadlineAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}
+          {selected.ackDeadlineAt ? showTime(selected.ackDeadlineAt,{part:"time"}) : "—"}
          </dd>
         </div>
        </dl>

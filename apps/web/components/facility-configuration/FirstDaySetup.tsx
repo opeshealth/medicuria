@@ -6,7 +6,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {canRefuse,controlProposal,decision,GROUPS,ITEMS,listPath,listSystem,proposal,RULES_KEY,stateOf,versionsOf,withoutControl,type FormularyEntry,type SetupCall,type SetupContext,type SetupItem,type SetupVersion,type Words} from "../../lib/clinical/first-day-setup.mjs";
 import {csrf} from "../../lib/facility-configuration/api";
-import {clientIntents,requestIntent,uuidV4} from "../../lib/uuid";
+import {clientIntents,requestIntent} from "../../lib/uuid";
 import {useOpsLang} from "../OpsLang";
 import {Badge,Field,InFrontDialog,StateMessage} from "../dashboards/kit";
 import {staffName,useStaffNames} from "../notes/use-staff-names";

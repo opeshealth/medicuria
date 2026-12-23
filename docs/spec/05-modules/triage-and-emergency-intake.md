@@ -1,6 +1,6 @@
 # Triage and emergency intake
 
-**State:** Built (first workflow proven). Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -35,20 +35,46 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (32 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m03.acuityPolicy` | Triage acuity policy | none (entered at installation) |
-| `orderFlow.triageSecondCheck` | Second clinician sets the triage priority | `false` |
-| `workflowRules.triage.first_look_before_call` | First look before a routine patient is called | `true` |
-| `workflowRules.triage.payment_before_consultation` | Payment cleared before a routine patient is called and sees the doctor | `true` |
-| `workflowRules.triage.triage_before_consultation` | Triage before the doctor's queue | `true` |
-| `workflowRules.triage.signed_assessment_before_consultation` | Signed triage assessment before the doctor's queue | `true` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `emergency.arrival_modes` | Emergency arrival modes (codes) | `["WALK_IN", "AMBULANCE", "PRIVATE_VEHICLE", "POLICE", "RE...` | Yes |
+| `emergency.common_concerns` | Common presenting concerns offered at arrival | `[]` | Yes |
+| `emergency.observation_beds` | Emergency observation beds (labels) | `["OBS 1", "OBS 2", "OBS 3", "OBS 4"]` | Yes |
+| `emergency.observation_review_minutes` | Next observation review after (minutes) | `60` | Yes |
+| `emergency.pre_alert_max_minutes` | Longest ambulance pre-alert delay (minutes) | `600` | Yes |
+| `emergency.settings_two_person` | Emergency settings changes need a second person | On | Yes |
+| `m03.acuityPolicy` | Triage acuity policy | none (entered by the hospital) | No |
+| `m03.checkInPoints.staffOnDutyOnly` | Check-in point team: list only staff on duty today | On | Yes |
+| `m03.consultation.closeVisitAtFinish` | End the outpatient visit when the consultation is finished | Off | Yes |
+| `m03.consultation.followUpDays` | Days in which a return to the same consultation is proposed as a follow-up | `15` | Yes |
+| `m03.consultation.holdExpiryHours` | Hours a patient waiting for payment or triage stays held for a doctor | none (entered by the hospital) | Yes |
+| `m03.consultation.openTicketHours` | Hours after which an unfinished consultation no longer holds the patient | `24` | Yes |
+| `m03.doctorHome.orderLookback` | Days a doctor's tests and scans are followed on "Awaiting investigations" | `30` | Yes |
+| `m03.doctorHome.showAllWorkflows` | Show the "All workflows" link on the doctor's My work | Off | Yes |
+| `m03.emergency.arrivalAlert` | Tell the doctor on duty when an emergency patient arrives | On | Yes |
+| `m03.emergency.endsAfterFinishHours` | Hours after the doctor finished until an emergency patient pays first again | `12` | Yes |
+| `m03.emergency.paysLaterHours` | Hours an emergency patient is treated before paying, at the longest | `72` | Yes |
+| `m03.payment.whenBillingDoesNotAnswer` | While billing does not answer, a routine patient | `CONTINUE` | Yes |
+| `m03.queueDisplay.earlierCount` | Earlier numbers shown on the waiting-room display ("Earlier · Déjà appelés") | `6` | Yes |
+| `m03.reception.appointmentPoints` | Check-in point of each appointment service | `[]` | Yes |
+| `m03.reception.emergencyVisitBypassesPayment` | Emergency visit at reception does not wait for the cashier | On | Yes |
+| `m03.reception.openArrivalHours` | Hours an unfinished arrival of the day before stays on the lists | `24` | Yes |
+| `m03.triage.glucoseUnit` | Unit shown by the hospital's glucose meters | `MMOL_L` | Yes |
+| `m03.triage.reassessmentAlert` | Tell the triage nurses when a waiting patient is due for a new assessment | On | Yes |
+| `m03.triage.vitalRanges` | Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high); in pregnancy: sign:PREGNANT:low:high | `[]` | Yes |
+| `orderFlow.triageSecondCheck` | Second clinician sets the triage priority | Off | Yes |
+| `workflowRules.emergency.outcome_second_person` | Another person must confirm the outcome of an emergency case | Off | Yes |
+| `workflowRules.triage.emergency_handover_same_person` | The person who sent an emergency handover may also accept it | On | Yes |
+| `workflowRules.triage.first_look_before_call` | First look before a routine patient is called | On | Yes |
+| `workflowRules.triage.payment_before_consultation` | Payment cleared before a routine patient is called and sees the doctor | On | Yes |
+| `workflowRules.triage.signed_assessment_before_consultation` | Signed triage assessment before the doctor's queue | On | Yes |
+| `workflowRules.triage.triage_before_consultation` | Triage before the doctor's queue | On | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | Triage before the doctor's queue | `workflowRules.triage.triage_before_consultation` | On | already a setting | Owner's first workflow (12 Dec). |
 | Signed triage assessment before the doctor's queue | `workflowRules.triage.signed_assessment_before_consultation` | On | already a setting | Owner's first workflow (12 Dec). |
@@ -64,14 +90,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Built (first workflow proven). Triage code (about 5,400 lines), 13 migrations, a hand-written OpenAPI 3.1 contract (16 operations) and a recorded signed-in browser, API and PostgreSQL run of triage, queue and consultation (see `docs/engineering/first-delivery-triage-to-consultation.md`).
+- Service: clinical-core. Contract: 13 files, 66 operations, 62 with a described answer.
 - Acceptance: 0 of 41 items in `registers/acceptance/modules/triage-and-emergency-intake.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
-- Same-day patients have no active consent directive, so the doctor's chart read is refused (depends on the consent decision in Consent and privacy).
 - Refusal for another facility is proven in database tests only, not in the browser.
-- The acuity policy routes are not wired on the demo stack.
 - About 25 clinical-core routes (queue calls, arrivals, nurse assignments) have no contract.
 - The triage queue makes one consent, decrypt and billing call per patient on each read; the plan adds a small read model.
 
@@ -86,7 +110,7 @@ None recorded.
 | Module ID | M03 |
 | File stem | triage-and-emergency-intake |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-clinical-workflow-rules-v1.json, medicuria-m03-acuity-policy-v1.yaml, medicuria-m03-emergency-intake-v1.yaml, medicuria-m03-queue-annotations-v1.yaml, medicuria-m03-triage-restricted-v1.yaml, medicuria-triage-to-consultation-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-clinical-workflow-rules-v1.json`, `medicuria-consultation-point-places-v1.json`, `medicuria-m03-acuity-policy-v1.yaml`, `medicuria-m03-arrival-identify-v1.yaml`, `medicuria-m03-doctor-home-v1.json`, `medicuria-m03-emergency-case-events-v1.yaml`, `medicuria-m03-emergency-intake-v1.yaml`, `medicuria-m03-emergency-pre-alerts-v1.yaml`, `medicuria-m03-emergency-resuscitation-v1.yaml`, `medicuria-m03-emergency-shift-handover-v1.yaml`, `medicuria-m03-queue-annotations-v1.yaml`, `medicuria-m03-triage-restricted-v1.yaml`, `medicuria-triage-to-consultation-v1.json` |
 | Screens | M03-S01, M03-S02, M03-S03, M03-S04, M03-S05 |
 | Requirement IDs (`registers/acceptance/specifications/triage-and-emergency-intake.json`) | M03-SPEC-LIFECYCLE, M03-UX-PERSONAS, M03-UX-WORKFLOW, M03-S01-FIELDS, M03-S01-ACTION, M03-S02-FIELDS, M03-S02-ACTION, M03-S03-FIELDS, M03-S03-ACTION, M03-S04-FIELDS, M03-S04-ACTION, M03-S05-FIELDS, M03-S05-ACTION, M03-FLOW-W01, M03-UX01, M03-UX02, M03-UX03, M03-UX04, M03-UX05, M03-UX06, M03-UX07, M03-UX08, M03-UX09, M03-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

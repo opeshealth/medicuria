@@ -35,6 +35,8 @@ public final class TriageAssessmentService {
   return TriageMutation.change(a,e,c,q,"triage:sign","ASSESSMENT_ADDENDUM",d->{d.require(TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED);if(!d.signed)throw new IllegalStateException("unsigned assessment");TriageMutation.requireRationale(q);d.metadata("addendum-"+q.commandId(),addendum,2000);});
  }
  public TriageCase recordDeclinedMeasurement(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String measurementCode){
-  return TriageMutation.change(a,e,c,q,"triage:assess","MEASUREMENT_DECLINED",d->{d.require(TriageCase.Stage.ASSESSING);TriageMutation.requireRationale(q);if(!TriageCase.safe(measurementCode,64))throw new IllegalArgumentException("code required");d.metadata("declined-"+measurementCode,q.rationale(),500);});
+  return TriageMutation.change(a,e,c,q,"triage:assess","MEASUREMENT_DECLINED",d->{// Also while a repeat triage is in progress, like its readings.
+   boolean reassessing=d.metadata.containsKey("reassessmentStartedAt")&&(d.stage==TriageCase.Stage.ASSESSED||d.stage==TriageCase.Stage.PRIORITIZED||d.stage==TriageCase.Stage.ASSIGNED);
+   if(!reassessing)d.require(TriageCase.Stage.ASSESSING);TriageMutation.requireRationale(q);if(!TriageCase.safe(measurementCode,64))throw new IllegalArgumentException("code required");d.metadata("declined-"+measurementCode,q.rationale(),500);});
  }
 }

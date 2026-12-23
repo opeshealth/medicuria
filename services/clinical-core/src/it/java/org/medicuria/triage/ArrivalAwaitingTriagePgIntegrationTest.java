@@ -82,6 +82,40 @@ final class ArrivalAwaitingTriagePgIntegrationTest {
   assertEquals(Set.of(),arrivals.awaitingTriage(DAY,null));
  }
 
+ /** The patient left before triage was signed: no list waits for the person, and coming back the same day gives a new number. */
+ @Test void aPatientWhoLeftBeforeTriageDoesNotComeBackOnTheList() throws Exception {
+  Instant came=Instant.now().minusSeconds(600);
+  UUID arrival=walkIn(came,point);
+  arrivals.admitted(nurse,arrival,"AWAITING_TRIAGE",null,came);
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"INSERT INTO consultation_held_requests(tenant_id,facility_id,hold_id,patient_id,point_id,source,waiting_reason,held_by,held_at) VALUES(?,?,?,?,?,'REGISTRATION','AWAITING_TRIAGE',?,?)",
+    f.tenant,f.fac,UUID.randomUUID(),patient,point,nurse.actorId(),java.sql.Timestamp.from(came));
+  }
+  assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,null));
+  // the case an arrival opens has the arrival's id
+  var events=new EmergencyCaseEvents(f.scoped(nurse)::open);
+  events.record(nurse,UUID.randomUUID(),arrival,patient,"OUTCOME","LEFT_UNSEEN",null,came.plusSeconds(300));
+  assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,null),"not confirmed yet");
+  events.record(nurse,UUID.randomUUID(),arrival,patient,"OUTCOME_CONFIRMED","LEFT_UNSEEN",null,came.plusSeconds(400));
+  assertEquals(Set.of(),arrivals.awaitingTriage(DAY,null));
+  assertEquals("REMOVED",arrivals.find(arrival).queueState());
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_held_requests WHERE patient_id=? AND released_at IS NULL",patient));
+  assertEquals(List.of(),arrivals.dayAndOpen(DAY.plusDays(1),came.minusSeconds(60),null,10),"nor on the next day");
+  UUID again=walkIn(Instant.now(),point);
+  assertNotEquals(arrival,again);
+  assertEquals(Set.of(again),arrivals.awaitingTriage(DAY,null));
+ }
+ /** An outcome of the earlier visit that is confirmed late never hides the patient who came back meanwhile. */
+ @Test void aLateConfirmationLeavesTheNewArrivalAlone() throws Exception {
+  Instant came=Instant.now().minusSeconds(600);
+  UUID first=walkIn(came,point);
+  var events=new EmergencyCaseEvents(f.scoped(nurse)::open);
+  events.record(nurse,UUID.randomUUID(),first,patient,"OUTCOME","LEFT_UNSEEN",null,came.plusSeconds(60));
+  UUID back=walkIn(came.plusSeconds(300),otherPoint);
+  events.record(nurse,UUID.randomUUID(),first,patient,"OUTCOME_CONFIRMED","LEFT_UNSEEN",null,came.plusSeconds(400));
+  assertEquals(Set.of(back),arrivals.awaitingTriage(DAY,null));
+ }
+
  @Test void aCancelledOrUnidentifiedArrivalAndAnotherHospitalAreNotListed() throws Exception {
   UUID arrival=walkIn(Instant.now().minusSeconds(120),point);
   arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),point,"GATE",null,"Synthetic Gate Name",null,"en",List.of()),DAY,Instant.now());

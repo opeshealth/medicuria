@@ -36,8 +36,30 @@ export function readDeepLink(search){
 const NUM=/^\d{1,3}(?:[.,]\d{1,2})?$/;
 
 /** Returns {errors:{key:code}, observations:[...]} . Error codes: range, integer, number, pair, oxygen, flow, time, arrival, empty. */
-/** @param {Record<string,string>} form @param {Date} [now] @param {() => string} [makeId] @param {string|null} [arrivedAt] */
-export function buildObservations(form,now=new Date(),makeId=()=>uuidV4(),arrivedAt=null){
+/** The signs whose value may lie outside the typing-error range when the person confirms it: a patient in arrest has a pulse of 0. */
+export const CONFIRMABLE=Object.freeze(["systolic","diastolic","heartRate","respRate","spo2","temperature"]);
+/** Whether "Confirm this value" is offered: a whole reading, 0 or more, outside the typing-error range; a saturation never above 100. */
+export function canConfirm(key,raw){
+ const f=VITAL_FIELDS.find(x=>x.key===key),s=String(raw??"").trim();
+ if(!f||!CONFIRMABLE.includes(key)||!NUM.test(s))return false;
+ const n=Number(s.replace(",","."));
+ return (f.step!==1||Number.isInteger(n))&&(n<f.min||n>f.max)&&!(key==="spo2"&&n>100);
+}
+/** Why a sign was not measured: the reason is stored in words with the triage (MEASUREMENT_DECLINED); a value is never invented. */
+export const NOT_MEASURED=Object.freeze([
+ {why:"UNOBTAINABLE",en:"No reading obtained, patient too ill",fr:"Aucune mesure obtenue, patient trop malade"},
+ {why:"EQUIPMENT",en:"Equipment missing or not working",fr:"Matériel absent ou en panne"},
+ {why:"RESTLESS",en:"Patient restless or crying",fr:"Patient agité ou en pleurs"},
+ {why:"REFUSED",en:"Patient refused",fr:"Refus du patient"},
+]);
+/**
+ * confirmed: field keys whose unusual value the person confirmed; notMeasured: field keys recorded as not measurable (so one blood pressure
+ * figure may stand alone).
+ * @param {Record<string,string>} form @param {Date} [now] @param {() => string} [makeId] @param {string|null} [arrivedAt]
+ * @param {{confirmed?:readonly string[],notMeasured?:readonly string[]}} [opts]
+ */
+export function buildObservations(form,now=new Date(),makeId=()=>uuidV4(),arrivedAt=null,opts={}){
+ const confirmed=opts.confirmed??[],notMeasured=opts.notMeasured??[];
  const errors={};const obs=[];
  let takenAt;
  if(!form.takenAt||!String(form.takenAt).trim())takenAt=now.toISOString();
@@ -54,12 +76,12 @@ export function buildObservations(form,now=new Date(),makeId=()=>uuidV4(),arrive
   if(!NUM.test(raw)){errors[f.key]="number";continue;}
   const n=Number(raw.replace(",","."));
   if(f.step===1&&!Number.isInteger(n)){errors[f.key]="integer";continue;}
-  if(n<f.min||n>f.max){errors[f.key]="range";continue;}
+  if((n<f.min||n>f.max)&&!(confirmed.includes(f.key)&&canConfirm(f.key,raw))){errors[f.key]="range";continue;}
   values[f.key]=n;
  }
  const hasSys=String(form.systolic??"").trim()!=="",hasDia=String(form.diastolic??"").trim()!=="";
- if(hasSys!==hasDia)errors[hasSys?"diastolic":"systolic"]="pair";
- else if(values.systolic!==undefined&&values.diastolic!==undefined&&values.diastolic>=values.systolic)errors.diastolic="pair";
+ if(hasSys!==hasDia&&!notMeasured.includes(hasSys?"diastolic":"systolic"))errors[hasSys?"diastolic":"systolic"]="pair";
+ else if(values.systolic!==undefined&&values.diastolic!==undefined&&values.diastolic>=values.systolic&&!(values.systolic===0&&values.diastolic===0))errors.diastolic="pair";
  if(String(form.spo2??"").trim()&&!OXYGEN.includes(form.oxygen))errors.oxygen="oxygen";
  if(String(form.oxygenFlow??"").trim()&&form.oxygen!=="SUPPLEMENTAL_OXYGEN")errors.oxygenFlow="flow";
  if(form.avpu&&!AVPU.includes(form.avpu))errors.avpu="range";
@@ -70,6 +92,6 @@ export function buildObservations(form,now=new Date(),makeId=()=>uuidV4(),arrive
   obs.push({id:makeId(),code,value:String(values[f.key]),unit:f.unit,takenAt});
  }
  if(form.avpu)obs.push({id:makeId(),code:"AVPU",value:form.avpu,unit:"AVPU",takenAt});
- if(!obs.length)return {errors:{form:"empty"},observations:[]};
+ if(!obs.length&&!notMeasured.length)return {errors:{form:"empty"},observations:[]};
  return {errors:{},observations:obs};
 }

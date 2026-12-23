@@ -1,4 +1,5 @@
 "use client";
+/** Statistics home: indicator tiles, how fresh each data source is, and the last reports. */
 import {AnFrame,Badge,Empty,FailureView,Loading,fmtDay,fmtTime,styles,useAn,useLoad} from "./ui";
 import {BarChart,Figure,Watermark,metricName} from "./parts";
 import {RefreshCw} from "lucide-react";

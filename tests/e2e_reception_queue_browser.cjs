@@ -19,6 +19,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
+const { proveIdentity } = require("./helpers/prove-identity.cjs");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const { releaseArrival } = require("./helpers/release-arrival.cjs");
@@ -186,8 +187,7 @@ async function ensureAppointment(page, lang, s) {
   await setLang(page, lang);
   const f = page.locator('[data-reception-form="book"]');
   await f.waitFor({ timeout: 15000 });
-  await f.getByLabel(t.proof, { exact: true }).selectOption("3");
-  await f.getByLabel(t.proofDob, { exact: true }).fill(DOB);
+  await proveIdentity(f, t, DOB);
   await f.getByLabel(t.service, { exact: true }).selectOption(res.json.id);
   await f.getByLabel(t.date, { exact: true }).fill(day);
   await f.getByLabel(t.time, { exact: true }).fill("09:00");
@@ -475,8 +475,9 @@ async function callNext(page, lang, s) {
     if (!res.released) throw new Blocked(`arrival not released: ${res.blockedReason}`);
     await signIn(page, "registrar");
     await open(page, lang, "queue");
+    // The list is read after the page opens: wait for the row before deciding that it is not there.
     row = page.locator(`main tr[data-row="${s.arrivalId}"]`);
-    if (!(await row.count()) && s.queueNumber) row = page.locator("main table.list-rows tbody tr").filter({ hasText: new RegExp(`\\b${s.queueNumber}\\b`) });
+    await row.first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
     call = row.locator('[data-reception-queue="CALL"]').first();
     await call.waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
   }

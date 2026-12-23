@@ -99,6 +99,7 @@ public final class EmergencyIntakeHttpHandler implements HttpHandler {
     var r=service.intake(actor,gate,command,draft,mode,companion,now);
     ClinicalResponse.send(x,r.replay()?200:201,"{\"patientId\":\""+r.patientId()+"\",\"caseId\":\""+r.caseId()+"\",\"identityStatus\":\"PROVISIONAL\",\"stage\":\"ARRIVED\",\"revision\":"+r.revision()
       +",\"eventDigest\":\""+r.eventDigest()+"\",\"replay\":"+r.replay()+"}",rid);
+   }catch(TriagePatientDeceased e){send(x,409,TriagePatientDeceased.CODE,rid);
    }catch(TriageCommandConflict e){send(x,409,"state_conflict",rid);
    }catch(SecurityException e){
     if(e.getMessage()!=null&&e.getMessage().startsWith("idempotency key reused"))send(x,409,"command_id_reused",rid);

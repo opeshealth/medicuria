@@ -47,8 +47,9 @@ class AuditContractTest(unittest.TestCase):
         for path in get_routes:
             mapping = re.search(rf'@GetMapping\("{re.escape(path)}"\)\s+public [^{{]+\{{', API)[0]
             expected = set(re.findall(r'@RequestParam\(defaultValue="\d+"\)int (\w+)', mapping))
+            expected |= set(re.findall(r'@RequestParam\(required=false\)[\w.]+ (\w+)', mapping))
             op = DOC["paths"][PREFIX+path]["get"]
-            params = [resolve(param["$ref"]) for param in op["parameters"]]
+            params = [resolve(param["$ref"]) for param in op.get("parameters", [])]
             self.assertEqual(expected, {p["name"] for p in params if p["in"] == "query"}, path)
         for name, bounds in {"Limit": (1, 100, 25), "Offset": (0, 100000, 0)}.items():
             schema = DOC["components"]["parameters"][name]["schema"]
@@ -86,6 +87,24 @@ class AuditContractTest(unittest.TestCase):
         self.assertEqual("ACTIVE", SCHEMAS["PlacedHold"]["properties"]["status"]["const"])
         self.assertEqual("RESCINDED", SCHEMAS["RescindedHold"]["properties"]["status"]["const"])
         self.assertIs(False, SCHEMAS["RescindedHold"]["properties"]["recordsDisposed"]["const"])
+
+    def test_activity_log_contract(self):
+        activity = (BASE / "ActivityStore.java").read_text(encoding="utf-8")
+        row = SCHEMAS["ActivityRow"]
+        self.assertEqual(["eventId", "occurredAt", "actorRef", "departmentCode", "action", "outcome", "subjectRef", "source", "sourceEventId"], row["required"])
+        listing = activity[activity.index("jdbc.query(\"SELECT * FROM (\""):activity.index("args.toArray()")]
+        self.assertEqual(set(row["properties"]), set(re.findall(r'm\.put\("(\w+)"', listing)))
+        health = activity[activity.index("public List<Map<String,Object>> health"):activity.index("what the relay reports")]
+        self.assertEqual(set(SCHEMAS["SourceHealth"]["properties"]), set(re.findall(r'm\.put\("(\w+)"', health)))
+        rights = ["m34:activity_all", "m34:activity_department"]
+        for path in ("/activity", "/activity/export"):
+            self.assertEqual(rights, DOC["paths"][PREFIX + path]["get"]["x-permission"])
+        for right in rights:
+            self.assertIn(f'"{right}"', RULES)
+        # Every reading and export of the log is recorded, and neither the log nor a record in it can be changed through this service.
+        for action in ("READ", "EXPORT", "HEALTH_READ"):
+            self.assertIn(f'store.log(actor,UUID.randomUUID(),"activity",LOG,"{action}",1)', activity)
+        self.assertNotRegex(activity, r"(?i)(DELETE FROM|UPDATE medicuria_audit\.(evidence_events|audit_actions))")
 
 
 if __name__ == "__main__":

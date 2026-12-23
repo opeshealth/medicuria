@@ -167,10 +167,13 @@ final class OperationsDomainEffects {
      str(item,"originRef"),str(item,"destinationRef"),
      TransportHandoverGuard.transferKind(item.fields().get("transferKind") instanceof String k?k:null));
    }
-   case "DISPATCH","ARRIVE","HANDOVER" -> update(jdbc,"UPDATE medicuria_operations.transport_assignments "+
+   case "DISPATCH","ARRIVE" -> update(jdbc,"UPDATE medicuria_operations.transport_assignments "+
      "SET state=? WHERE item_id=? AND cell_id=? AND facility_id=? AND active",
-     switch(action){case "DISPATCH"->"DISPATCHED";case "ARRIVE"->"ARRIVED";default->"HANDED_OVER";},
-     item.id(),item.cell(),item.facility());
+     action.equals("DISPATCH")?"DISPATCHED":"ARRIVED",item.id(),item.cell(),item.facility());
+   // The handover stamps whether the hospital asked for consent and acceptance (V1329); the database checks the same.
+   case "HANDOVER" -> update(jdbc,"UPDATE medicuria_operations.transport_assignments "+
+     "SET state='HANDED_OVER',handover_check_required=? WHERE item_id=? AND cell_id=? AND facility_id=? AND active",
+     TransportHandoverGuard.required(jdbc,item),item.id(),item.cell(),item.facility());
    case "COMPLETE","CANCEL" -> {
     // CANCEL is valid even before ASSIGN; no existing vehicle reservation then.
     jdbc.update("UPDATE medicuria_operations.transport_assignments "+

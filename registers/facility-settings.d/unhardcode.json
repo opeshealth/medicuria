@@ -714,6 +714,24 @@
   "basis": "Shipped default for the logical backup schedule and retention; the facility sets its own"
  },
  {
+  "key": "backup_night_minute",
+  "module": "M40",
+  "labelEn": "Start of the nightly backup (minutes after midnight, 120 = 02:00)",
+  "labelFr": "Début de la sauvegarde de nuit (minutes après minuit, 120 = 02:00)",
+  "type": "INTEGER",
+  "default": 120,
+  "min": 0,
+  "max": 1439,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Drawing 15 Settings page: nightly backup at 02:00. Automatic backups a day or more apart start at this time of the hospital"
+ },
+ {
   "key": "backup_full_interval_hours",
   "module": "M40",
   "labelEn": "Hours between full backups",
@@ -752,8 +770,8 @@
  {
   "key": "device_session_minutes",
   "module": "M38",
-  "labelEn": "Suggested session length when a device is registered, in minutes",
-  "labelFr": "Durée de session proposée à l'enregistrement d'un appareil, en minutes",
+  "labelEn": "Longest time a device works without the server, in minutes (also suggested when it is registered)",
+  "labelFr": "Durée maximale de travail d'un appareil sans le serveur, en minutes (aussi proposée à son enregistrement)",
   "type": "INTEGER",
   "default": 480,
   "min": 5,

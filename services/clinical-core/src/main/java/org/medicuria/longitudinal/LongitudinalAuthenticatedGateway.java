@@ -50,6 +50,11 @@ public final class LongitudinalAuthenticatedGateway {
   public LongitudinalAuthenticatedGateway workflowRules(org.medicuria.workflowrules.WorkflowRules.Reader reader){
     this.secondReviewRules=Objects.requireNonNull(reader);return this;
   }
+  /** Records who read which part of a chart, in the transaction of the read. The deployed service sets it; a failure refuses the read. */
+  @FunctionalInterface public interface ReadAudit {void record(java.sql.Connection chart,TrustedAccessContext reader,UUID patient,String operation) throws java.sql.SQLException;}
+  private ReadAudit readAudit;
+  private static final Map<String,String> READS=Map.of("encounter.read","chart:read","encounter.audit.read","chart_history:read","note.read","note:read","observation.read","observation:read");
+  public LongitudinalAuthenticatedGateway readAudit(ReadAudit audit){this.readAudit=Objects.requireNonNull(audit);return this;}
   /** Whether the hospital switched this second-person rule off. No reader, or a rule that cannot be read, keeps the second person. */
   private boolean alone(TrustedAccessContext identity,org.medicuria.workflowrules.WorkflowRule rule){
     return secondReviewRules!=null&&!org.medicuria.workflowrules.WorkflowRules.enforced(secondReviewRules,identity,rule);
@@ -108,7 +113,7 @@ public final class LongitudinalAuthenticatedGateway {
     var in=validated.getFirst();
     Observation subject=subjectOf(rehearsed[0],in);
     try{
-      var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now,reviewedRelease);
+      var d=guard.evaluate(scope.tenant(),scope.facility(),scope.patient(),operation,in,now,reviewedRelease);
       var kept=new LinkedHashMap<String,String>();
       if(d.terminology()!=null)kept.put("system:terminology",d.terminology());
       boolean capture=guard.isCapture(operation);
@@ -157,6 +162,7 @@ public final class LongitudinalAuthenticatedGateway {
       @Override public <T> T transaction(Scope scope,java.util.function.Function<Tx,T> action){
         return real.transaction(scope,tx->action.apply(new Tx(){
           @Override public State loadLocked(){return tx.loadLocked();}
+          @Override public java.sql.Connection connection(){return tx.connection();}
           @Override public void saveAtomically(State after,Event event,Receipt receipt){next[0]=after;}
         }));
       }
@@ -218,6 +224,8 @@ public final class LongitudinalAuthenticatedGateway {
       State s=tx.loadLocked();
       if(s==null||!scope.equals(s.scope)||!ClinicalCaseCore.auditValid(s))
         throw new SecurityException("clinical resource unavailable");
+      if(readAudit!=null)try{readAudit.record(tx.connection(),identity,scope.patient(),READS.get(cap));}
+      catch(java.sql.SQLException e){throw new IllegalStateException("clinical read record unavailable",e);}
       return new State(s);
     });
   }

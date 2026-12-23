@@ -153,5 +153,82 @@
     ]
    }
   }
+ },
+ {
+  "key": "privacy.caseDueDays",
+  "module": "M32",
+  "labelEn": "Days to answer a patient's privacy request",
+  "labelFr": "Délai de réponse à une demande de confidentialité (jours)",
+  "type": "integer",
+  "default": 30,
+  "min": 1,
+  "max": 365,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S05",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "One month is the usual period; the hospital sets the period its lawyer confirms. A late answer is shown and stops nothing. A data breach is due at once.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "caseDueDays",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "caseDueDays",
+      "labelEn": "Days (1 to 365)",
+      "labelFr": "Jours (1 à 365)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 365
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "privacy.guardianUnderAge",
+  "module": "M32",
+  "labelEn": "Below this age a consent is given by a named parent or guardian (0: not asked)",
+  "labelFr": "En dessous de cet âge, le consentement est donné par un parent ou tuteur nommé (0 : non demandé)",
+  "type": "integer",
+  "default": 18,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Law 2024/017 art. 9(3): the consent of a person under 18 comes from the parents or legal representative. Only the consent is refused without a name; registration and care go on ('Not possible now' or no answer is always accepted). The rule is stamped on the consent and checked by the database.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "guardianUnderAge",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "guardianUnderAge",
+      "labelEn": "Age in years",
+      "labelFr": "Âge en années",
+      "type": "integer",
+      "min": 0,
+      "max": 25
+     }
+    ]
+   }
+  },
+  "min": 0,
+  "max": 25
  }
 ]

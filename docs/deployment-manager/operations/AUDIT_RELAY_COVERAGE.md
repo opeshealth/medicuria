@@ -15,6 +15,17 @@ The two configuration inputs need only `scopes[].cell`, `scopes[].facility`, and
 
 The M34 worker applies every declared source to each of its configured cell/facility pairs. If the hospital commissions separate worker instances with different source coverage, verify each instance separately against its own approved configuration. Supported sources present only in the image's registry add no expectation. The command rejects an empty approved set. Each input is bounded to 16 MiB and the approved configuration supports up to 65,536 source/scope pairs.
 
+## Connect new sources on a running installation
+
+`secrets.sh` and `db-init.sh` run once per installation, so a release that adds a source needs these steps, in this order. `deploy/release/deploy.sh` does all of them.
+
+1. Apply the migrations of audit-core (V008 local sealing, V009 activity log) and of the services that own the sources; run `identity-init`.
+2. `docker compose ... --profile workers run --rm --no-deps audit-relay-authority` with the new relay image: prints the read-only grants.
+3. `docker compose ... --profile workers run --rm --no-deps audit-links-init`: applies the grants, also in the staff sign-in and identity databases, and rewrites only the list of sources in `relay.json`. Safe to repeat. A source it cannot connect is named and stays visible on the technical health page.
+4. Recreate `audit-core`, wait until it is healthy, then recreate `audit-relay`.
+
+With local sealing on (the default), records that waited for an outside proof are sent again by themselves within five minutes and every stream continues in its own order. The relay sends at most `MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND` records (default 25, about 34,000 in half an hour); the `status` command reads unhealthy until records older than 15 minutes are through. `SELECT source_key, waiting, last_error FROM medicuria_audit.relay_sources` shows the progress.
+
 ## Run the check
 
 Using the site's existing authorized process access, run `java -jar /app/app.jar status` with the running worker's environment, mounted trust settings and projected files. The deployment's normal status probe supplies those JVM options. Capture its standard output and record its exit code. Use the same pod revision to obtain the active configuration and source registry. A nonzero worker status already requires investigation.

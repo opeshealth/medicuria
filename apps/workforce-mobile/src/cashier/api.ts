@@ -1,13 +1,16 @@
 /**
  * Cashier desk calls to Medicuria M19 billing (services/operations-core billing/BillingApi.java, PrintApi.java).
- * Paths go through the mobile gateway: mx('operations', rest) -> operations/api/v1/<rest>. Every command carries a fresh
- * Idempotency-Key (mx.command). Refusals (403/409/503) are not caught here: screens show the service's message.
+ * Paths go through the mobile gateway: mx('operations', rest) -> operations/api/v1/<rest>. Everything that
+ * records something keeps its key until it is answered (money/once). Refusals are not caught here: screens say them in plain words (plain).
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { mx, seg } from '../medicuria/gateway';
+import { seg } from '../medicuria/gateway';
+import { once, seen } from '../money/once';
+import { mxMoney as mx } from '../money/units';
 
 const B = 'operations/M19/billing';
+const post = <T>(entry: string, path: string, body: Record<string, unknown>) => once(entry, body, (b, key) => mx.command<T>('operations', 'POST', `${B}/${path}`, b, key));
 const cur = (c: string | undefined | null) => (c ?? 'XAF').trim();
 
 // ---------- shift (CashierService.openShift / shifts / submitShift) ----------
@@ -19,18 +22,20 @@ export type Shift = {
 /** GET shifts (m19:read): the caller's own drawer that is not closed yet (OPEN or SUBMITTED), or null. */
 export async function myShift(): Promise<Shift | null> {
   const rows = await mx.get<Shift[]>('operations', `${B}/shifts`);
-  return rows.find((s) => s.mine && s.status !== 'CLOSED') ?? null;
+  const mine = rows.find((s) => s.mine && s.status !== 'CLOSED') ?? null;
+  if (mine) seen('open|');
+  return mine;
 }
 /** POST shifts {currency, openingFloatMinor} (m19:cashier). 409 shift_already_open when a drawer is already open. */
 export async function openShift(currency: string, openingFloatMinor: number): Promise<{ shiftId: string; status: string }> {
-  return mx.command('operations', 'POST', `${B}/shifts`, { currency: cur(currency), openingFloatMinor });
+  return post(`open|${cur(currency)}|${openingFloatMinor}`, 'shifts', { currency: cur(currency), openingFloatMinor });
 }
 /**
  * POST shifts/{id}/submit {expectedVersion} (m19:cashier, owner only). The service accepts no other field (Body.of rejects unknown keys),
  * so the cashier's own count cannot be sent: the independent approver (m19:shift_approve, a different person) counts and closes.
  */
 export async function submitShift(s: Shift): Promise<{ status: string; expectedCashMinor: number }> {
-  return mx.command('operations', 'POST', `${B}/shifts/${seg(s.shiftId)}/submit`, { expectedVersion: s.version });
+  return post(`submit|${s.shiftId}|${s.version}`, `shifts/${seg(s.shiftId)}/submit`, { expectedVersion: s.version });
 }
 
 // ---------- shift totals by payment method (GET payments?status=CONFIRMED, filtered to the shift) ----------
@@ -87,7 +92,7 @@ export const htmlText = (html: string) => {
 // ---------- discount request (BillingService.requestDiscount; decision by a second person on the web) ----------
 /** POST charges/{id}/discount {discountMinor, basisRef} (m19:capture). Only CALCULATED charges; 409 discount_exceeds_charge / invalid_state. */
 export async function requestDiscount(chargeId: string, discountMinor: number, basisRef: string): Promise<unknown> {
-  return mx.command('operations', 'POST', `${B}/charges/${seg(chargeId)}/discount`, { discountMinor, basisRef });
+  return post(`discount|${chargeId}|${discountMinor}|${basisRef}`, `charges/${seg(chargeId)}/discount`, { discountMinor, basisRef });
 }
 
 // ---------- invoice lookup + coverage split (BillingService.invoices / invoiceDetail) ----------
@@ -118,6 +123,8 @@ export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'SETTLED';
 export type Refund = {
   refundId: string; paymentId: string; invoiceId: string; amountMinor: number; currency: string; reason: string; status: RefundStatus;
   requestedBy: string; requestedAt: string; decidedBy?: string | null; decisionNote?: string | null; settledAt?: string | null; settlementRef?: string | null; version: number;
+  /** NOT_RECEIVED: the payment never arrived; no money was paid back. */
+  kind?: string | null;
 };
 /** GET refunds (m19:read): the facility's latest 200 refunds, newest first. */
 export async function listRefunds(): Promise<Refund[]> {
@@ -139,11 +146,11 @@ export function refundableMinor(p: MxPaymentRow, refunds: Refund[]): number {
  * the screen also refuses more than refundableMinor. A different person decides (m19:refund_approve, maker-checker on the service).
  */
 export async function requestRefund(paymentId: string, amountMinor: number, reason: string): Promise<{ refundId: string; status: RefundStatus }> {
-  return mx.command('operations', 'POST', `${B}/payments/${seg(paymentId)}/refunds`, { amountMinor, reason: reason.trim() });
+  return post(`refund|${paymentId}|${amountMinor}|${reason.trim()}`, `payments/${seg(paymentId)}/refunds`, { amountMinor, reason: reason.trim() });
 }
 /** POST refunds/{id}/settle {settlementRef} (m19:cashier): pays out an APPROVED refund; cash comes from the caller's open drawer. */
 export async function settleRefund(refundId: string, settlementRef: string): Promise<{ refundId: string; status: RefundStatus }> {
-  return mx.command('operations', 'POST', `${B}/refunds/${seg(refundId)}/settle`, { settlementRef: settlementRef.trim() });
+  return post(`settle|${refundId}|${settlementRef.trim()}`, `refunds/${seg(refundId)}/settle`, { settlementRef: settlementRef.trim() });
 }
 
 // ---------- end-of-shift cash-up (CashierService.shifts / closeShift) ----------
@@ -154,11 +161,11 @@ export async function listShifts(status?: 'OPEN' | 'SUBMITTED' | 'CLOSED'): Prom
   return rows.map((s) => ({ ...s, currency: cur(s.currency) }));
 }
 /**
- * POST shifts/{id}/close {countedCashMinor, varianceReason?, expectedVersion} (m19:shift_approve). The service refuses the drawer's own
- * cashier (maker_checker_violation), a stale version, and a non-zero variance without a reason (variance_reason_required).
+ * POST shifts/{id}/close {countedCashMinor, varianceReason?, expectedVersion} (m19:shift_approve). With the hospital's second-person setting on, the
+ * service refuses the drawer's own cashier; it always refuses a stale version and a non-zero variance without a reason (variance_reason_required).
  */
 export async function closeShiftCount(s: ShiftRow, countedCashMinor: number, varianceReason?: string): Promise<{ status: string; expectedCashMinor: number; countedCashMinor: number; varianceMinor: number }> {
   const body: Record<string, unknown> = { countedCashMinor, expectedVersion: s.version };
   if (varianceReason && varianceReason.trim()) body.varianceReason = varianceReason.trim();
-  return mx.command('operations', 'POST', `${B}/shifts/${seg(s.shiftId)}/close`, body);
+  return post(`close|${s.shiftId}|${JSON.stringify(body)}`, `shifts/${seg(s.shiftId)}/close`, body);
 }

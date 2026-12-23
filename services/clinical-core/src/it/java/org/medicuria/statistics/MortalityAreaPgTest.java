@@ -69,6 +69,11 @@ final class MortalityAreaPgTest {
   sql("INSERT INTO encounter_outcomes(tenant_id,facility_id,outcome_id,encounter_id,patient_id,outcome,reason,status,propose_command_id,proposed_by,proposed_at,confirm_command_id,confirmed_by,confirmed_at) VALUES(?,?,?,?,?,?,'synthetic','CONFIRMED',?,?,?,?,?,?)",
    tenant,fac,UUID.randomUUID(),enc,p,outcome,UUID.randomUUID(),staff,at,UUID.randomUUID(),checker,at);
  }
+ /** A death signed by a doctor (V518). */
+ private void signed(UUID enc,UUID p)throws SQLException{
+  sql("INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,command_id,patient_id,encounter_id,confirmed_by,confirmed_at,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest) VALUES(?,?,?,?,?,?,?,?,true,true,true,'synthetic','NATURAL','Synthetic Witness','synthetic')",
+   tenant,fac,UUID.randomUUID(),UUID.randomUUID(),p,enc,staff,at);
+ }
  private void proposed(UUID enc,UUID p,Instant when)throws SQLException{
   sql("INSERT INTO encounter_outcomes(tenant_id,facility_id,outcome_id,encounter_id,patient_id,outcome,reason,status,propose_command_id,proposed_by,proposed_at) VALUES(?,?,?,?,?,'DISCHARGED','synthetic','PROPOSED',?,?,?)",
    tenant,fac,UUID.randomUUID(),enc,p,UUID.randomUUID(),staff,Timestamp.from(when));
@@ -154,7 +159,7 @@ final class MortalityAreaPgTest {
   value(rows,0,"mortality.deaths_on_emergency_visits");
 
   assertEquals(0L,quality(json,"mortality.deaths_without_primary_diagnosis"));
-  for(String k:List.of("certified_underlying_cause_of_death","deaths_pending_cause_coding","dead_on_arrival","classification_version"))assertEquals("NO_SOURCE_FIELD",gap(json,"mortality."+k),k);
+  for(String k:List.of("certified_underlying_cause_of_death","dead_on_arrival","classification_version"))assertEquals("NO_SOURCE_FIELD",gap(json,"mortality."+k),k);
   assertEquals("NEEDS_HOSPITAL_DEFINITION",gap(json,"mortality.leading_causes_by_service"));
   for(UUID secret:List.of(o1,i2,p1,dead,tenant))assertFalse(json.contains(secret.toString()),"aggregates only: no identifier leaves the service");
  }
@@ -171,6 +176,20 @@ final class MortalityAreaPgTest {
  /** A person registered with this date of birth who died, on an encounter of their own. */
  private UUID deadAt(String dob,String sex)throws SQLException{UUID p=patient(dob,sex);confirmed(UUID.randomUUID(),p,"DECEASED");return p;}
 
+ @Test void aSignedDeathCountsOnceAndASecondSignatureIsRefused()throws Exception{
+  ready();fixtures();
+  UUID onlySigned=adult(),both=adult(),v1=UUID.randomUUID(),v2=UUID.randomUUID();
+  queued(v1,onlySigned);signed(v1,onlySigned);
+  bed(v2,both,"DECEASED");confirmed(v2,both,"DECEASED");signed(v2,both);
+  var rows=rows(run(new MortalityArea()));
+  value(rows,2,"mortality.deaths");value(rows,1,"mortality.deaths","category","INPATIENT");value(rows,1,"mortality.deaths","category","OTHER");
+  assertTrue(assertThrows(SQLException.class,()->signed(UUID.randomUUID(),onlySigned)).getMessage().contains("death_already_recorded"));
+  // V1330: nothing written after the signature yet, then one of the two declared and coded.
+  value(rows,2,"mortality.deaths_pending_cause_coding");value(rows,0,"mortality.deaths_declared_to_civil_registry","status","DECLARED");value(rows,2,"mortality.deaths_declared_to_civil_registry","status","NOT_DECLARED");
+  sql("INSERT INTO death_civil_registrations(tenant_id,facility_id,confirmation_id,revision,command_id,declared_on,code_underlying,recorded_by,recorded_at) SELECT tenant_id,facility_id,confirmation_id,1,gen_random_uuid(),(confirmed_at AT TIME ZONE 'UTC')::date,'J18.9',confirmed_by,now() FROM death_confirmations WHERE encounter_id=?",v1);
+  rows=rows(run(new MortalityArea()));
+  value(rows,1,"mortality.deaths_pending_cause_coding");value(rows,1,"mortality.deaths_declared_to_civil_registry","status","DECLARED");
+ }
  @Test void aDeathOnAnEmergencyVisitIsCountedOnlyWhenThePatientWasNeverAdmitted()throws Exception{
   ready();fixtures();
   UUID e1=UUID.randomUUID(),e2=UUID.randomUUID(),e3=UUID.randomUUID(),p1=adult(),p2=adult(),p3=adult();
@@ -244,9 +263,11 @@ final class MortalityAreaPgTest {
   // Two sexes only: the foundling with no recorded sex is in no sex row; it is the "sex not recorded" figure, so 1 + 1 + 1 = 3.
   assertNull(rows.get(id("maternity.newborns_registered","sex","unknown")));assertNull(rows.get(id("maternity.newborns_registered","sex","other")));
   assertEquals(1L,quality(json,"maternity.newborns_registered_sex_not_recorded"));
-  for(String k:List.of("antenatal_contacts_by_number","postnatal_contacts","family_planning","deliveries_by_mode","maternal_complications","live_births_and_stillbirths","birth_weight_groups","neonatal_outcomes",
+  for(String k:List.of("family_planning","maternal_complications","neonatal_outcomes",
     "maternal_deaths","child_growth_monitoring","civil_registration_declarations"))assertEquals("NO_SOURCE_FIELD",gap(json,"maternity."+k),k);
   // Neonatal deaths are counted from the death and the registered date of birth: an indicator, no longer a gap.
+  // The labour ward register is read; with nothing recorded it says zero, not "no source".
+  for(String k:List.of("deliveries_by_mode","live_births_and_stillbirths","birth_weight_groups","antenatal_contacts_by_number","postnatal_contacts")){assertNull(gap(json,"maternity."+k),k);value(rows,0,"maternity."+k);}
   assertNull(gap(json,"maternity.neonatal_deaths"));value(rows,0,"maternity.neonatal_deaths");
   assertFalse(json.contains(mother.toString()));
   assertEquals(1L,quality(run(new ClinicalQualityArea()),"quality.newborn_without_mother_link"));

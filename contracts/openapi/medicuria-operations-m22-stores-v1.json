@@ -1184,7 +1184,27 @@
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
           "200": {
-            "description": "Authorized response."
+            "description": "Authorized response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "lot": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Cold-chain items only: the batches on the shelf, the first to expire first, separated by a comma. Null for every other item and when nothing is on the shelf."
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Malformed."
@@ -3052,7 +3072,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:receive|m22:adjust"
       },
       "get": {
         "x-java-service-method": "service.recalls",
@@ -3088,6 +3108,128 @@
             "description": "Unprocessable."
           }
         }
+      }
+    },
+    "/api/v1/operations/M22/stores/office/recalls/department": {
+      "get": {
+        "x-java-service-method": "service.departmentRecalls",
+        "x-java-controller": "StockOfficeApi",
+        "x-required-permission": "m22:request",
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "operationId": "StockOfficeApi_get_recalls_department",
+        "summary": "Open recalls of the batches the caller's own departments received, one row per department."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/recalls/{recallId}/answers": {
+      "post": {
+        "operationId": "StockOfficeApi_post_recalls_recallId_answers",
+        "tags": [
+          "StockOfficeApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.answerRecall",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "unitCode",
+                  "quantityFound",
+                  "commandId"
+                ],
+                "properties": {
+                  "unitCode": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "quantityFound": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "m22:request|m22:adjust",
+        "summary": "A department reports the quantity of a recalled batch it found and set aside: once, never more than it received. A member of the department answers; m22:adjust may write down the answer for it. The same command by the same person answers the recorded answer again.",
+        "parameters": [
+          {
+            "name": "recallId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/periods": {
@@ -3913,7 +4055,8 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:adjust",
+        "description": "Closed by another person than the one who started it. 409 recall_answers_waiting, recall_stock_still_held, disposal_already_open or pharmacist_decision_required says what comes first (settings M22 recall_answers_required_to_close and recall_close_releases_stock). A retry by the person who closed it answers the closed recall."
       }
     },
     "/api/v1/operations/M22/stores/office/periods/close": {
@@ -4784,7 +4927,7 @@
           }
         },
         "operationId": "StockOfficeApi_post_excursions",
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:receive|m22:adjust"
       }
     },
     "/api/v1/operations/M22/stores/office/intake-holds/{holdId}/decision": {
@@ -4855,6 +4998,7 @@
             }
           }
         },
+        "description": "Release ends the inspection. While a recall, quarantine or excursion of the batch is open, the stock stays held by that record until it is closed; openRecallKind and openRecallReason in the answer (and in the list) say so.",
         "operationId": "StockOfficeApi_post_intake_holds_holdId_decision",
         "x-required-permission": "m22:adjust",
         "parameters": [
@@ -6107,7 +6251,7 @@
             }
           }
         },
-        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL open the batch recall (existing step, stock held). Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it."
+        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL hold the batch (existing steps of kind QUARANTINE and RECALL; quantity and value stay) and need m22:receive or m22:adjust; ending the hold needs m22:adjust and another person. Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it."
       }
     },
     "/api/v1/operations/M22/stores/office/forms/{formId}/sign": {

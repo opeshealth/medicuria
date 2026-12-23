@@ -6,7 +6,7 @@ export type SectionKey="profile"|"structure"|"identity"|"clinical"|"billing"|"do
 
 export const AREA={
  en:{
-  index:"Settings sections",intro:"Every rule this hospital can change is listed here, section by section. Each section is saved on its own.",
+  pageTitle:"Hospital settings",index:"Settings sections",intro:"Every rule this hospital can change is listed here, section by section. Each section is saved on its own.",
   find:"Find a setting",results:"Settings found",noResults:"No setting matches this search.",clearSearch:"Clear search",
   refresh:"Refresh",retry:"Try again",
   loadingPage:"Loading the hospital settings…",signin:"Sign in again to see the hospital settings.",signinLink:"Sign in",
@@ -46,6 +46,10 @@ export const AREA={
   notReady:"Not available yet",about:"About this setting",basis:"Reason for the rule",permission:"Who can change it",
   propose:"Propose a change",proposeFor:"Propose a change: {name}",send:"Send for approval",cancel:"Cancel",
   confirmSend:"Send this change for approval?",confirmSendBody:"{name}. A second person must approve it before it is used.",
+  change:"Change",changeFor:"Change: {name}",saveNow:"Save",confirmNow:"Save this change?",confirmNowBody:"{name}. It is recorded with your name and reason.",savedChange:"Saved.",
+  safetyOff:"Warning: this switches off an automatic safety check that protects patients: {names}. It is recorded with your name and reason.",yes:"Yes",no:"No",choose:"Choose",
+  installation:"Set at installation",installationValue:"Not shown here. The server keeps it.",installationWhere:"Where it is changed",noRight:"Your job can see this value, not change it.",
+  notOffered:"The service does not offer this setting yet. Nothing can be changed here.",linesHint:"One per line.",waitsFor:"A change waits for a second person.",
   sent:"Sent for approval.",badField:"Check this field: {name}.",
   listHint:"Separate the values with commas.",groupSettings:"{n} settings",noSettings:"This section has no further setting.",
   // structure
@@ -69,7 +73,7 @@ export const AREA={
   cfgChange:"Departments and services: {name}",
  },
  fr:{
-  index:"Sections des paramètres",intro:"Chaque règle que cet hôpital peut modifier figure ici, section par section. Chaque section s'enregistre séparément.",
+  pageTitle:"Paramètres de l’hôpital",index:"Sections des paramètres",intro:"Chaque règle que cet hôpital peut modifier figure ici, section par section. Chaque section s'enregistre séparément.",
   find:"Chercher un paramètre",results:"Paramètres trouvés",noResults:"Aucun paramètre ne correspond à cette recherche.",clearSearch:"Effacer la recherche",
   refresh:"Actualiser",retry:"Réessayer",
   loadingPage:"Chargement des paramètres de l'hôpital…",signin:"Reconnectez-vous pour voir les paramètres de l'hôpital.",signinLink:"Se connecter",
@@ -107,6 +111,10 @@ export const AREA={
   notReady:"Pas encore disponible",about:"À propos de ce paramètre",basis:"Raison de la règle",permission:"Qui peut le modifier",
   propose:"Proposer une modification",proposeFor:"Proposer une modification : {name}",send:"Envoyer pour approbation",cancel:"Annuler",
   confirmSend:"Envoyer cette modification pour approbation ?",confirmSendBody:"{name}. Une seconde personne doit l'approuver avant qu'elle soit utilisée.",
+  change:"Modifier",changeFor:"Modifier : {name}",saveNow:"Enregistrer",confirmNow:"Enregistrer cette modification ?",confirmNowBody:"{name}. La modification est enregistrée avec votre nom et le motif.",savedChange:"Enregistré.",
+  safetyOff:"Attention : ceci désactive un contrôle de sécurité automatique qui protège les patients : {names}. La modification est enregistrée avec votre nom et le motif.",yes:"Oui",no:"Non",choose:"Choisir",
+  installation:"Défini à l’installation",installationValue:"Non affichée ici. Le serveur la conserve.",installationWhere:"Où elle se modifie",noRight:"Votre poste peut voir cette valeur, pas la modifier.",
+  notOffered:"Le service ne propose pas encore ce paramètre. Rien ne peut être modifié ici.",linesHint:"Un par ligne.",waitsFor:"Une modification attend une seconde personne.",
   sent:"Envoyé pour approbation.",badField:"Vérifiez ce champ : {name}.",
   listHint:"Séparez les valeurs par des virgules.",groupSettings:"{n} paramètres",noSettings:"Cette section n'a pas d'autre paramètre.",
   tree:"Services, unités et salles",treeFilter:"Chercher un service, une unité ou une salle",expandAll:"Tout développer",collapseAll:"Tout réduire",expand:"Développer",collapse:"Réduire",
@@ -140,7 +148,7 @@ export const SECTIONS:SectionKey[]=["profile","structure","identity","clinical",
 export const PROFILE_FIELDS:Partial<Record<SectionKey,(keyof ProfileValues)[]>>={
  profile:["hospitalName","defaultLanguage","dateFormat","timeFormat"],
  billing:["defaultCurrency"],
- documents:["address","phone","email","city","logoMediaType","logoBase64","sealMediaType","sealBase64","taxNumber","authorisationNumber"]
+ documents:["address","phone","email","city","logoMediaType","logoBase64","sealMediaType","sealBase64","taxNumber","authorisationNumber","openingHours","confidentialityLine","sealWatermark"]
 };
 
 /** Plain names of the stored fields of a department, ward, room or service. */
@@ -150,6 +158,7 @@ const FIELD_WORDS:Record<string,[string,string]>={
  effectiveAt:["In effect from","En vigueur depuis"],retiredReason:["Reason for retiring","Motif du retrait"],description:["Notes","Notes"],supersedesRef:["Replaces","Remplace"],
  hospitalName:["Hospital name","Nom de l'hôpital"],defaultCurrency:["Currency","Devise"],defaultLanguage:["Language","Langue"],dateFormat:["Date format","Format de date"],timeFormat:["Time format","Format de l'heure"],
  address:["Address on prints","Adresse sur les impressions"],phone:["Telephone on prints and in Help","Téléphone sur les impressions et dans l’aide"],email:["Email on prints","E-mail sur les impressions"],city:["City on the seal","Ville sur le sceau"],taxNumber:["Tax number (NIU)","Numéro fiscal (NIU)"],authorisationNumber:["Authorisation number","Numéro d'autorisation"],
+ openingHours:["Opening hours on prints","Heures d’ouverture sur les impressions"],confidentialityLine:["Confidentiality line on prints","Mention de confidentialité sur les impressions"],sealWatermark:["Pale seal behind printed pages","Sceau pâle derrière les pages imprimées"],
  logoMediaType:["Logo","Logo"],logoBase64:["Logo","Logo"],sealMediaType:["Seal","Sceau"],sealBase64:["Seal","Sceau"]
 };
 export function fieldWord(name:string,locale:Locale):string{

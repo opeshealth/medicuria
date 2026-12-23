@@ -33,7 +33,8 @@ final class BedOccupancyPgIntegrationTest {
  private TrustedAccessContext who(UUID t,UUID f,Set<String> caps){return new TrustedAccessContext(t,f,UUID.randomUUID(),caps,Set.of());}
  private TrustedAccessContext who(){return who(tenant,fac,ALL);}
  private BedOccupancyJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
- private BedOccupancyJdbc svc(TrustedAccessContext a){return new BedOccupancyJdbc(scoped(a));}
+ // Billing answers "paid" here; the wait for the cashier has its own test (DischargePaymentPgIntegrationTest).
+ private BedOccupancyJdbc svc(TrustedAccessContext a){return new BedOccupancyJdbc(scoped(a)).dischargePayment((x,p,e)->new DischargePaymentClearance.Answer("PAID",true,"account:synthetic"));}
  private UUID patient(TrustedAccessContext a)throws Exception{
   UUID p=UUID.randomUUID();
   try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",a.tenantId(),p,a.facilityId());}

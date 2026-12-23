@@ -12,6 +12,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {handoffText,observationReason} from "../../lib/observations/source-reasons.mjs";
+import {MEASUREMENT_CHOICES,unitsOf} from "../../lib/observations/measurement-choices.mjs";
 
 /** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
  * The record service enforces who may decide (one or two people for a rule: workflow rule observation.policy_second_person). Denied roles see a neutral denied state. */
@@ -21,7 +22,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9
 /** Staff never see raw identifiers: a UUID is replaced by a dash. */
 const human=(v:string|null|undefined)=>v&&!uuid.test(v)?v:"—";
 const KINDS=["REFERENCE_RANGE","PLAUSIBILITY","CRITICAL","STALENESS"] as const;
-type Policy={policyId:string;kind:string;code:string;unit:string;version:number;lower:string|null;upper:string|null;maxAgeSeconds:number|null;maxFutureSkewSeconds:number|null;sourceRef:string;status:string;proposedBy:string|null;reviewedBy:string|null};
+type Policy={policyId:string;kind:string;code:string;unit:string;version:number;lower:string|null;upper:string|null;maxAgeSeconds:number|null;maxFutureSkewSeconds:number|null;sourceRef:string;status:string;proposedBy:string|null;reviewedBy:string|null;ageFromMonths?:number|null;ageToMonths?:number|null};
 type Held={quarantineId:string;patientId:string;encounterId:string|null;operation:string;code:string;unit:string;reason:string;status:string;at:string};
 const t={
  en:{lang:"Français",loading:"Loading…",saving:"Saving…",login:"Sign in to continue.",
@@ -33,8 +34,8 @@ const t={
   relTitle:"Released, awaiting re-entry",relIntro:"A different person released these. Entering one again records it once as an unverified observation; it still needs independent verification.",
   reenter:"Enter the observation again",reentered:"Entered again once; verification is still required.",emptyRel:"No released value is waiting.",enc:"Visit",
   pTitle:"Observation policy review",pIntro:"A rule is proposed with a cited source and takes effect only once it is activated. Your hospital decides whether another person must activate it. No rule exists by default.",
-  lookup:"Measurement code",history:"Show versions",kind:"Policy kind",lower:"Lower bound",upper:"Upper bound",maxAge:"Maximum age (seconds)",maxFuture:"Maximum future skew (seconds)",
-  sourceRef:"Source reference (guideline or approval)",popNote:"Population note (optional)",propose:"Propose policy",version:"Version",status:"Status",activate:"Activate",rejectP:"Reject",retire:"Retire",
+  choose:"Choose",lookup:"Measurement code",history:"Show versions",kind:"Policy kind",lower:"Lower bound",upper:"Upper bound",maxAge:"Maximum age (seconds)",maxFuture:"Maximum future skew (seconds)",
+  sourceRef:"Source reference (guideline or approval)",popNote:"Population note (optional)",ages:"Age (months)",ageFrom:"From age, in months (optional)",ageTo:"Up to age, in months, not included",everyAge:"Every age",propose:"Propose policy",version:"Version",status:"Status",activate:"Activate",rejectP:"Reject",retire:"Retire",
   note:"Reviewer note",proposed:"Proposal recorded; it takes effect once it is activated.",decided:"Decision recorded:",confirmTitle:"Confirm",confirmFor:"for",yes:"Confirm",current:"Current visit"},
  fr:{lang:"English",loading:"Chargement…",saving:"Enregistrement…",login:"Connectez-vous pour continuer.",
   denied:"Introuvable, ou votre rôle ne le permet pas.",conflict:"Non appliqué : une autre personne doit décider, ou le dossier a déjà changé.",
@@ -45,8 +46,8 @@ const t={
   relTitle:"Libérés, en attente de réinsertion",relIntro:"Une autre personne les a libérés. La nouvelle saisie enregistre l’élément une seule fois comme observation non vérifiée ; une vérification indépendante reste requise.",
   reenter:"Saisir de nouveau l’observation",reentered:"Saisie de nouveau une seule fois ; la vérification reste requise.",emptyRel:"Aucune valeur libérée en attente.",enc:"Séjour",
   pTitle:"Révision des politiques d’observation",pIntro:"Une règle est proposée avec une source citée et ne prend effet qu’une fois activée. Votre hôpital décide si une autre personne doit l’activer. Aucune règle n’existe par défaut.",
-  lookup:"Code de la mesure",history:"Afficher les versions",kind:"Type de politique",lower:"Borne inférieure",upper:"Borne supérieure",maxAge:"Âge maximal (secondes)",maxFuture:"Décalage futur maximal (secondes)",
-  sourceRef:"Référence de source (directive ou approbation)",popNote:"Note de population (facultatif)",propose:"Proposer la politique",version:"Version",status:"Statut",activate:"Activer",rejectP:"Rejeter",retire:"Retirer",
+  choose:"Choisir",lookup:"Code de la mesure",history:"Afficher les versions",kind:"Type de politique",lower:"Borne inférieure",upper:"Borne supérieure",maxAge:"Âge maximal (secondes)",maxFuture:"Décalage futur maximal (secondes)",
+  sourceRef:"Référence de source (directive ou approbation)",popNote:"Note de population (facultatif)",ages:"Âge (mois)",ageFrom:"À partir de l’âge, en mois (facultatif)",ageTo:"Jusqu’à l’âge, en mois, non compris",everyAge:"Tous les âges",propose:"Proposer la politique",version:"Version",status:"Statut",activate:"Activer",rejectP:"Rejeter",retire:"Retirer",
   note:"Note du réviseur",proposed:"Proposition enregistrée ; elle prend effet une fois activée.",decided:"Décision enregistrée :",confirmTitle:"Confirmer",confirmFor:"pour",yes:"Confirmer",current:"Séjour en cours"}
 };
 const post=(url:string,body:unknown)=>fetch(url,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(body)});
@@ -151,7 +152,7 @@ export function PolicyReview(){
  const [phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [kind,setKind]=useState<(typeof KINDS)[number]>("REFERENCE_RANGE");
  const [code,setCode]=useState(""),[unit,setUnit]=useState(""),[lower,setLower]=useState(""),[upper,setUpper]=useState(""),[maxAge,setMaxAge]=useState(""),[maxFuture,setMaxFuture]=useState("");
- const [sourceRef,setSourceRef]=useState(""),[pop,setPop]=useState(""),[notes,setNotes]=useState<Record<string,string>>({});
+ const [sourceRef,setSourceRef]=useState(""),[pop,setPop]=useState(""),[ageFrom,setAgeFrom]=useState(""),[ageTo,setAgeTo]=useState(""),[notes,setNotes]=useState<Record<string,string>>({});
  const busy=phase==="loading"||phase==="saving";
  const history=useCallback(async(c:string)=>{
   if(!/^[A-Za-z0-9._:\-]{1,128}$/.test(c)){setPhase("invalid");return;}
@@ -175,6 +176,10 @@ export function PolicyReview(){
    if(lower.trim())body.lower=lower.trim();
    if(upper.trim())body.upper=upper.trim();
   }
+  if(kind==="CRITICAL"&&(ageFrom.trim()||ageTo.trim())){
+   if(!/^\d{1,4}$/.test(ageFrom.trim())||!/^\d{1,4}$/.test(ageTo.trim())||Number(ageFrom)>=Number(ageTo)){setPhase("invalid");return;}
+   body.ageFromMonths=Number(ageFrom);body.ageToMonths=Number(ageTo);
+  }
   if(pop.trim())body.populationNote=pop.trim();
   if(!code.trim()||!unit.trim()||sourceRef.trim().length<3){setPhase("invalid");return;}
   setPhase("saving");setMsg("");
@@ -186,7 +191,7 @@ export function PolicyReview(){
    if(r.status!==200){setPhase(phaseFor(r.status));return;}
    setMsg(x.proposed);setLookup(code.trim());await history(code.trim());setMsg(x.proposed);
   }catch{setPhase("unavailable");}
- },[kind,code,unit,sourceRef,stal,maxAge,maxFuture,lower,upper,pop,x.proposed,history]);
+ },[kind,code,unit,sourceRef,stal,maxAge,maxFuture,lower,upper,pop,ageFrom,ageTo,x.proposed,history]);
  const decide=useCallback(async(id:string,action:"activate"|"reject"|"retire")=>{
   const note=(notes[id]??"").trim();
   if(action==="reject"&&!note){setPhase("invalid");return;}
@@ -203,12 +208,14 @@ export function PolicyReview(){
   <ReadState phase={phase} lang={lang} retry={()=>{void history(lookup.trim());}}/>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{SHOWN.includes(phase)?"":x[phase as Shown]}{msg&&<span> {msg}</span>}</div>
   <form noValidate onSubmit={e=>{e.preventDefault();void history(lookup.trim());}}>
-   <label>{x.lookup}<input value={lookup} maxLength={128} autoComplete="off" onChange={e=>setLookup(e.target.value)}/></label>
+   {/* Typed, with the known codes offered: a rule written earlier under another code must still be found and retired. */}
+   <label>{x.lookup}<input value={lookup} maxLength={128} autoComplete="off" list="m06-measurements" onChange={e=>setLookup(e.target.value)}/></label>
+   <datalist id="m06-measurements">{MEASUREMENT_CHOICES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</datalist>
    <button type="submit" className="button button-secondary" disabled={busy}><History aria-hidden="true"/>{x.history}</button>
   </form>
   {rows.length>0&&<div className="syn-m06-scroll"><table><caption>{lookup}</caption><thead><tr><th scope="col">{x.version}</th><th scope="col">{x.kind}</th><th scope="col">{x.unit}</th>
-   <th scope="col">{x.lower}</th><th scope="col">{x.upper}</th><th scope="col">{x.maxAge}</th><th scope="col">{x.maxFuture}</th><th scope="col">{x.sourceRef}</th><th scope="col">{x.status}</th><th scope="col">{x.note}</th></tr></thead>
-   <tbody>{rows.map(p=><tr key={p.policyId}><td>{p.version}</td><td>{stateLabel(p.kind,lang)}</td><td>{p.unit}</td><td>{p.lower??"—"}</td><td>{p.upper??"—"}</td><td>{p.maxAgeSeconds??"—"}</td><td>{p.maxFutureSkewSeconds??"—"}</td>
+   <th scope="col">{x.ages}</th><th scope="col">{x.lower}</th><th scope="col">{x.upper}</th><th scope="col">{x.maxAge}</th><th scope="col">{x.maxFuture}</th><th scope="col">{x.sourceRef}</th><th scope="col">{x.status}</th><th scope="col">{x.note}</th></tr></thead>
+   <tbody>{rows.map(p=><tr key={p.policyId}><td>{p.version}</td><td>{stateLabel(p.kind,lang)}</td><td>{p.unit}</td><td>{typeof p.ageFromMonths==="number"?p.ageFromMonths+"–"+p.ageToMonths:p.kind==="CRITICAL"?x.everyAge:"—"}</td><td>{p.lower??"—"}</td><td>{p.upper??"—"}</td><td>{p.maxAgeSeconds??"—"}</td><td>{p.maxFutureSkewSeconds??"—"}</td>
     <td>{p.sourceRef}</td><td>{stateLabel(p.status,lang)}</td><td>{(p.status==="PROPOSED"||p.status==="ACTIVE")&&<>
      <input aria-label={x.note} value={notes[p.policyId]??""} maxLength={512} onChange={e=>setNotes(n=>({...n,[p.policyId]:e.target.value}))}/>
      {p.status==="PROPOSED"&&<><button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void decide(p.policyId,"activate");}}><Check aria-hidden="true"/>{x.activate}</button>
@@ -216,12 +223,16 @@ export function PolicyReview(){
      {p.status==="ACTIVE"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void decide(p.policyId,"retire");}}><Archive aria-hidden="true"/>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>}
   <form noValidate onSubmit={e=>{e.preventDefault();void propose();}} aria-label={x.propose}>
    <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as (typeof KINDS)[number])}>{KINDS.map(k=><option key={k} value={k}>{stateLabel(k,lang)}</option>)}</select></label>
-   <label>{x.code}<input value={code} maxLength={128} autoComplete="off" onChange={e=>setCode(e.target.value)}/></label>
-   <label>{x.unit}<input value={unit} maxLength={64} autoComplete="off" onChange={e=>setUnit(e.target.value)}/></label>
+   <label>{x.code}<select value={code} onChange={e=>{const units=unitsOf(e.target.value);setCode(e.target.value);setUnit(units.length===1?units[0]:"");}}>
+    <option value="">{x.choose}</option>{MEASUREMENT_CHOICES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</select></label>
+   <label>{x.unit}<select value={unit} disabled={!code} onChange={e=>setUnit(e.target.value)}>
+    <option value="">{x.choose}</option>{unitsOf(code).map(u=><option key={u} value={u}>{u}</option>)}</select></label>
    {!stal&&<><label>{x.lower}<input value={lower} inputMode="decimal" maxLength={32} autoComplete="off" onChange={e=>setLower(e.target.value)}/></label>
     <label>{x.upper}<input value={upper} inputMode="decimal" maxLength={32} autoComplete="off" onChange={e=>setUpper(e.target.value)}/></label></>}
    {stal&&<><label>{x.maxAge}<input value={maxAge} inputMode="numeric" maxLength={10} autoComplete="off" onChange={e=>setMaxAge(e.target.value)}/></label>
     <label>{x.maxFuture}<input value={maxFuture} inputMode="numeric" maxLength={10} autoComplete="off" onChange={e=>setMaxFuture(e.target.value)}/></label></>}
+   {kind==="CRITICAL"&&<><label>{x.ageFrom}<input value={ageFrom} inputMode="numeric" maxLength={4} autoComplete="off" onChange={e=>setAgeFrom(e.target.value)}/></label>
+    <label>{x.ageTo}<input value={ageTo} inputMode="numeric" maxLength={4} autoComplete="off" onChange={e=>setAgeTo(e.target.value)}/></label></>}
    <label>{x.sourceRef}<input value={sourceRef} maxLength={300} autoComplete="off" onChange={e=>setSourceRef(e.target.value)}/></label>
    <label>{x.popNote}<input value={pop} maxLength={200} autoComplete="off" onChange={e=>setPop(e.target.value)}/></label>
    <button type="submit" className="button" disabled={busy}><Send aria-hidden="true"/>{x.propose}</button>

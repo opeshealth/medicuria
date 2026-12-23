@@ -1,5 +1,7 @@
 "use client";
+/** One area of the hospital with its beds, people and links. A block the person may not read says so. */
 import Link from "next/link";
+import {BedMark} from "../ui/BedMark";
 import {ArrowLeft,BedDouble,BriefcaseMedical,ExternalLink,FolderOpen,ListOrdered,MapPin} from "lucide-react";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -91,12 +93,12 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
    })}</div>
    {data.beds.length===0?<Msg kind="empty" message={t.inpatientsNone}/>:
     <div className="list-rows-wrap"><table className="list-rows"><caption className="visually-hidden">{t.inpatients}</caption>
-     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.ward}</th><th scope="col">{t.bed}</th><th scope="col">{t.open}</th></tr></thead>
+     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.ward}</th><th scope="col"><BedMark/>{t.bed}</th><th scope="col">{t.open}</th></tr></thead>
      <tbody>{data.beds.map(b=>{const w=data.wards.find(x=>String(x.wardId).toLowerCase()===b.wardId);const name=patientLabel(who[b.patientId],lang);
       return <tr key={b.wardId+b.bed+b.patientId}>
        <td data-primary="" data-l={t.patient}>{name}</td>
        <td data-l={t.ward}>{w&&wardPath(w.ward)?<Link href={wardPath(w.ward)!}>{w.name||w.ward}</Link>:w?.name||w?.ward||"—"}</td>
-       <td data-time="" data-l={t.bed}>{b.bed}</td>
+       <td data-time="" data-l={t.bed}><BedMark/>{b.bed}</td>
        <td data-action=""><PatientTaskLink screen="M04-S04" patient={b.patientId} className="button-secondary b" aria-label={t.open+": "+name}><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink></td>
       </tr>;})}</tbody></table></div>}
   </>}

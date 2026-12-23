@@ -1,0 +1,110 @@
+[
+ {
+  "key": "theatre_exception_before_confirmation",
+  "module": "M14",
+  "labelEn": "In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no)",
+  "labelFr": "En urgence, le bloc continue avant qu'une seconde personne confirme l'exception de consentement (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Owner rule: a doctor can finish alone and has the final say; the confirmation follows. 1: the readiness check accepts a consent exception that is still waiting; the confirmation stays asked within theatre_consent_exception_confirm_hours, and the check records that it was waiting. 0: the second person confirms first, as before. An exception for a part of the safety checklist always needs the second person first. The database reads the same setting (V1331).",
+  "table": "facility_settings",
+  "state": "working",
+  "helpEn": "On: one surgeon at night can operate on an unconscious patient without family; a second person confirms the exception afterwards. Off: the second person must confirm it first.",
+  "helpFr": "Activé : un chirurgien seul la nuit peut opérer un patient inconscient sans famille ; une seconde personne confirme l’exception ensuite. Désactivé : la seconde personne doit d’abord la confirmer.",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings",
+   "valuePath": "settings.key=theatre_exception_before_confirmation.value",
+   "write": {
+    "path": "/api/operations/proxy/M14/facility-settings/theatre_exception_before_confirmation",
+    "command": true,
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Go on before the confirmation (1 = yes, 0 = no)",
+      "labelFr": "Continuer avant la confirmation (1 = oui, 0 = non)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ],
+    "versionFrom": "settings.key=theatre_exception_before_confirmation.version",
+    "mayPath": "canEdit",
+    "whoEn": "Changed by the theatre nurse who keeps the theatre settings.",
+    "whoFr": "Modifié par l’infirmier du bloc chargé des paramètres du bloc."
+   }
+  }
+ },
+ {
+  "key": "theatre_emergency_may_displace",
+  "module": "M14",
+  "labelEn": "An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no)",
+  "labelFr": "Une urgence peut prendre une salle réservée à une opération programmée (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Common theatre practice: an emergency goes before a planned operation. 1: an emergency may take the room with a written reason; the planned case keeps its checks and waits for a new time, and its team gets a message. It never takes the room of an operation under way or of another emergency. 0: another room or time must be found. The database reads the same setting (V1331).",
+  "table": "facility_settings",
+  "state": "working",
+  "helpEn": "On: an emergency can take a booked room, with a reason; the planned operation waits for a new time and its team is told. Off: a booked room cannot be taken.",
+  "helpFr": "Activé : une urgence peut prendre une salle réservée, avec un motif ; l’opération programmée attend une nouvelle heure et son équipe est prévenue. Désactivé : une salle réservée ne peut pas être prise.",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings",
+   "valuePath": "settings.key=theatre_emergency_may_displace.value",
+   "write": {
+    "path": "/api/operations/proxy/M14/facility-settings/theatre_emergency_may_displace",
+    "command": true,
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "An emergency may take a booked room (1 = yes, 0 = no)",
+      "labelFr": "Une urgence peut prendre une salle réservée (1 = oui, 0 = non)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ],
+    "versionFrom": "settings.key=theatre_emergency_may_displace.version",
+    "mayPath": "canEdit",
+    "whoEn": "Changed by the theatre nurse who keeps the theatre settings.",
+    "whoFr": "Modifié par l’infirmier du bloc chargé des paramètres du bloc."
+   }
+  }
+ }
+]

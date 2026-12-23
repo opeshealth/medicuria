@@ -10,7 +10,7 @@ const creatable=["directives","disclosures","cases","retention-policies","legal-
 const transitions:Record<string,string[]>={
  directives:["verify","activate","revoke"],
  disclosures:["review"],
- cases:["close"],
+ cases:["close","breach"],
  "retention-policies":["activate","retire"],
  "legal-holds":["release"],
  "erasure-requests":["review","fulfil"]
@@ -26,7 +26,9 @@ export function safeSegments(parts:unknown):parts is string[]{
 }
 // Consent follow-ups (M32): list/raise, read/propose the due-hours setting, and close one by hand.
 const followupClose=new RegExp("^consent-followups/"+id+"/close$");
+const breachRead=new RegExp("^cases/"+id+"/breach$");
 export function isAllowed(method:"GET"|"POST",path:string){
+ if(method==="GET"&&breachRead.test(path))return true;
  if(path==="consent-followups"||path==="consent-followups/settings")return true;
  // Consent for care: one patient's state, what the patient or relative said, and the facility settings.
  if(path==="care-consents"||path==="care-consents/settings")return true;
@@ -36,7 +38,7 @@ export function isAllowed(method:"GET"|"POST",path:string){
  if(method==="POST"&&(evidenceAction.test(path)||evidenceSettingWrite.test(path)))return true;
  if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||
   path==="authorization/evaluate"||path==="disclosure-accounting";
- if(creatable.includes(path)||path==="directives/expire-due")return true;
+ if(creatable.includes(path)||path==="directives/expire-due"||path==="retention-policies/usual")return true;
  const parts=path.split("/");
  if(parts.length!==3||!UUID.test(parts[1]))return false;
  return (transitions[parts[0]]||[]).includes(parts[2]);

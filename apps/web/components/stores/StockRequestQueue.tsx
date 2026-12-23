@@ -187,7 +187,7 @@ function UrgentIssueDialog({lang,onClose}:{lang:"en"|"fr";onClose:()=>void}){
     call("M22/items/"+itemId+"/movements",{method:"POST",body:{movement,lot:lot.lot,bin:lot.bin,quantity:amount,referenceCode:c.ref,expectedVersion,commandId}});
    if(stage<1){try{await move("RESERVE",c.version,c.reserve);}
     // Refused: nothing moved, so the next try starts afresh. No answer: the same command is sent again.
-    catch(e){if(e instanceof OperationsError&&e.status>=400&&e.status<500)ids.current=null;throw e;}setStage(1);}
+    catch(e){if(e instanceof OperationsError&&e.status>=400&&e.status<500&&e.status!==401)ids.current=null;throw e;}setStage(1);}
    if(stage<2){await move("ISSUE",c.version+1,c.issue);setStage(2);}
    if(stage<3){
     const moved=(await listRows("M22/stores/office/ledger?limit=100",c.ref)).find(r=>r.referenceCode===c.ref&&r.movement==="ISSUE");

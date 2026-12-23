@@ -15,6 +15,12 @@ export const SETTING_RIGHTS=Object.freeze({
  "m19:config":["operations","the billing officer, the finance manager, the cashier or the IT administrator","l’agent de facturation, le responsable financier, le caissier ou l’administrateur informatique"],
  "m22:configure":["operations","the head storekeeper","le responsable du magasin"],
  "m18:config_manage":["portal","the head of medical records","le responsable des dossiers médicaux"],
+ "observation:settings_manage":["clinical","the IT administrator","l’administrateur informatique"],
+ "imaging:config-approve":["clinical","the head of radiology","le responsable de l’imagerie"],
+ "m18:portal_settings":["portal","the head of medical records","le responsable des dossiers médicaux"],
+ "m28:source_manage":["analytics","the statistician","le statisticien"],
+ "m33:read":["operations","the IT administrator","l’administrateur informatique"],
+ "m37:approve":["operations","the hospital director","la direction de l’hôpital"],
  "m30:governance_settings":["content","the hospital director, the facility administrator or the IT administrator","la direction de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique"],
  "m32:case_review":["privacy","the privacy and audit officer","l’agent de confidentialité et d’audit"],
 });

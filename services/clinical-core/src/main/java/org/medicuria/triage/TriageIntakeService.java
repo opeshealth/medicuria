@@ -9,7 +9,7 @@ public final class TriageIntakeService {
   TriageAuthorization.require(actor,proof,actor.tenantId(),actor.facilityId(),patient,"triage:intake",now);
   return new TriageCase(caseId,actor.tenantId(),actor.facilityId(),patient,appointment,null,null,TriageCase.Stage.ARRIVED,1,null,null,null,false,false,false,now,null,Map.of(),Map.of(),List.of());
  }
- public static final Set<String> ARRIVAL_CHANNELS=Set.of("WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER");
+ public static final Set<String> ARRIVAL_CHANNELS=Set.of("WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER");
  /** Emergency first arrival for a PROVISIONAL (unverified) patient created in the same transaction: no pre-existing patient-scoped evidence can exist, so the gate is the
   * actor's own capabilities. The aggregate is flagged in its audited state. No acuity or clinical value is inferred. */
  public TriageCase registerEmergencyProvisional(TrustedAccessContext actor,UUID caseId,UUID patient,String arrivalChannel,Instant now){

@@ -179,7 +179,7 @@ test("nothing the older screens did is lost: record page, patient view, request,
  assert.match(frame,/query\.delete\(k\)/,"an order reference does not stay in the address");
  // The request: several tests, the visit, the reason, the collection instructions, every priority, a confirmation for the clinician.
  const request=flow.slice(flow.indexOf("export function RegisterPanel"));
- for(const part of ["<EncounterPicker ","indication:indication.trim()","collectionConstraints:constraints.trim()",'["ROUTINE","URGENT","ASAP","STAT"]',"encounterId,priority,tests,","office&&!await confirm(","announceQueueChanged()","t.needEncounter"])assert.ok(request.includes(part),part);
+ for(const part of ["<EncounterPicker ","orderReason(indication,copied,300)","indication:reasonText","collectionConstraints:constraints.trim()",'["ROUTINE","URGENT","ASAP","STAT"]',"{encounterId}),priority,tests,","office&&!await confirm(","announceQueueChanged()","t.needEncounter"])assert.ok(request.includes(part),part);
  // Steps: cancel before and after collection, the bedside instructions, entry again while nobody validated, one value at a time.
  assert.match(flow,/order\.status==="REQUESTED"\|\|order\.status==="COLLECTED"\)&&<CancelOrder/);
  assert.equal((flow.match(/<CollectionNote order=\{order\}\/>/g)||[]).length,2,"at acceptance and at collection");
@@ -192,7 +192,7 @@ test("nothing the older screens did is lost: record page, patient view, request,
  // The hospital forms, the next clinical steps, both events after a validation or a release, the last overdue check, the offered tests.
  assert.match(flow,/labLabelPath\(id\)/);assert.match(flow,/labPrintPath\(id\)/);
  for(const screen of ["M05-S01","M08-S03","M12-S02","M05-S02","M02-S02"])assert.ok(flow.includes('["'+screen+'"'),screen);
- assert.match(flow,/new Event\(LAB_RESULTS_CHANGED\)\);announceQueueChanged\(\);/);assert.equal((flow.match(/announceLabResults\(\);/g)||[]).length,3);
+ assert.match(flow,/new Event\(LAB_RESULTS_CHANGED\)\);announceQueueChanged\(\);/);assert.equal((flow.match(/announceLabResults\(\);/g)||[]).length,4);
  assert.match(pages,/"critical\/sweep\/last",true/);assert.match(pages,/<OfferedLabPicker /);assert.match(flow,/t\.rangesMissing/);
 });
 // 22 December 2026 (owner): the laboratory sees, changes, prints and exports its tests with ranges and prices.

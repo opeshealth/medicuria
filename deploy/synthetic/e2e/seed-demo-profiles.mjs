@@ -1,6 +1,6 @@
 // SYNTHETIC DEMO ONLY. Gives the demo's clinical staff a complete own profile through the app's own BFF routes (nothing is written to the database directly):
 // contacts, emergency contact, languages and consultation points entered by the person, and licence, registration, qualification, certificate and speciality
-// entries that the person enters as PENDING and the HR approver (a different person, nobody verifies their own entry) verifies.
+// entries that the person enters. They stay PENDING: nobody has seen a document, so Human Resources accept them only once they have.
 // Needs seed-demo-roster.mjs to have linked each persona to its staff record first. Re-runnable: only what is missing is added.
 // Every number below is invented ("SYN-..."): it is not a real licence and grants no clinical privilege (P03/M05 remain the authority).
 // Run: node deploy/synthetic/e2e/seed-demo-profiles.mjs
@@ -64,7 +64,6 @@ let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 240)}`); return r.data; };
 async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }
 const hr = "/api/hr/proxy/";
-const approver = await signIn("hrapprover");
 
 for (const [persona, [staffNumber, profile, credentials]] of Object.entries(PEOPLE)) {
   const me = await signIn(persona);
@@ -83,15 +82,4 @@ for (const [persona, [staffNumber, profile, credentials]] of Object.entries(PEOP
     return `saved, ${added} credential(s) added`;
   });
 }
-await step("verify pending credentials", async () => {
-  const queue = must(await approver.get(hr + "profile-reviews"), "reviews").credentials ?? [];
-  let done = 0;
-  for (const c of queue) {
-    if (!c.title || c.own) continue;
-    if (!Object.values(PEOPLE).some(([n]) => n === c.staffNumber)) continue;
-    must(await approver.post(hr + `credentials/${c.id}/decision`, {expectedVersion: c.version, approve: true, note: "Set-up entry, no document was seen"}), "verify " + c.title);
-    done++;
-  }
-  return `${done} verified`;
-});
 process.exit(failed ? 1 : 0);

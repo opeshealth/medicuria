@@ -44,6 +44,28 @@ public final class StockControlService {
    +" WHERE cell_id=? AND facility_id=? AND ended_at IS NULL",Long.class,actor.cell(),actor.facility());
   if(n!=null&&n>0)throw new WorkflowViolation("stock_count_frozen");
  }
+ /** Whether a recall, quarantine or excursion of this batch is open. Such a batch is not handed out and stays held until that record is closed. */
+ static boolean batchRecalled(JdbcTemplate jdbc,OperationWorkflow.Actor actor,String lot){
+  Long n=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls WHERE cell_id=? AND facility_id=? AND lot_code=? AND status='OPEN'",
+   Long.class,actor.cell(),actor.facility(),lot);
+  return n!=null&&n>0;
+ }
+ /**
+  * Stock of a batch became usable (inspection passed, goods received, a pick undone, a correction). While a recall of the batch is open the
+  * recall holds it at once: only closing the recall makes it usable. True when it was held. V1398 refuses the step in the database without this.
+  */
+ static boolean keepHeldByRecall(JdbcTemplate jdbc,OperationWorkflow.Actor actor,UUID item,String lot,String bin,long qty){
+  var open=jdbc.queryForList("SELECT recall_id FROM medicuria_operations.stock_recalls WHERE cell_id=? AND facility_id=? AND lot_code=? AND status='OPEN'"
+   +" ORDER BY created_at LIMIT 1 FOR UPDATE",UUID.class,actor.cell(),actor.facility(),lot);
+  if(open.isEmpty())return false;
+  if(jdbc.update("UPDATE medicuria_operations.stock_balances SET held=held+?,version=version+1 WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=? AND bin_code=?",
+    qty,actor.cell(),actor.facility(),item,lot,bin)!=1)throw new WorkflowViolation("stock_balance_not_found");
+  jdbc.update("INSERT INTO medicuria_operations.stock_recall_holds AS h (recall_id,cell_id,facility_id,item_id,lot_code,bin_code,quantity)"
+   +" VALUES (?,?,?,?,?,?,?) ON CONFLICT (recall_id,item_id,lot_code,bin_code) DO UPDATE SET quantity=h.quantity+EXCLUDED.quantity",
+   open.getFirst(),actor.cell(),actor.facility(),item,lot,bin,qty);
+  jdbc.update("UPDATE medicuria_operations.stock_recalls SET held_quantity=held_quantity+? WHERE recall_id=?",qty,open.getFirst());
+  return true;
+ }
  /** The M22 stock item must exist in the actor scope (RLS) and be a STOCK_ITEM. */
  private Map<String,Object> stockItem(UUID id){
   if(id==null)throw new WorkflowViolation("not_found");
@@ -75,7 +97,7 @@ public final class StockControlService {
  }
  private void rejectExpired(UUID item,String lot){
   Long expired=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_lots "+
-   "WHERE item_id=? AND lot_code=? AND expiry_date<current_date",Long.class,item,lot);
+   "WHERE item_id=? AND lot_code=? AND expiry_date<medicuria_operations.hospital_today()",Long.class,item,lot);
   if(expired!=null&&expired>0)throw new WorkflowViolation("lot_expired");
  }
 
@@ -142,7 +164,7 @@ public final class StockControlService {
    " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id "+
    "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code "+
    " WHERE b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.item_id=r.item_id "+
-   "  AND (l.expiry_date IS NULL OR l.expiry_date>=current_date)),0) AS \"usableAvailable\" "+
+   "  AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today())),0) AS \"usableAvailable\" "+
    "FROM medicuria_operations.stock_reorder_levels r JOIN medicuria_operations.items i "+
    " ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id "+
    "WHERE r.cell_id=? AND r.facility_id=?) q "+
@@ -159,8 +181,8 @@ public final class StockControlService {
   return store.scoped(actor,()->jdbc.queryForList(
    page.sql("sku,title,lot,bin","SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.lot_code AS lot,"+
    "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,l.expiry_date::text AS \"expiryDate\","+
-   "CASE WHEN l.expiry_date<current_date THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
-   "(l.expiry_date-current_date) AS \"daysToExpiry\",l.use_first AS \"useFirst\",p.ven_class AS \"venClass\","+
+   "CASE WHEN l.expiry_date<medicuria_operations.hospital_today() THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
+   "(l.expiry_date-medicuria_operations.hospital_today()) AS \"daysToExpiry\",l.use_first AS \"useFirst\",p.ven_class AS \"venClass\","+
    "COALESCE(l.unit_cost_minor::numeric,c.weighted_avg_minor) AS \"unitCostMinor\",c.currency AS \"costCurrency\" "+
    "FROM medicuria_operations.stock_balances b JOIN medicuria_operations.stock_lots l "+
    " ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code "+
@@ -168,7 +190,7 @@ public final class StockControlService {
    "LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=b.cell_id AND p.facility_id=b.facility_id AND p.item_id=b.item_id "+
    "LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.item_id=b.item_id "+
    "WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0 AND l.expiry_date IS NOT NULL "+
-   "AND l.expiry_date<=current_date+?::int ORDER BY l.expiry_date,b.item_id,b.lot_code,b.bin_code"),page.args(actor.cell(),actor.facility(),withinDays)));
+   "AND l.expiry_date<=medicuria_operations.hospital_today()+?::int ORDER BY l.expiry_date,b.item_id,b.lot_code,b.bin_code"),page.args(actor.cell(),actor.facility(),withinDays)));
  }
 
  // ---------------------------------------------------------------- adjustments (maker-checker)
@@ -290,6 +312,7 @@ public final class StockControlService {
     if(jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=?,version=version+1 "+
      "WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",next,itemId,lot,bin,num(bal.get("version")))!=1)
      throw new WorkflowViolation("stale_stock_balance");
+    if(up)keepHeldByRecall(jdbc,actor,itemId,lot,bin,qty);
     jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,"+
      "movement,quantity,actor_id,command_id,reference_code,adjustment_id,direction) VALUES (?,?,?,?,?,?,'ADJUST',?,?,?,?,?,?)",
      UUID.randomUUID(),actor.cell(),actor.facility(),itemId,lot,bin,qty,actor.actor(),adjustmentId,
@@ -380,6 +403,7 @@ public final class StockControlService {
    boolean toOk=twoStep||jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand+?,version=version+1 "+
      "WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",req.quantity(),itemId,lot,to,num(dst.get("version")))==1;
    if(!fromOk||!toOk)throw new WorkflowViolation("stale_stock_balance");
+   if(!twoStep)keepHeldByRecall(jdbc,actor,itemId,lot,to,req.quantity());
    String leg="INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,"
     +"quantity,actor_id,command_id,reference_code,transfer_id,direction) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
    jdbc.update(leg,UUID.randomUUID(),actor.cell(),actor.facility(),itemId,lot,from,"TRANSFER_OUT",req.quantity(),actor.actor(),
@@ -417,6 +441,8 @@ public final class StockControlService {
    if(jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand+?,version=version+1 "
     +"WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",qty,itemId,lot,to,num(dst.get("version")))!=1)
     throw new WorkflowViolation("stale_stock_balance");
+   // The recall may have started while the goods were on their way.
+   keepHeldByRecall(jdbc,actor,itemId,lot,to,qty);
    jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,"
     +"quantity,actor_id,command_id,reference_code,transfer_id,direction) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),actor.cell(),actor.facility(),itemId,lot,to,"TRANSFER_IN",qty,actor.actor(),
@@ -636,6 +662,7 @@ public final class StockControlService {
    if(jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand-?,held=held-?,version=version+1 "+
      "WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",restock?0:qty,qty,itemId,lot,bin,num(bal.get("version")))!=1)
     throw new WorkflowViolation("stale_stock_balance");
+   if(restock)keepHeldByRecall(jdbc,actor,itemId,lot,bin,qty);
    UUID mv=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,"+
     "movement,quantity,actor_id,command_id,reference_code,direction) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",

@@ -1,4 +1,5 @@
 "use client";
+/** Attendance page that shows only the parts this person may use: their own gate, the badge scanner, their workday. */
 import {useEffect,useState} from "react";
 import {call} from "../../lib/hr/client";
 import type {Lang} from "../../lib/hr/i18n";

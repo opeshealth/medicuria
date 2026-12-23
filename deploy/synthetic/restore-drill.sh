@@ -27,6 +27,8 @@ set_member_kind() {
     "medicuria-$2-globals.sql"|"medicuria-$2-globals.sql.enc") echo globals ;;
     "medicuria-$2-databases.txt") echo databases ;;
     "medicuria-$2-secrets.tar.gz.enc") echo secrets ;;
+    "medicuria-$2-documents.tar.gz.enc") echo documents ;;
+    "medicuria-$2-settings.env.enc") echo settings ;;
     medicuria-"$2"-*.dump|medicuria-"$2"-*.dump.enc) echo dump ;;
     *) echo unknown ;;
   esac
@@ -55,7 +57,9 @@ plain() {
   esac
 }
 
-drill_main() {
+# Checks a set and opens it: checksums, a complete list, the passphrase, the secrets archive. Also used by restore-server.sh.
+# Sets DIR, STAMP, DUMPS, GLOBALS, DBLIST, SECRETS, DOCUMENTS, SETTINGS and secret_note; ends the script when the set cannot be used.
+read_set() {
   [ "$#" -eq 1 ] || die "usage: $0 /path/to/medicuria-<UTCSTAMP>.sha256"
   [ -f "$1" ] || die "manifest not found: $1"
   DIR="$(cd "$(dirname "$1")" && pwd -P)"; MAN="$(basename "$1")"
@@ -64,7 +68,8 @@ drill_main() {
 
   say "verifying checksums of $MAN"
   (cd "$DIR" && sha256sum --strict -c -- "$MAN") >&2 || die "checksum verification failed"
-  local members=() DUMPS=() GLOBALS="" DBLIST="" SECRETS="" sealed=0 f
+  local members=() sealed=0 f
+  DUMPS=(); GLOBALS=""; DBLIST=""; SECRETS=""; DOCUMENTS=""; SETTINGS=""
   mapfile -t members < <(awk '{f=$2; sub(/^\*/,"",f); print f}' "$DIR/$MAN" | tr -d '\r')
   for f in "${members[@]}"; do
     case "$(set_member_kind "$f" "$STAMP")" in
@@ -72,6 +77,8 @@ drill_main() {
       globals) GLOBALS="$f" ;;
       databases) DBLIST="$f" ;;
       secrets) SECRETS="$f" ;;
+      documents) DOCUMENTS="$f" ;;
+      settings) SETTINGS="$f" ;;
       *) die "unexpected file in the set: $f" ;;
     esac
     case "$f" in *.enc) sealed=1 ;; esac
@@ -81,7 +88,7 @@ drill_main() {
   [ -n "$DBLIST" ] || die "the set has no database list; a missing database could not be detected"
   local missing; missing="$(missing_databases "$(tr -d '\r' <"$DIR/$DBLIST")" "$STAMP" "${DUMPS[@]}")"
   [ -z "$missing" ] || die "databases listed in $DBLIST have no dump: $(echo $missing)"
-  DRILL_PASS=""; local secret_note=""
+  DRILL_PASS=""; secret_note=""
   if [ "$sealed" -eq 1 ]; then
     [ -n "${MEDICURIA_BACKUP_PASSPHRASE_FILE:-}" ] && [ -r "$MEDICURIA_BACKUP_PASSPHRASE_FILE" ] \
       || die "this set is encrypted: set MEDICURIA_BACKUP_PASSPHRASE_FILE to the passphrase file the backup used"
@@ -93,8 +100,16 @@ drill_main() {
     plain "$SECRETS" | gzip -t || die "the secrets archive is not a readable gzip file"
     plain "$SECRETS" | tar -tzf - | grep -cxF secrets/clinical-core/service.env >/dev/null || die "the secrets archive has no clinical-core/service.env (patient-data key)"
     secret_note="PASS secrets archive opens and holds clinical-core/service.env"
+    if [ -n "$DOCUMENTS" ]; then
+      plain "$DOCUMENTS" | tar -tzf - >/dev/null || die "the archive with images and attachments cannot be read"
+      secret_note="$secret_note; PASS images and attachments archive opens"
+    fi
   fi
+}
 
+drill_main() {
+  read_set "$@"
+  local f
   RUN="$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
   NAME="medicuria-restore-drill-$RUN"
   PORT=$(( 20000 + $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % 40000 ))

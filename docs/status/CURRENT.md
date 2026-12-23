@@ -1,5 +1,7 @@
 # Current status
 
+> **Older document.** Parts of it are wrong now. For the state of each module, read [README.md](../spec/05-modules/README.md).
+
 The live picture of the programme is [docs/program/STATUS.md](../program/STATUS.md). Deploy records are under
 [docs/program/handoffs/](../program/handoffs/).
 

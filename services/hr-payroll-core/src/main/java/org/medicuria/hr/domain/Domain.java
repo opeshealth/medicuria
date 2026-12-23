@@ -41,11 +41,12 @@ public final class Domain {
    /** Count of staff on duty now, read only (director overview). */ ON_DUTY_READ="m24:on_duty_read",
    /** Read, never change, the private part of a colleague's staff file: birth date, address, telephone, next of kin, notes (hospital director). */
    STAFF_PRIVATE_READ="m24:staff_private_read",
+   /** Read the attendance records, never capture, correct or decide them (hospital director). */ ATTENDANCE_READ="m24:attendance_read",
    /** Name a new head of department (V1520, drawing 12-director). */ DEPARTMENT_HEAD_MANAGE="m24:department_head_manage";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
    PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD,SELF_PROFILE,
-   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ);
+   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
   public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW);
  }
@@ -65,6 +66,8 @@ public final class Domain {
   public void requireOthersPay(){if(!readsPay())throw new Violation("permission_denied");}
   /** The identity card number in full: Human Resources. An administrator who only prepares staff records sees the last three characters. */
   public boolean readsIdentityCard(){return has(Perm.STAFF_APPROVE)||has(Perm.STAFF_MANAGE)&&has(Perm.STAFF_PRIVATE_READ);}
+  /** The CNPS and tax numbers in full: payroll, Human Resources and the director; an administrator who only prepares staff records sees the end of them. */
+  public boolean readsRegistrationNumbers(){return payrollDesk()||readsIdentityCard()||has(Perm.STAFF_PRIVATE_READ);}
   /** May read the private part of another person's staff file. m24:staff_read alone (doctors, nurses, planners) may not. */
   public boolean readsPrivate(){return humanResources()||has(Perm.STAFF_PRIVATE_READ);}
  }

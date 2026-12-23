@@ -1,6 +1,6 @@
 # Medication administration
 
-**State:** Gated by Issue #71. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/09-inpatient-stay.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -33,16 +33,19 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (5 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m09.administrationPolicy` | Dose administration policy | none (entered at installation) |
-| `m09.scanMaxAgeSeconds` | Maximum age of a bedside scan, in seconds | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m09.administration.sites` | Sites offered when giving a medicine | `["EXISTING_DRIP_LINE", "LEFT_ARM", "RIGHT_ARM", "ABDOMEN"...` | Yes |
+| `m09.administrationPolicy` | Dose administration policy | none (entered by the hospital) | Yes |
+| `m09.scanMaxAgeSeconds` | Maximum age of a bedside scan, in seconds | none (entered by the hospital) | Yes |
+| `m09.witness.bedsidePin` | Witness may confirm at the bedside with staff ID and PIN | On | Yes |
+| `workflowRules.medication.manual_dose_second_person` | A second person confirms a dose given without scanning | On | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A dose checked without a barcode scan always needs a witness | `workflowRules.emar.manual_check_needs_witness` | Off | hardcoded | Most wards have no scanners. Witness stays for flagged (high-alert, controlled) medicines; a reason is recorded. |
 | Witness for orders carrying a policy flag | `eMAR policy witnessRequiredFlags` | High-alert and controlled | already a setting | Already in the dose policy; move to the settings screen. |
@@ -61,14 +64,14 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71. Dose administration code (about 1,200 lines), 2 migrations, contract. The demo dose policy is a synthetic seed marked "not a clinical policy".
+- Service: clinical-core. Contract: 1 file, 21 operations, 13 with a described answer.
 - Acceptance: 0 of 44 items in `registers/acceptance/modules/medication-administration.json` are verified. Engineering accepted: no.
-- Issue #71: gated. Dark in production until the independent reviewer's reference is configured; on in the demo with a synthetic reference.
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Needs a real dose policy approved in the product and a bedside device list (Issue #71 inputs).
-- A manual check always needs a witness today (hardcoded; see Settings).
+- A dose checked by hand, without a scan, needs a second person by default. It is a setting (`workflowRules.medication.manual_dose_second_person`).
 
 ## Open decisions for the owner
 
@@ -81,7 +84,7 @@ None recorded.
 | Module ID | M09 |
 | File stem | medication-administration |
 | Issue #71 gate | `MEDICURIA_M09_ENABLED` and `MEDICURIA_M09_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | medicuria-m09-medication-administration-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-m09-medication-administration-v1.json` |
 | Screens | M09-S01, M09-S02, M09-S03, M09-S04, M09-S05 |
 | Requirement IDs (`registers/acceptance/specifications/medication-administration.json`) | M09-SPEC-LIFECYCLE, M09-UX-PERSONAS, M09-UX-WORKFLOW, M09-S01-FIELDS, M09-S01-ACTION, M09-S02-FIELDS, M09-S02-ACTION, M09-S03-FIELDS, M09-S03-ACTION, M09-S04-FIELDS, M09-S04-ACTION, M09-S05-FIELDS, M09-S05-ACTION, M09-FLOW-W05, M09-PRINT-P07, M09-SAFETY-H03, M09-UX01, M09-UX02, M09-UX03, M09-UX04, M09-UX05, M09-UX06, M09-UX07, M09-UX08, M09-UX09, M09-UX10, M09-ARCH-001 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-P07, PLATFORM-H03 |

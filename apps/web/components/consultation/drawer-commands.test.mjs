@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {fromResult,idFrom,noteRevision,noteSteps,notSavedMessage,outcome} from "./drawer-commands.ts";
+import {fromResult,idFrom,notSavedMessage,outcome} from "./drawer-commands.ts";
 
 const ID="4d1c2b3a-1111-4222-8333-444455556666";
 
@@ -18,18 +18,6 @@ test("client results: refusals and outages are not saved; a disabled module is a
  assert.equal(fromResult({ok:false,error:"lab_unavailable",status:0},idFrom("id")).kind,"unknown");
  assert.equal(fromResult({ok:false,error:"module_not_authorized",status:503},idFrom("id")).kind,"refused");
  assert.deepEqual(fromResult({ok:true,data:{id:ID,replay:false},status:201},idFrom("id")),{kind:"saved",value:ID});
-});
-test("a note step counts only when the revision moved by one (or is the replay of that step)",()=>{
- assert.equal(noteRevision(4)({revision:5,replay:false}),5);
- assert.equal(noteRevision(4)({revision:5,replay:true}),5);
- assert.equal(noteRevision(4)({revision:4,replay:false}),null);
- assert.equal(noteRevision(4)({}),null);
-});
-test("note steps: create once, then title, the filled sections and confidentiality",()=>{
- const steps=noteSteps(ID,false,"Visit",{subjective:"cough",objective:"",assessment:" ",plan:"rest"},true);
- assert.deepEqual(steps.map(s=>s.operation+(s.inputs.section?":"+s.inputs.section:"")),["note.create_draft","note.title_draft","note.set_section:history","note.set_section:plan","note.mark_confidential"]);
- assert.ok(steps.every(s=>s.inputs.noteId===ID));
- assert.equal(noteSteps(ID,true,"",{},false).length,0);
 });
 test("refusal words exist in English and French and never show raw codes",()=>{
  for(const locale of ["en","fr"])for(const o of [{kind:"refused",status:403,code:"x"},{kind:"refused",status:409,code:"state_conflict"},{kind:"refused",status:422,code:"screening_incomplete"},{kind:"unknown",status:0}]){

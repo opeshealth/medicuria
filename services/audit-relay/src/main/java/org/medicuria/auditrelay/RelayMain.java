@@ -36,6 +36,21 @@ public final class RelayMain {
   com.zaxxer.hikari.HikariDataSource pool=new com.zaxxer.hikari.HikariDataSource(h);
   return pool::getConnection;
  }
+ /**
+  * The read-only grants of one source. A source that is a view of another service's table ships its own SQL (source-views/KEY.sql); source-extra/KEY.sql
+  * adds what the relay reads beside the audit rows (the departments of the staff).
+  */
+ static String authority(Path config,Registry.Source s)throws java.io.IOException{
+  Path view=config.resolve("source-views").resolve(s.key()+".sql"),extra=config.resolve("source-extra").resolve(s.key()+".sql");
+  String sql=Files.exists(view)?Files.readString(view,StandardCharsets.UTF_8):Registry.authoritySql(s,"medicuria_audit_relay_reader");
+  return Files.exists(extra)?sql+Files.readString(extra,StandardCharsets.UTF_8):sql;
+ }
+ /** Install setting m34.audit.deliveriesPerSecond. */
+ static int deliveriesPerSecond(String raw){
+  if(raw==null||raw.isBlank())return 25;
+  try{int n=Integer.parseInt(raw.trim());if(n>=1&&n<=200)return n;}catch(NumberFormatException ignored){/* refused below */}
+  throw new IllegalStateException("relay_deliveries_per_second_out_of_range");
+ }
  public static void main(String[] args)throws Exception{
   try{System.exit(execute(args));}
   catch(IllegalStateException e){System.err.println("{\"level\":\"ERROR\",\"event\":\"audit_relay\",\"code\":\""+e.getMessage()+"\"}");System.exit(78);}
@@ -47,7 +62,7 @@ public final class RelayMain {
   Registry.Sources all=Registry.load(Path.of(registry));
   if(mode.equals("source-authority")){
    Registry.Source s=all.sources().stream().filter(x->x.key().equals(args.length>1?args[1]:"")).findFirst().orElseThrow(()->new IllegalStateException("relay_unknown_source"));
-   System.out.print(Registry.authoritySql(s,"medicuria_audit_relay_reader"));
+   System.out.print(authority(Path.of(registry).toAbsolutePath().getParent(),s));
    return 0;
   }
   String path=System.getenv("MEDICURIA_AUDIT_RELAY_CONFIG");
@@ -55,9 +70,11 @@ public final class RelayMain {
   JsonNode cfg=JsonMapper.builder().build().readTree(Files.readString(Path.of(path),StandardCharsets.UTF_8));
   List<Evidence.Scope> scopes=new ArrayList<>();
   if(cfg.has("scopes"))for(JsonNode s:cfg.get("scopes"))scopes.add(new Evidence.Scope(UUID.fromString(need(s,"cell")),UUID.fromString(need(s,"facility")),UUID.fromString(s.has("tenant")?need(s,"tenant"):need(s,"cell"))));
-  Map<String,Relay.Connections> sourceDbs=new HashMap<>();
+  Map<String,Relay.Connections> sourceDbs=new HashMap<>(),pools=new HashMap<>();
   if(cfg.has("sources"))for(JsonNode s:cfg.get("sources")){
-   if(sourceDbs.putIfAbsent(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")))!=null)
+   // Sources in one database share its connections: the relay reads them one after the other.
+   String url=need(s,"jdbcUrl"),user=need(s,"username"),password=secret(s,"passwordFile");
+   if(sourceDbs.putIfAbsent(need(s,"key"),pools.computeIfAbsent(url+"|"+user,k->db(url,user,password)))!=null)
     throw new IllegalStateException("relay_duplicate_source");
   }
   var enabled=all.sources().stream().filter(s->sourceDbs.containsKey(s.key())).toList();
@@ -69,7 +86,7 @@ public final class RelayMain {
   CellPlacements placements=CellPlacements.from(System::getenv);
   if(placements.declared())try(java.sql.Connection c=own.open()){placements.verify(c);}
   Relay relay=new Relay(own,sourceDbs,enabled,scopes,
-   new Http.AuditClient(need(cfg,"auditBaseUrl"),tokens),Evidence.Signer.fromPkcs8File(need(signing,"keyId"),Path.of(need(signing,"privateKeyFile"))),Relay.Policy.standard(),Clock.systemUTC());
+   new Http.AuditClient(need(cfg,"auditBaseUrl"),tokens),Evidence.Signer.fromPkcs8File(need(signing,"keyId"),Path.of(need(signing,"privateKeyFile"))),Relay.Policy.standard(deliveriesPerSecond(System.getenv("MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND"))),Clock.systemUTC());
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){
    case "run-once"->{System.out.println(json.writeValueAsString(relay.runOnce()));return 0;}
@@ -79,7 +96,18 @@ public final class RelayMain {
     Duration base=Duration.ofSeconds(5);
     Duration idleMax=Duration.ofSeconds(cfg.hasNonNull("idlePollMaxSeconds")?Math.max(5,cfg.get("idlePollMaxSeconds").asLong()):60);
     Duration wait=base;
+    // The state of the sources goes to the activity log at most once a minute, the departments every five minutes.
+    Duration sourcesEvery=Duration.ofMinutes(1),departmentsEvery=Duration.ofMinutes(5);
+    Instant sourcesDue=Instant.EPOCH,departmentsDue=Instant.EPOCH;
+    // A fault that lasts is told to a person (finding HND-10); null when the connection to the messages is not set.
+    FaultNotices notices=FaultNotices.configured(System.getenv(),Clock.systemUTC());
     while(!Thread.currentThread().isInterrupted()){
+     Instant now=Instant.now();
+     if(!now.isBefore(departmentsDue)){relay.reportDepartments();departmentsDue=now.plus(departmentsEvery);}
+     if(!now.isBefore(sourcesDue)){
+      relay.reportSources();sourcesDue=now.plus(sourcesEvery);
+      if(notices!=null)try{notices.look(scopes,relay.status(),now);}catch(java.sql.SQLException e){System.err.println("{\"level\":\"ERROR\",\"event\":\"audit_relay\",\"code\":\"RELAY_STATE_UNAVAILABLE\"}");}
+     }
      Relay.Summary pass=relay.runOnce();
      System.out.println(json.writeValueAsString(pass));
      wait=Relay.nextPollDelay(pass,wait,base,idleMax);

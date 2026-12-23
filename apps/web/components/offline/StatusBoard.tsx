@@ -1,4 +1,5 @@
 "use client";
+/** State of the devices that work offline: last contact, session and open conflicts. */
 import {useState} from "react";
 import {Ban,Eye,MonitorSmartphone,RefreshCw} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";

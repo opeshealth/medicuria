@@ -1,8 +1,9 @@
 /** The printable lists of billing and insurance. The rows are made in lib/print-lists/billing.ts; here is only where each list is read. */
-import {Banknote,BookOpen,CalendarDays,CircleOff,CreditCard,Hash,Landmark,ReceiptText,ScrollText,ShieldCheck,Undo2,WalletCards} from "lucide-react";
+import {Banknote,BookOpen,CalendarDays,CircleOff,CreditCard,Hash,Landmark,Moon,ReceiptText,ScrollText,ShieldCheck,Undo2,WalletCards} from "lucide-react";
 import {readFacilityProfile} from "../../../lib/facility-configuration/facility-settings";
 import {facilityDay,showDateTime} from "../../../lib/facility-format";
-import {GROUPS,budgetsSheet,chargeCodeSheet,dayPaymentsSheet,givenSheet,groupName,monthDays,moneyOf,monthPaymentsSheet,paymentsOf,payersSheet,priceSheet,rulesSheet,shiftsSheet,unpaidSheet,unpricedSheet,waysSheet,type Row,type When} from "../../../lib/print-lists/billing";
+import {GROUPS,budgetsSheet,chargeCodeSheet,dayPaymentsSheet,givenSheet,groupName,leftAtNightSheet,monthDays,moneyOf,monthPaymentsSheet,paymentsOf,payersSheet,priceSheet,rulesSheet,shiftsSheet,unpaidSheet,unpricedSheet,waysSheet,type Row,type When} from "../../../lib/print-lists/billing";
+import {billingStateWords} from "../../../lib/beds/discharge-payment.mjs";
 import {ListReadError,readAll,readExtra,readJson} from "../read";
 import type {Ctx,Option,PrintGroup} from "../types";
 
@@ -37,6 +38,12 @@ async function payments(from:string,to:string,signal?:AbortSignal){
  return readAll<Row[],Row>(url(0),p=>p,(p,read)=>p.length<200?null:url(read),signal);
 }
 const tenders=(signal?:AbortSignal)=>readJson<Row[]>(BILLING_API+"config/tender-types",signal);
+/** The names of the staff behind account references; a job that may not read the staff list prints no name. */
+async function staffNames(signal?:AbortSignal):Promise<(id:unknown)=>string|null>{
+ const staff=await readExtra<{items?:Row[]}>("/api/hr/proxy/staff-directory",signal),names=new Map<string,string>();
+ for(const p of staff?.items??[])for(const id of [p.id,p.userRef])if(id&&String(p.displayName??"").trim())names.set(String(id),String(p.displayName).trim());
+ return id=>names.get(String(id))??null;
+}
 const payers=(signal?:AbortSignal)=>readJson<Row[]>(M20+"payers?limit=100",signal);
 
 export const BILLING:PrintGroup={id:"billing",title:["Billing and insurance","Facturation et assurance"],icon:Banknote,lists:[
@@ -65,11 +72,17 @@ export const BILLING:PrintGroup={id:"billing",title:["Billing and insurance","Fa
   load:async c=>{const [from,to]=monthDays(c.param.month),[t,journals,ways]=await Promise.all([tools(c),payments(from,to,c.signal),tenders(c.signal)]);return monthPaymentsSheet(paymentsOf(journals,null),ways,t,c.param.month);}},
  {id:"billing-shifts",read:"billing",title:["Cashier shifts","Postes de caisse"],say:["The shifts of a month: expected, counted and difference","Les postes du mois : attendu, compté et écart"],icon:WalletCards,ref:"SHI",module:"M19",landscape:true,signs:true,
   params:[{key:"month",label:["Month","Mois"],kind:"month"}],
-  load:async c=>{const [t,closed,submitted,open,staff]=await Promise.all([tools(c),readJson<Row[]>(BILLING_API+"shifts?status=CLOSED",c.signal),readExtra<Row[]>(BILLING_API+"shifts?status=SUBMITTED",c.signal),readExtra<Row[]>(BILLING_API+"shifts?status=OPEN",c.signal),readExtra<{items?:Row[]}>("/api/hr/proxy/staff-directory",c.signal)]);
-   const names=new Map<string,string>();for(const p of staff?.items??[])for(const id of [p.id,p.userRef])if(id&&String(p.displayName??"").trim())names.set(String(id),String(p.displayName).trim());
-   return shiftsSheet([{state:"CLOSED",rows:closed},{state:"SUBMITTED",rows:submitted},{state:"OPEN",rows:open}],id=>names.get(String(id))??null,t,c.param.month);}},
+  load:async c=>{const [t,closed,submitted,open,staff]=await Promise.all([tools(c),readJson<Row[]>(BILLING_API+"shifts?status=CLOSED",c.signal),readExtra<Row[]>(BILLING_API+"shifts?status=SUBMITTED",c.signal),readExtra<Row[]>(BILLING_API+"shifts?status=OPEN",c.signal),staffNames(c.signal)]);
+   return shiftsSheet([{state:"CLOSED",rows:closed},{state:"SUBMITTED",rows:submitted},{state:"OPEN",rows:open}],staff,t,c.param.month);}},
  {id:"billing-unpaid",read:"billing",title:["Unpaid bills","Factures impayées"],say:["Who still owes the hospital, the oldest first","Qui doit encore à l’hôpital, les plus anciens d’abord"],icon:Landmark,ref:"DUE",module:"M19",landscape:true,
   load:async c=>{const [t,rows]=await Promise.all([tools(c),offsets("worklists/unpaid",r=>r.billState+"|"+r.rowId,c.signal)]);return unpaidSheet(rows,t);}},
+ // No right is named here: the hospital director may read it too (setting discharge_release_jobs), and the service decides.
+ {id:"billing-left-at-night",title:["Patients who left unpaid at night","Patients sortis la nuit sans payer"],say:["Who the ward let go, what they owed and owe now, and why","Qui est sorti, ce qui était dû et l’est encore, et pourquoi"],icon:Moon,ref:"NIG",module:"M19",landscape:true,signs:true,
+  params:[{key:"show",label:["Show","Afficher"],kind:"choice",options:({lang}):Option[]=>lang==="fr"?[{value:"OWED",label:"Ceux qui doivent encore"},{value:"MONTH",label:"Toutes les sorties du mois choisi"}]:[{value:"OWED",label:"Those who still owe"},{value:"MONTH",label:"Every departure of the chosen month"}]},
+   {key:"month",label:["Month","Mois"],kind:"month"}],
+  load:async c=>{const month=c.param.show==="MONTH"?c.param.month:null,[from,to]=month?monthDays(month):["",""];
+   const [t,x,staff]=await Promise.all([tools(c),readJson<{left:Row[];leftMore?:boolean}>(BILLING_API+"discharges/waiting"+(month?"?from="+from+"&to="+to:""),c.signal),staffNames(c.signal)]);
+   return leftAtNightSheet(x.left,x.leftMore===true,staff,billingStateWords,t,month);}},
  {id:"billing-refunds",read:"billing",title:["Refunds, discounts and write-offs","Remboursements, remises et abandons"],say:["Money given back or given up in a month","L’argent rendu ou abandonné dans le mois"],icon:Undo2,ref:"REF",module:"M19",landscape:true,signs:true,
   params:[{key:"month",label:["Month","Mois"],kind:"month"}],
   load:async c=>{const x=(p:string)=>readExtra<Row[]>(p,c.signal),[t,refunds,deposits,credits,discounts,writeOffs,names]=await Promise.all([tools(c),readJson<Row[]>(BILLING_API+"refunds",c.signal),x(BILLING_API+"deposit-refunds"),x(BILLING_API+"credit-notes"),x(BILLING_API+"worklists/discount-requests"),x(M20+"claim-writeoffs?limit=100"),x(M20+"payers?limit=100")]);

@@ -86,7 +86,7 @@ test("signing, a stop, a reconciliation and an allergy change assess the other p
  assert.equal((read(j+"allergy/AllergyHttpHandler.java").match(/^      changed\(a,/gm)??[]).length,4);
  assert.equal((read(j+"doseadministration/DoseAdministrationHttpHandler.java").match(/^      changed\(a,/gm)??[]).length,3,"a dose, a dose not given, a correction");
  for(const root of ["production/ProductionCompositionRoot.java","testdeployment/SyntheticTestCompositionRoot.java"])
-  assert.equal((read(j+root).match(/recheckOthers\(a,command,patient,null,now\)/g)??[]).length,2,root+": after an allergy and after a dose");
+  assert.equal((read(j+root).match(/recheckOthers\(a,command,patient,null,now\)/g)??[]).length,3,root+": after an allergy, after a dose and after two records become one or are separated");
  // The service's own step: the person needs no right to assess, and the record says that nobody asked.
  assert.match(m,/if\(!automatic\)need\(a,"medication:assess"\)/);assert.match(m,/"medication\.reassess\.automatic"/);
  // A ticket survives only a clearance at the present revision, with the pharmacist's interaction review still complete; the database checks it too.
@@ -109,4 +109,19 @@ test("the database and the service ask the same allergy question",()=>{
  assert.match(sql,/NEW\.allergy_status := medication_allergy_status\(/);
  assert.match(sql,/NEW\.confirmation_required := clinical_workflow_rule_on\([^;]*'prescription\.allergies_read_before_signing'\)/);
  assert.match(read("services/clinical-core/db/runtime-authority/R1217__m08_allergies_never_assessed_runtime_scope.sql"),/GRANT EXECUTE ON FUNCTION medication_allergy_status\(uuid,uuid\) TO medicuria_clinical_runtime/);
+});
+test("a medicine that matches a recorded allergy waits for the doctor's own reason, in words",async()=>{
+ const {matchLines,matchReasonReady}=await import("../apps/web/lib/medication/allergy-match.mjs");
+ const matches=[{allergyId:"a",substance:"Penicillin",kind:"SAME_FAMILY",family:"BETA_LACTAM"}],calls=[];
+ const call=async(m,route,body)=>{calls.push({route,body});return route.startsWith("detail/")?ok({status:"DRAFT",version:1,currentRevision:7,allergyMatches:matches,allergyMatchReasonRequired:true}):ok({});};
+ assert.deepEqual(await sendToPharmacy(call,"o","c",D,true),{sent:false,reason:"allergy_match_reason_required",matches});
+ assert.ok(!calls.some(c=>c.route.startsWith("authorize/")));
+ assert.deepEqual(await sendToPharmacy(call,"o","c",D,true,{allergyMatchReason:" Tolerated before "}),{sent:true});
+ assert.equal(calls.at(-1).body.allergyMatchReason,"Tolerated before");
+ assert.deepEqual(matchLines(matches,true),["Penicillin · même famille : pénicillines et antibiotiques proches"]);assert.deepEqual(matchLines(null,false),[]);
+ assert.equal(matchReasonReady(" x "),false);assert.equal(matchReasonReady("ok"),true);
+ const sql=read("services/clinical-core/db/migration/V1357__m08_medicine_compared_with_allergies.sql");
+ assert.match(sql,/match_reason IS NOT NULL OR NOT confirmation_required/,"the database asks under the same setting");
+ for(const f of ["apps/web/components/consultation/ConsultationDrawers.tsx","apps/web/components/medication/MedicationWorkbench.tsx"])assert.match(read(f),/<AllergyMatchNotice /);
+ assert.match(read("apps/workforce-mobile/src/consult/OrderPanels.tsx"),/allergyMatchWhy/);
 });

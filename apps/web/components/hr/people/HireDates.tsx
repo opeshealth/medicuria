@@ -3,6 +3,7 @@
  * "Hire dates to confirm" (staff register, for whoever may edit staff files). Files loaded together carry the loading day, not the true hire date.
  * Each date goes on its own through POST staff/{id}/hire-date, with its version check, history and audit; a refusal never stops the others.
  */
+import {facilityToday} from "../../../lib/facility-profile";
 import {Check,HelpCircle,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {call,newKey} from "../../../lib/hr/client";
@@ -27,7 +28,7 @@ export function HireDates({onClose}:{onClose:()=>void}){
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();alive.current=true;void load();return()=>{alive.current=false;};},[load]);
  const nameOf=(x:StaffRow)=>`${x.givenName} ${x.familyName}`;
  const deptOf=(x:StaffRow)=>org?.departments.find(d=>d.code===x.departmentCode)?.name??x.departmentCode;
- const today=new Date().toLocaleDateString("en-CA");
+ const today=facilityToday();
  const open=(staff??[]).filter(x=>!hireDateKnown(x)),lc=q.trim().toLowerCase();
  const found=open.filter(x=>!lc||[nameOf(x),idOf(x),x.positionTitle,deptOf(x)].join(" ").toLowerCase().includes(lc));
  const at=Math.min(page,Math.max(0,Math.ceil(found.length/SIZE)-1)),shown=found.slice(at*SIZE,at*SIZE+SIZE),ready=datesToSend(open,dates,today);

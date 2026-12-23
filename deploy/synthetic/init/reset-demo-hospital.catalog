@@ -68,7 +68,7 @@ scheduling|*|clear||appointments, slots, waiting list and message queues
 signin|*|keep||sign-in accounts, settings and history
 specialty|audit_events package_definitions package_activations compiled_definition_installations correlation_issuers closure_reasons statistics_settings|keep||audit history, specialty packages and settings
 specialty|*|clear||episodes, assessments and message queues
-clinical|clinical_read_audit consultation_audit patient_registration_audit patient_registration_review_audit safety_command_audit|orphans||audit history: only the lines about removed patients go, all others stay
+clinical|clinical_read_audit consultation_audit patient_registration_audit patient_registration_review_audit safety_command_audit triage_command_audit|orphans||audit history: only the lines about removed patients go, all others stay
 clinical|lab_qc_plan_versions|orphans||quality-control plans of analysers that stay
 clinical|hospital_cells hospital_tenants hospital_facilities|keep||the installation itself
 clinical|bindings|keep||delivery authority of this installation
@@ -78,10 +78,10 @@ clinical|imaging_config_items lab_config_versions lab_config_retirements lab_out
 clinical|professional_authority_grants practitioner_credentials practitioner_registry|where|practitioner_id::text <> ALL(string_to_array(current_setting('medicuria.reset_jobs'),','))|demo practitioners; what a job account holds stays
 clinical|*|clear||patients, visits, orders, results, wards, beds, rooms and queues
 operations|facility_setting_history|where|x.setting_key='hospital_areas'|history of the one removed setting: its version numbers start again
-operations|audit_events blood_audit_events mortuary_audit_events stored_document_audit|orphans||audit history: only the lines about removed records go, all others stay
+operations|audit_events blood_audit_events mortuary_audit_events stored_document_audit stored_document_reads|orphans||audit history: only the lines about removed records go, all others stay
 operations|stock_item_profiles stock_item_costs stock_kit_lines facility_publications template_definitions document_retention_catalogue|orphans||details of the items that stay
 operations|notification_audit_chain|orphans||history of the messages: only the lines about removed messages go
-operations|*audit_events *_audit facility_setting_history|keep||audit history
+operations|*audit_events *_audit m19_bill_reads facility_setting_history|keep||audit history
 operations|workforce_grants|keep||permissions of the sign-in accounts
 operations|staff_job_holders|keep||who holds which job, for the urgent alerts to hospital management
 operations|items|where|NOT (x.module_id='M22' AND x.record_type='STOCK_ITEM' AND coalesce(x.fields->>'title','') NOT LIKE 'SYNTHETIC-DEMO %' AND NOT EXISTS (SELECT 1 FROM medicuria_operations.audit_events e WHERE e.item_id=x.id AND e.event_id=md5(concat('SYNTHETIC-DEMO:event:',x.id))::uuid))|demo beds, departments and messages; the stock item list stays

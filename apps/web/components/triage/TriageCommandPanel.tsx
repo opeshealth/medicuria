@@ -1,4 +1,5 @@
 "use client";
+/** Reassessment and handover of a triage case. Each step names the revision it was read from, so an old page cannot overwrite a newer one. */
 import {priorityRight} from "../../lib/triage/priority-names";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
@@ -19,6 +20,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
 import {isEncounterNavigation} from "../encounters/encounter-context";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
 export type TriageCommandScreen="M03-S04"|"M03-S05";
@@ -146,7 +148,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  useEffect(()=>{
   if(autoLoaded.current||typeof window==="undefined")return;
   autoLoaded.current=true;
-  const params=new URLSearchParams(window.location.search);
+  const params=new URLSearchParams(fullAddress().search);
   const p=(params.get("patient")??"").trim().toLowerCase();
   const c=(params.get("case")??"").trim().toLowerCase();
   if(UUID.test(p)&&UUID.test(c)){

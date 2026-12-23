@@ -24,6 +24,7 @@ import {labSettingBody} from "../../../lib/lab/settings";
 import {nursingCall} from "../../../lib/nursing/client";
 import {canReassign,commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
 import {call as hrCall} from "../../../lib/hr/client";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {WardPicker} from "../../shared-pickers/pickers";
 import {listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
@@ -145,15 +146,33 @@ export function Team({t}:{t:LabPageText}){
  const [settingShift,setSettingShift]=useState(false),[shiftStaff,setShiftStaff]=useState(""),[shiftTemplate,setShiftTemplate]=useState(""),[shiftDate,setShiftDate]=useState(today);
  const [shiftErr,setShiftErr]=useState(""),[shiftSaved,setShiftSaved]=useState(false);
  const loadRoster=useCallback(async()=>{
-  const org=await hrCall<{departments:Row[]}>("GET","organisation");
-  if(!org.ok){setDeptFailed(true);setRosterLoaded(true);return;}
-  const dept=(org.data.departments??[]).find(d=>/LAB/i.test(s(d.code)+" "+s(d.name)));
-  if(!dept){setDeptId(null);setDeptFailed(false);setRosterLoaded(true);return;}
+  // The whole organisation is for whoever may read staff files; anyone else is answered with their own departments only.
+  const org=mayRead("hrStaff")?await hrCall<{departments:Row[]}>("GET","organisation"):await hrCall<{items:Row[]}>("GET","me/departments");
+  const isLab=(code:unknown,name:unknown)=>/LAB/i.test(s(code)+" "+s(name));
+  const readsAll=mayRead("hrRosters");
+  let named=org.ok?(("departments" in org.data?org.data.departments:org.data.items)??[]).find(d=>isLab(d.code,d.name)):undefined,listFailed=false;
+  if(!named&&readsAll){
+   // Whoever may read every timetable of the hospital sees the laboratory's, also when their own staff file names no department.
+   const all=await hrCall<{items:Row[]}>("GET","rosters",{query:{status:"PUBLISHED",page:0,size:100}});
+   listFailed=!all.ok;
+   const found=all.ok?(all.data.items??[]).find(x=>isLab(x.departmentCode,x.departmentName)):undefined;
+   if(found)named={id:found.departmentId,code:found.departmentCode,name:found.departmentName};
+  }
+  if(!named){setDeptId(null);setPublished(null);setDraft(null);setDeptFailed(readsAll?listFailed:!org.ok);setRosterLoaded(true);return;}
+  const dept:Row=named;
   setDeptId(s(dept.id));setDeptFailed(false);
   const listFor=async(status:string)=>{
    const r=await hrCall<{items:Row[]}>("GET","rosters",{query:{departmentId:s(dept.id),status,page:0,size:25}});
    return r.ok?(r.data.items??[]).find(x=>s(x.periodStart)<=today&&today<=s(x.periodEnd))??null:null;
   };
+  // A member of the laboratory without the right to read timetables may still read who is on shift in their own department, one day at a time.
+  if(!readsAll&&s(dept.role)==="MEMBER"){
+   const monday=weekMonday(today),answers=await Promise.all([0,1,2,3,4,5,6].map(i=>hrCall<{items:Row[]}>("GET","rosters/shifts",{query:{date:addDays(monday,i)}})));
+   if(answers.some(x=>!x.ok)){setDeptFailed(true);setRosterLoaded(true);return;}
+   const seen=new Map(answers.flatMap(x=>x.ok?x.data.items??[]:[]).map(x=>[s(x.shiftId),{...x,familyName:x.displayName,templateCode:x.shiftCode}]));
+   setLeave([]);setDraft(null);setPublished(seen.size?{periodStart:monday,shifts:[...seen.values()]}:null);setRosterLoaded(true);
+   return;
+  }
   const [pub,dft]=await Promise.all([listFor("PUBLISHED"),listFor("DRAFT")]);
   const detailFor=async(row:Row|null)=>{
    if(!row)return null;
@@ -331,7 +350,7 @@ export function Team({t}:{t:LabPageText}){
    {!draft&&!settingShift&&<p className={css.hint}>{t.teamNoDraft} <Link href="/workforce/hr/roster">{t.teamOpenRoster}</Link></p>}
    {deptFailed?<ReadLine failed reload={()=>void loadRoster()} words={t.teamNoDept}/>
     :!rosterLoaded?<EmptyLine kind="loading">{lt.loading}</EmptyLine>
-    :!grid?<EmptyLine>{t.teamNoRoster}</EmptyLine>
+    :!grid?<EmptyLine>{deptId?t.teamNoRoster:t.teamAskDept}</EmptyLine>
     :<div>
      <DrawnRow c="210px repeat(7,1fr)" children={[<b key="h">{t.teamTechnician}</b>,
       ...grid.days.map((d,i)=><b key={d}>{t.teamDays[i]}<small>{d.slice(8)}</small></b>)]}/>
@@ -343,7 +362,7 @@ export function Team({t}:{t:LabPageText}){
   </>}
   {tab==="technicians"&&<div>
    {deptFailed?<ReadLine failed reload={()=>void loadRoster()} words={t.teamNoDept}/>
-    :!technicians.length?<EmptyLine kind={rosterLoaded?"empty":"loading"}>{rosterLoaded?t.teamNoRoster:lt.loading}</EmptyLine>
+    :!technicians.length?<EmptyLine kind={rosterLoaded?"empty":"loading"}>{rosterLoaded?deptId?t.teamNoRoster:t.teamAskDept:lt.loading}</EmptyLine>
     :technicians.map(p=><DrawnRow key={p.name+p.sub} c="1fr 220px 180px 150px" children={[
      <b key="n">{p.name}<small>{p.sub}</small></b>,
      <span key="r">{lang==="fr"?"Technicien de laboratoire":"Lab technician"}</span>,
@@ -380,13 +399,15 @@ function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;o
 const LETTERHEAD_ROUTE="/workforce/facility/facility-hierarchy";
 /** A length of time as drawn: "30 min", "1 h", "1 h 30". */
 const span=(n:number)=>n<60?n+" min":Math.floor(n/60)+" h"+(n%60?" "+String(n%60).padStart(2,"0"):"");
-type LabSettingsNow={samePersonMayReceive?:boolean;managerMayApproveOwnProposal?:boolean;statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
+type LabSettingsNow={ownResultValidationAllowed?:boolean;criticalEscalationMinutes?:number;samePersonMayReceive?:boolean;managerMayApproveOwnProposal?:boolean;statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
+/** The choices worded "is a second person needed?". */
+type Second="receive"|"approve"|"validate";
 export function Settings({t}:{t:LabPageText}){
  const {lang,get,post,busy,t:lt}=useLab();
  const profile=useFacilityProfile();
  const [now,setNow]=useState<LabSettingsNow|null>(null),[failed,setFailed]=useState(false);
  const [timer,setTimer]=useState<Row|null>(null);
- const [openRow,setOpenRow]=useState<"timer"|"stat"|"qc"|"receive"|"approve"|null>(null),[second,setSecond]=useState("off");
+ const [openRow,setOpenRow]=useState<"timer"|"stat"|"qc"|"receive"|"approve"|"validate"|null>(null),[second,setSecond]=useState("off");
  const [minutes,setMinutes]=useState(""),[qcStop,setQcStop]=useState("on"),[reason,setReason]=useState("");
  const [timerMin,setTimerMin]=useState(""),[timerRole,setTimerRole]=useState(""),[timerSource,setTimerSource]=useState("");
  const [err,setErr]=useState(""),[stale,setStale]=useState(false);
@@ -419,18 +440,18 @@ export function Settings({t}:{t:LabPageText}){
  const changeBtn=(row:"timer"|"stat"|"qc")=><button type="button" className={css.chip} disabled={busy} aria-expanded={openRow===row}
   onClick={()=>{setOpenRow(openRow===row?null:row);setErr("");setStale(false);}}>{t.change}</button>;
  // The two one-person choices (lab.samePersonMayReceive, lab.managerMayApproveOwnProposal), asked the way the page words them: is a second person needed?
- const needs=(row:"receive"|"approve")=>(row==="receive"?now?.samePersonMayReceive:now?.managerMayApproveOwnProposal)===false;
- const secondPill=(row:"receive"|"approve")=>now?pill(needs(row)?t.on:t.setOff,needs(row)?css.ok:""):pill("—");
- const secondBtn=(row:"receive"|"approve")=><button type="button" className={css.chip} disabled={busy||!now} aria-expanded={openRow===row}
+ const needs=(row:Second)=>row==="validate"?now?.ownResultValidationAllowed!==true:(row==="receive"?now?.samePersonMayReceive:now?.managerMayApproveOwnProposal)===false;
+ const secondPill=(row:Second)=>now?pill(needs(row)?t.on:t.setOff,needs(row)?css.ok:""):pill("—");
+ const secondBtn=(row:Second)=><button type="button" className={css.chip} disabled={busy||!now} aria-expanded={openRow===row}
   onClick={()=>{setSecond(needs(row)?"on":"off");setOpenRow(openRow===row?null:row);setErr("");setStale(false);}}>{t.change}</button>;
- const secondForm=(row:"receive"|"approve",title:string)=>openRow===row&&now&&<div className={css.formBox} aria-label={title}>
+ const secondForm=(row:Second,title:string)=>openRow===row&&now&&<div className={css.formBox} aria-label={title}>
    <div className={css.formGrid}>
     <div><label htmlFor={"set-"+row}>{title}</label><select id={"set-"+row} className={css.input} value={second} onChange={e=>setSecond(e.target.value)}><option value="on">{t.on}</option><option value="off">{t.setOff}</option></select></div>
     {input("set-reason",t.setReason,reason,e=>setReason(e.target.value))}
    </div>
    {err&&<p className={css.err} role="alert">{err}</p>}
    <div className={css.bar} style={{marginTop:12}}>
-    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void saveSettings({stat:now.statTurnaroundMinutes,qc:now.qcStopOnFail,more:{[row==="receive"?"samePersonMayReceive":"managerMayApproveOwnProposal"]:second==="off"}})}><Check aria-hidden="true"/>{t.setSave}</button>
+    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void saveSettings({stat:now.statTurnaroundMinutes,qc:now.qcStopOnFail,more:{[row==="receive"?"samePersonMayReceive":row==="validate"?"ownResultValidationAllowed":"managerMayApproveOwnProposal"]:second==="off"}})}><Check aria-hidden="true"/>{t.setSave}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setOpenRow(null)}>{t.cancel}</button></div>
   </div>;
  const approveTitle=lang==="fr"?"Une seconde personne doit approuver les propositions du responsable":"Second person must approve the manager’s own proposals";
@@ -438,9 +459,10 @@ export function Settings({t}:{t:LabPageText}){
  const headerSet=profile.configured&&(profile.values.hospitalName||profile.values.sealBase64||profile.values.logoBase64);
  const rowsSpec:React.ReactNode[][]=[
   [secondPill("receive"),secondBtn("receive")],
-  [<span key="v" title={t.alwaysOn}>{pill(t.on,css.ok)}</span>,<button key="c" type="button" className={css.chip} disabled title={t.alwaysOn}>{t.change}</button>],
-  [pill(t.setOff),<button key="c" type="button" className={css.chip} disabled title={t.setOnePersonNote}>{t.change}</button>],
-  [timer?pill(span(Math.round(Number(timer.timerSeconds)/60)),css.ok):pill(t.notSet),changeBtn("timer")],
+  [secondPill("validate"),secondBtn("validate")],
+  // The same choice, read the other way round: one person may do the whole result.
+  [now?pill(needs("validate")?t.setOff:t.on,needs("validate")?"":css.ok):pill("—"),secondBtn("validate")],
+  [timer?pill(span(Math.round(Number(timer.timerSeconds)/60)),css.ok):now?.criticalEscalationMinutes?pill(span(now.criticalEscalationMinutes),css.ok):pill(t.notSet),changeBtn("timer")],
   [now?<span key="v" title={now.source==="default"?t.setDefault:t.setHospital}>{pill(span(now.statTurnaroundMinutes),css.ok)}</span>:pill("—"),changeBtn("stat")],
   [now?pill(now.qcStopOnFail?t.on:t.setOff,now.qcStopOnFail?css.ok:""):pill("—"),changeBtn("qc")],
   [headerSet?pill(t.setHeaderSet,css.ok):pill(t.setHeaderNotSet),<Link key="c" className={css.chip} href={LETTERHEAD_ROUTE} title={t.setProfile}>{t.change}</Link>],
@@ -451,6 +473,7 @@ export function Settings({t}:{t:LabPageText}){
   {t.settingsRows.map(([title,hint],i)=><div key={title}>
    <DrawnRow c="1fr 150px 90px" children={[<><b>{title}</b><small>{hint}</small></>,rowsSpec[i][0],rowsSpec[i][1]]}/>
    {i===0&&secondForm("receive",title)}
+   {i===1&&secondForm("validate",title)}
    {i===3&&openRow==="timer"&&<div className={css.formBox} aria-label={title}>
     <div className={css.formGrid}>
      {input("set-timer-min",t.pfTimerMin,timerMin,e=>setTimerMin(e.target.value),{type:"number",min:1,inputMode:"numeric"})}

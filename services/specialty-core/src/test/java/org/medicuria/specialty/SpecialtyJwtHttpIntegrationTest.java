@@ -29,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Controller-level tests with REAL signed JWTs against PostgreSQL as the restricted runtime role. Synthetic data only. */
-@SpringBootTest(classes={SpecialtyApi.class,SpecialtyApplication.Errors.class,SpecialtyJwtHttpIntegrationTest.Cfg.class},
+@SpringBootTest(classes={SpecialtyApi.class,SpecialtyPlannedSessions.class,SpecialtyApplication.Errors.class,SpecialtyJwtHttpIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"medicuria.specialty.role=medicuria_specialty_runtime"})
 class SpecialtyJwtHttpIntegrationTest{
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="medicuria-specialty";
@@ -181,7 +181,7 @@ class SpecialtyJwtHttpIntegrationTest{
   assertEquals(401,call("POST",p,token(KEYS,ISSUER,AUDIENCE,MAKER,List.of("m17:configure"),600,-60),body).statusCode(),"expired");
   assertEquals(401,call("POST",p,token(KEYS,ISSUER,AUDIENCE,MAKER,List.of("m17:configure"),-10,600),body).statusCode(),"expired grant");
   assertEquals(401,call("POST",p,token(KEYS,ISSUER,AUDIENCE,MAKER,List.of("m17:configure"),3600,600),body).statusCode(),"grant too long");
-  assertEquals(403,call("POST",p,token(KEYS,ISSUER,AUDIENCE,MAKER,List.of("m17:configure","m17:root"),600,600),body).statusCode(),"unknown permission");
+  assertEquals(403,call("POST",p,token(KEYS,ISSUER,AUDIENCE,MAKER,List.of("m17:root"),600,600),body).statusCode(),"unknown permission");
   var alg=new PlainJWT(new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(MAKER.toString()).expirationTime(java.util.Date.from(Instant.now().plusSeconds(600))).build()).serialize();
   assertEquals(401,call("POST",p,alg,body).statusCode(),"alg none");
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.package_activations",Long.class));

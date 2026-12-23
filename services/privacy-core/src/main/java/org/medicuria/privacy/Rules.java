@@ -64,8 +64,17 @@ public final class Rules {
   public PrivacyCase{
    Objects.requireNonNull(subjectRef);
    category=code(category);reason=code(reason);
-   if(!Set.of("ACCESS","CORRECTION","COMPLAINT","INCIDENT").contains(category))
+   if(!Set.of("ACCESS","CORRECTION","COMPLAINT","INCIDENT","OBJECTION","RESTRICTION","PORTABILITY").contains(category))
     throw new Problem("invalid_case_category");
+  }
+ }
+ /** What is known about a data breach (an INCIDENT case). A correction is a new entry; only when it was found and what kinds of data are asked for. */
+ public record Breach(java.time.Instant foundAt,String dataKinds,Integer peopleCount,java.time.Instant authorityToldAt,java.time.Instant personsToldAt,String measures){
+  public Breach{
+   if(foundAt==null||dataKinds==null||dataKinds.isBlank()||dataKinds.length()>500||(measures!=null&&measures.length()>2000)||
+      (peopleCount!=null&&peopleCount<0)||(authorityToldAt!=null&&authorityToldAt.isBefore(foundAt))||(personsToldAt!=null&&personsToldAt.isBefore(foundAt)))
+    throw new Problem("invalid_breach");
+   dataKinds=dataKinds.strip();measures=measures==null||measures.isBlank()?null:measures.strip();
   }
  }
  public record RetentionPolicy(String recordClass,int retentionDays,String disposition,String basisRef){

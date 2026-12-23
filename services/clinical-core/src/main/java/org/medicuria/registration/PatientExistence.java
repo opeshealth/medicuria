@@ -29,6 +29,19 @@ public final class PatientExistence {
   }
  }
 
+ /** For everything that is new for the patient (a visit, an arrival): ACTIVE and not marked as having died, else Refused("patient_deceased"). */
+ public void requireLiving(TrustedAccessContext a,UUID patientId){
+  requireActive(a,patientId);
+  if(deceased(a,patientId))throw new PatientIdentityJdbc.Refused(org.medicuria.registration.api.DeathMarks.REFUSAL);
+ }
+ public boolean deceased(TrustedAccessContext a,UUID patientId){
+  if(a==null||patientId==null||!a.capabilities().contains("patient:read"))throw new PatientIdentityJdbc.Refused("permission_denied");
+  try(Connection c=connections.open()){
+   try{boolean dead=org.medicuria.registration.api.DeathMarks.deceased(c,a.tenantId(),patientId);c.commit();return dead;}
+   catch(SQLException e){try{c.rollback();}catch(SQLException ignored){}throw new PatientIdentityJdbc.Refused("unavailable");}
+  }catch(SQLException e){throw new PatientIdentityJdbc.Refused("unavailable");}
+ }
+
  public Check check(TrustedAccessContext a,UUID patientId){
   if(a==null||patientId==null||!a.capabilities().contains("patient:read"))throw new PatientIdentityJdbc.Refused("permission_denied");
   try(Connection c=connections.open()){

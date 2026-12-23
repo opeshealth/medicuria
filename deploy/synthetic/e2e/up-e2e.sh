@@ -59,7 +59,8 @@ if [ "${PIPESTATUS[0]}" != 0 ]; then
 fi
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432): extracted on the host, mapped by the seed, encounters through the API.
 DEMO_ZIP="../../demo-data/MEDICURIA_Demo_Dataset_v3.zip"
-if [ -f "$DEMO_ZIP" ]; then
+# MEDICURIA_SYNTHETIC_DEMO_RECORDS=0 leaves them out (install-hospital.sh sets it).
+if [ -f "$DEMO_ZIP" ] && [ "${MEDICURIA_SYNTHETIC_DEMO_RECORDS:-1}" != 0 ]; then
   export MEDICURIA_DEMO_DATA_DIR; MEDICURIA_DEMO_DATA_DIR=$(mktemp -d)
   # Docker Desktop on Windows (Git Bash) cannot bind a POSIX /tmp path; hand it the Windows form of the same folder.
   command -v cygpath >/dev/null 2>&1 && MEDICURIA_DEMO_DATA_DIR=$(cygpath -m "$MEDICURIA_DEMO_DATA_DIR")

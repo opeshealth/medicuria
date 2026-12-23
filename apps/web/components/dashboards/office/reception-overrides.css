@@ -429,3 +429,11 @@
 .dw-4 .rc-pick-field [role="combobox"]::placeholder{color:var(--text);opacity:1}
 .dw-4 .rc-pick-field [role="combobox"]+svg{width:var(--icon-sm);height:var(--icon-sm);color:var(--text)}
 @media(max-width:767px){.dw-4 .rc-pick-field [role="combobox"]{height:48px}}
+
+/* Room kept for the lists of the home that arrive after the page (the drawn card heights), so nothing below them moves. */
+@media(min-width:768px){
+.dw-4 .cx-card[data-min="desk"]{min-height:319px}
+.dw-4 .cx-card:is([data-min="appts"],[data-min="points"]){min-height:235px}
+}
+/* The last row of a list stands clear of the card's bottom edge, as the sides do. */
+.dw-4 .cx-list>.cx-tbwrap{padding-bottom:8px}

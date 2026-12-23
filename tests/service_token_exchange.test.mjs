@@ -71,6 +71,11 @@ function cached(service,token,{limit,clock=START*1000,expires=900}={}){
  const run=()=>exchange(SESSION,service,{...config,maxLoginAgeSeconds:limit});
  return {run,calls:()=>calls,advance:s=>{time+=s*1000;}};
 }
+test("a token is not served from memory once the rights in it have ended, though the token itself lives longer",async()=>{
+ const c=cached("scheduling",jwt({iat:START,exp:START+900,medicuria_grant_expires:START+600}));
+ await c.run();c.advance(570);await c.run();assert.equal(c.calls(),1);
+ c.advance(15);await c.run();assert.equal(c.calls(),2,"twenty seconds before the end of the rights a new one is asked for");
+});
 test("a clinical token is not served from memory once its login reaches the limit",async()=>{
  const c=cached("clinical",clinicalToken(600),{limit:"3600"});
  await c.run();c.advance(800);await c.run();

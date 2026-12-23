@@ -185,3 +185,24 @@ test("the new sentences exist in French",()=>{
  assert.match(src(INTAKE),/Les patients connus n’ont pas pu être recherchés/);assert.match(src(QUEUE),/Certaines priorités ou certains noms n'ont pas pu être lus/);
 });
 test.after(()=>setTimeout(()=>process.exit(process.exitCode??0),50).unref());
+
+// An emergency found at the first look on the triage queue marks the case and alerts nobody by itself: the escalation tells the doctor.
+for(const [what,alerted,said] of [["reaches the doctor",[200,{revision:3}],/The doctor is alerted/],["that alerted nobody is said",[503,{}],/The doctor was NOT alerted/]])
+ test("an emergency at the first look of the triage queue "+what,async()=>{
+  const proto=dom.window.HTMLDialogElement.prototype;proto.showModal=function(){this.open=true;};proto.close=function(){this.open=false;};
+  const sent=[];
+  const s=await show(QUEUE,"default",{},(url,init)=>{
+   if(url.includes("/triage/commands/")){const b=JSON.parse(init.body);sent.push(b);return b.action==="FIRST_LOOK"?[200,{revision:2}]:alerted;}
+   return url.includes("/facility-queue")?[200,{items:[row]}]:url.includes("/annotations/")?goodAnn:url.includes("/proxy/read/")?goodName:url.endsWith("/triage/"+P+"/"+C)?[200,{case:{}}]:undefined;});
+  await until(()=>s.host.querySelector("tbody tr"),"the patient");s.host.querySelector("tbody tr").click();
+  await until(()=>button(s.host,"First look: emergency"),"the button");button(s.host,"First look: emergency").click();
+  await until(()=>s.host.querySelector("dialog input"),"the reason");fill(s.host.querySelector("dialog input"),"Severe bleeding");
+  await until(()=>s.host.querySelector("dialog button[type=submit]").disabled===false,"the reason taken");
+  s.host.querySelector("dialog form").dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));
+  await until(()=>said.test(s.host.textContent),"the answer");
+  assert.deepEqual([...new Set(sent.map(b=>b.action))],["FIRST_LOOK","ESCALATION_RAISED"]);
+  const call=sent.find(b=>b.action==="ESCALATION_RAISED");
+  assert.equal(call.expectedRevision,2);assert.equal(call.rationale,"Severe bleeding");assert.equal(call.screen,"M03-S03");
+  assert.equal(new Set(sent.filter(b=>b.action==="ESCALATION_RAISED").map(b=>b.commandId)).size,1,"a repeat is the same command");
+  s.close();
+ });

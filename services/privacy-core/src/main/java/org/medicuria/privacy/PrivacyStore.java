@@ -223,9 +223,21 @@ public class PrivacyStore {
     "WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose=? AND recipient=? AND operation=? "+
     "AND status='ACTIVE' ORDER BY created_at DESC,id LIMIT 100",
     actor.cell(),actor.facility(),subject,purpose,recipient,operation);
-   boolean permitted=items.stream().anyMatch(d->active(actor,d));
+   boolean permitted=items.stream().anyMatch(d->active(actor,d)&&!limited(actor,d));
    return Map.of("allowed",permitted,"evaluatedAt",clock.instant().toString());
   });
+ }
+ /** Uses that an accepted request to limit the use of a record never touches: care by the hospital, and the patient's own access. The database keeps the same list (V012). */
+ private static final Set<String> ALWAYS_OPEN=Set.of("CARE","PATIENT_ACCESS");
+ /** When the patient's last accepted request to limit or stop other uses took effect; null: none. */
+ java.sql.Timestamp limitedSince(Actor actor,UUID subject){
+  return jdbc.queryForObject("SELECT medicuria_privacy.use_limited_since(?,?,?)",java.sql.Timestamp.class,actor.cell(),actor.facility(),subject);
+ }
+ /** Whether a consent was given before such a request, and so no longer counts. A consent given after it does. */
+ private boolean limited(Actor actor,Map<String,Object> d){
+  if(ALWAYS_OPEN.contains(d.get("purpose")))return false;
+  var since=limitedSince(actor,(UUID)d.get("subject_ref"));
+  return since!=null&&!((java.sql.Timestamp)d.get("created_at")).after(since);
  }
  private Map<String,Object> scopedActive(Actor actor,UUID id,Disclosure request){
   var d=row("directives",actor,id);
@@ -234,6 +246,7 @@ public class PrivacyStore {
    !d.get("recipient").equals(request.recipient())||
    !d.get("operation").equals(request.operation())||!active(actor,d))
     throw new Problem("consent_not_active");
+  if(limited(actor,d))throw new Problem("use_limited");
   return d;
  }
  public Reply requestDisclosure(Actor actor,UUID key,Disclosure req){
@@ -337,32 +350,99 @@ public class PrivacyStore {
    return new Reply(201,result("privacy_cases",actor,id));
   });
  }
+ /** Adds an entry to the breach record of an open INCIDENT. Whoever may open or review a case may add one; nothing is ever changed or removed. */
+ public Reply recordBreach(Actor actor,UUID key,UUID id,Breach b){
+  if(!actor.permissions().contains("m32:case_create"))actor.require("m32:case_review");
+  if(b==null)throw new Problem("invalid_breach");
+  if(b.foundAt().isAfter(clock.instant()))throw new Problem("invalid_breach");
+  return command(actor,key,"RECORD_BREACH",List.of(id,b),()->{
+   var c=row("privacy_cases",actor,id);
+   if(!"INCIDENT".equals(c.get("category"))||!"OPEN".equals(c.get("status")))throw new Problem("invalid_transition");
+   // The case row is locked, so two entries at once get two numbers.
+   long entry=jdbc.queryForObject("SELECT coalesce(max(entry),0)+1 FROM medicuria_privacy.privacy_breaches WHERE cell_id=? AND facility_id=? AND case_id=?",
+    Long.class,actor.cell(),actor.facility(),id);
+   jdbc.update("INSERT INTO medicuria_privacy.privacy_breaches(id,cell_id,facility_id,case_id,entry,found_at,data_kinds,people_count,authority_told_at,"+
+     "persons_told_at,measures,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    UUID.randomUUID(),actor.cell(),actor.facility(),id,entry,java.sql.Timestamp.from(b.foundAt()),b.dataKinds(),b.peopleCount(),
+    b.authorityToldAt()==null?null:java.sql.Timestamp.from(b.authorityToldAt()),b.personsToldAt()==null?null:java.sql.Timestamp.from(b.personsToldAt()),
+    b.measures(),actor.id());
+   event(actor,key,"privacy_breach",id,"RECORD",entry);
+   return new Reply(201,Map.of("id",id.toString(),"entry",entry));
+  });
+ }
+ /** Every entry of one case's breach record, newest first. */
+ public List<Map<String,Object>> breaches(Actor actor,UUID id){
+  actor.require("m32:read");
+  return scoped(actor,()->jdbc.queryForList("SELECT entry,found_at,data_kinds,people_count,authority_told_at,persons_told_at,measures,recorded_by,recorded_at "+
+   "FROM medicuria_privacy.privacy_breaches WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY entry DESC LIMIT 100",actor.cell(),actor.facility(),id));
+ }
+ /**
+  * Whether the answer accepts the request. The phone apps installed before this release send approve=true for both answers, because the service then
+  * refused approve=false, and say the answer in the reason: ACCEPTED_... or REFUSED_... So a reason that begins with REFUSED_ is a refusal, whatever approve
+  * says. The opposite, approve=false with ACCEPTED_, is sent by no app: it is refused, and the case stays open.
+  */
+ static boolean caseGranted(Decision decision){
+  if(!decision.approve()&&decision.reason().startsWith("ACCEPTED_"))throw new Problem("contradictory_decision");
+  return decision.approve()&&!decision.reason().startsWith("REFUSED_");
+ }
+ /** Answers a case. An accepted request to limit or stop a use ends, at once, what earlier consents allowed for anything but care (see {@link #limited}). */
  public Reply closeCase(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m32:case_review");
-  if(decision==null||!decision.approve())throw new Problem("invalid_decision");
+  if(decision==null)throw new Problem("invalid_decision");
+  boolean granted=caseGranted(decision);
   return command(actor,key,"CLOSE_CASE",List.of(id,decision),()->{
    var c=row("privacy_cases",actor,id);
    version(c,decision.expectedVersion());
    if(!"OPEN".equals(c.get("status")))throw new Problem("invalid_transition");
    if(actor.id().equals(c.get("opened_by")))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_privacy.privacy_cases SET status='CLOSED',version=version+1,"+
-    "closed_by=?,close_reason=?,closed_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
-    actor.id(),decision.reason(),id,actor.cell(),actor.facility());
-   event(actor,key,"privacy_case",id,"CLOSE",decision.expectedVersion()+1);
-   return new Reply(200,result("privacy_cases",actor,id));
+    "closed_by=?,close_reason=?,granted=?,closed_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+    actor.id(),decision.reason(),granted,id,actor.cell(),actor.facility());
+   event(actor,key,"privacy_case",id,granted?"CLOSE":"REFUSE",decision.expectedVersion()+1);
+   if(granted&&Set.of("RESTRICTION","OBJECTION").contains(c.get("category")))
+    for(var d:jdbc.queryForList("SELECT id FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose NOT IN ('CARE','PATIENT_ACCESS') ORDER BY id",
+      actor.cell(),actor.facility(),c.get("subject_ref")))reevaluateDisclosures(actor,key,(UUID)d.get("id"),"USE_LIMITED");
+   var out=new LinkedHashMap<>(result("privacy_cases",actor,id));out.put("granted",granted);
+   return new Reply(200,out);
   });
  }
- // ---- Retention policy: configurable, versioned, independently reviewed; no statutory values shipped.
+ // ---- Retention policy: configurable, versioned, independently reviewed.
+ /**
+  * The usual periods offered to a hospital that has none, as drafts: usual hospital practice, not a statement of the law (the text says so). Each one
+  * counts only after another person has checked and activated it, and a hospital that needs another period enters its own.
+  */
+ static final List<RetentionPolicy> USUAL=List.of(usual("CLINICAL_RECORD",20),usual("LABORATORY_RESULT",20),usual("IMAGING",20),usual("PRESCRIPTION",20),
+  usual("BLOOD_TRANSFUSION",30),usual("BILLING",10),usual("STAFF_FILE",10),usual("ACCESS_LOG",10));
+ private static RetentionPolicy usual(String recordClass,int years){
+  return new RetentionPolicy(recordClass,years*365+years/4,"ANONYMIZE","Usual practice, "+years+" years. To be confirmed by the hospital's lawyer.");
+ }
+ /** Adds a draft for each usual kind of record that has no draft and no active period yet. Asking twice adds nothing. */
+ public Reply proposeUsualPolicies(Actor actor,UUID key){
+  actor.require("m32:retention_manage");
+  return command(actor,key,"PROPOSE_USUAL_RETENTION",Map.of(),()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text","m32|usual-retention|"+actor.cell()+"|"+actor.facility());
+   int added=0;
+   for(var p:USUAL){
+    if(jdbc.queryForObject("SELECT count(*) FROM medicuria_privacy.retention_policies WHERE cell_id=? AND facility_id=? AND record_class=? AND status IN ('DRAFT','ACTIVE')",
+      Integer.class,actor.cell(),actor.facility(),p.recordClass())>0)continue;
+    insertPolicy(actor,key,p);added++;
+   }
+   return new Reply(201,Map.of("added",added));
+  });
+ }
+ private UUID insertPolicy(Actor actor,UUID key,RetentionPolicy p){
+  UUID id=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_privacy.retention_policies(id,cell_id,facility_id,record_class,"+
+   "retention_days,disposition,basis_ref,creator_id) VALUES(?,?,?,?,?,?,?,?)",
+   id,actor.cell(),actor.facility(),p.recordClass(),p.retentionDays(),p.disposition(),p.basisRef(),actor.id());
+  event(actor,key,"retention_policy",id,"CREATE",1);
+  return id;
+ }
  public Reply createPolicy(Actor actor,UUID key,RetentionPolicy p){
   actor.require("m32:retention_manage");
   if(p==null)throw new Problem("invalid_policy");
   return command(actor,key,"CREATE_RETENTION_POLICY",p,()->{
-   UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO medicuria_privacy.retention_policies(id,cell_id,facility_id,record_class,"+
-    "retention_days,disposition,basis_ref,creator_id) VALUES(?,?,?,?,?,?,?,?)",
-    id,actor.cell(),actor.facility(),p.recordClass(),p.retentionDays(),p.disposition(),p.basisRef(),actor.id());
-   event(actor,key,"retention_policy",id,"CREATE",1);
-   return new Reply(201,result("retention_policies",actor,id));
+   return new Reply(201,result("retention_policies",actor,insertPolicy(actor,key,p)));
   });
  }
  public Reply activatePolicy(Actor actor,UUID key,UUID id,Version v){

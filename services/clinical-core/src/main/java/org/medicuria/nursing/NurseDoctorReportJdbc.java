@@ -77,7 +77,7 @@ public final class NurseDoctorReportJdbc {
      return new Result(r.getObject(1,UUID.class),true);
     }}
    }
-   NursingDb.checkPatient(c,in.patient());
+   NursingDb.checkPatient(c,a,in.patient());
    if(order){
     // the order must be this patient's, in this hospital
     var o=DoseRoundOrderReads.forOrders(c,a.tenantId(),a.facilityId(),List.of(in.order())).get(in.order());

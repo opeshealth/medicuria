@@ -62,6 +62,18 @@ final class ClinicalReadAuditRuntimeScopePgIntegrationTest {
  @Test void theBoundRuntimeTransactionPassesRowSecurityAndReachesTheForeignKey()throws Exception{
   assertEquals(FOREIGN_KEY,insertState(tenant,fac,actor),"the grant and the policy let the row through; only the unknown patient stops it");
  }
+ @Test void theDatabaseKnowsTheSameKindsOfRecordAsTheServiceAndTheDeathRecordsFollowRowSecurity()throws Exception{
+  UUID patient=UUID.randomUUID();
+  try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,patient,fac);}
+  var reader=new org.medicuria.security.TrustedAccessContext(tenant,fac,actor,Set.of(),Set.of());
+  try(Connection c=runtime(tenant,fac,actor)){
+   for(String operation:ClinicalAuditEntry.OPERATIONS)RecordReadAudit.write(c,reader,patient,operation);
+   c.commit();
+  }
+  assertEquals(ClinicalAuditEntry.OPERATIONS.size(),count("SELECT count(DISTINCT operation) FROM clinical_read_audit WHERE patient_id='"+patient+"'"));
+  assertThrows(IllegalArgumentException.class,()->new ClinicalAuditEntry(UUID.randomUUID(),UUID.randomUUID(),actor,tenant,fac,patient,"anything:read",java.time.Instant.now()));
+  assertEquals(1,count("SELECT count(*) FROM pg_class WHERE oid='public.death_confirmations'::regclass AND relrowsecurity AND relforcerowsecurity"));
+ }
  @Test void aRowForAnotherTenantFacilityOrActorIsRefused()throws Exception{
   assertEquals(REFUSED,insertState(UUID.randomUUID(),fac,actor));
   assertEquals(REFUSED,insertState(tenant,UUID.randomUUID(),actor));

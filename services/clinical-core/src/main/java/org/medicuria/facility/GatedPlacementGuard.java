@@ -14,8 +14,8 @@ import org.medicuria.security.TrustedAccessContext;
  * <li>the acting staff member may place in this ward (ADMIT for a first placement, TRANSFER for a transfer): they hold a live ward grant or, while the
  *     hospital rule admission.ward_grant_required is off (default, V1222), no such grant of theirs was revoked. The caller has checked bed:assign;</li>
  * <li>the latest admission-consent evidence for the encounter is GRANTED and recorded for the same patient (a later WITHDRAWN/REFUSED blocks);</li>
- * <li>the case aggregate (through {@link EncounterAdmissionGateway}) confirms the encounter exists for that patient in this tenant/facility, is ACTIVE
- *     and not on leave and, for a first placement, that the admission is approved and the target bed is exactly the bed proposed on the encounter.</li>
+ * <li>the case aggregate (through {@link EncounterAdmissionGateway}) confirms the encounter exists for that patient in this tenant/facility, is
+ *     not on leave and, for a first placement, that it is ACTIVE, the admission is approved and the target bed is exactly the bed proposed on the encounter.</li>
  * </ol>
  * Nothing here decides clinical eligibility; it only refuses when the recorded facts are missing. There is no emergency or override path.
  */
@@ -31,6 +31,7 @@ public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuar
   catch(org.medicuria.registration.PatientIdentityJdbc.Refused r){
    throw new BedOccupancyJdbc.Refused(switch(r.code()){case "patient_merged","patient_not_found","permission_denied"->r.code();default->"unavailable";});
   }
+  if(kind==Kind.ADMIT&&org.medicuria.registration.api.DeathMarks.deceased(c,a.tenantId(),patient))throw new BedOccupancyJdbc.Refused("patient_deceased");
   String privilege=kind==Kind.ADMIT?"ADMIT":"TRANSFER";
   // The database asks the same function again when the row is written, and stamps the rule on it.
   try(PreparedStatement s=c.prepareStatement("SELECT ward_placement_allowed(?,?,?,?,?,?)")){
@@ -55,7 +56,8 @@ public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuar
   catch(RuntimeException e){throw new BedOccupancyJdbc.Refused("unavailable");}
   if(f==null)throw new BedOccupancyJdbc.Refused("encounter_unverified");
   if(!encounter.equals(f.encounterId())||!patient.equals(f.patientId()))throw new BedOccupancyJdbc.Refused("encounter_patient_mismatch");
-  if(f.stage()!=Stage.ACTIVE||f.onLeave())throw new BedOccupancyJdbc.Refused("encounter_not_active");
+  // A patient in a bed can be moved until the bed is freed, also with the discharge planned or signed: only the holder of an open stay is transferred.
+  if(kind==Kind.ADMIT&&f.stage()!=Stage.ACTIVE||f.onLeave())throw new BedOccupancyJdbc.Refused("encounter_not_active");
   if(kind==Kind.ADMIT){
    if(!f.admissionApproved())throw new BedOccupancyJdbc.Refused("admission_not_approved");
    if(!bedId.equals(f.proposedBedId()))throw new BedOccupancyJdbc.Refused("bed_not_proposed");

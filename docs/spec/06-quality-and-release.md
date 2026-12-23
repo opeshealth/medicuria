@@ -16,6 +16,32 @@ UI work also needs screenshots and accessibility evidence (see [03-ui.md](03-ui.
 
 A merge, a passing CI run or a page that renders is **not** acceptance, and never clinical, legal or production approval.
 
+## 1a. What the automatic checks are
+
+The checks run on GitHub. The folder `.github/workflows/` holds about 170 of them. The ones a developer meets most:
+
+| Check | What it does |
+|---|---|
+| `release-gate` | Fast checks on every pull request to `main`: migration numbers, module boundaries, hardcoded values, settings, acceptance records, job menus, TypeScript |
+| `unwired-tests` | Runs the tests no other workflow names, and fails when a new test is not wired |
+| `architecture-boundaries` | A module may use another only through its `api` package or events |
+| `<module>-ci`, `<module>-pg18` | Java tests of one module, with a real PostgreSQL 18 |
+| `...-browser` | Opens the real screens of a full installation with fictional patients |
+| `training-visit-browser` | One visit from reception to the released result and the medicines |
+| `publish-images` | After a merge: builds each changed service once and publishes the image |
+
+A red check is read, not ignored: some browser checks still expect an older layout, and that has to be decided case by case.
+
+**Run on your own computer**
+
+```sh
+node --test tests/<name>.test.mjs          # one web or contract test
+python tests/<name>.py                     # one register or SQL test
+python tools/local_ci.py --only <workflow> # one GitHub job in Docker
+```
+
+Details: [LOCAL_CI.md](../quality/LOCAL_CI.md). Java tests need Java 25 and Maven; those with a database also need PostgreSQL 18. People test with the [testing guide](../handover/TESTING-GUIDE-2026-12-26.md) and report with the [bug sheet](../handover/BUG-SHEET.md).
+
 ## 2. Order of work
 
 One workflow at a time, each through the same steps (backend plan): contract first; a failing test; the change; a parity or end-to-end proof; merge; deploy to the demo and live (backup first). The first workflow, triage to doctor's queue to consultation, is proven; its remaining gaps are listed in [triage and emergency intake](05-modules/triage-and-emergency-intake.md).
@@ -25,7 +51,7 @@ One workflow at a time, each through the same steps (backend plan): contract fir
 Binding policy: `docs/quality/MODULE_ACCEPTANCE_POLICY.md`.
 
 - Each module has an acceptance matrix, `registers/acceptance/modules/<fileStem>.json`. Item states: `unverified` (default, even when code exists), `blocked` (with owner and next action), `verified` (a real test at an exact commit with command, result, artifact and reviewer), `not_applicable` (signed reason).
-- On 13 December 2026 all 1,852 items are unverified and no module is engineering-accepted.
+- On 23 December 2026 all 1,857 items are unverified and no module is engineering-accepted.
 - A pull request that changes `services/`, `apps/`, `packages/` or `contracts/openapi/` must change the matrix of every module it touches, in the same pull request, and refresh the status file with `python tools/refresh_acceptance_status.py --write`.
 - The module file in [05-modules/](05-modules/README.md) is updated in the same pull request (state, gaps, settings).
 
@@ -41,32 +67,36 @@ Binding policy: `docs/quality/MODULE_ACCEPTANCE_POLICY.md`.
 | `tools/check_hardcoded_settings.py` | No hospital value written in code |
 | `tools/check_duplicate_migration_versions.py` | Migration numbers unique per service |
 | `tools/migration_checksum_gate.py` with `registers/migration-sha256-lock.json` | Merged migrations are never edited |
-| `tools/spec_coverage.py` (to add with this folder) | Every requirement and screen is in exactly one module file or in the dropped list |
+| `tools/spec_coverage.py` (run by hand) | Every requirement and screen is in exactly one module file or in the dropped list |
 
 Prefer GitHub Actions for checks; run at most one local CI job at a time.
 
 ## 5. Issue #71 release gates
 
-Fourteen modules wait for an independent review of their source and clinical content. Each runs only when `MEDICURIA_<M>_ENABLED` and a real `MEDICURIA_<M>_AUTHORIZATION_REF` are configured; without them the product refuses the module, which is the intended behaviour. The demo switches all fourteen on with synthetic references. Agents never invent a reference or switch a gate on.
+Fourteen modules wait for an independent review of their source and clinical content. Two installation values open each one: `MEDICURIA_<M>_ENABLED` and `MEDICURIA_<M>_AUTHORIZATION_REF`. Without them the module answers "not authorized". That is intended.
 
-| Module | Code | State on 13 December | Input still needed besides the reviewer's reference |
-|---|---|---|---|
-| Allergies | M07 | Off in production | Allergy terminology and severity lists approved by clinical governance |
-| Medication prescribing | M08 | Off | Real formulary and interaction content |
-| Medication administration | M09 | Off | Real dose policy approved in the product; bedside device list |
-| Nursing care | M10 | Off | Published roster feed (or the shift rule switched off) |
-| Laboratory | M11 | Off | Test catalogue and critical limits approved by the laboratory manager; alert relay |
-| Imaging and radiology | M12 | Off | PACS and scheduling connections |
-| Pharmacy dispensing | M13 | Off | Real formulary and stock codes; release authority token exchange |
-| Surgery and theatre | M14 | Off | Not checked in detail |
-| Blood bank | M15 | Switched on by the owner, 11 December | Independent review outstanding |
-| Specialty clinical packages | M17 | Off | Approved specialty clinical definitions (none exist) |
-| Patient portal | M18 | Switched on by the owner, 11 December | Patient identity adapter and consent policy |
-| Billing and cashier | M19 | Switched on by the owner, 11 December | Approved currency set-up |
-| Insurance and claims | M20 | Off | Payer set-up and claims route |
-| Devices and gateways | M36 | Switched on by the owner, 11 December | Real device registry and proofs |
+- On the web side, blood bank, patient portal, billing and devices are open unless they are switched off (`apps/web/lib/issue71-module-gate.mjs`).
+- The owner decides what is switched on. Agents and developers never invent a reference and never switch a gate.
+- Switching a module on does not replace the independent review. That review is outstanding for all fourteen.
 
-Source: `docs/engineering/GO_LIVE_GAPS_2026-12-06.md` §3, the governance service and `apps/web/lib/issue71-module-gate.mjs`. The owner's switch-on of 11 December does not replace the independent review.
+| Module | Code | Input still needed besides the reviewer's reference |
+|---|---|---|
+| Allergies | M07 | Allergy terminology and severity lists approved by clinical governance |
+| Medication prescribing | M08 | Real formulary and interaction content |
+| Medication administration | M09 | Real dose policy approved in the product; bedside device list |
+| Nursing care | M10 | Published roster feed (or the shift rule switched off) |
+| Laboratory | M11 | Test catalogue and critical limits approved by the laboratory manager; alert relay |
+| Imaging and radiology | M12 | PACS and scheduling connections |
+| Pharmacy dispensing | M13 | Real formulary and stock codes; release authority token exchange |
+| Surgery and theatre | M14 | Not checked in detail |
+| Blood bank | M15 | Independent review outstanding |
+| Specialty clinical packages | M17 | Approved specialty clinical definitions (none exist) |
+| Patient portal | M18 | Patient identity adapter and consent policy |
+| Billing and cashier | M19 | Approved currency set-up |
+| Insurance and claims | M20 | Payer set-up and claims route |
+| Devices and gateways | M36 | Real device registry and proofs |
+
+Source: `docs/engineering/GO_LIVE_GAPS_2026-12-06.md` §3, the governance service and `apps/web/lib/issue71-module-gate.mjs`.
 
 ## 6. Hazards
 
@@ -93,11 +123,11 @@ From the architecture test matrix: a 72-hour soak with peak and surge; database 
 
 ## 8. Deployment
 
-Procedures are in `AGENTS.md` §7. In short:
+How to install, release, go back, back up and restore: [09-operations.md](09-operations.md).
 
-- **Demo** (https://medicuria.hospital:13443): build one service at a time; recreate only named services; check staff sign-in after every swap.
-- **Live** (app.medicuria.com): `pg_dumpall` and the secrets volume first; pack the change with LF line endings and compare SHA-256 hashes on the server; migrations with psql; check sign-in and public pages from outside.
-- Deploy only a build that passed and keeps sign-in working. No force push. Never `docker compose down -v`. Never enable demo login or synthetic in-process sign-in on live. Never seed test or real patient data on live without the owner's yes.
+- Deploy only a build that passed and keeps sign-in working. No force push.
+- Never `docker compose down -v`: it deletes the databases.
+- No test or real patient data on a hospital's system without the owner's yes.
 
 ## 9. Cutover to a real hospital
 

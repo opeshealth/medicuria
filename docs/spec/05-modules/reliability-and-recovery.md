@@ -1,6 +1,6 @@
 # Reliability and recovery
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. Restore on a spare machine not done. How the work goes, step by step: [workflow page](../../workflows/24-backup-release-and-going-back.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -36,30 +36,41 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (27 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m40.backupPolicies` | Backup policies | none (entered at installation) |
-| `signal_freshness_seconds` | Seconds a health signal stays current | `300` |
-| `latency_warn_ms` | Response time warning level (ms) | `800` |
-| `latency_crit_ms` | Response time critical level (ms) | `2000` |
-| `error_rate_warn_pct` | Error rate warning level (%) | `1` |
-| `error_rate_crit_pct` | Error rate critical level (%) | `5` |
-| `saturation_warn_pct` | Saturation warning level (%) | `80` |
-| `saturation_crit_pct` | Saturation critical level (%) | `95` |
-| `backlog_warn` | Backlog warning level (items) | `1000` |
-| `backlog_crit` | Backlog critical level (items) | `10000` |
-| `ack_minutes_sev1` | Minutes to acknowledge a SEV1 incident | `5` |
-| `ack_minutes_sev2` | Minutes to acknowledge a SEV2 incident | `15` |
-| `ack_minutes_sev3` | Minutes to acknowledge a SEV3 incident | `60` |
-| `ack_minutes_sev4` | Minutes to acknowledge a SEV4 incident | `240` |
-| `backup_retention_days` | Days a full backup is kept | `30` |
-| `backup_full_interval_hours` | Hours between full backups | `24` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `ack_minutes_sev1` | Minutes to acknowledge a SEV1 incident | `5` | Yes |
+| `ack_minutes_sev2` | Minutes to acknowledge a SEV2 incident | `15` | Yes |
+| `ack_minutes_sev3` | Minutes to acknowledge a SEV3 incident | `60` | Yes |
+| `ack_minutes_sev4` | Minutes to acknowledge a SEV4 incident | `240` | Yes |
+| `backlog_crit` | Backlog critical level (items) | `10000` | Yes |
+| `backlog_warn` | Backlog warning level (items) | `1000` | Yes |
+| `backup_full_interval_hours` | Hours between full backups | `24` | Yes |
+| `backup_night_minute` | Start of the nightly backup (minutes after midnight, 120 = 02:00) | `120` | Yes |
+| `backup_retention_days` | Days a full backup is kept | `30` | Yes |
+| `certificate_warn_days` | Days before the server certificate ends to start warning | `30` | Yes |
+| `disk_warn_free_pct` | Disk warning when less than this share is free (%) | `20` | Yes |
+| `error_rate_crit_pct` | Error rate critical level (%) | `5` | Yes |
+| `error_rate_warn_pct` | Error rate warning level (%) | `1` | Yes |
+| `handOffs.lateAfterMinutes` | Minutes before something waiting between two services is shown as late | `15` | Yes |
+| `latency_crit_ms` | Response time critical level (ms) | `2000` | Yes |
+| `latency_warn_ms` | Response time warning level (ms) | `800` | Yes |
+| `m40.backupPolicies` | Backup policies | none (entered by the hospital) | Yes |
+| `m40.server.memoryLimits` | Memory limit for each service (1 = on, 0 = off) | `0` | No |
+| `m40.server.restartHungPerHour` | Restarts an hour of a service that no longer answers (0 = never) | `3` | No |
+| `m40.server.secondBackupPlace` | Second place for the nightly backup | empty | No |
+| `nightly_backup_max_age_hours` | Hours without a new nightly backup set before a warning (0 = not used) | `30` | Yes |
+| `saturation_crit_pct` | Saturation critical level (%) | `95` | Yes |
+| `saturation_warn_pct` | Saturation warning level (%) | `80` | Yes |
+| `server_watch_enabled` | Warn the administrator when the server needs attention (1 = on, 0 = off) | `1` | Yes |
+| `signal_freshness_seconds` | Seconds a health signal stays current | `300` | Yes |
+| `speed_alarm_p95_ms` | Speed alarm: 95% of requests within (ms) over 5 minutes | `1000` | Yes |
+| `speed_alarm_repeat_minutes` | Speed alarm: minutes before the same alarm is sent again | `30` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A backup verification or incident resolution by a second person | `workflowRules.reliability.backup_incident_second_person` | Off | hardcoded | Restore approval stays fixed. |
 
@@ -72,10 +83,10 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. reliability-core (about 2,700 lines), 9 migrations, contract, backup and point-in-time-recovery runbooks with CI.
+- Service: reliability-core. Contract: 2 files, 56 operations, 56 with a described answer.
 - Acceptance: 0 of 49 items in `registers/acceptance/modules/reliability-and-recovery.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - A restore drill on the target topology has not been done.
 
@@ -90,7 +101,7 @@ None recorded.
 | Module ID | M40 |
 | File stem | reliability-and-recovery |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m40-reliability-v1.yaml |
+| Contracts (`contracts/openapi/`) | `medicuria-m40-reliability-v1.yaml`, `medicuria-m40-support-requests-v1.json` |
 | Screens | M40-S01, M40-S02, M40-S03, M40-S04, M40-S05, M40-S06, M40-S07 |
 | Requirement IDs (`registers/acceptance/specifications/reliability-and-recovery.json`) | M40-SPEC-LIFECYCLE, M40-UX-PERSONAS, M40-UX-WORKFLOW, M40-S01-FIELDS, M40-S01-ACTION, M40-S02-FIELDS, M40-S02-ACTION, M40-S03-FIELDS, M40-S03-ACTION, M40-S04-FIELDS, M40-S04-ACTION, M40-S05-FIELDS, M40-S05-ACTION, M40-S06-FIELDS, M40-S06-ACTION, M40-S07-FIELDS, M40-S07-ACTION, M40-FLOW-W14, M40-SAFETY-H08, M40-SAFETY-H10, M40-UX01, M40-UX02, M40-UX03, M40-UX04, M40-UX05, M40-UX06, M40-UX07, M40-UX08, M40-UX09, M40-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T11, PLATFORM-T12, PLATFORM-W14, PLATFORM-H08 |

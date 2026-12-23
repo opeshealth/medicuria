@@ -7,7 +7,9 @@
  * and it becomes one when the money is taken. Every amount is the service's; every command is the service's own route.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
+import {BedMark} from "../../ui/BedMark";
 import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,ShieldCheck,Siren,Users} from "lucide-react";
+import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import {announceQueueChanged,onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call,newKey} from "../../../lib/billing-and-cashier/client";
 import {moneyIntent} from "../../../lib/billing-and-cashier/money-intent";
@@ -21,10 +23,12 @@ import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CAT_ICON,CATS,catOf,listOf,numv,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row} from "./data";
+import {QuantityMissing} from "./BillingGaps";
 import {depositToBillAct,dueBills,heldDeposits} from "./Deposits";
 import {usePatientFind} from "./patient-find";
+import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {useW} from "./words";
 
 /** What a bill is for, by drawn category: the read's own categories ([{category,amountMinor}]) when it gives them, otherwise its single category. */
@@ -52,7 +56,7 @@ export function CashierDesk(){
  // A row whose invoice was issued here while the payment itself was refused: its next name is that invoice, so it stays selected.
  const [issuedAs,setIssuedAs]=useState<{row:string;invoice:string}|null>(null);
  // "Take payment" on My work names the bill in the address (?invoice= or ?account=): it opens here with the form, once, and leaves the address clean.
- useEffect(()=>{const u=new URL(window.location.href),inv=u.searchParams.get("invoice"),acc=u.searchParams.get("account"),id=inv||acc;if(!id)return;
+ useEffect(()=>{const u=new URL(fullAddress().href),inv=u.searchParams.get("invoice"),acc=u.searchParams.get("account"),id=inv||acc;if(!id)return;
   u.searchParams.delete("invoice");u.searchParams.delete("account");window.history.replaceState(window.history.state,"",u);
   if(UUID_RE.test(id)){if(!inv)setWant(id);setSel(id);setOpen("pay");}},[]);
  const unpaid=usePaged("worklists/unpaid",{},[tick]);
@@ -101,6 +105,7 @@ export function CashierDesk(){
    panel={r=><DeskPanel key={rowOf(r)} r={r} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
     done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId});}}/>}/>
   {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
+  <QuantityMissing/>
   <DeskExtras rows={rows} allRead={allRead} shiftOpen={!!myShift}
    settleRow={(account,row)=>{setWant(account);setSel(row);setOpen("pay");document.querySelector(".cx-split")?.scrollIntoView({block:"start"});}} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
   {toast.node}
@@ -220,7 +225,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
  const cred:Act={id:"cred",label:w("Credit or exemption"),icon:<HeartHandshake aria-hidden="true"/>,
   disabled:!accountId?w("This bill is not linked to a patient account yet, so credit or exemption cannot be asked for on it."):flow.can("m19:coverage_request")?undefined:w("Your job does not ask for credit or exemption."),
   form:{title:w("Credit or exemption"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
-   info:w("A supervisor decides. You cannot approve your own request."),
+   info:w("A supervisor decides. You cannot approve your own request.")+" "+w("It covers this account only. A patient with another open account needs a request for each."),
    onChange:(key,v)=>{if(key==="t")setCredKind(v);},
    fields:[{k:"t",label:w("Kind"),type:"select",options:[{v:"CREDIT",l:w("Credit (pay later)")},{v:"EXEMPTION",l:w("Exemption (not to pay)")}],def:"CREDIT"},
     ...(askCover&&credKind==="CREDIT"?[{k:"lim",label:w("Limit"),type:"money" as const}]:[]),
@@ -236,7 +241,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
   info:w("Looks in the receipts already recorded, so one transaction is never used twice."),fields:[{k:"ref",label:w("Transaction number"),type:"text"}],
   run:async v=>{const res=await call<Row[]>("GET","payments",{query:{status:"CONFIRMED"}});if(!res.ok)return refusal(w,res.code);
    const hit=listOf(res.data).find(p=>str(p.externalRef).trim().toUpperCase()===v.ref.trim().toUpperCase());
-   done(hit?w("Already used on")+" "+(str(hit.receiptNumber)||str(hit.paymentId)):w("Not used on any receipt"));return "keep";}}};
+   done(hit?w("Already used on")+" "+(receiptNo(hit.receiptNumber)||str(hit.paymentId)):w("Not used on any receipt"));return "keep";}}};
  return <>
   <Who n={name} sub={[str(r.mrn)||str(r.invoiceNumber),visitOf(r)?w(visitOf(r)):""].filter(Boolean).join(" · ")}/>
   {r.emergency===true&&<Note tone="urg" icon={<Siren aria-hidden="true"/>}>{w("Emergency: care does not wait for payment.")}</Note>}
@@ -273,12 +278,25 @@ export function refusal(w:(s:string)=>string,code:string,number?:string){
   shift_currency_mismatch:"Your open shift is in another currency. Nothing was changed.",
   m19_external_ref_reused:"That transaction number was already used",
   maker_checker_violation:"You cannot approve your own request",payment_already_verified:"Another person already checked this",deposit_already_verified:"Another person already checked this",
+  payment_marked_not_received:"This payment was marked as not received",payment_has_refund:"This payment already has a refund",deposit_already_used:"This deposit was already used on a bill or given back",
+  verification_not_applicable:"Cash is not checked on a statement",settlement_amount_mismatch:"The insurer's amount cannot be placed on this patient's bills",
   journal_belongs_to_document:"This entry belongs to another document. Correct it there: refund the payment, give the deposit back or cancel the bill.",
   m19_journal_reversal_other_document:"This entry belongs to another document. Correct it there: refund the payment, give the deposit back or cancel the bill.",
   journal_reversal_same_person:"You posted this entry. Another person must reverse it.",m19_journal_reversal_same_person:"You posted this entry. Another person must reverse it.",
   journal_already_reversed:"This entry is already reversed.",reversal_cannot_be_reversed:"A reversing entry cannot be reversed. Post a new entry.",
   visit_already_has_account:"This visit already has another account",visit_link_not_allowed:"This account is closed or already has its visit",
   gateway_not_configured:"The system is not connected to the operator, so it cannot ask",
+  shift_close_needs_second_person:"Another person counts the money and closes the shift.",
+  cash_exceeds_drawer:"Your drawer does not hold that much cash.",cash_exceeds_book:"The cash book does not hold that much cash.",
+  cash_in_open_drawer:"Part of this cash is still in an open drawer. Close that shift first, or move less.",
+  transfer_money_accounts_only:"Choose two money accounts: cash, bank or mobile money.",m19_transfer_money_accounts_only:"Choose two money accounts: cash, bank or mobile money.",
+  drawer_holds_cash_only:"A drawer holds only cash. Choose the cash account.",m19_transfer_drawer_holds_cash:"A drawer holds only cash. Choose the cash account.",
+  m19_transfer_drawer_not_open:"Open a shift first. A drawer already handed over takes no more money.",m19_expense_drawer_not_open:"Open a shift first. A drawer already handed over takes no more money.",
+  m19_expense_cash_names_drawer:"Cash for a bill is paid from your own open shift.",
+  cancellation_needs_request:"A second person must agree. Use Request cancellation.",m19_needs_second_person:"A second person must agree to this. Open the page again and send it for approval.",
+  correction_already_requested:"This is already waiting for a second person.",allocation_exceeds_balance:"The amount cannot be more than the balance",credit_note_exceeds_balance:"The amount cannot be more than the balance",
+  share_not_agreed:"This is not the share agreed with the insurer. Bill the agreed share, or ask the billing officer, who can bill another one with a reason.",
+  share_reason_required:"This is not the share agreed with the insurer. Write the reason for the different share.",
   forbidden:"You do not have permission",self_approval:"You cannot approve your own request",offline:"No connection",
   // Owner decision 21 December 2026: the finance manager's money buttons are hospital settings; the service names the one switched off.
   finance_manager_bill_off:"The hospital has switched off New bill for the finance manager",finance_manager_reconcile_off:"The hospital has switched off reconciliation for the finance manager",
@@ -302,7 +320,8 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
  // Direct payment: the patient is found by name, phone number or the short record number.
  const finder=usePatientFind();const pick=finder.pick;
  // Every patient in a bed now, as drawn: a settled one shows Paid.
- const debt=useGet<{items?:Row[]}>("worklists/patient-debt",{kind:"INPATIENTS",limit:200});
+ const debt=useGet<{items?:Row[]}>("worklists/patient-debt",{kind:"INPATIENTS",limit:200},[rows.map(r=>str(r.accountId)+numv(r.patientDueMinor)).join()]);
+ useAutoRefresh(debt.reload); // a discharge the ward has just signed appears by itself
  const beds=listOf(debt.data);
  const names=usePatientNames(beds.filter(a=>!a.patientName).map(a=>str(a.patientRef)));
  // "Bill and settle", as drawn: opens the payment of that account on the desk. The bill itself is made when the money is taken, so nothing is
@@ -341,10 +360,11 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
   {flow.newQueueIds.length>0&&<Note tone="warn" icon={<Bell aria-hidden="true"/>}>{w("New since you last looked:")} {flow.newQueueIds.length} {w("patients sent to pay.")} <Btn label={w("Mark seen")} icon={<Eye aria-hidden="true"/>} onClick={()=>flow.ackQueueAlerts()}/></Note>}
   <Card title={w("Discharge clearance")}>{beds.length?<table className="list-rows cx-tb"><caption className="sr">{w("Discharge clearance")}</caption>
    <thead><tr>{["Patient","Ward and bed","Not yet billed (4181)","Billed, due (4111)","Outstanding",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
-   <tbody>{beds.map(a=>{const out=numv(a.outstandingDebtMinor??numv(a.unbilledWipMinor)+numv(a.billedDueMinor));return <tr key={str(a.accountId)}>
-    <td data-l={w("Patient")}><Who n={str(a.patientName)||names(a.patientRef)}/></td><td data-l={w("Ward and bed")}>{[str(a.wardCode),str(a.bedCode)].filter(Boolean).join(" · ")||"—"}</td>
-    <td data-l={w("Not yet billed (4181)")}>{f.money(numv(a.unbilledWipMinor)+numv(a.draftedMinor),a.currency)}</td><td data-l={w("Billed, due (4111)")}>{f.money(a.billedDueMinor,a.currency)}</td><td data-l={w("Outstanding")}><b>{f.money(out,a.currency)}</b></td>
-    <td>{out>0?<Btn kind="p" label={w("Bill and settle")} icon={<Banknote aria-hidden="true"/>} disabled={busy===str(a.accountId)} reason={w("Working…")} onClick={()=>void settle(a)}/>:<Badge s="Paid"/>}</td></tr>;})}</tbody></table>
+   <tbody>{beds.map(a=>{const st=dischargeStatus(a,lang);const out=numv(a.outstandingDebtMinor??numv(a.unbilledWipMinor)+numv(a.billedDueMinor));return <tr key={str(a.accountId)}>
+    <td data-l={w("Patient")}><Who n={str(a.patientName)||names(a.patientRef)}/></td><td data-l={w("Ward and bed")}>{str(a.bedCode)?<BedMark/>:null}{[str(a.wardCode),str(a.bedCode)].filter(Boolean).join(" · ")||"—"}</td>
+    <td data-l={w("Not yet billed (4181)")}>{f.money(numv(a.unbilledWipMinor)+numv(a.draftedMinor),a.currency)}</td><td data-l={w("Billed, due (4111)")}>{f.money(a.billedDueMinor,a.currency)}</td><td data-l={w("Outstanding")}><b>{f.money(out,a.currency)}</b>{st&&(st.signed||st.done&&out>0||a.dischargeState==="DISPUTED")&&<><br/><small>{st.text}</small></>}</td>
+    {/* The same answer as the ward: the bed is freed when this row is settled. */}
+    <td>{out>0&&!(st?.done&&a.dischargeState!=="RELEASED")?<Btn kind="p" label={w("Bill and settle")} icon={<Banknote aria-hidden="true"/>} disabled={busy===str(a.accountId)} reason={w("Working…")} onClick={()=>void settle(a)}/>:st&&!st.done?<Badge s="Waiting"/>:<Badge s="Paid"/>}</td></tr>;})}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{debt.failure?w("The billing service is not answering"):w("Nothing to show.")}</p>}</Card>
   <Card title={w("Other payment")}><Actions items={[direct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   <Grid2 insight>

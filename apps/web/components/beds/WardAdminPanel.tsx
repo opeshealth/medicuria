@@ -32,14 +32,14 @@ type StaffGrant={
 
 const dict={
  en:{
-  title:"Ward administration & staff float-pass registry",
+  title:"Ward management and staff access",
   needWard:"Select a ward first.",
   code:"New bed code",
   room:"Room / Bay",
   needCode:"Enter a bed code.",
   create:"Create bed",
-  staff:"Staff account ID",
-  staffHint:"The account identifier from your identity administrator.",
+  staff:"Staff member",
+  staffHint:"Search by name or job.",
   newWard:"New ward",
   wardCode:"Ward code",
   wardName:"Ward name",
@@ -53,25 +53,25 @@ const dict={
   until:"Access expires (optional — leave blank for permanent)",
   badUntil:"The end time must be in the future.",
   bedSection:"Add bed to selected ward",
-  grantSection:"Grant ward privilege or cross-ward float pass",
-  privilege:"Ward privilege",
-  needStaff:"Enter a valid staff account ID.",
+  grantSection:"Give someone access to this ward",
+  privilege:"What they may do",
+  needStaff:"Choose a staff member from the list.",
   grant:"Grant ward access",
   grantHint:"Unless the hospital asks for named staff, everyone allowed to assign beds can already place patients in every ward. Revoking a right stops that person in this ward. Somebody else must grant yours.",
-  registryTitle:"Authorized ward staff & cross-ward float passes",
-  noGrants:"No specific ward grants recorded for this unit yet.",
+  registryTitle:"Staff with access to this ward",
+  noGrants:"No access given by name for this ward yet.",
   permanent:"Permanent (home ward)",
   revoke:"Revoke",
-  readOnlyNotice:"Read-only view: creating wards, adding beds, and granting or revoking nurse float passes requires Ward Manager or Nursing Supervisor authority.",
+  readOnlyNotice:"You can look only. The ward manager or the nursing supervisor adds wards and beds and gives access.",
   colStaff:"Staff member",
-  colPrivilege:"Privilege",
+  colPrivilege:"Access",
   colExpiry:"Validity",
   colAction:"Action",
   idle:"No change submitted.",
   saving:"Submitting…",
-  done:"Saved and authorized by the ward service.",
-  revoked:"Ward access grant revoked.",
-  exists:"This privilege is already granted. Nothing was changed.",
+  done:"Saved.",
+  revoked:"Access to this ward removed.",
+  exists:"This person already has this access. Nothing was changed.",
   signin:"Hospital sign-in required.",
   denied:"Your role cannot manage this ward.",
   conflict:"Refused: the record is in conflict with the current state.",
@@ -82,14 +82,14 @@ const dict={
   priv_DISCHARGE:"Authorize discharge",
  },
  fr:{
-  title:"Administration du service et registre des accès flottants",
+  title:"Gestion du service et accès du personnel",
   needWard:"Sélectionnez d'abord un service.",
   code:"Code du nouveau lit",
   room:"Chambre / Secteur",
   needCode:"Saisissez un code de lit.",
   create:"Créer le lit",
-  staff:"Identifiant du compte du personnel",
-  staffHint:"L'identifiant de compte fourni par votre administrateur des identités.",
+  staff:"Membre du personnel",
+  staffHint:"Cherchez par nom ou par fonction.",
   newWard:"Nouveau service",
   wardCode:"Code du service",
   wardName:"Nom du service",
@@ -103,23 +103,23 @@ const dict={
   until:"Fin d'accès (facultatif — laisser vide pour permanent)",
   badUntil:"La fin doit être dans le futur.",
   bedSection:"Ajouter un lit au service sélectionné",
-  grantSection:"Accorder un droit de service ou un laissez-passer flottant",
-  privilege:"Droit sur le service",
-  needStaff:"Saisissez un identifiant de compte valide.",
+  grantSection:"Donner accès à ce service",
+  privilege:"Ce qui est permis",
+  needStaff:"Choisissez un membre du personnel dans la liste.",
   grant:"Accorder l'accès",
   grantHint:"Sauf si l'hôpital exige du personnel désigné, toute personne autorisée à attribuer les lits peut déjà placer des patients dans chaque service. Révoquer un droit arrête cette personne dans ce service. Une autre personne doit accorder le vôtre.",
-  registryTitle:"Personnel autorisé et laissez-passer inter-services",
-  noGrants:"Aucun accès spécifique enregistré pour ce service.",
+  registryTitle:"Personnel ayant accès à ce service",
+  noGrants:"Aucun accès nominatif pour ce service.",
   permanent:"Permanent (service d'affectation)",
   revoke:"Révoquer",
-  readOnlyNotice:"Lecture seule : la création de services/lits et la gestion des laissez-passer inter-services sont réservées au responsable de service ou cadre infirmier.",
+  readOnlyNotice:"Lecture seule. Le responsable du service ou le cadre infirmier ajoute les services et les lits et donne les accès.",
   colStaff:"Personnel",
   colPrivilege:"Droit",
   colExpiry:"Validité",
   colAction:"Action",
   idle:"Aucune modification envoyée.",
   saving:"Envoi…",
-  done:"Enregistré et autorisé par le service.",
+  done:"Enregistré.",
   revoked:"Accès au service révoqué.",
   exists:"Ce droit est déjà accordé. Rien n'a été modifié.",
   signin:"Connexion hospitalière requise.",
@@ -142,7 +142,7 @@ export function newWardBody(v:{code:string;name:string;wardNumber:string;floor:s
 
 const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400||status===422?"invalid":"unavailable";
 
-export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;onChanged:()=>Promise<void>}){
+export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:string;onChanged:()=>Promise<void>;/** Told whether this person may change the ward, so a page can offer its shortcut. */onManage?:(may:boolean)=>void}){
  const t=dict[lang];
  const [code,setCode]=useState("");
  const [staff,setStaff]=useState(""),[privilege,setPrivilege]=useState<typeof PRIVILEGES[number]>(PRIVILEGES[0]);
@@ -160,11 +160,11 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    const r=await fetch("/api/clinical/adt/wards/"+ward+"/staff-grants",{method:"GET",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
    if(r.ok){
     const data=await r.json() as {canManage?:boolean;grants?:StaffGrant[]};
-    setCanManage(Boolean(data.canManage));
+    setCanManage(Boolean(data.canManage));onManage?.(Boolean(data.canManage));
     // The service also lists the rights that were taken away; they are history, not access.
     setGrants(Array.isArray(data.grants)?data.grants.filter(g=>!g.revokedAt):[]);
-   }else if(r.status===403){
-    setCanManage(false);
+   }else if(r.status===403||r.status===404){
+    setCanManage(false);onManage?.(false);
     setGrants([]);
    }
   }catch{/* keep prior state */}
@@ -186,6 +186,8 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
  const createWhy=!ward?t.needWard:CODE.test(code)?"":t.needCode;
  const grantWhy=!ward?t.needWard:!uuid.test(staff)?t.needStaff:until&&!(Date.parse(until)>Date.now())?t.badUntil:"";
 
+ /** A person whose name is not in the staff list is said in words, never as a piece of an internal number. */
+ const named=(id:string)=>people.people.some(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
  const privLabel=(p:string)=>{
   const k=`priv_${p}` as keyof typeof t;
   return k in t?String(t[k]):stateLabel(p,lang);
@@ -240,16 +242,17 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   }catch{setPhase("unavailable");}
  };
 
- return <section className="cx-card" aria-label={t.title}>
+ return <section className={"cx-card "+bb.wardAdmin} aria-label={t.title}>
   <div className={bb.barHeader}>
    <h2><ShieldCheck size={18} aria-hidden="true" style={{verticalAlign:"text-bottom",marginInlineEnd:8}}/>{t.title}</h2>
   </div>
 
   {/* Active Ward Staff & Cross-Ward Float-Pass Registry (visible to authorized ward readers; revocable only by bed:manage) */}
-  {ward&&<div className={bb.grantsBlock}>
+  {/* Only who manages wards is given this list: for everybody else it is left out, never shown as empty. */}
+  {ward&&canManage!==false&&<div className={bb.grantsBlock}>
    <h3 className={bb.subHeading}>{t.registryTitle}</h3>
-   {!grants.length?<p className="fnote" role="status">{t.noGrants}</p>:<div className="scroll">
-    <table className="cx-tb">
+   {!grants.length?<p className="fnote" role="status">{t.noGrants}</p>:<div className="cx-tb">
+    <table className="list-rows">
      <thead>
       <tr>
        <th>{t.colStaff}</th>
@@ -260,12 +263,12 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
      </thead>
      <tbody>
       {grants.map(g=><tr key={g.grantId}>
-       <td><strong>{staffName(people,g.staffId,lang)}</strong></td>
-       <td>{privLabel(g.privilege)}</td>
-       <td>{g.validUntil?showTime(g.validUntil):t.permanent}</td>
-       {canManage&&<td>
-        <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>void revoke(g.grantId)}>
-         <Trash2 size={14} aria-hidden="true"/>{t.revoke}
+       <td data-label={t.colStaff}><strong>{named(g.staffId)?staffName(people,g.staffId,lang):lang==="fr"?"Nom non connu":"Name not known"}</strong></td>
+       <td data-label={t.colPrivilege}>{privLabel(g.privilege)}</td>
+       <td data-label={t.colExpiry}>{g.validUntil?showTime(g.validUntil):t.permanent}</td>
+       {canManage&&<td data-action="">
+        <button type="button" className={act.secondary+" button "+bb.revokeBtn} disabled={busy} onClick={()=>void revoke(g.grantId)}>
+         <Trash2 size={14} aria-hidden="true"/><span>{t.revoke}</span>
         </button>
        </td>}
       </tr>)}

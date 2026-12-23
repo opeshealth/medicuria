@@ -131,6 +131,29 @@
       ],
       "maxLength": 120,
       "description": "Operating authorisation number printed on invoices and receipts; 1 to 120 characters, blank stored as null."
+     },
+     "openingHours": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "Opening hours printed in the letterhead; blank stored as null."
+     },
+     "confidentialityLine": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 240,
+      "description": "Confidentiality line printed at the foot of documents; blank stored as null."
+     },
+     "sealWatermark": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Pale seal behind printed pages; absent or null counts as true (shown)."
      }
     }
    },
@@ -244,6 +267,29 @@
       ],
       "maxLength": 120,
       "description": "Operating authorisation number printed on invoices and receipts; 1 to 120 characters, blank stored as null."
+     },
+     "openingHours": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "Opening hours printed in the letterhead; blank stored as null."
+     },
+     "confidentialityLine": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 240,
+      "description": "Confidentiality line printed at the foot of documents; blank stored as null."
+     },
+     "sealWatermark": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Pale seal behind printed pages; absent or null counts as true (shown)."
      }
     }
    },

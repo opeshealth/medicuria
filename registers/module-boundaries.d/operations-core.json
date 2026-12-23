@@ -48,7 +48,9 @@
     "medicuria_operations.m19_*"
    ],
    "dependsOn": [
-    "OPS-ROOT"
+    "OPS-ROOT",
+    "M15",
+    "M27"
    ]
   },
   {

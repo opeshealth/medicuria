@@ -7,6 +7,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {fill,readOrder,signedRowStep,type SignedStanding} from "../../lib/triage-handoff.mjs";
+import {PatientBackButton} from "./QueueSteps";
 import {loadSignedCases,type SignedCases} from "./signed-cases";
 
 /**
@@ -97,6 +98,7 @@ export function SignedPatients({lang,canSend,signed}:{lang:"en"|"fr";
      {/* "Nothing to do" is said only when it is known to be true: waiting, with the doctor, or held until something clears. */}
      <td data-label={t.next}>{step==="send"||step==="sendUnsure"
       ?<PatientTaskLink screen="M03-S03" patient={r.patientId} triageCase={r.caseId} className={step==="send"?"button-primary":"button-secondary"}><Send aria-hidden="true"/>{t.send}</PatientTaskLink>
+      :standing?.kind==="consulted"&&canSend?<PatientBackButton patientId={r.patientId} name={patientLabel(who[r.patientId],lang)} lang={lang} onDone={()=>void reload()}/>
       :step==="check"?<button type="button" className="button-secondary" aria-busy={checking||undefined} onClick={()=>void check()}><RefreshCw aria-hidden="true"/>{t.check}</button>
       :step==="noRight"?<><span aria-hidden="true">—</span><span className="visually-hidden">{t.noRight}</span></>
       :t.noAction}</td>

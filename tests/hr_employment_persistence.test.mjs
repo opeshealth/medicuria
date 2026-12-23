@@ -60,11 +60,11 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
  await writeFile(link,'import React from "react";export default function Link({href,children,...props}){return React.createElement("a",{...props,href},children);}');
  const entry=path.join(directory,"entry.js");
  await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {Employment} from ${JSON.stringify(path.join(root,"apps/web/components/hr/Employment.tsx").replaceAll("\\","/"))};createRoot(document.getElementById("root")).render(React.createElement(Employment));`);
- await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:bundleDirectory,filename:"fixture.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:styleLoader}]},resolve:{extensions:[".tsx",".ts",".js"],alias:{"next/link":link,react:path.dirname(workspace.resolve("react/package.json")),"react-dom":path.dirname(workspace.resolve("react-dom/package.json"))}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:bundleDirectory,filename:"fixture.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:styleLoader}]},resolve:{extensions:[".tsx",".ts",".js"],alias:{"next/link":link,react:path.dirname(workspace.resolve("react/package.json")),"react-dom":path.dirname(workspace.resolve("react-dom/package.json"))}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  const STAFF_A="11111111-1111-4111-8111-111111111111",STAFF_B="22222222-2222-4222-8222-222222222222";
  const POSITION_A="33333333-3333-4333-8333-333333333333",POSITION_B="44444444-4444-4444-8444-444444444444",DEPARTMENT="55555555-5555-4555-8555-555555555555";
  const records=Object.fromEntries([[STAFF_A,"Alpha"],[STAFF_B,"Beta"]].map(([id,familyName])=>[id,{id,familyName,givenName:"Synthetic",staffNumber:"SYNTHETIC-"+familyName,status:"ACTIVE",classification:"STANDARD",departmentCode:"FIXTURE",positionId:POSITION_B,positionTitle:"Same title",hireDate:"2026-01-01",terminationDate:null,lastEffectiveDate:"2026-01-01",version:1,changes:[],history:[],contracts:[]} ]));
- const fixture={lostResponse:false,appliedKeys:new Set(),histories:{[STAFF_B]:[{id:"77777777-7777-4777-8777-777777777777",staffId:STAFF_A,accountMask:"OLD-A-MASK",status:"APPROVED",createdAt:"2026-01-01T00:00:00Z",requestedBy:"synthetic"},{id:"88888888-8888-4888-8888-888888888888",staffId:STAFF_B,accountMask:"CURRENT-B-MASK",status:"APPROVED",createdAt:"2026-01-01T00:00:00Z",requestedBy:"synthetic"}]},posts:[],nextFailure:0,malformed:false,badAcknowledgement:undefined,holdPost:false,pendingPost:null,holdStaff:false,pendingStaff:null,staffDenied:0};
+ const fixture={cutProfile:true,lostResponse:false,appliedKeys:new Set(),histories:{[STAFF_B]:[{id:"77777777-7777-4777-8777-777777777777",staffId:STAFF_A,accountMask:"OLD-A-MASK",status:"APPROVED",createdAt:"2026-01-01T00:00:00Z",requestedBy:"synthetic"},{id:"88888888-8888-4888-8888-888888888888",staffId:STAFF_B,accountMask:"CURRENT-B-MASK",status:"APPROVED",createdAt:"2026-01-01T00:00:00Z",requestedBy:"synthetic"}]},posts:[],nextFailure:0,malformed:false,badAcknowledgement:undefined,holdPost:false,pendingPost:null,holdStaff:false,pendingStaff:null,staffDenied:0};
  const pageOf=items=>({items,page:0,size:25,total:items.length});
  const send=(response,status,data)=>{response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});response.end(JSON.stringify(data));};
  const server=createServer(async(request,response)=>{
@@ -75,9 +75,12 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   if(request.method==="GET"){
    if(endpoint==="organisation"){send(response,200,{departments:[{id:DEPARTMENT,code:"FIXTURE"}],positions:[{id:POSITION_A,title:"Same title",departmentId:DEPARTMENT},{id:POSITION_B,title:"Same title",departmentId:DEPARTMENT}]});return;}
    if(endpoint==="staff"){send(response,200,pageOf(Object.values(records)));return;}
+   if(endpoint==="profile-reviews"){send(response,200,{links:[],credentials:[]});return;}
    if(endpoint==="changes"){send(response,200,pageOf([]));return;}
    if(endpoint==="payment-account-changes"){send(response,200,pageOf(fixture.histories[url.searchParams.get("staffId")]??[]));return;}
    if(endpoint.startsWith("staff/")){
+    // The profile beside the form: first a reply cut on the way (it must not take the form down), then an empty one.
+    if(endpoint.endsWith("/profile")){if(fixture.cutProfile){fixture.cutProfile=false;response.writeHead(200,{"Content-Type":"application/json"});response.end("{");return;}send(response,200,{profile:null,credentials:[]});return;}
     const id=endpoint.slice(6);
     if(fixture.staffDenied){send(response,fixture.staffDenied,{error:"not_found",details:[]});return;}
     const complete=()=>send(response,200,records[id]);
@@ -111,6 +114,9 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin+"/?staffId="+STAFF_A);
   await page.getByRole("heading",{level:2,name:/Alpha, Synthetic/}).waitFor();
+  // The cut profile reply says so beside the form, and "Try again" reads it.
+  await page.getByRole("alert").waitFor();assert.equal(await page.locator("#ct-e").count(),1,"a cut profile reply leaves the form in place");
+  await page.getByRole("button",{name:"Try again",exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[role="alert"]'));
   await page.locator("#em-q").fill("Synthetic");
   const target=page.getByRole("button",{name:/Beta, Synthetic/});await target.waitFor();
   await page.locator("#ct-e").fill("SYNTHETIC");
@@ -142,7 +148,7 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   assert.equal(await page.locator("#ac-t").inputValue(),"");
   assert.equal((await page.locator("body").innerText()).includes("OLD-A-MASK"),false,"wrong-employee history is filtered");
   await page.getByText("CURRENT-B-MASK",{exact:true}).waitFor();
-  await page.locator("#ct-e").fill("SYNTHETIC");await page.locator("#ct-c").fill("CM");await page.locator("#ct-u").fill("XAF");await page.locator("#ct-a").fill("10000");
+  await page.locator("#ct-e").fill("SYNTHETIC");await page.locator("#ct-c").fill("CM");await page.locator("#ct-u").fill("XAF");await page.locator("#ct-f").fill("01/01/2027");await page.locator("#ct-a").fill("10000");
   const draftAction=page.getByRole("button",{name:"Create draft",exact:true});
   fixture.nextFailure=503;
   await draftAction.click();
@@ -180,13 +186,13 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   assert.equal((await page.locator("body").innerText()).includes("Beta, Synthetic"),false);
   await page.goto(origin+"/?staffId="+STAFF_A);
   await page.getByRole("heading",{level:2,name:/Alpha, Synthetic/}).waitFor();
-  await page.locator("#ct-e").fill("SYNTHETIC");await page.locator("#ct-c").fill("CM");await page.locator("#ct-u").fill("XAF");await page.locator("#ct-a").fill("10000");
+  await page.locator("#ct-e").fill("SYNTHETIC");await page.locator("#ct-c").fill("CM");await page.locator("#ct-u").fill("XAF");await page.locator("#ct-f").fill("01/01/2027");await page.locator("#ct-a").fill("10000");
   fixture.nextFailure=403;await draftAction.click();
   await page.waitForFunction(()=>!document.getElementById("ct-e"));
   assert.equal(await page.locator("#ac-t").count(),0);
   await page.goto(origin+"/?staffId="+STAFF_A);
   await page.getByRole("heading",{level:2,name:/Alpha, Synthetic/}).waitFor();
-  await page.locator("#ct-e").fill("SYNTHETIC");await page.locator("#ct-c").fill("CM");await page.locator("#ct-u").fill("XAF");await page.locator("#ct-a").fill("10000");
+  await page.locator("#ct-e").fill("SYNTHETIC");await page.locator("#ct-c").fill("CM");await page.locator("#ct-u").fill("XAF");await page.locator("#ct-f").fill("01/01/2027");await page.locator("#ct-a").fill("10000");
   fixture.nextFailure=401;await draftAction.click();
   await page.waitForFunction(()=>!document.getElementById("ct-e"));
   assert.equal(await page.locator("#ac-t").count(),0,"expired sessions scrub sensitive fields");
@@ -200,7 +206,7 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   assert.equal(fixture.appliedKeys.size,1,"idempotent server fixture applies one decision operation");
   await applyDue.click();await page.waitForFunction(()=>!document.querySelector("fieldset[aria-busy=true]"));
   assert.notEqual(fixture.posts.at(-1).key,decisionRetryKey,"acknowledged decision permits a later distinct command");
-  await page.locator("#m26-lang").selectOption("fr");
+  await page.locator("#m24-lang").selectOption("fr");
   await page.locator("#em-q").fill("Synthetic");
   await page.locator("#ct-e").fill("SYNTHETIC");
   await page.getByRole("button",{name:/Beta, Synthetic/}).click();

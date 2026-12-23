@@ -25,6 +25,8 @@ const ts=require.resolve("typescript");
 
 let server,browser,assertions=0;const pass=()=>assertions++;
 const P='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',E='33333333-3333-4333-8333-333333333333',E2='44444444-4444-4444-8444-444444444444';
+/** The hospital patient numbers the registry gives with a patient; the pages show these, never a piece of the internal reference. */
+const NUMBERS={[P]:'SPH-0000001',[P2]:'SPH-0000002'};
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 let fixture={revision:1,commands:[],hold:null,status:0,deniedRead:false,wrongScope:false};
 const reply=(res,status,value)=>{if(res.destroyed)return;res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
@@ -40,8 +42,8 @@ try{
  if(url.pathname==='/'||url.pathname.startsWith('/workforce/')){res.setHeader('content-type','text/html');res.end('<!doctype html><html><head><meta charset="utf-8"><title>Synthetic M04 fixture</title><link rel="stylesheet" href="/style.css"></head><body style="margin:0"><script>window.process={env:{}}</script><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
  if(url.pathname==='/bundle.js'){res.setHeader('content-type','application/javascript');res.end(await readFile(path.join(temporary,'bundle.js')));return;}
  if(url.pathname==='/style.css'){res.setHeader('content-type','text/css');res.end(await readFile(path.join(root,'apps/web/app/workforce/referrals/referrals.module.css'))+'\n'+await readFile(path.join(root,'apps/web/components/encounters/encounter-workspace.module.css')));return;}
- if(url.pathname==='/api/registry/proxy/page'){reply(res,200,{items:[{patientId:P,identityStatus:'VERIFIED'},{patientId:P2,identityStatus:'VERIFIED'}]});return;}
- if(url.pathname.startsWith('/api/registry/proxy/read/')){reply(res,200,{patientId:url.pathname.split('/').pop(),legalName:'SYNTHETIC PATIENT',dateOfBirth:null});return;}
+ if(url.pathname==='/api/registry/proxy/page'){reply(res,200,{items:[P,P2].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:'VERIFIED'}))});return;}
+ if(url.pathname.startsWith('/api/registry/proxy/read/')){const patientId=url.pathname.split('/').pop();reply(res,200,{patientId,patientNumber:NUMBERS[patientId],legalName:'SYNTHETIC PATIENT',dateOfBirth:null});return;}
  const items=[E,E2].map(id=>({patientId:P,encounterId:id,stage:'PLANNED',revision:fixture.revision,startedAt:null,updatedAt:'2026-11-28T00:00:00Z'}));
  if(url.pathname.startsWith('/api/beds/proxy/encounter-worklist')){reply(res,200,{items,nextAfter:null});return;}
  if(url.pathname==='/api/beds/proxy/occupancy'){reply(res,200,{wards:[]});return;}
@@ -58,7 +60,7 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});const context=await browser.newContext(),page=await context.newPage();page.setDefaultTimeout(5000);const nativeDialogs=[];page.on('dialog',dialog=>{nativeDialogs.push(dialog.message());return dialog.accept();});page.on('pageerror',e=>console.error('M04_FIXTURE_CLIENT_ERROR',e.message));
  const ready=()=>page.locator('[data-encounter-status="ready"]').waitFor({state:'attached'}),button=name=>page.getByRole('button',{name,exact:true});
  const banner=prefix=>page.locator(`[data-patient-context="${prefix}"]`);
- const shows=async(prefix,patient,encounter)=>{const words=(await banner(prefix).innerText()).toLowerCase();return words.includes(patient.slice(0,8))&&words.includes(encounter.slice(0,8));};
+ const shows=async(prefix,patient,encounter)=>{await banner(prefix).getByText(NUMBERS[patient]).first().waitFor();const words=(await banner(prefix).innerText()).toLowerCase();return words.includes(encounter.slice(0,8));};
  const pickPatient=async(prefix,patient)=>{await page.locator(`#${prefix}-patient option[value="${patient}"]`).waitFor({state:'attached'});await page.locator(`#${prefix}-patient`).selectOption(patient);};
  const pickVisit=async(prefix,encounter)=>{await page.locator(`#${prefix}-encounter option[value="${encounter}"]`).waitFor({state:'attached'});await page.locator(`#${prefix}-encounter`).selectOption(encounter);};
  const state=name=>page.locator(`[data-encounter-status="${name}"]`).waitFor({state:'attached'}),openFirst=()=>page.locator('a.button-open').first().click();
@@ -72,7 +74,7 @@ try{
  // Typed text: the page asks in its own dialog. Staying keeps patient and text; leaving clears both.
  const answer=async leave=>{const asked=page.locator('dialog[open]');await asked.waitFor();await asked.locator('button')[leave?'last':'first']().click();await page.waitForFunction(()=>!document.querySelector('dialog[open]'));};
  await page.locator('#ad-reason').fill('SYNTHETIC UNSAVED');await button('Change patient').click();await answer(false);assert.equal(await shows('ad',P,E),true);assert.equal(await page.locator('#ad-reason').inputValue(),'SYNTHETIC UNSAVED');await button('Change patient').click();await answer(true);await page.locator('#ad-patient').waitFor();assert.equal(await page.locator('#ad-reason').inputValue(),'');assert.equal(await page.locator('#ad-patient').inputValue(),'');assert.equal(await banner('ad').count(),0);pass();
- await page.locator('select').first().selectOption('fr');await page.getByRole('heading',{name:/^Évaluation d.admission$/}).first().waitFor();await page.setViewportSize({width:360,height:800});assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=360),true);pass();
+ await page.locator('select').first().selectOption('fr');await page.getByRole('heading',{name:/^Admissions$/}).first().waitFor();await page.setViewportSize({width:360,height:800});assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=360),true);pass();
  assert.deepEqual(nativeDialogs,[],'the page asks in its own dialog');
  const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));assert.equal(storage.includes(P)||storage.includes('SYNTHETIC UNSAVED'),false);pass();
  console.log(JSON.stringify({scope:'synthetic_api_fixture_real_react_chrome',assertions,sourceSHA256:createHash('sha256').update(await readFile(source)).digest('hex'),liveHospitalIntegration:false}));await context.close();

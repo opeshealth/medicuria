@@ -62,9 +62,13 @@ final class NotificationInboxPgTest {
   s.compose(from,command,doctor.toString(),"Staff account to approve","A person waits for approval.","MEDIUM","en",page);
   var rows=s.inbox(as(doctor,"m37:inbox"),null,null,50);
   assertEquals(1,rows.size());assertEquals(page,rows.getFirst().get("deep_link"));assertEquals("A person waits for approval.",rows.getFirst().get("body"));
+  // The message about a result opens that result; the record number is the only query allowed.
+  String result="/workforce/laboratory/critical-result-acknowledgement?result="+UUID.randomUUID();
+  s.compose(from,UUID.randomUUID(),doctor.toString(),"Laboratory results ready","Open it.","MEDIUM","en",result);
+  assertTrue(s.inbox(as(doctor,"m37:inbox"),null,null,50).stream().anyMatch(r->result.equals(r.get("deep_link"))));
   s.compose(from,UUID.randomUUID(),colleague.toString(),"Hello","No page.","MEDIUM","en");
   assertNull(s.inbox(as(colleague,"m37:inbox"),null,null,50).getFirst().get("deep_link"));
-  for(String bad:List.of("https://example.org/workforce/x","//example.org","/workforce/x?token=1","/api/operations","/workforce/../x"))
+  for(String bad:List.of("https://example.org/workforce/x","//example.org","/workforce/x?token=1","/api/operations","/workforce/../x","/workforce/x?result=abc","/workforce/x?result="+doctor+"&next=1","/workforce/x?patient="+doctor))
    refused("invalid_reference",()->s.compose(from,UUID.randomUUID(),doctor.toString(),"T","B","MEDIUM","en",bad));
  }
 

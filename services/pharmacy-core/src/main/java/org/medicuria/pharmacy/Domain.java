@@ -31,7 +31,8 @@ public final class Domain {
    // The prescriber answers the pharmacist's question; it also reads the pharmacy side (hold, substitution, question, stop) of prescriptions
    // the clinical service lets this person open. ORDER_CARE_READ is the same read without the answer (ward nurse). Neither opens the queue or stock.
    QUESTION_REPLY="pharmacy.question.reply", ORDER_CARE_READ="pharmacy.order_care.read",
-   // The hospital administrator reads and closes the pharmacy's requests for an access change (05-H9). Nothing else in the pharmacy opens with it.
+   // The hospital administrator reads and closes the pharmacy's requests for an access change (05-H9), and sees and sends again the prescriptions the
+   // pharmacy has not received, without the patient's name. Nothing else in the pharmacy opens with it.
    ADMIN_REQUEST_HANDLE="pharmacy.admin_request.handle",
    // Procurement follows approved returns and claims with the supplier and records the answer (05-H10). No stock, dispensing or patient data.
    SUPPLIER_FOLLOW_UP="pharmacy.supplier.follow_up";

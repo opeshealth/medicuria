@@ -89,6 +89,7 @@ class StaffAccountPgTest {
       public void unlock(String s, UUID by, String why) throws Exception { real.unlock(s, by, why); }
       public void resetPin(String s, UUID by, String why) throws Exception { real.resetPin(s, by, why); }
       public Map<UUID, CredentialStore.FirstSignIn> firstSignIns(Collection<UUID> p) throws Exception { return real.firstSignIns(p); }
+      public Map<UUID, String> staffIds(Collection<UUID> p) throws Exception { return real.staffIds(p); }
       public void endSessions(UUID p, String why) throws Exception { ended.add(p); real.endSessions(p, why); }
     });
   }
@@ -196,6 +197,9 @@ class StaffAccountPgTest {
     // A refused request takes no number: the next person has the next one.
     refusal(422, "unknown_job", create(maker, UUID.randomUUID(), "job", "JOB_WIZARD"));
     assertEquals(StaffId.format("ACC", 2), field(ok(create(maker, UUID.randomUUID())), "staff_id"));
+    // The letters of the department, in the numbers HR never reaches.
+    assertEquals(StaffId.format("NUR", 500_001), field(ok(create(maker, UUID.randomUUID(), "staff_id_letters", "NUR")), "staff_id"));
+    refusal(422, "invalid_staff_id", create(maker, UUID.randomUUID(), "staff_id_letters", "nur"));
     // HR's own ID is kept, once.
     String hr = StaffId.format("PPH", 41);
     assertEquals(hr, field(ok(create(maker, UUID.randomUUID(), "staff_id", hr.toLowerCase(Locale.ROOT))), "staff_id"));
@@ -330,6 +334,30 @@ class StaffAccountPgTest {
     refusal(404, "no_access", entitlements(n[1]));
   }
 
+  /** staff_line_names_v1.sql: name and staff ID of the people asked for, for the lines of the activity log. */
+  @Test void theLinesOfTheActivityLogGetNameAndStaffIdOnlyForThePeopleAsked() throws Exception {
+    String[] n = nurse(), other = nurse();
+    UUID installed = UUID.randomUUID(), foreign = UUID.randomUUID(), bare = UUID.randomUUID(), nobody = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+    String people = "INSERT INTO medicuria_identity.staff_request_people(cell_id,facility_id,person_id,display_name,approves_staff_accounts,active,valid_until) VALUES(?,?,?,?,false,true,now()+interval '1 day')";
+    owner(people, cell, fac, installed, "Hospital director"); owner(people, cell, elsewhere, foreign, "Other hospital");
+    String bareId = StaffId.format("OPS", 77);
+    for (var x : Map.of(bare, bareId, foreign, StaffId.format("OPS", 78)).entrySet()) store.createAccount(cell, x.getValue(), x.getKey(), "one-time-word-1".toCharArray(), maker);
+    var body = ok(names("Bearer web", fac, n[1], installed.toString(), bare.toString(), foreign.toString(), nobody.toString())).getBody();
+    assertTrue(body.contains(n[1]) && body.contains("Hervé Essai") && body.contains(n[2]), body);
+    assertTrue(body.contains("Hospital director") && body.contains(bareId), body);
+    for (String hidden : List.of(other[1], other[2], foreign.toString(), "Other hospital", StaffId.format("OPS", 78), nobody.toString(), "status", "jobs")) assertFalse(body.contains(hidden), hidden);
+    // From the other facility the nurse and the director are not told.
+    var there = ok(names("Bearer web", elsewhere, n[1], installed.toString(), foreign.toString())).getBody();
+    assertTrue(there.contains("Other hospital") && !there.contains("Essai") && !there.contains("Hospital director") && !there.contains(n[2]), there);
+    refusal(401, "unauthorized", names("Bearer issuer", fac, n[1]));
+    refusal(400, "invalid_request", names("Bearer web", fac));
+    refusal(400, "invalid_request", names("Bearer web", fac, "everyone"));
+    refusal(400, "invalid_request", names("Bearer web", fac, Collections.nCopies(201, n[1]).toArray(String[]::new)));
+  }
+  ResponseEntity<String> names(String auth, UUID facility, String... people) {
+    return api.names(new StaffAccountController.Form(auth, Map.of("facility_id", List.of(facility.toString()), "user_ref", List.of(people))));
+  }
+
   /** staff_administrator_authority_v1.sql: the authority of a real IT administrator comes with the approved job and ends with it. */
   @Test void anApprovedItAdministratorAddsStaffAndEndsJobsButNeverTheirOwn() throws Exception {
     owner("INSERT INTO medicuria_identity.permission_catalog(cell_id,permission) SELECT ?,unnest(ARRAY['m33:account_onboard','m33:grant_request']) ON CONFLICT DO NOTHING", cell);
@@ -428,7 +456,7 @@ class StaffAccountPgTest {
     UUID hr = humanResources();
     var sent = new ArrayList<String>();
     var answers = new ArrayDeque<StaffNoticeSender.Answer>();
-    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", (n, text, locale) -> {
+    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", () -> java.time.ZoneOffset.UTC, (n, text, locale) -> {
       sent.add(n.message() + "|" + n.recipient() + "|" + text.title() + "|" + text.body() + "|" + text.link());
       return answers.isEmpty() ? StaffNoticeSender.Answer.DELIVERED : answers.poll();
     });
@@ -464,6 +492,69 @@ class StaffAccountPgTest {
     assertEquals(0, count("staff_notices", "status='PENDING'"));
   }
 
+  /** break_glass_review_notice_v1.sql: the reviewers are told when an emergency access has ended and when its review is late, never the person who used it. */
+  @Test void anEmergencyAccessThatEndedIsToldToItsReviewers() throws Exception {
+    UUID user = UUID.randomUUID(), reviewer = UUID.randomUUID(), former = UUID.randomUUID();
+    owner("INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until) SELECT ?,?,x,true,x<>?,true,CASE WHEN x=? THEN now()-interval '1 day' ELSE now()+interval '1 day' END FROM unnest(ARRAY[?,?,?]) x",
+        cell, fac, stranger, former, user, reviewer, former);
+    var sent = new ArrayList<String>();
+    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", () -> java.time.ZoneOffset.UTC, (n, text, locale) -> {
+      sent.add(n.recipient() + "|" + text.title() + "|" + text.body() + "|" + text.link()); return StaffNoticeSender.Answer.DELIVERED;
+    });
+    String grant = "INSERT INTO medicuria_identity.break_glass_grants(grant_id,cell_id,facility_id,actor_id,permissions,reason,granted_at,expires_at) SELECT ?,?,?,?,ARRAY['clinical:emergency-patient-access'],'Unconscious patient',t,t+interval '30 minutes' FROM (SELECT now()-?::interval AS t) x";
+    UUID first = UUID.randomUUID();
+    owner(grant, first, cell, fac, user, "10 minutes");
+    assertEquals(0, sender.run(), "the access still runs");
+    UUID ended = UUID.randomUUID();
+    owner(grant, ended, cell, fac, user, "1 hour");
+    assertEquals(1, sender.run()); assertEquals(0, sender.run(), "told once");
+    assertTrue(sent.get(0).startsWith(reviewer + "|Emergency access to review|") && sent.get(0).contains("Review it by: ") && sent.get(0).endsWith("/workforce/access/emergency-access-review"), sent.get(0));
+    assertFalse(sent.get(0).contains("Unconscious"), "the reason stays on the review page");
+    // Past the deadline (24 hours after the end): one more message; a reviewed access is not announced.
+    owner("INSERT INTO medicuria_identity.bg_review_delays(cell_id,facility_id,review_hours) VALUES(?,?,1)", cell, fac);
+    owner(grant, UUID.randomUUID(), cell, fac, user, "3 hours");
+    UUID reviewed = UUID.randomUUID();
+    owner(grant, reviewed, cell, fac, user, "4 hours");
+    owner("UPDATE medicuria_identity.break_glass_grants SET review_status='ACCEPTED',reviewed_by=?,reviewed_at=now() WHERE grant_id=?", reviewer, reviewed);
+    sent.clear();
+    assertEquals(1, sender.run()); assertTrue(sent.get(0).startsWith(reviewer + "|Emergency access review is late|"), sent.get(0));
+    assertEquals(2, count("staff_notices", "kind='EMERGENCY_REVIEW'")); assertEquals(0, count("staff_notices", "recipient IN('" + user + "','" + former + "')"));
+  }
+
+  /** administration_settings_v1.sql: the approved values of the settings page rule the emergency access and the review of all access. */
+  @Test void theSettingsPageRulesTheEmergencyAccessAndTheReviewOfAllAccess() throws Exception {
+    var sync = new AdministrationSettingsSync(() -> cell, lifecycle, store);
+    var settings = new AdminSettingsController(() -> cell, new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell)), lifecycle);
+    assertTrue(sync.run()); assertFalse(sync.run(), "nothing is written when nothing changed");
+    owner("INSERT INTO medicuria_identity.bg_eligible_permissions VALUES(?,'clinical:emergency-patient-access') ON CONFLICT DO NOTHING", cell);
+    owner("INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until) SELECT ?,?,x,true,false,true,now()+interval '1 day' FROM unnest(ARRAY[?,?]) x", cell, fac, stranger, checker);
+    String ask = "SELECT round(extract(epoch FROM medicuria_identity.request_break_glass(?,?,?,?,ARRAY['clinical:emergency-patient-access'],'Unconscious patient',NULL)-now())/60)::text";
+    UUID early = UUID.randomUUID();
+    assertEquals("30", owner(ask, early, cell, fac, stranger), "the length every access had before");
+    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "ema", "45", "rev", "3"))), "status"));
+    assertFalse(sync.run(), "a change that waits for its second person changes nothing");
+    String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    assertEquals("APPROVED", field(ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null)), "status"));
+    assertTrue(sync.run());
+    assertEquals("45", owner(ask, UUID.randomUUID(), cell, fac, checker));
+    assertEquals("30", owner("SELECT duration_minutes::text FROM medicuria_identity.break_glass_grants WHERE grant_id=?", early), "a running access keeps its length");
+    var longer = assertThrows(java.sql.SQLException.class, () -> owner("UPDATE medicuria_identity.break_glass_grants SET duration_minutes=60 WHERE grant_id=?", early));
+    assertTrue(longer.getMessage().contains("break_glass_grants_length"), longer.getMessage());
+    // Nothing to review on the first day; after the months one message to each administrator who can start a review, once.
+    var sent = new ArrayList<String>();
+    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", () -> java.time.ZoneOffset.UTC, (n, text, locale) -> {
+      sent.add(n.recipient() + "|" + text.title() + "|" + text.body() + "|" + text.link()); return StaffNoticeSender.Answer.DELIVERED;
+    });
+    assertEquals(0, sender.run());
+    owner("UPDATE medicuria_identity.administration_settings SET access_review_from=now()-interval '2 months 25 days'");
+    assertEquals(0, sender.run());
+    owner("UPDATE medicuria_identity.administration_settings SET access_review_from=now()-interval '3 months 1 day'");
+    assertEquals(1, sender.run()); assertEquals(0, sender.run(), "told once, then counted again");
+    assertTrue(sent.get(0).startsWith(maker + "|Time to review all access|All access is reviewed every 3 months.") && sent.get(0).endsWith("|/workforce/access/access-reviews-and-revocation"), sent.toString());
+    assertEquals(1, count("m33_outbox", "event_type='ACCESS_REVIEW_DUE'"));
+  }
+
   /** V439: helping a person who cannot get in. The same administrators as the one-time password, a reason, never for oneself. */
   @Test void anAdministratorUnlocksResetsThePinAndReplacesThePassword() throws Exception {
     String[] n = nurse();
@@ -484,6 +575,22 @@ class StaffAccountPgTest {
     refusal(422, "reason_required", api.oneTimePassword(form(maker, UUID.randomUUID(), "reset", "true"), n[0]));
     String again = field(ok(api.oneTimePassword(form(maker, UUID.randomUUID(), "reset", "true", "reason", "Forgot the password"), n[0])), "one_time_password");
     assertEquals(CredentialStore.Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, n[2], CredentialStore.Method.PASSWORD, again.toCharArray(), true, Instant.now()).outcome());
+  }
+
+  /** The screen lock, recovery code, PIN before emergency access and second person of the settings: changed like the others, never a wrong role. */
+  @Test void theRecoveryAndLockSettingsAreChangedByTwoPeople() throws Exception {
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    var settings = new AdminSettingsController(() -> cell, new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell)), lifecycle);
+    refusal(403, "authority_denied", settings.propose("Bearer web", proposal(stranger, "epr", "false")));
+    for (var bad : List.of(Map.entry("unl", "0"), Map.entry("unl", "11"), Map.entry("rcm", "4"), Map.entry("epr", "no")))
+      refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, bad.getKey(), bad.getValue())));
+    refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, "rcs", "false", "rci", "false")));
+    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "unl", "5", "rcm", "20", "rcs", "false", "epr", "false", "sp", "false"))), "status"));
+    String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    assertEquals("APPROVED", field(ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null)), "status"));
+    String now = ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "");
+    for (String part : List.of("\"unl\":\"5\"", "\"rcm\":\"20\"", "\"rcs\":\"false\"", "\"rci\":\"true\"", "\"epr\":\"false\"", "\"sp\":\"false\""))
+      assertTrue(now.contains(part), part + " in " + now);
   }
 
   /** The drawing-15 settings: reached through the running service (AdminSettingsController is imported), read, proposed and approved. */

@@ -157,7 +157,7 @@ public final class StockOfficeService {
  List<Taken> takeFirstExpiring(OperationWorkflow.Actor a, UUID item, long qty, String kind, UUID command, String ref) {
   var lots = jdbc.queryForList("SELECT b.lot_code,b.bin_code,b.on_hand-b.reserved-b.held AS free,l.expiry_date FROM medicuria_operations.stock_balances b"
     + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
-    + " WHERE b.cell_id=? AND b.facility_id=? AND b.item_id=? AND b.on_hand-b.reserved-b.held>0 AND (l.expiry_date IS NULL OR l.expiry_date>=current_date)"
+    + " WHERE b.cell_id=? AND b.facility_id=? AND b.item_id=? AND b.on_hand-b.reserved-b.held>0 AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today())"
     + " ORDER BY COALESCE(l.use_first,false) DESC,l.expiry_date NULLS LAST,b.lot_code,b.bin_code FOR UPDATE OF b", a.cell(), a.facility(), item);
   List<Taken> out = new ArrayList<>();
   long left = qty;
@@ -222,6 +222,10 @@ public final class StockOfficeService {
     + "COALESCE((SELECT sum(b.reserved) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS reserved,"
     + "COALESCE((SELECT sum(b.held) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS held,"
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available,"
+    // Drawn "Stock in the cold room": the batches on the shelf, the first to expire first. Null for an item that is not cold-chain or has none.
+    + "CASE WHEN i.fields->>'coldChain'='true' THEN (SELECT string_agg(y.lot_code,', ' ORDER BY y.expiry NULLS LAST,y.lot_code) FROM (SELECT b.lot_code,min(t.expiry_date) AS expiry"
+    + " FROM medicuria_operations.stock_balances b LEFT JOIN medicuria_operations.stock_lots t ON t.cell_id=b.cell_id AND t.facility_id=b.facility_id AND t.item_id=b.item_id AND t.lot_code=b.lot_code"
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND b.on_hand>0 GROUP BY b.lot_code) y) END AS lot,"
     + "r.reorder_point AS \"reorderPoint\",r.max_level AS \"maxLevel\",r.version AS \"reorderVersion\","
     + "p.title_fr AS \"titleFr\",p.purchase_unit AS \"purchaseUnit\",p.issue_unit AS \"issueUnit\","
     + "p.pack_factor::text AS \"packFactor\",p.lot_tracked AS \"lotTracked\",p.expiry_tracked AS \"expiryTracked\","
@@ -528,7 +532,8 @@ public final class StockOfficeService {
     + " WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.unit_code,i.fields->>'sku',p.par_id"), page.args(a.cell(), a.facility())));
  }
  public record CupboardRequest(long quantity, UUID commandId) {}
- /** The ward reports what its cupboard holds; the top-up figure follows. Never below zero input. */
+ /** The ward reports what its cupboard holds; the top-up figure follows. Never below zero input. Someone who may only request stock
+  *  (m22:request) reports the cupboard of their own department, never another's. */
  public Map<String, Object> setCupboard(OperationWorkflow.Actor a, UUID parId, CupboardRequest r) {
   requireAny(a, "m22:count", "m22:request", "m22:receive");
   if (parId == null || r == null || r.commandId() == null || r.quantity() < 0 || r.quantity() > 1_000_000_000)
@@ -536,6 +541,11 @@ public final class StockOfficeService {
   return store.scoped(a, () -> {
    var rows = jdbc.queryForList("SELECT unit_code,item_id FROM medicuria_operations.stock_par_levels WHERE par_id=? FOR UPDATE", parId);
    if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!a.permissions().contains("m22:count") && !a.permissions().contains("m22:receive")) {
+    Long member = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_request_unit_members WHERE cell_id=? AND facility_id=? AND unit_code=? AND actor_id=?",
+      Long.class, a.cell(), a.facility(), rows.getFirst().get("unit_code"), a.actor());
+    if (member == null || member == 0) throw new WorkflowViolation("not_unit_member");
+   }
    jdbc.update("UPDATE medicuria_operations.stock_par_levels SET cupboard_quantity=?,updated_by=?,updated_at=clock_timestamp() WHERE par_id=?",
      r.quantity(), a.actor(), parId);
    audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "PAR_CUPBOARD_REPORTED", r.commandId(), "cupboard|" + parId + "|" + r.quantity());
@@ -657,9 +667,9 @@ public final class StockOfficeService {
    UUID item = r.itemId() != null ? r.itemId() : itemByName(a, title);
    if (item != null) stockItemForMove(a, item);
    if (expiry != null) {
-    if (!expiry.isAfter(LocalDate.now())) throw new WorkflowViolation("lot_expired");
+    if (!expiry.isAfter(store.hospitalToday())) throw new WorkflowViolation("lot_expired");
     long days = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "donation_min_shelf_life_days");
-    if (expiry.isBefore(LocalDate.now().plusDays(days)) && restriction == null)
+    if (expiry.isBefore(store.hospitalToday().plusDays(days)) && restriction == null)
      throw new WorkflowViolation("donation_short_dated");
    }
    var prev = jdbc.queryForList("SELECT donation_id FROM medicuria_operations.stock_donations WHERE received_by=? AND command_id=?", a.actor(), r.commandId());
@@ -710,7 +720,7 @@ public final class StockOfficeService {
     UUID item = d.get("item_id") != null ? (UUID) d.get("item_id") : itemByName(a, String.valueOf(d.get("item_title")));
     stockItemForMove(a, item);
     LocalDate expiry = d.get("expiry_date") == null ? null : ((java.sql.Date) d.get("expiry_date")).toLocalDate();
-    if (expiry != null && !expiry.isAfter(LocalDate.now())) throw new WorkflowViolation("lot_expired");
+    if (expiry != null && !expiry.isAfter(store.hospitalToday())) throw new WorkflowViolation("lot_expired");
     String no = numberOf(id);
     String lot = d.get("lot_code") == null ? no : (String) d.get("lot_code"), bin = binFor(a, item, (String) d.get("bin_code"));
     bringIn(a, item, lot, bin, num(d.get("quantity")), expiry, "RECEIVE", commandId, no);
@@ -786,7 +796,7 @@ public final class StockOfficeService {
     jdbc.update("UPDATE medicuria_operations.stock_loans SET status='OPEN',approved_by=?,item_id=? WHERE loan_id=?", a.actor(), item, id);
    } else {
     LocalDate expiry = l.get("expiry_date") == null ? null : ((java.sql.Date) l.get("expiry_date")).toLocalDate();
-    if (expiry != null && !expiry.isAfter(LocalDate.now())) throw new WorkflowViolation("lot_expired");
+    if (expiry != null && !expiry.isAfter(store.hospitalToday())) throw new WorkflowViolation("lot_expired");
     // The partner's goods keep their own batch so that exactly what came in can be handed back.
     String lot = l.get("lot_code") == null ? no : (String) l.get("lot_code"), bin = binFor(a, item, (String) l.get("bin_code"));
     bringIn(a, item, lot, bin, num(l.get("quantity")), expiry, "TRANSFER_IN", commandId, no);
@@ -1021,9 +1031,15 @@ public final class StockOfficeService {
 
  // ---------------------------------------------------------------- recalls
  public record RecallRequest(String lot, String reason, UUID commandId) {}
+ /**
+  * Who may stop the use of a batch: the storekeeper who receives and stores the goods (m22:receive), as well as those who correct the stock. A hold only takes
+  * the batch out of the usable stock: quantity and value stay. Ending it, the decision on it, destruction and every correction still need m22:adjust, and
+  * another person than the one who started it.
+  */
+ static void requireHold(OperationWorkflow.Actor a) { requireAny(a, "m22:receive", "m22:adjust"); }
  /** Holds every available unit of the lot (on_hand-reserved-held moves to held); V144+V520 keep held reconciled. */
  public Map<String, Object> startRecall(OperationWorkflow.Actor a, RecallRequest r) {
-  a.require("m22:adjust");
+  requireHold(a);
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_recall");
   String lot = code(r.lot()), reason = text(r.reason(), 500);
   try { return recallOnce(a, lot, reason, "RECALL", r.commandId()); }
@@ -1031,7 +1047,7 @@ public final class StockOfficeService {
  }
  /** Quarantine holds a batch in the same way, but is not a recall: departments are not asked, and closing it releases the stock. */
  public Map<String, Object> startQuarantine(OperationWorkflow.Actor a, RecallRequest r) {
-  a.require("m22:adjust");
+  requireHold(a);
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_recall");
   String lot = code(r.lot()), reason = text(r.reason(), 500);
   try { return recallOnce(a, lot, reason, "QUARANTINE", r.commandId()); }
@@ -1162,8 +1178,10 @@ public final class StockOfficeService {
   a.require("m22:adjust");
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_recall");
   return store.scoped(a, () -> {
-   var rows = jdbc.queryForList("SELECT status,lot_code,started_by,kind,pharmacist_decided_by FROM medicuria_operations.stock_recalls WHERE recall_id=? FOR UPDATE", id);
+   var rows = jdbc.queryForList("SELECT status,lot_code,started_by,kind,pharmacist_decided_by,closed_by FROM medicuria_operations.stock_recalls WHERE recall_id=? FOR UPDATE", id);
    if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   // The answer to the first try was lost: the same person gets the closed recall again, and nothing is written twice.
+   if ("CLOSED".equals(rows.getFirst().get("status")) && a.actor().equals(rows.getFirst().get("closed_by"))) return recallView(id);
    if (!"OPEN".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("recall_already_closed");
    if (a.actor().equals(rows.getFirst().get("started_by"))) throw new WorkflowViolation("maker_checker_denied");
    // Only what was not destroyed or sent back is still held.
@@ -1256,7 +1274,7 @@ public final class StockOfficeService {
      + " FROM medicuria_operations.stock_periods WHERE cell_id=? AND facility_id=? ORDER BY period_month DESC LIMIT 36",
      a.cell(), a.facility());
    List<Map<String, Object>> out = new ArrayList<>(rows);
-   String current = LocalDate.now().withDayOfMonth(1).toString();
+   String current = store.hospitalToday().withDayOfMonth(1).toString();
    if (out.stream().noneMatch(r -> current.equals(r.get("month")))) {
     Map<String, Object> cur = new LinkedHashMap<>();
     cur.put("month", current); cur.put("state", "OPEN");
@@ -1436,13 +1454,17 @@ public final class StockOfficeService {
  }
 
  // ---------------------------------------------------------------- intake quarantine decisions (GRN stock)
+ /** The record that holds the batch besides the inspection (RECALL, QUARANTINE or EXCURSION) and its reason; null when there is none. */
+ private static final String OPEN_RECALL="(SELECT r.kind FROM medicuria_operations.stock_recalls r WHERE r.cell_id=h.cell_id AND r.facility_id=h.facility_id"
+  +" AND r.lot_code=h.lot_code AND r.status='OPEN' ORDER BY r.created_at LIMIT 1) AS \"openRecallKind\",(SELECT r.reason FROM medicuria_operations.stock_recalls r"
+  +" WHERE r.cell_id=h.cell_id AND r.facility_id=h.facility_id AND r.lot_code=h.lot_code AND r.status='OPEN' ORDER BY r.created_at LIMIT 1) AS \"openRecallReason\" ";
  public List<Map<String,Object>> intakeHolds(OperationWorkflow.Actor a,int limit){
   a.require("m22:read"); bounded(limit);
   return store.scoped(a,()->jdbc.queryForList(
    "SELECT h.hold_id::text AS \"holdId\",r.receipt_ref AS \"receiptRef\",h.line_no AS \"lineNo\",i.fields->>'sku' AS sku,"
    +"i.fields->>'title' AS title,h.stock_item_id::text AS \"itemId\",h.lot_code AS lot,h.bin_code AS bin,h.quantity,h.state,"
    +"h.received_by::text AS \"receivedBy\",h.released_by::text AS \"releasedBy\",h.released_at::text AS \"releasedAt\","
-   +"h.decision_note AS \"decisionNote\",h.created_at::text AS \"createdAt\" "
+   +"h.decision_note AS \"decisionNote\",h.created_at::text AS \"createdAt\","+OPEN_RECALL
    +"FROM medicuria_operations.stock_intake_holds h "
    +"JOIN medicuria_operations.procurement_receipts r ON r.receipt_id=h.receipt_id "
    +"JOIN medicuria_operations.items i ON i.cell_id=h.cell_id AND i.facility_id=h.facility_id AND i.id=h.stock_item_id "
@@ -1450,7 +1472,7 @@ public final class StockOfficeService {
    a.cell(),a.facility(),limit));
  }
  public record IntakeDecisionRequest(String decisionNote,UUID commandId){}
- /** Second-person inspection of quarantined GRN stock: release makes it available, reject removes it
+ /** Second-person inspection of quarantined GRN stock: release makes it available (or leaves it with an open recall of the batch), reject removes it
   *  with an offsetting RECEIVE/DECREASE ledger row. The receiver can never decide their own intake. */
  public Map<String,Object> decideIntake(OperationWorkflow.Actor a,UUID holdId,boolean release,IntakeDecisionRequest r){
   a.require("m22:adjust");
@@ -1478,6 +1500,8 @@ public final class StockOfficeService {
     if(jdbc.update("UPDATE medicuria_operations.stock_balances SET held=held-?,version=version+1 "
      +"WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",qty,item,lot,bin,num(bal.getFirst().get("version")))!=1)
      throw new WorkflowViolation("stale_stock_balance");
+    // The inspection passed, but a recall of the batch is open: the recall holds it from now on, until the recall is closed.
+    StockControlService.keepHeldByRecall(jdbc,a,item,lot,bin,qty);
    }else{
     if(jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand-?,held=held-?,version=version+1 "
      +"WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",qty,qty,item,lot,bin,num(bal.getFirst().get("version")))!=1)
@@ -1497,7 +1521,7 @@ public final class StockOfficeService {
  private Map<String,Object> intakeView(UUID holdId){
   return jdbc.queryForMap("SELECT h.hold_id::text AS \"holdId\",h.stock_item_id::text AS \"itemId\",h.lot_code AS lot,"
    +"h.bin_code AS bin,h.quantity,h.state,h.received_by::text AS \"receivedBy\",h.released_by::text AS \"releasedBy\","
-   +"h.released_at::text AS \"releasedAt\",h.decision_note AS \"decisionNote\" "
+   +"h.released_at::text AS \"releasedAt\",h.decision_note AS \"decisionNote\","+OPEN_RECALL
    +"FROM medicuria_operations.stock_intake_holds h WHERE h.hold_id=?",holdId);
  }
 
@@ -1566,7 +1590,7 @@ public final class StockOfficeService {
    long freqA=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_a_days");
    long freqB=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_b_days");
    long freqC=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_c_days");
-   java.time.LocalDate today=java.time.LocalDate.now();
+   java.time.LocalDate today=store.hospitalToday();
    for(var row:rows){
     long freq="A".equals(row.get("abcClass"))?freqA:"B".equals(row.get("abcClass"))?freqB:freqC;
     row.put("frequencyDays",freq);
@@ -1643,6 +1667,7 @@ public final class StockOfficeService {
    adj,a.cell(),a.facility(),item,lot,bin,direction,Math.abs(variance),narrative.length()>500?narrative.substring(0,500):narrative,countId,
    num(bal.getFirst().get("version")),c.get("requested_by"),commandId);
   jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=?,version=version+1 WHERE item_id=? AND lot_code=? AND bin_code=?",next,item,lot,bin);
+  if(variance>0)StockControlService.keepHeldByRecall(jdbc,a,item,lot,bin,variance);
   jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,"
    +"movement,quantity,actor_id,command_id,reference_code,adjustment_id,direction) VALUES (?,?,?,?,?,?,'ADJUST',?,?,?,?,?,?)",
    UUID.randomUUID(),a.cell(),a.facility(),item,lot,bin,Math.abs(variance),a.actor(),commandId,"ADJ-"+adj,adj,direction);
@@ -1802,7 +1827,7 @@ public final class StockOfficeService {
  /** Cold-chain excursion: holds every available unit of the lot like a recall (kind=EXCURSION) until the
   *  pharmacist records a decision and the hold is closed by another person. */
  public Map<String,Object> startExcursion(OperationWorkflow.Actor a,ExcursionRequest r){
-  a.require("m22:adjust");
+  requireHold(a);
   if(r==null||r.commandId()==null)throw new WorkflowViolation("invalid_excursion");
   String lot=code(r.lot()),reason=text(r.reason(),500);
   try{return excursionOnce(a,lot,reason,r.commandId());}

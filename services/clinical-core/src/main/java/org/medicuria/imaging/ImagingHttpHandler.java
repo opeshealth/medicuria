@@ -20,6 +20,7 @@ import org.medicuria.security.TrustedAccessContext;
  * every method, answers 503 {"code":"module_not_authorized"} before any header, token or body is looked at.
  * Scope (tenant, facility, actor, capabilities) comes only from the verified bearer; scope headers and scope fields are refused. Closed JSON bodies, bounded size.
  *
+ *   GET  /api/v1/imaging/patients/{patientId}/{requests|results}
  *   GET  /api/v1/imaging/worklists/{requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers}
  *   GET  /api/v1/imaging/requests/{id}                         request, bookings, acquisition, report versions, hash-chained history
  *   POST /api/v1/imaging/requests                              S02 submit request (+ screening outcome)
@@ -53,6 +54,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String P="^/api/v1/imaging/";
  private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail|my-drafts|summary)$");
+ private static final Pattern PATIENT_LIST=Pattern.compile(P+"patients/("+U+")/(requests|results)$");
  private static final Pattern REQUEST=Pattern.compile(P+"requests/("+U+")$");
  private static final Pattern REQUESTS=Pattern.compile(P+"requests$");
  private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject|measurements|arrival-screening|arrival-screening-review)$");
@@ -114,11 +116,11 @@ public final class ImagingHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied","forbidden","separation_of_duties","not_recipient"->403;
    case "not_found"->404;
-   case "payment_required"->409;
-   case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
-        "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired","vetting_required","critical_unacknowledged","alert_closed","already_arrived","already_released","insufficient_stock","arrival_screening_not_cleared","machine_out_of_service"->409;
+   case "payment_required","payment_price_missing"->409;
+   case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","patient_deceased","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
+        "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired","vetting_required","critical_unacknowledged","alert_closed","already_arrived","already_released","insufficient_stock","arrival_screening_not_cleared","arrival_screening_required","machine_out_of_service"->409;
    case "invalid_request","invalid_review","invalid_screening","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
-        "configuration_not_active","screening_protocol_not_configured","screening_incomplete","contrast_answer_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured","read_back_required","receiver_required","invalid_attempt","invalid_vetting","invalid_check_in","invalid_release","invalid_repeat_reject","invalid_measurement","invalid_price_request","invalid_settings","invalid_filter","invalid_machine","invalid_maintenance","invalid_badge","invalid_stock"->422;
+        "configuration_not_active","screening_protocol_not_configured","screening_incomplete","screening_reason_required","contrast_answer_required","machine_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured","read_back_required","receiver_required","invalid_attempt","invalid_vetting","invalid_check_in","invalid_release","invalid_repeat_reject","invalid_measurement","invalid_price_request","invalid_settings","invalid_filter","invalid_machine","invalid_maintenance","invalid_badge","invalid_stock"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable
   };
  }
@@ -143,8 +145,9 @@ public final class ImagingHttpHandler implements HttpHandler {
      isMaintenance=MAINTENANCE.matcher(path).matches(),isMaintenanceCmd=MAINTENANCE_CMD.matcher(path).matches(),
      isBadges=BADGES.matcher(path).matches(),isBadgeCmd=BADGE_CMD.matcher(path).matches(),
      isStockItems=STOCK_ITEMS.matcher(path).matches(),isStockCmd=STOCK_CMD.matcher(path).matches(),isPriceRequest=PRICE_REQUESTS.matcher(path).matches();
-   if(!(isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd||isSync||isPatientId||isPatientIdCmd||isCriticalAlerts||isCriticalCmd||isSettingsRead||isScheduleGrid||isMachines||isMachineCmd||isMaintenance||isMaintenanceCmd||isBadges||isBadgeCmd||isStockItems||isStockCmd||isPriceRequest)){send(x,404,problem(404,"not_found"),rid);return;}
-   boolean read=isWorklist||isRequest||isConfigList||isCriticalAlerts||isScheduleGrid||(isSettingsRead&&"GET".equals(method));
+   Matcher patientList=PATIENT_LIST.matcher(path);boolean isPatientList=patientList.matches();
+   if(!(isPatientList||isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd||isSync||isPatientId||isPatientIdCmd||isCriticalAlerts||isCriticalCmd||isSettingsRead||isScheduleGrid||isMachines||isMachineCmd||isMaintenance||isMaintenanceCmd||isBadges||isBadgeCmd||isStockItems||isStockCmd||isPriceRequest)){send(x,404,problem(404,"not_found"),rid);return;}
+   boolean read=isPatientList||isWorklist||isRequest||isConfigList||isCriticalAlerts||isScheduleGrid||(isSettingsRead&&"GET".equals(method));
    if(isSettingsRead&&method.equals("POST")&&!isSettingsCmd){send(x,405,problem(405,"method_not_allowed"),rid);return;}
    String rawQuery=uri.getRawQuery(),alertState="open";java.time.LocalDate scheduleDay=null;
    if(isCriticalAlerts&&"GET".equals(method)){
@@ -152,7 +155,7 @@ public final class ImagingHttpHandler implements HttpHandler {
     else if(rawQuery.equals("state=all"))alertState="all";
     else{send(x,400,problem(400,"invalid_request"),rid);return;}
    }else if(isScheduleGrid&&"GET".equals(method)){
-    if(rawQuery==null)scheduleDay=java.time.LocalDate.now(clock);
+    if(rawQuery==null)scheduleDay=null; // today in the hospital, once the caller is known
     else if(rawQuery.matches("day=[0-9]{4}-[0-9]{2}-[0-9]{2}")){try{scheduleDay=java.time.LocalDate.parse(rawQuery.substring(4));}catch(RuntimeException e){send(x,400,problem(400,"invalid_request"),rid);return;}}
     else{send(x,400,problem(400,"invalid_request"),rid);return;}
    }else if(rawQuery!=null){send(x,404,problem(404,"not_found"),rid);return;}
@@ -181,18 +184,19 @@ public final class ImagingHttpHandler implements HttpHandler {
    var svc=services.create(connections.forActor(a));
    try{
     if(isWorklist)send(x,200,"{\"items\":"+ImagingJson.render(svc.list(a,worklist.group(1)))+"}",rid);
+    else if(isPatientList)send(x,200,"{\"items\":"+ImagingJson.render(svc.patientList(a,UUID.fromString(patientList.group(1)),patientList.group(2)))+"}",rid);
     else if(isRequest)send(x,200,ImagingJson.render(svc.detail(a,UUID.fromString(request.group(1)))),rid);
     else if(isCriticalAlerts)send(x,200,"{\"items\":"+ImagingJson.render(svc.listCriticalAlerts(a,alertState,now))+"}",rid);
-    else if(isScheduleGrid)send(x,200,ImagingJson.render(svc.scheduleGrid(a,scheduleDay)),rid);
+    else if(isScheduleGrid)send(x,200,ImagingJson.render(svc.scheduleGrid(a,scheduleDay==null?org.medicuria.safety.HospitalDay.of(a,clock.instant()):scheduleDay)),rid);
     else if(isSettingsRead&&method.equals("GET"))send(x,200,ImagingJson.render(svc.imagingSettingsView(a)),rid);
     else if(isConfigList){
      String kind=switch(configList.group(1)){case "screening-protocols"->"SCREENING_PROTOCOL";case "report-templates"->"REPORT_TEMPLATE";case "scheduling-resources"->"SCHEDULING_RESOURCE";case "pacs-connections"->"PACS_CONNECTION";default->"CRITICAL_FINDING_DEFINITION";};
      String items=ImagingJson.render(svc.listConfig(a,kind));
      send(x,200,"{\"items\":"+items+("PACS_CONNECTION".equals(kind)?",\"credentials\":"+ImagingJson.render(svc.pacsCredentials(a)):"")+"}",rid);
     }else if(isRequests){
-     allow(body,Set.of("commandId","patientId","encounterId","procedureSystem","procedureCode","procedureDisplay","modalityCode","priority","indication","contrastRequired","screeningOutcome","screeningAnswers"),Set.of());
+     allow(body,Set.of("commandId","patientId","encounterId","procedureSystem","procedureCode","procedureDisplay","modalityCode","priority","indication","contrastRequired","screeningOutcome","screeningAnswers"),Set.of("screeningConfirmReason"));
      var r=svc.createRequest(a,uuid(body.get("commandId")),new ImagingJdbc.RequestInput(uuid(body.get("patientId")),uuid(body.get("encounterId")),text(body,"procedureSystem"),text(body,"procedureCode"),
-       text(body,"procedureDisplay"),text(body,"modalityCode"),text(body,"priority"),text(body,"indication"),bool(body,"contrastRequired"),text(body,"screeningOutcome"),object(body,"screeningAnswers")),now);
+       text(body,"procedureDisplay"),text(body,"modalityCode"),text(body,"priority"),text(body,"indication"),bool(body,"contrastRequired"),text(body,"screeningOutcome"),object(body,"screeningAnswers")),optText(body,"screeningConfirmReason"),now);
      reply(x,r,"requestId",rid);
     }else if(isRequestCmd)requestCommand(x,svc,a,UUID.fromString(requestCmd.group(1)),requestCmd.group(2),body,now,rid);
     else if(isReportCmd)reportCommand(x,svc,a,UUID.fromString(reportCmd.group(1)),reportCmd.group(2),body,now,rid);
@@ -218,10 +222,11 @@ public final class ImagingHttpHandler implements HttpHandler {
       reply(x,svc.recordCriticalAttempt(a,uuid(body.get("commandId")),UUID.fromString(m.group(1)),text(body,"methodCode"),text(body,"outcomeCode"),optUuid(body,"reachedStaffId"),now),"attemptId",rid);
      }
     }else if(isSettingsCmd){
-     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode","riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival"));
-     ImagingJdbc.WorkflowRules rules=body.containsKey("riskyScreeningSecondPerson")||body.containsKey("onlyOrderingDoctorAcknowledges")||body.containsKey("paymentBeforeScan")||body.containsKey("sonographerPreliminaryReports")||body.containsKey("scanAfterArrival")
+     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode","riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired","dateLocale"));
+     ImagingJdbc.WorkflowRules rules=body.containsKey("riskyScreeningSecondPerson")||body.containsKey("onlyOrderingDoctorAcknowledges")||body.containsKey("paymentBeforeScan")||body.containsKey("sonographerPreliminaryReports")||body.containsKey("scanAfterArrival")||body.containsKey("arrivalQuestionsRequired")||body.containsKey("machineRequired")||body.containsKey("dateLocale")
       ?new ImagingJdbc.WorkflowRules(bool(body,"riskyScreeningSecondPerson"),bool(body,"onlyOrderingDoctorAcknowledges"),bool(body,"paymentBeforeScan"),bool(body,"sonographerPreliminaryReports"),
-       body.containsKey("scanAfterArrival")?(Boolean)bool(body,"scanAfterArrival"):null):null;
+       body.containsKey("scanAfterArrival")?(Boolean)bool(body,"scanAfterArrival"):null,body.containsKey("arrivalQuestionsRequired")?(Boolean)bool(body,"arrivalQuestionsRequired"):null,
+       body.containsKey("machineRequired")?(Boolean)bool(body,"machineRequired"):null,optText(body,"dateLocale")):null;
      send(x,201,ImagingJson.render(svc.changeImagingSettings(a,uuid(body.get("commandId")),integer(body,"ackMinutes"),optText(body,"escalateToRoleCode"),bool(body,"vettingRequired"),text(body,"reasonCode"),rules,now)),rid);
     }else if(isMachines){
      allow(body,Set.of("commandId","code","name","room","modalityCode"),Set.of("model","serialNumber","aeTitle","nextServiceDate"));
@@ -264,6 +269,7 @@ public final class ImagingHttpHandler implements HttpHandler {
    }
   }catch(ImagingRefusal r){
    int st=statusFor(r.code());send(x,st,problem(st,r.code()),rid);
+  }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
  }
 
@@ -282,10 +288,10 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "acquire"->{
     // The study reference and modality default to the ones on the scanner worklist; contrast and dose are what the technologist records (W5-07).
     // Item 119: machineId (optional) names the machine used, from the department's machine register.
-    allow(b,Set.of("commandId","outcome","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of("studyInstanceUid","modalityCode","contrastGiven","contrastAgent","contrastVolumeMl","ctdiVolMgy","dlpMgyCm","dapGyCm2","fluoroSeconds","rejectedCount","rejectReasonCode","machineId"));
+    allow(b,Set.of("commandId","outcome","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of("studyInstanceUid","modalityCode","contrastGiven","contrastAgent","contrastVolumeMl","ctdiVolMgy","dlpMgyCm","dapGyCm2","fluoroSeconds","rejectedCount","rejectReasonCode","machineId","paymentOverrideReason"));
     var acquired=svc.acquire(a,uuid(b.get("commandId")),id,new ImagingJdbc.AcquisitionInput(optText(b,"studyInstanceUid"),text(b,"outcome"),optText(b,"modalityCode"),integer(b,"numberOfSeries"),
       integer(b,"numberOfInstances"),instant(b,"performedAt"),bool(b,"identityConfirmed"),b.get("contrastGiven")==null?null:bool(b,"contrastGiven"),optText(b,"contrastAgent"),
-      decimal(b,"contrastVolumeMl"),decimal(b,"ctdiVolMgy"),decimal(b,"dlpMgyCm"),decimal(b,"dapGyCm2"),b.get("fluoroSeconds")==null?null:integer(b,"fluoroSeconds"),b.get("rejectedCount")==null?null:integer(b,"rejectedCount"),optText(b,"rejectReasonCode")),integer(b,"expectedVersion"),optUuid(b,"machineId"),now);
+      decimal(b,"contrastVolumeMl"),decimal(b,"ctdiVolMgy"),decimal(b,"dlpMgyCm"),decimal(b,"dapGyCm2"),b.get("fluoroSeconds")==null?null:integer(b,"fluoroSeconds"),b.get("rejectedCount")==null?null:integer(b,"rejectedCount"),optText(b,"rejectReasonCode")),integer(b,"expectedVersion"),optUuid(b,"machineId"),optText(b,"paymentOverrideReason"),now);
     svc.afterScheduleChange(a,id);reply(x,acquired,"acquisitionId",rid);}
    // Item 118: the safety screening asked again when the patient arrives, and the reviewer's decision on one sent for review.
    case "arrival-screening"->{
@@ -308,8 +314,8 @@ public final class ImagingHttpHandler implements HttpHandler {
     allow(b,Set.of("commandId"),Set.of("note"));
     reply(x,svc.resend(a,uuid(b.get("commandId")),id,optText(b,"note"),now),"requestId",rid);}
    case "check-in"->{
-    allow(b,Set.of("commandId","expectedVersion","nameConfirmed","dobConfirmed","examConfirmed","preparation"),Set.of("paymentReceiptRef"));
-    reply(x,svc.checkIn(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.CheckInInput(bool(b,"nameConfirmed"),bool(b,"dobConfirmed"),bool(b,"examConfirmed"),text(b,"preparation"),optText(b,"paymentReceiptRef")),now),"requestId",rid);}
+    allow(b,Set.of("commandId","expectedVersion","nameConfirmed","dobConfirmed","examConfirmed","preparation"),Set.of("paymentReceiptRef","paymentOverrideReason"));
+    reply(x,svc.checkIn(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.CheckInInput(bool(b,"nameConfirmed"),bool(b,"dobConfirmed"),bool(b,"examConfirmed"),text(b,"preparation"),optText(b,"paymentReceiptRef"),optText(b,"paymentOverrideReason")),now),"requestId",rid);}
    case "no-show"->{
     allow(b,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
     var missed=svc.noShow(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),text(b,"reasonCode"),now);

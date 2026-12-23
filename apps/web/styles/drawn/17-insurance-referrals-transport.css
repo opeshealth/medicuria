@@ -495,7 +495,7 @@
 .dw-17 .button-quiet:disabled{background:none;border-color:transparent}
 .dw-17 .button svg,.dw-17 .button-primary svg,.dw-17 .button-secondary svg,.dw-17 .button-quiet svg,.dw-17 .button-danger svg,.dw-17 button svg{width:var(--icon-md);height:var(--icon-md);flex:none}
 /* flat: no glow, blur or moving light */
-.dw-17 #gate{background:#073656!important}.dw-17 #gate .gform,.dw-17 #gate [class*=g]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}.dw-17 #gate .gform{background:#0B4468!important;border-radius:8px!important;animation:none!important}.dw-17 #gate .gecg .run{animation:none!important}.dw-17,.dw-17 *{box-shadow:none!important;text-shadow:none!important}
+.dw-17 #gate{background:#073656!important}.dw-17 #gate .gform,.dw-17 #gate [class*=g]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}.dw-17 #gate .gform{background:#0B4468!important;border-radius:8px!important;animation:none!important}.dw-17 #gate .gecg .run{animation:none!important}.dw-17, .dw-17 *{box-shadow:none!important;text-shadow:none!important}
 .dw-17 .lh .title{margin:14px 0 10px;background:none;color:var(--navy);border:1px solid var(--navy);border-left:1px solid var(--navy);padding:8px 14px}
 .dw-17 .su-nav button{display:flex;gap:10px;align-items:center;min-height:44px;padding:0 12px;border:0;border-left:1px solid transparent;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .dw-17 .mp{display:flex;flex-direction:column;gap:14px;color:#172B4D;font-size:14px;text-align:left}

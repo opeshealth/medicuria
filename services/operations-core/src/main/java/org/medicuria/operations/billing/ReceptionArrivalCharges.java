@@ -36,13 +36,17 @@ public class ReceptionArrivalCharges {
  static final Set<String> INTENTS=Set.of("SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER");
  private static final int PAGE=500;
  /** Parameters: tenant, facility, after-time, after-ref. Only identified arrivals still REGISTERED (a cancelled arrival is not charged). */
- static final String SQL="SELECT e.aggregate_id AS ref,a.patient_id,e.created_at AS at,a.payment_intent,a.pay_later_reason,a.updated_by "+
+ static final String SQL="SELECT e.aggregate_id AS ref,a.patient_id,e.created_at AS at,a.payment_intent,a.pay_later_reason,a.updated_by,a.visit_type "+
   "FROM clinical_outbox e JOIN consultation_arrivals a ON a.tenant_id=e.tenant_id AND a.facility_id=e.facility_id AND a.arrival_id=e.aggregate_id "+
   "WHERE e.tenant_id=? AND e.facility_id=? AND e.aggregate_type='consultation_arrival' AND e.event_type='consultation.arrival.identified' "+
   "AND a.state='REGISTERED' AND a.patient_id IS NOT NULL AND (e.created_at,e.aggregate_id)>(?,?::uuid) ORDER BY e.created_at,e.aggregate_id LIMIT "+PAGE;
 
  /** One identified arrival as read from the clinical side. */
- record Arrival(UUID arrivalRef,UUID patientRef,Instant identifiedAt,String intent,String payLaterReason,UUID decidedBy){}
+ record Arrival(UUID arrivalRef,UUID patientRef,Instant identifiedAt,String intent,String payLaterReason,UUID decidedBy,String visitType){
+  Arrival(UUID arrivalRef,UUID patientRef,Instant identifiedAt,String intent,String payLaterReason,UUID decidedBy){this(arrivalRef,patientRef,identifiedAt,intent,payLaterReason,decidedBy,null);}
+  /** An emergency by its visit type or by the payment choice, as the clinical rule reads it (V1249). */
+  boolean emergency(){return "EMERGENCY".equals(visitType)||"EMERGENCY_PAY_LATER".equals(intent);}
+ }
 
  private final BillingCore core;
  private final ChargeCaptureService capture;
@@ -71,7 +75,7 @@ public class ReceptionArrivalCharges {
   OperationWorkflow.Actor actor=ChargeCaptureService.principal(cell,facility);boolean insured="INSURANCE_CHECKED".equals(a.intent());
   return core.scoped(actor,()->{
    boolean stored=core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_arrivals(cell_id,facility_id,arrival_ref,patient_ref,emergency,insurance_checked,identified_at) "+
-    "VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,a.arrivalRef(),a.patientRef(),"EMERGENCY_PAY_LATER".equals(a.intent()),insured,Timestamp.from(a.identifiedAt()))==1;
+    "VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,a.arrivalRef(),a.patientRef(),a.emergency(),insured,Timestamp.from(a.identifiedAt()))==1;
    if(stored&&insured){
     Map<String,Object> detail=new LinkedHashMap<>();detail.put("arrivalRef",a.arrivalRef().toString());
     if(a.decidedBy()!=null)detail.put("decidedBy",a.decidedBy().toString());
@@ -94,7 +98,7 @@ public class ReceptionArrivalCharges {
     p.setQueryTimeout(30);p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
     List<Arrival> page=new ArrayList<>();
     try(ResultSet r=p.executeQuery()){
-     while(r.next())page.add(new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getTimestamp(3).toInstant(),r.getString(4),r.getString(5),r.getObject(6,UUID.class)));
+     while(r.next())page.add(new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getTimestamp(3).toInstant(),r.getString(4),r.getString(5),r.getObject(6,UUID.class),r.getString(7)));
     }
     for(Arrival a:page){
      try{if(keep.test(a))stored++;}

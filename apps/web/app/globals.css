@@ -193,6 +193,8 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
  table.list-rows td[data-time],table.list-rows td[data-action]{inline-size:auto;white-space:normal}
  table.list-rows td[data-action] :is(a,button){min-block-size:var(--control-height-touch)}
  /* Everything after the label stands under the first value, never back under the label; a chip keeps its own width. */
+ /* The drawn tables name their heading in data-l only: without this the phone card shows a value with no word beside it. */
+ table.list-rows.list-rows td[data-l]:not([data-label],[data-l=""],[data-action])::before{content:attr(data-l)}
  table.list-rows td[data-label]>*{grid-column:2;justify-self:start;min-inline-size:0;max-inline-size:100%}
  /* The drawn lists carry both classes. The drawing's phone rule (.dw-n .cx-tb td: plain blocks) met the labelled card above: the label ran into
     the value ("WhyEmergency"), the row edges showed inside the card and the row button shrank to a sliver. One card on every account: who first
@@ -202,10 +204,27 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
  table.list-rows.cx-tb.cx-tb :is(td:not([data-label]),td[data-action],td:has(>.cx-who)){grid-template-columns:minmax(0,1fr)}
  table.list-rows.cx-tb.cx-tb :is(td:not([data-label]),td[data-action],td:has(>.cx-who))::before{content:none}
  table.list-rows.cx-tb.cx-tb :is(td:not([data-label]),td[data-action],td:has(>.cx-who))>*{grid-column:1;justify-self:stretch}
+ table.list-rows.cx-tb.cx-tb .cx-who>*{min-inline-size:0}
+ table.list-rows.cx-tb.cx-tb .cx-who b{white-space:normal;overflow-wrap:anywhere}
  table.list-rows.cx-tb.cx-tb td>.pill{justify-self:start}
  table.list-rows.cx-tb.cx-tb td[data-action] :is(a,button){min-block-size:var(--control-height-touch);inline-size:auto;max-inline-size:100%;justify-content:center}
  table.list-rows.cx-tb.cx-tb tr[data-urgent]:not([data-urgent="false"]){border-color:var(--danger)}
+ /* The drawings name the column of a phone card with data-l: the rule for cells without data-label hid that name. A cell of buttons only has none. */
+ .cx-tb>table.list-rows td[data-l]:not([data-label],:first-child,:has(>div>:is(a,button).b:first-child))::before{content:attr(data-l)}
+ .cx-tb>table.list-rows td[data-l]:not([data-label]):has(>div>:is(a,button).b:first-child)::before{content:none}
+ table.list-rows.cx-tb.cx-tb td[data-l]:not([data-label],[data-action],:first-child,:has(>.cx-who)){grid-template-columns:minmax(0,38%) minmax(0,1fr)}
+ table.list-rows.cx-tb.cx-tb td[data-l]:not([data-label],[data-action],:first-child,:has(>.cx-who))::before{content:attr(data-l)}
+ table.list-rows.cx-tb.cx-tb td[data-l]:not([data-label],[data-action],:first-child,:has(>.cx-who))>*{grid-column:2;justify-self:start}
 }
+/* The generated drawing sheets break a table cell inside a word ("Occupie|d", "23/12/202|6"); on a desktop a column is as wide as its longest word. */
+@media(min-width:1200px){table.list-rows.list-rows.list-rows td{overflow-wrap:break-word}}
+@media(min-width:768px){table.list-rows.list-rows.list-rows td>:is(.b,.pill){white-space:nowrap}}
+/* A drawn list card has no inner space of its own: its title, note and tools keep the distance the drawing gives to its search bar. */
+.cx-card.cx-list.cx-list>:is(.ch,.fnote,.listtools){margin:var(--space-3) 14px}
+/* On a phone a filter takes the width its longest choice needs ("Working here"), on a line of its own where two do not fit beside each other. */
+@media(max-width:900px){.cx-bar.fil.fil>.fsel{flex:1 1 max-content;max-inline-size:100%}}
+/* On a phone the filter chips slide sideways; they are never squeezed into each other. */
+.cx-chips.cx-chips>button{flex:none}
 button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="true"],.button-secondary[aria-disabled="true"],.button-danger[aria-disabled="true"]{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
 .button-quiet:disabled{background:none;border-color:transparent}
 .button svg,.button-primary svg,.button-secondary svg,.button-quiet svg,.button-danger svg,button svg{width:var(--icon-md);height:var(--icon-md);flex:none}
@@ -229,6 +248,8 @@ button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="tru
 /* WCAG 2.2 SC 2.4.11, technique C43: skip destinations and focused content scroll clear of the sticky staff header.
    Off while the header itself has focus, so using its controls never moves the page. */
 html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-padding-block-start:calc(var(--nav-top,64px) + 8px)}
+/* The same at the foot of the screen, where the phone menu bar covers the last 57px. */
+@media(max-width:900px){html:has([data-shell-mbar]){scroll-padding-block-end:calc(64px + env(safe-area-inset-bottom))}}
 .locale-switch{border:0;display:flex;gap:4px;padding:0;margin:0 0 0 auto;min-width:max-content}
 .locale-switch button{min-width:var(--control-height);min-height:var(--control-height);background:var(--surface);color:var(--text);padding:8px}
 .locale-switch button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
@@ -372,7 +393,7 @@ html body dialog:modal :is(h2,h3){font-size:var(--type-section-title);line-heigh
 
 /* Icons take the action colour. Inside a button, link-button, badge or disabled control they take the colour of its label. */
 :where(svg.lucide){color:var(--action)}
-:where(button,.button,.button-primary,.button-secondary,.button-quiet,.button-danger,[class*="primary"],[class*="Primary"],[aria-disabled="true"]) :where(svg.lucide){color:inherit}
+:where(button,.btn.p,.sm.p,.button,.button-primary,.button-secondary,.button-quiet,.button-danger,[class*="primary"],[class*="Primary"],[aria-disabled="true"]) :where(svg.lucide){color:inherit}
 
 /* Pickers and queue links: a select never stretches to the height of its neighbour; links styled as buttons carry no underline. */
 [data-encounter-picker] select,[data-patient-picker] select{align-self:start;height:auto;min-height:var(--control-height)}
@@ -409,7 +430,7 @@ html[data-medicuria-theme="dark"]{
  color-scheme:dark;
  --canvas:#0B1220;--surface:#131E30;--surface-subtle:#1A273D;--surface-hover:#1E2E48;--surface-pressed:#273A58;--overlay:rgba(2,6,14,.66);
  --text:#E6EDF6;--muted:#9FB1C8;--navy:#D7E5F5;--link:#7AB4FF;
- --border:#253650;--border-strong:#364C6D;--control-border:#7C8FAB;--focus:#60A5FA;
+ --border:#253650;--border-strong:#364C6D;--control-border:#7C8FAB;--focus:#60A5FA;--kbd-text:#9FB1C8;--link-strong:#A9CCFF;--person-icon:#9FC3E6;
  /* total-doctor-pages: dark values of the record rule and staff ID card colours. */
  --record-rule:#5C6B80;--card-teal:#2BA8B9;--card-deep:#6FA8CC;--card-gold:#D4AF5F;--card-tint:#1C3440;--card-chip:#1A2D38;
  --selected-bg:#1B365D;--selected-fg:#DBEAFE;
@@ -427,6 +448,14 @@ html[data-medicuria-theme="dark"]{
   --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:#B42318;--danger-bg:#FFFFFF;--warning:#854D0E;--warning-bg:#FFFFFF;--info:#174EA6;--info-bg:#FFFFFF;--success:#166534;--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
 }
 
+/* 22 Dec: readable drawn screens (WCAG 2.2 AA). The drawn sheets (styles/drawn) are generated from the drawings and are not edited by hand; here the
+   outline of their fields reaches 3:1 against the page and their smallest words are 12px. Printed papers and receipts keep their own sizes. */
+[class*="dw-"][class] :is(.in,.ph-q):not([aria-invalid="true"]),[class*="dw-"][class] :is(.ph-f,.mp-box,.mc-date) :is(input,select,textarea):not([aria-invalid="true"]){border-color:var(--control-border)}
+[class*="dw-"][class] :is(.nt-tbb,.new,.day,.cx-steps li,.cx-cols em,.cx-cols span),:is(.dw-5 .pill,.dw-6 .av,.dw-6 .rows th,.dw-6 .steps div)[class],.dw-6[class] .rows th[scope],.dw-6[class] .steps>div{font-size:12px}
+
+/* The pulse line behind the sign-in form runs once (5 seconds) and then rests (WCAG 2.2.2). */
+.dw-2[class] #gate .gecg .run{animation-iteration-count:1}
+
 /* 19 Dec: My profile > Preferences > Text size "Large" (workforce preferences textSize); standard changes nothing */
 /* 22 Dec: the size pages are shown at. --page-zoom is the one factor; --window-h and --window-w are the window in the zoomed page's own pixels, for what
    fills it (sidebar, drawers, lock screen). As drawn (setting m29.display.pageSize, data-page-size on the shell) the owner's 1672px drawing is fitted to
@@ -443,7 +472,6 @@ html[data-medicuria-text-size="large"]{--page-zoom:1.125}
  html:not([data-medicuria-text-size="large"]):has([data-page-size="drawn"]){--page-zoom:.96}
 }
 body{zoom:var(--page-zoom)}
-
 /* The drawings' own reset (tools/scope-drawing-css.mjs). It stands here, in the file every page loads first, so a component's own padding and margin
    always win over it, whichever page was opened before. */
 :is(.dw-1,.dw-3,.dw-4,.dw-5,.dw-6,.dw-7,.dw-8,.dw-9,.dw-10,.dw-11,.dw-12,.dw-13,.dw-14,.dw-15,.dw-16,.dw-17,.dw-18,.dw-19,.dw-20,.dw-21),:is(.dw-1,.dw-3,.dw-4,.dw-5,.dw-6,.dw-7,.dw-8,.dw-9,.dw-10,.dw-11,.dw-12,.dw-13,.dw-14,.dw-15,.dw-16,.dw-17,.dw-18,.dw-19,.dw-20,.dw-21) *{box-sizing:border-box;margin:0;padding:0}

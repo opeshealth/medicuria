@@ -1,3 +1,4 @@
+/** One laboratory order: its specimens and results. */
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';

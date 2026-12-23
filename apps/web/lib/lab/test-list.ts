@@ -17,10 +17,20 @@ export function rangeText(r:Setting|undefined):string{
  return low&&high?low+"–"+high:low?"≥ "+low:high?"≤ "+high:"—";
 }
 
+/** The patients a range or critical limit is for, in words; empty when it is for every patient. Ages are whole days since birth, both ends included. */
+export function populationText(r:Setting|undefined,lang:"en"|"fr",keys:[string,string,string]=["appliesToSex","ageFromDays","ageToDays"]):string{
+ const fr=lang==="fr",sex=s(r?.[keys[0]]),from=s(r?.[keys[1]]),to=s(r?.[keys[2]]);
+ const age=(d:string)=>Number(d)>=730?d+(fr?" jours (environ ":" days (about ")+Math.floor(Number(d)/365.25)+(fr?" ans)":" years)"):d+(fr?" jours":" days");
+ return [sex==="MALE"?(fr?"hommes":"male"):sex==="FEMALE"?(fr?"femmes":"female"):"",
+  from&&to?(fr?"de ":"")+age(from)+(fr?" à ":" to ")+age(to):from?(fr?"à partir de ":"from ")+age(from):to?(fr?"jusqu’à ":"up to ")+age(to):""].filter(Boolean).join(", ");
+}
+const everyone=(r:Setting)=>!s(r.appliesToSex)&&!s(r.ageFromDays)&&!s(r.ageToDays);
+
 /** Every result line of a test in its own order, with the active range and critical limit of the same unit. A line with ranges in two units gives
- *  two lines, because the laboratory service uses both; a line with neither is still given. */
+ *  two lines, because the laboratory service uses both; a line with neither is still given. The row for every patient stands for the line; the rows for one
+ *  sex or age have their own lines on the ranges and critical limits lists. */
 export function testLines(test:Setting,refs:Setting[],crits:Setting[]):TestLine[]{
- const code=s(test.testCode),of=(list:Setting[],a:string)=>list.filter(r=>s(r.testCode)===code&&s(r.analyteCode)===a);
+ const code=s(test.testCode),of=(list:Setting[],a:string)=>list.filter(r=>s(r.testCode)===code&&s(r.analyteCode)===a).sort((x,y)=>Number(everyone(y))-Number(everyone(x)));
  return analytesOf(test).flatMap(analyte=>{
   const ref=of(refs,analyte),crit=of(crits,analyte),units=[...new Set([...ref,...crit].map(r=>s(r.unit)))];
   return (units.length?units:[""]).map(unit=>({analyte,unit,ref:ref.find(r=>s(r.unit)===unit),crit:crit.find(r=>s(r.unit)===unit)}));
@@ -72,7 +82,8 @@ const TEST_FIELDS:[ChangeField,(r:Setting)=>string][]=[
 /** What a proposed test, range or limit changes against the one in use, so the approver decides on both values. null: nothing in use yet, it is new. */
 export function changesOf(proposal:Setting,active:Setting[]):{field:ChangeField;from:string;to:string}[]|null{
  const same=active.filter(r=>s(r.testCode)===s(proposal.testCode)&&s(r.analyteCode)===s(proposal.analyteCode));
- const now=same.find(r=>s(r.unit)===s(proposal.unit))??same[0];
+ const who=(r:Setting)=>populationText(r,"en"),own=same.filter(r=>who(r)===who(proposal));
+ const now=own.find(r=>s(r.unit)===s(proposal.unit))??own[0];
  if(!now)return null;
  const fields:[ChangeField,(r:Setting)=>string][]=proposal.kind==="TEST"?TEST_FIELDS:[["unit",r=>s(r.unit)],["range",rangeText]];
  return fields.map(([field,of])=>({field,from:of(now)||"—",to:of(proposal)||"—"})).filter(c=>c.from!==c.to);

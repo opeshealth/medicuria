@@ -1,3 +1,4 @@
+/** Calls and types for the patient's own results, medicines and visits. */
 import { api } from '../api/client';
 import * as mock from './mocks';
 

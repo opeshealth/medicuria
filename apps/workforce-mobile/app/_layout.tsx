@@ -1,10 +1,12 @@
+/** Root of the phone app. When a staff session ends, the page and what was typed stay under a cover until the same person signs in again. */
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { A11yProvider, useA11y } from '../src/a11y/A11yProvider';
-import { hydrateSession, getSession, signOut } from '../src/shell';
+import { hydrateSession, getSession, setExpired, signOut, SessionCover, StartLock } from '../src/shell';
+import { offline } from '../src/offline/runtime';
 import { API_CONFIG_ERROR, onUnauthorized } from '../src/api/client';
 import { initMonitoring, wrapRoot, ErrorBoundary, ConfigErrorScreen, OfflineBanner, UpdateBanners, UpdateRequiredScreen, useServerVersion, isBelowMinimum } from '../src/release';
 import { colors } from '../src/theme';
@@ -15,9 +17,11 @@ initMonitoring();
 // Expired/revoked token: drop the session and send the user back to the right sign-in screen.
 onUnauthorized(async () => {
   const kind = getSession().kind;
+  // Staff: the page and everything typed on it stay; a cover asks the same person to sign in again (SessionCover).
+  if (kind === 'staff') { await offline.expire().catch(() => undefined); setExpired(true); return; }
   await signOut({ expired: true }).catch(() => undefined);
   try {
-    router.replace((kind === 'staff' ? '/(staff)/sign-in' : '/') as never);
+    router.replace('/' as never);
   } catch { /* navigator not mounted yet */ }
 });
 
@@ -71,6 +75,8 @@ function RootLayout() {
             <Stack.Screen name="kiosk" options={{ gestureEnabled: false }} />
           </Stack>
           </VersionGate>
+          <StartLock />
+          <SessionCover />
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }} pointerEvents="box-none">
             <Banner />
           </View>

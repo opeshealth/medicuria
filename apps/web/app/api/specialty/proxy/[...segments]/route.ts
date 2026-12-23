@@ -1,5 +1,11 @@
+/**
+ * Web door to the specialty clinics service. Only the addresses and filters on its fixed list pass; the access token stays in the server-side cookie, a
+ * change needs the page's own origin and form token, and bodies and answers have a size limit. Each write also carries an idempotency key, so a retry
+ * after a lost answer is not done twice. Answers 503 until the module is switched on with its authorisation reference.
+ */
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
@@ -46,8 +52,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
    return fail("idempotency_key_required",422);
   const length=Number(request.headers.get("content-length")||"0");
   if(!Number.isFinite(length)||length>32768)return fail("payload_too_large",413);
-  body=await request.text();
-  if(body.length>32768)return fail("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+  if(!read.ok)return fail(read.status===413?"payload_too_large":"invalid_json",read.status);
+  body=read.text;
   try{const x=JSON.parse(body);if(x===null||typeof x!=="object"||Array.isArray(x))throw Error();}
   catch{return fail("invalid_json",400);}
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";

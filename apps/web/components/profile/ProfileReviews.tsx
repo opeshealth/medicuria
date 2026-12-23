@@ -33,7 +33,9 @@ export function ProfileReviews({lang}:{lang:Lang}){
  useEffect(()=>{
   if(!may)return;
   const control=new AbortController();
-  void call<Queue>("GET","profile-reviews",{signal:control.signal}).then(r=>{if(!control.signal.aborted)setState(r);});
+  void call<Queue>("GET","profile-reviews",{signal:control.signal}).then(r=>{if(control.signal.aborted)return;
+   // A reply cut on the way is "could not be read": it must not take the employment page and its unsaved form down.
+   setState(r.ok&&!(Array.isArray(r.data?.links)&&Array.isArray(r.data?.credentials))?{ok:false,kind:"unavailable",status:r.status,code:"hr_unavailable",details:[]}:r);});
   return()=>control.abort();
  },[tick,may]);
  if(!state)return null;

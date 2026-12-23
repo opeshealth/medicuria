@@ -25,6 +25,11 @@ const ts=v=>{
   Number.isNaN(Date.parse(v)))throw bad();
  return v;
 };
+/** An emergency access is for one patient, named as the care service reads it: "patient:" and the patient's identifier. */
+const patientRef=v=>{
+ if(typeof v!=="string"||!/^patient:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v))throw bad("patient_required");
+ return v;
+};
 const ref=(v,max=160)=>{
  if(typeof v!=="string"||v.trim().length<1||v.length>max||/[\u0000-\u001f]/.test(v))throw bad();
  return v.trim();
@@ -87,6 +92,8 @@ export async function handleScreens({method,segments,body,idempotencyKey,identit
   if(!service)throw new GrantAdminError("m33_not_configured",503);
   const route=segments.join("/");
   if(method==="GET"){
+   // What the signed-in person themselves may do here, so that a page does not ask for a list it would be refused. Names only, no one else's data.
+   if(route==="my-authorities")return {status:200,body:{screens:await held(service,"screensAuthority",identity),emergencyAccess:await held(service,"breakGlassAuthority",identity)}};
    if(!Object.hasOwn(READS,route))throw new GrantAdminError("route_denied",404);
    const read=READS[route];
    const names=await held(service,read.ask,identity);
@@ -105,7 +112,7 @@ export async function handleScreens({method,segments,body,idempotencyKey,identit
     if(!Array.isArray(b.permissions)||!b.permissions.length||b.permissions.length>32||
      !b.permissions.every(p=>typeof p==="string"&&/^[a-z][a-z0-9_.:-]{1,95}$/.test(p))||new Set(b.permissions).size!==b.permissions.length)throw bad();
     return {status:201,body:await service.requestBreakGlass(identity,{grantId:idem(idempotencyKey),permissions:b.permissions,
-     reason:note(b.reason,10),resourceRef:b.resourceRef===undefined||b.resourceRef===""?null:ref(b.resourceRef)})};
+     reason:note(b.reason,10),resourceRef:patientRef(b.resourceRef)})};
    }
    let m=/^accounts\/([^/]+)\/verify$/.exec(route);
    if(m){

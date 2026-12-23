@@ -1,3 +1,4 @@
+/** Telephone calls made to a patient: records one call and lists them. */
 import {patientCalls} from "../../../../../../lib/patient-calls.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

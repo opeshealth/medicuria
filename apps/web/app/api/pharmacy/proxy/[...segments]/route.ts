@@ -4,6 +4,7 @@ import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 import {validSegments,policy,upstreamRoute,scopedQuery,pharmacyModuleState,answerLimit} from "../../../../../lib/pharmacy/proxy-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {pharmacyWitnessBody,subjectOf} from "../../../../../lib/pharmacy/witness-pin.mjs";
 /** M13 pharmacy BFF. GATED BUILD (Issue #71): refuses with 503 module_not_authorized unless explicitly enabled AND authorised; 503 cell_not_integrated until a trusted origin exists. */
 type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
@@ -49,8 +50,13 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   const read=await readBoundedBody(request,8192);
   if(!read.ok)return fail(read.status===413?"payload_too_large":"malformed_request",read.status);
   body=read.text;
-  try{const x=JSON.parse(body);if(x===null||typeof x!=="object"||Array.isArray(x))throw Error();}
+  let given:Record<string,unknown>;
+  try{const x=JSON.parse(body);if(x===null||typeof x!=="object"||Array.isArray(x))throw Error();given=x;}
   catch{return fail("invalid_json",400);}
+  // The second person's staff ID and PIN stop here: pharmacy-core gets the signed proof instead.
+  const witness=await pharmacyWitnessBody(route,given,subjectOf(exchanged.token));
+  if(!witness.body)return fail(witness.error,witness.status);
+  if(witness.body!==given)body=JSON.stringify(witness.body);
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
  }
  try{

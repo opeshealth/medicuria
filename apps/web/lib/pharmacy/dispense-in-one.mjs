@@ -6,7 +6,8 @@
  * a witness, a stop by the prescriber); the run stops at that step and the dispense stays where it is, to be continued on its own screen.
  *
  * `io.review()` (optional) records the pharmacist's interaction review before the release is requested; false stops the run.
- * `io.get(route)` returns the data or null; `io.post(route,body)` returns true when the service accepted the command.
+ * `x.witness` ({witnessStaffId,witnessPin}, typed by the second person) goes beside the hand-over as `io.post`'s third value and is never kept.
+ * `io.get(route)` returns the data or null; `io.post(route,body,secret)` returns true when the service accepted the command.
  * Returns {done:true,dispenseId} or {done:false,dispenseId,stoppedAt,reason}.
  */
 const STEP={RESERVED:"release-request",RELEASE_REQUESTED:"preparation",PREPARED:"release-consumption",AUTHORIZED:"handover"};
@@ -32,12 +33,12 @@ export async function dispenseInOne(io,x){
   if(step==="preparation")body={checks:x.checks};
   if(step==="handover"){
    if(d.stopRequested)return stop(step,"stop_requested");
-   if(d.witnessRequired&&!x.witnessId)return stop(step,"witness_required");
-   body={recipientRef:x.recipientRef,recipientCheckCode:x.recipientCheckCode,quantity:x.quantity,instructionsAcknowledged:x.instructionsAcknowledged,witnessId:x.witnessId?String(x.witnessId).toLowerCase():null,occurredAt:x.occurredAt};
+   if(d.witnessRequired&&!(x.witness?.witnessStaffId&&x.witness?.witnessPin))return stop(step,"witness_required");
+   body={recipientRef:x.recipientRef,recipientCheckCode:x.recipientCheckCode,quantity:x.quantity,instructionsAcknowledged:x.instructionsAcknowledged,witnessId:null};
   }
   // The medication service releases only after the pharmacist reviewed the interaction screening of this prescription version.
   if(step==="release-request"&&io.review&&!await io.review())return stop("interaction-review","refused");
-  if(!await io.post("dispenses/"+id+"/"+step,body))return stop(step,"refused");
+  if(!await io.post("dispenses/"+id+"/"+step,body,step==="handover"&&d.witnessRequired?x.witness:undefined))return stop(step,"refused");
  }
  return stop("read","unavailable");
 }

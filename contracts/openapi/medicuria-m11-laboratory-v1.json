@@ -133,9 +133,24 @@
          "sourceRef"
         ],
         "properties": {
+         "ageFromDays": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "ageToDays": {
+          "type": "integer",
+          "minimum": 0
+         },
          "analyteCode": {
           "type": "string",
           "maxLength": 400
+         },
+         "appliesToSex": {
+          "type": "string",
+          "enum": [
+           "MALE",
+           "FEMALE"
+          ]
          },
          "collectionNote": {
           "type": "string",
@@ -391,7 +406,7 @@
   "/api/v1/clinical/lab/orders": {
    "get": {
     "operationId": "listLabOrders",
-    "summary": "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count",
+    "summary": "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -428,7 +443,7 @@
    },
    "post": {
     "operationId": "requestLabOrder",
-    "summary": "Request a laboratory order (FHIR ServiceRequest shape)",
+    "summary": "Request a laboratory order (FHIR ServiceRequest shape). encounterId is required, except for a paper request of an outside doctor: outsideDoctorName and outsideDoctorPhone together, without encounterId; the order then has a visit for the laboratory only, and the right lab:outside_request is enough (V1250). Order reads give both back.",
     "x-required-capability": "lab:order",
     "x-outbox-events": [
      "lab.order.requested"
@@ -476,7 +491,6 @@
         "additionalProperties": false,
         "required": [
          "commandId",
-         "encounterId",
          "patientId",
          "priority",
          "tests"
@@ -495,6 +509,14 @@
           "format": "uuid"
          },
          "indication": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "outsideDoctorName": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "outsideDoctorPhone": {
           "type": "string",
           "maxLength": 400
          },
@@ -532,7 +554,7 @@
   "/api/v1/clinical/lab/orders/status/{status}": {
    "get": {
     "operationId": "listLabOrdersByStatus",
-    "summary": "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count",
+    "summary": "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -581,7 +603,7 @@
   "/api/v1/clinical/lab/patients/{id}/orders": {
    "get": {
     "operationId": "listLabOrdersOfPatient",
-    "summary": "Orders of one patient. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count",
+    "summary": "Orders of one patient, with those of a record that was merged into this one: patientId is the record an order was filed under, chartPatientId the patient asked for. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -630,7 +652,7 @@
   "/api/v1/clinical/lab/orders/{id}": {
    "get": {
     "operationId": "getLabOrder",
-    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order; emptyLinesAllowed is the empty-line rule stamped on this order when it was requested, and each panel gives requiredAnalytes and missingAnalytes (no verified value yet)",
+    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order; emptyLinesAllowed is the empty-line rule stamped on this order when it was requested, and each panel gives requiredAnalytes and missingAnalytes (no verified value yet). paymentState, paysLater and paymentHolds as on the order lists (V1249)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1148,7 +1170,7 @@
   "/api/v1/clinical/lab/orders/{id}/results": {
    "get": {
     "operationId": "listLabResults",
-    "summary": "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED. criticalCheck says whether a critical limit was compared with the value (CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert can be raised and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT",
+    "summary": "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED. criticalCheck says whether a critical limit was compared with the value (MARKED when a person marked it critical, CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert follows by itself (staff can mark it: results/{id}/critical) and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT. paperSheet is the number of the paper sheet a value was copied from, or null (V1398)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1295,7 +1317,7 @@
   "/api/v1/clinical/lab/results/pending": {
    "get": {
     "operationId": "listPendingLabResults",
-    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value. criticalCheck says whether a critical limit was compared with the value (CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert can be raised and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT",
+    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value. criticalCheck says whether a critical limit was compared with the value (MARKED when a person marked it critical, CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert follows by itself (staff can mark it: results/{id}/critical) and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1491,7 +1513,7 @@
   "/api/v1/clinical/lab/critical": {
    "get": {
     "operationId": "listCriticalNotifications",
-    "summary": "All critical-result notifications",
+    "summary": "All critical-result notifications. resultState is NOT_VALIDATED, VALIDATED (with validatedAt) or REPLACED (with the value that took its place) (V1246)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1530,7 +1552,7 @@
   "/api/v1/clinical/lab/critical/open": {
    "get": {
     "operationId": "listOpenCriticalNotifications",
-    "summary": "Open and escalated critical-result notifications, each with its calls (attemptLog) and what the reader may record (canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge)",
+    "summary": "Open and escalated critical-result notifications, each with its calls (attemptLog) and what the reader may record (canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge, and callNeedsColleague when this reader entered the paper request and another person must record the call)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2612,7 +2634,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
+    "summary": "Laboratory settings in force: ownResultValidationAllowed (off by default) and criticalEscalationMinutes (V1246), samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), paperRequestCallSecondPerson (V1252, off by default), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2709,6 +2731,10 @@
           "type": "string",
           "format": "uuid"
          },
+         "criticalEscalationMinutes": {
+          "type": "integer",
+          "minimum": 0
+         },
          "emptyLinesAllowed": {
           "type": "boolean"
          },
@@ -2720,6 +2746,12 @@
           "type": "boolean"
          },
          "managerMayValidate": {
+          "type": "boolean"
+         },
+         "ownResultValidationAllowed": {
+          "type": "boolean"
+         },
+         "paperRequestCallSecondPerson": {
           "type": "boolean"
          },
          "phoneAcknowledgement": {
@@ -3868,7 +3900,7 @@
   "/api/v1/clinical/lab/specimens/{id}/collect": {
    "post": {
     "operationId": "collectSpecimen",
-    "summary": "Positive identification: two distinct verified identifiers and the label accession read back",
+    "summary": "Positive identification: two distinct verified identifiers and the label accession read back. Payment comes first while the workflow rule lab.payment_before_collection is on (V1249): 409 payment_required (not paid) or payment_price_missing (no price yet), unless the patient is admitted or an emergency, the order is urgent, or billing does not answer; paymentOverrideReason (3 to 500 characters) lets the sample be taken and is recorded with the person",
     "x-required-capability": "lab:specimen",
     "x-outbox-events": [
      "lab.specimen.collected"
@@ -3962,6 +3994,11 @@
          "labelReadback": {
           "type": "string",
           "maxLength": 400
+         },
+         "paymentOverrideReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
          }
         }
        }
@@ -4060,9 +4097,11 @@
   "/api/v1/clinical/lab/specimens/{id}/reject": {
    "post": {
     "operationId": "rejectSpecimen",
-    "summary": "Reject at receipt with a governed reason; the recollection specimen is created",
+    "summary": "Reject a collected or received sample with a governed reason; the recollection specimen is created. A received sample can be rejected while none of its values is validated and the order is not finished (otherwise specimen_has_results); waiting values are closed (V1246)",
     "x-required-capability": "lab:specimen",
     "x-outbox-events": [
+     "lab.result.superseded",
+     "lab.notice.result_withdrawn",
      "lab.specimen.rejected",
      "lab.specimen.created",
      "lab.order.recollect_required",
@@ -4150,10 +4189,11 @@
   "/api/v1/clinical/lab/specimens/{id}/results": {
    "post": {
     "operationId": "enterLabResult",
-    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies",
+    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies, for the recorded sex and age of the patient. A critical value alerts the ordering doctor at once, marked as not yet validated (V1246)",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.result.entered",
+     "lab.critical.created",
      "lab.order.processed"
     ],
     "security": [
@@ -4235,6 +4275,12 @@
          "observedAt": {
           "type": "string",
           "format": "date-time"
+         },
+         "paperSheet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Number of the paper sheet the result was copied from after a power cut; observedAt is then the real time written on it (V1398)"
          },
          "testCode": {
           "type": "string",
@@ -4430,9 +4476,11 @@
   "/api/v1/clinical/lab/results/{id}/supersede": {
    "post": {
     "operationId": "supersedeLabResult",
-    "summary": "Correct an unverified entry",
+    "summary": "Correct an unverified entry; a doctor already alerted about the first value is told (V1246)",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
+     "lab.critical.created",
+     "lab.notice.result_withdrawn",
      "lab.result.superseded",
      "lab.result.entered"
     ],
@@ -4516,6 +4564,12 @@
           "type": "string",
           "format": "date-time"
          },
+         "paperSheet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Number of the paper sheet the result was copied from after a power cut; observedAt is then the real time written on it (V1398)"
+         },
          "testCode": {
           "type": "string",
           "maxLength": 400
@@ -4546,11 +4600,14 @@
   "/api/v1/clinical/lab/results/{id}/verifications": {
    "post": {
     "operationId": "verifyLabResult",
-    "summary": "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off",
+    "summary": "Second step: verify or return a result (entry != verifier unless the hospital switched ownResultValidationAllowed on, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off",
     "x-required-capability": "lab:verify",
     "x-outbox-events": [
+     "lab.notice.results_ready",
+     "lab.notice.ward_results_ready",
      "lab.result.verified",
      "lab.result.returned",
+     "lab.notice.result_withdrawn",
      "lab.critical.created",
      "lab.order.verified"
     ],
@@ -4711,12 +4768,93 @@
     }
    }
   },
+  "/api/v1/clinical/lab/results/{id}/critical": {
+   "post": {
+    "operationId": "markLabResultCritical",
+    "summary": "Laboratory staff mark a result critical, with the reason (V1356): a result in words (a positive culture, a malaria film) or a value without a limit is never compared with a critical limit. The ordering doctor is told at once and the alert is acknowledged and escalated like any other. A holder of lab:verify may mark too. already_decided when the result already has an alert; result_state for a replaced result or a test not done",
+    "x-required-capability": "lab:result_enter",
+    "x-outbox-events": [
+     "lab.critical.created"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reason": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/results/{id}/amendments": {
    "post": {
     "operationId": "amendLabResult",
-    "summary": "Amend a verified result with a new entry that must itself be verified",
+    "summary": "Amend a verified result with a new entry that must itself be verified. valueKind NOT_PERFORMED withdraws the value: the doctor is told at once (V1246)",
     "x-required-capability": "lab:amend",
     "x-outbox-events": [
+     "lab.critical.created",
+     "lab.notice.result_withdrawn",
      "lab.result.entered",
      "lab.result.amended"
     ],
@@ -4835,7 +4973,7 @@
   "/api/v1/clinical/lab/critical/{id}/attempts": {
    "post": {
     "operationId": "recordCriticalAttempt",
-    "summary": "Append a manual communication attempt; REACHED names the clinician reached. A holder of lab:critical_ack may record one too",
+    "summary": "Append a manual communication attempt; REACHED names the clinician reached. The outside doctor of a paper request is named by the person who entered it (recipientId), who may record the call too unless paperRequestCallSecondPerson is on (V1252). A holder of lab:critical_ack may record one too",
     "x-required-capability": "lab:critical_call",
     "x-outbox-events": [
      "lab.critical.attempted"
@@ -4923,7 +5061,7 @@
   "/api/v1/clinical/lab/critical/{id}/acknowledge": {
    "post": {
     "operationId": "acknowledgeCriticalResult",
-    "summary": "Clinical acknowledgement with read-back (recipient, or any holder once escalated). With reachedStaffId the laboratory records a read-back taken by telephone and needs lab:critical_call instead: methodCode records the call in the same step, otherwise an earlier REACHED call to that clinician is needed; before escalation only the requesting doctor counts (V1167; setting lab.criticalPhoneAcknowledgement)",
+    "summary": "Clinical acknowledgement with read-back (recipient, a clinician with the patient in care, or any holder once escalated; always in their own name). With reachedStaffId the laboratory records a read-back taken by telephone and needs lab:critical_call instead: methodCode records the call in the same step, otherwise an earlier REACHED call to that clinician is needed; before escalation the requesting doctor or another registered clinician counts (V1167, V1246; setting lab.criticalPhoneAcknowledgement)",
     "x-required-capability": "lab:critical_ack",
     "x-outbox-events": [
      "lab.critical.acknowledged"
@@ -5102,6 +5240,7 @@
     "summary": "New report version that amends the latest one; original preserved; recipients re-notified",
     "x-required-capability": "lab:amend",
     "x-outbox-events": [
+     "lab.notice.ward_results_corrected",
      "lab.report.amended"
     ],
     "security": [
@@ -6191,6 +6330,85 @@
     }
    }
   },
+  "/api/v1/clinical/lab/sendouts/{id}/return": {
+   "post": {
+    "operationId": "returnSendoutAnswer",
+    "summary": "The outside answer does not match: with a note, the send-out goes from RESULT_RECEIVED back to SENT so that the right answer can be recorded. The refused answer stays in the history and never reaches the order (V1246)",
+    "x-required-capability": "lab:verify",
+    "x-outbox-events": [
+     "lab.sendout.returned"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "note"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/sendouts/{id}/cancel": {
    "post": {
     "operationId": "cancelSendout",
@@ -6273,7 +6491,7 @@
   "/api/v1/clinical/lab/critical/sweep": {
    "post": {
     "operationId": "sweepCriticalEscalations",
-    "summary": "Record the escalation (outbox event) of notifications whose configured timer has elapsed; they stay OPEN and unacknowledged (no timer = never)",
+    "summary": "Record the escalation (outbox event) of notifications whose time has elapsed (the laboratory's timer, or the setting criticalEscalationMinutes while it has none); they stay OPEN and unacknowledged",
     "x-required-capability": "lab:critical_sweep",
     "x-outbox-events": [
      "lab.critical.escalated"

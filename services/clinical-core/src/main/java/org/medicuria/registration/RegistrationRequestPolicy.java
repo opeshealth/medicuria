@@ -8,6 +8,6 @@ public final class RegistrationRequestPolicy {
   if(actor==null||cmd==null||now==null||!RegistrationAuthorization.canRegister(actor,actor.facilityId(),activeFacility,validShift,currentGrants))return false;
   if(DuplicateReviewGate.decide(cmd.draft().duplicateReviewCleared(),unresolvedDuplicate,requestedAutoMerge)!=DuplicateReviewGate.Decision.ALLOW_PROVISIONAL)return false;
   return !cmd.requestedAt().isAfter(now.plusSeconds(30))&&!cmd.requestedAt().isBefore(now.minusSeconds(300))
-    &&cmd.draft().plausibleAt(LocalDate.ofInstant(now,ZoneOffset.UTC));
+    &&cmd.draft().plausibleAt(org.medicuria.safety.HospitalDay.of(actor,now));
  }
 }

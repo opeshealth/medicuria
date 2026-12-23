@@ -27,6 +27,23 @@ final class SyntheticStaffRights implements SyntheticRoster.StaffRights {
   return new SyntheticStaffRights(org.medicuria.persistence.PooledDataSource.secondary("clinical-staff-identity",v.get(0),p,pool,"MEDICURIA_DB_POOL_SIZE_STAFF_IDENTITY",4),cell);
  }
 
+ /** break_glass_admit_patients decides and records the use (services/identity/db/break_glass_care_scope_v1.sql), as for WorkforceGrantRoster. */
+ @Override public Set<UUID> emergency(UUID actor,UUID tenant,UUID facility){
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    try(Statement s=c.createStatement()){s.execute("SET LOCAL ROLE medicuria_identity_grant_feed_reader");s.execute("SET LOCAL statement_timeout='5000ms'");}
+    try(PreparedStatement p=c.prepareStatement("SELECT set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true)")){p.setString(1,cell.toString());p.setString(2,facility.toString());p.executeQuery().close();}
+    Set<UUID> out=new HashSet<>();
+    try(PreparedStatement p=c.prepareStatement("SELECT x FROM medicuria_identity.break_glass_admit_patients(?,?,?,NULL) x")){
+     p.setObject(1,cell);p.setObject(2,facility);p.setObject(3,actor);
+     try(ResultSet r=p.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
+    }
+    c.commit();return out;
+   }catch(SQLException|RuntimeException e){c.rollback();return Set.of();}
+  }catch(SQLException|RuntimeException e){return Set.of();}
+ }
+
  @Override public Optional<SyntheticRoster.Held> of(UUID actor,UUID tenant,UUID facility){
   try(Connection c=source.getConnection()){
    c.setAutoCommit(false);

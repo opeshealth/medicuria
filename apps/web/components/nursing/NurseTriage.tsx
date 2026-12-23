@@ -13,11 +13,13 @@
  * and emergencies are put on top, even though the drawn sub-line says "longest wait first".
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {notePriorityRight,usePriorityRight} from "../../lib/triage/priority-names";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,HeartPulse,History,Info,MessageSquare,MousePointerClick,NotebookText,RefreshCw,Scale,Send,Smile,Stethoscope,Thermometer,TriangleAlert,Users,Wind,Activity} from "lucide-react";
+import {AlertOctagon,ArrowLeft,Check,Droplet,Flag,History,Info,MousePointerClick,RefreshCw,Send,Stethoscope,TriangleAlert,Users} from "lucide-react";
+import {ActivityBeatIcon,HeartbeatIcon,KidIcon,LungsIcon,MessageIcon,NotesIcon,SadIcon,ScaleIcon,TemperatureIcon,WalkIcon} from "../ui/drawn-glyphs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
@@ -30,19 +32,29 @@ import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {arrivalPoint,commandLedger,readHandoff,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
+import {allergyCall} from "../../lib/allergies/client";
+import {saveTriageAllergy} from "../../lib/triage/allergy-answer.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {readConsultationPoints,readRecordedAssessment} from "../triage/signed-cases";
 import {useSignedCases} from "../triage/SignedPatients";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
+import {EscalationReminder} from "../triage/EscalationReminder";
+import {VITAL_KEY,VitalField,declinedSteps,vitalProblem,type NotMeasured} from "./VitalField";
+import type {Reading} from "../../lib/triage/limit-reminder.mjs";
+import {NOT_FOR_PREGNANCY,NO_RANGE,PREGNANT_ROUTINE,ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
+import {useTriageOptions} from "../../lib/triage/use-triage-options";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {useMeasureAgain} from "../../lib/triage/use-measure-again";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import s from "./nurse-triage.module.css";
 // <total-nurse-3> begin: the drawn "Triage again" (repeat triage, M03-S04 reassessment)
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {NurseTriageAgain} from "./NurseTriageAgain";
 // <total-nurse-3> end
 
 type Lang="en"|"fr";
-type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;emergency:boolean;firstLook:string|null;paymentCleared?:boolean|null;/** Absent from an older service. */visitReason?:string|null;paymentState?:string|null;
+type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation?:boolean;emergency:boolean;firstLook:string|null;paymentCleared?:boolean|null;/** Absent from an older service. */visitReason?:string|null;paymentState?:string|null;
  /** Registered at reception and waiting for triage; the case is opened by the "Triage" press. */arrival?:WaitingArrival};
 type Point={pointId:string;nameEn:string;nameFr:string;active:boolean};
 type Label={code:string;labelEn:string;labelFr:string};
@@ -59,24 +71,26 @@ export const NURSE_TRIAGE_TEXT={
   triage:"Triage",triageAgain:"Triage again",awaiting:"Awaiting triage",emergency:"Emergency",held:"On hold",cashier:"Waiting for payment",being:"Being triaged",
   nobody:"Nobody is waiting.",triagedToday:"Triaged today ({n})",complaint:"Complaint",triaged:"Triaged",priority:"Priority",
   waitChart:"Waiting time",retry:"Try again",arrivals:"Arrivals",today:"Today",arrivalsLabel:"arrivals",triagedState:"Triaged",
-  title:"Triage",formSub:"{name} · waiting {n}",years:"years",female:"Female",male:"Male",allergy:"Allergy: {a}",
+  title:"Triage",outpatients:"Outpatients, no bed",formSub:"{name} · waiting {n}",years:"years",female:"Female",male:"Male",allergy:"Allergy: {a}",
   arrived:"Arrived",arrivedOpts:["Walking","Wheelchair","Stretcher","Ambulance"],main:"Main complaint",since:"Since when",
   danger:"Danger signs",choose:"Choose",none:"None",dangerOpts:["Difficulty breathing","Severe bleeding","Unconscious or confused","Severe chest pain","Convulsions"],
   allergies:"Allergies",noAllergy:"No known allergy",penicillin:"Penicillin",otherAllergy:"Other (write below)",
   pregnant:"Pregnant?",no:"No",yes:"Yes",notKnown:"Not known",notApplicable:"Not applicable",weight:"Weight (kg)",
   temp:"Temperature (°C)",sys:"BP top (mmHg)",dia:"BP bottom (mmHg)",hr:"Pulse (per minute)",rr:"Breathing (per minute)",o2:"SpO₂ (%)",pain:"Pain (0 to 10)",
   oxygen:"SpO₂ taken on",air:"Room air",onOxygen:"Oxygen",notes:"Notes",routine:"Routine",urgent:"Urgent",
-  cancel:"Cancel",sign:"Sign triage",signing:"Signing…",outside:"Outside normal range: {l}",
-  noPoint:"No consultation point is open",
+  cancel:"Cancel",sign:"Sign triage",signing:"Signing…",measureAgain:"Measure again",allergyTodo:"{p}: the allergy answer given at triage ({a}) is only in the triage note. Add it to the allergy record: the medicine checks read that record.",allergyAdd:"Add to the allergy record",allergyLater:"Later",outside:"Outside normal range: {l}",
+  noPoint:"No consultation point is open",listsUnread:"Could not be read: {l}. What is shown may be incomplete.",listNames:{priorities:"priority names",points:"consultation points",stations:"triage stations"},
   eComplaint:"Enter the main complaint",eDanger:"Record the danger signs, or None",eAllergy:"Ask about allergies",ePregnant:"Ask about pregnancy",eChild:"Weigh the child: doses depend on it",
   eVital:"Enter {l}",eWrong:"{l} looks wrong. Check and retype.",eBp:"BP bottom must be lower than BP top",ePain:"Pain is 0 to 10",eOxygen:"Say whether SpO₂ was taken on room air or oxygen",ePriority:"Choose the priority",
   eDangerEm:"A danger sign means Emergency priority",eAbnormal:"Readings are abnormal. Choose Urgent or Emergency.",
   okQueued:"Triage signed. Patient is in the doctor's queue.",okHeldPayment:"Triage signed. The patient joins the doctor's queue when payment is confirmed at the cashier.",
   okHeld:"Triage signed. The patient joins the doctor's queue once the triage record has been checked.",okNone:"Triage signed. Not sent to a doctor yet.",okUnknown:"Triage signed.",
   priorityOther:" A second clinician sets the priority; yours is in the triage note.",
+  noPriorityList:"This hospital has not approved its list of priorities yet. The priority is written in the triage note only and does not reach the doctor’s queue: tell the doctor, and ask an administrator to approve the list.",notStored:" Priority NOT recorded: tell the doctor.",emergencyPriority:"Emergency priority chosen at triage",
   lost:"The answer did not arrive. Press Sign triage again: nothing is recorded twice.",stale:"Someone else changed this patient's record. The list has been read again; check it and sign again.",
   noRight:"Your role cannot do this.",session:"Your session has ended. Sign in again.",refused:"Not recorded. Check the patient's row and try again.",
   payment:"Waiting for payment at the cashier: a routine patient is triaged once the consultation fee is paid. An emergency never waits.",
+  billingSilent:"Billing does not answer, so the payment cannot be checked. Take an emergency now. For the others, tell the cashier and the administrator.",
   heldWhy:"This patient is on hold: do not call or move them until the hold is cleared.",
   feeMissing:"The consultation fee is not set up, so routine patients cannot be triaged yet. Emergencies can. Ask the finance manager to set the fee in Billing setup.",
   againWhy:"A signed triage is changed by a reassessment, which a clinician with the priority right records.",
@@ -86,7 +100,7 @@ export const NURSE_TRIAGE_TEXT={
   triage:"Trier",triageAgain:"Trier à nouveau",awaiting:"Attend le triage",emergency:"Urgence",held:"En suspens",cashier:"En attente de paiement",being:"Triage en cours",
   nobody:"Personne n’attend.",triagedToday:"Triés aujourd’hui ({n})",complaint:"Motif",triaged:"Trié",priority:"Priorité",
   waitChart:"Attente",retry:"Réessayer",arrivals:"Arrivées",today:"Aujourd’hui",arrivalsLabel:"arrivées",triagedState:"Triés",
-  title:"Triage",formSub:"{name} · attend depuis {n}",years:"ans",female:"Femme",male:"Homme",allergy:"Allergie : {a}",
+  title:"Triage",outpatients:"Consultations externes, sans lit",formSub:"{name} · attend depuis {n}",years:"ans",female:"Femme",male:"Homme",allergy:"Allergie : {a}",
   arrived:"Arrivée",arrivedOpts:["À pied","Fauteuil roulant","Brancard","Ambulance"],main:"Motif principal",since:"Depuis quand",
   danger:"Signes de danger",choose:"Choisir",none:"Aucun",dangerOpts:["Difficulté à respirer","Saignement important","Inconscient ou confus","Douleur thoracique intense","Convulsions"],
   allergies:"Allergies",noAllergy:"Aucune allergie connue",penicillin:"Pénicilline",otherAllergy:"Autre (écrire ci-dessous)",
@@ -94,6 +108,8 @@ export const NURSE_TRIAGE_TEXT={
   temp:"Température (°C)",sys:"TA systolique (mmHg)",dia:"TA diastolique (mmHg)",hr:"Pouls (par minute)",rr:"Respiration (par minute)",o2:"SpO₂ (%)",pain:"Douleur (0 à 10)",
   oxygen:"SpO₂ prise sous",air:"Air ambiant",onOxygen:"Oxygène",notes:"Notes",routine:"Normal",urgent:"Urgent",
   cancel:"Annuler",sign:"Signer le triage",signing:"Signature…",outside:"Hors de la plage normale : {l}",
+  measureAgain:"À remesurer",allergyTodo:"{p} : l’allergie dite au triage ({a}) figure seulement dans la note de triage. Ajoutez-la au dossier d’allergies : les contrôles des médicaments lisent ce dossier.",allergyAdd:"Ajouter au dossier d’allergies",allergyLater:"Plus tard",
+  listsUnread:"Lecture impossible : {l}. L’affichage peut être incomplet.",listNames:{priorities:"noms des priorités",points:"points de consultation",stations:"postes de triage"},
   noPoint:"Aucun point de consultation n’est ouvert",
   eComplaint:"Saisissez le motif principal",eDanger:"Notez les signes de danger, ou Aucun",eAllergy:"Demandez les allergies",ePregnant:"Demandez si la patiente est enceinte",eChild:"Pesez l’enfant : les doses en dépendent",
   eVital:"Saisissez {l}",eWrong:"{l} semble faux. Vérifiez et ressaisissez.",eBp:"La TA diastolique doit être plus basse que la TA systolique",ePain:"La douleur va de 0 à 10",eOxygen:"Indiquez si la SpO₂ a été prise à l’air ambiant ou sous oxygène",ePriority:"Choisissez la priorité",
@@ -101,9 +117,11 @@ export const NURSE_TRIAGE_TEXT={
   okQueued:"Triage signé. Le patient est dans la file du médecin.",okHeldPayment:"Triage signé. Le patient rejoint la file du médecin dès que le paiement est confirmé à la caisse.",
   okHeld:"Triage signé. Le patient rejoint la file du médecin dès que le dossier de triage a été vérifié.",okNone:"Triage signé. Pas encore envoyé à un médecin.",okUnknown:"Triage signé.",
   priorityOther:" Un second clinicien définit la priorité ; la vôtre figure dans la note de triage.",
+  noPriorityList:"Cet hôpital n’a pas encore approuvé sa liste de priorités. La priorité figure seulement dans la note de triage et n’arrive pas dans la file du médecin : prévenez le médecin et demandez à un administrateur d’approuver la liste.",notStored:" Priorité NON enregistrée : prévenez le médecin.",emergencyPriority:"Priorité Urgence choisie au triage",
   lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Signer le triage : rien n’est enregistré deux fois.",stale:"Quelqu’un d’autre a modifié le dossier de ce patient. La liste a été relue ; vérifiez-la et signez de nouveau.",
   noRight:"Votre rôle ne permet pas cette action.",session:"Votre session a pris fin. Reconnectez-vous.",refused:"Non enregistré. Vérifiez la ligne du patient et réessayez.",
   payment:"En attente de paiement à la caisse : un patient non urgent est trié une fois les frais de consultation payés. Une urgence n’attend jamais.",
+  billingSilent:"La facturation ne répond pas : le paiement ne peut pas être vérifié. Prenez une urgence tout de suite. Pour les autres, prévenez la caisse et l’administrateur.",
   heldWhy:"Ce patient est en suspens : ne l’appelez pas et ne le déplacez pas tant que la suspension n’est pas levée.",
   feeMissing:"Les frais de consultation ne sont pas configurés : les patients non urgents ne peuvent pas encore être triés. Les urgences le peuvent. Demandez au responsable financier de fixer les frais dans la configuration de la facturation.",
   againWhy:"Un triage signé se modifie par une réévaluation, enregistrée par un clinicien qui a le droit de définir la priorité.",
@@ -112,17 +130,17 @@ export const NURSE_TRIAGE_TEXT={
 } as const;
 type T=typeof NURSE_TRIAGE_TEXT.en|typeof NURSE_TRIAGE_TEXT.fr;
 
-/** The drawn vital signs: id, form key of lib/triage-vitals, normal range (adult, then child under 13: the drawing's ranges). */
+/** The drawn vital signs: id and form key of lib/triage-vitals. The normal range for the patient's age is in lib/triage/vital-range. */
 const VIT=[
- {id:"t",key:"temperature",label:"temp",icon:Thermometer,adult:[36,37.9],child:[36,37.9]},
- {id:"sys",key:"systolic",label:"sys",icon:Activity,adult:[100,139],child:[90,120]},
- {id:"dia",key:"diastolic",label:"dia",icon:Activity,adult:[60,89],child:[55,80]},
- {id:"hr",key:"heartRate",label:"hr",icon:HeartPulse,adult:[60,100],child:[70,120]},
- {id:"rr",key:"respRate",label:"rr",icon:Wind,adult:[12,20],child:[18,30]},
- {id:"o2",key:"spo2",label:"o2",icon:Droplet,adult:[95,100],child:[95,100]},
+ {id:"t",key:"temperature",label:"temp",icon:TemperatureIcon},
+ {id:"sys",key:"systolic",label:"sys",icon:ActivityBeatIcon},
+ {id:"dia",key:"diastolic",label:"dia",icon:ActivityBeatIcon},
+ {id:"hr",key:"heartRate",label:"hr",icon:HeartbeatIcon},
+ {id:"rr",key:"respRate",label:"rr",icon:LungsIcon},
+ {id:"o2",key:"spo2",label:"o2",icon:Droplet},
 ] as const;
-type Form={arr:string;cc:string;since:string;ds:string;al:string;pg:string;wt:string;t:string;sys:string;dia:string;hr:string;rr:string;o2:string;oxygen:string;pain:string;tn:string;ac:string;to:string};
-const blank=(cc=""):Form=>({arr:"0",cc,since:"",ds:"",al:"",pg:"",wt:"",t:"",sys:"",dia:"",hr:"",rr:"",o2:"",oxygen:"",pain:"",tn:"",ac:"",to:""});
+type Form={arr:string;cc:string;since:string;ds:string;al:string;pg:string;wt:string;t:string;sys:string;dia:string;hr:string;rr:string;o2:string;oxygen:string;pain:string;tn:string;ac:string;to:string;/** The line of the paper sheet this triage is copied from, and the real time of its measurements. */paper:string;paperAt:string};
+const blank=(cc=""):Form=>({arr:"0",cc,since:"",ds:"",al:"",pg:"",wt:"",t:"",sys:"",dia:"",hr:"",rr:"",o2:"",oxygen:"",pain:"",tn:"",ac:"",to:"",paper:"",paperAt:""});
 const num=(v:string)=>Number(v.replace(",","."));
 const minutesSince=(iso:string,now:number)=>{const t=Date.parse(iso);return Number.isFinite(t)?Math.max(0,Math.round((now-t)/60000)):0;};
 const post=(patientId:string,caseId:string)=>async(text:string)=>{
@@ -131,26 +149,34 @@ const post=(patientId:string,caseId:string)=>async(text:string)=>{
  return {status:r.status,json:()=>r.json()};
 };
 
+/** One list of the triage service; null when it was not answered. A job without the right to it has nothing to read, which is not a failure. */
+async function readList(path:string):Promise<Record<string,unknown>|null>{
+ try{const r=await fetch("/api/clinical/triage/"+path,READ);return r.status===200?await r.json() as Record<string,unknown>:r.status===403||r.status===404?{}:null;}catch{return null;}
+}
+
 export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t:T=NURSE_TRIAGE_TEXT[L];
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<"loading"|"ready"|"failed"|"denied">("loading");
  const [canSend,setCanSend]=useState(false),[points,setPoints]=useState<Point[]>([]),[labels,setLabels]=useState<Label[]|null>(null),[stations,setStations]=useState<Station[]>([]);
  const [asked,setAsked]=useState<Record<string,string|null>>({});
+ const options=useTriageOptions(),[allergyTodo,setAllergyTodo]=useState<{patientId:string;said:string}|null>(null);
  const [now,setNow]=useState(()=>Date.now());
  const [query,setQuery]=useState(""),[sort,setSort]=useState<{col:number;dir:"asc"|"desc"}|null>(null);
  const [sel,setSel]=useState<string>(""),[starting,setStarting]=useState(""),[form,setForm]=useState<Form>(blank()),[busy,setBusy]=useState(false),[bad,setBad]=useState<string>("");
- const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),measured=useRef(new Map<string,Record<string,string>>()),revs=useRef(new Map<string,number>());
+ // Signs that could not be measured (with the reason), and unusual values the nurse confirmed.
+ const [why,setWhy]=useState<NotMeasured>({}),[sure,setSure]=useState<string[]>([]);
+ const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),measured=useRef(new Map<string,Record<string,string>>()),revs=useRef(new Map<string,number>()),flagged=useRef(new Set<string>()),marked=useRef(new Set<string>());
  const stepKey=(caseId:string,st:TriageStep)=>caseId+"|"+st.action+"|"+JSON.stringify(st.extra??null);
  const signed=useSignedCases(true);
  // <total-nurse-3> begin: "Triage again" opens the drawn repeat triage card for a triaged patient (M03-S04 opens it from ?case=).
  const [again,setAgain]=useState<{patientId:string;caseId:string}|null>(null);
  // A case in the address that is already triaged reopens its repeat triage (M03-S04, or a reload of the open card).
- const wantAgain=useRef(openAgain||typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("case"));
+ const wantAgain=useRef(openAgain||typeof window!=="undefined"&&new URLSearchParams(fullAddress().search).has("case"));
  // <total-nurse-3> end
  const signedRows=signed.read?.state==="ready"?signed.read.rows:[];
  // <total-nurse-3> begin
- useEffect(()=>{if(!wantAgain.current||!signedRows.length)return;const q=(new URLSearchParams(window.location.search).get("case")??"").toLowerCase();
+ useEffect(()=>{if(!wantAgain.current||!signedRows.length)return;const q=(new URLSearchParams(fullAddress().search).get("case")??"").toLowerCase();
   const r=signedRows.find(x=>x.caseId===q);wantAgain.current=false;if(r){setSel("");setAgain({patientId:r.patientId,caseId:r.caseId});}},[signedRows]);
  // <total-nurse-3> end
  // Registered at reception, no triage case yet: listed with the queue, in the order they came.
@@ -170,20 +196,27 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    setRows(list);setCanSend(v.canSendToConsultation===true);setPhase("ready");return list;
   }catch{setPhase(p=>p==="ready"?p:"failed");return null;}
  },[]);
+ // F-11: a list that could not be read is said, with a way to read it again; it never looks like an empty list.
+ const [unreadLists,setUnreadLists]=useState<string[]>([]),[again2,setAgain2]=useState(0);
+ /** The hospital has no approved list of priorities: the service then refuses every one, so the nurse is told before the signature, not after. */
+ const [noPriorityList,setNoPriorityList]=useState(false);
+ const missed=(list:string,failed:boolean)=>setUnreadLists(l=>failed?(l.includes(list)?l:[...l,list]):l.filter(x=>x!==list));
  // The priority names, only for a job that may read them; the others see the recorded codes.
  const may=usePriorityRight();
  useEffect(()=>{
-  if(may)void fetch("/api/clinical/triage/acuity-labels",READ).then(async r=>{if(r.status===200){const v=await r.json() as {active?:{labels?:Label[]}|null};setLabels(v.active&&Array.isArray(v.active.labels)?v.active.labels:null);}}).catch(()=>{});
- },[may]);
+  if(may)void readList("acuity-labels").then(v=>{if(v){const active=v.active as {labels?:Label[]}|null|undefined;setLabels(active&&Array.isArray(active.labels)?active.labels:null);setNoPriorityList(!active);}missed("priorities",!v);});
+ },[may,again2]);
  useEffect(()=>{
   void load();
   const tick=setInterval(()=>{setNow(Date.now());if(document.visibilityState==="visible")void load();},30_000);
-  void readConsultationPoints().then(r=>{if(r.points)setPoints(r.points.filter(p=>p.active&&UUID.test(p.pointId)));}).catch(()=>{});
-  void fetch("/api/clinical/triage/stations",READ).then(async r=>{if(r.status===200){const v=await r.json() as {stations?:Station[]};setStations((v.stations??[]).filter(x=>x.active&&UUID.test(x.id)));}}).catch(()=>{});
   // A case named in the address (from the home, a deep link or a reload) opens its triage card.
-  const q=new URLSearchParams(window.location.search).get("case")??"";if(UUID.test(q))setSel(q.toLowerCase());
+  const q=new URLSearchParams(fullAddress().search).get("case")??"";if(UUID.test(q))setSel(q.toLowerCase());
   return()=>clearInterval(tick);
  },[load]);
+ useEffect(()=>{
+  void readConsultationPoints().then(r=>{if(r.points)setPoints(r.points.filter(p=>p.active&&UUID.test(p.pointId)));missed("points",!r.points&&r.status!==403&&r.status!==404);}).catch(()=>missed("points",true));
+  void readList("stations").then(v=>{if(v)setStations(((v.stations as Station[]|undefined)??[]).filter(x=>x.active&&UUID.test(x.id)));missed("stations",!v);});
+ },[again2]);
  // What the patient said at reception (the arrival reason on the triage record): the lists carry it. Only an older service, whose rows do
  // not have the member, is asked case by case, for the first rows only.
  const said:Record<string,string|null|undefined>={...asked};
@@ -202,8 +235,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const urgent=(r:Row)=>r.emergency||r.firstLook==="EMERGENCY";
  const unpaid=(r:Row)=>!urgent(r)&&["ARRIVED","WAITING"].includes(r.stage)&&r.paymentCleared===false;
  const blocked=(r:Row)=>r.safetyHold||r.paused?"held":unpaid(r)?"payment":"";
- // A patient nobody has looked at yet can always be opened: the danger signs on the card are the first look, and an emergency never waits for payment.
- const shut=(r:Row)=>{const why=blocked(r);return why==="payment"&&r.firstLook===null?"":why;};
+ // Waiting for payment never closes the card: the danger signs on it are the first look, a patient can get worse while waiting, and an emergency
+ // never waits for payment. A routine patient is still refused at the call until the fee is paid.
+ const shut=(r:Row)=>{const why=blocked(r);return why==="payment"?"":why;};
  const feeMissing=(r:Row)=>unpaid(r)&&r.paymentState==="FEE_NOT_CONFIGURED";
  const stateOf=(r:Row):[string,string]=>urgent(r)?[t.emergency,"urg"]:r.safetyHold||r.paused?[t.held,"urg"]:unpaid(r)?[t.cashier,"warn"]:r.stage==="ASSESSING"?[t.being,"rou"]:[t.awaiting,"warn"];
  const open=all.filter(r=>OPEN.includes(r.stage));
@@ -214,7 +248,11 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   const by=sort?[...f].sort((a,b)=>{const x=cols(a)[sort.col],y=cols(b)[sort.col];const c=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),L);return sort.dir==="asc"?c:-c;}):f;
   return [...by.filter(urgent),...by.filter(r=>!urgent(r))];
  },[open,query,sort,asked,signedRows,who,L,now]);// eslint-disable-line react-hooks/exhaustive-deps
- const paged=usePages(listed,query),donePaged=usePages(signedRows);
+ const paged=usePages(listed,query),due=useMeasureAgain(useMemo(()=>signedRows.filter(r=>r.priorityCode),[signedRows]));
+ // TRI-12: past the re-triage time first, then by the hospital's priority rank, then the longest since signing.
+ const rankOf=(code:string|null|undefined)=>{const i=(labels??[]).findIndex(l=>l.code===code);return i<0?99:i;};
+ const signedOrder=useMemo(()=>[...signedRows].sort((a,b)=>Number(due.get(b.caseId)?.overdue??false)-Number(due.get(a.caseId)?.overdue??false)||rankOf(a.priorityCode)-rankOf(b.priorityCode)||String(a.signedAt??"").localeCompare(String(b.signedAt??""))),[signedRows,due,labels]);// eslint-disable-line react-hooks/exhaustive-deps
+ const donePaged=usePages(signedOrder);
 
  /** The drawn "Triage" press. A patient whose first look is on record (or an emergency) is first called and the assessment started, as
   *  the service requires (queue, call, ASSESSMENT_BEGIN); the card opens once that is recorded. A patient with no first look yet opens
@@ -222,7 +260,8 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  async function choose(r:Row){
   if(starting)return;
   if(r.arrival){await startArrival(r,r.arrival);return;}
-  if(r.firstLook!==null||r.emergency){
+  // Not yet known to be paid: the card opens at once, and the steps are sent when the nurse signs.
+  if((r.firstLook!==null||r.emergency)&&(urgent(r)||r.paymentCleared===true||!["ARRIVED","WAITING"].includes(r.stage))){
    setStarting(r.caseId);
    try{if(await preSteps(r)===null)return;}finally{setStarting("");}
   }
@@ -243,45 +282,57 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  }
  function openCard(r:Row){
   const short=r.visitReason??said[r.caseId]??"";
-  setSel(r.caseId);setForm(blank(short));setBad("");setToast(blocked(r)==="payment"?(feeMissing(r)?t.feeMissing:t.payment):"");
+  setSel(r.caseId);setForm(blank(short));setWhy({});setSure([]);setBad("");setToast(blocked(r)==="payment"?(feeMissing(r)?t.feeMissing:t.payment):"");
   // The list carries one short line. The opened card starts from the whole text, unless the nurse has already changed it.
   if(short&&r.visitReason!==undefined)void readRecordedAssessment(r.patientId,r.caseId).then(x=>{const whole=x.state==="ready"?x.record.arrivalReason?.trim():"";
    if(whole&&whole!==short&&whole.startsWith(short))setForm(f=>f.cc===short?{...f,cc:whole}:f);});
-  const u=new URL(window.location.href);u.searchParams.set("case",r.caseId);window.history.replaceState(null,"",u.toString());
+  const u=new URL(fullAddress().href);u.searchParams.set("case",r.caseId);window.history.replaceState(null,"",u.toString());
   window.scrollTo(0,0);
  }
- function back(){setSel("");setBad("");const u=new URL(window.location.href);u.searchParams.delete("case");u.searchParams.delete("patient");window.history.replaceState(null,"",u.toString());}
+ function back(){setSel("");setBad("");const u=new URL(fullAddress().href);u.searchParams.delete("case");u.searchParams.delete("patient");window.history.replaceState(null,"",u.toString());}
  /** The service's own order before an assessment: first look, queue, call, begin. Each answers with the revision the next one is fenced on. */
  function pre(r:Row,danger:string|null):TriageStep[]{
   const steps:TriageStep[]=[];
-  if(r.firstLook===null&&!r.emergency&&danger!==null)steps.push(danger?{action:"FIRST_LOOK",extra:{text:"EMERGENCY",rationale:danger}}:{action:"FIRST_LOOK",extra:{text:"NO_EMERGENCY_SIGNS"}});
+  // An emergency found now replaces an earlier "no emergency signs"; an emergency on record is never withdrawn here.
+  if(danger&&!urgent(r))steps.push({action:"FIRST_LOOK",extra:{text:"EMERGENCY",rationale:danger}});
+  else if(r.firstLook===null&&!r.emergency&&danger!==null)steps.push({action:"FIRST_LOOK",extra:{text:"NO_EMERGENCY_SIGNS"}});
   if(r.stage==="ARRIVED"){// The hospital's first station is the default; the stations read always has one.
    const st=r.station??stations[0]?.id;if(st)steps.push({action:"QUEUE_ENQUEUE",extra:{reference:st}});}
   if(r.stage==="ARRIVED"||r.stage==="WAITING")steps.push({action:"QUEUE_CALL"});
   if(r.stage!=="ASSESSING")steps.push({action:"ASSESSMENT_BEGIN"});
   return steps;
  }
+ const begun=(r:Row)=>r.stage==="ASSESSING"||done.current.has(stepKey(r.caseId,{action:"ASSESSMENT_BEGIN"}));
  async function preSteps(r:Row,danger:string|null=null):Promise<number|null>{
   // The newest revision this screen has seen for the case: a step answered before the list was read again is not sent twice.
   const known=Math.max(r.revision,revs.current.get(r.caseId)??0);
-  const steps=r.stage==="ASSESSING"?[]:pre(r,danger).filter(st=>!done.current.has(stepKey(r.caseId,st)));
+  const steps=begun(r)?[]:pre(r,danger).filter(st=>!done.current.has(stepKey(r.caseId,st)));
   if(!steps.length)return known;
   const result=await sendTriageSteps({ledger:ledger.current,caseId:r.caseId,revision:known,screen:"M03-S01",steps,post:post(r.patientId,r.caseId),
-   onStepDone:(st,receipt)=>{done.current.add(stepKey(r.caseId,st));revs.current.set(r.caseId,receipt.revision);}});
-  if(result.kind==="done"){revs.current.set(r.caseId,result.revision);void load();return result.revision;}
+   onStepDone:(st,receipt)=>{done.current.add(stepKey(r.caseId,st));if(st.action==="FIRST_LOOK"&&st.extra?.text==="EMERGENCY")marked.current.add(r.caseId);revs.current.set(r.caseId,receipt.revision);}});
+  if(result.kind==="done")revs.current.set(r.caseId,result.revision);
+  // A first look that finds an emergency marks the case but alerts nobody: the escalation tells the doctor, at once, also when a later step was refused.
+  if(danger&&marked.current.has(r.caseId)&&!flagged.current.has(r.caseId)&&r.manualEscalation!==true)await escalateNow(r,danger);
+  if(result.kind==="done"){void load();return Math.max(result.revision,revs.current.get(r.caseId)??0);}
   explain(result);void load();return null;
  }
  function explain(result:{kind:string;status?:number;code?:string|null}){
   if(result.kind==="unreachable")setToast(t.lost);else if(result.kind==="stale")setToast(t.stale);
   else if(result.status===401)setToast(t.session);else if(result.status===403)setToast(t.noRight);
   else if(result.code==="consultation_fee_not_configured")setToast(t.feeMissing);
-  else if(result.code&&["payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured"].includes(result.code))setToast(t.payment);
+  else if(result.code==="payment_clearance_unavailable")setToast(t.billingSilent);
+  else if(result.code&&["payment_not_cleared","payment_policy_not_configured"].includes(result.code))setToast(t.payment);
   else setToast(t.refused);
  }
  const female=row?/^f/i.test(who[row.patientId]?.sex??""):false,age=row?who[row.patientId]?.age??null:null;
  const child=age!==null&&age<13,pregnancyAsked=female&&age!==null&&age>=12&&age<=55;
- const range=(v:typeof VIT[number])=>child?v.child:v.adult;
- const abnormal=VIT.filter(v=>form[v.id]&&!Number.isNaN(num(form[v.id]))&&(num(form[v.id])<range(v)[0]||num(form[v.id])>range(v)[1])).map(v=>t[v.label].replace(/ \(.*/,"")+" "+form[v.id]);
+ // TRI-13: the range of the patient's age. A sign without one for that age is named, and never blocks a priority.
+ const months=row?ageInMonths(who[row.patientId]):null;
+ const judged=judgeVitals(Object.fromEntries(VIT.map(v=>[v.id,why[v.id]===undefined?form[v.id]:""])),months,options.vitalRanges,form.pg==="yes");
+ const vitalName=(id:string)=>t[VIT.find(v=>v.id===id)!.label].replace(/ \(.*/,"");
+ const abnormal=judged.outside.map(id=>vitalName(id)+" "+form[id]);
+ // In pregnancy a reading compared with the adult range warns and is confirmed once; it does not forbid a routine priority.
+ const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef("");
  const emergencyLabel=(labels??[]).find(l=>/emerg|urgence$/i.test(l.labelEn+" "+l.code));
  const routineLabel=(labels??[]).find(l=>/routine|non.?urgent|standard/i.test(l.labelEn+" "+l.code));
  const priorities:{value:string;label:string}[]=labels?labels.map(l=>({value:l.code,label:L==="fr"?l.labelFr:l.labelEn})):[{value:"ROUTINE",label:t.routine},{value:"URGENT",label:t.urgent},{value:"EMERGENCY",label:t.emergency}];
@@ -295,48 +346,66 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   if(!form.ds)return "ds:"+t.eDanger;
   if(!form.al)return "al:"+t.eAllergy;
   if(pregnancyAsked&&!form.pg)return "pg:"+t.ePregnant;
-  if(child&&!form.wt.trim())return "wt:"+t.eChild;
-  for(const v of VIT){if(!form[v.id].trim())return v.id+":"+t.eVital.replace("{l}",t[v.label]);if(Number.isNaN(num(form[v.id])))return v.id+":"+t.eWrong.replace("{l}",t[v.label]);}
-  if(num(form.dia)>=num(form.sys))return "dia:"+t.eBp;
+  if(child&&why.wt===undefined&&!form.wt.trim())return "wt:"+t.eChild;
+  const vital=vitalProblem([...VIT.map(v=>({id:v.id,label:t[v.label]})),...(why.wt!==undefined?[{id:"wt",label:t.weight}]:[])],form,why,sure,L,t.eVital,t.eWrong);if(vital)return vital;
+  if(why.sys===undefined&&why.dia===undefined&&num(form.dia)>=num(form.sys)&&num(form.sys)>0)return "dia:"+t.eBp;
   if(form.pain.trim()&&!(num(form.pain)>=0&&num(form.pain)<=10))return "pain:"+t.ePain;
-  if(!form.oxygen)return "oxygen:"+t.eOxygen;
+  if(why.o2===undefined&&!form.oxygen)return "oxygen:"+t.eOxygen;
   if(!form.ac)return "ac:"+t.ePriority;
   const em=form.ac===(emergencyLabel?.code??"EMERGENCY"),rou=form.ac===(routineLabel?.code??"ROUTINE");
   if(form.ds!=="none"&&!em)return "ac:"+t.eDangerEm;
-  if(abnormal.length&&rou)return "ac:"+t.eAbnormal;
+  if((judged.outside.length>(judged.notMade?.length??0)||Object.values(why).includes("UNOBTAINABLE"))&&rou)return "ac:"+t.eAbnormal;
+  if(notMade&&rou&&keptRoutine.current!==(row?.caseId??"")+notMade){keptRoutine.current=(row?.caseId??"")+notMade;return "ac:"+PREGNANT_ROUTINE[L].replace("{l}",notMade);}
   return "";
+ }
+ /** "Escalate now" from this card: the same case command as on the assessment screen. It works before the readings are signed. */
+ async function escalateNow(r:Row,reason:string):Promise<boolean>{
+  const known=Math.max(r.revision,revs.current.get(r.caseId)??0);
+  const result=await sendTriageSteps({ledger:ledger.current,caseId:r.caseId,revision:known,screen:"M03-S03",steps:[{action:"ESCALATION_RAISED",extra:{rationale:reason.slice(0,500)}}],post:post(r.patientId,r.caseId),
+   onStepDone:(_,receipt)=>{flagged.current.add(r.caseId);revs.current.set(r.caseId,receipt.revision);}});
+  void load();return result.kind==="done";
  }
  async function sign(){
   if(!row||busy)return;
   const problem=check();
   if(problem){const [field,words]=[problem.slice(0,problem.indexOf(":")),problem.slice(problem.indexOf(":")+1)];setBad(field);setToast(words);requestAnimationFrame(()=>document.getElementById("nt-"+field)?.focus());return;}
-  const built=buildObservations({temperature:form.t,systolic:form.sys,diastolic:form.dia,heartRate:form.hr,respRate:form.rr,spo2:form.o2,oxygen:form.oxygen,pain:form.pain,weight:form.wt},new Date(),()=>uuidV4(),row.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const read=(id:"t"|"sys"|"dia"|"hr"|"rr"|"o2"|"wt")=>why[id]===undefined?form[id]:"",keys=(ids:string[])=>ids.map(id=>VITAL_KEY[id]);
+  const built=buildObservations({takenAt:form.paperAt&&Date.parse(form.paperAt)<Date.parse(row.arrivedAt)?row.arrivedAt:form.paperAt,temperature:read("t"),systolic:read("sys"),diastolic:read("dia"),heartRate:read("hr"),respRate:read("rr"),spo2:read("o2"),oxygen:form.oxygen,pain:form.pain,weight:read("wt")},new Date(),()=>uuidV4(),row.arrivedAt,{confirmed:keys(sure),notMeasured:keys(Object.keys(why))}) as {errors:Record<string,string>;observations:Record<string,string>[]};
   if(Object.keys(built.errors).length){const k=Object.keys(built.errors)[0];const v=VIT.find(x=>x.key===k);setBad(v?.id??(k==="weight"?"wt":k==="pain"?"pain":"t"));setToast(v?t.eWrong.replace("{l}",t[v.label]):t.refused);return;}
   setBusy(true);setBad("");
   try{
    const danger=form.ds==="none"?"":t.dangerOpts[DANGER.indexOf(form.ds as typeof DANGER[number])];
-   const revision=await preSteps(row,danger);
+   // The Emergency priority itself is the first look when no danger sign was ticked, so the queue and the doctor see an emergency.
+   const emergency=form.ac===(emergencyLabel?.code??"EMERGENCY");
+   const revision=await preSteps(row,danger||(emergency?t.emergencyPriority:""));
    if(revision===null)return;
+   // Once the assessment has begun a first look is no longer possible: the emergency is raised as an escalation, which tells the doctor. So is one whose alert
+   // did not go through right after the first look.
+   const raise=emergency&&(!urgent(row)||marked.current.has(row.caseId))&&row.manualEscalation!==true&&!flagged.current.has(row.caseId);
    const n=t.narrative,al=form.al==="none"?t.noAllergy:form.al==="penicillin"?t.penicillin:t.otherAllergy;
    const text=[[n.arrived,t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,form.ds==="none"?t.none:danger],[n.allergies,al],
     [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[n.notes,form.tn.trim()],
-    [n.priority,priorities.find(p=>p.value===form.ac)?.label??""],[n.sendTo,pointName(sendTo)]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n").slice(0,2000);
+    [n.priority,priorities.find(p=>p.value===form.ac)?.label??""],[n.sendTo,pointName(sendTo)]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n").slice(0,form.paper?1999-form.paper.length:2000)+(form.paper?"\n"+form.paper:"");
    // The same values keep the same observation (same id) across presses, so a repeat after a lost reply is a replay, never a second reading.
-   const obs=built.observations.map(o=>{const key=[row.caseId,o.code,o.value].join("|");const kept=measured.current.get(key)??o;measured.current.set(key,kept);return kept;});
+   const obs=built.observations.map(o=>{const key=[row.caseId,o.code,o.value,form.paperAt].join("|");const kept=measured.current.get(key)??o;measured.current.set(key,kept);return kept;});
    const to=canSend?sendTo:"";
-   const steps:TriageStep[]=[{action:"ASSESSMENT_NARRATIVE",extra:{text}},...obs.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o}})),{action:"ASSESSMENT_ATTEST",...(to?{extra:{reference:to}}:{})}]
+   const steps:TriageStep[]=[...(raise?[{action:"ESCALATION_RAISED",extra:{rationale:danger||t.emergencyPriority}}]:[]),{action:"ASSESSMENT_NARRATIVE",extra:{text}},...declinedSteps(why,L).map(extra=>({action:"MEASUREMENT_DECLINED",extra})),...obs.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o}})),{action:"ASSESSMENT_ATTEST",...(to?{extra:{reference:to}}:{})}]
     .filter(st=>!done.current.has(stepKey(row.caseId,st)));
    const result=await sendTriageSteps({ledger:ledger.current,caseId:row.caseId,revision,screen:"M03-S03",steps,post:post(row.patientId,row.caseId),
-    onStepDone:(st,receipt)=>{done.current.add(stepKey(row.caseId,st));revs.current.set(row.caseId,receipt.revision);}});
+    onStepDone:(st,receipt)=>{done.current.add(stepKey(row.caseId,st));if(st.action==="ESCALATION_RAISED")flagged.current.add(row.caseId);revs.current.set(row.caseId,receipt.revision);}});
    if(result.kind!=="done"){explain(result);void load();return;}
    const attest=result.receipts[result.receipts.length-1],h=readHandoff(attest);
    // The priority: clinical-core lets a second clinician set it when the hospital asks for that (maker-checker); the nurse is told so.
-   let extra="";
-   if(labels){
+   // Any other answer means the priority is not stored, and that is said in red: the doctor's queue then shows no priority.
+   let extra="",missing=false;
+   {
     const p=await sendTriageSteps({ledger:ledger.current,caseId:row.caseId,revision:result.revision,screen:"M03-S03",steps:[{action:"CLINICIAN_PRIORITY_SET",extra:{text:form.ac}}],post:post(row.patientId,row.caseId)});
-    if(p.kind!=="done")extra=t.priorityOther;
-   }else extra=t.priorityOther;
-   say((h.kind==="queued"?t.okQueued:h.kind==="heldPayment"?t.okHeldPayment:h.kind==="heldVitals"||h.kind==="heldTriage"?t.okHeld:h.kind==="none"?t.okNone:t.okUnknown)+extra);
+    if(p.kind==="refused"&&p.code==="maker_checker_required")extra=t.priorityOther;else if(p.kind!=="done"){extra=t.notStored;missing=true;}
+   }
+   (missing?setToast:say)((h.kind==="queued"?t.okQueued:h.kind==="heldPayment"?t.okHeldPayment:h.kind==="heldVitals"||h.kind==="heldTriage"?t.okHeld:h.kind==="none"?t.okNone:t.okUnknown)+extra);
+   // The answer goes to the allergy record, which the medicine checks read. What could not be saved there is asked for on the card below.
+   const answered={patientId:row.patientId,said:al};
+   void saveTriageAllergy({patientId:row.patientId,answer:form.al,known:allergy,commandId:uuidV4(),child,call:allergyCall}).then(r=>{if(r==="todo")setAllergyTodo(answered);});
    measured.current.clear();back();void load();void reloadArrivals();void signed.reload();
   }finally{setBusy(false);}
  }
@@ -344,18 +413,26 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const toastEl=<SavedNotice notice={notice} className={s.toast} data={{"data-nurse-triage-toast":""}}/>;
  // <total-nurse-3> begin: the repeat triage card
  if(again)return <NurseTriageAgain patientId={again.patientId} caseId={again.caseId} labels={labels} waited={null}
-  onClose={m=>{setAgain(null);if(m)say(m);const u=new URL(window.location.href);u.searchParams.delete("case");window.history.replaceState(null,"",u.toString());void signed.reload();void load();window.scrollTo(0,0);}}/>;
+  priority={signedRows.find(r=>r.caseId===again.caseId)?.priorityCode??null}
+  onAllergyTodo={setAllergyTodo}
+  onClose={(m,alarm)=>{setAgain(null);if(m)(alarm?setToast:say)(m);const u=new URL(fullAddress().href);u.searchParams.delete("case");window.history.replaceState(null,"",u.toString());void signed.reload();void load();window.scrollTo(0,0);}}/>;
  // <total-nurse-3> end
+ const pointsUnread=unreadLists.includes("points")?t.listsUnread.replace("{l}",t.listNames.points):"";
+ const listsNote=unreadLists.length?<p className={s.g} role="alert" data-nurse-triage-lists-unread={unreadLists.join(" ")}>{t.listsUnread.replace("{l}",unreadLists.map(x=>t.listNames[x as keyof T["listNames"]]).join(", "))} <button type="button" className={"button-secondary "+s.btn} onClick={()=>setAgain2(n=>n+1)}>{t.retry}</button></p>:null;
  // ---- the triage card ----
  if(sel&&row){
   const mins=minutesSince(row.arrivedAt,now),ident=who[row.patientId];
-  const demo=[ident?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:"",stationName(row.station)].filter(Boolean).join(" · ");
+  const demo=[ident?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:"",patientRef(row.patientId),stationName(row.station)||(urgent(row)?t.emergency:t.outpatients)].filter(Boolean).join(" · ");
   const fld=(id:keyof Form,label:string,Icon:typeof Users,extra:Record<string,string>={})=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
    <input className={s.in} id={"nt-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
   const opt=(id:keyof Form,label:string,Icon:typeof Users,options:[string,string][],value:string=form[id])=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
    <select className={s.in} id={"nt-"+id} value={value} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
+  const vital=(id:"t"|"sys"|"dia"|"hr"|"rr"|"o2"|"wt",label:string,Icon:typeof Users)=><VitalField key={id} prefix="nt" id={id} label={label} icon={Icon} lang={L} invalid={bad===id} value={form[id]}
+   onValue={x=>{setForm(f=>({...f,[id]:x}));setSure(l=>l.filter(y=>y!==id));}} why={why[id]} onWhy={x=>setWhy(m=>{const {[id]:_,...rest}=m;return x===undefined?rest:{...rest,[id]:x};})} sure={sure.includes(id)} onSure={()=>setSure(l=>[...l,id])}/>;
+  const typed:Reading[]=[["t","BODY_TEMPERATURE","°C"],["sys","BP_SYSTOLIC","mmHg"],["dia","BP_DIASTOLIC","mmHg"],["hr","HEART_RATE","/min"],["rr","RESPIRATORY_RATE","/min"],["o2",form.oxygen==="SUPPLEMENTAL_OXYGEN"?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR","%"]]
+   .map(([id,code,unit])=>({code,unit,value:why[id]===undefined?form[id as keyof Form]:"",label:t[VIT.find(v=>v.id===id)!.label].replace(/ \(.*/,"")}));
   return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S03" data-nurse-triage="form" data-case-id={row.caseId}>
    <DrawnHead icon={Users} title={t.title} sub={t.formSub.replace("{name}",name(row.patientId)).replace("{n}",waitText(mins,L))}/>
    <section className={s.card} aria-label={name(row.patientId)} data-nurse-triage-banner="">
@@ -365,25 +442,29 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
     :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
    </section>
    <form className={s.card} onSubmit={e=>{e.preventDefault();void sign();}} noValidate data-nurse-triage-card="">
-    {opt("arr",t.arrived,Footprints,t.arrivedOpts.map((l,i)=>[String(i),l]))}
-    <div className={s.row}>{fld("cc",t.main,MessageSquare)}{fld("since",t.since,History)}</div>
+    {opt("arr",t.arrived,WalkIcon,t.arrivedOpts.map((l,i)=>[String(i),l]))}
+    <div className={s.row}>{fld("cc",t.main,MessageIcon)}{fld("since",t.since,History)}</div>
     <div className={s.row}>
      {opt("ds",t.danger,AlertOctagon,[["",t.choose],["none",t.none],...DANGER.map((d,i)=>[d,t.dangerOpts[i]] as [string,string])])}
      {opt("al",t.allergies,TriangleAlert,[["",t.choose],["none",t.noAllergy],["penicillin",t.penicillin],["other",t.otherAllergy]])}
-     {opt("pg",t.pregnant,Baby,pregnancyAsked?[["",t.choose],["no",t.no],["yes",t.yes],["unknown",t.notKnown]]:[["",t.notApplicable]])}
-     {fld("wt",t.weight,Scale,{inputMode:"decimal"})}
+     {opt("pg",t.pregnant,KidIcon,pregnancyAsked?[["",t.choose],["no",t.no],["yes",t.yes],["unknown",t.notKnown]]:[["",t.notApplicable]])}
+     {vital("wt",t.weight,ScaleIcon)}
     </div>
-    <div className={s.row}>
-     {VIT.map(v=>fld(v.id,t[v.label],v.icon,{inputMode:"decimal"}))}
-     {fld("pain",t.pain,Smile,{inputMode:"numeric"})}
+    <div className={s.row+" "+s.vitals}>
+     {VIT.map(v=>vital(v.id,t[v.label],v.icon))}
+     {fld("pain",t.pain,SadIcon,{inputMode:"numeric"})}
     </div>
-    <div role="alert" aria-live="polite">{abnormal.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",abnormal.join(", "))}</div>:null}</div>
+    <div role="alert" aria-live="polite">{abnormal.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",abnormal.join(", "))}</div>:null}{notMade?<p className={s.g} data-not-for-pregnancy="">{NOT_FOR_PREGNANCY[L].replace("{l}",notMade)}</p>:null}{judged.unset.length?<p className={s.g} data-no-range="">{NO_RANGE[L].replace("{l}",judged.unset.map(vitalName).join(", "))}</p>:null}</div>
     {/* Not drawn: whether SpO₂ was taken on room air or oxygen. NEWS2 scores the two differently, so it is asked (CONFLICTS in FILES.md). */}
-    <div className={s.row}>{opt("oxygen",t.oxygen,Droplet,[["",t.choose],["ROOM_AIR",t.air],["SUPPLEMENTAL_OXYGEN",t.onOxygen]])}{fld("tn",t.notes,NotebookText)}</div>
+    <div className={s.row}>{opt("oxygen",t.oxygen,Droplet,[["",t.choose],["ROOM_AIR",t.air],["SUPPLEMENTAL_OXYGEN",t.onOxygen]])}{fld("tn",t.notes,NotesIcon)}</div>
+    <PaperSheetLine lang={L} disabled={busy} onAdd={(paper,paperAt)=>setForm(f=>({...f,paper,paperAt}))}/>{form.paper&&<p role="status">{form.paper}</p>}
     <div className={s.row}>
      {opt("ac",t.priority,Flag,[["",t.choose],...priorities.map(p=>[p.value,p.label] as [string,string])])}
-     {canSend&&points.length?opt("to",t.narrative.sendTo,Send,points.map(p=>[p.pointId,L==="fr"?p.nameFr:p.nameEn]),sendTo):<div className={s.field}><label className={s.label} htmlFor="nt-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label><select className={s.in} id="nt-to" aria-describedby="nt-to-why"><option>{t.noPoint}</option></select><span id="nt-to-why" className={s.sr}>{canSend?t.noPoint:t.noRight}</span></div>}
+     {canSend&&points.length?opt("to",t.narrative.sendTo,Send,points.map(p=>[p.pointId,L==="fr"?p.nameFr:p.nameEn]),sendTo):<div className={s.field}><label className={s.label} htmlFor="nt-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label><select className={s.in} id="nt-to" aria-describedby="nt-to-why"><option>{pointsUnread||t.noPoint}</option></select><span id="nt-to-why" className={s.sr}>{canSend?pointsUnread||t.noPoint:t.noRight}</span></div>}
     </div>
+    {noPriorityList?<p className={s.pill+" "+s.warn} role="status" data-tone="urg" data-no-priority-list=""><TriangleAlert aria-hidden="true"/>{t.noPriorityList}</p>:null}
+    {listsNote}
+    <EscalationReminder key={row.caseId} lang={L} readings={typed} months={months} escalated={row.manualEscalation===true} onEscalate={reason=>escalateNow(row,reason)} disabled={busy} className={s.g}/>
     <div className={s.end}>
      <button type="button" className={"button-secondary "+s.btn} onClick={back}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>
      <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.signing:t.sign}</button>
@@ -406,6 +487,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   <DrawnHead icon={Users} title={t.queue} sub={ready?t.sub.replace("{n}",String(open.length)):unread}/>
   <section className={kit.listCard} aria-label={t.queue} data-nurse-triage-list="">
    <ListTools lang={L} query={query} onQuery={setQuery} shown={listed.length} total={ready?open.length:null}/>
+   {listsNote}
    {ready&&arrivalsUnread?<p className={s.g} role="alert">{w.unread}</p>:null}
    {ready&&hidden?<p className={s.g} role="status">{w.hidden.replace("{n}",String(hidden))}</p>:null}
    {open.some(feeMissing)?<p className={s.g} role="alert">{t.feeMissing}</p>:null}
@@ -430,15 +512,15 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   {done2.length?<>
    <h2 className={s.h2}><Stethoscope aria-hidden="true"/>{t.triagedToday.replace("{n}",String(done2.length))}</h2>
    <section className={kit.listCard} aria-label={t.triagedToday.replace("{n}",String(done2.length))} data-nurse-triaged="">
-    <table className={listClass}><thead><tr>{[[t.patient,Users],[t.complaint,MessageSquare],[t.triaged,Stethoscope],[t.priority,Flag],[t.sentTo,Send],[t.action,MousePointerClick]].map(([h,I])=>{const Icon=I as typeof Users;return <th scope="col" key={h as string}><Icon aria-hidden="true" className={s.thIcon}/>{h as string}</th>;})}</tr></thead>
-     <tbody>{donePaged.part.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode);return <tr key={r.caseId} data-case-id={r.caseId}>
+    <table className={listClass}><thead><tr>{[[t.patient,Users],[t.complaint,MessageIcon],[t.triaged,Stethoscope],[t.priority,Flag],[t.sentTo,Send],[t.action,MousePointerClick]].map(([h,I])=>{const Icon=I as typeof Users;return <th scope="col" key={h as string}><Icon aria-hidden="true" className={s.thIcon}/>{h as string}</th>;})}</tr></thead>
+     <tbody>{donePaged.part.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode),level=lab?(L==="fr"?lab.labelFr:lab.labelEn):r.priorityCode?({ROUTINE:t.routine,URGENT:t.urgent,EMERGENCY:t.emergency} as Record<string,string>)[r.priorityCode]??r.priorityCode:"";return <tr key={r.caseId} data-case-id={r.caseId}>
       <td data-label={t.patient}><b className={s.n}>{name(r.patientId)}</b></td>
       <td data-label={t.complaint}>{said[r.caseId]??<span className={s.dash}>—</span>}</td>
       <td data-label={t.triaged}>{r.signedAt?<time dateTime={r.signedAt}>{showTime(r.signedAt)}</time>:<span className={s.dash}>—</span>}</td>
-      <td data-label={t.priority}>{lab?<span className={s.pill} data-tone={r.emergency?"urg":"rou"}><Info aria-hidden="true"/>{L==="fr"?lab.labelFr:lab.labelEn}</span>:<span className={s.dash}>—</span>}</td>
+      <td data-label={t.priority}>{level?<span className={s.pill} data-tone={r.emergency?"urg":"rou"}><Info aria-hidden="true"/>{level}</span>:<span className={s.dash}>—</span>}{due.get(r.caseId)?.overdue?<> <span className={s.pill} data-tone="urg" data-measure-again=""><TriangleAlert aria-hidden="true"/>{t.measureAgain}</span></>:null}</td>
       <td data-label={t.sentTo}>{standing(r.caseId)}</td>
       {/* <total-nurse-3> begin: Triage again opens the repeat triage (the service decides the priority right and says so if refused) */}
-      <td data-label={t.action} data-action=""><button type="button" className={"button-secondary "+s.btn} data-nurse-triage-again="" onClick={()=>{setAgain({patientId:r.patientId,caseId:r.caseId});const u=new URL(window.location.href);u.searchParams.set("case",r.caseId);window.history.replaceState(null,"",u.toString());window.scrollTo(0,0);}}><Stethoscope aria-hidden="true"/>{t.triageAgain}</button></td>
+      <td data-label={t.action} data-action=""><button type="button" className={"button-secondary "+s.btn} data-nurse-triage-again="" onClick={()=>{setAgain({patientId:r.patientId,caseId:r.caseId});const u=new URL(fullAddress().href);u.searchParams.set("case",r.caseId);window.history.replaceState(null,"",u.toString());window.scrollTo(0,0);}}><Stethoscope aria-hidden="true"/>{t.triageAgain}</button></td>
       {/* <total-nurse-3> end */}
      </tr>;})}</tbody></table>
     <ListFoot lang={L} paging={donePaged.foot}/>
@@ -447,6 +529,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    <ChartCard title={t.waitChart}><Bars rows={ready?waitRows:[]} empty={ready?t.nobody:unread} format={x=>waitText(x,L)}/></ChartCard>
    <ChartCard title={t.arrivals} sub={t.today}><Ring rows={ready?arrivalRing:[]} label={t.arrivalsLabel} empty={ready?t.nobody:unread}/></ChartCard>
   </ChartGrid>
+  {allergyTodo?<div className={s.card} role="status" data-allergy-todo=""><p className={s.g}>{t.allergyTodo.replace("{p}",name(allergyTodo.patientId)).replace("{a}",allergyTodo.said)}</p>
+   <div className={s.end}><button type="button" className={"button-secondary "+s.btn} onClick={()=>setAllergyTodo(null)}><Check aria-hidden="true"/>{t.allergyLater}</button>
+    <PatientTaskLink screen="M07-S02" patient={allergyTodo.patientId} className={"button-primary "+s.btn}><TriangleAlert aria-hidden="true"/>{t.allergyAdd}</PatientTaskLink></div></div>:null}
   {toastEl}
  </Dw3Page>;
 }

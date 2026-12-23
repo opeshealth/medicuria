@@ -1,3 +1,4 @@
+/** The doctor's own queue on the phone. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -11,8 +12,8 @@ import { acuityWord } from '../../src/staff/AcuityBadge';
 import { useT } from '../../src/i18n/g8';
 import { useSession } from '../../src/shell';
 import { getVisit, type ConsultVisit } from '../../src/g8/api';
-import { useConsultText } from '../../src/consult/text';
-import { AcuityChip, ActionButton, ConsoleRail, ICON, StaffTabBar, T, useConsole } from '../../src/g8/console';
+import { errorText, useConsultText } from '../../src/consult/text';
+import { AcuityChip, ActionButton, ICON, T, useConsole } from '../../src/g8/console';
 import {
   FigurePanelDark, FigureVitalsLight, PatientHeaderDark, PatientHeaderLight, PreConsultDark, PreConsultLight,
 } from '../../src/g8/patientView';
@@ -35,6 +36,8 @@ export default function DoctorQueue() {
   const [selected, setSelected] = useState<string | null>(null);
   const [visit, setVisit] = useState<ConsultVisit | null>(null);
   const [busy, setBusy] = useState(false);
+  const [visitErr, setVisitErr] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -63,10 +66,10 @@ export default function DoctorQueue() {
   useEffect(() => {
     let live = true;
 // eslint-disable-next-line react-hooks/set-state-in-effect
-    setVisit(null);
-    if (selected) getVisit(selected).then((v) => { if (live) setVisit(v); }).catch(() => undefined);
+    setVisit(null); setVisitErr(null);
+    if (selected) getVisit(selected).then((v) => { if (live) setVisit(v); }, (e) => { if (live) setVisitErr(errorText(e, ct.lang)); });
     return () => { live = false; };
-  }, [selected]);
+  }, [selected, again, ct.lang]);
 
   const onSeat = data ? data.presence.seat === 'seated' || data.presence.state === 'on_seat' || data.presence.state === 'in_consultation' : false;
 
@@ -127,21 +130,13 @@ export default function DoctorQueue() {
     </View>
   ) : null;
 
-  const header = <Stack.Screen options={{
-    headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitle: '',
-  }} />;
+  const header = <Stack.Screen options={{ title: '' }} />;
 
-  // ---------------- tablet: rail + queue column + light detail ----------------
+  // ---------------- tablet: queue column + light detail ----------------
   if (tablet) {
-    const rail = [
-      { key: 'queue', label: d.queue, icon: ICON.queue, on: true, go: () => undefined },
-      { key: 'alerts', label: d.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-      { key: 'me', label: d.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-    ];
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? palette.white : palette.glacier }} onTouchStart={onTouchStart}>
         {header}
-        <ConsoleRail items={rail} label={d.doctorNav} />
 
         <View accessibilityLabel={d.queueRegion} style={[styles.queueCol, { width: Math.min(340, Math.round(width * 0.3)), backgroundColor: c.panel }]}>
           <View style={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: 14, gap: 4 }}>
@@ -179,7 +174,8 @@ export default function DoctorQueue() {
                   <ActionButton label={t.start} kind="primary" disabled={busy} a11yLabel={`${t.startFor} ${entry.ticket}`} style={{ marginLeft: 'auto' }} onPress={() => start(entry)} />
                 </View>
               </>
-            ) : entry ? <T size={16} color={palette.slate}>{t8.loading}</T> : <T size={16} color={palette.slate}>{t.pick}</T>}
+            ) : entry && visitErr ? <StateView kind="error" message={visitErr} onRetry={() => setAgain((n) => n + 1)} retryLabel={t8.retry} />
+              : entry ? <T size={16} color={palette.slate}>{t8.loading}</T> : <T size={16} color={palette.slate}>{t.pick}</T>}
           </ScrollView>
         </View>
       </View>
@@ -187,12 +183,6 @@ export default function DoctorQueue() {
   }
 
   // ---------------- phone: dark console ----------------
-  const tabs = [
-    { key: 'queue', label: d.queue, icon: ICON.queue, on: true, go: () => setSelected(null) },
-    { key: 'alerts', label: d.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-    { key: 'me', label: d.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-  ];
-  const tabBar = <StaffTabBar items={tabs} label={d.mainNav} />;
 
   if (entry) {
     return (
@@ -207,7 +197,8 @@ export default function DoctorQueue() {
               <FigurePanelDark visit={visit} t={t8} />
               <PreConsultDark visit={visit} t={t8} />
             </>
-          ) : <T size={16} color={c.sub}>{t8.loading}</T>}
+          ) : visitErr ? <StateView kind="error" message={visitErr} onRetry={() => setAgain((n) => n + 1)} retryLabel={t8.retry} />
+            : <T size={16} color={c.sub}>{t8.loading}</T>}
         </ScrollView>
         <View style={styles.phoneActions}>
           <ActionButton kind="dark" label={d.orderLab} disabled={busy} style={styles.third} a11yLabel={`${d.orderLab}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'lab')} />
@@ -239,7 +230,6 @@ export default function DoctorQueue() {
             : undefined))}
         </View>
       </ScrollView>
-      {tabBar}
     </SafeAreaView>
   );
 }

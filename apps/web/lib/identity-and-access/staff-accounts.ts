@@ -24,13 +24,13 @@ async function send<T>(path:string,body:Record<string,unknown>):Promise<Result<T
  const intent=path+"|"+JSON.stringify(body);
  let id=commands.get(intent);if(!id){id=uuidV4();commands.set(intent,id);}
  const r=await access<T>("POST",path,{body:{...body,commandId:id},key:id,base:BASE});
- if(r.ok||(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429))commands.delete(intent);
+ if(r.ok||(r.status>=400&&r.status<500&&r.status!==401&&r.status!==408&&r.status!==429))commands.delete(intent);
  return r;
 }
 export const readAccounts=()=>access<AccountList>("GET","staff-accounts",{base:BASE});
 export const readAccount=(id:string)=>access<{account:StaffAccount}>("GET","staff-accounts/"+id,{base:BASE});
 export const readJobs=()=>access<{jobs:StaffJob[]}>("GET","staff-jobs",{base:BASE});
-export type NewAccount={givenName:string;familyName:string;staffId?:string;departmentId:string;departmentName?:string;jobs:{code:string;head:boolean}[];startsAt?:string;endsAt?:string};
+export type NewAccount={givenName:string;familyName:string;staffId?:string;staffIdLetters?:string;departmentId:string;departmentName?:string;jobs:{code:string;head:boolean}[];startsAt?:string;endsAt?:string};
 export const prepareAccount=(a:NewAccount)=>send<{account:StaffAccount}>("staff-accounts",a);
 export const decideAccount=(id:string,approve:boolean,note?:string)=>send<{account:StaffAccount}>("staff-accounts/"+id+"/decision",{approve,...(note?{note}:{})});
 export const addJob=(id:string,x:{job:{code:string;head:boolean};departmentId:string;departmentName?:string;startsAt?:string;endsAt?:string})=>send<{account:StaffAccount}>("staff-accounts/"+id+"/jobs",x);
@@ -171,3 +171,8 @@ export async function oneByOne<T,R>(items:readonly T[],step:(x:T)=>Promise<Resul
  for(const item of items){out.push({item,result:await step(item)});progress?.(out.length);}
  return out;
 }
+/** What Human Resources recorded and the person who prepares or approves an account checks against the document (drawing 15, onboarding). */
+export type OnboardingIdentity={documentType:string|null;documentNumber:string|null;masked:boolean;employmentReference:string|null};
+export const notRecorded=(lang:Lang)=>lang==="fr"?"Non renseigné":"Not recorded";
+/** The kind of identity document in words. One that is not recorded is said so, never guessed. */
+export const documentName=(lang:Lang,type:unknown)=>type==="NATIONAL_ID_CARD"?lang==="fr"?"Carte nationale":"National identity card":type==="PASSPORT"?lang==="fr"?"Passeport":"Passport":notRecorded(lang);

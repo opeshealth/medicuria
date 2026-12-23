@@ -39,6 +39,11 @@ public final class M14Service {
  @org.springframework.beans.factory.annotation.Autowired
  public M14Service(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices){this.store=store;this.jdbc=jdbc;this.json=json;this.notices=notices;}
 
+ /** Billing's word on payment before the service (V1336). Not wired in a unit test: nothing waits. */
+ private org.medicuria.operations.api.ServicePaymentGate payments=org.medicuria.operations.api.ServicePaymentGate.UNCONNECTED;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void payments(org.medicuria.operations.api.ServicePaymentGate gate){this.payments=gate;}
+
  // ---------- helpers ----------
  private static String sha(String s){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));}
@@ -268,26 +273,47 @@ public final class M14Service {
   // PostgreSQL keeps microseconds: compare and store the same instants the database will hold, so the clash check and the trigger agree at the boundary.
   Instant s=instant(b.get("scheduledStart"),"invalid_time").truncatedTo(java.time.temporal.ChronoUnit.MICROS),e=instant(b.get("scheduledEnd"),"invalid_time").truncatedTo(java.time.temporal.ChronoUnit.MICROS);
   if(!e.isAfter(s))throw new WorkflowViolation("invalid_time");
-  Map<String,Object> req=Map.of("case",caseId.toString(),"room",room,"s",s.toString(),"e",e.toString(),"v",version(b.get("expectedVersion")));
+  // An emergency may take the room of a planned case (V1331): asked for in so many words, with a reason the displaced team reads.
+  boolean displace=Boolean.TRUE.equals(b.get("displace"));
+  String why=displace?text(b.get("displaceReason"),"invalid_displace_reason",500,true):null;
+  Map<String,Object> req=new LinkedHashMap<>(Map.of("case",caseId.toString(),"room",room,"s",s.toString(),"e",e.toString(),"v",version(b.get("expectedVersion"))));
+  if(displace)req.put("displaceReason",why);
   return cmd(a,b.get("commandId"),"SCHEDULE",req,()->{
-   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED");
+   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED","PRE_OP_VERIFIED");
    requireActive(a,"ROOM",room,"room_not_configured");
    long v=((Number)c.get("version")).longValue();
    // "Time between two cases" (theatre_turnover_minutes, V1072): stamped on the case; the database repeats this check from the stamp.
    long gap=setting(a,"theatre_turnover_minutes");
-   for(var o:jdbc.queryForList("SELECT scheduled_start,scheduled_end FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND room_code=? AND case_id<>? "+
-     "AND state IN('BOOKED','PRE_OP_VERIFIED','IN_PROCEDURE') AND scheduled_start IS NOT NULL",a.cell(),a.facility(),room,caseId))
-    if(clashes(s,e,((java.sql.Timestamp)o.get("scheduled_start")).toInstant(),((java.sql.Timestamp)o.get("scheduled_end")).toInstant(),gap))throw new WorkflowViolation("m14_room_turnover_conflict");
-   jdbc.update("UPDATE medicuria_operations.m14_cases SET state='BOOKED',version=version+1,room_code=?,scheduled_start=?,scheduled_end=?,turnover_minutes=? WHERE cell_id=? AND facility_id=? AND case_id=?",
-    room,java.sql.Timestamp.from(s),java.sql.Timestamp.from(e),(int)gap,a.cell(),a.facility(),caseId);
+   if(displace&&(!"EMERGENCY".equals(c.get("priority"))||setting(a,"theatre_emergency_may_displace")!=1))throw new WorkflowViolation("m14_displace_not_allowed");
+   int displaced=0;
+   for(var o:jdbc.queryForList("SELECT case_id,state,version,priority,room_code,scheduled_start,scheduled_end FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND room_code=? AND case_id<>? "+
+     "AND state IN('BOOKED','PRE_OP_VERIFIED','IN_PROCEDURE') AND scheduled_start IS NOT NULL AND displaced_at IS NULL ORDER BY case_id"+(displace?" FOR UPDATE":""),a.cell(),a.facility(),room,caseId)){
+    if(!clashes(s,e,((java.sql.Timestamp)o.get("scheduled_start")).toInstant(),((java.sql.Timestamp)o.get("scheduled_end")).toInstant(),gap))continue;
+    // Never an operation under way, never another emergency.
+    if(!displace||"IN_PROCEDURE".equals(o.get("state"))||"EMERGENCY".equals(o.get("priority")))throw new WorkflowViolation("m14_room_turnover_conflict");
+    displaceCase(a,b.get("commandId"),o,caseId,why);displaced++;
+   }
+   // A case already checked keeps its checks when only its room or time changes; the time-out is still done at the table.
+   String next="PRE_OP_VERIFIED".equals(c.get("state"))?"PRE_OP_VERIFIED":"BOOKED";
+   jdbc.update("UPDATE medicuria_operations.m14_cases SET state=?,version=version+1,room_code=?,scheduled_start=?,scheduled_end=?,turnover_minutes=?,displaced_at=NULL,displaced_by_case=NULL,displace_reason=NULL WHERE cell_id=? AND facility_id=? AND case_id=?",
+    next,room,java.sql.Timestamp.from(s),java.sql.Timestamp.from(e),(int)gap,a.cell(),a.facility(),caseId);
    // Drawn "Reschedule": a case already BOOKED gets a new room and time through the same checks; it is audited as a reschedule and the
    // case team is told, since the time they planned for has changed.
-   boolean again="BOOKED".equals(c.get("state"));
-   audit(a,b.get("commandId"),caseId,null,again?"CASE_RESCHEDULED":"CASE_BOOKED",(String)c.get("state"),"BOOKED",v+1,req);
+   boolean again=!"PROPOSED".equals(c.get("state"));
+   audit(a,b.get("commandId"),caseId,null,again?"CASE_RESCHEDULED":"CASE_BOOKED",(String)c.get("state"),next,v+1,req);
    if(again)tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),"Theatre case rescheduled / Intervention reprogrammée",
     "Open the theatre schedule to see the new room and time. / Ouvrez le programme opératoire pour voir la nouvelle salle et l’heure.");
-   return Map.of("caseId",caseId.toString(),"state","BOOKED","version",v+1);
+   return Map.of("caseId",caseId.toString(),"state",next,"version",v+1,"displacedCases",displaced);
   });
+ }
+ /** A planned case gives its room to an emergency: it keeps its state and checks, waits for a new time, and its team is told why. The caller holds the row lock. */
+ private void displaceCase(Actor a,Object commandId,Map<String,Object> o,UUID emergency,String why){
+  UUID id=(UUID)o.get("case_id");long v=((Number)o.get("version")).longValue();String st=(String)o.get("state");
+  if(jdbc.update("UPDATE medicuria_operations.m14_cases SET displaced_at=clock_timestamp(),displaced_by_case=?,displace_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND case_id=? AND version=?",
+    emergency,why,a.cell(),a.facility(),id,v)!=1)throw new WorkflowViolation("stale_version");
+  audit(a,commandId,id,"by:"+emergency,"CASE_DISPLACED",st,st,v+1,Map.of("case",id.toString(),"by",emergency.toString(),"reason",why));
+  tell(a,caseTeamAnd(a,id,"m14:schedule","m14:intraop","m14:anaesthesia"),"Operation moved by an emergency / Opération déplacée par une urgence",
+   "An emergency takes the room. Give the planned operation a new time."+inRoom(o)+" / Une urgence prend la salle. Donnez une nouvelle heure à l’opération programmée."+inRoom(o));
  }
  /**
   * Record consent (drawn "Record consent", V781): the surgeon records the signed consent form of this case. It becomes a consent proof the
@@ -353,7 +379,7 @@ public final class M14Service {
   if(offset<0||offset>1_000_000)throw new WorkflowViolation("invalid_offset");
   if(state!=null&&!Set.of("PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY","COMPLETED","CANCELLED").contains(state))throw new WorkflowViolation("invalid_state");
   return store.scoped(a,()->rows("SELECT c.case_id AS \"caseId\",c.patient_ref AS \"patientRef\",c.procedure_code AS \"procedureCode\",c.laterality,c.surgeon_id AS \"surgeonId\",c.priority,c.room_code AS \"roomCode\","+
-   "c.scheduled_start AS \"scheduledStart\",c.scheduled_end AS \"scheduledEnd\",c.state,c.version,"+
+   "c.scheduled_start AS \"scheduledStart\",c.scheduled_end AS \"scheduledEnd\",c.state,c.version,c.displaced_at AS \"displacedAt\","+
    "medicuria_operations.m14_phase_status(c.cell_id,c.facility_id,c.case_id,'SIGN_IN') AS \"signIn\","+
    "EXISTS(SELECT 1 FROM medicuria_operations.m14_readiness_reviews r WHERE r.cell_id=c.cell_id AND r.facility_id=c.facility_id AND r.case_id=c.case_id) AS \"readinessConfirmed\" "+
    "FROM medicuria_operations.m14_cases c WHERE c.cell_id=? AND c.facility_id=? AND (?::text IS NULL OR c.state=?) AND (?::timestamptz IS NULL OR c.scheduled_start>=?) AND (?::timestamptz IS NULL OR c.scheduled_start<?) "+
@@ -399,7 +425,13 @@ public final class M14Service {
    Object[] k={a.cell(),a.facility(),caseId};
    String w=" WHERE cell_id=? AND facility_id=? AND case_id=? ";
    // Same field names as listCases: the workbench and the P13 print read this row.
-   m.put("case",rows("SELECT case_id AS \"caseId\",patient_ref AS \"patientRef\",procedure_code AS \"procedureCode\",laterality,surgeon_id AS \"surgeonId\",priority,room_code AS \"roomCode\",scheduled_start AS \"scheduledStart\",scheduled_end AS \"scheduledEnd\",state,version,resource_needs AS \"resourceNeeds\",cancel_reason AS \"cancelReason\" FROM medicuria_operations.m14_cases"+w,k).stream().findFirst().orElseThrow(()->new WorkflowViolation("not_found")));
+   m.put("case",rows("SELECT case_id AS \"caseId\",patient_ref AS \"patientRef\",procedure_code AS \"procedureCode\",laterality,surgeon_id AS \"surgeonId\",priority,room_code AS \"roomCode\",scheduled_start AS \"scheduledStart\",scheduled_end AS \"scheduledEnd\",state,version,resource_needs AS \"resourceNeeds\",cancel_reason AS \"cancelReason\",readiness_required AS \"readinessRequired\",displaced_at AS \"displacedAt\",displace_reason AS \"displaceReason\" FROM medicuria_operations.m14_cases"+w,k).stream().findFirst().orElseThrow(()->new WorkflowViolation("not_found")));
+   // Whether the hospital asks for the readiness check now (setting theatre_readiness_check); the case carries its own stamp once it is ready.
+   m.put("readinessCheckRequired",setting(a,"theatre_readiness_check")==1);
+   // An emergency consent exception may be used before the second person confirms it (setting, V1331), and how an unusual case ended.
+   m.put("exceptionBeforeConfirmation",setting(a,"theatre_exception_before_confirmation")==1);
+   m.put("emergencyMayDisplace",setting(a,"theatre_emergency_may_displace")==1);
+   m.put("closure",rows("SELECT outcome,note,closed_by AS \"closedBy\",closed_at AS \"closedAt\" FROM medicuria_operations.m14_case_closures"+w,k).stream().findFirst().orElse(null));
    m.put("checklist",rows("SELECT phase,item_code AS \"itemCode\",result,note,recorded_by AS \"recordedBy\",recorded_at AS \"recordedAt\" FROM medicuria_operations.m14_checklist_responses"+w+"ORDER BY recorded_at",k));
    Map<String,Object> ph=new LinkedHashMap<>();
    for(String p:new String[]{"SIGN_IN","TIME_OUT","SIGN_OUT"})ph.put(p,jdbc.queryForObject("SELECT medicuria_operations.m14_phase_status(?,?,?,?)",String.class,a.cell(),a.facility(),caseId,p));
@@ -441,7 +473,8 @@ public final class M14Service {
   });
  }
  public Map<String,Object> recordException(Actor a,UUID caseId,Map<String,Object> b){
-  a.require("m14:emergency_record");
+  // The surgeon and the anaesthetist of an emergency record the exception themselves; otherwise the right to record exceptions is asked.
+  if(!a.permissions().contains("m14:perform")&&!a.permissions().contains("m14:anaesthesia"))a.require("m14:emergency_record");
   String scope=oneOf(b.get("scope"),Set.of("CONSENT","CHECKLIST"),"invalid_scope");
   String phase=b.get("phase")==null?null:oneOf(b.get("phase"),PHASES,"invalid_phase");
   if(scope.equals("CHECKLIST")!=(phase!=null))throw new WorkflowViolation("invalid_phase");
@@ -475,6 +508,7 @@ public final class M14Service {
   });
  }
  public Map<String,Object> confirmReadiness(Actor a,UUID caseId,Map<String,Object> b){
+  if(Boolean.TRUE.equals(b.get("withoutCheck")))return readyWithoutCheck(a,caseId,b);
   a.require("m14:readiness");
   if(!Boolean.TRUE.equals(b.get("identityConfirmed")))throw new WorkflowViolation("identity_confirmation_required");
   String lat=oneOf(b.get("confirmedLaterality"),LATERALITY,"invalid_laterality");
@@ -484,12 +518,46 @@ public final class M14Service {
   String inv=text(b.get("investigationsNote"),"invalid_note",1000,false),eq=text(b.get("equipmentNote"),"invalid_note",1000,false);
   Map<String,Object> req=new LinkedHashMap<>();req.put("case",caseId.toString());req.put("lat",lat);req.put("proof",proof==null?"":proof.toString());req.put("exc",exc==null?"":exc.toString());
   req.put("inv",inv==null?"":inv);req.put("eq",eq==null?"":eq);req.put("v",version(b.get("expectedVersion")));
+  unpaidReason(b,req);
   return cmd(a,b.get("commandId"),"READINESS",req,()->{
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"BOOKED");
    jdbc.update("INSERT INTO medicuria_operations.m14_readiness_reviews(review_id,cell_id,facility_id,case_id,reviewer_id,identity_confirmed,confirmed_laterality,consent_proof_id,consent_exception_id,investigations_note,equipment_note) VALUES(?,?,?,?,?,true,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),caseId,a.actor(),lat,proof,exc,inv,eq);
-   return moved(a,b.get("commandId"),caseId,c,"PRE_OP_VERIFIED","READINESS_CONFIRMED",req);
+   return ready(a,b.get("commandId"),caseId,c,setting(a,"theatre_readiness_check")==1,"READINESS_CONFIRMED",req);
   });
+ }
+ /**
+  * The hospital switched the readiness check off (theatre_readiness_check = 0): the theatre nurse or the surgeon marks the case ready alone.
+  * It is audited with their name, and the database accepts it only while the stored setting is 0 (V1328). While the check is on this is refused.
+  */
+ private Map<String,Object> readyWithoutCheck(Actor a,UUID caseId,Map<String,Object> b){
+  if(!a.permissions().contains("m14:readiness"))a.require("m14:perform");
+  Map<String,Object> req=new LinkedHashMap<>(Map.of("case",caseId.toString(),"withoutCheck",true,"v",version(b.get("expectedVersion"))));
+  unpaidReason(b,req);
+  return cmd(a,b.get("commandId"),"READINESS",req,()->{
+   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"BOOKED");
+   if(setting(a,"theatre_readiness_check")==1)throw new WorkflowViolation("m14_readiness_check_required");
+   return ready(a,b.get("commandId"),caseId,c,false,"READINESS_NOT_REQUIRED",req);
+  });
+ }
+ /** The reason to go on although the patient has not paid; it is part of the command only when it is given. */
+ private static void unpaidReason(Map<String,Object> b,Map<String,Object> req){
+  String why=text(b.get("paymentOverrideReason"),"invalid_payment_reason",500,false);
+  if(why!=null)req.put("paymentOverrideReason",why);
+ }
+ /**
+  * Moves a booked case to ready and stamps, in one update, whether the hospital asked for the readiness check and on what ground the procedure is given
+  * (paid, pays later, or a person's reason; V1336). An urgent or emergency case never waits for a payment.
+  */
+ private Map<String,Object> ready(Actor a,Object cmdId,UUID caseId,Map<String,Object> c,boolean required,String action,Map<String,Object> detail){
+  long v=((Number)c.get("version")).longValue();
+  UUID patient;try{patient=UUID.fromString(String.valueOf(c.get("patient_ref")).strip());}catch(IllegalArgumentException e){patient=null;}
+  var paid=payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.PROCEDURE,caseId,patient,!"ELECTIVE".equals(c.get("priority")),(String)detail.get("paymentOverrideReason"));
+  if(jdbc.update("UPDATE medicuria_operations.m14_cases SET state='PRE_OP_VERIFIED',version=version+1,readiness_required=?,payment_basis=?,payment_state=?,payment_reason=? WHERE cell_id=? AND facility_id=? AND case_id=? AND version=?",
+    required,paid.basis(),paid.state(),paid.reason(),a.cell(),a.facility(),caseId,v)!=1)throw new WorkflowViolation("stale_version");
+  audit(a,cmdId,caseId,null,action,(String)c.get("state"),"PRE_OP_VERIFIED",v+1,detail);
+  if("OVERRIDE".equals(paid.basis()))audit(a,cmdId,caseId,null,"READY_WITHOUT_PAYMENT","PRE_OP_VERIFIED","PRE_OP_VERIFIED",v+1,detail);
+  return Map.of("caseId",caseId.toString(),"state","PRE_OP_VERIFIED","version",v+1);
  }
  public Map<String,Object> startProcedure(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:perform");
@@ -589,6 +657,26 @@ public final class M14Service {
     a.cell(),a.facility(),caseId,java.sql.Timestamp.from(done),summary,a.actor());
    tell(a,onShift(a,"m14:recovery"),"Patient coming to recovery / Patient au réveil","Open Recovery and handover."+inRoom(c)+" / Ouvrez Réveil et transmission."+inRoom(c));
    return moved(a,b.get("commandId"),caseId,c,"RECOVERY","OUTCOME_RECORDED",req);
+  });
+ }
+
+ /**
+  * Closes a case that no ward handover will close (V1331): the patient died, went to intensive care or to another hospital, or the operation was
+  * abandoned. No recovery criterion and no score is asked. The case must be in recovery, so the counts and the sign-out are done; only a death
+  * closes it from the operating table. The death itself is still certified by a doctor in the patient's record.
+  */
+ public Map<String,Object> closeCase(Actor a,UUID caseId,Map<String,Object> b){
+  if(!a.permissions().contains("m14:perform"))a.require("m14:anaesthesia");
+  String how=oneOf(b.get("outcome"),Set.of("DIED","INTENSIVE_CARE","TRANSFERRED","ABANDONED"),"invalid_closure");
+  String note=text(b.get("note"),"invalid_note",1000,true);
+  if(note.strip().length()<3)throw new WorkflowViolation("invalid_note");
+  Map<String,Object> req=Map.of("case",caseId.toString(),"outcome",how,"note",note,"v",version(b.get("expectedVersion")));
+  return cmd(a,b.get("commandId"),"CLOSE_CASE",req,()->{
+   var c=lockCase(a,caseId,true);
+   if(how.equals("DIED"))expect(c,b.get("expectedVersion"),"IN_PROCEDURE","RECOVERY");else expect(c,b.get("expectedVersion"),"RECOVERY");
+   jdbc.update("INSERT INTO medicuria_operations.m14_case_closures(cell_id,facility_id,case_id,outcome,note,closed_by) VALUES(?,?,?,?,?,?)",a.cell(),a.facility(),caseId,how,note,a.actor());
+   tell(a,caseTeamAnd(a,caseId,"m14:recovery"),"Theatre case closed / Dossier du bloc clos","Open the case to read how it ended."+inRoom(c)+" / Ouvrez le dossier pour lire l’issue."+inRoom(c));
+   return moved(a,b.get("commandId"),caseId,c,"COMPLETED","CASE_CLOSED",req);
   });
  }
 

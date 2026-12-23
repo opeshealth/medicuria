@@ -11,7 +11,7 @@ import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {CheckField,FacilityDateTimeInput,Field} from "../dashboards/kit";
 import {UnreadList} from "../app-shell/ListRead";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/forms-and-documents/template-designer";
-import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/forms-and-documents/template-designer";
+import type {Item,PreviewMode,StoredDefinition,TemplateField} from "../../lib/forms-and-documents/template-designer";
 import {OperationsError,TemplateFrame,TemplateList,call,callOnce,message,useLocale,useTemplates} from "./TemplateFrame";
 
 export function PreviewField({field,lang,value,onChange,idPrefix}:{field:TemplateField;lang:"en"|"fr";value:string;onChange:(v:string)=>void;idPrefix:string}){

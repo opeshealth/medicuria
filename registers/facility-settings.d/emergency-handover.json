@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.triage.emergency_handover_same_person",
+  "module": "M03",
+  "labelEn": "The person who sent an emergency handover may also accept it",
+  "labelFr": "La personne qui a envoyé une transmission d'urgence peut aussi l'accepter",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/triage.emergency_handover_same_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 22 December 2026: one person may be alone on duty, and an emergency must not stop for a second one. The record names who sent and who accepted. Catalogue: V1231.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the same person may send and accept the handover. Off: somebody else accepts it.",
+  "helpFr": "Activé (défaut) : la même personne peut envoyer et accepter la transmission. Désactivé : une autre personne l'accepte.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "triage_emergency_handover_same_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "triage.emergency_handover_same_person"
+    }
+   }
+  }
+ }
+]

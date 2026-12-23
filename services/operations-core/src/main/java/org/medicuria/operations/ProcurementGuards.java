@@ -89,7 +89,7 @@ final class ProcurementGuards {
   catch(IllegalArgumentException e){throw new WorkflowViolation("quotation_mismatch");}
   Long ok=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_quotations "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? AND supplier_ref=? AND currency=? AND amount_minor=? "+
-   "AND valid_until>=current_date",Long.class,item.cell(),item.facility(),item.id(),supplier,
+   "AND valid_until>=medicuria_operations.hospital_today()",Long.class,item.cell(),item.facility(),item.id(),supplier,
    text(item,"currency"),total);
   if(ok==null||ok!=1)throw new WorkflowViolation("quotation_mismatch");
  }
@@ -105,7 +105,7 @@ final class ProcurementGuards {
   if(policy.isEmpty()||policy.getFirst().get("min_quotes")==null)return;
   int min=((Number)policy.getFirst().get("min_quotes")).intValue();
   Long have=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_quotations "+
-   "WHERE cell_id=? AND facility_id=? AND item_id=? AND currency=? AND valid_until>=current_date",Long.class,
+   "WHERE cell_id=? AND facility_id=? AND item_id=? AND currency=? AND valid_until>=medicuria_operations.hospital_today()",Long.class,
    item.cell(),item.facility(),item.id(),text(item,"currency"));
   if(have==null||have<min)throw new WorkflowViolation("insufficient_quotations");
  }

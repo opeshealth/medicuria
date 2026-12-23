@@ -345,11 +345,12 @@ public class TimeService {
  public Reply authorizeOvertime(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.OVERTIME_AUTHORIZE);
   return db.command(a,cmd,"OT_AUTH|"+shiftId,m("id",shiftId.toString()),()->{
-   List<Map<String,Object>> s=db.rows("SELECT s.overtime,s.overtime_authorized_by,r.created_by,r.status,r.id AS rid FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR UPDATE OF s",shiftId);
+   List<Map<String,Object>> s=db.rows("SELECT s.staff_id,s.overtime,s.overtime_authorized_by,r.created_by,r.status,r.id AS rid FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR UPDATE OF s",shiftId);
    if(s.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=s.getFirst();
    if(!Boolean.TRUE.equals(x.get("overtime"))||x.get("overtimeAuthorizedBy")!=null||!List.of("DRAFT","SUBMITTED").contains(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // overtime is paid: nobody authorises their own (V1543)
    db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_authorized_by=?,overtime_authorized_at=clock_timestamp() WHERE id=?",a.id(),shiftId);
    db.audit(a,cmd,"ROSTER",(UUID)x.get("rid"),"AUTHORIZE_OVERTIME",(String)x.get("status"),(String)x.get("status"),1,m("shiftId",shiftId.toString()));
    return new Reply(200,m("shiftId",shiftId.toString(),"authorized",true));
@@ -387,13 +388,22 @@ public class TimeService {
   });
  }
  /** Drawing 9 "Cover warning": every day and shift where fewer people are on duty than the department minimum.
-  *  Same rule as Domain.coverageGaps, but with the counts the screen shows (day, shift code, on duty, minimum). Not capped: one row per short day and shift. */
+  *  Same rule as Domain.coverageGaps, but with the counts the screen shows (day, shift code, on duty, minimum). Not capped: one row per short day and shift.
+  *  A shift for which the department set no minimum is held against the hospital's (setting leave_min_on_duty_per_shift) on the days it is planned. That
+  *  is a warning only: it is not among the problems, so it refuses no roster. */
  List<Map<String,Object>> coverShort(UUID rosterId,Map<String,Object> ro){
   UUID dep=(UUID)ro.get("departmentId");
   LocalDate from=LocalDate.parse((String)ro.get("periodStart")),to=LocalDate.parse((String)ro.get("periodEnd"));
   Map<String,Integer> count=new HashMap<>();
   for(Map<String,Object> s:db.rows("SELECT template_id,starts_at FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NOT NULL",rosterId))
    count.merge(s.get("templateId")+"@"+Instant.parse((String)s.get("startsAt")).atZone(db.zone()).toLocalDate(),1,Integer::sum);
+  int floor=(int)FacilitySettings.number(FacilitySettings.current(db),"leave_min_on_duty_per_shift");
+  Map<String,Set<LocalDate>> planned=new TreeMap<>();Map<String,Object> templates=new HashMap<>();
+  for(Map<String,Object> s:db.rows("SELECT s.template_id,s.starts_at,t.code FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.shift_templates t ON t.id=s.template_id WHERE s.roster_id=? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.coverage_requirements c WHERE c.department_id=? AND c.template_id=s.template_id)",rosterId,dep)){
+   planned.computeIfAbsent((String)s.get("code"),k->new HashSet<>()).add(Instant.parse((String)s.get("startsAt")).atZone(db.zone()).toLocalDate());
+   templates.put((String)s.get("code"),s.get("templateId"));
+  }
   List<Map<String,Object>> req=db.rows("SELECT c.template_id,c.min_staff,t.code FROM medicuria_hr.coverage_requirements c JOIN medicuria_hr.shift_templates t ON t.id=c.template_id WHERE c.department_id=? ORDER BY t.code",dep);
   List<Map<String,Object>> out=new ArrayList<>();
   for(LocalDate d=from;!d.isAfter(to);d=d.plusDays(1))
@@ -401,6 +411,11 @@ public class TimeService {
     int min=((Number)c.get("minStaff")).intValue(),on=count.getOrDefault(c.get("templateId")+"@"+d,0);
     if(on<min)out.add(m("day",d.toString(),"templateCode",(String)c.get("code"),"onDuty",on,"minimum",min));
    }
+  for(var shift:planned.entrySet())for(LocalDate d:new TreeSet<>(shift.getValue())){
+   int on=count.getOrDefault(templates.get(shift.getKey())+"@"+d,0);
+   if(on<floor)out.add(m("day",d.toString(),"templateCode",shift.getKey(),"onDuty",on,"minimum",floor));
+  }
+  out.sort(Comparator.comparing((Map<String,Object> x)->(String)x.get("day")).thenComparing(x->(String)x.get("templateCode")));
   return out;
  }
  /** Most serious problem decides the error code: rest > overlap/overtime/other > coverage gap. */
@@ -551,9 +566,17 @@ public class TimeService {
     "CASE WHEN st.status<>'ACTIVE' THEN 'STAFF_NOT_ACTIVE' WHEN "+leave+" THEN 'ON_APPROVED_LEAVE' WHEN r.reviewed_by IS NOT DISTINCT FROM st.user_ref THEN 'SELF_REVIEWED' ELSE 'OVERTIME_NOT_AUTHORIZED' END AS reason "+
     from+"AND (st.status<>'ACTIVE' OR "+leave+" OR r.reviewed_by IS NOT DISTINCT FROM st.user_ref OR (s.overtime AND s.overtime_authorized_by IS NULL)) ORDER BY st.user_ref,s.starts_at",
     db.zone().getId(),db.zone().getId(),lo,hi,db.zone().getId(),db.zone().getId());
-   rows=snake(rows);withheld=snake(withheld);   // the published contract (and the M25 ShiftAuthorityFeed parser) is snake_case
+   // People whom HR has stopped, whether or not a shift names them: suspended, left, or the last verified licence ran out and no renewal is waiting.
+   // Somebody whose licence HR never recorded, or who is still being taken on, is not in this list; nor is a person with another active file here.
+   List<Map<String,Object>> stopped=db.rows("SELECT st.user_ref AS actor_id,min(CASE st.status WHEN 'SUSPENDED' THEN 'SUSPENDED' WHEN 'TERMINATED' THEN 'LEFT' ELSE 'LICENCE_EXPIRED' END) AS reason "+
+    "FROM medicuria_hr.staff st WHERE st.user_ref IS NOT NULL AND ((st.status IN ('SUSPENDED','TERMINATED') "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.staff o WHERE o.user_ref=st.user_ref AND o.status='ACTIVE')) OR (st.status='ACTIVE' "+
+    "AND EXISTS(SELECT 1 FROM medicuria_hr.staff_credentials c WHERE c.staff_id=st.id AND c.kind IN ('LICENCE','REGISTRATION') AND c.status='VERIFIED' AND c.expires_on<(?::timestamptz AT TIME ZONE ?)::date) "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.staff_credentials c WHERE c.staff_id=st.id AND c.kind IN ('LICENCE','REGISTRATION') AND c.status IN ('VERIFIED','PENDING') "+
+    "AND (c.expires_on IS NULL OR c.expires_on>=(?::timestamptz AT TIME ZONE ?)::date)))) GROUP BY st.user_ref ORDER BY st.user_ref",lo,db.zone().getId(),lo,db.zone().getId());
+   rows=snake(rows);withheld=snake(withheld);stopped=snake(stopped);   // the published contract (and the M25 ShiftAuthorityFeed parser) is snake_case
    return m("generatedAt",now.toString(),"horizonMinutes",horizonMinutes,"validForSeconds",300,"source","M24_PUBLISHED_ROSTER","carriesPermissions",false,
-    "snapshotDigest",digest(rows,withheld),"shifts",rows,"withheld",withheld);
+    "snapshotDigest",digest(rows,withheld,stopped),"shifts",rows,"withheld",withheld,"notAllowedToWork",stopped);
   });
  }
  private static List<Map<String,Object>> snake(List<Map<String,Object>> in){
@@ -566,10 +589,10 @@ public class TimeService {
   return out;
  }
  /** Deterministic SHA-256 over the grant-relevant content, so a consumer can detect an unchanged snapshot without diffing rows. */
- private static String digest(List<Map<String,Object>> rows,List<Map<String,Object>> withheld){
+ private static String digest(List<Map<String,Object>> rows,List<Map<String,Object>> withheld,List<Map<String,Object>> stopped){
   try{
    java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
-   md.update(("S"+rows+"W"+withheld).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   md.update(("S"+rows+"W"+withheld+"N"+stopped).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return HexFormat.of().formatHex(md.digest());
   }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
@@ -681,6 +704,7 @@ public class TimeService {
    Map<String,Object> x=lockAtt(id,d.expectedVersion());
    if(!"CAPTURED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("capturedBy")))throw new Violation("reviewer_must_be_independent");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nor one's own hours, whoever entered them (V1543)
    if(x.get("clockOut")==null)throw new Violation("invalid_attendance",List.of("OPEN_RECORD"));
    if(!d.approve()){
     if(d.note()==null||d.note().isBlank())throw new Violation("reason_required");
@@ -767,17 +791,44 @@ public class TimeService {
   if(withinDays<1||withinDays>365)throw new Violation("invalid_range");
   return db.scoped(a,()->{
    Map<String,Object> m=new java.util.LinkedHashMap<>();
+   // The database runs in UTC: its current_date is yesterday in the first hour of the hospital's day, and last month in the first hour of a month.
+   String zone=db.zoneIdOrUtc(),today="CROSS JOIN (SELECT (now() AT TIME ZONE ?)::date AS day) t ";
    m.put("byDepartment",db.jdbc.queryForList("SELECT d.code,d.name,count(s.id) AS active FROM medicuria_hr.departments d LEFT JOIN medicuria_hr.staff s ON s.department_id=d.id AND s.status='ACTIVE' "+
     "GROUP BY d.code,d.name ORDER BY d.code"));
    m.put("withinDays",withinDays);
-   m.put("expiring",db.jdbc.queryForList("SELECT c.kind,count(*) AS count,min(c.expires_on) AS \"firstOn\" FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id AND s.status='ACTIVE' "+
-    "WHERE c.status='VERIFIED' AND c.expires_on IS NOT NULL AND c.expires_on>=current_date AND c.expires_on<current_date+? GROUP BY c.kind ORDER BY c.kind",withinDays));
-   m.put("absenceThisMonth",db.jdbc.queryForMap("SELECT count(DISTINCT l.staff_id) AS staff,COALESCE(sum((LEAST(l.to_date,(date_trunc('month',current_date)+interval '1 month -1 day')::date)-GREATEST(l.from_date,date_trunc('month',current_date)::date))+1),0) AS days "+
-    "FROM medicuria_hr.leave_requests l WHERE l.status='APPROVED' AND l.from_date<=(date_trunc('month',current_date)+interval '1 month -1 day')::date AND l.to_date>=date_trunc('month',current_date)::date"));
+   m.put("expiring",db.jdbc.queryForList("SELECT c.kind,count(*) AS count,min(c.expires_on) AS \"firstOn\" FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id AND s.status='ACTIVE' "+today+
+    "WHERE c.status='VERIFIED' AND c.expires_on IS NOT NULL AND c.expires_on>=t.day AND c.expires_on<t.day+? GROUP BY c.kind ORDER BY c.kind",zone,withinDays));
+   m.put("absenceThisMonth",db.jdbc.queryForMap("SELECT count(DISTINCT l.staff_id) AS staff,COALESCE(sum((LEAST(l.to_date,(date_trunc('month',t.day)+interval '1 month -1 day')::date)-GREATEST(l.from_date,date_trunc('month',t.day)::date))+1),0) AS days "+
+    "FROM medicuria_hr.leave_requests l "+today+"WHERE l.status='APPROVED' AND l.from_date<=(date_trunc('month',t.day)+interval '1 month -1 day')::date AND l.to_date>=date_trunc('month',t.day)::date",zone));
+   m.put("attendanceThisMonth",attendanceThisMonth(ZoneId.of(zone)));
    m.put("asOf",java.time.Instant.now().toString());
    db.audit(a,UUID.randomUUID(),"STAFF_FIGURES",a.facility(),"READ",null,"READ",1,Map.of("withinDays",withinDays));
    return m;
   });
+ }
+ /**
+  * This month so far, for everybody, by the rules of {@link #staffWork}: arrivals after the planned start and ended shifts without a clock record.
+  * While nobody clocked in this month both are null and recorded is false: an empty register does not mean that everybody came on time. A shift without a
+  * clock record is never called an absence; an unjustified absence is one that Human Resources decided so on the absence register.
+  */
+ private Map<String,Object> attendanceThisMonth(ZoneId zone){
+  Instant now=db.clock.instant();LocalDate first=LocalDate.ofInstant(now,zone).withDayOfMonth(1);Timestamp from=Timestamp.from(first.atStartOfDay(zone).toInstant()),at=Timestamp.from(now);
+  Map<String,Object> x=db.jdbc.queryForMap("WITH clocked AS (SELECT r.staff_id,r.work_date,r.clock_in,r.clock_out FROM medicuria_hr.attendance_records r WHERE r.work_date>=? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.attendance_records c WHERE c.corrects_id=r.id) "+
+    "UNION ALL SELECT v.staff_id,(v.entered_at AT TIME ZONE ?)::date,v.entered_at,NULL FROM medicuria_hr.gate_visits v WHERE v.exited_at IS NULL AND v.entered_at>=?),"+
+   "due AS (SELECT s.staff_id,s.starts_at,s.ends_at,(s.starts_at AT TIME ZONE ?)::date AS day FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id "+
+    "WHERE r.status='PUBLISHED' AND s.staff_id IS NOT NULL AND s.starts_at>=? AND s.starts_at<=?),"+
+   "came AS (SELECT d.*,(SELECT min(c.clock_in) FROM clocked c WHERE c.staff_id=d.staff_id AND c.clock_in<d.ends_at AND CASE WHEN c.clock_out IS NULL THEN c.work_date=d.day ELSE c.clock_out>d.starts_at END) AS arrived,"+
+    "EXISTS(SELECT 1 FROM medicuria_hr.leave_requests l WHERE l.staff_id=d.staff_id AND l.status='APPROVED' AND d.day BETWEEN l.from_date AND l.to_date) AS away,"+
+    "EXISTS(SELECT 1 FROM medicuria_hr.staff_records f WHERE f.staff_id=d.staff_id AND f.kind='absences' AND f.fields->>'date'=d.day::text) AS filed FROM due d) "+
+   "SELECT (SELECT count(*) FROM clocked) AS clocks,count(*) FILTER(WHERE arrived>=starts_at+interval '1 minute') AS late,count(DISTINCT staff_id) FILTER(WHERE arrived>=starts_at+interval '1 minute') AS late_staff,"+
+    "count(*) FILTER(WHERE arrived IS NULL AND ends_at<=? AND NOT away AND NOT filed) AS unclocked FROM came",
+   Date.valueOf(first),zone.getId(),from,zone.getId(),from,at,at);
+  Map<String,Object> filed=db.jdbc.queryForMap("SELECT count(*) FILTER(WHERE status IN ('UNJUSTIFIED','DEDUCTED','DISCIPLINE')) AS unjustified,count(*) FILTER(WHERE status IN ('FLAGGED','EXPLAINED')) AS undecided "+
+   "FROM medicuria_hr.staff_records WHERE kind='absences' AND fields->>'kind' IN ('ABS','ABANDON') AND fields->>'date'>=? AND fields->>'date'<?",first.toString(),first.plusMonths(1).toString());
+  boolean recorded=((Number)x.get("clocks")).longValue()>0;
+  return m("recorded",recorded,"lateArrivals",recorded?x.get("late"):null,"lateStaff",recorded?x.get("late_staff"):null,"shiftsWithoutClockRecord",recorded?x.get("unclocked"):null,
+   "unjustifiedAbsences",filed.get("unjustified"),"absencesToDecide",filed.get("undecided"));
  }
  public Map<String,Object> attendanceOverlaps(Actor a){
   a.require(Perm.ATTENDANCE_REVIEW);
@@ -791,7 +842,7 @@ public class TimeService {
   });
  }
  public Map<String,Object> listAttendance(Actor a,UUID staff,String status,LocalDate from,LocalDate to,int page,int size){
-  a.require(Perm.ATTENDANCE_REVIEW);
+  if(!a.has(Perm.ATTENDANCE_READ))a.require(Perm.ATTENDANCE_REVIEW);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
@@ -877,10 +928,13 @@ public class TimeService {
  public Reply createLeaveType(Actor a,UUID cmd,LeaveTypeRequest r){
   a.require(Perm.LEAVE_DECIDE);
   return db.command(a,cmd,"LEAVE_TYPE",r,()->{
-   if(r==null||!Domain.validCode(r.code())||r.accrualPerMonth()==null||!r.accrualPerMonth().matches("\\d{1,4}(\\.\\d{1,4})?")||r.maxBalance()==null||!r.maxBalance().matches("\\d{1,6}(\\.\\d{1,2})?"))throw new Violation("invalid_leave_type");
+   // A paid type without its own rate earns the hospital's days a year (setting leave_days_earned_per_year), one twelfth each month.
+   String accrual=r!=null&&r.paid()&&(r.accrualPerMonth()==null||r.accrualPerMonth().isBlank())?BigDecimal.valueOf(FacilitySettings.number(FacilitySettings.current(db),"leave_days_earned_per_year"))
+    .divide(BigDecimal.valueOf(12),4,java.math.RoundingMode.HALF_UP).toPlainString():r==null?null:r.accrualPerMonth();
+   if(r==null||!Domain.validCode(r.code())||accrual==null||!accrual.matches("\\d{1,4}(\\.\\d{1,4})?")||r.maxBalance()==null||!r.maxBalance().matches("\\d{1,6}(\\.\\d{1,2})?"))throw new Violation("invalid_leave_type");
    if(!db.rows("SELECT 1 FROM medicuria_hr.leave_types WHERE code=?",r.code()).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_hr.leave_types(id,cell_id,facility_id,code,paid,accrual_per_month,max_balance) VALUES (?,?,?,?,?,?,?)",id,a.cell(),a.facility(),r.code(),r.paid(),new BigDecimal(r.accrualPerMonth()),new BigDecimal(r.maxBalance()));
+   db.jdbc.update("INSERT INTO medicuria_hr.leave_types(id,cell_id,facility_id,code,paid,accrual_per_month,max_balance) VALUES (?,?,?,?,?,?,?)",id,a.cell(),a.facility(),r.code(),r.paid(),new BigDecimal(accrual),new BigDecimal(r.maxBalance()));
    db.audit(a,cmd,"LEAVETYPE",id,"CREATE",null,"ACTIVE",1,m("code",r.code()));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.leave_types WHERE id=?",id));
   });
@@ -990,6 +1044,7 @@ public class TimeService {
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"SUBMITTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nor one's own leave, whoever asked for it (V1543)
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.leave_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
@@ -1009,7 +1064,11 @@ public class TimeService {
    String f=" FROM medicuria_hr.leave_requests l JOIN medicuria_hr.staff s ON s.id=l.staff_id JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT l.id,l.staff_id,s.staff_number,s.given_name,s.family_name,s.department_id,t.code AS leave_type,t.paid,l.from_date,l.to_date,l.days,l.status,l.requested_by,l.decided_by,l.decision_note,l.version"+f+w+
+   // short_notice: asked later than the hospital's notice before leave (setting leave_notice_days). It informs the person who decides and refuses nothing.
+   long notice=FacilitySettings.number(FacilitySettings.current(db),"leave_notice_days");
+   args.addAll(0,List.of(db.zone().getId(),notice));
+   return db.pageOf(db.rows("SELECT l.id,l.staff_id,s.staff_number,s.given_name,s.family_name,s.department_id,t.code AS leave_type,t.paid,l.from_date,l.to_date,l.days,l.status,l.requested_by,l.decided_by,l.decision_note,l.version,"+
+    "(l.from_date-(l.created_at AT TIME ZONE ?)::date)<? AS short_notice"+f+w+
     " ORDER BY l.from_date DESC,l.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }

@@ -371,7 +371,8 @@
    "R51C",
    "programmes:surveillance:signal",
    "!programmes:surveillance:command",
-   "!programmes:inbox:read"
+   "!programmes:inbox:read",
+   "!lab:read"
   ],
   [
    "R55L",
@@ -379,7 +380,8 @@
   ],
   [
    "R51",
-   "programmes:surveillance:read"
+   "programmes:surveillance:read",
+   "!lab:read"
   ],
   [
    "R38S",
@@ -592,7 +594,8 @@
   ],
   [
    "R05",
-   "triage:emergency-intake"
+   "triage:emergency-intake",
+   "!consultation:arrival"
   ],
   [
    "R07",
@@ -1138,7 +1141,7 @@
    "programmes",
    "programmes:inbox:read"
   ],
-  "/workforce/surgery/theatre-schedule#theatre-configuration": [
+  "/workforce/surgery/theatre-schedule?view=settings": [
    "operations",
    "m14:read",
    "m14:configure",
@@ -1953,7 +1956,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4138,7 +4141,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4298,7 +4301,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4981,7 +4984,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -5239,8 +5242,7 @@
        "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
        "area": "M13",
        "ids": [
-        "M22-S01",
-        "M22-S03"
+        "M22-S01"
        ]
       },
       {
@@ -6283,8 +6285,7 @@
        "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
        "area": "M13",
        "ids": [
-        "M22-S01",
-        "M22-S03"
+        "M22-S01"
        ]
       },
       {
@@ -6426,7 +6427,7 @@
       {
        "en": "Receipts & refunds",
        "fr": "Reçus et remboursements",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M19-S05",
         "M19-S06"
@@ -6526,7 +6527,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -6625,7 +6626,7 @@
       {
        "en": "Receipts & refunds",
        "fr": "Reçus et remboursements",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M19-S05",
         "M19-S06"
@@ -6641,7 +6642,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -8341,7 +8342,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -8747,7 +8748,7 @@
        "en": "Theatre settings",
        "fr": "Paramètres",
        "icon": "Settings",
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "area": "M14"
       },
       {
@@ -8822,7 +8823,7 @@
        "en": "Theatre settings",
        "fr": "Paramètres",
        "icon": "Settings",
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "area": "M14"
       },
       {
@@ -10959,7 +10960,7 @@
       {
        "en": "Claim preparation",
        "fr": "Préparation des factures assurance",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M20-S04"
        ],
@@ -13007,7 +13008,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -13187,7 +13188,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -13327,7 +13328,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -13406,7 +13407,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -15192,7 +15193,7 @@
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire",
        "icon": "SlidersHorizontal",
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "area": "M14"
       },
       {

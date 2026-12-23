@@ -4,9 +4,11 @@ import static org.medicuria.programmes.Db.m;
 import static org.medicuria.programmes.Domain.*;
 
 import java.sql.Timestamp;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.medicuria.programmes.Db.Reply;
@@ -20,8 +22,12 @@ import org.medicuria.programmes.Db.Reply;
 public class Surveillance {
  static final String S="medicuria_programmes.";
  static final String CASE_DATASET="surveillance.case.revised.v1";
- private final Db db;private final Exchange exchange;
- public Surveillance(Db db,Exchange exchange){this.db=db;this.exchange=exchange;}
+ private final Db db;private final Exchange exchange;private final FacilityZones zones;
+ /** Direct construction (tests): the deployment zone is MEDICURIA_PROGRAMMES_FACILITY_ZONE when set, as in {@link Registers}. */
+ public Surveillance(Db db,Exchange exchange){this(db,exchange,System.getenv().getOrDefault("MEDICURIA_PROGRAMMES_FACILITY_ZONE",""));}
+ @org.springframework.beans.factory.annotation.Autowired
+ public Surveillance(Db db,Exchange exchange,@org.springframework.beans.factory.annotation.Value("${medicuria.programmes.facility-zone:}") String facilityZone){
+  this.db=db;this.exchange=exchange;this.zones=FacilityZones.programmes(facilityZone);}
 
  private static long version(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
  private static int integer(Map<String,Object> r,String k){return ((Number)r.get(k)).intValue();}
@@ -58,10 +64,29 @@ public class Surveillance {
    db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,50))::text",a.facility()+"|"+q.code());
    int rev=db.jdbc.queryForObject("SELECT coalesce(max(revision),0)+1 FROM "+S+"sur_conditions WHERE code=?",Integer.class,q.code());
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO "+S+"sur_conditions(id,cell_id,facility_id,code,revision,status,label_en,label_fr,definition_version,classifications,notify_within_hours,programmes,approval_ref,created_by,reason) "+
-    "VALUES(?,?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),q.code(),rev,q.labelEn().strip(),q.labelFr().strip(),q.definitionVersion(),array(classes),q.notifyWithinHours(),array(programmes),q.approvalRef(),a.id(),why);
+   db.jdbc.update("INSERT INTO "+S+"sur_conditions(id,cell_id,facility_id,code,revision,status,label_en,label_fr,definition_version,classifications,notify_within_hours,programmes,approval_ref,created_by,reason,icd_prefixes) "+
+    "VALUES(?,?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?,coalesce((SELECT icd_prefixes FROM "+S+"sur_conditions WHERE code=? ORDER BY revision DESC LIMIT 1),'{}'))",id,a.cell(),a.facility(),q.code(),rev,q.labelEn().strip(),q.labelFr().strip(),q.definitionVersion(),array(classes),q.notifyWithinHours(),array(programmes),q.approvalRef(),a.id(),why,q.code());
    db.audit(a,cmd,"SUR_CONDITION",id,"DRAFTED",null,"DRAFT",1,m("code",q.code(),"revision",rev));
    return new Reply(201,db.one("SELECT * FROM "+S+"sur_conditions WHERE id=?",id));
+  });
+ }
+ /** The drafter of the conditions the product ships (V106): the decision on them belongs to a person of the hospital. */
+ static final UUID SHIPPED=UUID.fromString("00000000-0000-4000-8000-000000000106");
+ static final List<String> SHIPPED_CLASSES=List.of("suspected","confirmed","discarded");
+ /** Adds the shipped notifiable diseases as drafts. A condition the hospital already has, in any state, is left as it is. */
+ public Reply loadCatalogue(Actor a,UUID cmd){
+  if(!a.has(Perm.SURVEILLANCE_COMMAND)&&!a.has(Perm.SURVEILLANCE_APPROVE))throw new Violation("permission_denied");
+  return db.command(a,cmd,"SUR_CONDITION_CATALOGUE",m("source","catalogue"),()->{
+   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,50))::text",a.facility()+"|catalogue");
+   int added=0;
+   for(var x:db.rows("SELECT * FROM "+S+"sur_condition_catalogue k WHERE NOT EXISTS(SELECT 1 FROM "+S+"sur_conditions c WHERE c.code=k.code) ORDER BY k.code")){
+    UUID id=UUID.randomUUID();
+    db.jdbc.update("INSERT INTO "+S+"sur_conditions(id,cell_id,facility_id,code,revision,status,label_en,label_fr,definition_version,classifications,notify_within_hours,icd_prefixes,approval_ref,created_by,reason) "+
+     "SELECT ?,?,?,code,1,'DRAFT',label_en,label_fr,source,?,notify_within_hours,icd_prefixes,source,?,'Shipped list of notifiable diseases' FROM "+S+"sur_condition_catalogue WHERE code=?",
+     id,a.cell(),a.facility(),array(SHIPPED_CLASSES),SHIPPED,x.get("code"));
+    db.audit(a,cmd,"SUR_CONDITION",id,"DRAFTED",null,"DRAFT",1,m("code",x.get("code"),"revision",1));added++;
+   }
+   return new Reply(200,m("added",added));
   });
  }
  /** A second person activates the condition; the revision in force retires in the same transaction. */
@@ -198,6 +223,8 @@ public class Surveillance {
  public Reply reviseCase(Actor a,UUID cmd,UUID id,CaseRevision q){
   a.require(Perm.SURVEILLANCE_COMMAND);
   oneOf(q.action(),"action","CLASSIFY","CORRECT","RETRACT","REOPEN");String why=reason(q.reason());
+  // The hospital's day, read before the transaction: against the UTC day today's date was refused in the first hour after midnight.
+  LocalDate today=LocalDate.ofInstant(db.clock.instant(),zones.readOrUtc(a.cell(),a.facility()));
   return db.command(a,cmd,"SUR_CASE_REVISE|"+id,q,()->{
    var k=db.one("SELECT * FROM "+S+"sur_cases WHERE id=? FOR UPDATE",id);
    at(k,q.expectedVersion());
@@ -214,7 +241,7 @@ public class Surveillance {
     case "RETRACT"->state="retracted";
     default->{if("under_review".equals(from))throw new Violation("invalid_transition");state="under_review";classification=null;}
    }
-   if(q.onsetDate()!=null&&q.onsetDate().isAfter(LocalDate.ofInstant(db.clock.instant(),ZoneOffset.UTC)))throw new Violation("invalid_field",List.of("onsetDate"));
+   if(q.onsetDate()!=null&&q.onsetDate().isAfter(today))throw new Violation("invalid_field",List.of("onsetDate"));
    db.jdbc.update("UPDATE "+S+"sur_cases SET state=?,classification=?,onset_date=coalesce(?,onset_date),residence_area=coalesce(?,residence_area),exposure_area=coalesce(?,exposure_area),"+
     "revision=revision+1,updated_at=clock_timestamp(),version=version+1 WHERE id=?",state,classification,q.onsetDate(),optional(q.residenceArea(),"residenceArea"),optional(q.exposureArea(),"exposureArea"),id);
    var now=db.one("SELECT * FROM "+S+"sur_cases WHERE id=?",id);
@@ -312,9 +339,17 @@ public class Surveillance {
    return m("items",roster);
   });
  }
+ /** The end of the hospital's weekly report day (setting surveillance_weekly_report_day) that first comes on or after the end of the week. */
+ static Instant weeklyDueAt(LocalDate periodEnd,int isoDay,ZoneId zone){
+  return periodEnd.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(isoDay))).plusDays(1).atStartOfDay(zone).toInstant();
+ }
+ /** Without a due time a weekly report takes the hospital's report day; any other period must name its own. */
  public Reply addRoster(Actor a,UUID cmd,RosterRequest q){
   a.require(Perm.SURVEILLANCE_COMMAND);
-  code(q.reportCode(),"reportCode");code(q.orgUnit(),"orgUnit");need(q.dueAt(),"dueAt");
+  code(q.reportCode(),"reportCode");code(q.orgUnit(),"orgUnit");
+  boolean weekly=q.periodStart()!=null&&q.periodStart().plusDays(7).equals(q.periodEnd());
+  if(!weekly)need(q.dueAt(),"dueAt");
+  ZoneId zone=q.dueAt()!=null?null:zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("invalid_field",List.of("dueAt")));
   if(!need(q.periodEnd(),"periodEnd").isAfter(need(q.periodStart(),"periodStart"))||q.periodStart().plusDays(366).isBefore(q.periodEnd()))throw new Violation("invalid_field",List.of("periodEnd"));
   var conditions=refs(q.conditions(),"conditions",60);String why=reason(q.reason());
   return db.command(a,cmd,"SUR_ROSTER",q,()->{
@@ -324,9 +359,10 @@ public class Surveillance {
     if(!"ACTIVE".equals(r.get("status"))||!q.orgUnit().equals(r.get("orgUnit")))throw new Violation("report_route_required");
    }
    if(!db.rows("SELECT id FROM "+S+"sur_report_roster WHERE report_code=? AND org_unit=? AND period_start=?",q.reportCode(),q.orgUnit(),q.periodStart()).isEmpty())throw new Violation("roster_exists");
+   Instant dueAt=q.dueAt()!=null?q.dueAt():weeklyDueAt(q.periodEnd(),FacilitySettings.current(db).get("surveillance_weekly_report_day").intValue(),zone);
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO "+S+"sur_report_roster(id,cell_id,facility_id,report_code,org_unit,period_start,period_end,due_at,conditions,route_id,created_by,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),q.reportCode(),q.orgUnit(),q.periodStart(),q.periodEnd(),Timestamp.from(q.dueAt()),array(conditions),q.routeId(),a.id(),why);
+    id,a.cell(),a.facility(),q.reportCode(),q.orgUnit(),q.periodStart(),q.periodEnd(),Timestamp.from(dueAt),array(conditions),q.routeId(),a.id(),why);
    db.audit(a,cmd,"SUR_ROSTER",id,"EXPECTED",null,"DUE",1,m("report",q.reportCode(),"period",q.periodStart().toString()));
    return new Reply(201,db.one("SELECT * FROM "+S+"sur_report_roster WHERE id=?",id));
   });
@@ -339,6 +375,7 @@ public class Surveillance {
  /**
   * Counts every case of the period by condition and classification. The report is COMPLETE only when no signal of the period waits for review, no case waits
   * for classification and every listed condition is still approved; an explicit zero is possible only then and only when the person attests it.
+  * A complete period without a case needs that attestation unless the hospital switched surveillance_zero_report_required off.
   */
  @SuppressWarnings("unchecked")
  public Reply draftReport(Actor a,UUID cmd,DraftRequest q){
@@ -363,7 +400,7 @@ public class Surveillance {
    }
    Boolean zero=q.zeroAttestation();
    if(Boolean.TRUE.equals(zero)&&(!"COMPLETE".equals(completeness)||total>0))throw new Violation("zero_not_allowed",gaps);
-   if(total==0&&"COMPLETE".equals(completeness)&&zero==null)throw new Violation("zero_attestation_required");
+   if(total==0&&"COMPLETE".equals(completeness)&&zero==null&&FacilitySettings.current(db).get("surveillance_zero_report_required")==1L)throw new Violation("zero_attestation_required");
    int rev=db.jdbc.queryForObject("SELECT coalesce(max(revision),0)+1 FROM "+S+"sur_report_revisions WHERE roster_id=?",Integer.class,q.rosterId());
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO "+S+"sur_report_revisions(id,cell_id,facility_id,roster_id,revision,status,completeness,zero_attestation,cells,total,watermark,gaps,reason,created_by) VALUES(?,?,?,?,?,'DRAFT',?,?,?::jsonb,?,?,?,?,?)",

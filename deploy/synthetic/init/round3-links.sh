@@ -1,12 +1,21 @@
 #!/bin/sh
 # SYNTHETIC test stack only. Per-stack values for the service links added in rounds 2 and 3 (2026-12-19). Random per stack, never committed:
-#   portal-core   M32 consent check before a release to the patient (MEDICURIA_PORTAL_PRIVACY_*, client with m32:policy_evaluate) and
+#   portal-core   M32 consent check before a release to the patient (MEDICURIA_PORTAL_PRIVACY_*, client with m32:policy_evaluate and m32:case_create) and
 #                 M02 facility zone and appointment history (MEDICURIA_PORTAL_SCHEDULING_*, client with m02:read, m02:read_patient);
 #   hr-payroll-core  the staff card QR signing key (MEDICURIA_HR_CARD_SIGNING_KEY);
 #   operations-core  the deployment facility of the public letterhead (MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL/FACILITY);
 #   insurance-core and referrals-core  M37 reminder relays (MEDICURIA_INSURANCE_REMINDERS_*, MEDICURIA_REFERRALS_REMINDERS_*): one service
 #                 principal each with m37:create (issuer client plus operations workforce grant), and the role routes their reminders go to
 #                 (m37-seed/role-routes.json, applied by init/seed-m37-routing.mjs);
+#   specialty-core  recorded sessions to billing (MEDICURIA_SPECIALTY_BILLING_*): one principal with m19:session_capture;
+#   clinical-core  the caesarean call to theatre (MEDICURIA_M14_REQUESTS_*): one principal with m14:request (plus its operations workforce grant);
+#                 the end of check-in proofs and appointments (MEDICURIA_M01_SCHEDULING_*): one principal with m02:proof_revoke;
+#                 the end of portal access after a death (MEDICURIA_M01_PORTAL_*): one principal with m18:death_mark;
+#                 merged and restored patient records to the programmes service (MEDICURIA_M01_PROGRAMMES_*): one principal with
+#                 programmes:outbox:command;
+#   portal-core  a patient's portal choices to the chart and the SMS sender (MEDICURIA_PORTAL_EVENT_RELAY_*): one principal per receiver, with
+#                 portal.consent.feed at clinical-core and m37:consent_feed at operations-core, and the login medicuria_portal_dispatcher that
+#                 reads the portal's outbox (init/db-init.sh makes it on a new stack, init/portal-dispatcher.sh on an existing one);
 #   staff-signin  notices about staff accounts to M37 (MEDICURIA_SIGNIN_NOTICES_*, compose.staff-signin.yaml): one principal with m37:create.
 # The static halves (addresses, client ids, audiences, timings) are in compose.e2e.yaml; only secrets and stack ids are written here.
 # Usage: round3-links.sh [secrets-root]. Idempotent. Run by secrets.sh on a new stack and by refresh-personas.sh on an existing one; then restart
@@ -28,8 +37,17 @@ nl "$OUT/issuer/service_clients"; touch "$OUT/seed/ops_grants.txt"; nl "$OUT/see
 # Portal: two clients, secrets in service.env (portal-core reads MEDICURIA_PORTAL_*_CLIENT_SECRET from its environment).
 if ! grep -q '^medicuria-synthetic-m18-privacy|' "$OUT/issuer/service_clients"; then
   S=$(hex)
-  printf 'medicuria-synthetic-m18-privacy|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$S" "$CELL" "$FACILITY" >> "$OUT/issuer/service_clients"
+  printf 'medicuria-synthetic-m18-privacy|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate,m32:case_create|%s\n' "$S" "$CELL" "$FACILITY" "$(uuid)" >> "$OUT/issuer/service_clients"
   printf '[ -z "${MEDICURIA_PORTAL_PRIVACY_BASE_URL:-}" ] || export MEDICURIA_PORTAL_PRIVACY_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
+fi
+# A patient's request for a copy of the record opens a case at privacy-core (portal V561): the client may open one, under one fixed account id
+# (a repeat is recognised by it), and portal-core knows which hospital it serves. Also for a stack made before this.
+if ! grep '^medicuria-synthetic-m18-privacy|' "$OUT/issuer/service_clients" | grep -q 'm32:case_create'; then
+  t=$(mktemp); sed "/^medicuria-synthetic-m18-privacy|/s/m32:policy_evaluate.*\$/m32:policy_evaluate,m32:case_create|$(uuid)/" "$OUT/issuer/service_clients" > "$t"
+  cat "$t" > "$OUT/issuer/service_clients"; rm -f "$t"
+fi
+if ! grep -q 'MEDICURIA_PORTAL_PRIVACY_CELL_ID' "$OUT/portal-core/service.env"; then
+  printf "export MEDICURIA_PORTAL_PRIVACY_CELL_ID='%s'\nexport MEDICURIA_PORTAL_PRIVACY_FACILITY_ID='%s'\n" "$CELL" "$FACILITY" >> "$OUT/portal-core/service.env"
 fi
 if ! grep -q '^medicuria-synthetic-m18-scheduling|' "$OUT/issuer/service_clients"; then
   S=$(hex); A=$(uuid)
@@ -41,10 +59,16 @@ fi
 # (issuer client plus operations workforce grant). portal-core checks the thread is the patient's own before every call.
 if ! grep -q '^medicuria-synthetic-m18-documents|' "$OUT/issuer/service_clients"; then
   S=$(hex); A=$(uuid)
-  printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach,documents:kind_portal_message|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
   printf '[ -z "${MEDICURIA_PORTAL_DOCUMENTS_BASE_URL:-}" ] || export MEDICURIA_PORTAL_DOCUMENTS_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
-  printf '%s|documents:read,documents:attach\n' "$A" >> "$OUT/seed/ops_grants.txt"
+  printf '%s|documents:read,documents:attach,documents:kind_portal_message\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
+# A stack made before the kinds of file existed: the portal names its own kind, or the document store opens nothing for it.
+A=$(sed -n 's/^medicuria-synthetic-m18-documents|.*|\([^|]*\)$/\1/p' "$OUT/issuer/service_clients" | head -n1)
+for f in "$OUT/issuer/service_clients" "$OUT/seed/ops_grants.txt"; do
+  [ -n "$A" ] && [ -f "$f" ] && grep "$A" "$f" | grep -qv 'documents:kind_portal_message' || continue
+  t=$(mktemp); sed "/$A/s/documents:read,documents:attach\([|]\|\$\)/documents:read,documents:attach,documents:kind_portal_message\1/" "$f" > "$t"; cat "$t" > "$f"; rm -f "$t"
+done
 
 # Opt-in (owner rule 2026-12-20, only with MEDICURIA_TZ_FROM_M02=1, the demo; never live until the owner says yes).
 # M02 facility time zone (the admin setting at M02-S05) for clinical-core, operations-core, hr-payroll-core and programmes-core: one client each
@@ -68,6 +92,32 @@ done
 chown -R 10001:10001 "$OUT/clinical-core/scheduling_client_secret" "$OUT/clinical-core/service.env" "$OUT/programmes-core/scheduling_client_secret" "$OUT/programmes-core/service.env" 2>/dev/null || true
 fi
 
+# What a patient chose on the portal reaches the chart (clinical-core) and the SMS sender (operations-core): portal-core PortalEventRelay. One
+# principal per receiver with the single right to hand choices in; neither can read anything. clinical-core has its own claim contract, so its
+# client names the tenant (field 8), and its roster says what the principal may do.
+ROSTER="$OUT/clinical-core/roster.txt"
+TENANT=$(sed -n 's/^grant\.1\.tenant=//p' "$ROSTER" 2>/dev/null | head -n1)
+if [ -z "$TENANT" ]; then echo "no clinical roster: a patient's portal choices will not reach the chart" >&2
+elif ! grep -q '^medicuria-synthetic-m18-chart-choices|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); nl "$ROSTER"
+  N=$(($(sed -n 's/^grant\.\([0-9]*\)\.actor=.*/\1/p' "$ROSTER" | sort -n | tail -n1) + 1))
+  printf '%s' "$S" > "$OUT/portal-core/chart_choices_client_secret"
+  printf 'grant.%s.actor=%s\ngrant.%s.tenant=%s\ngrant.%s.facility=%s\ngrant.%s.capabilities=portal.consent.feed\ngrant.%s.patients=\ngrant.%s.facilityActive=true\ngrant.%s.shiftActive=true\ngrant.%s.revoked=false\n' \
+    "$N" "$A" "$N" "$TENANT" "$N" "$FACILITY" "$N" "$N" "$N" "$N" "$N" >> "$ROSTER"
+  printf 'medicuria-synthetic-m18-chart-choices|%s|medicuria-synthetic-clinical|%s|%s|portal.consent.feed|%s|%s\n' "$S" "$CELL" "$FACILITY" "$A" "$TENANT" >> "$OUT/issuer/service_clients"
+fi
+if ! grep -q '^medicuria-synthetic-m18-sms-choices|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid)
+  printf '%s' "$S" > "$OUT/portal-core/sms_choices_client_secret"
+  printf '%s|m37:consent_feed\n' "$A" >> "$OUT/seed/ops_grants.txt"
+  printf 'medicuria-synthetic-m18-sms-choices|%s|medicuria-synthetic-operations|%s|%s|m37:consent_feed|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+fi
+# The relay's own database login: it reads the portal's outbox and changes delivery state only (portal V340).
+if [ -f "$OUT/db/helper_roles" ] && ! grep -q '^medicuria_portal_dispatcher ' "$OUT/db/helper_roles"; then
+  nl "$OUT/db/helper_roles"; printf 'medicuria_portal_dispatcher %s\n' "$(hex)" >> "$OUT/db/helper_roles"
+fi
+if [ -f "$OUT/db/helper_roles" ]; then sed -n 's/^medicuria_portal_dispatcher //p' "$OUT/db/helper_roles" | tr -d '\n' > "$OUT/portal-core/dispatcher_password"; fi
+
 # HR staff card signing key (at least 32 characters).
 grep -q 'MEDICURIA_HR_CARD_SIGNING_KEY=' "$OUT/hr-payroll-core/service.env" ||
   printf "export MEDICURIA_HR_CARD_SIGNING_KEY='%s'\n" "$(hex)" >> "$OUT/hr-payroll-core/service.env"
@@ -84,6 +134,15 @@ if grep -q 'MEDICURIA_M13_TOKEN_EXCHANGE_ENDPOINT=' "$OUT/pharmacy-core/service.
   f="$OUT/pharmacy-core/service.env"; [ -z "$(tail -c1 "$f")" ] || echo >> "$f"
   grep -q 'MEDICURIA_M13_M30_BASE_URL=' "$f" ||
     echo "export MEDICURIA_M13_M30_BASE_URL='https://content-api-synthetic.test:8443' MEDICURIA_M13_M30_AUDIENCE='medicuria-synthetic-content'" >> "$f"
+fi
+
+# The pharmacy asks billing whether a prescription is paid before it hands the medicine over, again with the signed-in person's own rights.
+if grep -q 'MEDICURIA_M13_TOKEN_EXCHANGE_ENDPOINT=' "$OUT/pharmacy-core/service.env" 2>/dev/null && grep -q '^medicuria-synthetic-m13-release|' "$OUT/issuer/exchange_clients" 2>/dev/null; then
+  f="$OUT/issuer/exchange_clients"; t=$(mktemp)
+  sed '/^medicuria-synthetic-m13-release|/{/medicuria-synthetic-operations/!s/$/,medicuria-synthetic-operations/}' "$f" > "$t"; cat "$t" > "$f"; rm -f "$t"
+  f="$OUT/pharmacy-core/service.env"; [ -z "$(tail -c1 "$f")" ] || echo >> "$f"
+  grep -q 'MEDICURIA_M13_M19_BASE_URL=' "$f" ||
+    echo "export MEDICURIA_M13_M19_BASE_URL='https://ops-api-synthetic.test:8443' MEDICURIA_M13_M19_AUDIENCE='medicuria-synthetic-operations'" >> "$f"
 fi
 
 # Reminder relays: client id|service dir|env prefix.
@@ -106,6 +165,84 @@ if ! grep -q '^medicuria-synthetic-m33-notices|' "$OUT/issuer/service_clients"; 
   printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
 chown 10001:10001 "$OUT/staff-signin" "$OUT/staff-signin/notices_client_secret" 2>/dev/null || true
+
+# A session recorded in a specialty clinic reaches the bill (specialty-core SpecialtySessionRelay): its own principal with m19:session_capture only.
+if ! grep -q '^medicuria-synthetic-m17-sessions|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/specialty-core"; touch "$OUT/specialty-core/service.env"; nl "$OUT/specialty-core/service.env"
+  printf 'medicuria-synthetic-m17-sessions|%s|medicuria-synthetic-operations|%s|%s|m19:session_capture|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/specialty-core/billing_client_secret"
+  printf "export MEDICURIA_SPECIALTY_BILLING_SERVICE_ACTOR_ID='%s' MEDICURIA_SPECIALTY_BILLING_SCOPES='%s:%s'\n" "$A" "$CELL" "$FACILITY" >> "$OUT/specialty-core/service.env"
+  printf '%s|m19:session_capture\n' "$A" >> "$OUT/seed/ops_grants.txt"
+fi
+chown 10001:10001 "$OUT/specialty-core/billing_client_secret" "$OUT/specialty-core/service.env" 2>/dev/null || true
+
+# Sessions billing does not take (specialty-core SpecialtySessionNotices) and records that do not reach the activity log (audit-relay FaultNotices) are told
+# to the hospital management: one principal each, with m37:create only. client id:service dir
+for spec in medicuria-synthetic-m17-notices:specialty-core medicuria-synthetic-m34-notices:audit-relay; do
+  ID=${spec%%:*}; DIR=${spec#*:}
+  if ! grep -q "^$ID|" "$OUT/issuer/service_clients"; then
+    S=$(hex); A=$(uuid); mkdir -p "$OUT/$DIR"
+    printf '%s|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s\n' "$ID" "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+    printf '%s' "$S" > "$OUT/$DIR/notices_client_secret"
+    printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
+  fi
+  chown 10001:10001 "$OUT/$DIR/notices_client_secret" 2>/dev/null || true
+done
+
+# A caesarean call of the labour ward opens the theatre request (clinical-core CaesareanTheatreRelay): its own principal with m14:request only.
+if ! grep -q '^medicuria-synthetic-m14-requests|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m14-requests|%s|medicuria-synthetic-operations|%s|%s|m14:request|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m14_requests_client_secret"
+  printf "export MEDICURIA_M14_REQUESTS_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+  printf '%s|m14:request\n' "$A" >> "$OUT/seed/ops_grants.txt"
+fi
+chown 10001:10001 "$OUT/clinical-core/m14_requests_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
+# A corrected identity or a recorded death reaches scheduling (clinical-core PatientProofRevocationRelay): its own principal with m02:proof_revoke only.
+if ! grep -q '^medicuria-synthetic-m01-scheduling|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m01-scheduling|%s|medicuria-synthetic-scheduling|%s|%s|m02:proof_revoke|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m01_scheduling_client_secret"
+  printf "export MEDICURIA_M01_SCHEDULING_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+fi
+chown 10001:10001 "$OUT/clinical-core/m01_scheduling_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
+# A recorded death, or its correction, reaches the patient portal (the same relay): the patient's account and the family's access close, or open again.
+# Its own principal with m18:death_mark only: it reads nothing. MEDICURIA_M01_SCHEDULING_* above must be set too, one relay serves both.
+if ! grep -q '^medicuria-synthetic-m01-portal|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m01-portal|%s|medicuria-synthetic-portal|%s|%s|m18:death_mark|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m01_portal_client_secret"
+  printf "export MEDICURIA_M01_PORTAL_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+fi
+chown 10001:10001 "$OUT/clinical-core/m01_portal_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
+# A merged or restored patient record is told to the programmes service (clinical-core PatientOhnMergeRelay): its own principal with
+# programmes:outbox:command only. Nothing leaves the hospital by this: the notice waits in the exchange until two people activate a connection there.
+if ! grep -q '^medicuria-synthetic-m01-programmes|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m01-programmes|%s|medicuria-synthetic-programmes|%s|%s|programmes:outbox:command|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m01_programmes_client_secret"
+  printf "export MEDICURIA_M01_PROGRAMMES_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+fi
+chown 10001:10001 "$OUT/clinical-core/m01_programmes_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
+# The rota HR publishes (m24:shift_authority_read, nothing else): scheduling-core copies it into its roster (M24RosterSync) and operations-core reads
+# who is on duty for urgent alerts. One client each; the clinical-peer-tokens worker keeps both tokens fresh (recreate it after a first run).
+PEERS="$OUT/clinical-peer-tokens/clients.json"
+if [ -f "$PEERS" ]; then
+  for spec in m02-rota:scheduling-core m37-rota:operations-core; do
+    DIR=${spec%%:*}; SVC=${spec##*:}; ID=medicuria-synthetic-$DIR
+    ! grep -q "^$ID|" "$OUT/issuer/service_clients" || continue
+    S=$(hex); A=$(uuid)
+    printf '%s|%s|medicuria-synthetic-hr|%s|%s|m24:shift_authority_read|%s\n' "$ID" "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+    sed "s#]}\$#,{\"dir\":\"$DIR\",\"client\":\"$ID\",\"secret\":\"$S\",\"audience\":\"medicuria-synthetic-hr\"}]}#" "$PEERS" > "$PEERS.new" && cat "$PEERS.new" > "$PEERS" && rm -f "$PEERS.new"
+    [ "$SVC" != scheduling-core ] || { touch "$OUT/$SVC/service.env"; nl "$OUT/$SVC/service.env"
+      printf "export MEDICURIA_SCHEDULING_M24ROSTER_SERVICEACTORID='%s' MEDICURIA_SCHEDULING_CELLID='%s'\n" "$A" "$CELL" >> "$OUT/$SVC/service.env"
+      chown 10001:10001 "$OUT/$SVC/service.env" 2>/dev/null || true; }
+  done
+fi
 
 # Who the reminders reach: role:INSURANCE_OFFICER -> the insurance officer job, role:REFERRAL_COORDINATOR -> the receptionist job (the referral
 # desk, referralclerk). A job missing from this stack (pilot roles off) is left out; seed-m37-routing.mjs skips a role with nobody.

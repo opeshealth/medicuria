@@ -62,6 +62,12 @@ public class Db {
   return z.orElseThrow(()->new Violation("facility_zone_not_configured"));
  }
 
+ /** Inside {@link #scoped}: the id of the hospital's zone for a figure that is shown even while no zone is set (UTC then). */
+ String zoneIdOrUtc(){
+  Optional<ZoneId> z=current.get();
+  return z==null?"UTC":z.map(ZoneId::getId).orElse("UTC");
+ }
+
  public <T> T scoped(Actor actor,Supplier<T> op){
   Optional<ZoneId> outer=current.get();
   current.set(outer!=null?outer:zones.read(actor.cell(),actor.facility()));

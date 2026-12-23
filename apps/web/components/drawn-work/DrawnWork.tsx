@@ -48,7 +48,7 @@ export const requestCss={page:"",head:"cx-head",title:"cx-title",mark:"cx-mark",
   fields:"cx-fields",wide:"w",items:ov.items,item:ov.item,itemMain:ov.itemMain,hint:"fnote",facts:ov.facts,note:"cx-note",noteOk:"ok",alerts:"alerts",steps:"steps",step:"",stepOn:"on",kv:"cx-kv",kvRow:"",
   split:"cx-grid3",timeline:ov.timeline,sheet:ov.sheet,sheetBar:"cx-row",sheetFacts:ov.sheetFacts,sheetTable:ov.sheetTable,signs:ov.signs};
 /** The imaging side forms (8-imaging.html .cx-form: labels over controls in a grid, notes across the row). */
-export const imagingFormCss={form:"cx-form",field:"",input:ov.input,check:ov.check,row2:ov.contents,notice:cx("full",ov.notice),err:ov.err,hint:cx("full",ov.hint),attempts:cx("full",ov.attempts)};
+export const imagingFormCss={form:"cx-form",field:"",input:ov.input,check:ov.check,row2:ov.contents,notice:cx("full",ov.notice),err:ov.err,wait:ov.wait,hint:cx("full",ov.hint),attempts:cx("full",ov.attempts)};
 export function useCss():CssMap{return useVariant()==="imaging"?imagingCss:stockCss;}
 
 /** Pill classes by the meaning of the colour (docs/drawings/COLOURS.md): critical solid red, urgent outlined red, waiting amber, done green, info blue, idle grey. */
@@ -132,18 +132,18 @@ export function Pager({page,pages,shown,total,onPage,lang}:{page:number;pages:nu
 }
 
 /** Drawn flat bars (label, bar, figure). Only figures that were read. */
-export function Bars({data,label}:{data:[string,number][];label:string}){
+export function Bars({data,label,show=String}:{data:[string,number][];label:string;show?:(n:number)=>string}){
   const max=Math.max(1,...data.map(d=>d[1]));const imaging=useVariant()==="imaging";
   return <div className="bars" role="list" aria-label={label}>{data.map(([k,n])=>{const w=Math.round(n/max*100)+"%";
-   return imaging?<div key={k} role="listitem"><span>{k}</span><i style={{width:w}} aria-hidden="true"/><b>{n}</b></div>
-    :<div key={k} role="listitem"><span>{k}</span><i aria-hidden="true"><b style={{width:w}}/></i><em>{n}</em></div>;})}</div>;
+   return imaging?<div key={k} role="listitem"><span>{k}</span><i style={{width:w}} aria-hidden="true"/><b>{show(n)}</b></div>
+    :<div key={k} role="listitem"><span>{k}</span><i aria-hidden="true"><b style={{width:w}}/></i><em>{show(n)}</em></div>;})}</div>;
 }
 /** Drawn flat columns (figure, column, label). */
-export function Cols({data,label}:{data:[string,number][];label:string}){
+export function Cols({data,label,show=String}:{data:[string,number][];label:string;show?:(n:number)=>string}){
   const max=Math.max(1,...data.map(d=>d[1]));const imaging=useVariant()==="imaging";
   return <div className={imaging?"cols":"cx-cols"} role="list" aria-label={label}>{data.map(([k,n])=>imaging
-   ?<div key={k} role="listitem"><b>{n}</b><i style={{height:Math.round(n/max*110)+2+"px"}} aria-hidden="true"/><span>{k}</span></div>
-   :<div key={k} role="listitem"><em>{n}</em><i aria-hidden="true"><b style={{height:Math.round(n/max*100)+"%"}}/></i><span>{k}</span></div>)}</div>;
+   ?<div key={k} role="listitem"><b>{show(n)}</b><i style={{height:Math.round(n/max*110)+2+"px"}} aria-hidden="true"/><span>{k}</span></div>
+   :<div key={k} role="listitem"><em>{show(n)}</em><i aria-hidden="true"><b style={{height:Math.round(n/max*100)+"%"}}/></i><span>{k}</span></div>)}</div>;
 }
 
 export type PageText={title:string;sub:string;actions?:string[];kpis?:string[];chips?:string[];tabs?:string[];filters?:string[];lists?:{title?:string;cols:string[]}[];cards?:string[];empty?:string;missing:string};

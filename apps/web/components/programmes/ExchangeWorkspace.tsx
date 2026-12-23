@@ -1,7 +1,8 @@
 "use client";
+import {showTime} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {intentIds,requestIntent} from "../../lib/uuid";
-import {Activity,ArrowLeftRight,Baby,BadgeCheck,Ban,Banknote,BedDouble,BellRing,Boxes,Building2,Calculator,Check,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardList,Coins,Eye,FileCheck,FileSearch,FileSignature,FileText,Files,FlaskConical,Gauge,Gift,HandCoins,HeartPulse,IdCard,Inbox as InboxIcon,LayoutDashboard,Link2,List,Lock,LogIn,Megaphone,MessageSquareWarning,Pill,Play,PlugZap,Radio,Receipt,ReceiptText,RefreshCw,RotateCw,Save,Scale,Search,Send,ShieldCheck,Stethoscope,Syringe,TriangleAlert,Undo2,UserPlus,Wallet,type LucideIcon} from "lucide-react";
+import {Activity,ArrowLeftRight,Baby,BadgeCheck,Ban,Banknote,BedDouble,BellRing,Boxes,Building2,Calculator,Check,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardList,Coins,Eye,FileCheck,FileSearch,FileSignature,FileText,Files,FlaskConical,Gauge,Gift,HandCoins,HeartPulse,IdCard,Inbox as InboxIcon,LayoutDashboard,Link2,List,Lock,LogIn,Megaphone,MessageSquareWarning,Pill,Play,PlugZap,Radio,ReceiptText as Receipt,ReceiptText,RefreshCw,RotateCw,Save,Scale,Search,Send,ShieldCheck,Stethoscope,Syringe,TriangleAlert,Undo2,UserPlus,Wallet,type LucideIcon} from "lucide-react";
 import {programmeDisplayText} from "../../lib/programmes/pages";
 import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
@@ -15,7 +16,7 @@ import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
 import {cellText,codeLabel} from "../../lib/programmes/codes";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {Badge as KitBadge,FacilityDateTimeInput,InFrontDialog,StateMessage,StructuredInspector,type Tone} from "../dashboards/kit";
+import {facilityInputToIso,Badge as KitBadge,FacilityDateTimeInput,InFrontDialog,StateMessage,StructuredInspector,type Tone} from "../dashboards/kit";
 
 /** One icon per programme page, shared by the page navigators of every programme. */
 const PAGE_ICONS:Record<string,LucideIcon>={connection:PlugZap,policy:ShieldCheck,mapping:ArrowLeftRight,outbox:Send,exceptions:TriangleAlert,inbox:InboxIcon,reconciliation:Scale,identity:IdCard,
@@ -28,7 +29,7 @@ export function PageIcon({slug}:{slug:string}){const Icon=PAGE_ICONS[slug]??File
 export type Row=Record<string,unknown>;
 export type Ctx={lang:Lang;w:(k:string)=>string};
 export const s=(v:unknown)=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.join(", "):String(v);
-export const when=(lang:Lang,v:unknown)=>{if(typeof v!=="string")return "—";const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString(lang==="fr"?"fr-FR":"en-GB");};
+export const when=(lang:Lang,v:unknown)=>{if(typeof v!=="string")return "—";const d=new Date(v);return Number.isNaN(d.getTime())?v:showTime(d);};
 export const lines=(t:string)=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 const pairs=(t:string)=>lines(t).map(l=>{const [a,b]=l.split("|").map(x=>x.trim());return {source:a??"",target:b??""};});
 const tone=(v:unknown):Tone=>{const x=String(v).toUpperCase();
@@ -115,7 +116,7 @@ type Cert={state:"NONE"|"VALID"|"EXPIRING"|"EXPIRED"|"UNREADABLE";expiresAt:stri
 /** When the client certificate of a connection ends, and a plain warning once it is close, past or unreadable. */
 function CertificateLine({fr,cert}:{fr:boolean;cert?:Cert}){
  if(!cert||cert.state==="NONE")return null;
- const day=cert.expiresAt?new Date(cert.expiresAt).toLocaleDateString(fr?"fr-FR":"en-GB"):"";
+ const day=cert.expiresAt?showTime(cert.expiresAt,{part:"date"}):"";
  const text=cert.state==="UNREADABLE"?(fr?"Le fichier du certificat client ne peut pas être ouvert.":"The client certificate file cannot be opened.")
   :cert.state==="EXPIRED"?(fr?`Le certificat client a expiré le ${day}. L'échange avec OHN est refusé tant qu'il n'est pas remplacé.`:`The client certificate expired on ${day}. OHN refuses the exchange until it is replaced.`)
   :cert.state==="EXPIRING"?(fr?`Le certificat client expire le ${day} (dans ${cert.daysLeft} jours). Remplacez-le avant cette date.`:`The client certificate expires on ${day} (in ${cert.daysLeft} days). Replace it before then.`)
@@ -275,7 +276,7 @@ function Inbox({c}:{c:Ctx}){
 function Reconciliation({c}:{c:Ctx}){
  const runs=useData<{items:Row[]}>("reconciliations"),routes=useData<{items:Row[]}>("report-routes");
  const [f,setF]=useState<Record<string,string>>({publisher:"MEDICURIA_DIRECT"});const run=useCommand(c,runs.reload),route=useCommand(c,routes.reload);
- const iso=(v:string)=>v?new Date(v).toISOString():null;
+ const iso=(v:string)=>v?new Date(facilityInputToIso(v)).toISOString():null;
  return <>
   <section className={styles.panel}><h2>{c.w("runs")}</h2><Loaded c={c} r={runs.r} reload={runs.reload}>{d=><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["status","Status","Statut"],["automatic","Automatic","Automatique"],["periodStart","From","Du"],["periodEnd","To","Au"],["localCount","Local","Local"],["remoteCount","OHN","OHN"],["reasonCode","Reason","Motif"],["finishedAt","Finished","Terminé"]]}/>}</Loaded>
    <div className={styles.formGrid}><Text id="r-ds" label={c.w("dataset")} value={f.rds??""} set={v=>setF({...f,rds:v})}/>
@@ -322,13 +323,15 @@ function Identity({c}:{c:Ctx}){
  return <>
   <section className={styles.panel}><PatientPicker id="x-patient" value={patient} onChange={setPatient} lang={c.lang} label={c.w("patient")}/></section>
   <HealthIdPanel c={c} patient={patient} after={reload}/>
-  <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["issuer","Issuer","Émetteur"],["externalIdentifier","Identifier","Identifiant"],["assurance","Assurance","Assurance"],["status","Status","Statut"],["reason","Reason","Motif"],["createdAt","Created","Créé"]]}
+  <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["issuer","Issuer","Émetteur"],["externalIdentifier","Identifier","Identifiant"],["assurance","Assurance","Niveau de preuve"],["status","Status","Statut"],["reason","Reason","Motif"],["createdAt","Created","Créé"]]}
    action={x=>x.status==="PROPOSED"||x.status==="UNLINK_PROPOSED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{decision:"APPROVE"}},{label:c.w("reject"),body:{decision:"REJECT"},danger:true}]}/>
     :x.status==="LINKED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("unlink"),body:{decision:"PROPOSE_UNLINK"},danger:true}]}/>:null}/>}</Loaded></section>
-  <section className={styles.panel}><h2>{c.w("propose")}</h2><div className={styles.formGrid}>
+  <section className={styles.panel}><h2>{c.w("propose")}</h2>
+   <p className={styles.hint}>{c.lang==="fr"?"Pour un autre émetteur seulement (document national, par exemple). L’identifiant de santé vient d’OHN : utilisez la recherche ci-dessus.":"For another issuer only (a national document, for example). The Health ID comes from OHN: use the search above."}</p>
+   <div className={styles.formGrid}>
    {([["issuer","Issuer code","Code émetteur"],["externalIdentifier","External identifier","Identifiant externe"],["candidateRef","Candidate reference (optional)","Référence du candidat (facultatif)"],["evidence","Evidence references, one per line","Références des preuves, une par ligne"]] as const)
     .map(([k,en,fr])=><Text key={k} id={"l-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="evidence"}/>)}
-   <Pick id="l-as" label="Assurance" value={f.assurance} set={v=>setF({...f,assurance:v})} options={["ISSUER_CONFIRMED","DOCUMENT_VERIFIED","DEMOGRAPHIC_ONLY"]}/>
+   <Pick id="l-as" label={c.lang==="fr"?"Niveau de preuve":"Assurance"} value={f.assurance} set={v=>setF({...f,assurance:v})} options={["ISSUER_CONFIRMED","DOCUMENT_VERIFIED","DEMOGRAPHIC_ONLY"]}/>
    <Text id="l-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient} onClick={()=>void cmd.run("identity-links",{patientRef:patient,issuer:f.issuer,externalIdentifier:f.externalIdentifier,assurance:f.assurance,candidateRef:f.candidateRef||null,evidenceRefs:lines(f.evidence??""),reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</section></>;
 }

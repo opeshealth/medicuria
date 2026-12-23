@@ -282,6 +282,8 @@ final class DoseAdministrationPgIntegrationTest {
   String[] codes={"wrong_medication","wrong_dose","wrong_route"};
   for(int i=0;i<3;i++){var in=rights[i];refused(codes[i],()->m.svc(a).check(a,UUID.randomUUID(),in,fx.now));}
   var early=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.plusSeconds(100000));refused("outside_time_window",()->m.svc(a).check(a,UUID.randomUUID(),check(early),fx.now));
+  var late=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.minusSeconds(3700));refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),check(late),fx.now));
+  var closed=m.put(UUID.randomUUID(),p,1,"REPLACED",Set.of(),fx.now);refused("dose_replaced",()->m.svc(a).check(a,UUID.randomUUID(),check(closed),fx.now));
   UUID target=fx.patient();
   try(Connection c=admin()){
    exec(c,"INSERT INTO patient_merge_requests(tenant_id,facility_id,request_id,source_patient_id,target_patient_id,source_revision,target_revision,evidence_ref,requested_by,requested_at,status) VALUES(?,?,?,?,?,1,1,'evidence-ref-0001',?,now(),'PENDING')",fx.tenant,fx.fac,UUID.randomUUID(),p,target,UUID.randomUUID());
@@ -327,6 +329,59 @@ final class DoseAdministrationPgIntegrationTest {
   var badUnit=new CheckInput(o.doseId(),p,1,"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,new Coded("urn:other","U1"),ROUTE);
   refused("terminology_system_not_allowed",()->m.svc(a).check(a,UUID.randomUUID(),badUnit,fx.now));
  }
+
+ /** V1390: the limit is judged at the time given. Typed in after the limit, a dose given in time is saved as a late entry with its reason. */
+ @Test void aDoseGivenInTimeAndTypedInLateIsRecorded()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.minusSeconds(4200));java.time.Instant given=fx.now.minusSeconds(3900);
+  refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),check(o),fx.now));   // a phone that sends no time is judged as before
+  refused("given_in_future",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,fx.now.plusSeconds(60)),fx.now));
+  refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,fx.now.minusSeconds(500)),fx.now));   // given after the limit
+  refused("outside_time_window",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,fx.now.minusSeconds(8000)),fx.now));
+  UUID command=UUID.randomUUID();var ck=m.svc(a).check(a,command,givenAt(o,given),fx.now);
+  assertTrue(m.svc(a).check(a,command,givenAt(o,given),fx.now).replayed());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_checks WHERE check_id=? AND given_at<checked_at",ck.checkId()));
+  refused("late_entry_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,given),fx.now));
+  var late=new AdministerInput(o.doseId(),p,ck.checkId(),1,ck.safetyRevision(),MED,DOSE,UNIT,ROUTE,null,given,null,"LATE","SYNTHETIC_LATE",null);
+  assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),late,fx.now).outcome());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND entry_mode='LATE' AND late_reason_code='SYNTHETIC_LATE' AND occurred_at<recorded_at",o.doseId()));
+ }
+ /** V1390: a dose really given after the limit is a fact: saved with the real time and a reason, and marked everywhere. Nothing is given on it: the stop before giving stays. */
+ @Test void aDoseReallyGivenAfterTheLimitIsRecordedAsGivenLate()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.minusSeconds(4200));java.time.Instant given=fx.now.minusSeconds(300);
+  refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,given),fx.now));
+  refused("invalid_check",()->m.svc(a).check(a,UUID.randomUUID(),already(o,null),fx.now));
+  refused("given_in_future",()->m.svc(a).check(a,UUID.randomUUID(),already(o,fx.now.plusSeconds(60)),fx.now));
+  var ck=m.svc(a).check(a,UUID.randomUUID(),already(o,given),fx.now);
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_checks WHERE check_id=? AND given_late AND NOT right_time",ck.checkId()));
+  refused("late_entry_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,given),fx.now));   // also when typed in at once
+  refused("dose_too_late",()->m.svc(a).administer(a,UUID.randomUUID(),lateGive(o,ck,fx.now),fx.now));   // another time than the one checked
+  UUID command=UUID.randomUUID();
+  assertEquals("ADMINISTERED",m.svc(a).administer(a,command,lateGive(o,ck,given),fx.now).outcome());
+  assertTrue(m.svc(a).administer(a,command,lateGive(o,ck,given),fx.now).replayed());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND given_late AND late_reason_code='SYNTHETIC_LATE' AND medication_dose_given_late(tenant_id,dose_id)",o.doseId()));
+  assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.administer' AND outcome='OK' AND detail_code='given_late'",p));
+  assertEquals(Boolean.TRUE,((java.util.Map<?,?>)m.svc(a).history(a,o.doseId(),fx.now).get("record")).get("givenLate"));
+  var early=m.dose(p,Set.of());var ok=checked(a,early);m.svc(a).administer(a,UUID.randomUUID(),give(early,ok.checkId(),ok.safetyRevision(),null,fx.now),fx.now);
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND NOT given_late",early.doseId()));
+ }
+ /** V1390 runs while the older clinical service still works, and after a way back: its INSERTs, which name no new column, are accepted and read as not late. */
+ @Test void rowsWrittenByTheOlderServiceAreAcceptedAndReadAsNotLate()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());var ck=checked(a,o);
+  m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now);
+  UUID dose=UUID.randomUUID(),check=UUID.randomUUID();
+  String checks="tenant_id,facility_id,check_id,command_id,request_hash,dose_id,patient_id,order_id,order_version,safety_revision,safety_inputs,policy_version,verification_source,identity_method,attestation_ref,right_patient,right_medication,right_dose,right_route,right_time,witness_required,checked_by,checked_at,valid_until,authorization_ref,scan_unavailable_reason",records="tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,check_id,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text";
+  fx.inTx(a,c->{
+   exec(c,"INSERT INTO medication_dose_checks ("+checks+") SELECT tenant_id,facility_id,?,gen_random_uuid(),request_hash,?,patient_id,order_id,order_version,safety_revision,safety_inputs,policy_version,verification_source,identity_method,attestation_ref,right_patient,right_medication,right_dose,right_route,right_time,witness_required,checked_by,checked_at,valid_until,authorization_ref,scan_unavailable_reason FROM medication_dose_checks WHERE check_id=?",check,dose,ck.checkId());
+   exec(c,"INSERT INTO medication_dose_records ("+records+") SELECT tenant_id,facility_id,?,gen_random_uuid(),request_hash,patient_id,order_id,order_version,outcome,?,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text FROM medication_dose_records WHERE dose_id=?",dose,check,o.doseId());
+   return null;});
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_checks WHERE check_id=? AND given_late IS NULL AND right_time",check));
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND given_late IS NULL AND NOT medication_dose_given_late(tenant_id,dose_id)",dose));
+  assertEquals(Boolean.FALSE,((java.util.Map<?,?>)m.svc(a).history(a,dose,fx.now).get("record")).get("givenLate"));
+  assertThrows(SQLException.class,()->fx.inTx(a,c->{exec(c,"INSERT INTO medication_dose_checks SELECT (jsonb_populate_record(k,jsonb_build_object('check_id',gen_random_uuid(),'command_id',gen_random_uuid(),'right_time',false))).* FROM medication_dose_checks k WHERE check_id=?",check);return null;}));
+ }
+ private static CheckInput already(DoseOrder o,java.time.Instant at){return new CheckInput(o.doseId(),o.patientId(),o.orderVersion(),"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,UNIT,ROUTE,null,at,true);}
+ private static AdministerInput lateGive(DoseOrder o,DoseAdministrationJdbc.CheckResult ck,java.time.Instant at){return new AdministerInput(o.doseId(),o.patientId(),ck.checkId(),1,ck.safetyRevision(),MED,DOSE,UNIT,ROUTE,null,at,null,"LATE","SYNTHETIC_LATE",null);}
+ private static CheckInput givenAt(DoseOrder o,java.time.Instant at){return new CheckInput(o.doseId(),o.patientId(),o.orderVersion(),"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,UNIT,ROUTE,null,at,false);}
 
  @Test void t14LateAndDowntimeEntriesCarryProvenance()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());var ck=checked(a,o);java.time.Instant then=fx.now.minusSeconds(1800);
@@ -393,6 +448,35 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals("ADMINISTERED",svc.administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),r.attestationId(),fx.now),fx.now).outcome());
   assertEquals(w.actorId().toString(),str("SELECT witness_id::text FROM medication_dose_records WHERE dose_id=?",o.doseId()));
   assertEquals(1L,count("SELECT count(*) FROM medication_dose_witness_attestations WHERE attestation_id=? AND verification_mode='BEDSIDE_PIN' AND recorded_by=?",r.attestationId(),a.actorId()));
+ }
+
+ /** V1390: with work by job on, a witness beside the nurse whom the register does not know is accepted when the sign-in service names their job. */
+ @Test void theBedsideWitnessMayWorkByAnApprovedJob()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of(FLAG));var ck=checked(a,o);UUID w=UUID.randomUUID();
+  byte[] key=new byte[32];Arrays.fill(key,(byte)7);
+  var svc=new DoseAdministrationJdbc(fx.scoped(a),m.on,new DoseAdministrationPorts(m.orderPort,m.ports.bedside(),m.ports.formulary(),new WitnessPinProof(key)));
+  String hash=WitnessPinProof.requestHash(ck.checkId(),o.doseId(),p,a.actorId());long exp=fx.now.getEpochSecond()+60;
+  var byJob=new BedsideWitnessInput(o.doseId(),p,ck.checkId(),w,DoseAdministrationContractTest.proof(key,w,"MEDICATION_WITNESS",hash,exp,"JOB-"+"B".repeat(22)));
+  refused("no_active_privilege",()->svc.witnessAtBedside(a,UUID.randomUUID(),byJob,fx.now));   // the setting is off
+  try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",fx.tenant,fx.fac,UUID.randomUUID(),UUID.randomUUID());}
+  refused("no_active_privilege",()->svc.witnessAtBedside(a,UUID.randomUUID(),new BedsideWitnessInput(o.doseId(),p,ck.checkId(),w,DoseAdministrationContractTest.proof(key,w,"MEDICATION_WITNESS",hash,exp)),fx.now));   // the proof names no job
+  refused("witness_same_as_actor",()->svc.witnessAtBedside(a,UUID.randomUUID(),new BedsideWitnessInput(o.doseId(),p,ck.checkId(),a.actorId(),byJob.pinProof()),fx.now));
+  var r=svc.witnessAtBedside(a,UUID.randomUUID(),byJob,fx.now);
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_witness_attestations WHERE attestation_id=? AND witness_by_job AND by_job_setting_version=1",r.attestationId()));
+  assertEquals(1L,count("SELECT count(*) FROM professional_authority_job_uses WHERE practitioner_id=? AND operation='medication.witness' AND witness_proof_hash IS NOT NULL",w));
+  assertEquals("ADMINISTERED",svc.administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),r.attestationId(),fx.now),fx.now).outcome());
+ }
+
+ /** V1390: the hospital may do without the second person for a dose given without scanning, never for a medicine that needs a witness anyway. */
+ @Test void theSecondPersonForADoseWithoutAScanIsASetting()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();m.verdict=Verdict.UNKNOWN;
+  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'medication.manual_dose_second_person',1,gen_random_uuid(),false,'HOSPITAL_POLICY',gen_random_uuid(),now())",fx.tenant,fx.fac);}
+  var o=m.dose(p,Set.of());var ck=m.svc(a).check(a,UUID.randomUUID(),new CheckInput(o.doseId(),p,1,"SYNTHETIC_MANUAL",null,MED,DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE"),fx.now);
+  assertFalse(ck.witnessRequired());
+  assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now).outcome());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND manual_second_person_required IS FALSE",o.doseId()));
+  var flagged=m.dose(p,Set.of(FLAG));
+  assertTrue(m.svc(a).check(a,UUID.randomUUID(),new CheckInput(flagged.doseId(),p,1,"SYNTHETIC_MANUAL",null,MED,DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE"),fx.now).witnessRequired());
  }
 
  @Test void anOrderWithNoAssessedRevisionIsReviewRequiredAtTheBedside()throws Exception{

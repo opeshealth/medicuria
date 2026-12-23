@@ -181,7 +181,7 @@
 .dw-3 #mmenu button{display:flex;align-items:center;gap:12px;width:100%;color:#fff;padding:12px;font-size:16px;border-radius:6px}
 
 .dw-3 .nav{height:36px!important;font-size:15.5px!important}.dw-3 .nav i{font-size:21px!important}
-.dw-3 :focus,.dw-3 :focus-visible{outline:1px solid #073656!important;outline-offset:0;box-shadow:none!important}.dw-3,.dw-3 *{box-shadow:none!important;text-shadow:none!important}.dw-3 button:hover{filter:none;background-color:#F3F5F7}.dw-3 .p:hover,.dw-3 .tab.on:hover,.dw-3 .sm.p:hover{background-color:#0A4A72}.dw-3 .nav:hover{background-color:#14667F}.dw-3 input,.dw-3 select,.dw-3 textarea{-webkit-tap-highlight-color:transparent}.dw-3 button{-webkit-tap-highlight-color:transparent}
+.dw-3 :focus,.dw-3 :focus-visible{outline:1px solid #073656!important;outline-offset:0;box-shadow:none!important}.dw-3, .dw-3 *{box-shadow:none!important;text-shadow:none!important}.dw-3 button:hover{filter:none;background-color:#F3F5F7}.dw-3 .p:hover,.dw-3 .tab.on:hover,.dw-3 .sm.p:hover{background-color:#0A4A72}.dw-3 .nav:hover{background-color:#14667F}.dw-3 input,.dw-3 select,.dw-3 textarea{-webkit-tap-highlight-color:transparent}.dw-3 button{-webkit-tap-highlight-color:transparent}
 .dw-3 #app .page .h2{white-space:normal!important;min-width:0}.dw-3 #app .page .card .h2,.dw-3 #app .page .f{max-width:100%}
 
 .dw-3 .g4 .g4head{background:#fff;border:1px solid #D9E0E7;border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
@@ -457,7 +457,7 @@
 .dw-3 .button-quiet:disabled{background:none;border-color:transparent}
 .dw-3 .button svg,.dw-3 .button-primary svg,.dw-3 .button-secondary svg,.dw-3 .button-quiet svg,.dw-3 .button-danger svg,.dw-3 button svg{width:var(--icon-md);height:var(--icon-md);flex:none}
 /* flat: no glow, blur or moving light */
-.dw-3 #gate{background:#073656!important}.dw-3 #gate .gform,.dw-3 #gate [class*=g]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}.dw-3 #gate .gform{background:#0B4468!important;border-radius:8px!important;animation:none!important}.dw-3 #gate .gecg .run{animation:none!important}.dw-3,.dw-3 *{box-shadow:none!important;text-shadow:none!important}
+.dw-3 #gate{background:#073656!important}.dw-3 #gate .gform,.dw-3 #gate [class*=g]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}.dw-3 #gate .gform{background:#0B4468!important;border-radius:8px!important;animation:none!important}.dw-3 #gate .gecg .run{animation:none!important}.dw-3, .dw-3 *{box-shadow:none!important;text-shadow:none!important}
 .dw-3 .nt-tb tr.hot td:first-child{border-left:1px solid #B42318}
 .dw-3 #mp-root{position:fixed;inset:0;z-index:90;overflow:auto;background:#F5F7FA;padding:16px;font:14px Inter,sans-serif;color:#172B4D;display:none}
 .dw-3 .mp{display:flex;flex-direction:column;gap:12px;max-width:1200px;margin:0 auto;min-width:0}

@@ -59,8 +59,8 @@ export function ListOutput({lang,title,ask,which,choices,first,columns,prefer,ta
  const sheets=()=>{
   const x=table(choice.key,column.key,false),stamp=printedAt||previewAt,name=title+(column.title?" · "+column.title:""),line=choice.count+" "+noun+(choice.said?" · "+choice.said:"");
   const grid=<table><thead><tr>{x.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{x.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0&&c?<b>{c}</b>:c}</td>)}</tr>)}</tbody></table>;
-  const paper=<><PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={name} lang={lang} date={showTime(stamp)}/>
-   <p>{line}</p>{grid}<PrintFooter model={model} lang={lang} printedAt={showTime(stamp)} printedBy={person||null}/></>;
+  const paper=<><PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={name} lang={lang} date={showTime(stamp,{zone:true})}/>
+   <p>{line}</p>{grid}<PrintFooter model={model} lang={lang} printedAt={showTime(stamp,{zone:true})} printedBy={person||null}/></>;
   return <>
    {previewAt&&<LabPaperPreview title={name} lang={lang} paper={paper} onClose={()=>setPreviewAt("")} printDisabled={!!printedAt} onPrint={()=>setPrintedAt(new Date().toISOString())} screen={<><h3>{name}</h3><p>{line}</p>{grid}</>}/>}
    {printedAt&&createPortal(<div className="lab-print-root" lang={lang} aria-hidden="true"><article className="lab-print-sheet mc-lh-paper">{paper}</article></div>,document.body)}

@@ -9,10 +9,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.medicuria.operations.domain.WorkflowViolation;
 
+/**
+ * Turns a refused rule or a database refusal into a stable code and status that the screens can explain. An internal message never leaves the service.
+ */
 @RestControllerAdvice
 public class OperationsErrors {
  private static final Map<String,String> RETIRED=Map.of("m22_item_retired","item_retired","m22_bin_retired","bin_retired",
-  "m22_stock_left_on_shelf","item_stock_remains","stock_retirements_open","already_retired");
+  "m22_stock_left_on_shelf","item_stock_remains","stock_retirements_open","already_retired","m22_recalled_batch_held","batch_recalled");
  /** The code of a V1316 rule (something is out of use) when that is what the database refused, else the given code. */
  static String retiredOr(DataIntegrityViolationException ex,String otherwise){
   String cause=String.valueOf(ex.getMessage());
@@ -29,18 +32,20 @@ public class OperationsErrors {
         "reference_already_recorded","cost_already_recorded","evidence_request_already_decided",
         "evidence_request_already_pending","facility_profile_unchanged","evidence_item_version_changed",
         "evidence_not_issued","evidence_claim_changed","setting_proposal_open","setting_already_decided",
+        "recall_already_open","recall_already_closed","recall_already_answered","recall_answers_waiting","recall_stock_still_held",
+        "batch_recalled","recall_answer_above_received","pharmacist_decision_required","disposal_already_open","intake_already_decided",
         "document_not_signed","document_version_superseded","document_not_printable","document_signature_revoked",
         "document_signature_unverified","document_rendition_not_stored","document_print_release_required",
         "document_signing_review_required","document_countersignature_missing","signature_provider_disabled","document_not_reviewed","document_content_changed",
         "document_signature_digest_mismatch","document_amendment_not_stored","document_print_kind_invalid","document_content_frozen","document_template_definition_missing",
-        "invalid_transition","item_stock_remains","open_work_confirm_required","already_retired","not_retired","item_retired","bin_retired","supplier_documents_expired","item_code_exists","item_name_exists","change_waiting_confirmation","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed"->HttpStatus.CONFLICT;
+        "invalid_transition","item_stock_remains","open_work_confirm_required","already_retired","not_retired","item_retired","bin_retired","supplier_documents_expired","item_code_exists","item_name_exists","change_waiting_confirmation","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed","payment_required","payment_price_missing"->HttpStatus.CONFLICT;
    case "invalid_facility_profile","invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
         "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
         "invalid_interval","invalid_setting_value","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
         "invalid_calendar_rule","invalid_calibration_time","invalid_amount","invalid_currency","invalid_reference_kind",
         "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required",
-        "invalid_acknowledgement_note","acknowledgement_note_required","invalid_read_request","invalid_admin_record","attachment_too_large","invalid_document","document_too_large","document_type_refused","content_digest_mismatch","reason_required","invalid_evidence_request","evidence_reject_reason_required","evidence_reason_required","invalid_casualty"->HttpStatus.BAD_REQUEST;
+        "invalid_acknowledgement_note","acknowledgement_note_required","invalid_read_request","invalid_admin_record","attachment_too_large","invalid_document","document_too_large","document_type_refused","content_digest_mismatch","reason_required","invalid_evidence_request","evidence_reject_reason_required","evidence_reason_required","invalid_casualty","invalid_payment_reason"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
    case "workforce_grant_source_not_integrated","database_role_denied","evidence_issuer_not_configured","evidence_signing_not_configured","evidence_settings_not_approved","external_integration_not_connected",
         "esignature_provider_not_configured","esignature_provider_invalid_response","native_signing_not_configured","native_signing_unavailable","signing_clock_fault","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale","document_store_not_configured","document_store_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;

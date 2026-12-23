@@ -33,16 +33,19 @@ public class FolioService {
  private final BillingCore core;
  private final BillingService billing;
  private final ChargeCaptureService capture;
+ private final DischargeClearance discharges;
  private final BiFunction<UUID,UUID,Optional<ZoneId>> zones;
  private final Supplier<Instant> floor;
  private final Clock clock;
 
  @Autowired
- public FolioService(BillingCore core,BillingService billing,ChargeCaptureService capture){
-  this(core,billing,capture,FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_","",Clock.systemUTC())::read,FolioService::captureFloor,Clock.systemUTC());
+ public FolioService(BillingCore core,BillingService billing,ChargeCaptureService capture,@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  // The same zone as the scheduled census (FolioCaptureWorker): the hospital's own, else the one chosen at installation.
+  this(core,billing,capture,FacilityZones.operations(facilityZone)::read,FolioService::captureFloor,Clock.systemUTC());
  }
  /** Test seam: facility zone, start of automatic capture and clock. */
  FolioService(BillingCore core,BillingService billing,ChargeCaptureService capture,BiFunction<UUID,UUID,Optional<ZoneId>> zones,Supplier<Instant> floor,Clock clock){
+  this.discharges=new DischargeClearance(core,billing.clearance);
   this.core=core;this.billing=billing;this.capture=capture;this.zones=zones;this.floor=floor;this.clock=clock;
  }
  /** Nothing before the start of automatic charge capture is billed; without capture there is no ward feed and no census. */
@@ -51,6 +54,9 @@ public class FolioService {
   if(s==null)throw BillingException.notConfigured("inpatient_feed_not_configured");
   return s.from();
  }
+ /** An M19 setting of the inpatient folio, read inside the scoped transaction. */
+ static long numberSetting(BillingCore core,OperationWorkflow.Actor a,String key){return FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",key);}
+ static Set<String> codesSetting(BillingCore core,OperationWorkflow.Actor a,String key){return FacilitySettings.codes(core.jdbc,a.cell(),a.facility(),"M19",key);}
  private ZoneId zone(OperationWorkflow.Actor a){
   return zones.apply(a.cell(),a.facility()).orElseThrow(()->BillingException.notConfigured("facility_time_zone_not_configured"));
  }
@@ -81,11 +87,12 @@ public class FolioService {
  // ------------------------------------------------------------------ bed days
  /** Scheduled census of every admitted patient of a facility. Returns how many new bed days were stored. */
  public int censusScheduled(UUID cell,UUID facility,ZoneId zone,Instant from){
-  return accrue(ChargeCaptureService.principal(cell,facility),null,zone,from);
+  return accrue(ChargeCaptureService.principal(cell,facility),null,null,zone,from);
  }
- private int accrue(OperationWorkflow.Actor a,UUID patient,ZoneId zone,Instant from){
+ /** leaving: the admission the ward asks about at the last step of its discharge; it counts as signed although the capture worker has not copied the signature yet. */
+ private int accrue(OperationWorkflow.Actor a,UUID patient,UUID leaving,ZoneId zone,Instant from){
   Instant now=clock.instant();
-  record Rules(int hour,boolean minimumOne,List<BedDays.Stay> stays){}
+  record Rules(int hour,boolean minimumOne,List<BedDays.Stay> stays,Set<UUID> signed){}
   Rules rules=core.scoped(a,()->{
    int hour=(int)FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bed_day_census_hour");
    boolean min=FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bed_day_minimum_one")==1;
@@ -96,19 +103,39 @@ public class FolioService {
     (rs,i)->new BedDays.Stay(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getString(4),rs.getString(5),rs.getTimestamp(6).toInstant(),
      rs.getTimestamp(7)==null?null:rs.getTimestamp(7).toInstant(),rs.getString(8)),
     a.cell(),a.facility(),patient,patient,Timestamp.from(now.minus(RELEASED_LOOKBACK)));
-   return new Rules(hour,min,stays);
+   Set<UUID> signed=new HashSet<>(core.jdbc.queryForList("SELECT encounter_ref FROM medicuria_operations.m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND (?::uuid IS NULL OR patient_ref=?::uuid) AND released_at IS NULL AND discharge_signed_at IS NOT NULL",
+    UUID.class,a.cell(),a.facility(),patient,patient));
+   if(leaving!=null)signed.add(leaving);
+   return new Rules(hour,min,stays,signed);
   });
+  List<BedDays.Day> due=new ArrayList<>(BedDays.plan(rules.stays(),zone,rules.hour(),false,from,now));
+  if(rules.minimumOne()){
+   // The minimum day is due when the discharge is signed, while the patient is still here to pay it, not only once the bed is free.
+   List<BedDays.Stay> ending=rules.stays().stream().map(s->s.releasedAt()==null&&rules.signed().contains(s.encounter())
+    ?new BedDays.Stay(s.stayRef(),s.patient(),s.encounter(),s.wardCode(),s.wardName(),s.admittedAt(),now,s.releaseReason()):s).toList();
+   for(BedDays.Day d:BedDays.plan(ending,zone,rules.hour(),true,from,now)){
+    if(d.at().equals(BedDays.census(d.date(),zone,rules.hour())))continue;   // an ordinary bed day, already listed
+    if(!rules.signed().contains(d.encounter())){if(!hasBedDay(a,d.encounter()))due.add(d);continue;}
+    // It takes the place of the next census, so a patient who stays past it after all is not charged that day twice.
+    LocalDate next=BedDays.census(d.date(),zone,rules.hour()).isBefore(d.at())?d.date().plusDays(1):d.date();
+    due.add(new BedDays.Day(BedDays.ref(d.patient(),next),d.patient(),d.encounter(),d.wardCode(),d.wardName(),d.date(),d.at()));
+   }
+  }
   int added=0;
-  for(BedDays.Day d:BedDays.plan(rules.stays(),zone,rules.hour(),rules.minimumOne(),from,now))
+  for(BedDays.Day d:due)
    if(capture.record(a.cell(),a.facility(),new ChargeCaptureService.Item("BED_DAY",d.ref(),d.wardCode(),"Bed day "+d.wardName()+" "+d.date(),d.patient(),d.encounter(),java.math.BigDecimal.ONE,d.at())))added++;
   return added;
+ }
+ /** A bed day is already recorded for this admission, so its minimum day is not due again. */
+ private boolean hasBedDay(OperationWorkflow.Actor a,UUID encounter){
+  return core.scoped(a,()->Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind='BED_DAY' AND encounter_ref=?)",Boolean.class,a.cell(),a.facility(),encounter)));
  }
  /** POST folios/census-accrue: the census of every admitted patient now. The new bed days are priced at once where the tariff covers them. */
  public Map<String,Object> censusAccrue(Cmd c){
   OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
   ZoneId zone=zone(a);Instant from=floor.get();
   Map<String,Object> r=core.command(c,BillingCore.fingerprint("folio.census"),()->{
-   int n=accrue(a,null,zone,from);
+   int n=accrue(a,null,null,zone,from);
    core.event(c,"FOLIO_CENSUS",c.id(),"ACCRUED",null,null,"m19.folio.census_accrued",Map.of("accruedCount",n));
    LocalDate today=LocalDate.ofInstant(clock.instant(),zone);
    return Map.of("batch",today.getYear()*10000L+today.getMonthValue()*100L+today.getDayOfMonth(),"accruedCount",n);
@@ -129,13 +156,45 @@ public class FolioService {
    UUID patient=(UUID)acc.get("patient_ref");
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_inpatient_stays WHERE cell_id=? AND facility_id=? AND patient_ref=? AND release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR')",
      Boolean.class,a.cell(),a.facility(),patient)))throw BillingException.conflict("patient_not_admitted");
-   int n=accrue(a,patient,zone,from);
+   int n=accrue(a,patient,null,zone,from);
    core.event(c,"ACCOUNT",accountId,"BED_DAYS_ACCRUED",null,null,null,Map.of("accruedCount",n));
    return Map.of("accountId",accountId.toString(),"accruedCount",n);
   });
   priceNow(a);
   return r;
  }
+ /** For the ward service (GET clearance/encounters): the bed days due until now are counted and priced first, so the last day is never forgotten,
+  *  nor the minimum day of a stay shorter than one census. An unpaid patient at night: {@code wardMayRelease} says that the ward may let them leave with a reason. */
+ public Map<String,Object> dischargeAnswer(OperationWorkflow.Actor a,UUID encounter,UUID patient){
+  a.require("m19:clearance_read");
+  OperationWorkflow.Actor census=ChargeCaptureService.principal(a.cell(),a.facility());
+  // Without a time zone the hospital's days are not known: the worker says so in its log, and the bill as it stands is answered.
+  Optional<ZoneId> zone=zones.apply(a.cell(),a.facility());
+  zone.ifPresent(z->{if(accrue(census,patient,encounter,z,floor.get())>0)priceNow(census);});
+  Map<String,Object> answer=new LinkedHashMap<>(discharges.encounter(a,encounter,patient));
+  // Without a time zone nobody knows whether it is night: the bed waits as by day.
+  if(Boolean.FALSE.equals(answer.get("cleared"))&&zone.isPresent()){
+   int hour=clock.instant().atZone(zone.get()).getHour();
+   answer.putAll(core.scoped(a,()->{
+    int from=(int)numberSetting(core,a,"discharge_night_release_from_hour"),until=(int)numberSetting(core,a,"discharge_night_release_until_hour");
+    // Switched off: nothing is sent, and without the hours the ward's database refuses a night release (clinical V1397).
+    if(numberSetting(core,a,"discharge_night_release")!=1||!night(hour,from,until))return Map.<String,Object>of();
+    return discharges.nightAnswer(a,encounter,patient,Map.of("hour",hour,"fromHour",from,"untilHour",until));
+   }));
+  }
+  return answer;
+ }
+ /** The days a list is asked for (first and last, or one alone), as moments of the hospital's clock; null when no day is given. At most a year at once. */
+ DischargeClearance.Period hospitalDays(OperationWorkflow.Actor a,String from,String to){
+  if(from==null&&to==null)return null;
+  LocalDate first,last;
+  try{first=LocalDate.parse(from==null?to:from);last=LocalDate.parse(to==null?from:to);}catch(java.time.format.DateTimeParseException e){throw BillingException.bad("invalid_date");}
+  if(last.isBefore(first)||first.plusYears(1).isBefore(last))throw BillingException.bad("invalid_date");
+  ZoneId z=zone(a);
+  return new DischargeClearance.Period(first.atStartOfDay(z).toInstant(),last.plusDays(1).atStartOfDay(z).toInstant());
+ }
+ /** from until until, over midnight when from is the later hour; the same hour twice means never. */
+ static boolean night(int hour,int from,int until){return from<until?hour>=from&&hour<until:from>until&&(hour>=from||hour<until);}
  /** Prices the waiting services now (the same pass the capture worker runs); a service that cannot be priced stays on the unpriced list. */
  private void priceNow(OperationWorkflow.Actor a){
   try{capture.price(a.cell(),a.facility(),200);}catch(RuntimeException ignored){/* the capture worker retries; nothing is lost */}
@@ -157,7 +216,11 @@ public class FolioService {
   "(SELECT COALESCE(sum(amount_minor-applied_minor-refunded_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?) AS held,"+
   // the patient's draft invoice: no longer unbilled, not issued yet, still owed
   "(SELECT COALESCE(sum(total_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='DRAFT' AND bill_to_payer_ref IS NULL) AS drafted";
- /** GET folios/{id}: the account, its charges and invoices, with the running debt, deposits and the patient's bed. */
+ /** GET folios/{id}, with the line that says who opened the account (V1392). */
+ public Map<String,Object> openedFolio(OperationWorkflow.Actor a,UUID accountId){
+  return core.scoped(a,()->{var f=folio(a,accountId);core.opened(a,"ACCOUNT",accountId,f.get("patientRef"));return f;});
+ }
+ /** The account, its charges and invoices, with the running debt, deposits and the patient's bed. */
  public Map<String,Object> folio(OperationWorkflow.Actor a,UUID accountId){
   a.require("m19:read");
   Map<String,Object> out=new LinkedHashMap<>(billing.accountDetail(a,accountId));
@@ -193,7 +256,7 @@ public class FolioService {
   "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='ISSUED') AS due,"+
   "(SELECT COALESCE(sum(x.amount_minor-x.applied_minor-x.refunded_minor),0) FROM medicuria_operations.m19_folio_deposits x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS held,"+
   "(SELECT COALESCE(sum(x.total_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='DRAFT' AND x.bill_to_payer_ref IS NULL) AS drafted) d "+
-  "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code,s.acuity,s.expected_discharge,s.admitted_at FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id "+
+  "LEFT JOIN LATERAL (SELECT s.encounter_ref AS stay_encounter,s.discharge_signed_at,s.ward_code,s.ward_name,s.bed_code,s.acuity,s.expected_discharge,s.admitted_at FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id "+
   "AND s.patient_ref=a.patient_ref AND s.released_at IS NULL AND (a.encounter_ref IS NULL OR s.encounter_ref=a.encounter_ref) ORDER BY s.admitted_at DESC LIMIT 1) st ON true "+
   "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
   "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'";
@@ -220,11 +283,18 @@ public class FolioService {
    List<Map<String,Object>> items=core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,"+
     "a.created_at AS \"openedAt\",d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",d.drafted AS \"draftedMinor\",(d.wip+d.due+d.drafted) AS \"outstandingDebtMinor\",d.held AS \"depositsHeldMinor\","+
     "GREATEST(d.wip+d.due+d.drafted-d.held,0) AS \"netPayableMinor\",(d.wip+d.due+d.drafted=0) AS cleared,(st.ward_code IS NOT NULL) AS \"isAdmitted\",st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\","+
-    "st.bed_code AS \"bedCode\",st.admitted_at AS \"admittedAt\",(st.expected_discharge IS NOT NULL AND st.expected_discharge<=?) AS \"dischargeProposed\","+
+    "st.bed_code AS \"bedCode\",st.admitted_at AS \"admittedAt\",(st.expected_discharge IS NOT NULL AND st.expected_discharge<=?) AS \"dischargeProposed\",st.stay_encounter AS \"stayEncounterRef\",st.discharge_signed_at AS \"dischargeSignedAt\","+
     "lc.description AS \"latestCareLabel\",lc.created_at AS \"latestCareAt\" "+
     where.replaceFirst("LEFT JOIN medicuria_operations.m19_patient_labels","LEFT JOIN LATERAL (SELECT c.description,c.created_at FROM medicuria_operations.m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id "+
      "AND c.account_id=a.account_id ORDER BY c.created_at DESC LIMIT 1) lc ON true LEFT JOIN medicuria_operations.m19_patient_labels")+
     " ORDER BY (st.ward_code IS NULL),(d.wip+d.due+d.drafted) DESC,a.created_at,a.account_id LIMIT ? OFFSET ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),limit,offset);
+   // An admitted patient's row says whether the bed may be freed, with the very answer the ward service gets (V1325).
+   Map<String,DischargeClearance.Answer> asked=new HashMap<>();
+   for(Map<String,Object> row:items)if(row.get("stayEncounterRef") instanceof UUID stay){
+    UUID patient=(UUID)row.get("patientRef");
+    DischargeClearance.Answer x=asked.computeIfAbsent(stay+"|"+patient,k->discharges.answer(a,stay,patient));
+    row.put("dischargeState",x.state());row.put("dischargeCleared",x.cleared());
+   }
    // Reading patient names is a disclosure: recorded with who read the list and the patients shown (same rule as the other cashier lists).
    List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
    if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","PATIENT_DEBT","patients",named));
@@ -362,7 +432,11 @@ public class FolioService {
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),cur)))
     throw BillingException.notConfigured("currency_not_configured");
    UUID accountId;
-   List<UUID> open=core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND currency=? AND status='OPEN'",
+   List<UUID> open=core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND currency=? AND status='OPEN' "+
+     // The money goes where it is owed: the account with something to pay, then the admission the patient is in, then the newest.
+     "ORDER BY (EXISTS(SELECT 1 FROM medicuria_operations.m19_invoices i WHERE i.cell_id=m19_accounts.cell_id AND i.facility_id=m19_accounts.facility_id AND i.account_id=m19_accounts.account_id AND i.status IN('DRAFT','ISSUED') AND i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor>0) "+
+     "OR EXISTS(SELECT 1 FROM medicuria_operations.m19_charges c WHERE c.cell_id=m19_accounts.cell_id AND c.facility_id=m19_accounts.facility_id AND c.account_id=m19_accounts.account_id AND c.status IN('CALCULATED','POSTED'))) DESC,"+
+     "EXISTS(SELECT 1 FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=m19_accounts.cell_id AND s.facility_id=m19_accounts.facility_id AND s.encounter_ref=m19_accounts.encounter_ref AND s.released_at IS NULL) DESC,created_at DESC,account_id",
     UUID.class,a.cell(),a.facility(),patient,cur);
    if(!open.isEmpty())accountId=open.getFirst();
    else{

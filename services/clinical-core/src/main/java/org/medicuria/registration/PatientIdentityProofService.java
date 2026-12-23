@@ -73,6 +73,7 @@ public final class PatientIdentityProofService {
    if(document!=null&&!set.acceptsDocument(document))throw no("document_type_not_accepted");
    Master m=db.lock(c,patient);
    if("MERGED".equals(m.status()))throw no("patient_merged");
+   if(org.medicuria.registration.api.DeathMarks.deceased(c,a.tenantId(),patient))throw no("patient_deceased");
    if(set.needsVerified(purpose)&&!"VERIFIED".equals(m.status()))throw no("verified_identity_required");
    if(e.kind().equals("DEMOGRAPHICS")&&!sameDemographics(c,patient,e))throw no("evidence_mismatch");
    if(e.kind().equals("PROVISIONAL_RECORD")&&(!"PROVISIONAL".equals(m.status())||!exists(c,"SELECT 1 FROM patient_provisional_reasons WHERE patient_id=?",patient)))throw no("provisional_reason_required");
@@ -199,6 +200,7 @@ public final class PatientIdentityProofService {
     s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){r.next();total=r.getLong(1);}
    }
+   PatientIdentityJdbc.numbered(c,out,"patientId","patientNumber","motherPatientId","motherPatientNumber");
    Map<String,Object> o=new LinkedHashMap<>();o.put("items",out);o.put("total",total);
    if(more)o.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(("prov|"+lastAt+"|"+lastId).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
    return o;

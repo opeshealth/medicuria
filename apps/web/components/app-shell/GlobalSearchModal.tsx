@@ -1,4 +1,5 @@
 "use client";
+/** Quick search (Ctrl + K) for patients and for the screens this person may open. */
 import {orderSearchUrl,parseOrderSearch} from "../../lib/dashboards/order-search";
 import {findPatients,type FoundPatient,type PatientSearch} from "../../lib/registry/find-patients";
 import {matchOwn,OWN_SEARCH_WORDS,readOwnPatients,type OwnList,type OwnPatients} from "../../lib/registry/own-patients";

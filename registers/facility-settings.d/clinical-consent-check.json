@@ -1,0 +1,25 @@
+[
+ {
+  "key": "privacy.clinicalConsentCheck",
+  "module": "M32",
+  "labelEn": "Ask the privacy service before each chart, triage or encounter request",
+  "labelFr": "Interroger le service de confidentialité avant chaque demande de dossier, de triage ou de consultation",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M32-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "basis": "Owner decision, 22 December 2026: consent is optional and never holds up care, so this is off by default. On: a patient who refused access, or a privacy service that does not answer, refuses the request. What counts as consent follows privacy.careConsentRequired.",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Set at installation as MEDICURIA_CLINICAL_CONSENT_CHECK=1 on the clinical service; it applies when the service restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_CLINICAL_CONSENT_CHECK=1 sur le service clinique ; s'applique au redémarrage du service. Pas encore d'écran de paramètres.",
+  "web": {
+   "read": ""
+  }
+ }
+]

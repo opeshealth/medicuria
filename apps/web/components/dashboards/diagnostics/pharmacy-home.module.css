@@ -75,7 +75,7 @@
 .phHome .phFilters .tbtn[aria-pressed="true"] .dot{color:var(--surface)}
 .phSearch{display:flex;align-items:center;gap:14px;height:36px;border:1px solid var(--border);border-radius:7px;padding:0 15px;margin-top:13px;background:var(--surface)}
 .phSearch svg{width:16px;height:16px;flex:none}
-.phSearch input,.phFind input{flex:1;border:0;outline:0;font-size:13px;min-height:0;padding:0;background:none;min-width:0}
+.phSearch input,.phFind input{flex:1;border:0;outline:0;font-size:13px;height:100%;min-height:0;padding:0;background:none;min-width:0}
 /* Filter, beside the search; its menu offers the same four filters as the drawing's Filter dialog */
 .phFilterWrap{position:relative;margin-top:8px}
 .phHome .phFilterBtn{height:41px;width:104px}
@@ -178,6 +178,9 @@
 .phQuick>div{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}
 .phHome .phQTile{background:var(--navy);color:var(--surface);border-radius:6px;height:103px;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;line-height:14px;text-align:center;text-decoration:none}
 .phQTile svg{width:32px;height:32px;display:block;margin-bottom:4px}
+/* The shared button rules gave the two tiles that are buttons a small icon and wider gaps than the two that are links. */
+.phHome .phQTile.phQTile{gap:0}
+.phHome .phQTile.phQTile svg{width:32px;height:32px}
 .phQTile>small{font-size:11.5px;color:var(--sidebar-muted)}
 .phQTile>span{display:block;max-width:100%;white-space:normal;overflow-wrap:break-word;padding:0 4px}
 .phHome .phQTile:disabled{opacity:1;cursor:not-allowed}
@@ -281,13 +284,15 @@
 @media(max-width:1199px){
  .phWelcome>small,.phStat>small,.phHome .tbtn,.phHome .tbtn b,.phAuto,.phSearch input,.phHome table.phTable,.phHome table.phTable th,.phPick,.phAv,.phPresc,.phPresc+small,.pill,.phHome .dark,.phPager,
  .phBox>span,.phTabBody,.phHome table.phMeds,.phMeds th,.phMeds td b,.phMeds td small,.phNote,.phNew,.w,.phNotes,.phHome .b,.phFoot>p,.phHome .phQTile,.phQTile>small,.phMsg,.phFind,.phFind input,.phTile,.phLink,.phStock li a,.phStock .pillA{font-size:14px}
- /* The pills also carry the drawing's own class (.dw-5 .pill, 11.5px): below the drawn page the shared helper size wins over it. */
- .phHome .pillP.pillP,.phHome .pillS.pillS{font-size:var(--type-helper)}
+ /* The pills also carry the drawing's own class: globals.css gives it 12px with the weight of three classes and one element, so four classes
+    are needed here for the shared helper size to win below the drawn page. */
+ .phHome .pillP.pillP.pillP,.phHome .pillS.pillS.pillS,.phHome .pillA.pillA.pillA{font-size:var(--type-helper)}
  .phStat0>small{font-size:14px}
  .phBox>.phCnps,.phBox>.phCover,.phFacts,.phFoot>p b{font-size:14px}
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn{min-height:44px}
  .phHome .dark{line-height:44px}
  .phHome .phMoreBtn,.phHome .phScan,.phHome .phPager button,.phHome .phRefresh{min-width:44px}
+ .phHome [data-home-retry]{min-height:44px;padding-inline:var(--space-2)}
  .phFind{height:44px}
  .phSearch{height:44px}
  .phHome .phCheck{width:24px;height:24px}
@@ -296,15 +301,15 @@
  .phHome .dark{height:auto}
  .phHome .phMoreBtn{width:auto;height:auto}
  .phTile{height:auto;min-height:99px}
- .phBox{height:auto;min-height:131px;padding:8px 8px 10px 95px}
+ .phBox{height:auto;min-height:146px;padding:8px 8px 10px 95px}
  .phBox>b,.phBox>span,.phBox>p{position:static;display:block;margin:0 0 4px}
  .phBox>p{display:flex;flex-wrap:wrap;gap:8px 16px}
  .phFacts>span:nth-child(n){width:auto}
- .phBox>.phCnps{display:inline-flex;width:auto;padding:0 10px}
+ .phBox>.phCnps{display:inline-flex;width:auto;height:auto;min-height:44px;padding:0 10px}
  .phVerified{font-size:14px}
  /* Quick actions: equal tiles, as many in a row as fit without breaking a word. */
  .phHome .phQuick>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
- .phHome .phQuick .phQTile:nth-child(n){width:auto;margin:0;min-width:0}
+ .phHome .phQuick .phQTile:nth-child(n){width:auto;margin:0;min-width:0;line-height:normal}
 }
 /* Phones: the queue rows become the platform's stacked list-rows cards; no cell is cut. */
 @media(max-width:767px){
@@ -324,8 +329,12 @@
 }
 @media(max-width:767px),(pointer:coarse){
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn,.phFind,.phSearch{min-height:48px}
+ .phBox>.phCnps{min-height:48px}
  .phHome .dark{line-height:48px}
  .phHome .phMoreBtn,.phHome .phScan,.phHome .phPager button,.phHome .phRefresh{min-width:48px}
+ .phHome [data-home-retry]{min-height:48px}
+ /* Common Medicines on a phone: "View All" keeps a finger's space from the barcode button. */
+ .phHome .phCommonAll{margin-inline-start:var(--space-3)}
 }
 @media(forced-colors:active){.phCard,.phWelcome,.phHome .tbtn,.pill,.phHome .dark,.phHome .phQTile,.phNew{border:1px solid CanvasText}}
 /* Cover chip: the name billing recorded, cut with dots when long (the full name is its title and in its pop-up); the dot is green while a cover is active. */

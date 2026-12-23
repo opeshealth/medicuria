@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {stateWord} from "../reliability/state-words";
@@ -16,10 +17,11 @@ import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
 import {CriticalNoteRule} from "./CriticalNoteRule";
 import {UrgentAlertReceivers} from "./UrgentAlertReceivers";
+import {AlertCover} from "./AlertCover";
 import {DetailPanel} from "../ui/DetailPanel";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./notification-actions.module.css";
-import {CheckField,FacilityDateTimeInput,Field as KitField,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {facilityInputToIso,CheckField,FacilityDateTimeInput,Field as KitField,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
 type Job={item_id:string;channel:string;state:string;template_ref:string|null;delivery_attempts:number;max_attempts:number;next_attempt_at:string|null;
@@ -105,14 +107,15 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(after){q.afterAt=new Date(after.created_at).toISOString();q.afterId=after.item_id;}
   const r=await api<Job[]>("GET","connectors/M37/queue",undefined,q);
   if(r.ok){setRows(p=>after?[...p,...r.data]:r.data);setState("ready");if(!after)setCheckedIds([]);}
-  else if(!quiet||r.status===401||r.status===403){setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else if(r.status===401){setNotice(r.error);setState(stayOpen("ready","signin"));}
+  else if(!quiet||r.status===403){setRows([]);setNotice(r.error);setState(r.status===403?"forbidden":"error");}
  },[eff]);
  // The list keeps itself fresh. A timed read never drops ticked rows or pages already shown, and a passing failure leaves the list as it is.
  useAutoRefresh(()=>load(undefined,true),screen!=="M37-S03"&&state==="ready"&&!busy&&checkedIds.length===0&&rows.length<=25);
  const loadSettings=useCallback(async()=>{
   const r=await api<Settings>("GET","connectors/M37/settings");
   if(r.ok){setCfg(r.data);setState("ready");}
-  else{setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else{setNotice(r.error);setState(r.status===401?stayOpen("ready","signin"):r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{if(screen!=="M37-S03")void load();else void loadSettings();},[load,loadSettings,screen]);
  const pick=async(j:Job)=>{
@@ -134,7 +137,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  };
  const scheduleIt=async()=>{
   if(!sel){setNotice(t.noSelection);return;}
-  const d=new Date(when);const now=Date.now();
+  const d=new Date(facilityInputToIso(when));const now=Date.now();
   if(!when||Number.isNaN(d.getTime())||d.getTime()<=now||d.getTime()>now+SCHEDULE_MAX_DAYS*86400000){setNotice(t.scheduleInvalid);return;}
   const ok=await ask({title:t.schedule,message:t.scheduleConfirm+showTime(d)+"?",confirmLabel:t.schedule,tone:"primary"});
   if(!ok)return;
@@ -238,7 +241,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     <button type="button" className={v24.primary} disabled={busy} onClick={()=>{void ask({title:t.sweepEsc,message:t.confirmSweep,confirmLabel:t.sweepEsc,tone:"primary"}).then(ok=>{if(ok)void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated);});}}><BellRing className="icon-md" aria-hidden="true"/>{t.sweepEsc}</button>
     <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.sweepUnc,message:t.confirmSweep,confirmLabel:t.sweepUnc,tone:"primary"}).then(ok=>{if(ok)void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried);});}}><AlarmClock className="icon-md" aria-hidden="true"/>{t.sweepUnc}</button>
     <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.dispatch,message:t.confirmDispatch,confirmLabel:t.dispatch,tone:"primary"}).then(ok=>{if(ok)void run("POST","connectors/M37/dispatch",{});});}}><Send className="icon-md" aria-hidden="true"/>{t.dispatch}</button></div></div>}
-  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><UrgentAlertReceivers api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><CriticalNoteRule api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><ReceiptKeys lang={lang}/></>}
+  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><AlertCover api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><UrgentAlertReceivers api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><CriticalNoteRule api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><ReceiptKeys lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveSettings();}}>
    <FormSection legend={t.settingsTitle} columns={2} note={t.settingsNote}>
     {([["internal",t.chInternal],["email",t.chEmail],["sms",t.chSms],["push",t.chPush]] as const).map(([k,l])=><CheckField key={k} id={"cfg-"+k} lang={lang} label={l} checked={cfg[k]} onChange={v=>setCfg({...cfg,[k]:v})}/>)}

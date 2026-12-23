@@ -4,6 +4,7 @@
 set -eu
 export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/medicuria/postgres_password)"
 PSQL="psql -v ON_ERROR_STOP=1 -q"
+. "$(dirname "$0")/source-db.sh"
 ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS"
 
 until pg_isready -q; do sleep 1; done
@@ -70,7 +71,8 @@ done < /run/medicuria/role_passwords
 if [ -f /run/medicuria/backup_roles ]; then
   while read -r role pw; do
     case "$role" in
-      medicuria_backup_reader) $PSQL -d postgres -c "CREATE ROLE $role LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS PASSWORD '$pw'" -c "GRANT pg_read_all_data TO $role" || rc=1 ;;
+      medicuria_backup_reader) $PSQL -d postgres -c "CREATE ROLE $role LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS CONNECTION LIMIT 40 PASSWORD '$pw'" -c "GRANT pg_read_all_data TO $role" \
+        -c "ALTER ROLE $role SET default_transaction_read_only=on" || rc=1 ;;
       medicuria_backup_restore) $PSQL -d postgres -c "CREATE ROLE $role $ATTRS PASSWORD '$pw'" || rc=1 ;;
     esac
   done < /run/medicuria/backup_roles
@@ -95,6 +97,8 @@ for f in /authority/*.sql; do
   [ -f "$f" ] || continue
   filename=$(basename "$f")
   db=${filename%%__*}
+  # Staff sign-in and identity have no database yet at this point; audit-links.sh applies theirs.
+  made_later "$db" && continue
   # An empty database name makes psql fall back to the current user's database.
   dir_for "$db" >/dev/null || exit 1
   if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi

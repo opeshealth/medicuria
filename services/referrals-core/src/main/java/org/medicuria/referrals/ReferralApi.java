@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.*;
 import static org.medicuria.referrals.ReferralApplication.*;
 import static org.medicuria.referrals.ReferralStore.*;
 
+/**
+ * Addresses of the referral service. It only reads the request; rights and rules are in the store.
+ */
 @RestController @RequestMapping("/api/v1/referrals")
 public class ReferralApi{
  private final ReferralStore store;private final Clock clock;
@@ -42,10 +45,11 @@ public class ReferralApi{
  }
  @GetMapping("/page")
  public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,
-     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after,@RequestParam(required=false)String status){
+     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after,@RequestParam(required=false)String status,
+     @RequestParam(required=false)String patient){
   Actor actor=a(jwt);
   return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Referral-Scope",commandScope(actor))
-   .body(store.page(actor,limit,after,status));
+   .body(store.page(actor,limit,after,status,patient));
  }
  @PostMapping("/commands/{commandId}/reconcile")
  public ResponseEntity<Map<String,String>> reconcile(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID commandId,

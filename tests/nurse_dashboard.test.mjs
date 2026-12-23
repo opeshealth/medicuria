@@ -2,6 +2,8 @@ import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mj
 // Nursing role home: pure data rules (lib/dashboards/nurse.mjs) and a server render of the component.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {countWords,unitWords} from "../apps/web/lib/dashboards/count-words.ts";
+import {NURSE_TEXT as nurseText} from "../apps/web/lib/dashboards/nurse.mjs";
 import {readFileSync,existsSync,statSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
@@ -154,7 +156,7 @@ test("the top row leaves out lists the role may not read, never a failed one, an
  // are named in it with "Try again", never a zero.
  assert.match(tsx,/:<p className="cx-note warn" role="status" data-kind=\{failed\[0\]\.phase\}>[^\n]*failed\.map\(f=>t\["u_"\+f\.key\]\)[^\n]*\{stateOf\(failed\[0\]\.phase,t\)\.message\}[^\n]*<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/><\/p>\)/,"a failed list says so in the alert bar, never a zero");
  assert.match(tsx,/const ORDER=\["observations","doses","myTasks","duty","handovers"\];/,"a patient getting worse comes first");
- assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?null/,"nothing is called clear while a list is still loading");
+ assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?<p className="cx-note" role="status" aria-busy="true">[^\n]*\{t\.loading\}/,"nothing is called clear while a list is still loading");
  assert.match(tsx,/notRead\.length>0&&hasRows\(home\.board\)/,"the ward board still names the columns it could not read");
 });
 
@@ -172,7 +174,7 @@ test("times, ADT today and staffing are derived from the rows, in EN and FR",()=
  assert.equal(nurse.dueText(at(11,5),"en",now,false),"due in 1 h 5 min");
  assert.equal(nurse.dueText(at(11,5),"fr",now,false),"dans 1 h 05");
  assert.equal(nurse.dueText(null,"fr",now),"sans heure");
- assert.equal(nurse.patientRef(P1),"AAAA-AAAA");assert.equal(nurse.patientRef(null),"—");
+ assert.equal(nurse.patientRef(P1),"—");assert.equal(nurse.patientRef(null),"—");
  const enc=[{encounterId:T1,patientId:P1,stage:"ACTIVE",startedAt:at(8),updatedAt:at(8)},{encounterId:T2,patientId:P2,stage:"DISCHARGE_PLANNED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:at(9)},
   {encounterId:D1,patientId:P2,stage:"DISCHARGED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:new Date(2026,11,3).toISOString()}];
  const day=nurse.adtToday(enc,now);
@@ -410,4 +412,39 @@ test("beds proxy maps the ward setup routes and nothing else",()=>{
  assert.equal(bedsPolicy.upstreamRoute("round-frequency/"+W1),"/api/v1/clinical/wards/"+W1+"/round-frequency/proposals");
  assert.equal(bedsPolicy.upstreamRoute("round-frequency-confirm/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/confirm");
  assert.equal(bedsPolicy.upstreamRoute("round-frequency-withdraw/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/withdraw");
+});
+
+test("one waiting alert reads in the singular, several in the plural, in English and French",()=>{
+ const en=nurseText.en,fr=nurseText.fr;
+ for(const k of ["doses","myTasks","observations","duty","handovers"])for(const t of [en,fr])assert.ok(t["u1_"+k]&&t["u_"+k]);
+ assert.equal(countWords(en,{key:"duty",count:1}),"1 on-duty alert waiting");
+ assert.equal(countWords(en,{key:"duty",count:3}),"3 on-duty alerts waiting");
+ assert.equal(countWords(en,{key:"duty",count:1,more:true}),en.more+"1 on-duty alerts waiting");
+ assert.equal(countWords(fr,{key:"duty",count:1}),"1 alerte de garde en attente");
+ assert.equal(countWords(fr,{key:"duty",count:2}),"2 alertes de garde en attente");
+ assert.equal(unitWords("0",["transmission","transmissions"],"fr"),"0 transmission");
+ assert.equal(unitWords("0",["handover","handovers"],"en"),"0 handovers");
+ assert.equal(unitWords("—",["handover","handovers"],"en"),"— handovers");
+});
+
+test("vital signs due follow the ward round's list, and a bed without a time is never counted as 0",async()=>{
+ const {vitalsTime,vitalsDueCount}=await import("../apps/web/components/nursing/ward-round.mjs");
+ const now=Date.parse("2026-12-23T10:00:00Z"),past="2026-12-23T09:00:00Z",later="2026-12-23T12:00:00Z";
+ const plan=(...checks)=>({phase:"ready",checks}),vit=dueAt=>({kind:"vitals",source:"ORDER",dueAt});
+ assert.equal(vitalsTime(later,plan(vit(past))),past);
+ assert.equal(vitalsTime(null,plan(vit(null))),null);
+ assert.equal(vitalsTime(null,undefined),null);
+ assert.equal(vitalsTime(null,plan({kind:"pain",source:"ADDED",dueAt:null})),undefined);
+ assert.equal(vitalsDueCount([past,later,null],now),1);
+ assert.equal(vitalsDueCount([later,null],now),null);
+ assert.equal(vitalsDueCount([later,undefined],now),0);
+ assert.equal(vitalsDueCount([],now),0);
+});
+
+test("the Inpatients figure counts the chosen ward, as the Inpatients list does",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/components/dashboards/nurse/NurseDashboard.tsx",import.meta.url),"utf8");
+ assert.match(src,/const inpatients=boardRows\.filter\(r=>r\.occupied&&!!r\.patientId\)\.length;/);
+ assert.match(src,/const inRows=boardRows\.filter\(.*r\.occupied&&!!r\.patientId\);/);
+ assert.doesNotMatch(src,/const inpatients=home\.wards/);
 });

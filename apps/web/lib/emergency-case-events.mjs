@@ -10,12 +10,12 @@ import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 const BASE="/api/v1/triage/emergency";
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
 const REFUSALS=["own_handover","already_sent","already_accepted","no_handover","wrong_outcome","not_confirmed","command_id_reused","case_closed","bed_in_use","stale_version","not_a_setting","already_decided","own_proposal","own_outcome","no_outcome","outcome_changed","already_confirmed","second_person_required","constraint_violation","conflict","serialization_conflict"];
-export const KINDS=["ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED","HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT"];
+export const KINDS=["ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED","HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT","POLICE_CASE"];
 const CODE=/^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$/;
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 /** True for the segments this library serves (under /api/clinical/triage/emergency). */
-export function servesCaseEvents(segments){const s=Array.isArray(segments)?segments:[];return s[0]==="board"||s[0]==="settings"||s[0]==="cases";}
+export function servesCaseEvents(segments){const s=Array.isArray(segments)?segments:[];return s[0]==="board"||s[0]==="settings"||s[0]==="cases"||s[0]==="patients"&&s[2]==="events";}
 
 /** Browser segments to {path, write, action, capability}, or null. */
 export function caseEventsUpstream(method,segments,query){
@@ -29,6 +29,8 @@ export function caseEventsUpstream(method,segments,query){
  if(s.length===4&&s[0]==="settings"&&s[1]==="proposals"&&lower(s[2])&&s[3]==="decision")return method==="POST"?{path:BASE+"/settings/proposals/"+s[2]+"/decision",write:true,action:"decision",capability:"clinical:workflow_rules"}:null;
  if(s.length===3&&s[0]==="cases"&&lower(s[1])&&s[2]==="events")return method==="GET"?{path:BASE+"/cases/"+s[1]+"/events",write:false,capability:"triage:read"}
   :method==="POST"?{path:BASE+"/cases/"+s[1]+"/events",write:true,action:"event",capability:"triage:assess"}:null;
+ // REC-14: the emergency events of one patient, for the timeline of the record.
+ if(s.length===3&&s[0]==="patients"&&lower(s[1])&&s[2]==="events")return method==="GET"?{path:BASE+"/patients/"+s[1]+"/events",write:false,capability:"triage:read"}:null;
  return null;
 }
 

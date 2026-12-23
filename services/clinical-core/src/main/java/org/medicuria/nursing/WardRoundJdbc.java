@@ -184,7 +184,7 @@ public final class WardRoundJdbc {
      return new Result(list(c,a,encounter,stay),true);
     }}
    }
-   NursingDb.checkPatient(c,stay.patient());
+   NursingDb.checkPatient(c,a,stay.patient());
    lock(c,"nursing_ward_checks:"+encounter);
    long current=0;boolean listed=false;
    try(PreparedStatement s=c.prepareStatement("SELECT COALESCE(max(list_version),0),COALESCE(bool_or(kind=?),false) FROM nursing_ward_checks WHERE encounter_id=?")){
@@ -216,7 +216,7 @@ public final class WardRoundJdbc {
   return NursingDb.tx(connections,c->{
    Map<String,Object> prior=entry(c,"command_id",command);
    if(prior!=null){if(!digest.equals(prior.remove("digest")))throw new Refused("command_id_reused");return new Result(prior,true);}
-   NursingDb.checkPatient(c,stay.patient());
+   NursingDb.checkPatient(c,a,stay.patient());
    Settings settings=settings(c,a);
    WardCheckRules.Evaluation ev=WardCheckRules.evaluate(settings.rules(),kind,answers);
    UUID id=UUID.randomUUID();

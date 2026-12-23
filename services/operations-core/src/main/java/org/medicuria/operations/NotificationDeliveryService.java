@@ -10,6 +10,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.medicuria.operations.NotificationDispatcher.DispatchResult;
 import org.medicuria.operations.OperationsConnectorService.NotificationLease;
@@ -23,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  * NotificationDispatcher and never marks anything DELIVERED without a verified provider receipt.
  * Business effects are idempotent under at-least-once provider delivery (no exactly-once promise for SMS/e-mail).
  */
-public final class NotificationDeliveryService implements org.medicuria.operations.api.SystemMessages {
+public final class NotificationDeliveryService implements org.medicuria.operations.api.SystemMessages,org.medicuria.operations.api.ManagementNotices {
  private static final Logger LOG=LoggerFactory.getLogger(NotificationDeliveryService.class);
  private static final Set<String> STATES=Set.of("QUEUED","SENT","DELIVERED","ACKNOWLEDGED","FAILED",
   "RETRYING","ESCALATED","DEAD_LETTERED");
@@ -309,6 +310,26 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return cur.revision()+1;
   });
  }
+ public EmergencyAlertRole getDoctorOnDutyRole(OperationWorkflow.Actor a){
+  a.require("m37:deliver");
+  return store.scoped(a,()->new EmergencyAlertRole(doctorOnDutyRole(a),settings(a).revision()));
+ }
+ /** Changes the role a ward nurse's Escalate reaches (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
+ public long putDoctorOnDutyRole(OperationWorkflow.Actor a,String roleKey,long expectedRevision){
+  a.require("m37:approve");
+  if(roleKey==null||!roleKey.matches("[A-Z][A-Z0-9_]{2,63}"))throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
+   Settings cur=settings(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   if(cur.revision()==0)jdbc.update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,"+
+    "sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,doctor_on_duty_role,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),cur.internal(),cur.email(),cur.sms(),cur.push(),cur.locale(),cur.ack(),cur.receipt(),roleKey,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.notification_settings SET doctor_on_duty_role=?,revision=revision+1,updated_by=?,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=?",roleKey,a.actor(),a.cell(),a.facility());
+   return cur.revision()+1;
+  });
+ }
  /** V1278: when a critical message needs a note to be acknowledged; FORM until the hospital sets another. */
  private String criticalNoteRule(OperationWorkflow.Actor a){
   var r=jdbc.queryForList("SELECT critical_acknowledgement_note FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
@@ -494,11 +515,116 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    "AND g.facility_id=h.facility_id AND g.actor_id=h.actor_id WHERE h.cell_id=? AND h.facility_id=? AND h.profile_code=? AND h.active AND h.ends_at>clock_timestamp() "+
    "AND g.active AND g.valid_until>clock_timestamp() AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[] ORDER BY h.actor_id LIMIT 200",UUID.class,a.cell(),a.facility(),job);
  }
- /** The holders of every configured job, in the order of the setting (director first), each person once. */
- private List<UUID> management(OperationWorkflow.Actor a){
+ private List<UUID> holdersOf(OperationWorkflow.Actor a,List<String> jobs){
   var out=new LinkedHashSet<UUID>();
-  for(String job:urgentAlertJobs(a))out.addAll(holders(a,job));
+  for(String job:jobs)out.addAll(holders(a,job));
   return List.copyOf(out);
+ }
+ /** The holders of every configured job, in the order of the setting (director first), each person once. */
+ private List<UUID> management(OperationWorkflow.Actor a){return holdersOf(a,urgentAlertJobs(a));}
+
+ // ---------------------------------------------------------------- alert roles answered by a job, and the second call (V1333)
+ /** Which jobs answer an alert role until the hospital chooses others. A role named after a job (JOB_...) is that job. */
+ private static final Map<String,List<String>> DEFAULT_ROLE_JOBS=Map.of(
+  "DOCTOR",List.of("JOB_DOCTOR","JOB_SPECIALIST_DOCTOR"),
+  "EMERGENCY_NURSE",List.of("JOB_TRIAGE_NURSE","JOB_NURSE"),
+  "M06_ON_DUTY_TEAM",List.of("JOB_DOCTOR","JOB_NURSE"),
+  "MAINTENANCE_TEAM",List.of("JOB_BIOMEDICAL_TECHNICIAN"),
+  "INSURANCE_OFFICER",List.of("JOB_INSURANCE_OFFICER"),
+  "REFERRAL_COORDINATOR",List.of("JOB_RECEPTIONIST"),
+  "OHN_CONNECTION_ADMIN",List.of("JOB_IT_ADMINISTRATOR"));
+ private static final List<String> DEFAULT_ESCALATION_JOBS=List.of("JOB_DOCTOR","JOB_MEDICAL_DIRECTOR");
+ private static boolean jobList(List<String> jobs){
+  return jobs!=null&&!jobs.isEmpty()&&jobs.size()<=10&&jobs.stream().noneMatch(j->j==null||!j.matches("[A-Z][A-Z0-9_]{2,47}"))&&new HashSet<>(jobs).size()==jobs.size();
+ }
+ /** Every alert role with its jobs: the installed list, and over it what the hospital chose. */
+ private Map<String,List<String>> allRoleJobs(OperationWorkflow.Actor a){
+  var out=new TreeMap<>(DEFAULT_ROLE_JOBS);
+  var r=jdbc.queryForList("SELECT role_jobs::text FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  if(!r.isEmpty()&&json.readValue(r.getFirst(),Map.class) instanceof Map<?,?> chosen)for(var e:chosen.entrySet())
+   if(e.getValue() instanceof List<?> l)out.put(String.valueOf(e.getKey()),l.stream().map(String::valueOf).toList());
+  return out;
+ }
+ private List<String> roleJobs(OperationWorkflow.Actor a,String role){
+  var known=allRoleJobs(a).get(role);
+  return known!=null?known:role.startsWith("JOB_")?List.of(role):List.of();
+ }
+ private List<String> escalationJobs(OperationWorkflow.Actor a){
+  var r=jdbc.queryForList("SELECT array_to_string(escalation_jobs,',') FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  return r.isEmpty()?DEFAULT_ESCALATION_JOBS:List.of(r.getFirst().split(","));
+ }
+ /** gapFrom: the first moment of the next 24 hours when nobody of these jobs is on the published rota; null when covered, or when the rota could not be read. */
+ public record RoleCover(String role,List<String> jobs,int holders,Instant gapFrom){}
+ public record AlertCover(List<RoleCover> roles,List<String> escalationJobs,int escalationHolders,boolean rotaRead,long revision){}
+ /** The roles that receive urgent clinical alerts, who answers them, and whether HR's rota covers the next 24 hours. */
+ public AlertCover getAlertCover(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m37:escalate"))a.require("m37:deliver");
+  Instant now=clock.instant();
+  var rota=roster.published(a.facility(),now);
+  return store.scoped(a,()->{
+   var roles=new ArrayList<RoleCover>();
+   for(String role:new LinkedHashSet<>(List.of(doctorOnDutyRole(a),emergencyAlertRole(a),"M06_ON_DUTY_TEAM"))){
+    var jobs=roleJobs(a,role);var people=holdersOf(a,jobs);
+    roles.add(new RoleCover(role,jobs,people.size(),rota.flatMap(f->f.firstGap(people,now,now.plus(Duration.ofHours(24)))).orElse(null)));
+   }
+   var second=escalationJobs(a);
+   return new AlertCover(roles,second,holdersOf(a,second).size(),rota.isPresent(),settings(a).revision());
+  });
+ }
+ /** Changes the jobs of the alert roles and of the second call (m37:approve, optimistic revision; audited by the V194 trigger). A role left out keeps what it has. */
+ public long putAlertCover(OperationWorkflow.Actor a,Map<String,List<String>> roles,List<String> escalation,long expectedRevision){
+  a.require("m37:approve");
+  if(!jobList(escalation)||roles==null||roles.size()>20||roles.entrySet().stream().anyMatch(e->!ROLE.matcher("role:"+e.getKey()).matches()||MANAGEMENT.equals(e.getKey())||!jobList(e.getValue())))
+   throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
+   Settings cur=settings(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   String chosen=json.writeValueAsString(roles),list=String.join(",",escalation);
+   if(cur.revision()==0)jdbc.update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,"+
+    "sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,role_jobs,escalation_jobs,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?::jsonb,string_to_array(?,','),?)",
+    a.cell(),a.facility(),cur.internal(),cur.email(),cur.sms(),cur.push(),cur.locale(),cur.ack(),cur.receipt(),chosen,list,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.notification_settings SET role_jobs=role_jobs||?::jsonb,escalation_jobs=string_to_array(?,','),revision=revision+1,updated_by=?,"+
+    "updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=?",chosen,list,a.actor(),a.cell(),a.facility());
+   return cur.revision()+1;
+  });
+ }
+ /**
+  * Tells hospital management once a day when an alert role has nobody on the published rota at some moment of the next 24 hours. Silent while the
+  * rota is not connected. Returns true when a message was written.
+  */
+ public boolean warnDutyGaps(OperationWorkflow.Actor a){
+  a.require("m37:escalate");
+  var cover=getAlertCover(a);
+  var open=cover.roles().stream().filter(r->cover.rotaRead()&&r.gapFrom()!=null).map(RoleCover::role).toList();
+  if(open.isEmpty())return false;
+  UUID command=UUID.nameUUIDFromBytes(("m37-duty-gap|"+a.facility()+"|"+clock.instant().truncatedTo(ChronoUnit.DAYS)).getBytes(StandardCharsets.UTF_8));
+  return store.scoped(a,()->{
+   Integer seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.command_idempotency WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+    Integer.class,a.cell(),a.facility(),a.actor(),command);
+   if(seen!=null&&seen>0)return Boolean.FALSE;
+   message(a,"module:M37",command,"role:"+MANAGEMENT,"Nobody on duty for urgent alerts / Personne de garde pour les alertes urgentes",
+    "In the next 24 hours the published rota leaves a time with nobody to answer urgent alerts. Until the rota is completed, every holder of the job is told instead. Open the notification settings to see the time, and the rota to complete it. / "+
+    "Dans les prochaines 24 heures, le planning publié laisse un moment sans personne pour répondre aux alertes urgentes. Tant que le planning n’est pas complété, tous les titulaires du poste sont prévenus. "+
+    "Ouvrez les réglages des notifications pour voir l’heure, et le planning pour le compléter. ("+String.join(", ",open)+")","HIGH","en",true);
+   return Boolean.TRUE;
+  });
+ }
+ /** The second call: a CRITICAL message nobody answered in time also reaches the holders of the setting's jobs. Those already told keep it. */
+ private void secondCall(OperationWorkflow.Actor a,UUID item,List<UUID> people){
+  if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? "+
+   "AND upper(btrim(COALESCE(fields->>'severity','')))='CRITICAL')",Boolean.class,a.cell(),a.facility(),item)))return;
+  for(UUID p:people)
+   jdbc.update("INSERT INTO medicuria_operations.notification_role_deliveries(cell_id,facility_id,item_id,staff_ref,role_key,route_version,via) VALUES(?,?,?,?,'SECOND_CALL',0,'ESCALATION') "+
+    "ON CONFLICT DO NOTHING",a.cell(),a.facility(),item,p);
+ }
+ /**
+  * Who gets the second call: the holders of the setting's jobs, or hospital management while nobody holds one. Read before the sweep's own
+  * transaction, so an unreadable list never stops the sweep: the message is still ESCALATED, which puts it in every m37:acknowledge holder's inbox.
+  */
+ private List<UUID> secondCallPeople(OperationWorkflow.Actor a){
+  try{return store.scoped(a,()->{var second=holdersOf(a,escalationJobs(a));return second.isEmpty()?management(a):second;});}
+  catch(DataAccessException e){LOG.error("m37.second_call_list_unreadable facility={} error={}",a.facility(),e.getClass().getSimpleName());return List.of();}
  }
  /**
   * A separate message for hospital management about a CRITICAL alert a service raised, whatever becomes of the alert itself (delivered, held or
@@ -622,7 +748,12 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  private static final java.util.regex.Pattern STAFF=java.util.regex.Pattern.compile("staff:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
  /** The role key of a role:KEY reference, otherwise null. */
  static String roleKey(String recipient){var m=ROLE.matcher(recipient==null?"":recipient);return m.matches()?m.group(1):null;}
- public record RoleRoute(String roleKey,int version,List<UUID> resourceIds,String escalationRef,String status,UUID proposedBy,UUID approvedBy){}
+ public record RoleRoute(String roleKey,int version,List<UUID> resourceIds,String escalationRef,String status,UUID proposedBy,UUID approvedBy,Boolean namesNobody){
+  RoleRoute(String roleKey,int version,List<UUID> resourceIds,String escalationRef,String status,UUID proposedBy,UUID approvedBy){
+   this(roleKey,version,resourceIds,escalationRef,status,proposedBy,approvedBy,null);
+  }
+  RoleRoute naming(Boolean nobody){return new RoleRoute(roleKey,version,resourceIds,escalationRef,status,proposedBy,approvedBy,nobody);}
+ }
  private List<RoleRoute> routes(OperationWorkflow.Actor a,String role,String status){
   return jdbc.query("SELECT role_key,version,resource_ids,escalation_ref,status,proposed_by,approved_by FROM medicuria_operations.notification_role_routes "+
    "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR role_key=?) AND (?::text IS NULL OR status=?) ORDER BY role_key,version DESC LIMIT 200",
@@ -630,7 +761,44 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     rs.getObject(6,UUID.class),rs.getObject(7,UUID.class)),a.cell(),a.facility(),role,role,status,status);
  }
  private RoleRoute activeRoute(OperationWorkflow.Actor a,String role){var r=routes(a,role,"ACTIVE");return r.isEmpty()?null:r.getFirst();}
- public List<RoleRoute> listRoleRoutes(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->routes(a,null,null));}
+ /**
+  * Every route, newest version first. namesNobody is true for an ACTIVE route that names no current member of staff: the people on its shifts of the
+  * next 7 days or, when it has no shift, the person asked instead. It is null when that is not known (other statuses, the staff list or the roster
+  * could not be read). The roster is asked outside the transaction and for a few seconds at most; the list itself never waits for it longer.
+  */
+ public List<RoleRoute> listRoleRoutes(OperationWorkflow.Actor a){
+  a.require("m37:deliver");
+  var all=store.scoped(a,()->routes(a,null,null));
+  if(all.stream().noneMatch(r->"ACTIVE".equals(r.status())))return all;
+  var staff=staffNow(a);
+  if(staff.isEmpty())return all;
+  long stop=System.nanoTime()+Duration.ofSeconds(5).toNanos();
+  Instant now=clock.instant();
+  return all.stream().map(r->{
+   if(!"ACTIVE".equals(r.status())||System.nanoTime()>stop)return r;
+   var week=roster.rostered(a.cell(),a.facility(),r.resourceIds(),now,now.plus(Duration.ofDays(7)));
+   if(week.isEmpty())return r;
+   boolean member=week.get().stream().anyMatch(staff.get()::contains);
+   return r.naming(!member&&(!week.get().isEmpty()||(r.escalationRef().startsWith("staff:")&&!staff.get().contains(UUID.fromString(r.escalationRef().substring(6))))));
+  }).toList();
+ }
+ /**
+  * The people who work here now: a job that has not ended (staff_job_holders, copied from the staff accounts) and an active grant. Empty means that
+  * it is not known who works here: the list was never copied or could not be read. The caller then tells more people, never fewer.
+  */
+ private Optional<Set<UUID>> staffNow(OperationWorkflow.Actor a){
+  try{
+   var ids=store.scoped(a,()->jdbc.queryForList("SELECT DISTINCT h.actor_id FROM medicuria_operations.staff_job_holders h JOIN medicuria_operations.workforce_grants g ON g.cell_id=h.cell_id "+
+    "AND g.facility_id=h.facility_id AND g.actor_id=h.actor_id WHERE h.cell_id=? AND h.facility_id=? AND h.active AND h.ends_at>clock_timestamp() AND g.active AND g.valid_until>clock_timestamp()",
+    UUID.class,a.cell(),a.facility()));
+   return ids.isEmpty()?Optional.empty():Optional.of(Set.copyOf(ids));
+  }catch(DataAccessException e){LOG.error("m37.staff_list_unreadable facility={} error={}",a.facility(),e.getClass().getSimpleName());return Optional.empty();}
+ }
+ /** Everybody who may answer any escalated message. They stand in for the jobs of a role while it is not known who holds which job. */
+ private List<UUID> accountable(OperationWorkflow.Actor a){
+  return store.scoped(a,()->jdbc.queryForList("SELECT DISTINCT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND active "+
+   "AND valid_until>clock_timestamp() AND permissions && ARRAY['m37:acknowledge']::text[] ORDER BY actor_id LIMIT 200",UUID.class,a.cell(),a.facility()));
+ }
  /** First person of the two-person rule: proposes which M02 resources form the role and who is asked when nobody is on duty. */
  public int proposeRoleRoute(OperationWorkflow.Actor a,String role,List<UUID> resourceIds,String escalationRef,String reason){
   a.require("m37:approve");
@@ -727,25 +895,62 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** Who receives a role message now. people is empty when nobody can be reached; reason is set whenever the role itself had nobody. */
  record Resolution(String role,Integer routeVersion,List<UUID> people,String via,String reason,String escalationRef){}
- /** Network calls happen here, outside every database transaction. Only people with a current workforce grant in this facility count. */
+ /**
+  * Network calls happen here, outside every database transaction. Only people with a current workforce grant in this facility count.
+  * A route is a list somebody made once, so its people and the person asked instead are checked against the staff of today: whoever holds no job here
+  * is left out, and when nobody is left the holders of the role's jobs are told, as if there were no route. While it is not known who works here,
+  * the route's people AND the m37:acknowledge holders are told. A message is only held when nobody at all can be found.
+  */
  Resolution resolveRole(OperationWorkflow.Actor a,String role){
   if(MANAGEMENT.equals(role)){
    var people=store.scoped(a,()->management(a));
    return new Resolution(role,0,people,people.isEmpty()?null:"ROLE",people.isEmpty()?"role_not_addressable":null,null);
   }
   RoleRoute r=store.scoped(a,()->Optional.ofNullable(activeRoute(a,role))).orElse(null);
-  if(r==null)return new Resolution(role,null,List.of(),null,"role_not_addressable",null);
-  var onDuty=granted(a,roster.onDuty(a.cell(),a.facility(),r.resourceIds(),clock.instant()));
-  if(onDuty.isPresent()&&!onDuty.get().isEmpty())return new Resolution(role,r.version(),onDuty.get(),"ROLE",null,r.escalationRef());
-  String reason=onDuty.isEmpty()?"roster_unavailable":"nobody_on_duty";
-  List<UUID> target=List.of();
-  if(("role:"+MANAGEMENT).equals(r.escalationRef()))target=store.scoped(a,()->management(a));
-  else if(r.escalationRef().startsWith("staff:"))target=granted(a,Optional.of(Set.of(UUID.fromString(r.escalationRef().substring(6))))).orElse(List.of());
-  else{
-   RoleRoute e=store.scoped(a,()->Optional.ofNullable(activeRoute(a,r.escalationRef().substring(5)))).orElse(null);
-   if(e!=null)target=granted(a,roster.onDuty(a.cell(),a.facility(),e.resourceIds(),clock.instant())).orElse(List.of());
+  // The people of the role's jobs who are on the rota HR published (V1333), together with those of the hospital's own route.
+  List<String> jobs=store.scoped(a,()->roleJobs(a,role));
+  List<UUID> holders;
+  try{holders=store.scoped(a,()->holdersOf(a,jobs));}
+  catch(DataAccessException e){if(r==null)throw e;holders=List.of();} // with a route the message still goes out, see staffNow
+  final List<UUID> job=holders;
+  Optional<Set<UUID>> staff=r==null?Optional.empty():staffNow(a);
+  List<UUID> alsoTold=r!=null&&staff.isEmpty()?accountable(a):List.of();
+  Instant now=clock.instant();
+  var rota=holders.isEmpty()?Optional.<ShiftAuthorityFeed>empty():roster.published(a.facility(),now);
+  var here=new LinkedHashSet<UUID>();
+  Optional<Set<UUID>> listed=r==null?Optional.of(Set.of()):roster.onDuty(a.cell(),a.facility(),r.resourceIds(),now);
+  Optional<List<UUID>> onDuty=working(granted(a,listed),staff);
+  onDuty.ifPresent(here::addAll);
+  rota.ifPresent(f->job.stream().filter(h->f.coveringShift(h,now).isPresent()).forEach(here::add));
+  if(!here.isEmpty())here.addAll(alsoTold);
+  if(!here.isEmpty())return new Resolution(role,r==null?0:r.version(),List.copyOf(here),"ROLE",null,r==null?null:r.escalationRef());
+  if(r==null){
+   if(holders.isEmpty())return new Resolution(role,null,List.of(),null,"role_not_addressable",null);
+   // Nobody of these jobs is on the rota, or it cannot be read: everybody who holds the job is told, rather than nobody.
+   return new Resolution(role,0,holders,"ESCALATION",rota.isEmpty()?"roster_unavailable":"nobody_on_duty","job:"+jobs.getFirst());
   }
-  return new Resolution(role,r.version(),target,target.isEmpty()?null:"ESCALATION",reason,r.escalationRef());
+  String reason=onDuty.isEmpty()?"roster_unavailable":"nobody_on_duty";
+  // On shift, but nobody of them works here: the list itself is wrong, so the role's own jobs are told and not only the person asked instead.
+  boolean strangers=staff.isPresent()&&listed.isPresent()&&!listed.get().isEmpty();
+  if(strangers)LOG.warn("m37.route_names_nobody_who_works_here facility={} role={} version={}",a.facility(),role,r.version());
+  List<UUID> asked=askedInstead(a,r);
+  var target=new LinkedHashSet<>(working(Optional.of(asked),staff).orElse(List.of()));
+  if(strangers||target.isEmpty())target.addAll(holders);
+  target.addAll(alsoTold);
+  // Nobody holds a job of this role either: too many people is better than nobody.
+  if(target.isEmpty()){target.addAll(granted(a,listed).orElse(List.of()));target.addAll(asked);if(!target.isEmpty())target.addAll(accountable(a));}
+  return new Resolution(role,r.version(),List.copyOf(target),target.isEmpty()?null:"ESCALATION",reason,r.escalationRef());
+ }
+ /** The people a route asks when nobody of it is on shift, with a current grant. */
+ private List<UUID> askedInstead(OperationWorkflow.Actor a,RoleRoute r){
+  if(("role:"+MANAGEMENT).equals(r.escalationRef()))try{return store.scoped(a,()->management(a));}catch(DataAccessException e){return List.of();}
+  if(r.escalationRef().startsWith("staff:"))return granted(a,Optional.of(Set.of(UUID.fromString(r.escalationRef().substring(6))))).orElse(List.of());
+  RoleRoute e=store.scoped(a,()->Optional.ofNullable(activeRoute(a,r.escalationRef().substring(5)))).orElse(null);
+  return e==null?List.of():granted(a,roster.onDuty(a.cell(),a.facility(),e.resourceIds(),clock.instant())).orElse(List.of());
+ }
+ /** Leaves out whoever does not work here now; leaves out nobody while that is not known. */
+ private static Optional<List<UUID>> working(Optional<List<UUID>> people,Optional<Set<UUID>> staff){
+  return people.map(l->staff.isEmpty()?l:l.stream().filter(staff.get()::contains).toList());
  }
  private Optional<List<UUID>> granted(OperationWorkflow.Actor a,Optional<Set<UUID>> people){
   if(people.isEmpty())return Optional.empty();
@@ -963,6 +1168,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   */
  public int escalateOverdue(OperationWorkflow.Actor a,int max){
   a.require("m37:escalate");bounded(max);
+  List<UUID> second=secondCallPeople(a);
   return store.scoped(a,()->{
    // A routine message its recipient has read needs no acknowledgement (V1278, "Mark all read"), so it is not raised to others. An urgent or
    // critical one is raised until somebody acknowledges it, read or not. A read mark older than the latest forward is the previous recipient's.
@@ -976,6 +1182,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     "ORDER BY n.updated_at,n.item_id LIMIT ? FOR UPDATE OF n SKIP LOCKED",UUID.class,a.cell(),a.facility(),max);
    for(UUID id:due){
     Job j=lockJob(a,id,"");String trace=UUID.randomUUID().toString();
+    secondCall(a,id,second);
     jdbc.update("UPDATE medicuria_operations.notification_jobs SET escalated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
      a.cell(),a.facility(),id);
     if("DELIVERED".equals(j.state()))move(a,j,"ESCALATED","M37_ESCALATED","ack_deadline_passed",null,null,trace);
@@ -1069,13 +1276,13 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
    "n.recipient_ref,n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,"+
    "CASE WHEN n.recipient_ref LIKE 'role:%' AND n.state IN('QUEUED','FAILED','RETRYING') THEN CASE WHEN NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_role_routes r "+
-   "WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.role_key=substr(n.recipient_ref,6) AND r.status='ACTIVE') THEN 'role_not_addressable' "+
-   "WHEN n.last_error_code IN('nobody_on_duty','roster_unavailable') THEN n.last_error_code END END AS held_reason FROM medicuria_operations.notification_jobs n "+
+   "WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.role_key=substr(n.recipient_ref,6) AND r.status='ACTIVE') AND NOT(substr(n.recipient_ref,6)=ANY(string_to_array(?,','))) "+
+   "THEN 'role_not_addressable' WHEN n.last_error_code IN('nobody_on_duty','roster_unavailable','role_not_addressable') THEN n.last_error_code END END AS held_reason FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
    "WHERE n.cell_id=? AND n.facility_id=? AND i.module_id='M37' AND i.created_by=? "+
    "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) "+
    "ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.cell(),a.facility(),a.actor(),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
+   String.join(",",allRoleJobs(a).keySet())+","+MANAGEMENT,a.cell(),a.facility(),a.actor(),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
  }
  public List<Map<String,Object>> attempts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);
@@ -1106,16 +1313,20 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
    String title,String body,String severity,String locale,String link){
   a.require("m37:create");
-  // Only an address inside the staff pages: never another site, never a query that could carry data.
-  if(link!=null&&!STAFF_PAGE.matcher(link).matches())throw new WorkflowViolation("invalid_reference");
+  // Only an address inside the staff pages: never another site, and no query except the record number of one result or order.
+  if(link!=null&&!OperationWorkflow.staffPage(link))throw new WorkflowViolation("invalid_reference");
   return message(a,link==null?null:"page:"+link,commandId,recipientRef,title,body,severity,locale,false);
  }
- private static final java.util.regex.Pattern STAFF_PAGE=java.util.regex.Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}");
  /** SystemMessages: a message another module sends through M37's api, recorded as created by onBehalfOf and sent by the module. */
  @Override public UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale){
   if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
   if(recipientStaff==null)throw new WorkflowViolation("invalid_recipient");
   return message(onBehalfOf,"module:"+fromModule,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale,true).id();
+ }
+ /** ManagementNotices: a fault another module reports about itself, to the jobs that receive urgent alerts. */
+ @Override public void tellManagement(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,String title,String body){
+  if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
+  message(onBehalfOf,"module:"+fromModule,commandId,"role:"+MANAGEMENT,title,body,"HIGH","en",true);
  }
  private OperationWorkflow.Item message(OperationWorkflow.Actor a,String routing,UUID commandId,String recipientRef,
    String title,String body,String severity,String locale,boolean fromModule){

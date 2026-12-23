@@ -1,3 +1,7 @@
+/**
+ * Web door to the service that records doses given. Answers 503 until the module is switched on with its authorisation reference. The address shape and
+ * the size of what is sent are checked here; the service decides who may record a dose.
+ */
 import {handleDoseAdministrationRequest,moduleAuthorized} from "../../../../../lib/dose-administration/dose-administration-bff.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 export const runtime="nodejs";

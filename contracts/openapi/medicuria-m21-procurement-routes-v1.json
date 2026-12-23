@@ -860,7 +860,58 @@
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
     "responses": {
      "200": {
-      "description": "Authorized response."
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+           "costCentre": {
+            "type": "string"
+           },
+           "currency": {
+            "type": "string"
+           },
+           "limitMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "committedMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "releasedMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "remainingMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "spentMinor": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "format": "int64",
+            "description": "Accepted deliveries of the orders held on this budget, at the order price (goods receipts). Null while nothing was received."
+           },
+           "onOrderMinor": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "format": "int64",
+            "description": "Ordered and not received yet. A cancelled order that gave its amount back is not in it. Null when no order was placed."
+           }
+          }
+         }
+        }
+       }
+      }
      },
      "400": {
       "description": "Malformed."

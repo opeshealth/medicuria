@@ -100,6 +100,8 @@ public class ReferralStatisticsSettings{
    if(latest==null||latest.longValue()!=c.expectedVersion())throw new Problem("stale_version");
    jdbc.update("INSERT INTO medicuria_referral.statistics_settings(cell_id,facility_id,setting_key,version,value,reason,changed_by,command_id) VALUES(?,?,?,?,?::jsonb,?,?,?)",
     a.cell(),a.facility(),key,latest+1,encoded,reason,a.id(),c.commandId());
+   jdbc.update("INSERT INTO medicuria_referral.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),UUID.nameUUIDFromBytes(("m16|statistics-settings|"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"STATISTICS_SETTING_CHANGED",latest+1,a.id(),c.commandId());
    return viewOf(a,key);
   });
  }

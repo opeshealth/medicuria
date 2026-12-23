@@ -1,4 +1,5 @@
 "use client";
+import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
 import {hireDateText} from "../../lib/hr/hire-date";
@@ -15,7 +16,7 @@ import {enumLabel} from "../../lib/hr/i18n";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {PrintListButton} from "./HrPrint";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwPages,DwPill,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
-import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,FailureView,fmtDay,HrFrame,Loading,Notice,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};
 const STATUSES=["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"] as const;
@@ -25,13 +26,13 @@ type Org={departments:{id:string;code:string;name:string}[];positions:{id:string
 function StaffIdCell({r}:{r:Row}){
  const {t}=useHr();
  if(!r.staffId)return <>{r.staffNumber} <span className={styles.hint}>{t("dir.noId")}</span></>;
- return <>{r.staffId}{r.staffNumber!==r.staffId&&<> <span className={styles.hint}>{t("dir.oldNumber")}: {r.staffNumber}</span></>}</>;
+ return <>{r.staffId}{r.staffNumber!==r.staffId&&<> <span className={styles.hint} style={{display:"block"}}>{t("dir.oldNumber")}: <span style={{whiteSpace:"nowrap"}}>{r.staffNumber}</span></span></>}</>;
 }
 
 function Inner(){
  const {t,lang}=useHr(),router=useRouter();
  const [q,setQ]=useState("");const [dept,setDept]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);
- const [f,setF]=useState({number:"",given:"",family:"",dept:"",pos:"",hire:new Date().toISOString().slice(0,10),cls:"STANDARD"});
+ const [f,setF]=useState({number:"",given:"",family:"",dept:"",pos:"",hire:facilityToday(),cls:"STANDARD"});
  const [nd,setNd]=useState({code:"",name:""});const [np,setNp]=useState({code:"",title:"",dept:""});
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const key=useRef(newKey());
@@ -74,7 +75,7 @@ function Inner(){
        <span className={styles.mono}><StaffIdCell r={r}/></span>,
        `${deptName(r.departmentCode)} · ${r.positionTitle}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
-       hireDateText(r,lang==="fr",fmtDay),
+       <span className="nowrap">{hireDateText(r,lang==="fr",fmtDay)}</span>,
        <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>

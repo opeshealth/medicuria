@@ -3,7 +3,7 @@
 # Run by compose.staff-signin.yaml before the issuer starts. Safe to run again: secrets already written are kept.
 #  - creates the signin_synthetic_test database and its runtime role, and applies services/staff-signin/db/migration
 #  - writes staff-signin/service.env and the issuer's staff_signin_* files into the secrets volume
-#  - demo_personas=1 keeps the persona buttons beside staff sign-in (MEDICURIA_SYNTHETIC_DEMO_PERSONAS=0 removes them)
+#  - demo_personas=1 keeps the persona buttons beside staff sign-in (MEDICURIA_SYNTHETIC_DEMO_PERSONAS=0 removes them for good)
 set -eu
 S=/secrets
 hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
@@ -41,18 +41,9 @@ chmod 400 "$S/web/staff_signin_unlock_secret"
 # People who leave and new employees: the HR service's own secret, never the unlock or redeem secret. hr-signin-link.sh also runs alone (live).
 # Recreate staff-signin and hr-payroll-core when it says "changed".
 sh /init/hr-signin-link.sh "$S"
-# clinical-core gets only the derived key that verifies a dose witness's proof (WitnessPinProof): with it, it can neither unlock a screen nor
-# sign another kind of proof. Without the key the witness confirms from their own sign-in. Recreate clinical-core after the first run.
-if [ -f "$S/clinical-core/service.env" ] && command -v openssl >/dev/null 2>&1; then
-  W="$S/clinical-core/witness_proof_key"
-  printf '%s' 'medicuria-medication-witness-v1' | openssl dgst -sha256 -hmac "$UNLOCK" -r | cut -d' ' -f1 > "$W"
-  chown 10001:10001 "$W"
-  chmod 400 "$W"
-  [ -z "$(tail -c1 "$S/clinical-core/service.env")" ] || echo >> "$S/clinical-core/service.env"
-  grep -q MEDICURIA_M09_WITNESS_PROOF_KEY_FILE "$S/clinical-core/service.env" || echo "export MEDICURIA_M09_WITNESS_PROOF_KEY_FILE='/run/medicuria/witness_proof_key'" >> "$S/clinical-core/service.env"
-else
-  echo "witness PIN key not written: the witness of a dose confirms from their own sign-in" >&2
-fi
+# clinical-core and pharmacy-core each get only the derived key that verifies a witness's PIN proof. witness-keys.sh also runs alone (live).
+# Recreate the two services when it says "changed".
+sh /init/witness-keys.sh "$S"
 # Where the browser reaches the pages (the path of the public address); kept in step with it on every run.
 BASE_PATH=$(printf '%s' "$PUBLIC" | sed -E 's#^https://[^/]+##')
 sed -i '/MEDICURIA_SIGNIN_BASE_PATH/d' "$S/staff-signin/service.env"
@@ -60,7 +51,10 @@ echo "export MEDICURIA_SIGNIN_BASE_PATH='$BASE_PATH'" >> "$S/staff-signin/servic
 . "$S/staff-signin/service.env"
 printf '%s' "$PUBLIC" > "$S/issuer/staff_signin_url"
 printf '%s' "http://staff-signin:8095" > "$S/issuer/staff_signin_internal_url"
-printf '%s' "${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-1}" > "$S/issuer/demo_personas"
+# Job buttons: the value asked for now, else the one this stack already has, else on (the demo). So an update that does not name the setting never
+# brings the buttons back to a hospital that has them off.
+BUTTONS=${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-$(cat "$S/issuer/demo_personas" 2>/dev/null || true)}
+printf '%s' "${BUTTONS:-1}" > "$S/issuer/demo_personas"
 # Job accounts that were here on the last run and are gone now (a retired job): their sign-in is locked below. Kept in a file until it is done.
 if [ -f "$S/staff-signin/personas.txt" ]; then
   grep '^job' "$S/staff-signin/personas.txt" | while IFS='|' read -r key _ sub _; do

@@ -8,7 +8,7 @@
  */
 import Link from "next/link";
 import {useEffect,useState,type ReactNode} from "react";
-import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,Receipt,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
+import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -109,7 +109,7 @@ const SUP_TABS:[SK,LucideIcon,Pair][]=[["info",Building2,["Business information"
  ["history",History,["Supply history","Historique des livraisons"]],["expected",Truck,["Expected next","Prochaines livraisons"]],["orders",FileText,["Purchase orders","Bons de commande"]],
  ["claims",Undo2,["Returns and claims","Retours et réclamations"]],["docs",Files,["Documents","Documents"]]];
 /** The head of pharmacy's money tabs (drawing: shown only when HEAD()), placed after Purchase orders. */
-const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","Solde et paiements"]],["invoices",Receipt,["Invoices","Factures"]],["receipts",ReceiptText,["Receipts","Reçus"]]];
+const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","Solde et paiements"]],["invoices",FileText,["Invoices","Factures"]],["receipts",ReceiptText,["Receipts","Reçus"]]];
 /** The supplier profile page (drawing: Supplier profile), opened with ?supplier=<supplier id or name>. Business information, contacts,
  * supply history, expected deliveries, purchase orders and (head of pharmacy) invoices come from the procurement office reads
  * (GET M21/procurement/office/suppliers|orders|receipts|invoices, m21:read checked by the service). Products supplied, returns, payments,
@@ -175,7 +175,7 @@ export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:str
   <TabBar360<SK> lang={lang} label={["Supplier profile","Fiche fournisseur"]} active={t} onChange={setT} tabs={accounts?[...SUP_TABS.slice(0,6),...HEAD_TABS,...SUP_TABS.slice(6)]:SUP_TABS}/>
   {read===null&&<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>}
   {body[t]}
-  {read==="denied"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["Your role does not hold the procurement read permission (m21:read) the supplier records need.","Votre rôle n’a pas la permission de lecture des achats (m21:read) que demandent les fiches fournisseurs."]}/>}
+  {read==="denied"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["Your job does not include reading supplier records.","Votre poste ne permet pas de lire les fiches fournisseurs."]}/>}
   {read==="failed"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["The procurement records could not be read. This does not mean there are none.","Les dossiers d’achat n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas."]}/>}
   {ok&&!sup&&<p className={css.g} role="status">{say("No recorded supplier has this name or reference.","Aucun fournisseur enregistré ne porte ce nom ou cette référence.")}</p>}
   {unread.includes(t)&&<NotConnected lang={lang} parts={[[...SUP_TABS,...HEAD_TABS].find(x=>x[0]===t)![2]]} reason={["Procurement records no product, return, payment or supplier document against a supplier yet.","Les achats n’enregistrent encore ni produit, ni retour, ni paiement, ni document par fournisseur."]}/>}

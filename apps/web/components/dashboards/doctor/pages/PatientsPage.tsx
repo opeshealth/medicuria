@@ -123,7 +123,7 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  return <Dw2Page data-drawn-patients="">
   {said&&<p role="status">{said}</p>}
   <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<><TodayChip lang={lang}/><PageMore lang={lang} items={nurse?[
-   {key:"consent",icon:Signature,label:t.consent,onClick:()=>setForm("consent")},{key:"emergency",icon:LockOpen,label:t.emergency,onClick:()=>setForm("emergency")},...links]:links}/></>}/>
+   {key:"consent",icon:Signature,label:t.consent,onClick:()=>setForm("consent")},...links,{key:"emergency",icon:LockOpen,label:t.emergency,onClick:()=>setForm("emergency")}]:links}/></>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S01" lang={lang} label={t.tabs}/>
   <DrawnCard icon={Search} title={t.list+((asking?hits.state==="ready":ready)?" ("+rows.length+")":"")} titleId="pt-list-h"
    actions={<><input className={drawn.search} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={hint} aria-label={hint}/>
@@ -135,14 +135,14 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
     <p className={drawn.count}>{nurse?fill(t.ofN,{a:rows.length,b:rows.length}):fill(t.showing,{a:1,b:rows.length,n:rows.length})}</p>
     <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
      <caption className="visually-hidden">{t.list}</caption>
-     <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={UserRound}/>{t.sexAge}</th><th scope="col"><ThIcon icon={CalendarDays}/>{t.last}</th>
-      <th scope="col"><ThIcon icon={Activity}/>{t.state}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-     <tbody>{pageRows.map(r=>{const w=who[r.id];return <tr key={r.id}>
+     <thead><tr><th scope="col">{!nurse&&<ThIcon icon={User}/>}{t.patient}</th><th scope="col">{!nurse&&<ThIcon icon={UserRound}/>}{t.sexAge}</th><th scope="col">{!nurse&&<ThIcon icon={CalendarDays}/>}{t.last}</th>
+      <th scope="col">{!nurse&&<ThIcon icon={Activity}/>}{t.state}</th><th scope="col">{!nurse&&<ThIcon icon={MousePointerClick}/>}{t.action}</th></tr></thead>
+     <tbody>{pageRows.map((r,i)=>{const w=who[r.id];return <tr key={r.id}>
       <td data-primary="" data-label={t.patient}><WhoCell who={w} lang={lang} line={r.mrn?fill(t.mrn,{m:r.mrn}):""}/></td>
       <td data-label={t.sexAge}>{w&&!w.loading?rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)||"—":"…"}</td>
       <td data-label={t.last}>{asking?"—":lastVisit(r.at)}</td>
       <td data-label={t.state}>{asking?"—":<Pill tone="good">{t.active}</Pill>}</td>
-      <td data-action=""><PatientTaskLink screen="M01-S03" patient={r.id} className={"button-primary "+drawn.rowAction}><FolderOpen aria-hidden="true"/>{t.openRecord}</PatientTaskLink></td>
+      <td data-action=""><PatientTaskLink screen="M01-S03" patient={r.id} className={(nurse&&i>0?"button-secondary ":"button-primary ")+drawn.rowAction}><FolderOpen aria-hidden="true"/>{t.openRecord}</PatientTaskLink></td>
      </tr>;})}</tbody>
     </table></div>
     {nurse&&pages>1&&<nav className={drawn.count} aria-label={t.pages} data-drawn-pages="">

@@ -8,22 +8,19 @@ import { AppText } from '../components';
 import { minTarget, radius, space } from '../theme';
 import { money } from '../g7/api';
 import type { Invoice } from '../g7/api';
-import { hhmm, KButton, KField, KI, KMessage, KPanel, KPill, type Kit } from '../g7/kit';
+import { KButton, KField, KI, KMessage, KPanel, KPill, type Kit } from '../g7/kit';
 import { useAnnounce } from '../g7/ui';
 import {
   findInvoices, getReceipt, htmlText, InvoiceHit, myShift, openShift, printDailyReport, PrintedDocument, printReceipt, Receipt,
   requestDiscount, shareDocument, Shift, submitShift,
 } from './api';
 import { useCashierT } from './i18n';
+import { codeWords, plain, refusalCode, startOfDay, tenderName } from '../drawn/wire/money/kit';
+import { hospitalToday, showDateTime, typedDate } from '../drawn/wire/util';
+import { toMinor } from '../money/units';
 
 type Msg = { text: string; error?: boolean } | null;
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-/** Whole francs typed by the cashier -> minor units; null when unreadable or not positive. */
-export function toMinor(input: string, allowZero = false): number | null {
-  const n = Number(input.replace(/[\s  ]/g, ''));
-  if (!input.trim() || !Number.isFinite(n) || !Number.isInteger(n) || n < 0 || (!allowZero && n === 0)) return null;
-  return n * 100;
-}
+export { toMinor };
 
 function useMsg() {
   const announce = useAnnounce();
@@ -40,18 +37,18 @@ export function ShiftPanel({ k, onChange }: { k: Kit; onChange?: () => void }) {
   const [float, setFloat] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    try { setShift(await myShift()); } catch (e) { say(errText(e), true); }
+    try { setShift(await myShift()); } catch (e) { say(plain(e, s.lang), true); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true;
-    myShift().then((s) => { if (live) setShift(s); }).catch((e) => { if (live) say(errText(e), true); });
+    myShift().then((x) => { if (live) setShift(x); }).catch((e) => { if (live) say(plain(e, s.lang), true); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const act = async (fn: () => Promise<string>) => {
     setBusy(true);
-    try { say(await fn()); await load(); onChange?.(); } catch (e) { say(errText(e), true); } finally { setBusy(false); }
+    try { say(await fn()); await load(); onChange?.(); } catch (e) { say(plain(e, s.lang, true), true); } finally { setBusy(false); }
   };
   const open = () => act(async () => {
     const m = toMinor(float, true);
@@ -80,7 +77,7 @@ export function ShiftPanel({ k, onChange }: { k: Kit; onChange?: () => void }) {
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(2) }}>
             <KPill k={k} tone={shift.status === 'OPEN' ? 'success' : 'warning'} label={shift.status === 'OPEN' ? s.drawerOpen : s.drawerSubmitted} />
-            <AppText variant="caption" color={k.muted}>{s.openedAt} {hhmm(shift.openedAt)} · {s.openingFloat} {money(shift.openingFloatMinor, shift.currency)}</AppText>
+            <AppText variant="caption" color={k.muted}>{s.openedAt} {showDateTime(shift.openedAt, s.lang)} · {s.openingFloat} {money(shift.openingFloatMinor, shift.currency)}</AppText>
           </View>
           {shift.expectedCashMinor != null && (
             <AppText weight="semibold" accessibilityLabel={`${s.expectedCash}: ${money(shift.expectedCashMinor, shift.currency)}`}>
@@ -109,7 +106,7 @@ export function ReceiptPanel({ k, paymentId, onClose }: { k: Kit; paymentId: str
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    getReceipt(paymentId).then((x) => { if (live) setR(x); }).catch((e) => { if (live) say(errText(e), true); });
+    getReceipt(paymentId).then((x) => { if (live) setR(x); }).catch((e) => { if (live) say(plain(e, s.lang), true); });
     return () => { live = false; };
   }, [paymentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -120,7 +117,7 @@ export function ReceiptPanel({ k, paymentId, onClose }: { k: Kit; paymentId: str
       setDoc(d);
       const shared = await shareDocument(d);
       if (!shared) { setShown(htmlText(d.html)); say(s.shareUnavailable); }
-    } catch (e) { say(errText(e), true); } finally { setBusy(false); }
+    } catch (e) { say(plain(e, s.lang), true); } finally { setBusy(false); }
   };
   const row = (label: string, value?: number | null) => value == null || !r ? null : (
     <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space(2) }}>
@@ -132,12 +129,12 @@ export function ReceiptPanel({ k, paymentId, onClose }: { k: Kit; paymentId: str
     <KPanel k={k} label={s.receipt}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <AppText variant="body" weight="bold" accessibilityRole="header">{s.receipt}{r ? ` ${r.receiptNumber}` : ''}</AppText>
-        <KButton k={k} kind="ghost" label={s.close} onPress={onClose} height={40} />
+        <KButton k={k} kind="ghost" label={s.close} onPress={onClose} height={minTarget} />
       </View>
       {msg && <KMessage k={k} text={msg.text} error={msg.error} />}
       {r && (
         <View style={{ gap: space(1.5) }}>
-          <AppText variant="caption" color={k.muted}>{[r.invoiceNumber, `${s.method}: ${r.tenderCode}`, r.issuedAt ? new Date(r.issuedAt).toLocaleString() : null].filter(Boolean).join(' · ')}</AppText>
+          <AppText variant="caption" color={k.muted}>{[r.invoiceNumber, `${s.method}: ${tenderName(r.tenderCode, s.lang)}`, showDateTime(r.issuedAt, s.lang)].filter(Boolean).join(' · ')}</AppText>
           <AppText variant="headline" weight="bold">{money(r.amountMinor, r.currency)}</AppText>
           {row(s.received, r.receivedMinor)}
           {row(s.change, r.changeMinor)}
@@ -163,11 +160,11 @@ export function DiscountPanel({ k, inv, onDone, onCancel }: { k: Kit; inv: Invoi
   const [basis, setBasis] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {
-    const m = toMinor(amountIn);
+    const m = toMinor(amountIn, false, inv.currency);
     if (m === null) return say(s.badAmount, true);
     if (!basis.trim()) return say(s.needBasis, true);
     setBusy(true);
-    try { await requestDiscount(charge!, m, basis.trim()); onDone(s.discountSent); } catch (e) { say(errText(e), true); } finally { setBusy(false); }
+    try { await requestDiscount(charge!, m, basis.trim()); onDone(s.discountSent); } catch (e) { say(refusalCode(e) === 'invalid_state' ? s.discountTooLate : plain(e, s.lang, true), true); } finally { setBusy(false); }
   };
   return (
     <View style={{ gap: space(2.5) }}>
@@ -207,11 +204,11 @@ export function FindBill({ k, onPick }: { k: Kit; onPick: (number: string) => vo
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true); clear();
-    try { const h = await findInvoices(q); setHits(h); if (h.length === 0) say(s.noMatch); } catch (e) { say(errText(e), true); } finally { setBusy(false); }
+    try { const h = await findInvoices(q); setHits(h); if (h.length === 0) say(s.noMatch); } catch (e) { say(plain(e, s.lang), true); } finally { setBusy(false); }
   };
   return (
     <View style={{ gap: space(2) }}>
-      <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'flex-end' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2), alignItems: 'flex-end' }}>
         <KField k={k} label={s.find} placeholder={s.findHint} value={q} onChangeText={setQ} onSubmitEditing={go} returnKeyType="search" autoCapitalize="none" />
         <KButton k={k} kind="ghost" label={s.search} onPress={go} loading={busy} disabled={busy || !q.trim()} height={48} />
       </View>
@@ -220,7 +217,7 @@ export function FindBill({ k, onPick }: { k: Kit; onPick: (number: string) => vo
         <Pressable key={h.invoiceId} accessibilityRole="button" onPress={() => onPick(h.invoiceNumber || h.invoiceId)}
           accessibilityLabel={`${h.invoiceNumber ?? h.invoiceId}, ${h.patientRef ?? ''}, ${money(h.patientDueMinor, h.currency.trim())}`}
           style={{ minHeight: minTarget, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), borderWidth: 1, borderColor: k.border, borderRadius: radius.md }}>
-          <AppText variant="secondary" style={{ flex: 1 }}>{h.invoiceNumber ?? h.invoiceId} · {h.patientRef ?? ''} · {h.status}</AppText>
+          <AppText variant="secondary" style={{ flex: 1 }}>{h.invoiceNumber ?? h.invoiceId} · {h.patientRef ?? ''} · {s.invoiceStatus[h.status] ?? codeWords(h.status)}</AppText>
           <AppText variant="secondary" weight="bold">{money(h.patientDueMinor, h.currency.trim())}</AppText>
         </Pressable>
       ))}
@@ -242,7 +239,7 @@ export function CoverageView({ k, inv }: { k: Kit; inv: Invoice }) {
         <AppText variant="secondary" weight="semibold">{money(c.payer_minor, inv.currency)}</AppText>
       </View>
       {c.allocations.map((a, i) => (
-        <AppText key={i} variant="caption" color={k.muted}>{a.payer} · {money(a.amount, inv.currency)} · {a.status}</AppText>
+        <AppText key={i} variant="caption" color={k.muted}>{a.payer} · {money(a.amount, inv.currency)} · {s.shareStatus[a.status] ?? codeWords(a.status)}</AppText>
       ))}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <AppText variant="secondary" color={k.muted}>{s.patientShare}</AppText>
@@ -261,10 +258,10 @@ export function DailyReportButton({ k }: { k: Kit }) {
   const run = async () => {
     setBusy(true);
     try {
-      const from = new Date(); from.setHours(0, 0, 0, 0);
-      const d = await printDailyReport(s.lang, from, new Date());
+      // The day begins at midnight in the hospital, whatever the phone's own clock zone.
+      const d = await printDailyReport(s.lang, new Date(startOfDay(typedDate(hospitalToday()))!), new Date());
       if (await shareDocument(d)) say(s.dailyReportSent); else { setShown(htmlText(d.html)); say(s.shareUnavailable); }
-    } catch (e) { say(errText(e), true); } finally { setBusy(false); }
+    } catch (e) { say(plain(e, s.lang), true); } finally { setBusy(false); }
   };
   return (
     <View style={{ gap: space(2) }}>

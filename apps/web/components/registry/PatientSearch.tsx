@@ -6,7 +6,7 @@ import {Search,X,FolderOpen,UserPlus,UserCheck,CalendarPlus,Check,ListFilter,Ref
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {classifyQuery,validBirthDate,searchRequest,phoneSearchRequest,ageYears,sexLabel,recordNumber} from "../../lib/registry/patient-search";
+import {classifyQuery,validBirthDate,birthDateMax,searchRequest,phoneSearchRequest,ageYears,sexLabel,recordNumber} from "../../lib/registry/patient-search";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../dashboards/kit";
 import s from "./patient-search.module.css";
@@ -62,7 +62,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     if(epoch!==generation.current)return;
     found=one?[one]:[];
    }else{
-    const body=q.kind==="phone"?phoneSearchRequest(q.phone,dob):searchRequest(q.legalName,dob);
+    const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,dob):searchRequest(q.legalName,dob);
     const r=await bff<{items:Hit[]}>("registry","POST","search",{body});
     if(epoch!==generation.current)return;
     if(!r.ok){setState(fail(r.status,r.error));return;}
@@ -103,7 +103,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
    <label className={s.field} htmlFor="m01-q"><span>{t.query}</span>
     <input id="m01-q" type="search" value={query} maxLength={200} autoComplete="off" spellCheck={false} aria-describedby={hintId+(inputError?" "+errId:"")} aria-invalid={inputError?true:undefined} onChange={e=>setQuery(e.target.value)}/></label>
    <label className={s.dob} htmlFor="m01-dob"><span>{t.dob}</span>
-    <DateInput id="m01-dob" type="date" value={dob} max={new Date().toISOString().slice(0,10)} onChange={e=>setDob(e.target.value)}/></label>
+    <DateInput id="m01-dob" type="date" value={dob} max={birthDateMax()} onChange={e=>setDob(e.target.value)}/></label>
    <div className={s.actions}>
     <button type="submit" className={s.primary} disabled={busy} aria-busy={busy||undefined}><Search size={20} aria-hidden="true"/>{t.search}</button>
     <button type="button" className={s.quiet} disabled={!query&&!dob&&!rows&&!state} onClick={clear}><X size={20} aria-hidden="true"/>{t.clear}</button>

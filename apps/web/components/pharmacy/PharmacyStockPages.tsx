@@ -57,6 +57,8 @@ export const PHARMACY_STOCK_TEXT={
   expiredNote:"Expired. Do not give. Write off or return it.",daysLeftNote:(n:number)=>`${n} days left. Use this batch first or return it.`,
   holdBatch:"Quarantine or recall",manageBatch:"Manage batch",holdWhy:"Reason (quarantine or recall)",releaseWhy:"Reason for release",quarantineWord:"Quarantine",recallWord:"Recall batch",requestStores:"Request from stores",recalledFinal:"Recalled. It cannot be released or given.",releaseBatch:"Release from quarantine",rts:"Return to supplier",writeOff:"Write off",useFirst:"Move to use first",shelfLabel:"Shelf label",
   medicine:"Medicine",expiry:"Expiry",daysLeft:"Days left",expiredAgo:(n:number)=>`Expired ${n} days ago`,quantity:"Quantity",location:"Location",
+  deliveredBySupplier:"Delivered (procurement)",takenInByPharmacy:"Taken in by the pharmacy",
+  deliveryGap:(d:string,p:string,g:string,less:boolean)=>`Procurement accepted ${d} of this batch and the pharmacy took in ${p}: ${g} ${less?"missing":"too many"}. Check with the stores.`,
   cameFrom:"Where it came from",supplier:"Supplier",received:"Date received",status:"Status",reason:"Reason",batchWord:"batch",
   waiting:"Waiting for a second person",approveReject:"Approve or reject",removeUseFirst:"Remove use first",proposeReturn:"Propose return",fillReturn:"Fill the quantity, supplier, reason code and reason (at least 3 letters).",markedUseFirst:"Marked to be used first",useFirstRemoved:"Use-first mark removed",returnProposed:"Return proposed, waiting for a second person",sameGroupNone:"none",reasonCodePh:"Reason code",
   movements:"Movements",moveCols:["Date","Movement","Quantity","Source or person"],
@@ -65,7 +67,7 @@ export const PHARMACY_STOCK_TEXT={
   outCols:["Medicine","Why","Waiting on it",""],why:{recalled:"Recalled",expired:"Only expired stock",held:"Quarantined",none:"Nothing left",never:"No batch received"},
   nobody:"Nobody",substitute:"Substitute",request:"Request from stores",sameGroup:"Same group in stock:",
   outFoot:"A substitute needs a second person. A medicine that was never received is listed only when a prescription waits for it.",
-  startCount:"Start a count",countLead:"Counting is blind: the expected quantity is hidden until the count is submitted.",allStock:"All stock",scopeProduct:"One medicine",counted:"Counted",expected:"Expected",variance:"Difference",submitCount:"Submit the count",giveReasons:"Give reasons and send for approval",approveCount:"Approve count",rejectCount:"Reject count",openCount:"Open",fillCounted:"Enter every counted quantity (0 is allowed).",countStarted:"Count started.",countSaved:"Saved.",decisionSaved:"Decision recorded.",countSheet:"Print count sheet",varianceReport:"Print variance report",chooseScope:"What to count",startTitle:"Start a stock count",allCounts:"All counts",countedBy:"counted by",decideCount:"Approve or reject the adjustment",decision:"Decision",approveWord:"Approve",rejectWord:"Reject",chooseWord:"Choose…",recordDecision:"Record decision",ownCount:"You counted this. A different person approves the adjustment.",chooseDecision:"Choose approve or reject.",decidedBy:"Decided by",batchLabel:"Batch",startButton:"Start count",
+  startCount:"Start a count",countMoved:"Stock moved since this count began. Count these lines again before you submit: ",countLead:"Counting is blind: the expected quantity is hidden until the count is submitted. Medicines given while you count are allowed for: count what is on the shelf now, then submit at once.",allStock:"All stock",scopeProduct:"One medicine",counted:"Counted",expected:"Expected",variance:"Difference",submitCount:"Submit the count",giveReasons:"Give reasons and send for approval",approveCount:"Approve count",rejectCount:"Reject count",openCount:"Open",fillCounted:"Enter every counted quantity (0 is allowed).",countStarted:"Count started.",countSaved:"Saved.",decisionSaved:"Decision recorded.",countSheet:"Print count sheet",varianceReport:"Print variance report",chooseScope:"What to count",startTitle:"Start a stock count",allCounts:"All counts",countedBy:"counted by",decideCount:"Approve or reject the adjustment",decision:"Decision",approveWord:"Approve",rejectWord:"Reject",chooseWord:"Choose…",recordDecision:"Record decision",ownCount:"You counted this. A different person approves the adjustment.",chooseDecision:"Choose approve or reject.",decidedBy:"Decided by",batchLabel:"Batch",startButton:"Start count",
   close:"Close",tabList:"Batch",batchTabs:{over:"Overview",where:"Stock by location",buy:"Supplier and receipt",moves:"Movements",disp:"Dispensing",price:"Price"} as Record<string,string>,adjustStock:"Adjust stock",printExpiryRecall:"Print expiry and recall list",batchNumber:"Batch number",reservedWord:"Reserved",onShelf:"On the shelf",whereCols:["Location","Batch","On the shelf","Reserved","State"],useFirstTag:"Use first",reasonShort:"Write a reason of at least 3 letters.",
   pairsWord:"pairs",sevAll:"All",retireListTitle:"Retire the interaction list",retireListWarn:"The check will answer Not configured until a new list is approved.",retireWord:"Retire",proposeRemoval:"Propose removal",pairSearch:"Search this list",act:{BLOCK:"Stops the prescription",OVERRIDE_REQUIRED:"Needs a reason",INFORM:"Informs"} as Record<string,string>,
   countCols:["Count","Scope","Started","Counted by","Batches","Differences","State",""],
@@ -90,6 +92,8 @@ export const PHARMACY_STOCK_TEXT={
   expiredNote:"Périmé. Ne pas donner. Le sortir du stock ou le retourner.",daysLeftNote:(n:number)=>`${n} jours restants. Utiliser ce lot en premier ou le retourner.`,
   holdBatch:"Quarantaine ou rappel",manageBatch:"Gérer le lot",holdWhy:"Motif (quarantaine ou rappel)",releaseWhy:"Motif de la levée",quarantineWord:"Quarantaine",recallWord:"Rappeler le lot",requestStores:"Demander au magasin",recalledFinal:"Rappelé. Il ne peut être ni libéré ni remis.",releaseBatch:"Lever la quarantaine",rts:"Retour au fournisseur",writeOff:"Passer en perte",useFirst:"Utiliser en premier",shelfLabel:"Étiquette de rayon",
   medicine:"Médicament",expiry:"Péremption",daysLeft:"Jours restants",expiredAgo:(n:number)=>`Périmé depuis ${n} jours`,quantity:"Quantité",location:"Emplacement",
+  deliveredBySupplier:"Livré (achats)",takenInByPharmacy:"Entré à la pharmacie",
+  deliveryGap:(d:string,p:string,g:string,less:boolean)=>`Les achats ont accepté ${d} de ce lot et la pharmacie en a entré ${p} : ${g} ${less?"manquants":"en trop"}. Vérifiez avec le magasin.`,
   cameFrom:"Provenance",supplier:"Fournisseur",received:"Date de réception",status:"État",reason:"Motif",batchWord:"lot",
   waiting:"En attente d’une deuxième personne",approveReject:"Approuver ou rejeter",removeUseFirst:"Retirer « à utiliser en premier »",proposeReturn:"Proposer le retour",fillReturn:"Remplissez la quantité, le fournisseur, le code motif et le motif (au moins 3 lettres).",markedUseFirst:"Marqué à utiliser en premier",useFirstRemoved:"Marque retirée",returnProposed:"Retour proposé, en attente d’une seconde personne",sameGroupNone:"aucun",reasonCodePh:"Code motif",
   movements:"Mouvements",moveCols:["Date","Mouvement","Quantité","Origine ou personne"],
@@ -98,7 +102,7 @@ export const PHARMACY_STOCK_TEXT={
   outCols:["Médicament","Raison","En attente","" ],why:{recalled:"Rappelé",expired:"Stock périmé seulement",held:"En quarantaine",none:"Plus rien",never:"Aucun lot reçu"},
   nobody:"Personne",substitute:"Substituer",request:"Demander au magasin",sameGroup:"Même groupe en stock :",
   outFoot:"Une substitution demande une deuxième personne. Un médicament jamais reçu n’apparaît que si une ordonnance l’attend.",
-  startCount:"Démarrer un inventaire",countLead:"L’inventaire est à l’aveugle : la quantité attendue reste cachée jusqu’à l’envoi du comptage.",allStock:"Tout le stock",scopeProduct:"Un médicament",counted:"Compté",expected:"Attendu",variance:"Écart",submitCount:"Envoyer le comptage",giveReasons:"Donner les motifs et envoyer pour approbation",approveCount:"Approuver l’inventaire",rejectCount:"Refuser l’inventaire",openCount:"Ouvrir",fillCounted:"Saisissez chaque quantité comptée (0 est admis).",countStarted:"Inventaire démarré.",countSaved:"Enregistré.",decisionSaved:"Décision enregistrée.",countSheet:"Imprimer la feuille de comptage",varianceReport:"Imprimer le rapport des écarts",chooseScope:"Que faut-il compter",startTitle:"Démarrer un inventaire de stock",allCounts:"Tous les inventaires",countedBy:"compté par",decideCount:"Approuver ou rejeter l’ajustement",decision:"Décision",approveWord:"Approuver",rejectWord:"Rejeter",chooseWord:"Choisir…",recordDecision:"Enregistrer la décision",ownCount:"Vous avez compté ceci. Une autre personne approuve l’ajustement.",chooseDecision:"Choisissez approuver ou rejeter.",decidedBy:"Décidé par",batchLabel:"Lot",startButton:"Démarrer",
+  startCount:"Démarrer un inventaire",countMoved:"Du stock a bougé depuis le début du comptage. Recomptez ces lignes avant d’envoyer : ",countLead:"L’inventaire est à l’aveugle : la quantité attendue reste cachée jusqu’à l’envoi du comptage. Les médicaments remis pendant le comptage sont pris en compte : comptez ce qui est sur l’étagère, puis envoyez aussitôt.",allStock:"Tout le stock",scopeProduct:"Un médicament",counted:"Compté",expected:"Attendu",variance:"Écart",submitCount:"Envoyer le comptage",giveReasons:"Donner les motifs et envoyer pour approbation",approveCount:"Approuver l’inventaire",rejectCount:"Refuser l’inventaire",openCount:"Ouvrir",fillCounted:"Saisissez chaque quantité comptée (0 est admis).",countStarted:"Inventaire démarré.",countSaved:"Enregistré.",decisionSaved:"Décision enregistrée.",countSheet:"Imprimer la feuille de comptage",varianceReport:"Imprimer le rapport des écarts",chooseScope:"Que faut-il compter",startTitle:"Démarrer un inventaire de stock",allCounts:"Tous les inventaires",countedBy:"compté par",decideCount:"Approuver ou rejeter l’ajustement",decision:"Décision",approveWord:"Approuver",rejectWord:"Rejeter",chooseWord:"Choisir…",recordDecision:"Enregistrer la décision",ownCount:"Vous avez compté ceci. Une autre personne approuve l’ajustement.",chooseDecision:"Choisissez approuver ou rejeter.",decidedBy:"Décidé par",batchLabel:"Lot",startButton:"Démarrer",
   close:"Fermer",tabList:"Lot",batchTabs:{over:"Aperçu",where:"Stock par emplacement",buy:"Fournisseur et réception",moves:"Mouvements",disp:"Dispensation",price:"Prix"} as Record<string,string>,adjustStock:"Ajuster le stock",printExpiryRecall:"Imprimer la liste des péremptions et rappels",batchNumber:"Numéro de lot",reservedWord:"Réservé",onShelf:"En rayon",whereCols:["Emplacement","Lot","En rayon","Réservé","État"],useFirstTag:"À utiliser en premier",reasonShort:"Écrivez un motif d’au moins 3 lettres.",
   pairsWord:"paires",sevAll:"Tous",retireListTitle:"Retirer la liste des interactions",retireListWarn:"Le contrôle répondra Non configuré jusqu’à l’approbation d’une nouvelle liste.",retireWord:"Retirer",proposeRemoval:"Proposer le retrait",pairSearch:"Chercher dans la liste",act:{BLOCK:"Arrête l’ordonnance",OVERRIDE_REQUIRED:"Exige un motif",INFORM:"Informe"} as Record<string,string>,
   countCols:["Inventaire","Périmètre","Commencé","Compté par","Lots","Écarts","État",""],
@@ -243,6 +247,11 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
  const mine=list(moves||[]).filter(m=>s(m.batchId).toLowerCase()===batchId);
  const receipt=mine.find(m=>s(m.movementType)==="RECEIPT"&&s(m.status)==="APPROVED");
  const wait=mine.filter(m=>s(m.status)==="PROPOSED");
+ // What procurement accepted of this batch beside what the pharmacy took in. Units written differently are shown and not judged; a receipt that
+ // still waits for approval is not a difference yet.
+ const delivered=cost&&cost.received&&typeof cost.quantityAccepted==="number"?cost.quantityAccepted:null,takenIn=addDecimals(mine.filter(m=>s(m.movementType)==="RECEIPT"&&s(m.status)==="APPROVED").map(m=>m.quantity))||"0";
+ const boughtUnit=s(cost?.unit),sameUnit=!boughtUnit||!unit||boughtUnit.toLowerCase()===unit.toLowerCase();
+ const deliveryGap=delivered!==null&&Array.isArray(moves)&&sameUnit&&!wait.some(m=>s(m.movementType)==="RECEIPT")?delivered-Number(takenIn):0;
  const ledger=list(batch.ledger);
  const name=medicine(batch.productCode),medTo=medicineHref(batch.productCode);
  const hasStock=positive(qty);
@@ -265,6 +274,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
    <Btn x={x} icon={SlidersHorizontal} label={y.adjustStock} onClick={adjust}/>
    <Btn x={x} icon={Printer} label={y.printExpiryRecall} onClick={()=>setDoc("expiry")}/>
   </div>
+  {deliveryGap!==0&&<Note tone="r" icon={AlertTriangle}><b>{y.deliveryGap(String(delivered),takenIn,String(Math.abs(deliveryGap)),deliveryGap>0)}</b></Note>}
   {formNotice&&<p role="status">{formNotice}</p>}
   <TabBar360<BatchTab> lang={lang} label={["Batch","Lot"]} active={tab} onChange={setTab} tabs={BATCH_TABS.map(([k,I])=>[k,I,[PHARMACY_STOCK_TEXT.en.batchTabs[k],PHARMACY_STOCK_TEXT.fr.batchTabs[k]]])}/>
   {tab==="over"&&<>
@@ -272,6 +282,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
     [y.medicine,medTo?<Link className={css.med} href={medTo}>{name}</Link>:name],[y.batchNumber,s(batch.batchNo)||"—"],[y.expiry,showDay(batch.expiryDate,profile.values.dateFormat)||"—"],
     [y.daysLeft,n===null?"—":n<0?y.expiredAgo(-n):String(n)],[y.onShelf,qty+(unit?" "+unit:"")],[y.reservedWord,addDecimals(balances.map(b=>b.reserved))||"0"],[y.location,locations],[y.valueAtRisk.replace(/ ?:$/,""),atRisk??notYet("v")]]}/></Card>}
    b={<Card title={y.cameFrom}><Kv items={[[y.supplier,cost&&cost.received&&s(cost.supplierRef)?s(cost.supplierRef):notYet("s")],[y.received,receipt?at(receipt.decidedAt??receipt.proposedAt,"date"):cost&&cost.received&&s(cost.receivedAt)?at(cost.receivedAt,"date"):notYet("r")],
+    ...(delivered!==null?[[y.deliveredBySupplier,delivered+(boughtUnit?" "+boughtUnit:"")] as [string,ReactNode],[y.takenInByPharmacy,takenIn+(unit?" "+unit:"")] as [string,ReactNode]]:[]),
     [y.status,batchWord(y,status,usable)],...(s(batch.statusReason)?[[y.reason,s(batch.statusReason)] as [string,ReactNode]]:[])]}/>
     {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {s(m.quantity)} · {s(m.reasonCode)||s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
      <span><Link className={css.b+" "+css.row} href={screenPath("M13-S07")}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
@@ -281,8 +292,9 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
    {!(cost&&cost.received&&typeof cost.tariffPriceMinor==="number")&&<NotConnected lang={lang} parts={[["Supplier and receipt","Fournisseur et réception"],["Price","Prix"]]} reason={["Procurement orders and goods received notes do not yet record which batch they delivered, and no service gives the purchase cost or margin of a medicine.","Les bons de commande et de réception n’enregistrent pas encore le lot livré, et aucun service ne donne le coût d’achat ni la marge d’un médicament."]}/>}
   </>}
   {tab==="moves"&&<Card title={y.movements}><Table caption={y.movements} head={y.moveCols} none={x.none} rows={ledger.map(l=>[at(l.createdAt,"date"),stateWord(l.entryType),s(l.onHandDelta)||"0",who(l.actorId)])}/></Card>}
+  {tab==="disp"&&Array.isArray(batchDisp)&&batchDisp.length>0&&<div className={css.bar}><Btn x={x} icon={Printer} label={lang==="fr"?"Imprimer la liste d’appel":"Print the call list"} onClick={()=>setDoc("calllist")}/></div>}
   {tab==="disp"&&<Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt,"time"),patientNames(d.patientRef),s(d.quantity)+" "+s(d.unit),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>}
-  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:locations},stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
+  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:locations},dispenses:Array.isArray(batchDisp)?batchDisp:[],stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
   {panel==="manage"&&<SideDrawer y={y} title={y.manageBatch+" · "+(s(batch.batchNo)||"—")} err={formErr} onClose={()=>setPanel("")}>
    {status==="RECALLED"?<Note tone="r" icon={AlertTriangle}><b>{y.recalledFinal}</b></Note>:<>
     <label className={css.f}>{status==="QUARANTINED"?y.releaseWhy:y.reason}<textarea rows={3} value={manWhy} onChange={e=>{setManWhy(e.target.value);setFormErr("");}}/></label>
@@ -319,7 +331,7 @@ type OutRow={code:string;why:keyof Y["why"];waiting:Row[]};
 export function outOfStock(stock:unknown,queue:unknown,today:string):OutRow[]{
  const by=new Map<string,Row[]>();
  for(const r of list(stock)){if(!s(r.productCode))continue;const k=medicineKey(r);by.set(k,[...(by.get(k)??[]),r]);}
- const waiting=list(queue).filter(r=>!["HANDED_OVER","RECONCILED"].includes(s(r.latestDispenseStatus)));
+ const waiting=list(queue).filter(r=>r.waiting===true||(r.waiting!==false&&!["HANDED_OVER","RECONCILED"].includes(s(r.latestDispenseStatus))));
  const waitFor=(k:string)=>waiting.filter(r=>s(r.productCode).toUpperCase()===k);
  const out:OutRow[]=[];
  for(const rows of by.values()){
@@ -408,9 +420,14 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   const shelf=scope.startsWith("shelf:")?scope.slice(6):null;
   if(await post("counts",{productCode:shelf||!scope?null:scope,locationCode:shelf})){setNotice(y.countStarted);setPanel("");setTick(n=>n+1);}
  };
+ // The lines whose place changed since the count began (given, received or moved). The service says which, never how much: the count stays blind.
+ const movedOf=(d:Row|null)=>list(d?.lines).filter(l=>l.moved===true),movedWords=(l:Row)=>medicine(l.productCode)+" "+s(l.batchNo)+" ("+s(l.locationCode)+")",moved=movedOf(detailRow);
  const submit=async()=>{
   const body={lines:lines.map(l=>({batchId:s(l.batchId),locationCode:s(l.locationCode),countedQuantity:values[lineKey(l)]??"",reasonCode:(reasons[lineKey(l)]||"").trim()||null}))};
   if(body.lines.some(l=>!/^[0-9]+(\.[0-9]+)?$/.test(l.countedQuantity)))return setErr(y.fillCounted);
+  // Read once more just before sending: a line that moved since the screen was read is shown first, and the next press sends.
+  const now=await bff<Row>("pharmacy","GET","counts/"+openId),fresh=now.ok?movedOf(now.data):[],seen=new Set(moved.map(lineKey));
+  if(fresh.some(l=>!seen.has(lineKey(l)))){setTick(n=>n+1);return setErr(y.countMoved+fresh.map(movedWords).join(", "));}
   if(await post("counts/"+openId+"/submit",body)){setNotice(y.countSaved);setTick(n=>n+1);}
  };
  const giveReasons=async()=>{
@@ -446,6 +463,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   {detail===false&&<Retry x={x} lang={lang} onRetry={()=>setTick(n=>n+1)}/>}
   {detailRow&&<>
    {dstatus==="COUNTING"&&<Note tone="n" icon={EyeOff}>{y.countLead}</Note>}
+   {dstatus==="COUNTING"&&moved.length>0&&<Note tone="r" icon={AlertTriangle}>{y.countMoved}{moved.map(movedWords).join(", ")}</Note>}
    <Table caption={y.countTitle} head={dstatus==="COUNTING"?[y.medicine,y.batchLabel,y.location,y.expiry,y.counted]:[y.medicine,y.batchLabel,y.location,y.expiry,y.expected,y.counted,y.variance,y.reason]}
     none={x.none} rows={lines.map(l=>dstatus==="COUNTING"
      ?[medicine(l.productCode),s(l.batchNo),s(l.locationCode),showDay(l.expiryDate),<span key="c"><input className={css.q} inputMode="decimal" aria-label={y.counted+" · "+medicine(l.productCode)+" "+s(l.batchNo)} value={values[lineKey(l)]??""} onChange={e=>setValues(v=>({...v,[lineKey(l)]:e.target.value}))}/>{medicine.packs(l.productCode,values[lineKey(l)])&&<small className={css.g}> {medicine.packs(l.productCode,values[lineKey(l)])}</small>}</span>]
@@ -489,24 +507,26 @@ export function InteractionListPage({lang}:{lang:Lang}){
  const active=rows?.find(v=>v.status==="ACTIVE"),draft=rows?.some(v=>v.status!=="ACTIVE"&&v.status!=="REJECTED"&&v.status!=="RETIRED");
  // The ACTIVE pairs themselves (display read): formulary entry ids resolved to names from the approved formulary list.
  type Pair={a:string[];b:string[];severity:string;code:string;action:string};
- const [pairs,setPairs]=useState<Pair[]|null>(null),[pairNames,setPairNames]=useState<Record<string,string>>({});
- useEffect(()=>{let live=true;setPairs(null);
-  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[]}>("GET","interactionList").then(r=>{if(live)setPairs(r.ok?(r.data.pairs??[]):[]);});
+ const [pairs,setPairs]=useState<Pair[]|null>(null),[pairNames,setPairNames]=useState<Record<string,string>>({}),[namesUnread,setNamesUnread]=useState(false),[pairsUnread,setPairsUnread]=useState(false);
+ const fr=lang==="fr",listUnread=pairsUnread&&(rows===null||!!active||!!error);// with no approved version there is no list to read
+ useEffect(()=>{let live=true;setPairs(null);setPairsUnread(false);
+  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[]}>("GET","interactionList").then(r=>{if(!live)return;setPairs(r.ok?(r.data.pairs??[]):[]);setPairsUnread(!r.ok);});
   return()=>{live=false;};},[tick]);
  useEffect(()=>{let live=true;
+  const unread=()=>{if(live)setNamesUnread(true);};setNamesUnread(false);
   void (async()=>{try{
    const map:Record<string,string>={};
    for(let page=0;page<50;page++){
     const r=await fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
     const body=r.ok?await r.json() as {items?:Row[];total?:number}:null;
-    if(!body||!Array.isArray(body.items))return;
+    if(!body||!Array.isArray(body.items)){unread();return;}
     for(const e of body.items){const nm=s(e.productDisplayEn)||s(e.productDisplayFr)||s(e.productCode);if(nm)map[s(e.id).toLowerCase()]=nm+(e.formulation?" · "+s(e.formulation):"");}
     if(body.items.length<100||(typeof body.total==="number"&&Object.keys(map).length>=body.total))break;
    }
    if(live)setPairNames(map);
-  }catch{}})();
-  return()=>{live=false;};},[]);
- const entryName=(id:string)=>pairNames[id.toLowerCase()]||id.slice(0,8).toUpperCase();
+  }catch{unread();}})();
+  return()=>{live=false;};},[tick]);
+ const entryName=(id:string)=>pairNames[id.toLowerCase()]||(fr?(namesUnread?"Nom non lu":"Médicament sans nom"):namesUnread?"Name not read":"Medicine without a name");
  const [showPropose,setShowPropose]=useState(false),[pairA,setPairA]=useState(""),[pairB,setPairB]=useState(""),[pairSev,setPairSev]=useState("MAJOR"),[pairAct,setPairAct]=useState("INFORM"),[pairCode,setPairCode]=useState(""),[pairEv,setPairEv]=useState(""),[ixNotice,setIxNotice]=useState("");
  const entryIds=Object.keys(pairNames);
  const [retireTarget,setRetireTarget]=useState<Pair|null>(null);
@@ -523,7 +543,7 @@ export function InteractionListPage({lang}:{lang:Lang}){
  const decideVersion=async(v:Version,approve:boolean)=>{const subject="interactions-"+v.version;const r=approve?await medicationCall("POST","configApprove/"+subject,{}):await medicationCall("POST","configRetire/"+subject,{});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(approve?y.versionApproved:y.listRetired);setTick(n=>n+1);};
  return <div className={css.page} data-pharmacy-page="interactions" lang={lang}>
   <h1>{y.ixTitle}</h1>
-  <div className={css.bar}><Back href={screenPath("M08-S04")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} onClick={()=>{setIxErr("");setIxNotice("");setShowPropose(true);}} off={!!draft}/></div>
+  <div className={css.bar}><Back href={screenPath("M08-S04")} label={y.backRelease}/><Btn x={x} primary icon={Plus} label={y.proposePair} onClick={()=>{setIxErr("");setIxNotice("");setShowPropose(true);}} off={!!draft||pairs===null||listUnread}/></div>
   {ixNotice&&<p role="status">{ixNotice}</p>}
   {(showPropose||retireTarget)&&<SideDrawer y={y} title={retireTarget?y.retirePair:y.proposePair} err={ixErr} onClose={closeDrawer}>
    {!retireTarget&&<><label className={css.f}>{y.pairFirst}<select className={css.q} aria-label={y.pairFirst} value={pairA} onChange={e=>setPairA(e.target.value)}><option value="">{y.pairFirst}…</option>{entryIds.map(id=><option key={id} value={id}>{entryName(id)}</option>)}</select></label>
@@ -544,9 +564,10 @@ export function InteractionListPage({lang}:{lang:Lang}){
   {error&&<StateMessage kind="error" message={error} lang={lang} action={<button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button>}/>}
   {rows===null?<StateMessage kind="loading" message={x.loading} lang={lang}/>:<>
    {!error&&!active&&<Note tone="r" icon={AlertTriangle}>{y.noList}</Note>}
+   {(listUnread||namesUnread)&&<Note tone="r" icon={AlertTriangle}><span role="alert">{listUnread?(fr?"Les paires de la liste approuvée n’ont pas pu être lues. Aucune proposition n’est possible tant qu’elles ne sont pas affichées.":"The pairs of the approved list could not be read. Nothing can be proposed until they are shown."):fr?"Les noms des médicaments n’ont pas pu être lus. N’approuvez et ne retirez aucune liste avant que les noms s’affichent.":"The medicine names could not be read. Do not approve or retire a list until the names are shown."}</span> <button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button></Note>}
    <div className={css.bar}><Search y={y} value={q} onChange={v=>{setQ(v);setPage(0);}}/>
     {["",...SEVERITIES].map(c=><button key={c||"all"} type="button" className={css.b+(chip===c?" "+css.p:"")} aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);}}>{c?x.severity[c]:y.sevAll}{pairs?` (${c?found.filter(p=>p.severity===c).length:found.length})`:""}</button>)}</div>
-   <Table caption={y.ixTitle} head={y.pairCols} none={pairs===null?x.loading:q||chip?y.nothing:x.none} rows={shownPairs.slice(pg*PER,pg*PER+PER).map(p=>[pairText(p),
+   <Table caption={y.ixTitle} head={y.pairCols} none={pairs===null?x.loading:listUnread?(fr?"Non lu":"Not read"):q||chip?y.nothing:x.none} rows={shownPairs.slice(pg*PER,pg*PER+PER).map(p=>[pairText(p),
     <Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"}>{x.severity[p.severity]??p.severity}</Tag>,
     y.act[p.action]??p.action,p.code,active?active.evidenceRef||"—":"—",active?y.version+" "+active.version:"—",
     <Tag key="t" tone="Given">{y.state.ACTIVE}</Tag>,<Btn key="r" x={x} icon={List} label={y.retirePair} off={!!draft} onClick={()=>{setIxErr("");setIxNotice("");setRetireTarget(p);}}/>])}/>

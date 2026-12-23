@@ -93,6 +93,12 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
     desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
+    if op == "serverHealth":
+        desc += (" `certificate` holds `expiresAt` and `daysLeft` of the certificate the server answers with, both null when it cannot be read; "
+                 "`host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`).")
+    if op == "backupSchedule":
+        desc += (" `keyRef` names the key the automatic backups of this facility use (never the key itself), so a backup by hand can use the same one; "
+                 "it is null when automatic backups are not set up.")
     operation = {"operationId": op, "summary": re.sub(r"([a-z])([A-Z])", r"\1 \2", op).capitalize(), "description": desc, "parameters": parameters,
                  "x-permission": perm,
                  "responses": {"401": {"$ref": "#/components/responses/Unauthorized"}, "403": {"$ref": "#/components/responses/Forbidden"}}}

@@ -1,4 +1,5 @@
 "use client";
+/** Keeps the sign-in page in the language this browser used last, unless the address names one. */
 
 import {useLayoutEffect} from "react";
 import {readShellLang, setShellLang} from "../../lib/app-shell/lang-sync";

@@ -1,5 +1,5 @@
 "use client";
-import {LogIn,RefreshCw} from "lucide-react";
+import {LogIn,RefreshCw,Settings} from "lucide-react";
 import type {ReactNode} from "react";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {StateMessage} from "../dashboards/kit";
@@ -14,7 +14,7 @@ export function M29ScreenFrame({screenId,title,lead,locale,setLocale,state,onRef
  const retry=<button type="button" className="button-secondary" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
  return <section className={styles.page} aria-labelledby="m29-heading" lang={locale} data-module-id="M29" data-screen-id={screenId}>
   <div className={styles.head}>
-   <div><h1 id="m29-heading">{title}</h1>{lead&&<p className={styles.lead}>{lead}</p>}</div>
+   <div className={styles.titleRow}><span className={styles.mark}><Settings aria-hidden="true"/></span><div><h1 id="m29-heading">{title}</h1>{lead&&<p className={styles.lead}>{lead}</p>}</div></div>
    <div className={styles.toolbar}>
     <OutsideShell><select value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label="Language / Langue">
      <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>

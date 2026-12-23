@@ -23,8 +23,8 @@ class SpecialtyAdmissionTest{
  }
  @Test void contractViolationsAreRefused(){
   assertEquals("identity_denied",code(jwt(Map.of("medicuria_cell","nope"))));
-  assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m17:read","m17:root")))));
-  assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m17:read","m17:read")))));
+  // A right this service does not know, or one named twice, takes nothing else away and gives nothing.
+  assertEquals(java.util.Set.of("m17:read"),actor(jwt(Map.of("medicuria_permissions",List.of("m17:read","m17:read","m17:root"))),NOW).permissions());
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m16:read")))));
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.getEpochSecond()-1))));
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.getEpochSecond()+3600))));

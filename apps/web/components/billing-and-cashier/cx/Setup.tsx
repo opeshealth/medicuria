@@ -13,9 +13,11 @@ import {ModuleSettingsPanel} from "../../settings/ModuleSettingsPanel";
 import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Pager,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col,Field,FormDef} from "./Kit";
 import {listOf,str,useCursorList,useGet} from "./data";
+import {WithoutPrice} from "./BillingGaps";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {overlappingServices} from "../../../lib/billing-and-cashier/overlapping-services";
 import {ConsultationFeeCard} from "./ConsultationFee";
 import {useW} from "./words";
 
@@ -98,6 +100,7 @@ export function BillingSetup(){
   <ConsultationFeeCard tick={tick} changed={done} fail={toast.fail}/>
   <Card title={w("Services charged automatically")}>
    <Actions items={[addAuto]} open={open} setOpen={setOpen} onDone={done}/>
+   {overlappingServices(auto.rows).map(([a,b])=><Note key={a} tone="warn">{w("Both of these are priced, so a patient may pay twice for the same thing:")} {opt(a)} · {opt(b)}</Note>)}
    {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :auto.rows.length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
     <tbody>{auto.rows.map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))} · {str(r.source_code??"")}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code> {str(r.charge_description)}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td>
@@ -108,6 +111,7 @@ export function BillingSetup(){
    :<p style={{color:"var(--muted)"}}>{auto.busy?w("Searching…"):w("Nothing to show.")}</p>}
    {(auto.hasNext||auto.page>0)&&<Pager page={auto.page} pages={Math.ceil(auto.total/12)} hasNext={auto.hasNext} busy={auto.busy} onPage={auto.onPage}/>}
   </Card>
+  <WithoutPrice tick={tick}/>
   <Card title={w("Receipt and invoice templates")}>
    {tpl.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :listOf(tpl.data).length?<table className="list-rows cx-tb"><caption className="sr">{w("Receipt and invoice templates")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Language")}</th><th scope="col">{w("Issuer")}</th><th scope="col">{w("Tax ID, address, legal notice")}</th><th scope="col">{w("State")}</th></tr></thead>

@@ -15,6 +15,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import static org.medicuria.scheduling.SchedulingApplication.*;
 
+/**
+ * Database side of appointments. Every query runs with the cell and facility of the signed-in person set for the row rules. A change, its audit record
+ * and its outbox event are written in one transaction, and the same idempotency key returns the first answer instead of doing the work twice.
+ */
 @Component
 public class SchedulingStore {
  public record Reply(int status,Object body){}
@@ -765,7 +769,14 @@ public class SchedulingStore {
    };
    if(!((previous.equals("REQUESTED")&&Set.of("CONFIRMED","CANCELLED").contains(next))||
        (previous.equals("CONFIRMED")&&Set.of("ARRIVED","CANCELLED","NO_SHOW").contains(next))||
-       (previous.equals("ARRIVED")&&Set.of("FULFILLED","CANCELLED").contains(next))))
+       (previous.equals("ARRIVED")&&Set.of("FULFILLED","CANCELLED").contains(next))||
+       (previous.equals("NO_SHOW")&&next.equals("ARRIVED"))))
+    throw new Denied("invalid_transition");
+   // Marked as not come, then here after all: allowed while it is still the day of the appointment and nobody else has its time (V571).
+   if(previous.equals("NO_SHOW")&&(jdbc.queryForList("SELECT 1 FROM medicuria_schedule.slots WHERE cell_id=? AND facility_id=? AND id=? AND starts_at>clock_timestamp()-interval '24 hours'",
+      a.cell(),a.facility(),row.get("slot_id")).isEmpty()||
+     !jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND id<>? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
+      a.cell(),a.facility(),row.get("slot_id"),id).isEmpty()))
     throw new Denied("invalid_transition");
    if(Set.of("CONFIRMED","ARRIVED","FULFILLED").contains(next))
     patient(a,(UUID)row.get("proof_id"),(UUID)row.get("patient_ref"));
@@ -1245,15 +1256,39 @@ public class SchedulingStore {
   */
  public Reply revokePatientProofs(Actor a,UUID key,ProofRevocation req){
   a.require("m02:proof_revoke");
-  if(req==null||req.patientRef()==null||req.sourceEventId()==null||!Set.of("PATIENT_MERGED","MERGE_REVERSED","IDENTITY_CHANGED").contains(req.reason()))throw new Denied("invalid_revocation");
+  if(req==null||req.patientRef()==null||req.sourceEventId()==null||!Set.of("PATIENT_MERGED","MERGE_REVERSED","IDENTITY_CHANGED",DECEASED).contains(req.reason()))throw new Denied("invalid_revocation");
   return command(a,key,"PROOF_REVOKE",req,()->{
    if(jdbc.update("INSERT INTO medicuria_schedule.inbox_messages(cell_id,facility_id,source,message_id) VALUES(?,?,'medicuria-m01',?) ON CONFLICT DO NOTHING",
      a.cell(),a.facility(),req.sourceEventId())==0)return new Reply(200,Map.of("status","DUPLICATE","revoked",0));
    int revoked=jdbc.update("UPDATE medicuria_schedule.patient_proofs SET revoked_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND patient_ref=? AND revoked_at IS NULL",
     a.cell(),a.facility(),req.patientRef());
    audit(a,key,"patient_proof",req.sourceEventId(),"REVOKE_"+req.reason(),1);
+   if(DECEASED.equals(req.reason()))return new Reply(200,Map.of("status","REVOKED","revoked",revoked,"cancelled",cancelForDeath(a,key,req.patientRef())));
    return new Reply(200,Map.of("status","REVOKED","revoked",revoked));
   });
+ }
+ private static final String DECEASED="DECEASED",PATIENT_DECEASED="PATIENT_DECEASED";
+ /**
+  * The patient died: the appointments still to come and the open waiting list entries are cancelled, so no reminder goes out for them. Appointments of
+  * the past keep their state. Taking a wrong mark back in M01 does not book them again: reception does that with the family or the patient.
+  */
+ private int cancelForDeath(Actor a,UUID key,UUID patient){
+  int n=0;
+  for(var p:jdbc.queryForList("SELECT p.id,p.version FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND p.patient_ref=? AND p.status IN ('REQUESTED','CONFIRMED') AND s.ends_at>clock_timestamp() ORDER BY p.id FOR UPDATE OF p",a.cell(),a.facility(),patient)){
+   UUID id=(UUID)p.get("id");long version=((Number)p.get("version")).longValue()+1;
+   jdbc.update("UPDATE medicuria_schedule.appointments SET status='CANCELLED',version=version+1,last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",a.id(),a.cell(),a.facility(),id);
+   jdbc.update("INSERT INTO medicuria_schedule.appointment_closure_reasons(cell_id,facility_id,appointment_id,status,reason_code,recorded_by) VALUES(?,?,?,'CANCELLED',?,?)",a.cell(),a.facility(),id,PATIENT_DECEASED,a.id());
+   jdbc.update("UPDATE medicuria_schedule.appointment_extra_slots SET released_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND appointment_id=? AND released_at IS NULL",a.cell(),a.facility(),id);
+   audit(a,key,"appointment",id,"CANCELLED",version,PATIENT_DECEASED);n++;
+  }
+  for(var w:jdbc.queryForList("SELECT id,version FROM medicuria_schedule.waitlist WHERE cell_id=? AND facility_id=? AND patient_ref=? AND status IN ('WAITING','OFFERED') ORDER BY id FOR UPDATE",a.cell(),a.facility(),patient)){
+   UUID id=(UUID)w.get("id");
+   jdbc.update("UPDATE medicuria_schedule.waitlist SET status='CANCELLED',cancel_reason=?,offered_slot_id=NULL,offer_expires_at=NULL,updated_by=?,version=version+1,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    PATIENT_DECEASED,a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"waitlist",id,"CANCELLED",((Number)w.get("version")).longValue()+1);n++;
+  }
+  return n;
  }
  public List<Map<String,Object>> staffResources(Actor a){
   a.require("m02:read");

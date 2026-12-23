@@ -14,6 +14,7 @@ import { writeKey } from '../shell/storage';
 import { useSession } from '../shell/session';
 import { useT } from '../i18n/g9';
 import { getEmergencyStatus, type EmergencyIncident } from './api';
+import { showDateTime } from '../drawn/wire/util';
 
 const ACK_KEY = 'opes.emergency.ack';
 const POLL_MS = 15_000;
@@ -28,7 +29,7 @@ export default function EmergencyMonitor() {
   // The shown incident, read by the poll without making it a dependency (a new object per poll must not restart polling).
   const incidentRef = useRef<EmergencyIncident | null>(null);
   const ackedRef = useRef<string | null>(null);
-  const speakingRef = useRef(false);
+  const speakingRef = useRef<object | null>(null);
 
   useEffect(() => {
     // What was acknowledged on this device before (so a stale incident doesn't re-alarm after restart).
@@ -36,7 +37,7 @@ export default function EmergencyMonitor() {
   }, []);
 
   const stopAlarm = useCallback(() => {
-    speakingRef.current = false;
+    speakingRef.current = null;
     try { Speech.stop(); } catch { /* not speaking */ }
     try { Vibration.cancel(); } catch { /* not vibrating */ }
   }, []);
@@ -46,12 +47,13 @@ export default function EmergencyMonitor() {
     try { Vibration.vibrate([...VIBE], true); } catch { /* unsupported */ }
     // Voice: the spoken alert, repeating until acknowledged (media volume).
     const line = `${t.emergencySpeech(inc.name, inc.expected_casualties)}`;
-    speakingRef.current = true;
+    const turn = {};
+    speakingRef.current = turn;
     const speakLoop = () => {
-      if (!speakingRef.current) return;
+      if (speakingRef.current !== turn) return;
       try {
         Speech.speak(line, { language: language === 'fr' ? 'fr-FR' : 'en-GB', rate: 0.95, pitch: 1.0, onDone: () => { setTimeout(speakLoop, 1200); } });
-      } catch { speakingRef.current = false; }
+      } catch { speakingRef.current = null; }
     };
     speakLoop();
   }, [language, t]);
@@ -63,10 +65,16 @@ export default function EmergencyMonitor() {
       const mine = !!active && active.declared_by != null && String(active.declared_by) === String(session.id);
       const inc = active && !mine && String(active.id) !== ackedRef.current ? active : null;
       const prev = incidentRef.current;
-      if (inc && !prev) { haptic('called'); alarm(inc); }
-      if (String(prev?.id ?? '') !== String(inc?.id ?? '')) { incidentRef.current = inc; setIncident(inc); }
+      // Stood down, or changed into another declaration: the old alarm stops with its screen; a new one starts its own.
+      if (String(prev?.id ?? '') !== String(inc?.id ?? '')) {
+        if (prev) stopAlarm();
+        incidentRef.current = inc; setIncident(inc);
+        if (inc) { haptic('called'); alarm(inc); }
+      }
     } catch { /* offline: keep whatever we know; next poll retries */ }
-  }, [alarm, haptic, language, session.id]);
+  }, [alarm, haptic, language, session.id, stopAlarm]);
+  // Signing out closes this screen: the alarm must not go on without its button.
+  useEffect(() => stopAlarm, [stopAlarm]);
 
   useEffect(() => {
     let id: ReturnType<typeof setInterval> | undefined;
@@ -100,7 +108,7 @@ export default function EmergencyMonitor() {
             <AppText variant="headline" color="#FCA5A5" style={{ textAlign: 'center' }}>{incident.type_label}</AppText>
             {incident.expected_casualties > 0 ? <AppText variant="headline" color="#FFFFFF">{t.emergencyExpected(incident.expected_casualties)}</AppText> : null}
             {incident.location ? <AppText variant="secondary" color="#FCA5A5">{incident.location}</AppText> : null}
-            <AppText variant="caption" color="#FECACA">{t.declaredAt} {new Date(incident.declared_at).toLocaleString()}</AppText>
+            <AppText variant="caption" color="#FECACA">{t.declaredAt} {showDateTime(incident.declared_at, language)}</AppText>
           </View>
         ) : null}
         <AppText variant="secondary" color="#FECACA" style={{ textAlign: 'center' }}>{t.emergencyInstruction}</AppText>

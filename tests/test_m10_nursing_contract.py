@@ -42,7 +42,7 @@ class Parity(unittest.TestCase):
     def test_routes_equal(self):
         got = {op['x-kind']: (method.upper(), re.sub(r'\{[A-Za-z]+\}', '{p}', path)) for path, method, op in self.ops()}
         self.assertEqual(got, java_routes())
-        self.assertEqual(len(got), 98)  # totals.staffTasks: the task counts of a staff file; ward.checksTogether and plan.listTogether: the reads of one list; V1209: eight dept.* routes; V1177: ownReport.settings, ownReport.changeSettings; V1175: hoDraft.get, hoDraft.save, hoDraft.clear; V1165/V1166: five routes of the nurse reports to the doctor; V1159: task.desk; V1158: task.createdByMe; V1153: reopen.settings, reopen.changeSettings; V1147: task.reopen; round 2 (drawn nurse screens) added 20 routes, among them task.rounds and effect.list; V496: task.createWard, task.accept, task.assignedByMe; V507: ward.checks, ward.addCheck, ward.entry, ward.settings, ward.changeSettings; V515: ho.listScoped, ho.submitWard, ho.ackWard, hoNote.list, hoNote.create, hoNote.ack, hoSettings.get, hoSettings.change; completed-read: task.completedByMe; V519: task.comments, task.addComment, task.stopRepeating
+        self.assertEqual(len(got), 100)  # V1240: planRule.settings, planRule.changeSettings; totals.staffTasks: the task counts of a staff file; ward.checksTogether and plan.listTogether: the reads of one list; V1209: eight dept.* routes; V1177: ownReport.settings, ownReport.changeSettings; V1175: hoDraft.get, hoDraft.save, hoDraft.clear; V1165/V1166: five routes of the nurse reports to the doctor; V1159: task.desk; V1158: task.createdByMe; V1153: reopen.settings, reopen.changeSettings; V1147: task.reopen; round 2 (drawn nurse screens) added 20 routes, among them task.rounds and effect.list; V496: task.createWard, task.accept, task.assignedByMe; V507: ward.checks, ward.addCheck, ward.entry, ward.settings, ward.changeSettings; V515: ho.listScoped, ho.submitWard, ho.ackWard, hoNote.list, hoNote.create, hoNote.ack, hoSettings.get, hoSettings.change; completed-read: task.completedByMe; V519: task.comments, task.addComment, task.stopRepeating
 
     def test_body_fields_equal_the_handler(self):
         checked = 0
@@ -57,7 +57,7 @@ class Parity(unittest.TestCase):
             self.assertEqual((required, props - required), jf, op['x-kind'])
             self.assertFalse(SCOPE_FIELDS & props, 'no scope or provenance field may be accepted: ' + op['x-kind'])
             checked += 1
-        self.assertEqual(checked, 55)  # V1209: six dept.* request bodies; V1177: ownReport.changeSettings; V1175: hoDraft.save, hoDraft.clear; V1165/V1166: report.create, report.changeSettings; V1153: reopen.changeSettings; V1147: task.reopen; round 2 (drawn nurse screens) added 10 request bodies; V507: ward.addCheck, ward.entry, ward.changeSettings; V515: ho.submitWard, ho.ackWard, hoNote.create, hoNote.ack, hoSettings.change; V519: task.addComment, task.stopRepeating
+        self.assertEqual(checked, 56)  # V1240: planRule.changeSettings; V1209: six dept.* request bodies; V1177: ownReport.changeSettings; V1175: hoDraft.save, hoDraft.clear; V1165/V1166: report.create, report.changeSettings; V1153: reopen.changeSettings; V1147: task.reopen; round 2 (drawn nurse screens) added 10 request bodies; V507: ward.addCheck, ward.entry, ward.changeSettings; V515: ho.submitWard, ho.ackWard, hoNote.create, hoNote.ack, hoSettings.change; V519: task.addComment, task.stopRepeating
 
     def test_security_and_refusals_everywhere(self):
         for path, method, op in self.ops():

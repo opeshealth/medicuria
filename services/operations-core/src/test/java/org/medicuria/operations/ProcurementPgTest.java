@@ -205,6 +205,61 @@ final class ProcurementPgTest {
    List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID())));
  }
 
+ /** As installed, delivered goods wait for the inspection of a second person. A release puts them into use, a refusal takes them out again. */
+ @Test void deliveredGoodsWaitForInspectionAndASecondPersonReleasesOrRefusesThem(){
+  ready();var s=store();var p=procurement(s);var office=new StockOfficeService(s,new JdbcTemplate(ds));
+  UUID item=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,'{\"title\":\"synthetic gauze\",\"sku\":\"HOLD-1\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",item,cell,facility,clerk,clerk);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  var keeper=actor(outsider,"m21:receive","m21:read","m22:read","m22:adjust");var inspector=actor(approver,"m22:read","m22:adjust");
+  String balance="SELECT on_hand||'/'||held FROM medicuria_operations.stock_balances WHERE item_id=? AND lot_code=?";
+  for(String lot:List.of("HL1","HL2")){
+   boolean release=lot.equals("HL1");
+   var receipt=new ProcurementService.ReceiptRequest("GRN-"+lot+"-"+po.id().toString().substring(0,6),
+    List.of(new ProcurementService.ReceiptLineInput(1,5,5,"GOOD",item,lot,"B1",null,null,null,true,true,true,true,null,null,null,null)),UUID.randomUUID());
+   p.recordReceipt(keeper,po.id(),receipt);
+   p.recordReceipt(keeper,po.id(),receipt); // the first answer was lost: nothing is received twice
+   assertEquals("5/5",admin().queryForObject(balance,String.class,item,lot),"on hand, none of it usable yet");
+   UUID hold=admin().queryForObject("SELECT hold_id FROM medicuria_operations.stock_intake_holds WHERE stock_item_id=? AND lot_code=?",UUID.class,item,lot);
+   var decision=new StockOfficeService.IntakeDecisionRequest("checked",UUID.randomUUID());
+   denied("maker_checker_denied",()->office.decideIntake(keeper,hold,release,decision));
+   assertEquals(release?"RELEASED":"REJECTED",office.decideIntake(inspector,hold,release,decision).get("state"));
+   assertEquals(release?"RELEASED":"REJECTED",office.decideIntake(inspector,hold,release,decision).get("state"),"a retry gives the same answer");
+   assertEquals(release?"5/0":"0/0",admin().queryForObject(balance,String.class,item,lot));
+  }
+ }
+
+ /** The inspection passes while the batch is recalled: the goods stay held, now by the recall, until the recall is closed. The database refuses anything else. */
+ @Test void aPassedInspectionDoesNotFreeARecalledBatch(){
+  ready();var s=store();var p=procurement(s);var office=new StockOfficeService(s,new JdbcTemplate(ds));
+  UUID item=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,'{\"title\":\"synthetic gauze\",\"sku\":\"HOLD-2\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",item,cell,facility,clerk,clerk);
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','recall_close_releases_stock','1'::jsonb,?)",cell,facility,approver);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  var keeper=actor(outsider,"m21:receive","m21:read","m22:read","m22:adjust");var inspector=actor(approver,"m22:read","m22:adjust");
+  p.recordReceipt(keeper,po.id(),new ProcurementService.ReceiptRequest("GRN-R-"+po.id().toString().substring(0,6),
+   List.of(new ProcurementService.ReceiptLineInput(1,5,5,"GOOD",item,"RCL1","B1",null,null,null,true,true,true,true,null,null,null,null)),UUID.randomUUID()));
+  UUID recall=UUID.fromString((String)office.startRecall(keeper,new StockOfficeService.RecallRequest("RCL1","maker's notice",UUID.randomUUID())).get("recallId"));
+  UUID hold=admin().queryForObject("SELECT hold_id FROM medicuria_operations.stock_intake_holds WHERE stock_item_id=?",UUID.class,item);
+  var decision=new StockOfficeService.IntakeDecisionRequest("inspected, good",UUID.randomUUID());
+  var decided=office.decideIntake(inspector,hold,true,decision);
+  assertEquals("RELEASED",decided.get("state"));assertEquals("RECALL",decided.get("openRecallKind"));assertEquals("maker's notice",decided.get("openRecallReason"));
+  office.decideIntake(inspector,hold,true,decision); // the first answer was lost: held once, not twice
+  String balance="SELECT on_hand||'/'||held FROM medicuria_operations.stock_balances WHERE item_id=?";
+  assertEquals("5/5",admin().queryForObject(balance,String.class,item));
+  assertEquals(5L,admin().queryForObject("SELECT quantity FROM medicuria_operations.stock_recall_holds WHERE recall_id=?",Long.class,recall));
+  // More of the batch written straight into usable stock, and an issue of it, are refused by the database itself.
+  var more=assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand+1 WHERE item_id=?",item));
+  assertTrue(String.valueOf(more.getMessage()).contains("m22_recalled_batch_held"));
+  var issue=assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code) "+
+   "VALUES(?,?,?,?,'RCL1','B1','ISSUE',1,?,?,'ISS-1')",UUID.randomUUID(),cell,facility,item,clerk,UUID.randomUUID()));
+  assertTrue(String.valueOf(issue.getMessage()).contains("m22_recalled_batch_held"));
+  assertEquals("CLOSED",office.closeRecall(inspector,recall,UUID.randomUUID()).get("status"));
+  assertEquals("5/0",admin().queryForObject(balance,String.class,item),"usable only now");
+ }
+
  @Test void threeWayMatchIsExactSegregatedAndRecordedThenExportCarriesMatchedAmount(){
   ready();var s=store();var p=procurement(s);
   var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);

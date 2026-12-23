@@ -9,10 +9,13 @@ import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {AREAS,ROLE_TITLE,col,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {COLLECTIONS,type Collection} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {EXPIRY_FALLBACK_DAYS,isConnected,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
+import {EXPIRY_FALLBACK_DAYS,isConnected,loadActivity,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
 import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
 import {DwCard,DwChips,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
-import {Bars,Btn,Kpi,Kpis,NotConnected,Pill} from "./blocks";
+import {activityLine,type Activity} from "../../../lib/hr/people/activity";
+import {homeTime,facilityToday} from "../../../lib/facility-profile";
+import {M24} from "../ui";
+import {Bars,Btn,Kpi,Kpis,NotConnected,Pill,Timeline} from "./blocks";
 import {createSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
@@ -46,6 +49,21 @@ function UnconnectedLists({role}:{role:ReturnType<typeof usePeople>["role"]}){
  </details>;
 }
 
+/** "Latest activity": for Human Resources only, so nothing is asked for another job. */
+function ActivityCard(){
+ const {t,lang,caps}=usePeople();
+ const hr=caps.can(M24.staffManage)===true||caps.can(M24.staffApprove)===true;
+ const [read,setRead]=useState<Activity[]|"failed"|"denied"|null>(null);
+ useEffect(()=>{if(!hr)return;const c=new AbortController();
+  void loadActivity(c.signal).then(r=>{if(!c.signal.aborted)setRead(r.ok?r.data.items:r.kind==="forbidden"?"denied":"failed");});
+  return()=>c.abort();},[hr]);
+ return <DwCard title={t("Latest activity","Activité récente")}>{caps.phase==="loading"||hr&&read===null?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>
+  :!hr||read==="denied"?<p className="fnote">{t("Only Human Resources sees the latest activity.","Seules les ressources humaines voient l’activité récente.")}</p>
+  :read==="failed"||read===null?<p className="fnote" role="alert">{t("The latest activity did not answer. Open the page again.","L’activité récente n’a pas répondu. Rouvrez la page.")}</p>
+  :read.length?<Timeline items={read.map(x=>activityLine(x,lang==="fr",at=>homeTime(at),k=>{const c=col(k);return c?pick(c.one,lang):undefined;}))}/>
+  :<DwEmpty>{t("Nothing yet.","Rien pour l’instant.")}</DwEmpty>}</DwCard>;
+}
+
 export function WorkHome(){
  const p=usePeople();const {t,lang,role,caps}=p;
  const router=useRouter();
@@ -72,7 +90,7 @@ export function WorkHome(){
   for(const s of staff?.rows??[])if(s.status!=="TERMINATED")m.set(s.departmentCode,(m.get(s.departmentCode)??0)+1);
   return [...m].map(([k,v])=>[org?.departments.find(d=>d.code===k)?.name??k,v] as [string,number]).sort((a,b)=>b[1]-a[1]);
  },[staff,org]);
- const today=new Date().toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const today=new Date(facilityToday()+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
  const env={lang,t,role,openForm:p.openForm,say:p.say};
  const first=w.items[0];
  const clock=day?.attendance?.[0];
@@ -98,14 +116,14 @@ export function WorkHome(){
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
     {mine?<MyRequestsCard/>:<DecisionsCard/>}
-    <DwCard title={t("Latest activity","Activité récente")}><NotConnected reason={t("The HR service has no activity feed yet (see contracts-needed/9-hr.yaml).","Le service RH n’a pas encore de fil d’activité (voir contracts-needed/9-hr.yaml).")}/></DwCard>
+    <ActivityCard/>
    </div>
    <div>
     <ExpiringCard t={t}/>
     {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave?(leave.length?<DwKv rows={leave.map(b=>[b.leaveType,leaveFigure(b.balance,lang==="fr")] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
      :<DwCard title={t("Staff by department","Personnel par service")}>{staff?(byDept.length?<><Bars rows={byDept}/>{staff.total>staff.rows.length&&<p className="fnote">{t(`The first ${staff.rows.length} of ${staff.total} are counted.`,`Les ${staff.rows.length} premiers sur ${staff.total} sont comptés.`)}</p>}</>:<DwEmpty>{t("No staff to count.","Aucun employé à compter.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>}
     <DwCard title={t("My attendance today","Ma présence du jour")}>
-     <DwKv rows={[[t("Clocked in","Arrivée"),clock?new Date(clock.startsAt).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"—"],[t("Clocked out","Départ"),clock?.endsAt?new Date(clock.endsAt).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"—"]]}/>
+     <DwKv rows={[[t("Clocked in","Arrivée"),clock?homeTime(clock.startsAt,{part:"time"}):"—"],[t("Clocked out","Départ"),clock?.endsAt?homeTime(clock.endsAt,{part:"time"}):"—"]]}/>
      <Btn label={clock&&!clock.endsAt?t("Clock out","Pointer le départ"):t("Clock in","Pointer l’arrivée")} icon={LogIn} disabled title={t("Not connected: clocking is done by the gate scan, not from this page.","Non connecté : le pointage se fait au scan de la porte, pas depuis cette page.")}/>
     </DwCard>
    </div>

@@ -5,13 +5,13 @@ import {useFacilityProfile} from "../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {StructuredRecord} from "./StructuredRecord";
-import {FilePlus,FileText,PackageCheck,Receipt,X} from "lucide-react";
+import {FilePlus,FileText,PackageCheck,ReceiptText as Receipt,X} from "lucide-react";
 import actions from "./shared-pickers/actions.module.css";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {isWhole,useItems,whole} from "./ProcurementExtPanel";
 import {codeLabel,langOf,useT,type TFn} from "./OpsLang";
-import type {Key,Lang} from "../lib/ops-lang/i18n";
+import type {Lang} from "../lib/ops-lang/i18n";
 import {useIntentCall} from "../lib/operations/use-intent-call";
 
 type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;

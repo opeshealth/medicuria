@@ -15,7 +15,7 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Owner rule of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): a small laboratory has one person on duty, so the default is 1 (on). 0 asks for a second person and refuses the collector with self_receipt_refused. Laboratory staff only (lab:facility). The label read-back and the condition check at receipt stay in both cases. Stored on lab_settings_versions.same_person_receipt_allowed (V1221); the database stamps the value in force on the sample at receipt and checks it (lab_specimens_receipt_two_people). Nobody validates a result they entered: that is not a setting.",
+  "basis": "Owner rule of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): a small laboratory has one person on duty, so the default is 1 (on). 0 asks for a second person and refuses the collector with self_receipt_refused. Laboratory staff only (lab:facility). The label read-back and the condition check at receipt stay in both cases. Stored on lab_settings_versions.same_person_receipt_allowed (V1221); the database stamps the value in force on the sample at receipt and checks it (lab_specimens_receipt_two_people). Whether one person may validate the result they entered is another setting (lab.ownResultValidationAllowed, off by default).",
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": true,
@@ -110,6 +110,71 @@
       "name": "managerMayApproveOwnProposal",
       "labelEn": "The laboratory manager may approve their own proposal (tick = on)",
       "labelFr": "Le responsable du laboratoire peut approuver sa propre proposition (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.paperRequestCallSecondPerson",
+  "module": "M11",
+  "labelEn": "Another person must record the call to the doctor of a paper request",
+  "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner rules of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): one technician may be alone at night and must be able to tell the doctor about a critical result, so the default is 0 (off): the person who entered the paper request may also record the call and the read-back. 1 asks for another person (separation_of_duties). Only for the outside doctor of a paper request, who has no account; nobody records telling themselves otherwise. The read-back stays needed, and the record names who entered the request and who made the call. Stored on lab_settings_versions.paper_call_second_person (V1252); the database stamps the value in force on the call and on the acknowledgement and checks it (lab_critical_attempts_two_people, lab_critical_notifications_channel_check).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "paperRequestCallSecondPerson",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "paperRequestCallSecondPerson",
+      "labelEn": "Another person must record the call to the doctor of a paper request (tick = on)",
+      "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier (coché = activé)",
       "type": "boolean"
      },
      {

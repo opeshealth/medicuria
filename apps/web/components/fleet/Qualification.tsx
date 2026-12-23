@@ -1,4 +1,5 @@
 "use client";
+/** Checks a new installation must pass before use, each with its evidence. */
 import {useState} from "react";
 import {CircleCheck,ClipboardPen,Play} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,styles,toneFor,useFl,useLoad} from "./ui";

@@ -1,9 +1,10 @@
 "use client";
+import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {Download,RefreshCw} from "lucide-react";
 import {SheetActions} from "./SheetPreview";
 import {valuesSheet} from "./sheets";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Pager,dimLabel,fmtDay,fmtTime,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure,metricName} from "./parts";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
@@ -15,7 +16,8 @@ type Def={id:string;metricKey:string;nameEn:string;nameFr:string;domain:string;u
 type Agg={metricKey:string;state:string;minFacilities:number;items:{dimension:string;currency:string|null;state:string;value:string|null;facilities:number|null}[]};
 
 const r1=(n:number)=>Math.round(n*10)/10;   // drawing coordinates only, never a displayed value
-function isoDay(d:Date){return d.toISOString().slice(0,10);}
+/** A day before today at the hospital (YYYY-MM-DD). */
+const daysAgo=(n:number)=>new Date(Date.parse(facilityToday()+"T00:00:00Z")-n*86400000).toISOString().slice(0,10);
 function Chart({points,label,empty,describedBy}:{points:{label:string;y:number|null;state:string}[];label:string;empty:string;describedBy:string}){
  const known=points.filter(p=>p.y!==null) as {label:string;y:number;state:string}[];
  if(points.length===0||known.length===0)return <p className={styles.hint}>{empty}</p>;
@@ -42,9 +44,8 @@ function Chart({points,label,empty,describedBy}:{points:{label:string;y:number|n
 
 function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
  const {t,lang}=useAn();
- const today=useMemo(()=>new Date(),[]);
- const [from,setFrom]=useState(isoDay(new Date(today.getTime()-90*86400000)));
- const [to,setTo]=useState(isoDay(today));
+ const [from,setFrom]=useState(daysAgo(90));
+ const [to,setTo]=useState(daysAgo(0));
  const [metricKey,setMetricKey]=useState("");
  const [page,setPage]=useState(0);
  const [currency,setCurrency]=useState("");

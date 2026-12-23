@@ -1,3 +1,4 @@
+/** Browser calls to the integration service through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {clientIntents,requestIntent} from "../uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;

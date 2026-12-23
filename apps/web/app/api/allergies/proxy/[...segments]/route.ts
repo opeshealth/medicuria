@@ -1,3 +1,7 @@
+/**
+ * Web door to the allergy service. Answers 503 until the module is switched on with its authorisation reference. One verb and at most one identifier per
+ * address, with a size limit on what is sent.
+ */
 import {handleAllergyRequest,moduleAuthorized} from "../../../../../lib/allergies/allergy-bff.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 export const runtime="nodejs";

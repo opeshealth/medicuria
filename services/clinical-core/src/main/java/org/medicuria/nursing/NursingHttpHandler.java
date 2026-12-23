@@ -69,6 +69,8 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/task-reminder-settings","remind.settings"),r("POST","/task-reminder-settings","remind.changeSettings"),r("POST","/tasks/reminder-sweep","remind.sweep"),
   // V1153: who may reopen a performed task (facility setting m10.taskReopen.allowedBy)
   r("GET","/task-reopen-settings","reopen.settings"),r("POST","/task-reopen-settings","reopen.changeSettings"),
+  // V1240: whether a care plan waits for another person (facility setting m10.carePlan.secondPerson)
+  r("GET","/care-plan-settings","planRule.settings"),r("POST","/care-plan-settings","planRule.changeSettings"),
   // V1177: the review target and the "By when" words of the doctor's own report (DoctorReportSettings)
   r("GET","/doctor-own-report-settings","ownReport.settings"),r("POST","/doctor-own-report-settings","ownReport.changeSettings"),
   r("GET","/my-activity","activity.mine"),
@@ -117,7 +119,7 @@ public final class NursingHttpHandler implements HttpHandler {
  }
  static int statusFor(String code){
   return switch(code){
-   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_desk_task","not_department_lead","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
+   case "permission_denied","not_on_shift","handover_needs_shift","withheld_by_hr","assignee_not_on_shift","not_assignee","not_desk_task","not_department_lead","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
         "not_repeating","dose_not_administered","already_accepted","already_listed","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
@@ -446,6 +448,11 @@ public final class NursingHttpHandler implements HttpHandler {
       allow(body,Set.of("commandId","expectedVersion","allowedBy","reasonCode"),Set.of());
       var res=new NursingTaskReopenSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),text(body,"allowedBy"),text(body,"reasonCode"),now);
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
+     case "planRule.settings"->send(x,200,ok(new CarePlanSettings(conn,ref).settings(a)),rid);
+     case "planRule.changeSettings"->{
+      allow(body,Set.of("commandId","expectedVersion","secondPerson","reasonCode"),Set.of());
+      var res=new CarePlanSettings(conn,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),bool(body,"secondPerson"),text(body,"reasonCode"),now);
+      send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      case "remind.sweep"->{
       allow(body,Set.of("limit"),Set.of());
       var ids=new NursingTaskReminders(conn::open,ref).remindDue(a,(int)Math.min(1000,num(body,"limit")),now);
@@ -460,6 +467,7 @@ public final class NursingHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
+  }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
  private DepartmentTaskJdbc departmentTasks(BedOccupancyJdbc.Connections conn,NursingContext ctx,ShiftAuthority shifts,BedOccupancyJdbc beds,String ref){

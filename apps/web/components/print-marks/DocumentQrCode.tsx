@@ -1,4 +1,5 @@
 "use client";
+/** QR code of a printed document, for its check. A sample or preview is marked as such. */
 import {useMemo} from "react";
 import qrcode from "qrcode-generator";
 import {formReference} from "../../lib/app-shell/workforce-routes.mjs";

@@ -1,4 +1,5 @@
 "use client";
+/** Installations and their state: tenants, cells, release and health. */
 import {useState} from "react";
 import {ArrowRightLeft,MousePointerClick,RefreshCw} from "lucide-react";
 import {stateWord} from "../reliability/state-words";

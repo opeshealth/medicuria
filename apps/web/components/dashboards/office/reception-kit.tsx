@@ -1,9 +1,11 @@
 "use client";
+import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
+import {confirmAccessible} from "../kit";
 import "./reception-overrides.css";
 import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
@@ -25,7 +27,8 @@ export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;
  try{
   const res=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
   if(!res.ok){const e=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return {ok:false,status:res.status,code:String(e?.code??e?.error??"")};}
-  return {ok:true,data:await res.json() as T};
+  const data=await res.json() as T;rememberPatientNumbers(data);
+  return {ok:true,data};
  }catch{return {ok:false,status:0};}
 }
 /** A command: CSRF double-submit header and one Idempotency-Key per intent (the caller keeps the key while it retries the same intent). */
@@ -55,7 +58,7 @@ export function useRead<T>(url:string|null,every=0,accept:(v:unknown)=>v is T=(v
 
 /* The day's arrivals (M03): the read the home and the drawn arrival pages share. */
 export type Answer={questionId:string;value:string;valueEn?:string;valueFr?:string};
-export type Arrival={arrivalId:string;pointId:string;pointNameEn?:string;pointNameFr?:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT";identified:boolean;patientId:string|null;
+export type Arrival={arrivalId:string;pointId:string;pointNameEn?:string;pointNameFr?:string;serviceDay?:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT";identified:boolean;patientId:string|null;
  declaredName:string|null;declaredPhone?:string|null;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string;
  /** The drawn step 2 of Confirm identity (V521): recorded with the ticket when staff confirm who the person is. */
  visitType?:string|null;paymentIntent?:string|null;payLaterReason?:string|null;
@@ -74,8 +77,8 @@ export type ActivePoint={pointId:string;nameEn:string;nameFr:string;department?:
 /** Server-side day counts (uncapped; total/byHour/byChannel/byPoint exclude CANCELLED). Absent on older servers. */
 export type DayCounts={total:number;byStage:Partial<Record<"TO_CONFIRM"|"AT_CASHIER"|"WAITING"|"CALLED"|"SEEN"|"REMOVED",number>>;byHour:Record<string,number>;
  byChannel:Partial<Record<"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT",number>>;byPoint:{pointId:string;nameEn:string;nameFr:string;arrivals:number;queued:number;seen:number}[]};
-export type Day={arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[];lastSevenDays?:{serviceDay:string;arrivals:number}[];
- /** True when the list was cut at the server's limit (500). */
+export type Day={serviceDay?:string;arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[];lastSevenDays?:{serviceDay:string;arrivals:number}[];
+ /** True when the list was cut at the server's limit. */
  truncated?:boolean;counts?:DayCounts};
 /** A count shown on a tile or sheet: the server count when present, else the list count, as "N+" when the list was cut. */
 export function shownCount(day:Day,server:number|undefined,listCount:number):number|string{
@@ -99,6 +102,12 @@ export {ticketNo} from "../../../lib/consultation/ticket-no";
 export function reason(a:Arrival,lang:Lang){
  const x=a.answers?.find(v=>v.value&&v.value!=="YES"&&v.value!=="NO");
  return x?(lang==="fr"?x.valueFr:x.valueEn)??x.value:a.bookingReason??"";
+}
+/** The day an arrival still waiting from before today came ("Yesterday" or its date); null for today's. Its number belongs to that day. */
+export function earlierDay(a:Arrival,day:Day|null,lang:Lang):string|null{
+ if(!day?.serviceDay||!a.serviceDay||a.serviceDay>=day.serviceDay)return null;
+ const gap=Math.round((Date.parse(day.serviceDay)-Date.parse(a.serviceDay))/86_400_000);
+ return gap===1?(lang==="fr"?"Hier":"Yesterday"):a.serviceDay.split("-").reverse().join("/");
 }
 export const initials=(n:string)=>n.split(/\s+/).filter(w=>/^\p{L}/u.test(w)).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 
@@ -303,20 +312,30 @@ export function useDisplayLocale(lang:"en"|"fr"):string{
 export const UNSAVED_WORDS={en:"You have unsaved changes. Leave anyway?",fr:"Des modifications ne sont pas enregistrées. Quitter quand même ?"} as const;
 /**
  * Leave-with-unsaved-changes warning (m01.reception.unsavedChangesWarning, default OFF). When ON and `dirty`, the browser asks on
- * reload/close (beforeunload), and an in-app link click (shell links included) asks with the browser confirm first. OFF: nothing changes.
+ * reload/close (beforeunload), and an in-app link click (shell links included) asks in the shared dialog first. OFF: nothing changes.
  */
 export function useUnsavedWarning(dirty:boolean,lang?:"en"|"fr"){
  const {unsavedChangesWarning:on}=useReceptionSettings();
  useEffect(()=>{
   if(!on||!dirty)return;
-  const unload=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
+  let leaving=false,asking=false;
+  const unload=(e:BeforeUnloadEvent)=>{if(leaving)return;e.preventDefault();e.returnValue="";};
   const click=(e:MouseEvent)=>{
    const a=(e.target as HTMLElement|null)?.closest?.("a[href]") as HTMLAnchorElement|null;
-   if(!a||a.target==="_blank"||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return;
+   if(leaving||!a||a.target==="_blank"||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return;
+   e.preventDefault();e.stopPropagation();
+   if(asking)return;
+   asking=true;
+   const l=lang??(document.documentElement.lang.startsWith("fr")?"fr":"en"),leaveWords=l==="fr"?"Quitter la page":"Leave the page";
    document.documentElement.dataset.receptionUnsavedDialog="open";   // data-reception-unsaved-dialog hook while the question is shown
-   const leave=window.confirm(UNSAVED_WORDS[lang??(document.documentElement.lang.startsWith("fr")?"fr":"en")]);
-   delete document.documentElement.dataset.receptionUnsavedDialog;
-   if(!leave){e.preventDefault();e.stopPropagation();}
+   void confirmAccessible(UNSAVED_WORDS[l],l,{title:leaveWords,confirmLabel:leaveWords,tone:"danger"}).then(leave=>{
+    asking=false;delete document.documentElement.dataset.receptionUnsavedDialog;
+    if(!leave)return;
+    // The same link is followed again, so the app's own navigation runs; a link that is no longer on the page is opened by its address.
+    leaving=true;
+    if(a.isConnected)a.click();else window.location.assign(a.href);
+    window.setTimeout(()=>{leaving=false;},1000);
+   });
   };
   addEventListener("beforeunload",unload);document.addEventListener("click",click,true);
   return()=>{removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};

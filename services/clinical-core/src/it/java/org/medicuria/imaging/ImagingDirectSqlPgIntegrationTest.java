@@ -133,7 +133,7 @@ final class ImagingDirectSqlPgIntegrationTest {
  }
 
  @Test void screeningReviewSeparationAndLifecycleEvidenceRulesHoldInTheDatabase()throws Exception{
-  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();
+  ready();s.fixtures();s.seedConfiguration("CT");s.secondReviewOn();UUID p=s.patient();
   var rq=s.who(s.requester,REQUESTER);
   UUID req=s.svc(rq).createRequest(rq,UUID.randomUUID(),request(p,"CT","REFERRED_TO_REVIEWER"),s.now).id();
   String review="INSERT INTO imaging_screening_reviews (tenant_id,facility_id,review_id,command_id,request_id,reviewer_id,decision,reason_code,reviewed_at,authorization_ref) VALUES (?,?,gen_random_uuid(),gen_random_uuid(),?,?,'APPROVED','SYN_OK',now(),'SYNTH-AUTH-REF-0001')";
@@ -141,6 +141,10 @@ final class ImagingDirectSqlPgIntegrationTest {
   assertTrue(ownerMsg(review,s.tenant,s.fac,req,s.requester).contains("separation of duties: the screening reviewer must differ"));
   assertTrue(actorMsg(rq,review,s.tenant,s.fac,req,s.requester).contains("separation of duties: the screening reviewer"),"the trigger, not the policy, refuses the requester");
   assertTrue(blocked(s.who(s.reviewer,REVIEWER),review,s.tenant,s.fac,req,s.requester),"reviewer_id is the session actor");
+  // V1232: the database writes the rule in force on the review.
+  UUID stamped=s.svc(rq).createRequest(rq,UUID.randomUUID(),request(p,"CT","REFERRED_TO_REVIEWER"),s.now).id();var reviewer=s.who(s.reviewer,REVIEWER);
+  s.svc(reviewer).reviewScreening(reviewer,UUID.randomUUID(),stamped,"APPROVED","SYN_OK",s.now);
+  assertEquals("true",s.str("SELECT second_person_required::text FROM imaging_screening_reviews WHERE request_id=?",stamped));
   // screening state cannot be flipped without a review row; lifecycle cannot jump or skip its evidence
   assertTrue(blocked(rq,"UPDATE imaging_requests SET screening_state='REVIEW_APPROVED',version=version+1 WHERE request_id=?",req));
   assertTrue(ownerBlocked("UPDATE imaging_requests SET screening_state='REVIEW_APPROVED',version=version+1 WHERE request_id=?",req));

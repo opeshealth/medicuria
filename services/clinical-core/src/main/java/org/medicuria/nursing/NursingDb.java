@@ -66,6 +66,14 @@ public final class NursingDb {
   exec(c,"INSERT INTO nursing_audit_chain (tenant_id,facility_id,seq,event_id,command_id,actor_id,operation,aggregate_type,aggregate_id,authorization_ref,occurred_at,prev_hash,entry_hash) VALUES (?,?,1,?,?,?,?,?,?,?,transaction_timestamp(),repeat('0',64),repeat('0',64))",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),command,a.actorId(),operation,aggregateType,aggregateId,authRef);
  }
+ /** The patient is one of the caller's own (where the caller works with a list), exists and was not merged into another record. */
+ public static void checkPatient(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
+  ownPatient(a,patient);
+  checkPatient(c,patient);
+ }
+ static void ownPatient(TrustedAccessContext a,UUID patient){
+  if(org.medicuria.security.PatientScopePolicy.outsideOwnPatients(a,patient))throw new Refused("permission_denied");
+ }
  public static void checkPatient(Connection c,UUID patient) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT identity_status FROM patient_master_index WHERE patient_id=?")){
    s.setQueryTimeout(5);s.setObject(1,patient);

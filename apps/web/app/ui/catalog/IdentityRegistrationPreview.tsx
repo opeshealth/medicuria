@@ -1,4 +1,5 @@
 "use client";
+/** Preview of the sign-in and registration screens for design review. Nothing typed here is saved or sent. */
 
 import {ChevronLeft,ChevronRight,CircleHelp,Eraser,Eye,Filter,FilterX,Lock} from "lucide-react";
 import {useEffect,useId,useRef,useState} from "react";

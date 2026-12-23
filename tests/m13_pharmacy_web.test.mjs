@@ -5,7 +5,7 @@ import * as ph from "../apps/web/lib/pharmacy/proxy-policy.ts";
 const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-const NOT_BROWSER=new Set(["put /feed/orders/{order}","post /feed/stop-requests","post /exceptions/sweep"]);
+const NOT_BROWSER=new Set(["put /feed/orders/{order}","post /feed/stop-requests"]);
 
 test("the pharmacy BFF is dark by default and needs BOTH settings",()=>{
  assert.equal(ph.pharmacyModuleState({}),"module_not_authorized");
@@ -39,15 +39,15 @@ test("the BFF allows exactly the documented browser routes",()=>{
  let browser=0;
  for(const [path,ops] of Object.entries(spec.paths))for(const method of Object.keys(ops)){
   const rel=path.slice(base.length-1);
-  const concrete=path.slice(base.length).replaceAll(/\{(id|order)\}/g,ID).replace("{kind}","PRODUCT_CONTROL").replace("{days}","7");
+  const concrete=path.slice(base.length).replaceAll(/\{(id|order)\}/g,ID).replace("{kind}","PRODUCT_CONTROL").replace("{days}","7").replace("{from}","2026-12-01").replace("{to}","2026-12-31");
   if(NOT_BROWSER.has(method+" "+rel)){assert.ok(!ph.policy("POST",concrete)&&!ph.policy("GET",concrete)||concrete.startsWith("config/PRODUCT"),concrete);continue;}
   browser++;
   assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
   assert.equal(ph.upstreamRoute(concrete),base+concrete);
  }
- // 70 = the 73 contract routes less the three that are never open to a browser. The latest: stops/{id}/confirmation, exceptions/{id}/retry-stop, low-stock.
- assert.equal(browser,70);
- for(const r of ["feed/orders/"+ID,"feed/stop-requests","exceptions/sweep","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
+ // 78 = the 80 contract routes less the two service feeds. The latest: tell-doctor, not-supplied, given-in-error, ward stock, the controlled register, and the check for overdue releases.
+ assert.equal(browser,78);
+ for(const r of ["feed/orders/"+ID,"feed/stop-requests","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
  // Settings form on M13-S03 (gaps-forms): propose, independent review and retire go through the BFF; the service keeps maker-checker and the audit.
  for(const r of ["config/PRODUCT_CONTROL","config/RELEASE_TIMING","config/versions/"+ID+"/review","config/versions/"+ID+"/retire"])assert.ok(ph.policy("POST",r),r);
  assert.ok(!ph.policy("POST","config/lower_case")&&!ph.policy("POST","config/versions/"+ID));

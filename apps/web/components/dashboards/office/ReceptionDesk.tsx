@@ -13,9 +13,8 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {PointPosters} from "../../consultation/PointPosters";
 import {readPlaces,usePointPlace,type PointPlace} from "../../consultation/PointDoor";
 import {POINTS_BASE,checkInUrl,readPoints,request,type Point} from "../../../lib/consultation/admin";
-import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityZone,homeTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {facilityDay} from "../../../lib/facility-format";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
@@ -26,7 +25,7 @@ import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {List,ticketNo as screenNo,useReceptionSettings as usePlaceLists,type Col} from "./reception-kit";   // check-in points, phone and waiting room screen pages
 import {alertOutcome} from "../../../lib/alert-outcome";
-import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,getJson,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
 import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_VIEWS} from "./reception-views";
@@ -134,6 +133,9 @@ function useNamedDay(state:DayState,mayRead:boolean):DayState{
  },[key,state]);
  return useMemo(()=>state.kind==="ready"?{kind:"ready",day:{...state.day,arrivals:withPatientNames(state.day.arrivals,names)}}:state,[state,names]);
 }
+/** The handover notes counted at the last visit to the home: the yellow note keeps its place on return, while they are counted again. */
+let lastNotes:number|null=null;
+if(typeof window!=="undefined"&&typeof window.addEventListener==="function")window.addEventListener("medicuria:session-reset",()=>{lastNotes=null;});
 /** Stages counted as "In the queue": in the queue, or waiting for triage or vital signs. */
 const WAITING_STAGES=new Set(["WAITING","AWAITING_TRIAGE","AWAITING_VITALS"]);
 /* The check-in points (M03 consultation points). */
@@ -227,9 +229,9 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
  // A registered patient added at the desk arrives with a record, not a declared name: the registry names them, once for every list, sheet and search.
  const day=useNamedDay(unnamedDay,can("M01"));
  /* The drawn yellow handover note: the count of open handover notes for this desk (M10 inbox read). Nothing while it is read (null); "failed" says so. */
- const [hoCount,setHoCount]=useState<number|"failed"|null>(null);
+ const [hoCount,setHoCount]=useState<number|"failed"|null>(()=>lastNotes);
  useEffect(()=>{if(!arrivals||!canHandover)return;let live=true;
-  void nursingCall("GET","handover-notes",undefined,"scope=inbox&limit=100").then(r=>{if(live)setHoCount(r.ok&&Array.isArray(r.data.notes)?r.data.notes.length:"failed");}).catch(()=>{if(live)setHoCount("failed");});
+  void nursingCall("GET","handover-notes",undefined,"scope=inbox&limit=100").then(r=>{if(!live)return;const n=r.ok&&Array.isArray(r.data.notes)?r.data.notes.length:null;lastNotes=n;setHoCount(n??"failed");}).catch(()=>{if(live)setHoCount("failed");});
   return()=>{live=false;};},[arrivals,canHandover]);
  /* The drawing's toast on the home: one short line (SavedNotice). */
  const said=useSavedNotice(),setSaid=said.say;
@@ -348,7 +350,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
       <tbody>{atDesk.map(a=><tr key={a.arrivalId} data-arrival={a.arrivalId}>
        <td data-label={t.number}><b>{ticketNo(a.queueNumber)}</b></td>
        <td data-label={t.person}><Who name={a.declaredName||"—"} sub={reason(a,lang)}/></td>
-       <td data-label={t.cameBy}>{t[a.channel]??a.channel} · {showTime(a.recordedAt,{part:"time"})}</td>
+       <td data-label={t.cameBy}>{t[a.channel]??a.channel} · {homeTime(a.recordedAt,{part:"time"})}</td>
        <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
         ?(canIdentify?<Link href={identifyHref(a)} className="button-primary" onClick={e=>workspaceNavigationIntent(e,identifyHref(a))}><IdCard aria-hidden="true"/><span>{t.confirm}</span></Link>
          :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
@@ -364,7 +366,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
        const pid=apptPatient(a);
        const name=(pid?apptNames[pid]:null)||"—";
        const ok=a.status==="CONFIRMED";
-       const at=typeof a.startsAt==="string"?showTime(a.startsAt,{part:"time"}):"—";
+       const at=typeof a.startsAt==="string"?homeTime(a.startsAt,{part:"time"}):"—";
        return <Line key={String(a.appointmentId??a.id??k)} title={at+" · "+name} sub={apptLine(a,lang)}
         right={<Pill tone={ok?"ok":"warn"}>{statusText(a.status,lang)}</Pill>}/>;})}
     </Box>
@@ -406,7 +408,7 @@ function Activity({list,entries,t}:{list:Arrival[];entries:QEntry[];t:T}){
    return a&&e.calledAt?[{key:"called-"+a.arrivalId,at:e.calledAt,text:words(a,door?t.calledTo.replace("{d}",door):t.calledNow)}]:[];}),
  ].sort((x,y)=>Date.parse(y.at)-Date.parse(x.at)).slice(0,6);
  return lines.length===0?<p className="g">{t.nothing}</p>
-  :<>{lines.map(l=><div key={l.key} className="cx-line"><span>{l.text}</span><b>{showTime(l.at,{part:"time"})}</b></div>)}</>;
+  :<>{lines.map(l=><div key={l.key} className="cx-line"><span>{l.text}</span><b>{homeTime(l.at,{part:"time"})}</b></div>)}</>;
 }
 const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"]);
 const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
@@ -443,11 +445,6 @@ function AlertNurse({t,lang}:{t:T;lang:Lang}){
  const msg=st==="sent"?t.alertSent:st==="held"?t.alertHeld:st==="unsure"?t.alertUnsure:st==="failed"?t.alertFailed:st==="denied"?t.alertDenied:"";
  return <><button type="button" className="button-secondary" disabled={st==="busy"} aria-busy={st==="busy"} title={msg||undefined} onClick={()=>void send()} data-reception-action="alert-nurse">
   <Ambulance aria-hidden="true"/><span>{t.alertNurse}</span></button><SavedNotice notice={{text:msg,error:st!=="sent",clear:()=>setSt("idle")}} className="toast" data={{"data-reception-said":""}}/></>;
-}
-/** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
-function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){
- return <button type="button" className={primary?"button-primary":"button-secondary"} disabled title={t.notYet} data-reception-action={data} data-not-available>
-  <I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.notYet})</span></button>;
 }
 function Line({title,sub,right,href,onOpen}:{title:string;sub:string;right:ReactNode;href?:string;onOpen?:()=>void}){
  const body=<><span>{title}<small>{sub}</small></span><b>{right}</b></>;
@@ -513,7 +510,7 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
   const intent=p.pointId+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   setBusy(p.pointId);setError("");
   const r=await request(POINTS_BASE+"/points/"+p.pointId,{body,headers:{...csrfHeader(),"Idempotency-Key":key}});
-  setBusy("");if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  setBusy("");if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
   if(!r.ok)setError(r.status===409?w.stale:r.status===403?w.forbidden:w.unknown);
   await load();
  }
@@ -584,27 +581,6 @@ function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|
 export function pointLinks(p:Pick<Point,"pointId"|"qrToken">,lang:Lang){
  const token=p.qrToken&&/^[A-Za-z0-9_-]{43}$/.test(p.qrToken)?p.qrToken:null;
  return {screen:"/queue-display?point="+encodeURIComponent(p.pointId)+"&lang="+lang,phone:token?"/check-in?point="+token+"&lang="+lang:null};
-}
-function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:string;onPrint:()=>void}){
- const t=TEXT[lang],{departments}=usePlaceLists();
- const where=placeWords(t,usePointPlace(p.pointId,p.revision));
- const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
- const printable=!!p.qrToken;   // as drawn: a closed point keeps its poster and door card printable
- const adminAct=(icon:LucideIcon,label:string,data:string)=>{const I=icon;return admin
-  ?<Link href={admin} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,admin)} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></Link>
-  :<button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></button>;};
- return <tr data-point={p.pointId}>
-  <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,departmentWord(p.department,lang,departments)].filter(Boolean).join(" · ")}</small></td>
-  <td data-label={t.place}>{where||t.notSet}</td>
-  <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small>{others.join(", ")||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>}</td>
-  <td data-label={t.state}><Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill></td>
-  <td data-label={t.action}><div className="rc-row-acts">
-   <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:t.noQr} onClick={onPrint} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span></button>
-   <button type="button" className="button-secondary" disabled={!printable} title={printable?undefined:t.noQr} onClick={onPrint} data-point-door-card><DoorOpen aria-hidden="true"/><span>{t.doorCard}</span></button>
-   {adminAct(Pencil,t.edit,"edit")}
-   {adminAct(p.active?Lock:LockOpen,p.active?t.closePoint:t.openPoint,"toggle")}
-  </div></td>
- </tr>;
 }
 
 /** Patient phone as drawn (phonePage()): what a patient sees after scanning, inside a phone frame. It is the point's real check-in page

@@ -1,6 +1,6 @@
 "use client";
 /** The smaller screens of 11-payroll.html: payslips, declarations and entries, reports, settings, notifications and help. */
-import {BarChart3,Bell,Book,CalendarDays,Check,CheckCheck,CircleCheck,Clock,Eye,FileBadge,HelpCircle,Lock,Notebook,Printer,Receipt,Settings,Banknote} from "lucide-react";
+import {BarChart3,Bell,Book,CalendarDays,Check,CheckCheck,Clock,Eye,FileBadge,HelpCircle,Lock,Notebook,Printer,ReceiptText as Receipt,Settings,Banknote,Undo2} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {csrfHeader} from "../../../lib/clinical-bff";
@@ -15,7 +15,7 @@ import {fmtTime} from "../ui";
 import {runPeriod,runTone,type Run} from "./data";
 import {componentsDoc,payslipDoc,yearDoc} from "./docs";
 import {useRunLines} from "./hooks";
-import {Crumb,Failed,M24,NotConnected,PayBtn,PayHead,PayList,refusal,useApi,usePay,usePayRole,type PayRow} from "./kit";
+import {Crumb,Failed,M24,PayBtn,PayHead,PayList,refusal,useApi,usePay,usePayRole,type PayRow} from "./kit";
 import {DeclCell,DeptChart,FilingForm,MethodChart,MonthChart,useDeclarations} from "./Catalogue";
 import {gridDoc,journalDoc,loansDoc,returnDoc,type AdvanceRow,type GradeRow,type JournalData,type ReturnData} from "./printouts";
 import {payHref} from "./routes";
@@ -183,7 +183,7 @@ export function PaySettings(){
    </section>
    <div className="su-bar"><span>{changed.length?l(`${changed.length} change(s) not sent`,`${changed.length} changement(s) non envoyé(s)`):t("settings.noChange")}</span>
     <input placeholder={t("settings.reasonFor")} aria-label={t("c.reason")} value={why} onChange={e=>setWhy(e.target.value)} maxLength={300}/>
-    <PayBtn label={t("settings.discard")} icon={CircleCheck} reason={changed.length?null:t("settings.nothingToDiscard")} onClick={()=>{setDraft({});setErr(null);}}/>
+    <PayBtn label={t("settings.discard")} icon={Undo2} reason={changed.length?null:t("settings.nothingToDiscard")} onClick={()=>{setDraft({});setErr(null);}}/>
     <PayBtn kind="p" label={t("c.sendApproval")} icon={Check} need={M24.rosterManage} busy={busy} reason={changed.length?null:t("settings.noChange")} onClick={()=>void send()}/></div></div>
   </div>
   {/* Changes waiting for a second person (drawing 9-hr: "Change waiting for approval", "Approve change"). The service refuses the proposer
@@ -222,7 +222,7 @@ export function Notifications(){
   let key=keys.current.get(id);if(!key){key=uuidV4();keys.current.set(id,key);}
   try{
    const r=await fetch("/api/operations/proxy/connectors/M37/"+encodeURIComponent(id)+"/acknowledge",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:"{}"});
-   if(r.status>0&&r.status<500)keys.current.delete(id);
+   if(r.status>0&&r.status<500&&r.status!==401)keys.current.delete(id);
    return r.ok;
   }catch{return false;}
  },[]);

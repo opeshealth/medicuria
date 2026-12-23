@@ -1,3 +1,7 @@
+/**
+ * Staff sign-out. It needs the page's own origin and form token, reports the end of the session so a copied token is not renewed, and clears every
+ * session cookie.
+ */
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig,opsCookieOptions}
  from "../../../../../lib/operations-auth";

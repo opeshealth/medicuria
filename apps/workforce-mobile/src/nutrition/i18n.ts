@@ -1,26 +1,26 @@
-import { ApiError } from '../api/client';
-import { NotInMedicuria } from '../medicuria/gateway';
+/** Words of diets and meals in English and French. */
+import { answerWords } from '../ward/answers';
 import { useA11y } from '../a11y/A11yProvider';
 
-const en = {
-  dietTitle: 'Diet orders', kitchenTitle: 'Meal delivery', loading: 'Loading…', retry: 'Retry', loadError: 'Could not load.', refused: 'Refused',
+export const en = {
+  dietTitle: 'Diet orders', kitchenTitle: 'Meal delivery', loading: 'Loading…', retry: 'Retry', loadError: 'Could not load.',
   notYet: 'Not available in Medicuria yet', allWards: 'All wards', ward: 'Ward', bed: 'Bed', noPatients: 'No admitted patients on this list.',
   noTrays: 'No trays on the way for this ward.', diet: 'Diet', texture: 'Texture', meal: 'Meal', mealStatus: 'Meal status', order: 'Order',
   noOrder: 'No diet order', allergies: 'Allergies', nka: 'No known allergies', allergyUnknown: 'Allergies not recorded', fasting: 'Fasting',
   open: 'Open', back: 'Back', patient: 'Patient', orders: 'Diet orders', meals: 'Recent meals', change: 'Change diet order',
   reason: 'Reason for the change', timing: 'Meals', instructions: 'Special instructions', submit: 'Submit change', cancel: 'Cancel',
   submitted: 'Change submitted. Another authorised person must approve it before the kitchen uses it.',
-  onlyApproved: 'Only an approved order can be changed.', assessmentNone: 'Nutrition assessments are not recorded in Medicuria yet.',
+  assessmentNone: 'Nutrition assessments are not recorded in Medicuria yet.',
   allergyAlert: 'Allergy', allergyDetail: 'Check the tray against these allergies before giving it.', exceptions: 'Needs attention',
-  deliver: 'Mark delivered', scanLabel: 'Patient wristband (scan or type)', method: 'Identity check', scan: 'Scan', stopScan: 'Stop',
-  cameraDenied: 'Camera not allowed. Type the code instead.', delivered: 'Delivered.', scanRequired: 'Scan or type the wristband first.',
+  deliver: 'Mark delivered', scanLabel: 'Patient wristband (scan or type)', method: 'Identity check',
+  delivered: 'Delivered.', scanRequired: 'Scan or type the wristband first.',
   tray: 'Tray', inTransit: 'On the way', allergyUnavailable: 'Allergy list could not be loaded. Check the tray label and the patient before serving.', allergyFor: 'Allergies for',
   codes: {
     stale_version: 'Someone else changed this. It has been reloaded.', invalid_transition: 'This is no longer at that step. It has been reloaded.',
     reason_required: 'Give a reason (up to 300 characters).', diet_contradictory: 'The diet and texture do not go together.',
     meal_timing_required: 'Choose at least one meal.', invalid_order: 'The order was not accepted.', pending_order_exists: 'A change is already waiting for approval.',
     patient_not_admitted: 'The patient is not admitted.', identity_confirmation_required: 'Scan or type the wristband first.',
-    identity_mismatch: 'Wrong patient. The meal is held and the nurse in charge has been told.', diet_safety_block: 'Blocked for safety. The meal is held.',
+    identity_mismatch: 'Wrong patient. The meal is held. Tell the nurse in charge now.', diet_safety_block: 'Blocked for safety. The meal is held.',
     setting_not_approved: 'A hospital nutrition setting is not approved yet.', consent_denied: 'The patient’s consent does not allow this.',
     invalid_effective_window: 'The order dates are not valid.', not_found: 'Not found.', idempotency_collision: 'Try again.',
   } as Record<string, string>,
@@ -37,25 +37,25 @@ const en = {
 };
 type NutStrings = typeof en;
 
-const fr: NutStrings = {
-  dietTitle: 'Régimes', kitchenTitle: 'Distribution des repas', loading: 'Chargement…', retry: 'Réessayer', loadError: 'Chargement impossible.', refused: 'Refusé',
+export const fr: NutStrings = {
+  dietTitle: 'Régimes', kitchenTitle: 'Distribution des repas', loading: 'Chargement…', retry: 'Réessayer', loadError: 'Chargement impossible.',
   notYet: 'Pas encore disponible dans Medicuria', allWards: 'Tous les services', ward: 'Service', bed: 'Lit', noPatients: 'Aucun patient hospitalisé dans cette liste.',
   noTrays: 'Aucun plateau en route pour ce service.', diet: 'Régime', texture: 'Texture', meal: 'Repas', mealStatus: 'État du repas', order: 'Prescription',
   noOrder: 'Aucune prescription de régime', allergies: 'Allergies', nka: 'Aucune allergie connue', allergyUnknown: 'Allergies non renseignées', fasting: 'À jeun',
   open: 'Ouvrir', back: 'Retour', patient: 'Patient', orders: 'Prescriptions de régime', meals: 'Repas récents', change: 'Modifier le régime',
   reason: 'Motif de la modification', timing: 'Repas', instructions: 'Consignes particulières', submit: 'Envoyer la modification', cancel: 'Annuler',
   submitted: 'Modification envoyée. Une autre personne habilitée doit l’approuver avant que la cuisine l’utilise.',
-  onlyApproved: 'Seule une prescription approuvée peut être modifiée.', assessmentNone: 'Les évaluations nutritionnelles ne sont pas encore enregistrées dans Medicuria.',
+  assessmentNone: 'Les évaluations nutritionnelles ne sont pas encore enregistrées dans Medicuria.',
   allergyAlert: 'Allergie', allergyDetail: 'Vérifiez le plateau au regard de ces allergies avant de le servir.', exceptions: 'À vérifier',
-  deliver: 'Marquer livré', scanLabel: 'Bracelet du patient (scanner ou saisir)', method: 'Vérification d’identité', scan: 'Scanner', stopScan: 'Arrêter',
-  cameraDenied: 'Caméra non autorisée. Saisissez le code.', delivered: 'Livré.', scanRequired: 'Scannez ou saisissez d’abord le bracelet.',
+  deliver: 'Marquer livré', scanLabel: 'Bracelet du patient (scanner ou saisir)', method: 'Vérification d’identité',
+  delivered: 'Livré.', scanRequired: 'Scannez ou saisissez d’abord le bracelet.',
   tray: 'Plateau', inTransit: 'En route', allergyUnavailable: 'Liste des allergies indisponible. Vérifiez l’étiquette du plateau et le patient avant de servir.', allergyFor: 'Allergies de',
   codes: {
     stale_version: 'Quelqu’un d’autre a modifié ceci. Rechargé.', invalid_transition: 'Cette étape est dépassée. Rechargé.',
     reason_required: 'Indiquez un motif (300 caractères au plus).', diet_contradictory: 'Le régime et la texture ne sont pas compatibles.',
     meal_timing_required: 'Choisissez au moins un repas.', invalid_order: 'La prescription n’a pas été acceptée.', pending_order_exists: 'Une modification attend déjà son approbation.',
     patient_not_admitted: 'Le patient n’est pas hospitalisé.', identity_confirmation_required: 'Scannez ou saisissez d’abord le bracelet.',
-    identity_mismatch: 'Mauvais patient. Le repas est bloqué et l’infirmier responsable est prévenu.', diet_safety_block: 'Bloqué par sécurité. Le repas est retenu.',
+    identity_mismatch: 'Mauvais patient. Le repas est bloqué. Prévenez l’infirmier responsable maintenant.', diet_safety_block: 'Bloqué par sécurité. Le repas est retenu.',
     setting_not_approved: 'Un paramètre nutrition de l’hôpital n’est pas encore approuvé.', consent_denied: 'Le consentement du patient ne le permet pas.',
     invalid_effective_window: 'Les dates de la prescription ne sont pas valides.', not_found: 'Introuvable.', idempotency_collision: 'Réessayez.',
   },
@@ -74,14 +74,4 @@ const fr: NutStrings = {
 export function useNutT(): NutStrings { return useA11y().language === 'fr' ? fr : en; }
 export const word = (t: NutStrings, code?: string | null) => (code ? (t.words[code] ?? code) : '—');
 
-export function nutError(t: NutStrings, e: unknown): string {
-  if (e instanceof NotInMedicuria) return `${t.notYet}: ${e.feature}`;
-  if (e instanceof ApiError) {
-    const d = e.data as { error?: unknown } | undefined;
-    const code = d && typeof d.error === 'string' ? d.error : null;
-    if (code && t.codes[code]) return t.codes[code];
-    if (e.status === 403 || e.status === 503) return e.message;
-    return `${t.refused} (${e.status}${code ? ` ${code}` : ''}): ${e.message}`;
-  }
-  return e instanceof Error ? e.message : t.loadError;
-}
+export function nutError(t: NutStrings, e: unknown): string { return answerWords(t, t === fr, e); }

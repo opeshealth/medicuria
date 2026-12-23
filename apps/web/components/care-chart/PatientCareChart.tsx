@@ -8,6 +8,7 @@
  */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {Dw2} from "../drawn/Dw2";
+import {inChart} from "../../lib/patients/chart-of.mjs";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,ClipboardCheck,Droplets,ExternalLink,HeartPulse,ListChecks,Pill,Printer,RefreshCw,Stethoscope,type LucideIcon} from "lucide-react";
@@ -38,7 +39,7 @@ type Period="visit"|"24h"|"72h"|"7d";
 type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable"|"novisit";
 type SourceKey="medication"|"observation"|"nursing"|"transfusion";
 type Item={code:string;value:string;unit:string;status:string;interpretation:string|null};
-type Entry={key:string;kind:Kind;status:string;title:string;at:string;timeKind:string;amount:string;route:string;site:string;actor:string|null;reason:string;late:boolean;encounter:string|null;detail?:string;flag?:string;items?:Item[]};
+type Entry={key:string;kind:Kind;status:string;title:string;at:string;timeKind:string;amount:string;route:string;site:string;actor:string|null;reason:string;late:boolean;givenLate?:boolean;encounter:string|null;detail?:string;flag?:string;items?:Item[]};
 type Value={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;interpretation:string|null;encounter:string};
 type Source={phase:Phase;partial:boolean;entries:Entry[]};
 type Read={ok:true;body:unknown}|{ok:false;failure:"login"|"denied"|"off"|"unavailable"};
@@ -88,8 +89,10 @@ export default function PatientCareChart(){
  const visitRows=visits.rows;
  const current=useMemo(()=>{
   const handed=visitRows.find(r=>r.encounterId===handedVisit);
-  return handed&&(handed.stage==="ACTIVE"||handed.stage==="DISCHARGE_PLANNED")?handed:currentEncounter(visitRows);
- },[visitRows,handedVisit]);
+  return handed&&(handed.stage==="ACTIVE"||handed.stage==="DISCHARGE_PLANNED")?handed:currentEncounter(visitRows.filter(r=>r.patientId===patient.toLowerCase()));
+ },[visitRows,handedVisit,patient]);
+ // The visits of a record merged into this one are read under that record's id; the current visit is always one of this record.
+ const ownerOf=useCallback((e:string)=>visitRows.find(r=>r.encounterId===e)?.patientId??patient.toLowerCase(),[visitRows,patient]);
  const chosenPeriod:Period=period??defaultPeriod(current);
  const span=useMemo(()=>periodWindow(chosenPeriod,now,current),[chosenPeriod,now,current]);
  const encounters=useMemo(()=>encountersToRead(visitRows,chosenPeriod,span,current),[visitRows,chosenPeriod,span,current]);
@@ -99,11 +102,11 @@ export default function PatientCareChart(){
   if(!uuid.test(patient))return;
   const abort=new AbortController(),{signal}=abort,p=patient.toLowerCase();
   setNow(Date.now());setVisits({phase:"loading",rows:[]});setMed(LOADING);setBlood(LOADING);
-  void bff<{items?:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+p).then(r=>{
+  void bff<{items?:EncounterRow[]}>("beds","GET","encounter-worklist-chart/"+p).then(r=>{
    if(signal.aborted)return;
    const items=r.ok?r.data?.items:null;
    if(!r.ok){setVisits({phase:failureOf(r.status,r.error),rows:[]});return;}
-   setVisits(Array.isArray(items)&&items.every(x=>x&&x.patientId===p&&uuid.test(x.encounterId)&&typeof x.stage==="string")?{phase:"ready",rows:items}:{phase:"unavailable",rows:[]});
+   setVisits(Array.isArray(items)&&items.every(x=>x&&inChart(x,p)&&uuid.test(x.encounterId)&&typeof x.stage==="string")?{phase:"ready",rows:items}:{phase:"unavailable",rows:[]});
   });
   void (async()=>{
    const r=await getJson("/api/dose-administration/proxy/mar/"+p,signal);
@@ -140,9 +143,9 @@ export default function PatientCareChart(){
   void (async()=>{
    const outcomes:Read[]=[],found:Value[]=[];
    await Promise.allSettled(encounters.flatMap(e=>OBSERVATION_CODES.map(async c=>{
-    const r=await getJson("/api/clinical/longitudinal/"+p+"/"+e+"/observations?code="+encodeURIComponent(c.code)+"&limit=100",signal);
+    const r=await getJson("/api/clinical/longitudinal/"+ownerOf(e)+"/"+e+"/observations?code="+encodeURIComponent(c.code)+"&limit=100",signal);
     const answer=r.ok?r.body as {patientId?:unknown;encounterId?:unknown;data?:{observations?:unknown}}:null;
-    const rows=answer&&answer.patientId===p&&answer.encounterId===e&&Array.isArray(answer.data?.observations)?answer.data.observations as unknown[]:null;
+    const rows=answer&&answer.patientId===ownerOf(e)&&answer.encounterId===e&&Array.isArray(answer.data?.observations)?answer.data.observations as unknown[]:null;
     outcomes.push(rows?r:r.ok?{ok:false,failure:"unavailable"}:r);
     if(rows)found.push(...observationEntries(rows,e).values as Value[]);
    })));
@@ -168,11 +171,12 @@ export default function PatientCareChart(){
    }));
    if(signal.aborted)return;
    const details:Record<string,unknown>={};
+   const owners=[...new Set([p,...encounters.map(ownerOf)])];
    const typed=tasks as Parameters<typeof tasksNeedingDetail>[0];
-   await Promise.allSettled(tasksNeedingDetail(typed,p).map(async id=>{const r=await getJson("/api/nursing/proxy/tasks/"+id,signal);if(r.ok)details[id]=r.body;}));
+   await Promise.allSettled(owners.flatMap(o=>tasksNeedingDetail(typed,o)).map(async id=>{const r=await getJson("/api/nursing/proxy/tasks/"+id,signal);if(r.ok)details[id]=r.body;}));
    if(signal.aborted)return;
    const state=combineReads(outcomes.map(o=>o.ok?{ok:true}:{ok:false,failure:o.failure}));
-   setCare({phase:state.phase as Phase,partial:state.partial,entries:nursingEntries(typed,details as Parameters<typeof nursingEntries>[1],p) as Entry[]});
+   setCare({phase:state.phase as Phase,partial:state.partial,entries:owners.flatMap(o=>nursingEntries(typed,details as Parameters<typeof nursingEntries>[1],o) as Entry[])});
   })();
   return()=>abort.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -195,7 +199,8 @@ export default function PatientCareChart(){
  const handOff=(event:React.MouseEvent<HTMLAnchorElement>,encounter:string|null)=>{
   if(!isEncounterNavigation(event))return;
   setPatientHandoff(patient);
-  const visit=encounter??current?.encounterId??"";
+  // Never the visit of a merged record with this patient: the next screen may write.
+  const visit=(encounter&&ownerOf(encounter)===patient.toLowerCase()?encounter:current?.encounterId)??"";
   if(uuid.test(visit))setEncounterContext({patient,encounter:visit});
  };
  const who=(actor:string|null)=>actor?staffName(staff,actor,lang as Lang):t.nobody;
@@ -233,6 +238,7 @@ export default function PatientCareChart(){
    <div className={styles.entryStatus}>
     <Badge tone={statusTone(e.status)}>{t.status[e.status as keyof typeof t.status]??stateLabel(e.status,lang)}</Badge>
     {e.late&&<Badge tone="info">{t.lateEntry}</Badge>}
+    {e.givenLate&&<Badge tone="warning">{t.givenLate}</Badge>}
     {e.flag==="reaction"&&<Badge tone="urgent">{t.reaction}</Badge>}
     {href&&<Link href={href} className={styles.sourceLink} onClick={event=>handOff(event,e.encounter)}><ExternalLink className="icon-md" aria-hidden="true"/>{t.openSource}</Link>}
    </div>

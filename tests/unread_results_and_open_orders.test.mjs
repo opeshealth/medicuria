@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {criticalGap} from "../apps/web/lib/lab/critical-check.mjs";
+import {canMarkCritical,criticalGap} from "../apps/web/lib/lab/critical-check.mjs";
 import {parseOpenOrders,openOrderLines} from "../apps/web/lib/clinical/open-orders.mjs";
 import {vitalsLine} from "../apps/web/lib/clinical/vitals-line.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
@@ -105,4 +105,8 @@ test("vital signs: read, none recorded and could not be read are three different
  assert.equal(vitalsLine([ok("120","mmHg"),bad,ok("72","/min"),none,none],"en"),"BP 120/? mmHg · HR 72 /min · some could not be read");
  assert.equal(vitalsLine([none,none,bad,none,none],"en"),"Some could not be read");
  assert.match(read("apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx"),/setLine\(vitalsLine\(/);
+});
+test("a result in words can be marked critical by a person, once",()=>{
+ assert.equal(canMarkCritical({status:"ENTERED",criticalCheck:"NOT_EVALUATED"}),true);assert.equal(canMarkCritical({status:"ENTERED",criticalCheck:"MARKED"}),false);
+ const ui=readFileSync("apps/web/components/lab/drawn/LabFlow.tsx","utf8");assert.equal(ui.split("<MarkCritical r={r}/>").length-1,2,"when validating and when releasing");
 });

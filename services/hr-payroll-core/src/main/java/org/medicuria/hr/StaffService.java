@@ -30,7 +30,7 @@ public class StaffService {
  public record ContractRequest(String employerCode,String countryCode,String currency,String payBasis,String baseAmount,UUID positionId,LocalDate effectiveFrom,LocalDate effectiveTo){}
  public record AccountRequest(String accountToken,String accountMask){}
  /** HR "Edit details" of someone else's file (V536): names and the identity card. Blank means unchanged; sex is MALE or FEMALE only. */
- public record DetailsRequest(long expectedVersion,String givenName,String familyName,String sex,LocalDate birthDate,String nationality,String idCard,String maritalStatus){}
+ public record DetailsRequest(long expectedVersion,String givenName,String familyName,String sex,LocalDate birthDate,String nationality,String idCard,String maritalStatus,String idDocumentType){}
 
  /** The true hire date, or known=false when it is not known yet (V1542). */
  public record HireDateRequest(long expectedVersion,LocalDate hireDate,Boolean known){}
@@ -115,8 +115,13 @@ public class StaffService {
 
  public Map<String,Object> organisation(Actor a){
   a.require(Perm.STAFF_READ);
-  return db.scoped(a,()->m("departments",db.rows("SELECT id,code,name FROM medicuria_hr.departments ORDER BY code"),
-   "positions",db.rows("SELECT id,code,title,department_id FROM medicuria_hr.positions ORDER BY code")));
+  return db.scoped(a,()->{
+   var settings=FacilitySettings.current(db);String map=FacilitySettings.text(settings,"staff_id_department_letters"),hospital=FacilitySettings.text(settings,"staff_id_prefix");
+   List<Map<String,Object>> departments=db.rows("SELECT id,code,name FROM medicuria_hr.departments ORDER BY code");
+   // The letters a new staff ID of this department starts with: sign-in uses them for a person whose file has no staff ID yet.
+   for(Map<String,Object> d:departments)d.put("staffIdLetters",StaffIds.lettersFor((String)d.get("code"),map,hospital));
+   return m("departments",departments,
+   "positions",db.rows("SELECT id,code,title,department_id FROM medicuria_hr.positions ORDER BY code"));});
  }
 
  // ---------------------------------------------------------------- workforce records
@@ -131,7 +136,7 @@ public class StaffService {
    if(r.hireDate().isAfter(today().plusDays(366)))throw new Violation("effective_date_conflict",List.of("TOO_FAR_AHEAD"));
    if(db.rows("SELECT 1 FROM medicuria_hr.positions WHERE id=? AND department_id=?",r.positionId(),r.departmentId()).isEmpty())throw new Violation("not_found");
    if(r.staffNumber()!=null&&!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE staff_number=?",r.staffNumber()).isEmpty())throw new Violation("duplicate_record");
-   String staffId=nextStaffId(a);
+   String staffId=nextStaffId(a,r.departmentId());
    String staffNumber=r.staffNumber()==null?staffId:r.staffNumber();
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.staff(id,cell_id,facility_id,staff_id,staff_number,given_name,family_name,status,classification,department_id,position_id,user_ref,hire_date,last_effective_date,version,created_by) "+
@@ -141,11 +146,13 @@ public class StaffService {
    return new Reply(201,staff(a,id));
   });
  }
- /** Next staff ID for this hospital: the facility's prefix setting and the hospital-wide counter (row lock, so never repeated). */
- private String nextStaffId(Actor a){
-  String prefix=FacilitySettings.text(FacilitySettings.current(db),"staff_id_prefix");
+ /** Next staff ID for this hospital: the letters of the person's department and the hospital-wide counter (row lock, so never repeated). */
+ private String nextStaffId(Actor a,UUID department){
+  var settings=FacilitySettings.current(db);
+  String prefix=StaffIds.lettersFor((String)db.one("SELECT code FROM medicuria_hr.departments WHERE id=?",department).get("code"),
+   FacilitySettings.text(settings,"staff_id_department_letters"),FacilitySettings.text(settings,"staff_id_prefix"));
   db.jdbc.update("INSERT INTO medicuria_hr.staff_id_counters(cell_id) VALUES (?) ON CONFLICT DO NOTHING",a.cell());
-  Long next=db.jdbc.queryForObject("UPDATE medicuria_hr.staff_id_counters SET last_value=last_value+1 WHERE cell_id=? RETURNING last_value",Long.class,a.cell());
+  Long next=db.jdbc.queryForObject("UPDATE medicuria_hr.staff_id_counters SET last_value=GREATEST(last_value+1,?) WHERE cell_id=? RETURNING last_value",Long.class,StaffIds.FIRST_NUMBER,a.cell());
   return StaffIds.format(prefix,next);
  }
  /** The code is returned once and stored only as a hash; a replay of the same command confirms the issue with a null code. */
@@ -193,7 +200,9 @@ public class StaffService {
    "s.hire_date,s.hire_date_known,s.termination_date,s.last_effective_date,s.version,s.updated_at FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id "+
    "JOIN medicuria_hr.positions p ON p.id=s.position_id WHERE s.id=?",id);
  }
- public Map<String,Object> list(Actor a,String q,UUID department,String status,int page,int size){
+ public Map<String,Object> list(Actor a,String q,UUID department,String status,int page,int size){return list(a,q,department,status,page,size,false);}
+ /** includeSex: the sex of each person, for those who read the private part of a staff file. */
+ public Map<String,Object> list(Actor a,String q,UUID department,String status,int page,int size,boolean includeSex){
   a.require(Perm.STAFF_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   if(status!=null)Domain.parse(StaffStatus.class,status,"status");
@@ -207,10 +216,17 @@ public class StaffService {
    String from=" FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.hire_date_known,s.version"+from+w+
+   // The sex belongs to the private part of the file (V536): same readers as get(), sent only when asked for and each reading audited.
+   boolean sex=includeSex&&a.readsPrivate();
+   Map<String,Object> out=db.pageOf(db.rows("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.hire_date_known,s.version,"+
+    (sex?"(SELECT i.sex FROM medicuria_hr.staff_identity i WHERE i.cell_id=s.cell_id AND i.facility_id=s.facility_id AND i.staff_id=s.id)":"NULL::text")+" AS sex"+from+w+
     " ORDER BY s.family_name,s.given_name,s.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+   out.put("sexShown",sex);
+   if(sex)db.auditPrivateRead(a,null,"sex");
+   return out;
   });
  }
+ private static final Set<String> ID_DOCUMENTS=Set.of("NATIONAL_ID_CARD","PASSPORT");   // as drawn (15-administration-it.html, onboarding); also a check of V1545
  private static final Set<String> SEXES=Set.of("MALE","FEMALE"),MARITAL=Set.of("SINGLE","MARRIED","DIVORCED","WIDOWED","SEPARATED");
  private static String opt(String v,int max,String field){
   if(v==null||v.isBlank())return null;String x=v.strip();if(x.length()>max)throw new Violation("invalid_field",List.of(field));return x;
@@ -223,6 +239,8 @@ public class StaffService {
   String given=opt(r.givenName(),120,"givenName"),family=opt(r.familyName(),120,"familyName"),nat=opt(r.nationality(),80,"nationality"),card=opt(r.idCard(),40,"idCard");
   if(card!=null&&card.indexOf('•')>=0)throw new Violation("invalid_field",List.of("idCard"));   // a masked number sent back is not a number
   String sex=opt(r.sex(),6,"sex"),marital=opt(r.maritalStatus(),12,"maritalStatus");
+  String document=opt(r.idDocumentType(),24,"idDocumentType");
+  if(document!=null&&!ID_DOCUMENTS.contains(document))throw new Violation("invalid_field",List.of("idDocumentType"));
   if(sex!=null&&!SEXES.contains(sex))throw new Violation("invalid_field",List.of("sex"));
   if(marital!=null&&!MARITAL.contains(marital))throw new Violation("invalid_field",List.of("maritalStatus"));
   if(r.birthDate()!=null&&(r.birthDate().isAfter(LocalDate.ofInstant(db.clock.instant(),db.zone(a)))||r.birthDate().isBefore(LocalDate.of(1900,1,1))))throw new Violation("invalid_field",List.of("birthDate"));
@@ -237,7 +255,8 @@ public class StaffService {
    Map<String,Object> before=new TreeMap<>(),after=new TreeMap<>();
    Object[][] pairs={{"givenName",x.get("givenName"),given},{"familyName",x.get("familyName"),family},{"sex",idn==null?null:idn.get("sex"),sex},
     {"birthDate",idn==null?null:idn.get("birthDate"),r.birthDate()},{"nationality",idn==null?null:idn.get("nationality"),nat},
-    {"idCard",idn==null?null:idn.get("idCard"),card},{"maritalStatus",idn==null?null:idn.get("maritalStatus"),marital}};
+    {"idCard",idn==null?null:idn.get("idCard"),card},{"maritalStatus",idn==null?null:idn.get("maritalStatus"),marital},
+    {"idDocumentType",idn==null?null:idn.get("idDocumentType"),document}};
    for(Object[] p:pairs){
     if(p[2]==null)continue;
     if(String.valueOf(p[2]).equals(String.valueOf(p[1])))continue;
@@ -246,11 +265,11 @@ public class StaffService {
    if(after.isEmpty())throw new Violation("invalid_field",List.of("nothing_changed"));
    db.jdbc.update("UPDATE medicuria_hr.staff SET given_name=COALESCE(?,given_name),family_name=COALESCE(?,family_name),version=version+1,updated_at=clock_timestamp() WHERE id=?",given,family,staffId);
    if(idn==null)
-    db.jdbc.update("INSERT INTO medicuria_hr.staff_identity(cell_id,facility_id,staff_id,sex,birth_date,nationality,id_card,marital_status,updated_by,version) VALUES (?,?,?,?,?,?,?,?,?,1)",
-     a.cell(),a.facility(),staffId,sex,r.birthDate(),nat,card,marital,a.id());
+    db.jdbc.update("INSERT INTO medicuria_hr.staff_identity(cell_id,facility_id,staff_id,sex,birth_date,nationality,id_card,marital_status,id_document_type,updated_by,version) VALUES (?,?,?,?,?,?,?,?,?,?,1)",
+     a.cell(),a.facility(),staffId,sex,r.birthDate(),nat,card,marital,document,a.id());
    else
     db.jdbc.update("UPDATE medicuria_hr.staff_identity SET sex=COALESCE(?,sex),birth_date=COALESCE(?,birth_date),nationality=COALESCE(?,nationality),id_card=COALESCE(?,id_card),"+
-     "marital_status=COALESCE(?,marital_status),updated_by=?,updated_at=clock_timestamp(),version=version+1 WHERE staff_id=?",sex,r.birthDate(),nat,card,marital,a.id(),staffId);
+     "marital_status=COALESCE(?,marital_status),id_document_type=COALESCE(?,id_document_type),updated_by=?,updated_at=clock_timestamp(),version=version+1 WHERE staff_id=?",sex,r.birthDate(),nat,card,marital,document,a.id(),staffId);
    db.jdbc.update("INSERT INTO medicuria_hr.staff_detail_edits(id,cell_id,facility_id,staff_id,edited_by,before,after,staff_version) VALUES (?,?,?,?,?,?::jsonb,?::jsonb,?)",
     UUID.randomUUID(),a.cell(),a.facility(),staffId,a.id(),db.encode(before),db.encode(after),v+1);
    // the audit names the fields changed, never their values (identity card numbers stay out of the audit trail)
@@ -288,7 +307,7 @@ public class StaffService {
  /** Only the last three characters. */
  static String masked(String v){return v.length()<=3?"•".repeat(v.length()):"•".repeat(Math.min(v.length()-3,8))+v.substring(v.length()-3);}
  private Map<String,Object> identity(UUID staffId){
-  List<Map<String,Object>> r=db.rows("SELECT sex,birth_date,nationality,id_card,marital_status,version,updated_at FROM medicuria_hr.staff_identity WHERE staff_id=?",staffId);
+  List<Map<String,Object>> r=db.rows("SELECT sex,birth_date,nationality,id_card,id_document_type,marital_status,version,updated_at FROM medicuria_hr.staff_identity WHERE staff_id=?",staffId);
   return r.isEmpty()?null:r.getFirst();
  }
 

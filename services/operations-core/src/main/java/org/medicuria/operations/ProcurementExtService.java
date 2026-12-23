@@ -69,7 +69,7 @@ public final class ProcurementExtService {
  }
  private List<Map<String,Object>> quotations(OperationWorkflow.Actor a,UUID itemId){
   return jdbc.queryForList("SELECT supplier_ref,quote_ref,amount_minor,currency,valid_until,"+
-   "(valid_until<current_date) AS expired FROM medicuria_operations.procurement_quotations "+
+   "(valid_until<medicuria_operations.hospital_today()) AS expired FROM medicuria_operations.procurement_quotations "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY amount_minor,quote_ref",a.cell(),a.facility(),itemId);
  }
  public List<Map<String,Object>> listQuotations(OperationWorkflow.Actor actor,UUID itemId){
@@ -197,7 +197,7 @@ public final class ProcurementExtService {
   });
  }
  private List<Map<String,Object>> supplierDocs(OperationWorkflow.Actor a,UUID supplierId){
-  return jdbc.queryForList("SELECT doc_kind,doc_ref,valid_until,(valid_until<current_date) AS expired FROM "+
+  return jdbc.queryForList("SELECT doc_kind,doc_ref,valid_until,(valid_until<medicuria_operations.hospital_today()) AS expired FROM "+
    "medicuria_operations.procurement_supplier_documents WHERE cell_id=? AND facility_id=? AND supplier_id=? ORDER BY doc_kind,doc_ref",
    a.cell(),a.facility(),supplierId);
  }
@@ -223,7 +223,7 @@ public final class ProcurementExtService {
    out.put("returnsTotal",jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_returns WHERE cell_id=? AND facility_id=?",
     Long.class,actor.cell(),actor.facility()));
    out.put("supplierDocumentsExpired",jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_supplier_documents "+
-    "WHERE cell_id=? AND facility_id=? AND valid_until<current_date",Long.class,actor.cell(),actor.facility()));
+    "WHERE cell_id=? AND facility_id=? AND valid_until<medicuria_operations.hospital_today()",Long.class,actor.cell(),actor.facility()));
    out.put("externalFinance","NOT_CONNECTED_FAIL_CLOSED");
    return out;
   });

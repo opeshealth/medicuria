@@ -10,7 +10,7 @@ import {CATEGORY,TEXT,billingHref,dayWords,fill,joined,mainCurrency,num,rows,scr
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Empty,Hero,HomePage,Kpis,Line,NavLink,Person,Pill,ReadState,RowLink,Rows,Soon,Tiles,Bars,plural,stateWhy,styles,type Task} from "./FinanceHomeParts";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
+import {receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 
 /** The drawn icon of each service chip (the drawing's Tabler icons, drawn with their Lucide counterparts). */
 const CATEGORY_ICON:Record<string,LucideIcon>={CONSULTATION:Stethoscope,LAB_TEST:FlaskConical,IMAGING:Radiation,MEDICATION:PillIcon,PROCEDURE:Bandage,WARD:Bed};
@@ -95,17 +95,17 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
    </Card>
    <div>
     <Card id="shift" title={t.myShift} href={shiftHref} t={t}>
-     <ReadState phase={ph("shifts")} t={t} onRetry={refresh}/>
+     <ReadState phase={ph("shifts")} t={t} onRetry={refresh} room="6rem"/>
      {src.shifts?.phase==="ready"&&(myShift?<>
       <Line a={t.startAmount} b={money.one(myShift.openingFloatMinor,myShift.currency)}/>
       <Line a={t.cashTaken} b={money.one(num(myShift.expectedCashMinor)-num(myShift.openingFloatMinor),myShift.currency)}/>
       <Line a={t.inDrawer} b={money.one(myShift.expectedCashMinor,myShift.currency)} total/></>
-      :<><p className={styles.g}>{t.noShift}</p>{shiftHref&&<NavLink href={shiftHref} className="button-primary" data="open-shift"><LockOpen aria-hidden="true" className="icon-sm"/>{t.openShift}</NavLink>}</>)}
+      :<><p className={styles.g} style={{marginBottom:"var(--space-3)"}}>{t.noShift}</p>{shiftHref&&<NavLink href={shiftHref} className="button-primary" data="open-shift"><LockOpen aria-hidden="true" className="icon-sm"/>{t.openShift}</NavLink>}</>)}
     </Card>
     <Card id="alerts" title={t.alerts} t={t}>
-     {joined(src.shifts,src.payments)==="loading"?<ReadState phase="loading" t={t} onRetry={refresh}/>
+     {joined(src.shifts,src.payments)==="loading"?<ReadState phase="loading" t={t} onRetry={refresh} room="6rem"/>
       /* T8: "Nothing to follow up" only when the unpaid list, the shift and the payments were all read. */
-      :<>{(alerts.length>0||alertsPhase==="ready")&&<Tiles items={alerts} empty={t.nothingFollow}/>}<ReadState phase={alertsPhase} t={t} onRetry={refresh}/></>}
+      :<>{(alerts.length>0||alertsPhase==="ready")&&<Tiles items={alerts} empty={t.nothingFollow}/>}<ReadState phase={alertsPhase} t={t} onRetry={refresh} room="2rem"/></>}
     </Card>
    </div>
   </div>
@@ -115,7 +115,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
     {src.payments?.phase==="ready"&&<Rows caption={t.latestReceipts} empty={t.nothingYet} cols={[{key:"r",label:t.receipt},{key:"p",label:t.patient},{key:"h",label:t.how},{key:"a",label:t.amount},{key:"s",label:t.state}]}
      rows={recent.map(p=>{const [st,tone]=stateOf(p.status,lang);const inv=invoiceOf.get(str(p.invoiceId));
       const name=nameOf.get(str(p.invoiceId))||str(p.patientName)||(inv?refName(str(inv.patientRef)):"");return {key:str(p.paymentId),cells:[
-      <span key="r"><b>{str(p.receiptNumber)||str(inv?.invoiceNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,
+      <span key="r"><b>{receiptNo(p.receiptNumber)||str(inv?.invoiceNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,
       name?<Person key="p" name={name} sub={str(p.mrn)||undefined}/>:<span key="p">—</span>,<span key="h">{how(p)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
    </Card>
    <Chart id="bycategory" title={t.byCategory} sub={t.stillOwed}>

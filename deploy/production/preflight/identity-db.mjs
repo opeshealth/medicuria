@@ -1,3 +1,4 @@
+/** Check before go-live: each sign-in database account has exactly the rights listed here, no more and no less. */
 import { spawnSync } from "node:child_process";
 import { IDENTITY_CONNECTION_ATTEST_SQL } from "../../../apps/web/lib/identity-attested-db-query.mjs";
 import { IDENTITY_ROLE_PROBE_SQL, verifyIdentitySqlClients } from "../../../apps/web/lib/identity-db-role-verification.mjs";

@@ -85,6 +85,10 @@ public class PortalApi {
  @PostMapping("/corrections/{id}/resolve") public ResponseEntity<Object> resolveCorrection(@AuthenticationPrincipal Jwt jwt,
    @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Resolution body){
   return reply(store.resolveCorrection(actor(jwt),key(key),id,body));}
+ /** Registration tells the portal that a patient has died, or that the mark was taken back. */
+ @PostMapping("/patient-deaths") public ResponseEntity<Object> deathMark(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody DeathMark body){
+  return reply(store.markDeath(actor(jwt),key(key),body));}
  @GetMapping("/access/evaluate") public ResponseEntity<Map<String,Object>> evaluate(@AuthenticationPrincipal Jwt jwt,
    @RequestParam UUID account,@RequestParam UUID subject,@RequestParam String scope,
    @RequestParam(required=false)String resource){

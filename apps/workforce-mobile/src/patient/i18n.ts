@@ -1,3 +1,4 @@
+/** Words of the patient's ticket in English and French. */
 export type Lang = 'en' | 'fr';
 
 const en = {

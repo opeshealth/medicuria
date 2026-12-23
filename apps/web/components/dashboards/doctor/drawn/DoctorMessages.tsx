@@ -13,7 +13,8 @@ import {uuidV4} from "../../../../lib/uuid";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {showTime} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
-import {useJsonRead} from "../DrawnMore";
+import {shownPhase,useJsonRead} from "../DrawnMore";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {Acts,Btn,Card,Detail,Drawer,Field,Head,ListBar,Page,Pill,Unread,cx,fill,matches,useLang,type Lang} from "./Kit";
 
 type Msg={id:string;title:string;body:string|null;senderRef:string|null;source:string|null;severity:string;state:string;read:boolean;createdAt:string|null;escalated:boolean};
@@ -54,6 +55,8 @@ export function DoctorMessages({lang:asked,presetTo}:{lang?:Lang;presetTo?:strin
  const router=useRouter();
  const [again,setAgain]=useState(0);
  const inbox=useJsonRead<Msg[]>("/api/operations/proxy/connectors/M37/inbox?limit=50",parseInbox,again);
+ // New messages appear by themselves; the list, the opened one and what is typed stay on screen while it reads.
+ useAutoRefresh(()=>setAgain(n=>n+1));
  const items=inbox.data??[];
  const [chosen,setChosen]=useState<string|null>(null),[compose,setCompose]=useState<string|null>(presetTo??null),[note,setNote]=useState(""),[q,setQ]=useState("");
  const staff=useStaffDirectory();
@@ -64,7 +67,7 @@ export function DoctorMessages({lang:asked,presetTo}:{lang?:Lang;presetTo?:strin
  const openMsg=async(m:Msg)=>{setChosen(m.id);await ack(m);setAgain(n=>n+1);};
  const pick=items.find(m=>m.id===chosen)??null;
  const shown=items.filter(m=>matches(q,m.title,m.body,m.source));
- const ready=inbox.phase==="ready";
+ const inboxPhase=shownPhase(inbox),ready=inboxPhase==="ready";
  const senderName=(m:Msg)=>m.source||(staffRefOf(m.senderRef)?staff.find(staffRefOf(m.senderRef)!)?.displayName??m.senderRef:"—");
  const replyTo=pick?staffRefOf(pick.senderRef):null;
  return <Page data-drawn-doctor="messages">
@@ -76,7 +79,7 @@ export function DoctorMessages({lang:asked,presetTo}:{lang?:Lang;presetTo?:strin
   <div className={cx.grid2}>
    <Card icon={MessageSquare} title={t.title} id="ms-list">
     <ListBar q={q} onQ={setQ} shown={shown.length} total={items.length} lang={lang}/>
-    <Unread phase={inbox.phase} lang={lang} what={t.what}/>
+    <Unread phase={inboxPhase} lang={lang} what={t.what}/>
     {ready&&(shown.length===0?<p className={cx.empty}>{t.none}</p>:<ol className={cx.lines}>
      {shown.map(m=><li key={m.id} className={cx.line}>
       <button type="button" className={cx.slot} onClick={()=>void openMsg(m)} aria-label={t.open+": "+(m.title||"—")}>

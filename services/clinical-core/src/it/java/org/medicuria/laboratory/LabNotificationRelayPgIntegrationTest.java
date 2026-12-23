@@ -26,13 +26,13 @@ final class LabNotificationRelayPgIntegrationTest {
  private final ServiceReader m37 = new ServiceReader() {
   @Override public Optional<Object> get(TrustedAccessContext a, String path) { throw new AssertionError("the relay never reads"); }
   @Override public Reply post(TrustedAccessContext a, String path, Map<String, Object> body) {
-   assertEquals("/api/v1/operations/M37/items", path);
+   assertEquals(body.containsKey("fields") ? "/api/v1/operations/M37/items" : "/api/v1/operations/connectors/M37/compose", path);
    if (down) throw new SafetyRefused("unavailable");
    if (refuse) return new Reply(409, Map.of("error", "idempotency_conflict"));
    sent.add(body);
    if (superseded) return new Reply(409, Map.of("error", "idempotency_result_superseded"));
    inbox.putIfAbsent(body.get("commandId"), body);
-   return new Reply(201, Map.of("id", UUID.randomUUID().toString(), "module", "M37", "recordType", "MESSAGE", "facility", a.facilityId().toString(), "fields", body.get("fields")));
+   return new Reply(201, Map.of("id", UUID.randomUUID().toString(), "module", "M37", "recordType", "MESSAGE", "facility", a.facilityId().toString(), "fields", body.getOrDefault("fields", Map.of())));
   }
  };
  private static Connection dispatcher() throws SQLException {
@@ -67,8 +67,12 @@ final class LabNotificationRelayPgIntegrationTest {
   new LabResultService(fx.kernel(v)).verify(v, UUID.randomUUID(), fixed, "VERIFIED", null, Instant.now());
   return new LabReportService(fx.kernel(v)).amend(v, UUID.randomUUID(), report, "SYN_CORRECTION", null, null, Instant.now()).id();
  }
- @SuppressWarnings("unchecked") private List<Map<String, Object>> fields() { return inbox.values().stream().map(b -> (Map<String, Object>) b.get("fields")).toList(); }
- private long pending() throws SQLException { return count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type IN ('lab_report','lab_critical') AND delivered_at IS NULL AND dead_lettered_at IS NULL", fx.tenant); }
+ @SuppressWarnings("unchecked") private List<Map<String, Object>> fields() { return inbox.values().stream().filter(b -> b.containsKey("fields")).map(b -> (Map<String, Object>) b.get("fields")).toList(); }
+ /** The messages about results, in the order they arrived: title and link of each. */
+ private List<String> results() { return inbox.values().stream().filter(b -> b.containsKey("link")).map(b -> String.valueOf(b.get("title")).split(" / ")[0] + " " + b.get("link")).toList(); }
+ private static String ready(UUID order) { return "Laboratory results ready " + LabNotificationRelay.DOCTOR_PAGE + order; }
+ private static String corrected(UUID order) { return "Laboratory report corrected " + LabNotificationRelay.DOCTOR_PAGE + order; }
+ private long pending() throws SQLException { return count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type IN ('lab_report','lab_critical','lab_notice') AND delivered_at IS NULL AND dead_lettered_at IS NULL", fx.tenant); }
  private long dead() throws SQLException { return count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND dead_lettered_at IS NOT NULL", fx.tenant); }
 
  @Test void aReportAndItsAmendmentReachTheOrderingDoctorInOrderAfterAnOutageAndOnlyOnce() throws Exception {
@@ -79,23 +83,24 @@ final class LabNotificationRelayPgIntegrationTest {
   round(); // the relay has started in this facility: from here on every event is sent, in order
   UUID v2 = amended(result, v1);
   for (int i = 0; i < 15; i++) round();
-  assertEquals(2L, pending()); assertEquals(0L, dead(), "an outage never dead-letters a report");
-  assertEquals("M37_UNAVAILABLE", scalar("SELECT last_error_class FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.report.released'", fx.tenant), "the failure is visible on the event");
-  assertEquals("0", scalar("SELECT delivery_attempts::text FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.report.amended'", fx.tenant), "the amendment waits for the release");
+  assertEquals(3L, pending()); assertEquals(0L, dead(), "an outage never dead-letters a report");
+  assertEquals("M37_UNAVAILABLE", scalar("SELECT last_error_class FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.notice.results_ready'", fx.tenant), "the failure is visible on the event");
+  assertEquals("0", scalar("SELECT delivery_attempts::text FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.report.amended'", fx.tenant), "the amendment waits for the first message");
   down = false;
   round();
-  assertEquals(List.of("M11_REPORT_RELEASED"), fields().stream().map(f -> f.get("templateRef")).toList());
-  round(); round();
-  assertEquals(List.of("m11:order/" + r.order() + "/report/" + v1 + "/v1", "m11:order/" + r.order() + "/report/" + v2 + "/v2"), fields().stream().map(f -> f.get("escalationRef")).toList(), "the newest message is the amendment");
+  assertEquals(List.of(ready(r.order())), results(), "told once, at the validation");
+  round(); round(); round();
+  assertNotNull(v2);
+  assertEquals(List.of(ready(r.order()), corrected(r.order())), results(), "the release is no second message; the newest message is the amendment");
   assertEquals(2, sent.size(), "a delivered event is never sent again"); assertEquals(0L, pending());
-  for (var f : fields()) { assertEquals(doctor.toString(), f.get("recipientRef")); assertEquals("internal", f.get("channel")); }
+  for (var m : sent) assertEquals(doctor.toString(), m.get("recipientRef"));
   String all = sent.toString();
   for (String secret : List.of(r.patient().toString(), "SYN-T1", "SYN-A1", "5.75", "6.25", r.accession())) assertFalse(all.contains(secret), "references only: " + secret);
  }
 
  @Test void aLostAnswerRepeatsTheSameCommandAndASupersededMessageCountsAsReceived() throws Exception {
   configured();
-  Received r = fx.receivedSpecimen(doctor, tech, "SYN-T1"); verified(r, "5"); released(r);
+  Received r = fx.receivedSpecimen(doctor, tech, "SYN-T1"); verified(r, "5");
   var crashed = new ServiceReader() {
    @Override public Optional<Object> get(TrustedAccessContext a, String p) { return Optional.empty(); }
    @Override public Reply post(TrustedAccessContext a, String p, Map<String, Object> b) { m37.post(a, p, b); throw new SafetyRefused("unavailable"); }
@@ -115,22 +120,26 @@ final class LabNotificationRelayPgIntegrationTest {
   String alert = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", result);
   round();
   assertEquals(1, fields().size());
-  assertEquals(Map.of("title", "Critical laboratory result awaiting acknowledgement", "recipientRef", doctor.toString(), "templateRef", "M11_CRITICAL_RESULT", "channel", "internal", "severity", "CRITICAL", "escalationRef", "m11:critical/" + alert), fields().getFirst());
+  assertEquals(Map.of("title", "Critical laboratory result, not yet validated", "recipientRef", doctor.toString(), "templateRef", "M11_CRITICAL_RESULT", "channel", "internal", "severity", "CRITICAL", "escalationRef", "m11:critical/" + alert), fields().getFirst());
+  assertEquals(1, results().size(), "the validation of the order is told beside the alert");
   var s = fx.ctx(tech); new LabCriticalService(fx.kernel(s)).sweep(s, UUID.randomUUID(), Instant.now().plusSeconds(120));
   round();
   assertEquals("M11_CRITICAL_ESCALATED", fields().getLast().get("templateRef")); assertTrue(String.valueOf(fields().getLast().get("recipientRef")).startsWith("role:"));
   var d = new TrustedAccessContext(fx.tenant, fx.fac, doctor, Set.of("lab:read", "lab:critical_ack"), Set.of());
   new LabCriticalService(fx.kernel(d)).acknowledge(d, UUID.randomUUID(), UUID.fromString(alert), true, null, Instant.now().plusSeconds(130));
   round();
-  assertEquals(2, sent.size()); assertEquals(0L, pending());
+  assertEquals(3, sent.size()); assertEquals(0L, pending());
   assertEquals("ACKNOWLEDGED", scalar("SELECT status FROM lab_critical_notifications WHERE notification_id=?::uuid", alert));
  }
 
  @Test void aRefusalIsDeadLetteredAndTheDispatcherRoleReadsNoClinicalTable() throws Exception {
   configured(); refuse = true;
-  Received r = fx.receivedSpecimen(doctor, tech, "SYN-T1"); verified(r, "5"); released(r);
+  Received r = fx.receivedSpecimen(doctor, tech, "SYN-T1"); verified(r, "5");
   for (int i = 0; i < 10; i++) round();
   assertEquals(1L, dead()); assertEquals(0, inbox.size());
+  // The notice never reached the doctor, so the release does tell them.
+  refuse = false; released(r); round();
+  assertEquals(List.of(ready(r.order())), results());
   try (Connection c = dispatcher(); Statement s = c.createStatement()) {
    assertEquals("42501", assertThrows(SQLException.class, () -> s.executeQuery("SELECT 1 FROM lab_reports")).getSQLState());
   }
@@ -156,9 +165,11 @@ final class LabNotificationRelayPgIntegrationTest {
   acknowledge(done);
   String open = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", verified(fx.receivedSpecimen(doctor, tech, "SYN-T1"), "1.4"));
   down = true; round(); down = false;
-  round(); round();
-  assertEquals(List.of("m11:critical/" + open, "m11:order/" + r.order() + "/report/" + v2 + "/v2"), fields().stream().map(f -> f.get("escalationRef")).toList());
-  assertEquals(2, sent.size()); assertEquals(0L, pending()); assertEquals(0L, dead());
+  for (int i = 0; i < 4; i++) round();
+  assertNotNull(v2);
+  assertEquals(List.of("m11:critical/" + open), fields().stream().map(f -> f.get("escalationRef")).toList());
+  assertTrue(results().contains(corrected(r.order())));
+  assertEquals(5, sent.size(), "one open alert, three validated orders, one corrected report"); assertEquals(0L, pending()); assertEquals(0L, dead());
   assertEquals("REPORT_AMENDED_LATER", traced("lab.report.released")); assertEquals("CRITICAL_ALREADY_ACKNOWLEDGED", traced("lab.critical.created"));
   assertEquals(2L, count("SELECT count(*) FROM lab_alert_suppressions WHERE tenant_id=?", fx.tenant), "the open critical result has no trace row: it was sent");
   try (Connection c = dispatcher(); Statement s = c.createStatement()) {
@@ -174,22 +185,26 @@ final class LabNotificationRelayPgIntegrationTest {
   configured(); critical(); refuse = true;
   String alert = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", verified(fx.receivedSpecimen(doctor, tech, "SYN-T1"), "1.5"));
   for (int i = 0; i < 14; i++) round();
-  assertEquals(0L, dead()); assertEquals(1L, pending());
+  assertEquals(1L, dead(), "the ordinary message about the validation is given up after ten refusals"); assertEquals(1L, pending(), "the alert is not");
   assertEquals("M37_REFUSED", scalar("SELECT last_error_class FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.critical.created'", fx.tenant));
   acknowledge(alert); round();
-  assertEquals(1L, dead()); assertEquals(0L, pending());
+  assertEquals(2L, dead()); assertEquals(0L, pending());
  }
 
  /** operations-core checks that M37 accepts this same file (M11AlertContractTest). */
  @Test void theSharedContractFileIsWhatTheRelayBuilds() throws Exception {
   String u = "00000000-0000-4000-8000-00000000000", recipient = "\"recipientId\":\"" + u + "6\"", order = "\"orderId\":\"" + u + "3\",";
   List<Object> built = new ArrayList<>();
-  for (String[] e : new String[][] {{"lab.report.released", "1", order + "\"reportId\":\"" + u + "4\"," + recipient}, {"lab.report.amended", "2", order + "\"reportId\":\"" + u + "5\"," + recipient},
+  for (String[] e : new String[][] {
     {"lab.critical.created", "1", order + "\"notificationId\":\"" + u + "7\"," + recipient}, {"lab.critical.escalated", "2", "\"notificationId\":\"" + u + "7\",\"escalateToRoleCode\":\"SYNTHETIC_ROLE\""}}) {
    var body = new HashMap<>(LabNotificationRelay.request(event(e[0], Long.parseLong(e[1]), "{" + e[2] + "}")).orElseThrow());
    assertNotNull(body.remove("commandId")); built.add(body);
   }
   assertEquals(ContentJson.parse(java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../../contracts/m11-alerts-m37.json"))), built);
+  // Each message about results names one order in its link; a nurse gets the page a nurse may open.
+  var doctors = LabNotificationRelay.request(event("lab.report.released", 1, "{" + order + "\"reportId\":\"" + u + "4\"," + recipient + "}")).orElseThrow();
+  assertEquals(LabNotificationRelay.DOCTOR_PAGE + u + "3", doctors.get("link")); assertEquals("MEDIUM", doctors.get("severity"));
+  assertEquals(LabNotificationRelay.NURSE_PAGE + u + "3", LabNotificationRelay.request(event(LabReadyNotices.WARD, 1, "{" + order + "\"nurse\":\"true\"," + recipient + "}")).orElseThrow().get("link"));
   assertTrue(LabNotificationRelay.request(event("lab.critical.attempted", 1, "{}")).isEmpty());
   assertThrows(IllegalStateException.class, () -> LabNotificationRelay.request(event("lab.report.withdrawn", 3, "{}")), "an unknown event is never swallowed");
  }

@@ -10,9 +10,13 @@ let enabled = false;
 
 const SENSITIVE_HEADERS = ['authorization', 'cookie', 'set-cookie', 'x-api-key'];
 
+/** An address without its query and without record numbers: both can point to one patient. */
+const plainAddress = (v: unknown) => (typeof v === 'string' ? v.replace(/[?#].*$/, '').replace(/\/[^/]*\d[^/]*(?=\/|$)/g, (part, at: number, all: string) => (all.slice(0, at).endsWith(':/') || /^\/v\d+$/.test(part) ? part : '/-')) : undefined);
+
 /** Strips anything that could carry PHI or credentials from an outgoing event. */
-function scrub<E extends Sentry.ErrorEvent>(event: E): E {
+export function scrub<E extends Sentry.ErrorEvent>(event: E): E {
   if (event.request) {
+    if (event.request.url) event.request.url = plainAddress(event.request.url);
     delete event.request.data;
     delete event.request.cookies;
     delete event.request.query_string;
@@ -33,6 +37,7 @@ function scrub<E extends Sentry.ErrorEvent>(event: E): E {
         delete data.body;
         delete data.request_body;
         delete data.response_body;
+        for (const k of ['url', 'from', 'to']) if (k in data) data[k] = plainAddress(data[k]);
       }
       return { ...b, data };
     });

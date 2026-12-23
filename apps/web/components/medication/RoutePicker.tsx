@@ -17,7 +17,7 @@ import {publishedNames} from "./TerminologyPicker";
 import actions from "../shared-pickers/actions.module.css";
 
 type Coding={system:string;code:string};
-type Routes={entryRoute:string;choices:Coding[]};
+type Routes={entryRoute:string;choices:Coding[];weightUnits?:Coding[]};
 const T={
  en:{label:"Route",pick:"Choose how it is given",first:"Choose the medicine first",loading:"Reading the routes of this medicine…",retry:"Try again",
   failed:"The routes of this medicine could not be read.",
@@ -27,7 +27,8 @@ const T={
   empty:(r:string)=>`Ce médicament ne peut pas encore être prescrit : sa voie dans le formulaire est « ${r} » et les règles de prescription approuvées n’autorisent aucune voie pour lui. Demandez au pharmacien de corriger l’entrée du formulaire, ou au responsable clinique d’approuver la liste des voies.`},
 } as const;
 
-export function RoutePicker({id,lang,entry,version,system,code,onChange,invalid}:{id:string;lang:Lang;entry:string;version:string;system:string;code:string;onChange:(system:string,code:string)=>void;invalid?:boolean}){
+/** `onWeightUnits`: the units in which the approved dose rules accept a body weight; empty when they accept none. */
+export function RoutePicker({id,lang,entry,version,system,code,onChange,invalid,onWeightUnits}:{id:string;lang:Lang;entry:string;version:string;system:string;code:string;onChange:(system:string,code:string)=>void;invalid?:boolean;onWeightUnits?:(units:Coding[])=>void}){
  const t=T[lang],ask=uuid.test(entry)&&/^[1-9][0-9]{0,8}$/.test(version)?entry.toLowerCase()+"-"+version:"";
  const [read,setRead]=useState<{key:string;routes:Routes|null;fail:string}|null>(null);
  const [names,setNames]=useState<Record<string,string>>({});const [again,setAgain]=useState(0);
@@ -37,6 +38,9 @@ export function RoutePicker({id,lang,entry,version,system,code,onChange,invalid}
   void medicationCall<Routes>("GET","entryRoutes/"+ask).then(r=>{if(live)setRead(r.ok&&Array.isArray(r.data?.choices)?{key:ask,routes:r.data,fail:""}:{key:ask,routes:null,fail:r.ok?"invalid_response":r.error});});
   return()=>{live=false;};
  },[ask,again]);
+ useEffect(()=>{onWeightUnits?.(read?.key===ask&&Array.isArray(read.routes?.weightUnits)?read.routes!.weightUnits!:[]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[read,ask]);
  // An answer for the medicine chosen before is never offered for this one.
  const now=read?.key===ask?read:null,choices=now?.routes?.choices??[],list=choices[0]?.system??"";
  useEffect(()=>{if(!list)return;let live=true;void publishedNames(list,lang).then(n=>{if(live)setNames(n);});return()=>{live=false;};},[list,lang]);

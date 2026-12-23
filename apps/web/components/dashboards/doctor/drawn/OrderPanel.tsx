@@ -13,6 +13,7 @@ import {bff} from "../../../../lib/clinical-bff";
 import {imaging} from "../../../../lib/imaging/client";
 import {medicationCall} from "../../../../lib/medication/client";
 import {api as bloodApi} from "../../../../lib/blood-bank/client";
+import {EmergencySignature} from "./TransfusionRequestForm";
 import {intentIds} from "../../../../lib/uuid";
 import {serverMessage} from "../../../../lib/clinical/server-message";
 import {recordNumber} from "../../../../lib/registry/patient-search";
@@ -27,7 +28,7 @@ import {holdReasons} from "./DoctorOrderForms";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang} from "./Kit";
 
 /** One row of the Orders list. `status` is the owner's state; `dispense` is the pharmacy's newest state of a prescription, when it could be read. */
-export type Order={key:string;kind:Kind;id:string;patientId:string;what:string|null;status:string;at:string|null;version?:number|null;by?:string|null;note?:string|null;dispense?:string|null};
+export type Order={key:string;kind:Kind;id:string;patientId:string;what:string|null;status:string;at:string|null;version?:number|null;by?:string|null;note?:string|null;/** An emergency blood request whose release nobody has signed. */toSign?:boolean;dispense?:string|null};
 
 const TEXT={
  en:{kinds:{rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood"},title:"{k} · {n}",byYou:"Ordered by you at {t}",byOther:"Ordered at {t}",allergy:"Allergy: ",noAllergy:"No known allergy",
@@ -85,6 +86,7 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
   <div className={cx.acts}>{words.map((w,i)=><Pill key={w} tone={!step.stopped&&i<=step.reached?"ok":"grey"} icon={!step.stopped&&i<=step.reached?CircleCheck:Circle}>{w}{!step.stopped&&i<=step.reached&&<span className={cx.why}>{" "+t.done}</span>}</Pill>)}</div>
   {step.stopped?<p><Pill tone="urg" icon={X}>{step.word?.[lang==="fr"?1:0]??t.cancelled}</Pill></p>:step.word&&<p><Pill tone="warn">{step.word[lang==="fr"?1:0]}</Pill></p>}
   {order.note&&<p>{t.why+order.note}</p>}
+  {kind==="blood"&&order.toSign&&<EmergencySignature lang={lang} requestId={order.id} onSigned={()=>onChanged(lang==="fr"?"Délivrance en urgence vitale signée.":"Emergency release signed.")}/>}
   {canCancel&&<>
    {kind==="blood"?<p className={cx.note}>{t.noReason}</p>
     :<Field id="op-why" label={rx?t.stopReason:t.reason}><select id="op-why" className={cx.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">{t.choose}</option>{reasons.map(([code,words])=><option key={code} value={code}>{words}</option>)}</select></Field>}

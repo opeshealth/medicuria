@@ -1,3 +1,4 @@
+/** Build settings of the web app and its plain-word addresses, made from the screen catalogue. */
 import type { NextConfig } from 'next';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -19,19 +20,6 @@ const homeRewrites=Object.entries(homes).map(([area,path])=>({source:path,destin
 // Response hardening for every route, as a pure function of the environment (tests/web_security_headers.test.mjs).
 // `next start` serves the headers computed when the app was built, so only values present at build time take effect.
 type HeaderEnv=Record<string,string|undefined>;
-// Same condition as demoLoginEnabled (lib/demo-login.mjs): the demo sign-in gate and this framing exception open together or not at all.
-function syntheticPreview(env:HeaderEnv):boolean{
- const fixed="https://oidc-synthetic.test",trim=(v?:string)=>v?.replace(/\/$/,"");
- let synthetic=fixed;
- const named=trim(env.MEDICURIA_SYNTHETIC_ISSUER);
- if(named&&named!==fixed){
-  try{
-   const issuer=new URL(named),web=new URL(env.MEDICURIA_OPS_WEB_ORIGIN??"");
-   if(issuer.protocol==="https:"&&web.protocol==="https:"&&issuer.host===web.host&&issuer.pathname==="/oidc"&&!issuer.search&&!issuer.username)synthetic=named;
-  }catch{/* not a usable address: only the fixed synthetic issuer qualifies */}
- }
- return env.MEDICURIA_DEMO_LOGIN==="true"&&trim(env.MEDICURIA_OPS_OIDC_ISSUER)===synthetic&&!env.MEDICURIA_OIDC_ISSUER;
-}
 // Sign-in forms post to the app, which redirects to the issuer; browsers apply form-action to that redirect as well.
 function issuerOrigins(env:HeaderEnv):string[]{
  const origins:string[]=[];
@@ -43,7 +31,7 @@ function issuerOrigins(env:HeaderEnv):string[]{
  return origins;
 }
 function buildSecurityHeaders(env:HeaderEnv):{key:string;value:string}[]{
- const framed=syntheticPreview(env),development=env.NODE_ENV==="development",issuers=issuerOrigins(env);
+ const development=env.NODE_ENV==="development",issuers=issuerOrigins(env);
  const policy=[
   "default-src 'self'",
   // Loose: Next writes its start-up scripts inline, and statically built pages cannot carry a per-request nonce.
@@ -60,11 +48,12 @@ function buildSecurityHeaders(env:HeaderEnv):{key:string;value:string}[]{
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
-  // Loose when no issuer is known at build time: any https address, so sign-in is not cut off. Build with the issuer set to close it.
+  // Loose when no issuer is known at build time: any https address, so sign-in is not cut off. The TLS edge, which knows the issuer when it
+  // starts, replaces it with that one address (deploy/synthetic/e2e/edge-routes.mjs closeFormAction).
   "form-action 'self' "+(issuers.length>0?issuers.join(" "):"https:"),
-  ...(framed?[]:["frame-ancestors 'self'"])
+  "frame-ancestors 'self'"
  ].join("; ");
- return [{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},...(framed?[]:[{key:"X-Frame-Options",value:"SAMEORIGIN"}]),{key:"Strict-Transport-Security",value:"max-age=15552000"},{key:"Permissions-Policy",value:"camera=(self), microphone=(self), geolocation=()"},{key:"Content-Security-Policy",value:policy}];
+ return [{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},{key:"X-Frame-Options",value:"SAMEORIGIN"},{key:"Strict-Transport-Security",value:"max-age=31536000"},{key:"Permissions-Policy",value:"camera=(self), microphone=(self), geolocation=()"},{key:"Content-Security-Policy",value:policy}];
 }
 const securityHeaders=buildSecurityHeaders(process.env);
 const nextConfig: NextConfig={allowedDevOrigins:['127.0.0.1','localhost'],transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,typescript:{ignoreBuildErrors:process.env.MEDICURIA_TYPES_CHECKED==='1'},images:{unoptimized:true},serverExternalPackages:['pg'],poweredByHeader:false,headers:async()=>[{source:"/:path*",headers:securityHeaders}],rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites,...renamedApiRewrites],afterFiles:[],fallback:[]})};

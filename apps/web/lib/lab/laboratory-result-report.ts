@@ -6,6 +6,7 @@
  */
 import type {Cell,Gap,Json,Loaded,Locale,Presented,Read} from "../print-bound/bindings";
 import {specimenFields} from "./print-specimens.ts";
+import {populationText} from "./test-list.ts";
 
 const s=(v:unknown)=>v===null||v===undefined||v===""?"":String(v);
 const obj=(v:unknown)=>(v&&typeof v==="object"&&!Array.isArray(v)?v:{}) as Json;
@@ -42,25 +43,28 @@ export async function loadP04(reference:string|null,read:Read):Promise<Loaded>{
 
 const WORDS:Record<Locale,Record<string,string>>={
  en:{report:"Report version",released:"Released",amended:"Amended",reason:"reason",acknowledged:"Clinically reviewed",notReviewed:"Not yet clinically reviewed",order:"Laboratory order",
-  notReported:"Not reported",range:"range",received:"received",readBack:"read back confirmed",noReadBack:"waiting for acknowledgement",escalated:"escalated",noCritical:"No critical result was raised for this order"},
+  notReported:"Not reported",samePerson:"entered and validated by the same person",range:"range",received:"received",readBack:"read back confirmed",noReadBack:"waiting for acknowledgement",escalated:"escalated",noCritical:"No critical result was raised for this order"},
  fr:{report:"Version du rapport",released:"Validé",amended:"Rectifié",reason:"motif",acknowledged:"Revu cliniquement",notReviewed:"Pas encore revu cliniquement",order:"Demande de laboratoire",
-  notReported:"Non rendu",range:"intervalle",received:"reçu",readBack:"relecture confirmée",noReadBack:"en attente d’accusé de réception",escalated:"escaladé",noCritical:"Aucun résultat critique pour cette demande"},
+  notReported:"Non rendu",samePerson:"saisi et validé par la même personne",range:"intervalle",received:"reçu",readBack:"relecture confirmée",noReadBack:"en attente d’accusé de réception",escalated:"escaladé",noCritical:"Aucun résultat critique pour cette demande"},
 };
 
 export function presentP04(records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
  const w=WORDS[locale],fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};
+ /** The hospital patient number the registry gave with the name. */
+ const numberOf=(o:Optional|undefined):Cell=>o&&"body" in o?cell(obj(o.body).patientNumber):{gap:o?o.gap:"noSource"};
  const order=obj(records.order),reports=list(obj(records.reports).reports),latest=reports[reports.length-1]??{};
  const inReport=new Set(list(latest.resultIds).map(s));
  const results=list(obj(records.results).results).filter(r=>inReport.has(s(r.resultId)));
  const p=records.patient as Optional|undefined;
- fields.patient_2=cell(order.patientId);fields.patient_3={gap:"policy"};
+ fields.patient_2=numberOf(p);fields.patient_3={gap:"policy"};
  if(p&&"body" in p){const b=obj(p.body);fields.patient_1=cell(b.legalName);fields.patient_4=cell(b.dateOfBirth);fields.patient_5=cell(b.identityStatus);}
  else for(const k of ["patient_1","patient_4","patient_5"])fields[k]={gap:p?p.gap:"noSource"};
  fields.encounter_1=cell(order.encounterId);
  for(const n of [2,3,4])fields["encounter_"+n]={gap:"noSource"};
  fields.labResults_1=cell(results.map(r=>[s(r.testCode),s(r.analyteCode)].filter(Boolean).join(" ")+": "+[s(r.valueNumeric??r.valueText),s(r.unit)].filter(Boolean).join(" ")
-  +(s(r.interpretation)?" ("+s(r.interpretation)+")":"")+(r.referenceLower!=null||r.referenceUpper!=null?" ["+w.range+" "+s(r.referenceLower??"…")+" – "+s(r.referenceUpper??"…")+"]":""))
+  +(s(r.interpretation)?" ("+s(r.interpretation)+")":"")+(r.referenceLower!=null||r.referenceUpper!=null?" ["+w.range+" "+s(r.referenceLower??"…")+" – "+s(r.referenceUpper??"…")+(populationText(r,locale,["referenceSex","referenceAgeFromDays","referenceAgeToDays"])?", "+populationText(r,locale,["referenceSex","referenceAgeFromDays","referenceAgeToDays"]):"")+"]":"")
+  +(r.validatedBySamePerson===true?" ("+w.samePerson+")":""))
   // Lines the released report has no value for are named, never left out (V1213).
   .concat(list(latest.notReported).map(r=>[s(r.testCode),s(r.analyteCode)].filter(Boolean).join(" ")+": "+w.notReported)).join("\n"));
  fields.labResults_2=cell(list(order.specimens).filter(x=>s(x.accessionNo)).map(x=>s(x.accessionNo)+(s(x.receivedAt)?" / "+w.received+" "+stamp(x.receivedAt,zone):"")).join("; "));

@@ -3,8 +3,8 @@
     "key": "m12.workflow.riskyScreeningSecondPerson",
     "labelEn": "A risky screening is reviewed by someone other than the requester",
     "labelFr": "Un dépistage à risque est revu par une autre personne que le demandeur",
-    "default": true,
-    "basis": "ACR Manual on Contrast Media and ESUR guidelines; four-eyes review of high-risk screening",
+    "default": false,
+    "basis": "Owner decision of 22 December 2026: no second person holds up a doctor, so the default is off. Off: the clinician who reviews finishes alone; the review is recorded with their name and the rule in force is stamped on it (second_person_required, V1232). On: four-eyes review of a high-risk screening (ACR Manual on Contrast Media, ESUR guidelines), checked by the service and the database. The screening questions and the warnings stay in both cases. A hospital that saved its imaging settings before this change keeps the value it saved.",
     "module": "M12",
     "type": "boolean",
     "scope": "facility",
@@ -12,7 +12,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -28,15 +28,15 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
     "key": "m12.workflow.paymentBeforeScan",
     "labelEn": "Payment before the scan (never for emergencies)",
     "labelFr": "Paiement avant l'examen (jamais pour les urgences)",
-    "default": false,
-    "basis": "WHO emergency care: emergencies never wait for payment; prepayment off by default, hospital choice",
+    "default": true,
+    "basis": "Owner decision, 23 December 2026: an outpatient pays before the scan. Never waits: an admitted patient, an emergency, an urgent order, and what an insurer, a credit or an exemption covers. Billing says whether it is paid; when it does not answer the scan goes on. A recorded reason lets the patient in. Existing hospitals get this default too unless they save their own choice (V1249).",
     "module": "M12",
     "type": "boolean",
     "scope": "facility",
@@ -44,7 +44,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -60,7 +60,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -76,15 +76,15 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
-    "key": "m12.acquisition.machineRequired",
-    "labelEn": "The machine used must be named when a scan is recorded",
-    "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
-    "default": true,
-    "basis": "Approved drawing 8-imaging.html, Record scan: \"Machine used\" is marked required; dose and quality records need the machine.",
+    "key": "m12.workflow.arrivalQuestionsRequired",
+    "labelEn": "No scan before the safety questions are asked at arrival",
+    "labelFr": "Pas d'examen avant les questions de sécurité à l'arrivée",
+    "default": false,
+    "basis": "Default off so that work goes on: the screen warns when the questions were not asked at arrival. On: no scan is recorded without them, checked by the service and the database (V1247). ACR Manual on MR Safety and ACR Manual on Contrast Media recommend asking again immediately before the examination.",
     "module": "M12",
     "type": "boolean",
     "scope": "facility",
@@ -92,7 +92,23 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
+    "effect": "immediate"
+  },
+  {
+    "key": "m12.acquisition.machineRequired",
+    "labelEn": "The machine used must be named when a scan is recorded",
+    "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
+    "default": false,
+    "basis": "Off by default: a scan can be recorded before the department has listed its machines. Approved drawing 8-imaging.html, Record scan, marks \"Machine used\" as required; a hospital that wants it for dose and quality records switches it on.",
+    "module": "M12",
+    "type": "boolean",
+    "scope": "facility",
+    "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
+    "screenId": "M12-S05",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   },
   {
@@ -100,7 +116,7 @@
     "labelEn": "Date format of imaging screens (empty follows the user's language)",
     "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
     "default": "",
-    "basis": "Industry default: dates follow the user's language (fr-FR for French, en-GB for English); a hospital may fix one locale.",
+    "basis": "Empty by default: dates written in words follow the user's language, the others the date format of the hospital profile. A hospital may fix one format for all imaging screens with a language tag such as fr-FR or en-GB.",
     "module": "M12",
     "type": "string",
     "scope": "facility",
@@ -108,7 +124,7 @@
     "readApi": "GET /api/v1/imaging/settings",
     "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
-    "permission": "imaging:settings-admin",
+    "permission": "imaging:config-approve",
     "effect": "immediate"
   }
 ]

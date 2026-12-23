@@ -37,11 +37,11 @@ async function refusalCode(r,allowed){
   const code=JSON.parse(text)?.code;return allowed.includes(code)?code:null;
  }catch{return null;}finally{reader.releaseLock();}
 }
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false}={}){
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false,extraHeaders={}}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),Math.min(Math.max(Number(timeoutMs)||7000,1000),25000));
  try{
-  const headers={Accept:"application/json"};
+  const headers={...extraHeaders,Accept:"application/json"};
   if(bearer)headers.Authorization="Bearer "+bearer;
   if(method==="POST"&&!noContentType)headers["Content-Type"]="application/json";
   const r=await fetcher(origin+path,{method,headers,...(body===null?{}:{body:JSON.stringify(body)}),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
@@ -130,7 +130,7 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
    staff.sessionExpiresAt>Date.now()&&typeof staff.bearer==="string"&&
    /^[A-Za-z0-9_.~-]{16,8192}$/.test(staff.bearer)&&
    Array.isArray(staff.capabilities)&&staff.capabilities.length>0&&
-   staff.capabilities.length<=128&&new Set(staff.capabilities).size===staff.capabilities.length&&
+   staff.capabilities.length<=512&&new Set(staff.capabilities).size===staff.capabilities.length&&
    staff.capabilities.every(x=>typeof x==="string"&&/^[a-z][a-z0-9:._-]{2,63}$/.test(x));
   if(!validSession)return {error:reject(401,"authentication_required")};
  }else staff=readSessionCookie(request.headers.get("cookie"),{env});
@@ -333,7 +333,7 @@ export async function readTriageAudit(request,patientId,caseId,options={}){
 
 const FACILITY_QUEUE_VIEWS=new Set(["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE","AWAITING_PRIORITY","AWAITING_ASSIGNMENT","CONSULTATION_WAITING"]);
 const QUEUE_ITEM_KEYS="arrivedAt,assignee,caseId,emergency,firstLook,manualEscalation,patientId,paused,paymentCheckedAt,paymentState,revision,safetyHold,stage,station";
-const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED","FEE_NOT_CONFIGURED"]);
+const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED","FEE_NOT_CONFIGURED","PAY_LATER","EMERGENCY_PAYMENT_DEFERRED","TO_BE_PAID"]);
 const optionalText=(v,max)=>v===undefined||v===null||(typeof v==="string"&&v.length<=max);
 /** M03-S01 facility queue. Query is a closed allowlist; the service lists only patients in the verified actor's care scope, each with its own evidence. */
 export async function readFacilityTriageQueue(request,options={}){

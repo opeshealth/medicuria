@@ -6,6 +6,7 @@
  * Refunds & cancellations). Figures come only from the billing service's reads, within one currency; the drawing's "sample history" note is
  * not shown because nothing here is a sample.
  */
+import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {useEffect,useRef,useState} from "react";
 import {Banknote,Calculator,ChartColumn,Clock,Coins,Download,Eye,FileText,PiggyBank,Printer,ReceiptText,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
@@ -208,7 +209,7 @@ function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:stri
  const box=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(!open)return;box.current?.scrollIntoView({block:"center"});box.current?.querySelector<HTMLElement>(".cx-form input,.cx-form select,.cx-form button")?.focus({preventScroll:true});},[open]);
  const accounts=listOf(useGet<R[]>("accounts",{limit:100}).data);const acctNames=usePatientNames(accounts.map(a=>str(a.patientRef)));
- const acctOpts=accounts.map(a=>({v:str(a.accountId),l:(acctNames(a.patientRef)||str(a.patientRef).slice(0,8))+" · "+str(a.currency)}));
+ const acctOpts=accounts.map(a=>({v:str(a.accountId),l:(acctNames(a.patientRef)||shownPatientNumber(str(a.patientRef)))+" · "+str(a.currency)}));
  const shifts=listOf(useGet<R[]>("shifts").data);const shiftOpts=shifts.map(x=>({v:str(x.shiftId),l:str(x.shiftId).slice(0,8).toUpperCase()+" · "+str(x.status)}));
  const transfers=listOf(useGet<{items?:R[]}>("ledger/transfers").data?.items);
  const recs=listOf(useGet<{items?:R[]}>("reconciliations").data?.items);

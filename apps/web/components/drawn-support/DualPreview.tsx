@@ -23,7 +23,7 @@ export type PreviewContent={title:string;sections?:PaperSection[];table?:PaperTa
 export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;lang:Lang;onClose:()=>void}){
  const w=W[lang],head=usePrintLetterhead(lang,!!content),frame=useRef<HTMLIFrameElement>(null);
  const [view,setView]=useState<"paper"|"screen">("paper");
- const html=content?(typeof content.html==="function"?content.html(head):content.html)??paperHtml({lang,title:content.title,hospital:head,printedAt:showTime(new Date().toISOString()),sections:content.sections,table:content.table,warning:content.warning,landscape:content.landscape}):"";
+ const html=content?(typeof content.html==="function"?content.html(head):content.html)??paperHtml({lang,title:content.title,hospital:head,printedAt:showTime(new Date().toISOString(),{zone:true}),sections:content.sections,table:content.table,warning:content.warning,landscape:content.landscape}):"";
  const read=content?screenSections(content):[];
  const close=()=>{setView("paper");onClose();};
  // The paper goes into the frame only after the frame carries its sandbox (set in the markup): the same order as every print frame.

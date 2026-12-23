@@ -34,7 +34,7 @@ const navigable=s=>s==="available"||s==="check";
 export const mayRead=(statuses,key)=>navigable(statuses?.[SOURCES[key]?.module]);
 
 export const STAGES=Object.freeze(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
-const PAYMENT=new Set(["EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED","FEE_NOT_CONFIGURED"]);
+const PAYMENT=new Set(["EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED","FEE_NOT_CONFIGURED","PAY_LATER","EMERGENCY_PAYMENT_DEFERRED","TO_BE_PAID"]);
 const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const time=v=>typeof v==="string"&&Number.isFinite(Date.parse(v))?v:null;
 const short=(v,max)=>typeof v==="string"&&v.trim().length>0&&v.length<=max?v.trim():null;
@@ -53,7 +53,7 @@ export function parseQueue(b){
    priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128),
    // What the patient came for, one line of at most 200 characters; absent from an older service.
    concern:short(x.visitReason,200),
-   arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"].includes(x.arrivalChannel)?x.arrivalChannel:null});
+   arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"].includes(x.arrivalChannel)?x.arrivalChannel:null});
  }
  return rows;
 }
@@ -228,13 +228,14 @@ export const TRIAGE_TEXT=Object.freeze({
   asOf:"Updated {t}",never:"Not updated yet",stale:"These figures are out of date: the last two refreshes failed. Do not rely on them; check the triage queue.",
   offline:"This device is offline. Figures shown are from the last successful update.",
   urgent:"Needs attention now",u_emergency:"Emergency patients waiting",u_reassess:"Reassessments due",u_holds:"Safety holds",u_handovers:"Handovers not accepted",
+  u1_emergency:"Emergency patient waiting",u1_reassess:"Reassessment due",u1_holds:"Safety hold",u1_handovers:"Handover not accepted",
   attention:"Act now",clear:"None waiting",open:"Open",openList:"Open full list",more:"more than ",
   qIntake:"Register emergency arrival",qAssess:"Start triage assessment",qReassess:"Reassess",qHandover:"Handovers",
   readFailed:"Some triage lists could not be read: {l}. Figures for them may be missing; this does not mean nothing is waiting.",
   queue:"Triage queue",patient:"Patient",nameUnknown:"Name not known",queueCaption:"Patients in the queue, in the order set by the service",pos:"Queue",arrival:"Arrival",wait:"Wait",stage:"Stage",readiness:"First look and payment",flags:"Flags",reassessDue:"Reassessment",status:"Status",
   dueYes:"Due",none:"—",hold:"Safety hold",paused:"Paused",escalated:"Escalated",
   emergencyNoPayment:"Emergency: no payment check",firstLookNeeded:"First look needed",paymentUnchecked:"Payment not checked",
-  pay_NOT_REQUIRED:"Not required by hospital policy",pay_EMERGENCY_BYPASS:"Called without a payment check",pay_UNAVAILABLE:"Billing not available",pay_NO_ACCOUNT:"Cashier pending: no billing account",pay_NO_CHARGE:"Cashier pending: no charge yet",pay_UNPAID:"Cashier pending: unpaid",pay_PARTIAL:"Cashier pending: part paid",pay_DISPUTED:"Cashier pending: disputed",pay_UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",pay_PAID:"Paid",pay_INSURED:"Covered by insurance",pay_CREDIT:"Approved credit",pay_EXEMPT:"Approved exemption",pay_POLICY_NOT_CONFIGURED:"Payment rule not set by the hospital",pay_FEE_NOT_CONFIGURED:"Consultation fee not set up by the hospital",
+  pay_NOT_REQUIRED:"Not required by hospital policy",pay_EMERGENCY_BYPASS:"Called without a payment check",pay_PAY_LATER:"Pay later (emergency)",pay_EMERGENCY_PAYMENT_DEFERRED:"Pay later (emergency)",pay_TO_BE_PAID:"To be paid: billing did not answer",pay_UNAVAILABLE:"Billing not available",pay_NO_ACCOUNT:"Cashier pending: no billing account",pay_NO_CHARGE:"Cashier pending: no charge yet",pay_UNPAID:"Cashier pending: unpaid",pay_PARTIAL:"Cashier pending: part paid",pay_DISPUTED:"Cashier pending: disputed",pay_UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",pay_PAID:"Paid",pay_INSURED:"Covered by insurance",pay_CREDIT:"Approved credit",pay_EXEMPT:"Approved exemption",pay_POLICY_NOT_CONFIGURED:"Payment rule not set by the hospital",pay_FEE_NOT_CONFIGURED:"Consultation fee not set up by the hospital",
   identityNote:"Confirm two identifiers (name and date of birth) before any care.",
   truncated:"The service sent only part of the queue. Open the full list to see every patient.",shownOf:"Showing {n} of {t}.",
   stages:"Queue by stage",stagesCaption:"Patients at each stage, from the service",count:"Patients",
@@ -254,13 +255,14 @@ export const TRIAGE_TEXT=Object.freeze({
   asOf:"Mis à jour à {t}",never:"Pas encore mis à jour",stale:"Ces chiffres ne sont plus à jour : les deux dernières actualisations ont échoué. Ne vous y fiez pas ; consultez la file de triage.",
   offline:"Cet appareil est hors ligne. Les chiffres affichés datent de la dernière mise à jour réussie.",
   urgent:"À traiter maintenant",u_emergency:"Urgences en attente",u_reassess:"Réévaluations prévues",u_holds:"Blocages de sécurité",u_handovers:"Transmissions non acceptées",
+  u1_emergency:"Urgence en attente",u1_reassess:"Réévaluation prévue",u1_holds:"Blocage de sécurité",u1_handovers:"Transmission non acceptée",
   attention:"À traiter",clear:"Rien en attente",open:"Ouvrir",openList:"Ouvrir la liste complète",more:"plus de ",
   qIntake:"Enregistrer une arrivée en urgence",qAssess:"Commencer l’évaluation de triage",qReassess:"Réévaluer",qHandover:"Transmissions",
   readFailed:"Certaines listes du triage n’ont pas pu être lues : {l}. Leurs chiffres peuvent manquer ; cela ne signifie pas qu’il n’y a rien en attente.",
   queue:"File de triage",patient:"Patient",nameUnknown:"Nom inconnu",queueCaption:"Patients de la file, dans l’ordre fixé par le service",pos:"Rang",arrival:"Arrivée",wait:"Attente",stage:"Étape",readiness:"Premier regard et paiement",flags:"Signalements",reassessDue:"Réévaluation",status:"Statut",
   dueYes:"Prévue",none:"—",hold:"Blocage de sécurité",paused:"Suspendu",escalated:"Escaladé",
   emergencyNoPayment:"Urgence : aucun contrôle du paiement",firstLookNeeded:"Premier regard à faire",paymentUnchecked:"Paiement non vérifié",
-  pay_NOT_REQUIRED:"Non exigé par la politique de l’hôpital",pay_EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",pay_UNAVAILABLE:"Facturation indisponible",pay_NO_ACCOUNT:"En attente de caisse : aucun compte de facturation",pay_NO_CHARGE:"En attente de caisse : aucune prestation saisie",pay_UNPAID:"En attente de caisse : impayé",pay_PARTIAL:"En attente de caisse : payé en partie",pay_DISPUTED:"En attente de caisse : litige",pay_UNVERIFIED_ELECTRONIC:"En attente de caisse : virement non vérifié",pay_PAID:"Payé",pay_INSURED:"Couvert par l’assurance",pay_CREDIT:"Crédit approuvé",pay_EXEMPT:"Exonération approuvée",pay_POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital",pay_FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",
+  pay_NOT_REQUIRED:"Non exigé par la politique de l’hôpital",pay_EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",pay_PAY_LATER:"Payer plus tard (urgence)",pay_EMERGENCY_PAYMENT_DEFERRED:"Payer plus tard (urgence)",pay_TO_BE_PAID:"À payer : la facturation n’a pas répondu",pay_UNAVAILABLE:"Facturation indisponible",pay_NO_ACCOUNT:"En attente de caisse : aucun compte de facturation",pay_NO_CHARGE:"En attente de caisse : aucune prestation saisie",pay_UNPAID:"En attente de caisse : impayé",pay_PARTIAL:"En attente de caisse : payé en partie",pay_DISPUTED:"En attente de caisse : litige",pay_UNVERIFIED_ELECTRONIC:"En attente de caisse : virement non vérifié",pay_PAID:"Payé",pay_INSURED:"Couvert par l’assurance",pay_CREDIT:"Crédit approuvé",pay_EXEMPT:"Exonération approuvée",pay_POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital",pay_FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",
   identityNote:"Vérifiez deux identifiants (nom et date de naissance) avant tout soin.",
   truncated:"Le service n’a envoyé qu’une partie de la file. Ouvrez la liste complète pour voir tous les patients.",shownOf:"{n} affichés sur {t}.",
   stages:"File par étape",stagesCaption:"Patients à chaque étape, selon le service",count:"Patients",

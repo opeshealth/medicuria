@@ -1,4 +1,5 @@
 "use client";
+/** Review of clinical rule packages: test runs, decisions and history. */
 import {Archive,Ban,ClipboardCheck,RefreshCw,Send,X} from "lucide-react";
 import {useState} from "react";
 import {call} from "../../lib/content/client";

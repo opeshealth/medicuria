@@ -3,6 +3,7 @@
  * Printed HR lists on the universal letterhead (0-letterhead.html, components/print/Letterhead.tsx): the staff register, a roster, the swap list.
  * The sheet is printed alone through the app's hidden print frame (printElement). Every cell is the server's record; nothing is made up.
  */
+import {facilityToday} from "../../lib/facility-profile";
 import {Printer} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
@@ -36,7 +37,7 @@ export function PrintListButton({title,columns,load,label,number}:{title:string;
   if(!Array.isArray(got)){setFailure(got);return;}
   setRows(got);
  }
- const today=new Date().toISOString().slice(0,10);
+ const today=facilityToday();
  return <>
   <button type="button" className="button-secondary" disabled={busy} onClick={()=>void go()}><Printer aria-hidden="true"/>{label??t("pr.printList")}</button>
   <ActionError failure={failure}/>

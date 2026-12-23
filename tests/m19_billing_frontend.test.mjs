@@ -67,8 +67,9 @@ test("clearance and the P11 receipt register: routes, states and the official ma
  assert.ok(!policy.isAllowed("POST", `print/receipts/${U}`));
  assert.deepEqual(i18n.buildConfigBody("clearance-policies", { routineCheck: "false", maxCoverageDays: "30", basisRef: "P" }).body, { routineCheck: false, maxCoverageDays: 30, basisRef: "P" });
  assert.ok(!policy.isAllowed("GET", `clearance/visits/${U}`), "the M03 read is service to service only");
+ assert.ok(!policy.isAllowed("GET", `clearance/encounters/${U}`), "the ward service's read is service to service only");
  const java = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/PaymentClearance.java"), "utf8");
- const states = [...java.slice(java.indexOf("static String state("), java.indexOf("private Decision derive")).matchAll(/"([A-Z_]+)"/g)].map(m => m[1]);
+ const states = [...java.slice(java.indexOf("static String state("), java.indexOf("Decision derive(")).matchAll(/"([A-Z_]+)"/g)].map(m => m[1]);
  assert.equal(new Set(states).size, 9);
  for (const l of ["en", "fr"]) for (const s of states) assert.ok(i18n.dictionaries[l]["clr.state." + s], l + s);
  for (const k of ["APPROVE", "REJECT", "REVOKE", "VERIFY"]) assert.ok(i18n.dictionaries.fr["clr.do." + k]);
@@ -78,6 +79,17 @@ test("clearance and the P11 receipt register: routes, states and the official ma
  assert.match(preview, /src=\{printDocumentSrc\(String\(doc\.documentId\)\)\}/);
  assert.ok(readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java"), "utf8").includes("NOT OFFICIAL"), "the paper itself says when it is not official");
  assert.ok(!/sandbox="[^"]*allow-scripts/.test(preview), "the stored document never runs scripts");
+});
+
+test("receipts and deposits carry the prefix a person types under Check a document", async () => {
+ const {receiptNo} = await import("../apps/web/lib/billing-and-cashier/totals.ts");
+ assert.equal(receiptNo(12), "RC-12"); assert.equal(receiptNo("12", true), "DEP-12"); assert.equal(receiptNo("RC-12"), "RC-12"); assert.equal(receiptNo(null), "");
+});
+
+test("a correction that waits for a second person is offered on Approvals and never shown as done", () => {
+ const U1 = U; assert.ok(policy.isAllowed("GET", "worklists/correction-requests") && policy.isAllowed("POST", `correction-requests/${U1}/decision`));
+ assert.ok(cx("Approvals.tsx").includes('"worklists/correction-requests"') && cx("Approvals.tsx").includes('"correction-requests/"+'));
+ for (const f of ["Accounts.tsx", "Books.tsx", "MyShift.tsx"]) assert.ok(cx(f).includes("sentOrSaved(w,"), f + " says when the step was sent for approval");
 });
 
 test("money is formatted and parsed exactly, with no floating point", () => {
@@ -121,7 +133,7 @@ test("client classifies failures, including the fail-closed 422", () => {
 test("a drawer in another currency is explained in both languages, not shown as a raw code", () => {
  const ui = readFileSync(join(web, "components/billing-and-cashier/ui.tsx"), "utf8");
  assert.ok(ui.includes('failure.code==="shift_currency_mismatch"') && ui.includes('"conflict.shift_currency_mismatch"'));
- const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java"), "utf8");
+ const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/CashDrawer.java"), "utf8");
  assert.ok(svc.includes('conflict("shift_currency_mismatch")'), "the service still sends this code");
  assert.match(i18n.translate("en", "conflict.shift_currency_mismatch"), /same currency/);
  assert.match(i18n.translate("fr", "conflict.shift_currency_mismatch"), /même devise/);
@@ -146,8 +158,9 @@ test("static UX rules: dangerous actions confirm, controls are native, no inert 
 test("the proxy forwards only to routes the M19 service really serves", () => {
  const api = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"), "utf8");
  const mapped = [...api.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)].map(m => [m[1].toUpperCase(), m[2]]);
- const concretize = p => p.replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{id\}/g, U);
- const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims") && !p.startsWith("/clearance/visits"));
+ const concretize = p => p.replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{(id|encounterRef)\}/g, U);
+ // Only the specialty service hands over a clinic session, or says that it does not take place (m19:session_capture); no person holds that right, so the browser is refused both.
+ const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims") && !p.startsWith("/clearance/visits") && !p.startsWith("/clearance/encounters") && !p.startsWith("/specialty-sessions"));
  for (const [m, p] of browserFacing) assert.ok(policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} not allowed by the proxy policy`);
  for (const [m, p] of mapped.filter(x => !browserFacing.includes(x))) assert.ok(!policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} must not be browser reachable`);
 });
@@ -155,7 +168,7 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
 test("every proxy route is served by a billing controller (no screen can call a route without a handler)", () => {
  const dir = join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing");
  const mapped = [];
- for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"], ["ExpenseApi.java", ""], ["LedgerReportApi.java", ""], ["InvoiceAdjustmentApi.java", ""], ["DepositApi.java", ""]]) {
+ for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"], ["ExpenseApi.java", ""], ["LedgerReportApi.java", ""], ["InvoiceAdjustmentApi.java", ""], ["DepositApi.java", ""], ["CorrectionRequestApi.java", ""]]) {
   const src = readFileSync(join(dir, file), "utf8");
   for (const m of src.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)) mapped.push([m[1].toUpperCase(), (base ? base : "") + m[2]]);
  }

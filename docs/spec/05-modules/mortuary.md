@@ -1,6 +1,6 @@
 # Mortuary
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/13-death-and-mortuary.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -35,17 +35,19 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (5 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m27.evidence.issuers` | Authorities accepted as issuers of mortuary death, identity, custody and release evidence | `[]` |
-| `m27.evidence.maxValidityDays` | Longest validity of issued mortuary death, identity, custody and release evidence (days) | none (entered at installation) |
-| `identity_max_age_seconds` | Seconds an identity check stays valid for a release step | `15` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `cold_places` | Cold places in the mortuary (an intake is refused when all are taken) | `6` | Yes |
+| `daily_storage_fee` | Daily storage fee (hospital currency), stamped on a release | `5000` | Yes |
+| `identity_max_age_seconds` | Seconds an identity check stays valid for a release step | `15` | Yes |
+| `m27.evidence.issuers` | Authorities accepted as issuers of mortuary death, identity, custody and release evidence | `[]` | Yes |
+| `m27.evidence.maxValidityDays` | Longest validity of issued mortuary death, identity, custody and release evidence (days) | none (entered by the hospital) | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | Number of approvals before a body is released | `workflowRules.mortuary.release_approvals` | 1 (0, 1 or 2) | hardcoded | Up to five people today. |
 | A witness at handover of the body | `workflowRules.mortuary.handover_witness_required` | On | hardcoded | Legal and dignity. |
@@ -59,13 +61,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. operations-core mortuary (about 1,100 lines), 1 migration, contract, a 770-line workbench.
+- Service: operations-core. Contract: 3 files, 23 operations, 23 with a described answer.
 - Acceptance: 0 of 41 items in `registers/acceptance/modules/mortuary.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Release can need up to five people today (see Settings).
-- Death certificate (MCCD) and coroner or police referral exist only on an unmerged branch, without contract or screens; it fixes the list of manners of death that need a referral, which must become a setting, and uses its own print templates instead of Forms and documents.
 
 ## Open decisions for the owner
 
@@ -78,7 +79,7 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 | Module ID | M27 |
 | File stem | mortuary |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m27-mortuary-v1.yaml, medicuria-operations-evidence-issuance-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-m27-mortuary-registers-v1.yaml`, `medicuria-m27-mortuary-v1.yaml`, `medicuria-operations-evidence-issuance-v1.json` |
 | Screens | M27-S01, M27-S02, M27-S03, M27-S04, M27-S05 |
 | Requirement IDs (`registers/acceptance/specifications/mortuary.json`) | M27-SPEC-LIFECYCLE, M27-UX-PERSONAS, M27-UX-WORKFLOW, M27-S01-FIELDS, M27-S01-ACTION, M27-S02-FIELDS, M27-S02-ACTION, M27-S03-FIELDS, M27-S03-ACTION, M27-S04-FIELDS, M27-S04-ACTION, M27-S05-FIELDS, M27-S05-ACTION, M27-PRINT-P17, M27-UX01, M27-UX02, M27-UX03, M27-UX04, M27-UX05, M27-UX06, M27-UX07, M27-UX08, M27-UX09, M27-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-P17 |

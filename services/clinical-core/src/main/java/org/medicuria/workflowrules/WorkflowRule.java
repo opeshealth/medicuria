@@ -16,6 +16,8 @@ public enum WorkflowRule {
  TRIAGE_TRIAGE_BEFORE_CONSULTATION("triage.triage_before_consultation",true),
  /** A routine patient reaches the doctor's queue only once the nurse has signed the triage assessment. */
  TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION("triage.signed_assessment_before_consultation",true),
+ /** The person who sent an emergency handover may also accept it (V1231). On by default (owner, 22 December 2026): one person may be alone on duty. Off: somebody else accepts it. */
+ TRIAGE_EMERGENCY_HANDOVER_SAME_PERSON("triage.emergency_handover_same_person",true),
  /** Standard M01 registration records the patient's sex (male or female) (V505). Off: it may be left not recorded and completed later. Emergency intake
   *  never needs it, whatever this says. */
  REGISTRATION_SEX_REQUIRED("registration.sex_required",true),
@@ -24,9 +26,9 @@ public enum WorkflowRule {
   *  do not hold it, still need a senior. The decision is stamped on the note at creation, so a later change never rewrites a note. */
  NOTE_SECOND_REVIEW_REQUIRED("note.second_review_required",false),
  /** An emergency visit confirmed at reception (visit type EMERGENCY or payment intent EMERGENCY_PAY_LATER) does not wait for the cashier (V1152).
-  *  Off by default. Triage is never bypassed by this rule. The database stamps the rule on the arrival when identity is confirmed, so a later
+  *  On by default since V1231 (owner, 22 December 2026: an emergency never waits for payment). Triage is never bypassed by this rule. The database stamps the rule on the arrival when identity is confirmed, so a later
   *  change never rewrites a visit; the gate reads the stamp, not this enum. */
- RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",false),
+ RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",true),
  /** A prescriber confirms having read the patient's recorded allergies before signing a prescription (V1211). Asked when an allergy is recorded, or when the allergies were never assessed (V1217).
   *  The database stamps the rule on the reading, so a later change never rewrites it. */
  PRESCRIPTION_ALLERGIES_READ_BEFORE_SIGNING("prescription.allergies_read_before_signing",true),
@@ -38,6 +40,20 @@ public enum WorkflowRule {
  /** A patient is placed in a ward only by a person named for that ward (V1222). Off by default: any holder of bed:assign places in every ward of the facility,
   *  so a new ward is usable at once; a revoked grant still refuses. The database stamps the rule on the placement. */
  ADMISSION_WARD_GRANT_REQUIRED("admission.ward_grant_required",false),
+ /** The bed of an inpatient who leaves is freed only once billing is settled (V1231). On by default (owner, 22 December 2026). Off: it is freed at once.
+  *  The doctor's discharge, a death and an urgent transfer never wait. A release in error waits once care was recorded. When billing does not answer the ward goes on with a recorded reason. The database
+  *  stamps the rule on the stay it ends. */
+ DISCHARGE_PAYMENT_BEFORE_BED_RELEASE("discharge.payment_before_bed_release",true),
+ /** M11 (V1249): an outpatient's sample is taken only once the test is paid. An admitted patient, an emergency and an urgent order never wait. Imaging keeps its own setting, payment_before_scan. */
+ LAB_PAYMENT_BEFORE_COLLECTION("lab.payment_before_collection",true),
+ /** M10 (V1396): a planned antenatal visit is charged when the woman arrives and starts only once it is paid. Off by default. Recording a visit is never refused;
+  *  an admitted woman, an emergency and a woman in labour never wait. */
+ MATERNITY_PAYMENT_BEFORE_VISIT("maternity.payment_before_visit",false),
+ /** M10 (V1396): a planned birth is charged when it is planned, and the woman is received for it only once it is paid. Off by default. A labour or a birth under way never waits. */
+ MATERNITY_PAYMENT_BEFORE_PLANNED_BIRTH("maternity.payment_before_planned_birth",false),
+ /** M10 (V1385): a handover goes on when no published shift covers the nurse, or the roster cannot be read, and says so. On by default: work never stops
+  *  on an empty roster. Off: the sender and the receiver need a published shift. A nurse whom HR has stopped is refused in both cases. */
+ NURSING_HANDOVER_WITHOUT_VERIFIED_SHIFT("nursing.handover_without_verified_shift",true),
  // The doctor finishes alone (V1219; owner, 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment).
  // Each rule below asks for a second person at one step, and is off until a hospital switches it on. The step still needs its own right, and the
  // record always names who did it. The database reads the same rule and stamps it on the row.
@@ -63,6 +79,9 @@ public enum WorkflowRule {
  MEDICATION_RECONCILIATION_SECOND_PERSON("medication.reconciliation_second_person",false),
  /** Somebody else checks a high-alert prescription before it is signed. The automatic allergy, interaction and dose checks and the pharmacist's checks are not this rule. */
  MEDICATION_HIGH_ALERT_SECOND_CHECK("medication.high_alert_second_check",false),
+ /** M09 (V1390): a second person confirms a dose given without scanning, before it is given. On by default. Off: the nurse who states why no scan was made goes on alone. A controlled
+  *  medicine, and one the administration policy names, always keep their witness. The database stamps the rule on the check and on the dose record. */
+ MEDICATION_MANUAL_DOSE_SECOND_PERSON("medication.manual_dose_second_person",true),
  /** A second reader verifies an imaging report. Off: the radiologist who wrote it may verify it. */
  IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false);
 

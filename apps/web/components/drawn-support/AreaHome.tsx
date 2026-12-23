@@ -11,7 +11,7 @@ import {CircleCheck,Clock,Play,RotateCw,Eye} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {homeTime,showDate,useFacilityProfile} from "../../lib/facility-profile";
 import {rowsOf,supportHomeFor,type Area,type Data,type HomeSpec,type Item,type Tone} from "./area-homes";
 import {W,type Lang} from "./support-text";
 import {HOME_TEXT} from "../app-shell/RoleDashboard";
@@ -83,32 +83,33 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
    <h1 id="my-work" className="visually-hidden">{HOME_TEXT[l].title}</h1>
    <div className="hero">
     <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l)}</span></div>
-    <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{w.next}</span></Link>
+    <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.areas[0].label[l]}</span></Link>
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
    </div>
    {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
    {loading&&!unread.length&&<p className="visually-hidden" role="status">{w.loading}</p>}
    <div className="cx-kpis" aria-busy={loading||undefined}>
     {/* The drawing's first card opens the work it counts: where the first item waits, or the first list when nothing waits. */}
-    <Link href={first?open(first.a):open(spec.areas[0])} className={cx("cx-kpi",todo.length?"warn":"ok",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
+    <Link href={first?open(first.a):open(spec.areas[0])} className={cx("cx-kpi","warn",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
     {areas.slice(0,3).map(({a,items})=><Link key={a.id} href={open(a)} className={cx("cx-kpi",css.kpiLink,css.gl)}><span><a.icon aria-hidden="true"/></span><div><small>{a.label[l]}</small><b>{a.off?<span title={w.notConnected}>—<span className="visually-hidden"> {w.notConnected}</span></span>:items?items.length:loading?"…":w.notRead}</b></div></Link>)}
    </div>
    <div className="stack">
     <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.work}</h2></div>
-     <div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
-      <tbody>{todo.length?todo.slice(0,8).map(({a,i})=><tr key={a.id+i.key} className={i.urgent?css.rurg:undefined}>
+     {todo.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
+      <tbody>{todo.slice(0,8).map(({a,i})=><tr key={a.id+i.key} className={i.urgent?css.rurg:undefined}>
        <td data-l={w.what}><div><b>{titleOf(i)}</b>{i.ref&&i.ref!==titleOf(i)&&<small>{i.ref}</small>}</div></td>
        <td data-l={w.where}><div>{a.label[l]}</div></td>
        <td data-l={w.state}><div><Pill tone={i.tone}>{i.state[l]}</Pill></div></td>
-       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)
-       :<tr><td colSpan={4}><div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div></td></tr>}</tbody></table></div>
+       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
+     /* As drawn: with nothing waiting, the message alone, without the headings of an empty table. */
+     :<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
     </div>
     <div className="grid2">
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.byArea}</h2></div>
       {bars.length?<div className="bars">{bars.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/barMax+"%"}}/></i><b>{v}</b></div>)}</div>:<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
      </div>
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.latest}</h2></div>
-      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{showTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
+      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{homeTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:(l==="fr"?"Rien pour l’instant.":"Nothing yet.")}</b></div>}
      </div>
     </div>
    </div>

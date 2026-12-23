@@ -1041,7 +1041,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
  "disposal": {
   "en": {
    "title": "Disposal",
-   "sub": "",
+   "sub": "Expired, damaged or recalled stock is destroyed with a witness and a certificate",
    "lists": [
     {
      "cols": []
@@ -1051,7 +1051,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Élimination",
-   "sub": "",
+   "sub": "Le stock périmé, endommagé ou rappelé est détruit devant témoin, avec un certificat",
    "lists": [
     {
      "cols": []
@@ -2586,4 +2586,10 @@ export const STOCK_HELP_STEPS:Record<StockHomeRole,{title:[string,string];steps:
   ["Follow it in My requests.","Suivez-la dans Mes demandes."],["Count the delivery and confirm receipt.","Comptez la livraison et confirmez la réception."],["Return what you do not need.","Retournez ce dont vous n’avez pas besoin."]]},
  auditor:{title:["Auditor / approver","Auditeur / approbateur"],steps:[["Approve large orders and write-offs.","Approuvez les grosses commandes et les sorties pour perte."],
   ["Check the stock ledger and audit trail.","Vérifiez le registre du stock et la piste d’audit."],["Print reports.","Imprimez les rapports."]]},
+};
+/** What a count or an adjustment is called on screen: its own readable number (SC-0001, ADJ-0001) when the service gives one, otherwise where it was
+ *  made, when, and by whom. Never a piece of the internal number. */
+export const stockRecordName=(r:Record<string,unknown>,when:string,who?:string):string=>{
+ const no=typeof r.recordNo==="string"?r.recordNo.trim():"";
+ return no||[typeof r.bin==="string"?r.bin:"",when,who??""].filter(Boolean).join(" · ")||"—";
 };

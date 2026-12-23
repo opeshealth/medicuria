@@ -3,6 +3,7 @@
  * The browser sends the patient and the two ids that make a retry the same command; tenant, facility, actor and time are never read from it.
  */
 import {csrfMatches} from "./clinical-csrf.mjs";
+import {boundedText} from "./bounded-text.mjs";
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 export function parseArrival(v){
  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join(",")!=="caseId,commandId,patientId")return null;
@@ -16,7 +17,7 @@ export async function writeArrival(request,options={}){
  if(!csrfMatches(request))return reject(403,"csrf_denied");
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  let cmd=null;
- try{const text=await request.text();if(text.length<=512)cmd=parseArrival(JSON.parse(text));}catch{cmd=null;}
+ try{const text=await boundedText(request,512);if(text!==null)cmd=parseArrival(JSON.parse(text));}catch{cmd=null;}
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"triage:intake"});
  if(scope.error)return scope.error;

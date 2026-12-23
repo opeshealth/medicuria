@@ -1,4 +1,6 @@
 "use client";
+/** Screen of one specialty clinic: its episodes and the stage chosen. */
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {CalendarPlus,Check,Play,RotateCw,Save,X} from "lucide-react";
 import Link from "next/link";
@@ -12,6 +14,7 @@ import {ALL_PACKAGE_SCREENS,KIND,composeRecord,refusal,type PackageScreen} from 
 import styles from "../../app/workforce/specialties/specialties.module.css";
 import clinicalStyles from "./specialty-clinical.module.css";
 import {SpecialtyClinicalPanel} from "./SpecialtyClinicalPanel";
+import {SessionPaidFirst} from "./SessionPaidFirst";
 import {TypedFieldsGate} from "./TypedSpecialtyFields";
 import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
@@ -68,13 +71,14 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   const bad=!l.ok?l:!c.ok?c:null;
   // A background refresh that fails for a passing reason keeps the screen as it is; the next one tries again.
   if(quiet===true&&bad?.status!==401&&bad?.status!==403)return;
-  setState(bad?.status===401?"signin":bad?.status===403?"forbidden":bad?.status===503&&bad.error==="module_not_authorized"?"dark":bad?.status===0&&bad.error==="offline"?"offline":"error");
+  setState(bad?.status===401?stayOpen("ready","signin"):bad?.status===403?"forbidden":bad?.status===503&&bad.error==="module_not_authorized"?"dark":bad?.status===0&&bad.error==="offline"?"offline":"error");
  },[screen.packageCode]);
  const load=useCallback(async(id:string)=>{
-  const request=details.current.begin();setDetail(null);
+  const request=details.current.begin();setDetail(now=>now?.id===id?now:null);
   const d=await api<Detail>("GET","detail/"+id,{signal:request.signal});
   if(!request.current())return;
-  if(!d.ok&&(d.status===401||d.status===403)){setDetail(null);setRows([]);setCfg(null);setState(d.status===401?"signin":"forbidden");return;}
+  if(!d.ok&&d.status===401){setState(stayOpen("ready","signin"));return;}
+  if(!d.ok&&d.status===403){setDetail(null);setRows([]);setCfg(null);setState("forbidden");return;}
   if(d.ok&&d.data.id===id&&d.data.package_code.toUpperCase()===screen.packageCode.toUpperCase())setDetail(d.data);else{setDetail(null);setNotice(t.denied+refusalText(!d.ok?d.error:"record_context_mismatch",lang));}
  },[t.denied,lang,screen.packageCode]);
  useEffect(()=>{void refresh();},[refresh]);
@@ -86,8 +90,8 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   if(busy)return;setNotice("");
   {
    const r=await command.send(route,body);
-   if(!r.ok){setNotice(t.denied+refusalText(r.error,lang));return;}
-   setNotice(t.success);after?.();await refresh();if(selected)await load(selected);
+   if(!r.ok){setNotice(t.denied+refusalText(r.error,lang));return r;}
+   setNotice(t.success);after?.();await refresh();if(selected)await load(selected);return r;
   }
  };
  const identities=usePatientIdentities(rows.map(r=>r.patient_ref));
@@ -144,6 +148,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    <Field label={t.episode} lang={lang}><select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setValues({});setDue("");setPurpose("");setNotice("");setSelected(e.target.value);}}>
     <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{patientName(r.patient_ref)} · {statusLabel(r.status,lang)}{r.followups_due>0?" · "+t.followups+": "+r.followups_due:""}</option>)}</select></Field>
    {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={recordNumber(detail.patient_ref)} demographics={statusLabel(detail.status,lang)} allergy={allergy} lang={lang}/>}
+   {detail&&active&&!["CLOSED","CANCELLED"].includes(detail.status)&&<SessionPaidFirst key={detail.id} episode={detail.id} version={detail.version+":"+detail.assessments.length} lang={lang} busy={busy||!!pending} send={post}/>}
    {refused&&<p role="alert">{t[refused]}</p>}
    {detail?.status==="ASSESSED"&&screen.stage!=="ASSESSMENT"&&active&&<div className={styles.actions}>
     <button type="button" disabled={busy} onClick={()=>void post("start/"+detail.id,{expectedVersion:detail.version})}><Play aria-hidden="true"/>{t.start}</button></div>}

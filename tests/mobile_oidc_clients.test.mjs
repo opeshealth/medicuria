@@ -6,6 +6,7 @@ import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {createMobileGateway} from "../apps/web/lib/mobile-gateway.mjs";
 
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8").replace(/\r\n/g,"\n");
@@ -143,4 +144,32 @@ test("staff-self-profile grants own gate scan and own workday to staff, keeps ex
  // The staff app checks exactly these names.
  const gate=read("apps/staff-mobile/GateAttendance.tsx");
  assert.ok(gate.includes("'m24:self_gate_scan'")&&gate.includes("'m24:self_workday_read'"));
+});
+
+test("mobile gateway: the HR token goes with the request-units read only, and a failed exchange changes nothing",async()=>{
+ const sent=[],asked=[];let hr=true;
+ const gateway=createMobileGateway({env:{MEDICURIA_OPS_API_ORIGIN:"https://ops.test"},verify:async()=>({sub:"u"}),
+  exchange:async(_,service)=>{asked.push(service);if(service==="hr"&&!hr)throw new Error("away");return {ok:true,token:service+"-token"};},
+  fetcher:async(url,init)=>{sent.push(init.headers);return new Response("{}",{status:200});}});
+ const get=path=>gateway(new Request("https://web.test/api/mobile/v1/operations/"+path,{headers:{authorization:"Bearer aaaaaaaaaaaaaaaaaaaa"}}),["operations",...path.split("/")]);
+ assert.equal((await get("operations/M22/stores/request-units")).status,200);
+ assert.equal(sent[0].get("x-medicuria-hr-token"),"hr-token");assert.equal(sent[0].get("authorization"),"Bearer operations-token");
+ await get("operations/M22/stores/items");assert.equal(sent[1].get("x-medicuria-hr-token"),null);
+ hr=false;assert.equal((await get("operations/M22/stores/request-units")).status,200);assert.equal(sent[2].get("x-medicuria-hr-token"),null);
+ assert.deepEqual(asked,["operations","hr","operations","operations","hr"]);
+});
+
+test("mobile gateway: an existing exchange client gets the portal once and keeps its secret; patients get no gateway",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"gw-"));
+ try{
+  mkdirSync(join(dir,"issuer"));mkdirSync(join(dir,"web"));writeFileSync(join(dir,"web","service.env"),"");
+  writeFileSync(join(dir,"issuer","personas.txt"),"nurse|N|u1|t|f|c|medicuria-synthetic-clinical=\npatient|P|u2|t|f|c|medicuria-synthetic-portal=patient.self\n");
+  const gw="medicuria-synthetic-mobile-gateway",old=`other|x|a|b\n${gw}|kept-value|${gw}|medicuria-synthetic-clinical\n`;
+  writeFileSync(join(dir,"issuer","exchange_clients"),old);
+  const script=join(dir,"mobile-gateway.sh");writeFileSync(script,read("deploy/synthetic/init/mobile-gateway.sh"));
+  for(let i=0;i<2;i++){const r=spawnSync("sh",[script.replaceAll("\\","/"),dir.replaceAll("\\","/"),"https://issuer.test"],{encoding:"utf8"});assert.equal(r.status,0,r.stderr);}
+  assert.equal(readFileSync(join(dir,"issuer","exchange_clients"),"utf8"),old.replace("synthetic-clinical\n","synthetic-clinical,medicuria-synthetic-portal\n"));
+  const personas=readFileSync(join(dir,"issuer","personas.txt"),"utf8");
+  assert.match(personas,/nurse.*mobile:gateway/);assert.doesNotMatch(personas,/patient\|.*mobile:gateway/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });

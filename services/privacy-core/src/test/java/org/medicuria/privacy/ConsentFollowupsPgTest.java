@@ -49,7 +49,8 @@ class ConsentFollowupsPgTest {
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:List.of("V001__m32_consent_privacy_governance.sql","V002__m32_evidence_revocation_advisory_fence.sql",
      "V003__m32_retention_erasure_legal_hold.sql","V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql",
-     "V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql"))
+     "V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql",
+     "V011__m32_case_types_due_dates_breach_and_consent_giver.sql","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
@@ -88,7 +89,7 @@ class ConsentFollowupsPgTest {
    Instant.now(),Instant.now().plus(Duration.ofDays(365)))).status());
   assertEquals(1L,((Number)followups.worklist(clerk(FAC),null,false,null,25,0).get("openCount")).longValue());
   // Consent for care recorded later closes the follow-up in the same transaction.
-  var directive=new CareConsents(store).record(clerk(FAC),UUID.randomUUID(),new CareConsents.Statement(subject,"GIVEN","PATIENT"));
+  var directive=new CareConsents(store).record(clerk(FAC),UUID.randomUUID(),new CareConsents.Statement(subject,"GIVEN","PATIENT",null,null,null,null));
   assertEquals(201,directive.status());
   var closed=followups.worklist(clerk(FAC),"CLOSED",false,subject,25,0);
   @SuppressWarnings("unchecked")var items=(List<Map<String,Object>>)closed.get("items");

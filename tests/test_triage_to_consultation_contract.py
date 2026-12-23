@@ -72,7 +72,7 @@ HANDLERS = {
     "consultation": {
         "source": "triage/ConsultationHttpHandler.java",
         "wired": 'route("triage-consultation",u->org.medicuria.triage.ConsultationHttpHandler.handles(u.getRawPath()),',
-        "paths": ["/triage/consultation-points", "/triage/consultation-queue", "/triage/consultation-queue/{entryId}", "/triage/consultation-queue/{entryId}/triage"],
+        "paths": ["/triage/consultation-points", "/triage/consultation-queue", "/triage/consultation-queue/returns", "/triage/consultation-queue/{entryId}", "/triage/consultation-queue/{entryId}/triage"],
         # refuse(x,status(code),code,...) answers the store's refusal codes and the mapped database failures
         "also": [("triage/ConsultationJdbc.java", r'Refused\("([a-z_]+)"\)'), ("triage/ConsultationEligibility.java", r'Refused\("([a-z_]+)"\)'), ("safety/SafetySql.java", r'->\s*"([a-z_]+)";')],
         "not_in_contract": {"code_in_use": "answered only when a consultation point is created, which is administration and outside this contract"},
@@ -89,7 +89,7 @@ HANDLERS = {
         "source": "triage/ReceptionQueueHttpHandler.java",
         # a Spring MVC controller (its own @RequestMapping): the composition root hands it to the server in the list of controllers
         "wired": "new org.medicuria.triage.ReceptionQueueHttpHandler(",
-        "listed": ",receptionQueue),Map.of());",
+        "listed": ",receptionQueue,handOffs,restrictedRecords),Map.of());",
         "paths": ["/triage/reception-queue", "/triage/reception-queue/{entryId}"],
         # status(code) answers the store's database refusals mapped by SafetySql (forbidden, lock_timeout, unavailable, ...)
         "also": [("safety/SafetySql.java", r'->\s*"([a-z_]+)";')],
@@ -127,6 +127,7 @@ OPERATION_IDS = {
     ("post", "/triage/consultation-queue"): "sendToConsultationPoint",
     ("get", "/triage/consultation-queue"): "listConsultationQueue",
     ("post", "/triage/consultation-queue/{entryId}"): "actOnConsultationTicket",
+    ("post", "/triage/consultation-queue/returns"): "returnToConsultation",
     ("get", "/triage/consultation-queue/{entryId}/triage"): "readTriageForTicket",
     ("get", "/triage/consultation-patients/{entryId}"): "readPatientForTicket",
     ("get", "/triage/reception-queue"): "listReceptionQueue",
@@ -344,9 +345,9 @@ class Shape(unittest.TestCase):
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 
-    def test_the_operations_are_exactly_the_eighteen_of_the_workflow(self):
+    def test_the_operations_are_exactly_the_nineteen_of_the_workflow(self):
         self.assertEqual({(m, p): o.get("operationId") for p, m, o in ops()}, OPERATION_IDS)
-        self.assertEqual(len(set(OPERATION_IDS.values())), 18)
+        self.assertEqual(len(set(OPERATION_IDS.values())), 19)
         self.assertEqual({p for e in HANDLERS.values() for p in e["paths"]}, set(SPEC["paths"]))
 
     def test_every_reference_resolves_with_and_without_the_planned_elements(self):
@@ -429,7 +430,8 @@ class Shape(unittest.TestCase):
         self.assertGreater(len(found), 40)
         for value in found:
             self.assertRegex(value, r"^00000000-0000-4000-8000-0000[0-9a-f]{8}$")
-        self.assertNotRegex(re.sub(uuid, "", text), r"@|\+237|\b\d{7,}\b", "no e-mail address, phone number or real-looking number in an example")
+        # the one documented invented hospital patient number, whole and exactly; any other number of that form is still refused
+        self.assertNotRegex(re.sub(uuid, "", text).replace('"SPH-0000123"', '""'), r"@|\+237|\b\d{7,}\b", "no e-mail address, phone number or real-looking number in an example")
 
     def test_fixed_objects_are_closed(self):
         open_on_purpose = {"/components/schemas/Note/properties/sections", "/components/schemas/PatientForDoctor/properties/addresses/items"}
@@ -526,7 +528,7 @@ class Routes(unittest.TestCase):
             "commands": ('if(!"POST".equals(x.getRequestMethod()))return 405;', {"post"}, "invalid_request"),
             "triage-read": ('if(!"GET".equals(x.getRequestMethod()))return 405;', {"get"}, "invalid_request"),
             "facility-queue": ('if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
-            "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical||"my-stages".equals(home)){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
+            "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical||"my-stages".equals(home)||home!=null&&home.startsWith("earlier-visits/")||read&&"returns".equals(home)){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "consultation-patients": ('if(!"GET".equals(x.getRequestMethod())){refuse(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
             "reception-queue": ('if(read?entry!=null:!"POST".equals(method)||entry==null){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "provisioning": ('if(!x.getRequestMethod().equals("POST")){reply(x,405,"method_not_allowed",rid);return;}', {"post"}, "method_not_allowed"),
@@ -536,6 +538,7 @@ class Routes(unittest.TestCase):
             "/triage/consultation-points": {"get"},  # POST creates a point: declared as outside this contract
             "/triage/consultation-queue": {"get", "post"},
             "/triage/consultation-queue/{entryId}": {"post"},
+            "/triage/consultation-queue/returns": {"post"},
             "/triage/consultation-queue/{entryId}/triage": {"get"},
             "/triage/reception-queue": {"get"},
             "/triage/reception-queue/{entryId}": {"post"},
@@ -622,7 +625,7 @@ class ProblemCodes(unittest.TestCase):
         # provisioning answers `unavailable`, every other handler `service_unavailable`
         provision = "/clinical/patients/{patientId}/encounters/{encounterId}/provision"
         self.assertEqual(codes(provision, "post", "503"), {"unavailable"})
-        self.assertEqual(codes(provision, "post", "409"), {"patient_merged", "state_conflict"})
+        self.assertEqual(codes(provision, "post", "409"), {"patient_merged", "patient_deceased", "state_conflict"})
         self.assertEqual(set(SPEC["paths"][provision]["post"]["responses"]), {"201", "400", "401", "404", "409", "503"})
         # the patient view rewrites forbidden to permission_denied and every other failure to service_unavailable
         self.assertEqual(codes("/triage/consultation-patients/{entryId}", "get", "403"), {"permission_denied"})
@@ -633,7 +636,7 @@ class ProblemCodes(unittest.TestCase):
         table = dict(re.findall(r'case ((?:"[a-z_]+",?)+)->(\d{3});', java("triage/ConsultationHttpHandler.java")))
         status_of = {c: int(s) for arm, s in table.items() for c in CODE.findall(arm)}
         self.assertEqual(status_of, {"permission_denied": 403, "forbidden": 403, "not_found": 404, "code_in_use": 409, "command_id_reused": 409, "conflict": 409, "stale_revision": 409,
-                                     "state_conflict": 409, "point_inactive": 409, "serialization_conflict": 409, "in_consultation": 409, "already_consulted": 409,
+                                     "state_conflict": 409, "point_inactive": 409, "serialization_conflict": 409, "in_consultation": 409, "already_consulted": 409, "started_by_colleague": 409,
                                      "invalid_request": 422, "constraint_violation": 422})
         for path in HANDLERS["consultation"]["paths"]:
             for method in ("get", "post"):
@@ -676,7 +679,7 @@ class ProblemCodes(unittest.TestCase):
         self.assertEqual((store.count(seen), store.count('if(seen)throw new Refused("already_consulted");')), (1, 3))
         self.assertIn("is not queued, moved or refreshed again", SPEC["paths"]["/triage/consultation-queue"]["post"]["description"])
         # acting on a ticket: the same command identifier with a different request is refused; the identical request gets the first answer
-        self.assertEqual(codes("/triage/consultation-queue/{entryId}"), {"stale_revision", "state_conflict", "command_id_reused", "conflict", "serialization_conflict"})
+        self.assertEqual(codes("/triage/consultation-queue/{entryId}"), {"stale_revision", "state_conflict", "command_id_reused", "conflict", "serialization_conflict", "started_by_colleague", "point_inactive"})
         reused = 'if(!entryId.equals(p[0])||!digest.equals(p[1]))throw new Refused("command_id_reused");'
         stale = 'if((int)row[1]!=expected)throw new Refused("stale_revision");'
         self.assertEqual((store.count(reused), store.count(stale)), (1, 1))
@@ -687,25 +690,28 @@ class ProblemCodes(unittest.TestCase):
         # what makes two requests the same: ticket, action, expected revision, reason and the person
         self.assertIn('TriageAudit.hash("consultation-queue-v1|"+entryId+"|"+action+"|"+expected+"|"+(reason==null?"":reason.length()+":"+reason)+"|"+a.actorId())', store)
         description = SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]["description"]
-        self.assertIn("same ticket, action, expectedRevision and reason, by the same person", description)
+        self.assertIn("same ticket, action, expectedRevision, reason, pointId and seenCriticalResults, by the same person", description)
         # the same identifier sent for two tickets at the same moment: the second receipt is not stored, and the answer is the same refusal
         self.assertIn('+"VALUES (?,?,?,?,?,?,?,?,?::uuid,?,?) ON CONFLICT (tenant_id,facility_id,command_id) DO NOTHING",', store)
         self.assertIn('==0)throw new Refused("command_id_reused");', store)
         # a repeat is answered from the receipt before permission and assignment are looked at again, and only to the person who sent the
         # first request: the receipt must match the identifier, the ticket, the request and that person
         handler = java("triage/ConsultationHttpHandler.java")
-        repeat = "var repeat=db.replayed(a,entryId,action,expected,reason,command);"
+        repeat = "var repeat=db.replayed(a,entryId,action,expected,reason,target,seen,command);"
         self.assertEqual(handler.count(repeat), 1)
         self.assertLess(handler.index(repeat), handler.index('if(clinicians)need(a,"triage:receive");else need(a,"triage:queue","triage:receive");'))
         self.assertIn("WHERE command_id=? AND entry_id=? AND request_digest=? AND actor_id=?", store)
-        self.assertIn("command,entryId,requestDigest(a,entryId,action,expected,reason),a.actorId()));", store)
+        self.assertIn("command,entryId,requestDigest(a,entryId,action,expected,digestReason(reason,target,seen)),a.actorId()));", store)
+        # the target point and the critical results confirmed as seen are part of what makes two requests the same
+        self.assertIn('String said=target==null?reason:"to "+target+"|"+(reason==null?"":reason);', store)
+        self.assertIn('return seen.isEmpty()?said:"seen "+seen.stream().sorted()', store)
         self.assertIn("A repeat is answered before the caller's permission and assignment are looked at again", description)
         # only a removal leaves its reason on the ticket
         self.assertIn("end_reason=CASE WHEN ? THEN ?::text ELSE end_reason END", store)
         self.assertIn('action.equals("REMOVE"),action.equals("REMOVE")?reason:null', store)
         # no other operation of the queue answers these codes
         for path, method, op in ops():
-            if op["operationId"] not in ("sendToConsultationPoint", "actOnConsultationTicket", "actOnReceptionQueueTicket"):
+            if op["operationId"] not in ("sendToConsultationPoint", "actOnConsultationTicket", "actOnReceptionQueueTicket", "returnToConsultation"):
                 for response in op["responses"].values():
                     typed = problem(response)
                     self.assertFalse(typed and {"in_consultation", "already_consulted", "command_id_reused"} & set(typed[1]), op["operationId"])
@@ -746,8 +752,8 @@ class Enumerations(unittest.TestCase):
         # the receipts of ticket actions accept exactly the actions of the contract, and who started is recorded
         receipts = re.search(r"action text NOT NULL CHECK \(action IN \(([^)]*)\)\)", migration)
         self.assertEqual(re.findall(r"'([A-Z_]+)'", receipts.group(1)), self.schemas["QueueAction"]["enum"][:5])
-        # V750 widened the receipt check to PAUSE, RESUME and SENT_IN; the current check equals the contract's actions
-        widened = next((ROOT / "services/clinical-core/db/migration").glob("V750__*.sql")).read_text(encoding="utf-8")
+        # V750 widened the receipt check to PAUSE, RESUME and SENT_IN, V1238 to TAKE_OVER, RETURN and SEND_TO; the current check equals the contract's actions
+        widened = next((ROOT / "services/clinical-core/db/migration").glob("V1238__*.sql")).read_text(encoding="utf-8")
         current = re.search(r"CHECK \(action IN \(([^)]*)\)\)", widened)
         self.assertEqual(re.findall(r"'([A-Z_]+)'", current.group(1)), self.schemas["QueueAction"]["enum"])
         self.assertIn("ALTER TABLE consultation_queue_entries ADD COLUMN started_by uuid;", migration)
@@ -844,7 +850,7 @@ class Enumerations(unittest.TestCase):
         self.assertIn("ScopedDbTransaction.bind(signature,a);\n  ConsultationJdbc.lockPatient(signature,a,signed.patient());", eligibility)
         self.assertIn('writeHold(signature,a,signed.patient(),pointId,"TRIAGE",signed.id(),null,AWAITING_PAYMENT,now);', eligibility)
         # a patient who is with a doctor, or whose case was already seen, is not sent, and the signature is not refused for it
-        self.assertIn("WHERE patient_id=? AND (state='IN_CONSULTATION' OR state='COMPLETED' AND triage_case_id=?) LIMIT 1\",r->1,signed.patient(),signed.id()).isPresent())return;", eligibility)
+        self.assertIn("WHERE patient_id=? AND (state='IN_CONSULTATION' AND started_at>=? OR state='COMPLETED' AND triage_case_id=?) LIMIT 1\",r->1,signed.patient(),ConsultationJdbc.openSince(signature,now),signed.id()).isPresent())return;", eligibility)
         # queueing a patient who is already eligible happens after the commit, never for a repeat
         self.assertIn("if(signed[0]!=null&&follow!=null)try{follow.signed(actor,signed[0],command.trustedNow());}", gateway)
         self.assertIn("The request to send is recorded together with the signature, as one change: both are recorded, or neither.", op["description"])
@@ -953,7 +959,7 @@ class Enumerations(unittest.TestCase):
         mapping = self.schemas["NoteCommand"]["discriminator"]["mapping"]
         self.assertEqual(list(mapping), ["note.create_draft", "note.title_draft", "note.set_section", "note.mark_confidential"])
         notes = java("longitudinal/NoteActions.java")
-        screen = (ROOT / "apps/web/components/consultation/drawer-commands.ts").read_text(encoding="utf-8")
+        screen = (ROOT / "apps/web/lib/consultation/visit-note.mjs").read_text(encoding="utf-8")
         inputs = {"note.create_draft": {"noteId"}, "note.title_draft": {"noteId", "title"}, "note.set_section": {"noteId", "section", "text"}, "note.mark_confidential": {"noteId", "confidential"}}
         for operation, ref in mapping.items():
             with self.subTest(operation=operation):
@@ -979,7 +985,10 @@ class Enumerations(unittest.TestCase):
         self.assertIsNotNone(act)
         request = self.schemas["QueueActionRequest"]
         self.assertEqual(set(request["properties"]), {"action", "expectedRevision"} | set(act.group(1).replace('"', "").split(",")))
-        self.assertEqual(set(request["properties"]), {"action", "expectedRevision", "reason", "commandId"})
+        self.assertEqual(set(request["properties"]), {"action", "expectedRevision", "reason", "commandId", "pointId", "seenCriticalResults"})
+        # the confirmed critical results are optional and go with a finish only
+        self.assertIn('if(!seen.isEmpty()&&!action.equals("COMPLETE"))throw new IllegalArgumentException("seenCriticalResults");', handler)
+        self.assertIn('ids(b,"seenCriticalResults",%d)' % request["properties"]["seenCriticalResults"]["maxItems"], handler)
         self.assertEqual(sorted(request["required"]), ["action", "expectedRevision"])
         # the command identifier is optional, and null counts as absent
         self.assertIn('UUID command=b.get("commandId")==null?null:id(b,"commandId");', handler)
@@ -1085,14 +1094,15 @@ class Permissions(unittest.TestCase):
         op = SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]
         act = op["x-required-capabilities"]
         self.assertEqual(act["conditional"], [
-            {"when": "action is START, COMPLETE, PAUSE or RESUME", "allOf": ["triage:receive"], "assignedToPoint": "always"},
-            {"when": "action is CALL, NO_ANSWER, REMOVE or SENT_IN", "anyOf": ["triage:queue", "triage:receive"], "assignedToPoint": "only when the caller does not hold triage:queue"},
+            {"when": "action is START, COMPLETE, PAUSE, RESUME or SEND_TO", "allOf": ["triage:receive"], "assignedToPoint": "always, except for the clinician who started the consultation"},
+            {"when": "action is TAKE_OVER", "allOf": ["triage:receive"], "assignedToPoint": "never"},
+            {"when": "action is CALL, NO_ANSWER, REMOVE, SENT_IN or RETURN", "anyOf": ["triage:queue", "triage:receive"], "assignedToPoint": "only when the caller does not hold triage:queue"},
         ])
         self.assertFalse({"planned", "allOf", "anyOf", "byAction"} & set(act), "the rule depends on the action, so it is stated per action only")
         handler = java("triage/ConsultationHttpHandler.java")
-        self.assertIn('boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME");', handler)
+        self.assertIn('boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME")||action.equals("SEND_TO")||action.equals("TAKE_OVER");', handler)
         self.assertIn('if(clinicians)need(a,"triage:receive");else need(a,"triage:queue","triage:receive");', handler)
-        self.assertIn('if((clinicians||!any(a,"triage:queue"))&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");', handler)
+        self.assertIn('if(!own&&!action.equals("TAKE_OVER")&&(clinicians||!any(a,"triage:queue"))&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");', handler)
         self.assertIn('private static void need(TrustedAccessContext a,String... caps){if(!any(a,caps))throw new ConsultationJdbc.Refused("permission_denied");}', handler)
         self.assertIn("permission_denied", problem(op["responses"]["403"])[1])
         # a patient outside the caller's care is answered 404 before the assignment is looked at
@@ -1102,11 +1112,11 @@ class Permissions(unittest.TestCase):
         handler, opener, store = java("triage/ConsultationHttpHandler.java"), java("longitudinal/ConsultationVisitOpener.java"), java("triage/ConsultationJdbc.java")
         op = SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]
         # only for a START that can succeed, and before the ticket changes
-        opened = 'if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,now);'
-        changed = "var done=db.act(a,entryId,action,expected,reason,command,visit,now);"
+        opened = 'if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,db.finishedVisits(current),now);'
+        changed = "var done=db.act(a,entryId,action,expected,reason,command,visit,target,seen,now);"
         self.assertEqual((handler.count(opened), handler.count(changed)), (1, 1))
         self.assertLess(handler.index(opened), handler.index(changed))
-        self.assertIn(".opening((a,ticket,at)->consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),at));", COMPOSITION)
+        self.assertIn("return consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),finished,at);}", COMPOSITION)
         # each step uses the caller's own permission; without it there is no visit and the consultation still starts
         for permission in ("encounter.read", "encounter.provision", "encounter.write"):
             self.assertIn('evidence.resolve(actor,patient,"%s",now)' % permission, opener)
@@ -1137,6 +1147,7 @@ class Permissions(unittest.TestCase):
             "sendTriageCommand": "replay-by-command-id",
             "sendToConsultationPoint": "idempotent-by-natural-key",
             "actOnConsultationTicket": "replay-by-command-id",
+            "returnToConsultation": "idempotent-by-natural-key",
             "actOnReceptionQueueTicket": "replay-by-command-id",
             "provisionEncounter": "re-read-then-retry",
             "sendEncounterNoteCommand": "replay-by-command-id",

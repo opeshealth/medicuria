@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { staffMenu } from '../shell/routes';
 import { useSession } from '../shell/session';
 import { usePermissions } from '../medicuria/permissions';
+import type { StaffRole } from '../shell/session';
 
 export const OPEN: Record<string, string> = {
   'w-emergency-status': '/(staff)/emergency',
@@ -17,11 +18,8 @@ export const OPEN: Record<string, string> = {
   'w-offline-sync': '/(staff)/offline-sync',
   'w-user-manual': '/(staff)/manual',
   'w-about': '/(staff)/about',
-  'w-my-shifts': '/(staff)/shifts',
-  'w-my-leave': '/(staff)/my-leave',
   'w-language-and-accessibility': '/(staff)/profile',
   'w-duty-timetable': '/(staff)/timetable',
-  cert: '/(staff)/certifications',
 };
 
 /** Menu entries that are actions, not pages. */
@@ -43,19 +41,21 @@ export const WORK: Record<string, string> = {
   'w-visitors': '/(staff)/visitors', 'w-scan-staff-badges': '/(staff)/gate-attendance?mode=badge', overview: '/(staff)/director',
   privacy: '/(staff)/admin-privacy', 'w-facility-setup': '/(staff)/admin-setup', 'w-staff-records': '/(staff)/admin-staff',
   'w-insurance-claims': '/(staff)/billing-office', 'w-sessions-and-access': '/(staff)/admin-sessions', 'w-it-incidents': '/(staff)/admin-incidents',
+  'w-my-shifts': '/(staff)/shifts', 'w-my-leave': '/(staff)/my-leave', cert: '/(staff)/certifications',
   'w-backups': '/(staff)/admin-backups', 'w-audit-search': '/(staff)/admin-audit', badge: '/(staff)/staff-id-verify',
 };
 
 /** Screens with no permission rule in the app's menu (help pages, profile). */
-const FREE = new Set(['/(staff)/manual', '/(staff)/about', '/(staff)/profile', '/(staff)/timetable', '/(staff)/certifications', '/(staff)/shifts', '/(staff)/my-leave']);
+const FREE = new Set(['/(staff)/manual', '/(staff)/about', '/(staff)/profile', '/(staff)/timetable', '/(staff)/certifications', '/(staff)/shifts', '/(staff)/my-leave', '/(staff)/edit-profile', '/(staff)/desk/w-gate-code']);
 const base = (h: string) => h.split('?')[0];
 
-/** Existing app routes the signed-in person may open (the same rule the app menu uses). A link is only shown when allowed. */
+/** Existing app routes a person may open (the same rule the app menu uses). A link is only shown when allowed. */
+export function routesFor(role: StaffRole | null, held: readonly string[]): (href: string) => boolean {
+  const ok = new Set(staffMenu(role, held).map((i) => base(i.href)));
+  return (href) => FREE.has(base(href)) || ok.has(base(href));
+}
 export function useAllowedRoutes() {
   const { role } = useSession();
   const perms = usePermissions();
-  return useMemo(() => {
-    const ok = new Set(staffMenu(role, perms).map((i) => base(i.href)));
-    return (href: string) => FREE.has(base(href)) || ok.has(base(href));
-  }, [role, perms]);
+  return useMemo(() => routesFor(role, perms), [role, perms]);
 }

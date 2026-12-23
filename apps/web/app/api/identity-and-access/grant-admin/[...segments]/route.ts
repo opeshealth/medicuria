@@ -1,3 +1,4 @@
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import pg from "pg";
@@ -44,9 +45,9 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(method==="POST"){
   if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
    return out(415,{error:"json_required"});
-  const text=await request.text();
-  if(text.length>16384)return out(413,{error:"payload_too_large"});
-  try{body=JSON.parse(text);}catch{return out(400,{error:"malformed_request"});}
+  const sent=await readBoundedBody(request,16384);
+  if(!sent.ok)return out(sent.status,{error:sent.status===413?"payload_too_large":"malformed_request"});
+  try{body=JSON.parse(sent.text);}catch{return out(400,{error:"malformed_request"});}
  }
  let identity;
  try{

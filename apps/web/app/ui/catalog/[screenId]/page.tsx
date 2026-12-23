@@ -1,3 +1,4 @@
+/** One screen of the design catalogue. */
 import {ArrowLeft,ArrowRight,Blocks,ExternalLink,LayoutGrid,List,Monitor,Printer,Workflow} from "lucide-react";
 import Link from "next/link";
 import {MODULE_ICONS} from "../../../../components/app-shell/module-icons.mjs";

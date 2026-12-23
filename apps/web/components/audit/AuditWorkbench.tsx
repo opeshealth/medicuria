@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Check,ChevronLeft,ChevronRight,Eye,FileText,History,List,Lock,LogIn,RefreshCw,Search,Send,ShieldCheck,Undo2,X} from "lucide-react";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -9,9 +10,10 @@ import {call,uuid,code,type EventRow,type RequestRow,type HoldRow,
  type ChainStatus,type IntegrityManifest} from "../../lib/audit/client";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/audit/audit.module.css";
-import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
+import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
  InFrontDialog,TabList,TabPanel,WithInFrontConfirm,WorklistTable,useConfirmDialog,type Column,type ConfirmRequest,type Tone} from "../dashboards/kit";
 import {SubjectPicker} from "../privacy/SubjectPicker";
+import {RecordOpenings} from "./RecordOpenings";
 import {toCode,usePatientLabel,useStaffLabel} from "../privacy/people";
 
 export type Screen="M34-S01"|"M34-S02"|"M34-S03"|"M34-S04"|"M34-S05";
@@ -127,7 +129,7 @@ const codeOk=(words:string)=>code.test(toCode(words));
 const requestTone=(status:string):Tone|undefined=>status==="PROPOSED"?"warning":status==="APPROVED"?"good":undefined;
 const outcomeTone=(outcome:string):Tone|undefined=>/DENI|FAIL|REJECT|ERROR|REFUS/.test(outcome)?"warning":undefined;
 
-function Pager({page,more,onPage,busy,lang}:{page:number;more:boolean;onPage:(n:number)=>void;busy:boolean;lang:Locale}){
+export function Pager({page,more,onPage,busy,lang}:{page:number;more:boolean;onPage:(n:number)=>void;busy:boolean;lang:Locale}){
  const t=texts[lang];
  if(page===0&&!more)return null;
  return <nav className={styles.actions} aria-label={t.page}>
@@ -172,7 +174,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const refresh=useCallback(async()=>{
   const result=await call<EventRow[]|RequestRow[]>("GET",collection,{query:{limit:collection==="events"?100:50}});
   if(!result.ok){
-   setState(result.status===401?"signin":result.status===403?"forbidden":"error");
+   if(result.status===401){setState(stayOpen("ready","signin"));return;}
+   setState(result.status===403?"forbidden":"error");
    setRecords([]);setRequests([]);setSelectedRequest(null);setSelectedEvent(null);
    return;
   }
@@ -197,7 +200,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const streamLabel=(stream:string)=>{
   const e=records.find(x=>x.stream_id===stream)??history?.find(x=>x.stream_id===stream);
   if(!e)return t.streamUnknown;
-  return (e.subject_ref?name(e.subject_ref):t.noSubject)+" · "+codeLabel(e.action,lang)+" · "+showTime(e.recorded_at);
+  return (e.subject_ref?name(e.subject_ref):t.noSubject)+" · "+codeLabel(e.action,lang)+" · "+showTime(e.recorded_at,{zone:true});
  };
  const streamPatient=(stream:string)=>{
   const e=records.find(x=>x.stream_id===stream);
@@ -235,14 +238,14 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  };
  const from=Number(form.fromSequence),to=Number(form.toSequence);
  const rangeOk=Number.isSafeInteger(from)&&from>=1&&Number.isSafeInteger(to)&&to>=from&&to-from<=10000;
- const expiryOk=!!form.expiresAt&&Date.parse(form.expiresAt)>Date.now();
+ const expiryOk=!!form.expiresAt&&Date.parse(facilityInputToIso(form.expiresAt))>Date.now();
  const requestExport=()=>{
   setAttempted("export");
   if(!uuid.test(form.streamId)||!codeOk(form.purpose)||!codeOk(form.recipient)||!rangeOk||!expiryOk){
    setNotice({kind:"err",text:t.invalid});return;
   }
   void action("exports",{streamId:form.streamId,purpose:toCode(form.purpose),recipient:toCode(form.recipient),
-   fromSequence:from,toSequence:to,expiresAt:new Date(form.expiresAt).toISOString()});
+   fromSequence:from,toSequence:to,expiresAt:new Date(facilityInputToIso(form.expiresAt)).toISOString()});
  };
  const searchProv=async(page:number)=>{
   setAttempted("prov");
@@ -323,19 +326,19 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  };
  const shown=detail||selectedEvent;
  const facts:[string,string][]=shown?[[t.subject,shown.subject_ref?name(shown.subject_ref):t.noSubject],[t.action,codeLabel(shown.action,lang)],
-  [t.outcome,codeLabel(shown.outcome,lang)],[t.actor,staff(shown.source_actor)],[t.recorded,showTime(shown.recorded_at,{seconds:true})],
+  [t.outcome,codeLabel(shown.outcome,lang)],[t.actor,staff(shown.source_actor)],[t.recorded,showTime(shown.recorded_at,{seconds:true,zone:true})],
   [t.sequence,String(shown.sequence)],[t.hash,shown.event_sha256],[t.previous,shown.previous_sha256],[t.input,shown.payload_sha256]]:[];
  const eventColumns:Column<EventRow>[]=[
   {key:"subject",label:t.subject,render:e=>e.subject_ref?name(e.subject_ref):t.noSubject},
   {key:"action",label:t.action,render:e=>codeLabel(e.action,lang)},
   {key:"outcome",label:t.outcome,render:e=><Badge tone={outcomeTone(e.outcome)}>{codeLabel(e.outcome,lang)}</Badge>},
   {key:"actor",label:t.actor,render:e=>staff(e.source_actor)},
-  {key:"recorded",label:t.recorded,render:e=>showTime(e.recorded_at,{seconds:true})},
+  {key:"recorded",label:t.recorded,render:e=>showTime(e.recorded_at,{seconds:true,zone:true})},
   {key:"open",label:t.open,render:e=><button type="button" className="button-secondary" aria-haspopup="dialog"
-   aria-label={t.open+" "+codeLabel(e.action,lang)+", "+showTime(e.recorded_at,{seconds:true})} onClick={()=>void inspect(e)}><Eye aria-hidden="true"/>{t.open}</button>}
+   aria-label={t.open+" "+codeLabel(e.action,lang)+", "+showTime(e.recorded_at,{seconds:true,zone:true})} onClick={()=>void inspect(e)}><Eye aria-hidden="true"/>{t.open}</button>}
  ];
  const provColumns:Column<ProvRow>[]=[
-  {key:"recorded",label:t.recorded,render:r=>showTime(r.occurred_at,{seconds:true})},
+  {key:"recorded",label:t.recorded,render:r=>showTime(r.occurred_at,{seconds:true,zone:true})},
   {key:"action",label:t.action,render:r=>codeLabel(r.action,lang)},
   {key:"outcome",label:t.outcome,render:r=><Badge tone={outcomeTone(r.outcome)}>{codeLabel(r.outcome,lang)}</Badge>},
   {key:"actor",label:t.actor,render:r=>staff(r.source_actor)},
@@ -377,7 +380,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
    {selectedRequest&&<WithInFrontConfirm>{inFront=><div className={styles.stack}>
     {notice&&(notice.kind==="ok"?<p className={styles.result} data-tone="good" role="status">{notice.text}</p>:<FormError message={notice.text}/>)}
     <p><strong>{t.selected}:</strong> {streamLabel(selectedRequest.stream_id)} <Badge tone={requestTone(selectedRequest.status)}>{codeLabel(selectedRequest.status,lang)}</Badge>
-     {selectedRequest.expires_at?" · "+t.expires+" "+showTime(selectedRequest.expires_at):""}</p>
+     {selectedRequest.expires_at?" · "+t.expires+" "+showTime(selectedRequest.expires_at,{zone:true}):""}</p>
     {selectedRequest.status==="PROPOSED"&&<>
      {codeInput("reason",t.reason,"review")}
      <div className={styles.actions}>
@@ -394,7 +397,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <div><dt>{t.manifestHash}</dt><dd>{manifest.manifestSha256}</dd></div>
       <div><dt>{t.streamRef}</dt><dd>{streamLabel(manifest.streamId)}</dd></div>
       <div><dt>{t.clinicalExported}</dt><dd>{manifest.clinicalDataExported?t.yes:t.no}</dd></div>
-      <div><dt>{t.expires}</dt><dd>{showTime(manifest.validUntil,{seconds:true})}</dd></div>
+      <div><dt>{t.expires}</dt><dd>{showTime(manifest.validUntil,{seconds:true,zone:true})}</dd></div>
      </dl></>}
    </div>}</WithInFrontConfirm>}
    </InFrontDialog>
@@ -424,6 +427,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      </div>
     </div>
    </Panel>}
+   {screen==="M34-S03"&&<RecordOpenings lang={lang}/>}
    {screen==="M34-S03"&&<Panel title={t.provTitle}>
     <div className={styles.stack}>
      <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void searchProv(0);}}>

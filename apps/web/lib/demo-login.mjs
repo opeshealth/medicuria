@@ -264,6 +264,7 @@ export const DEMO_SIGN_IN_ROLES=Object.freeze([...new Set([...PRIMARY_ROLES,...P
  */
 export const NO_SIGN_IN=Object.freeze({
  programmesclinician:"grant-only persona folded into the Doctor and Specialist doctor job accounts (owner 18 Dec: doctors get health programmes)",
+ followupcare:"confidential HIV and tuberculosis follow-up right, in no job until the hospital gives it to one",
  labtechbench:"refusal test account (no facility access)",
  pharmacistdenied:"refusal test account (no clinical facility access)",
  portalpatient:"mobile patient portal account (signs in from the patient app)",
@@ -271,6 +272,7 @@ export const NO_SIGN_IN=Object.freeze({
  surgeryconfig:"legacy browser-lane persona holding m14:configure and m14:configure_approve",
  specialtyconfig:"legacy browser-lane persona holding m17:configure and m17:approve_config",
  claimsreviewer:"legacy browser-lane persona holding m20:adjudicate and m20:adjudicate_confirm",
+ departmenthead:"grant-only persona folded into every job that can be head of a department: the activity log of that department",
  queuedisplay:"waiting-room display account (signs in once on the display screen from the issuer account list, then opens /queue-display)",
 });
 /** The synthetic issuer's address. A stack that phones must reach serves the same synthetic issuer under its own web host

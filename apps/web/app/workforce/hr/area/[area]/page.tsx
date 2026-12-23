@@ -1,3 +1,4 @@
+/** One area of human resources. The head of any department gets their own department's page, whatever their job. */
 import {areaById} from "../../../../../lib/hr/people/model";
 import {hrTitle,renderPeople} from "../../../../../lib/hr/people/page";
 import {notFound} from "next/navigation";

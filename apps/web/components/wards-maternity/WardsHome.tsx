@@ -6,7 +6,8 @@
  * vital-sign alerts from M06 observation alerts. Women in labour (midwife) come from the maternity service. Requests
  * waiting for a bed come from M04 adt/admission-requests (V1163): approval first (Open), then Give a bed. A list that cannot be read says so.
  */
-import {Baby,Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
+import {Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
@@ -148,7 +149,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const m=role==="midwife",c=role==="clerk";
  // Open goes to the patient's ward record, as drawn; the record needs the patient and the stay to read and save.
  const patientRows=occupied.map(b=>({key:b.bedId,urgent:Boolean(b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now),cells:[
-  b.bed,<b key="n">{who(b.patientId)}</b>,
+  <span key="b"><BedMark/>{b.bed}</span>,<b key="n">{who(b.patientId)}</b>,
   b.encounterId&&stayWhy[b.encounterId]?.reason?<span key="r">{stayWhy[b.encounterId].reason}{stayWhy[b.encounterId].doctor&&<><br/><small>{staff(stayWhy[b.encounterId].doctor!)}</small></>}</span>:"—",
   b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now?<Pill key="a" tone="waiting">{pick(l,"Round overdue","Tournée en retard")}</Pill>:b.lastNews2!=null?"NEWS2 "+b.lastNews2:"—",
   <Pill key="s" tone="info">{pick(l,"Admitted","Admis")}</Pill>,
@@ -189,7 +190,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
      {/* A bed board that could not be read is named: its patients are missing from the list, the ward is not empty. */}
      {unreadWards.length>0&&<StateMessage kind="unavailable" lang={l} message={pick(l,"These wards could not be read, so their patients are not listed: ","Ces services n'ont pas pu être lus, leurs patients ne sont donc pas listés : ")+unreadWards.join(", ")} onRetry={()=>void load()} retryLabel={pick(l,"Try again","Réessayer")}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
    <Grid2>
-    <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
+    <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.name||x.ward,x.occupied] as [string,number])}/>}</Card>
     <Card id="wh-attn" title={w("Needs attention")}>
      {/* danger signs of maternity first: the drawing tells the doctor and the midwife at once */}
      {labourDanger.map(x=><DueRow key={x.labourId} title={patientLabel(labourWho[x.patientId],l)} sub={(x.theatreCalledAt?pick(l,"Emergency caesarean requested","Césarienne demandée")+(x.theatreIndication?" · "+x.theatreIndication:""):pick(l,"Labour reading out of range","Mesure du travail hors limites"))+" · "+w("Bed")+" "+x.bed}

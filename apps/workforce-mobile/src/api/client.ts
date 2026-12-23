@@ -119,14 +119,31 @@ async function request<T>(method: string, path: string, body?: unknown, extra?: 
   }
   if (!res.ok) {
     // 401 on an authenticated call = token expired/revoked. Not for logout itself (avoids loops).
-    if (res.status === 401 && token && !/^auth\/logout/.test(cleanPath)) void handleUnauthorized();
+    // A late refusal of an earlier session never ends the new one of somebody who has just given their PIN.
+    if (res.status === 401 && token && !/^auth\/logout/.test(cleanPath) && (await getToken()) === token) void handleUnauthorized();
     // API errors are {"error":{"code","message"}}; validation errors are {"message", "errors"}.
     const b = data && typeof data === 'object' ? (data as { message?: unknown; error?: { message?: unknown } }) : undefined;
-    const m = b?.error?.message ?? b?.message;
+    // The services answer {"code"} or {"error":"code"} without a sentence. The payment hold is passed on, so that no page calls it a clash of records.
+    const code = (b as { code?: unknown } | undefined)?.code ?? b?.error;
+    const m = b?.error?.message ?? b?.message ?? (code === 'payment_required' || code === 'payment_price_missing' ? code : undefined);
     throw new ApiError(res.status, typeof m === 'string' ? m : `Request failed (${res.status})`, data);
   }
   return data as T;
 }
+
+/** A command as it goes out, kept by api/intents.ts so that one without an answer can be sent again exactly as it was. */
+export type SentCommand = { method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string; body: unknown };
+/** Told of every command with an Idempotency-Key; answers with the headers that bind it to the person who made it. */
+let commandWatch: ((key: string, sent: SentCommand) => Record<string, string>) | null = null;
+export function onCommand(watch: typeof commandWatch): void { commandWatch = watch; }
+
+/** Commands that must never be made twice, whatever closes before the answer (api/oneRecord.ts): payments, laboratory and imaging. */
+const ONE_RECORD = new RegExp('^(operations/operations/M19/billing/payments'
+  + '|clinical/clinical/lab/(orders(/[^/]+/accept)?|specimens/[^/]+/(collect|receive|reject|results)|results/[^/]+/(supersede|amendments)|reports/[^/]+/amendments|critical/[^/]+/attempts)'
+  + '|clinical/imaging/(requests(/[^/]+/(book|acquire|screening-review|reports))?|reports/[^/]+/(edit|submit|verify|return)))$');
+const sendTo = (path: string) => (body: Record<string, unknown>, key: string, headers: Record<string, string>) => request<unknown>('POST', path, body, { 'Idempotency-Key': key, ...headers });
+/** Asks what became of the person's commands without an answer; the words to show them, or null. */
+export async function whatBecameOfThem(): Promise<string | null> { return (await import('./oneRecord')).askUnanswered(sendTo); }
 
 export const api = {
   get<T>(path: string): Promise<T> {
@@ -146,6 +163,10 @@ export const api = {
   },
   /** Any method with extra headers (Idempotency-Key, If-Match) for Medicuria commands. */
   send<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
-    return request<T>(method, path, body, headers);
+    const key = headers?.['Idempotency-Key'];
+    const clean = path.replace(/^\/+/, '');
+    if (key && method === 'POST' && ONE_RECORD.test(clean)) return import('./oneRecord').then((m) => m.sendOnce(clean, (body ?? {}) as Record<string, unknown>, key, sendTo(clean))) as Promise<T>;
+    const bound = key && method !== 'GET' ? commandWatch?.(key, { method, path: clean, body }) : undefined;
+    return request<T>(method, path, body, { ...headers, ...bound });
   },
 };

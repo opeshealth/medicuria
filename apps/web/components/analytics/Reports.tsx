@@ -1,4 +1,5 @@
 "use client";
+import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {Bookmark,BookmarkPlus,Eye,Play,RefreshCw,Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
@@ -77,7 +78,7 @@ function Body(){
     <button type="button" className="button-secondary" aria-pressed={sel===r.id} onClick={()=>{
      setSel(r.id);
      if(!from||!to){
-      const end=new Date();
+      const end=new Date(facilityToday()+"T00:00:00Z");
       const span=Math.min(30,Math.max(1,r.maxPeriodDays));
       const start=new Date(end.getTime()-(span-1)*86400000);
       setFrom(start.toISOString().slice(0,10));

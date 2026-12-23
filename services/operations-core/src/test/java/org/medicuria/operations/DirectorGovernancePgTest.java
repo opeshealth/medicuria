@@ -44,6 +44,9 @@ final class DirectorGovernancePgTest {
  @Test void wrongPermissionAndOtherFacilityAreRefused(){
   ready();var s=service();
   denied("capability_denied",()->s.registerComplaint(as(manager,fac,"gov:read"),m("commandId",UUID.randomUUID(),"source","STAFF","subject","Synthetic","detail","Synthetic")));
+  // The desk registers with its own right and still reads none.
+  assertNotNull(s.registerComplaint(as(manager,fac,"gov:complaints_register"),m("commandId",UUID.randomUUID(),"source","FAMILY","subject","Synthetic desk","detail","Synthetic")).get("id"));
+  denied("capability_denied",()->s.complaints(as(manager,fac,"gov:complaints_register"),null,10));
   denied("capability_denied",()->s.complaints(as(manager,fac),null,10));
   s.registerComplaint(dir(),m("commandId",UUID.randomUUID(),"source","STAFF","subject","Synthetic","detail","Synthetic"));
   assertTrue(((List<?>)s.complaints(as(director,UUID.randomUUID(),"gov:read"),null,10).get("items")).isEmpty(),"another hospital sees nothing");
@@ -96,6 +99,27 @@ final class DirectorGovernancePgTest {
   denied("invalid_state",()->s.confirmEntry(as(manager,fac,"gov:budget_manage"),UUID.fromString((String)e.get("id")),m("commandId",UUID.randomUUID())));
   assertEquals(2,((List<?>)s.accountEntries(dir(),10).get("items")).size());
   assertThrows(RuntimeException.class,()->new JdbcTemplate(ds).update("UPDATE medicuria_operations.gov_account_entries SET amount_minor=1"),"entries are never edited");
+ }
+
+ /** DIR-E-28: a wrong entry that waits is refused by another person, once, with a reason; it can no longer be confirmed. */
+ @Test void aWaitingEntryCanBeRefusedByAnotherPersonAndCorrectedAgain(){
+  ready();var s=service();
+  admin("WITH x AS (INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','director_account_second_person','1'::jsonb,?) RETURNING 1) SELECT count(*) FROM x",cell,fac,director);
+  var body=m("commandId",UUID.randomUUID(),"kind","ADVANCE","amountMinor",150000,"currency","XAF","entryOn","2026-12-01","note","Synthetic wrong entry");
+  UUID id=UUID.fromString((String)s.recordEntry(dir(),body).get("id"));
+  denied("self_approval_refused",()->s.refuseEntry(dir(),id,m("commandId",UUID.randomUUID(),"reason","Wrong amount")));
+  denied("capability_denied",()->s.refuseEntry(as(manager,fac,"gov:read"),id,m("commandId",UUID.randomUUID(),"reason","Wrong amount")));
+  denied("invalid_reason",()->s.refuseEntry(as(manager,fac,"gov:budget_manage"),id,m("commandId",UUID.randomUUID())));
+  denied("not_found",()->s.refuseEntry(as(manager,UUID.randomUUID(),"gov:budget_manage"),id,m("commandId",UUID.randomUUID(),"reason","Wrong amount")));
+  var refuse=m("commandId",UUID.randomUUID(),"reason","Wrong amount");
+  assertEquals("REFUSED",s.refuseEntry(as(manager,fac,"gov:budget_manage"),id,refuse).get("state"));
+  assertEquals(true,s.refuseEntry(as(manager,fac,"gov:budget_manage"),id,refuse).get("replayed"),"a retry refuses once");
+  denied("invalid_state",()->s.confirmEntry(as(manager,fac,"gov:budget_manage"),id,m("commandId",UUID.randomUUID())));
+  UUID wrong=UUID.fromString((String)s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","correctsEntryId",id.toString(),"amountMinor",1,"currency","XAF","entryOn","2026-12-01","note","Synthetic wrong correction")).get("id"));
+  s.refuseEntry(as(manager,fac,"gov:budget_manage"),wrong,m("commandId",UUID.randomUUID(),"reason","Wrong again"));
+  assertEquals("WAITING",s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","correctsEntryId",id.toString(),"amountMinor",100000,"currency","XAF","entryOn","2026-12-01","note","Synthetic correction")).get("state"),"a refused correction replaced nothing");
+  denied("already_corrected",()->s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","correctsEntryId",id.toString(),"amountMinor",2,"currency","XAF","entryOn","2026-12-01","note","Synthetic third")));
+  assertThrows(RuntimeException.class,()->new JdbcTemplate(ds).update("DELETE FROM medicuria_operations.gov_account_refusals"),"refusals are never removed");
  }
 
  @Test void aReportLeavesOnlyAfterAnotherPersonApprovesIt(){

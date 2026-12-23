@@ -7,7 +7,7 @@ import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {alertVerdict,UNREAD_ALERTS} from "../../../lib/dashboards/alert-verdict.mjs";
 import {plainCode} from "../../../lib/dashboards/plain-code";
-import {AlertTriangle,ArrowDownRight,ArrowRight,Barcode,Check,CheckCircle2,ChevronLeft,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,Ellipsis,FileCheck2,FileText,Filter,FlaskConical,MessageCircle,Microscope,Package,PackageX,Phone,Pill,PillBottle,RefreshCw,ScanBarcode,ScanLine,Search,ShieldAlert,ShieldCheck,ShieldHalf,Siren,TrendingDown,TrendingUp,User,UserRound,Users,Warehouse,X} from "lucide-react";
+import {AlertTriangle,ArrowDownRight,ArrowRight,Barcode,Check,CheckCircle2,ChevronLeft,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,Ellipsis,FileText,Filter,FlaskConical,MessageCircle,Package,Phone,Pill,PillBottle,RefreshCw,ScanBarcode,ScanLine,Search,ShieldAlert,ShieldCheck,ShieldHalf,Siren,TrendingDown,TrendingUp,User,UserRound,Users,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow";
@@ -27,7 +27,7 @@ import {readLabSettings,useLabStock} from "../../lab/lab-drawn-bits";
 import {HomeScan,LabPatientPanel,MachineIcon,MachineLog,WaitingOrders,isReleased,machineState,onHospitalDay} from "./LabHomePanels";
 import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {pages as panelClass} from "../../lab/lab-classes";
-import {useMayOrderLab} from "../../lab/drawn/LabViewer";
+import {useLabRequestRight} from "../../lab/drawn/LabViewer";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
@@ -41,15 +41,14 @@ import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,faile
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 // One icon set (Lucide, UI rules): the laboratory drawing's Tabler names are kept as aliases so each card still reads like the drawing.
 import {TriangleAlert as IconAlertTriangle,ScanBarcode as IconBarcode,CalendarDays as IconCalendar,ChartLine as IconChartLine,SquareCheck as IconCheckbox,CircleCheck as IconCircleCheck,
- Clock as IconClock,FileText as IconFileText,FlaskConical as IconFlask,ListChecks as IconListDetails,Printer as IconPrinter,QrCode as IconQrcode,Search as IconSearch,TestTube as IconTestPipe,
- PackageCheck,Package as IconPackage,ShieldCheck as IconShieldCheck,Wrench as IconTool,CalendarX as IconCalendarX,CalendarClock as IconCalendarClock,type LucideIcon as Icon} from "lucide-react";
+ Clock as IconClock,FileText as IconFileText,FlaskConical as IconFlask,ListChecks as IconListDetails,Printer as IconPrinter,QrCode as IconQrcode,Search as IconSearch,TestTube as IconTestPipe,Package as IconPackage,ShieldCheck as IconShieldCheck,Wrench as IconTool,CalendarX as IconCalendarX,CalendarClock as IconCalendarClock,type LucideIcon as Icon} from "lucide-react";
 import styles from "./diagnostics.module.css";
 import lab from "./lab-home.module.css";
 import ph from "./pharmacy-home.module.css";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import type {ShellPerson} from "../../../lib/app-shell/shell-person";
-import {PatientBanner,SameNameNote} from "../kit";
+import {SameNameNote} from "../kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 /** The drawn pharmacy drawers (dispense, check, hand over, more, scan, cover), read only when somebody opens one. */
@@ -130,10 +129,6 @@ function elapsedMinutes(v:unknown,now:number):number|null{
 }
 function daysUntil(v:unknown,now:number):number|null{
  const ms=parseMs(v);return ms===null?null:Math.ceil((ms-now)/86400000);
-}
-function formatDuration(mins:number,lang:Lang){
- const m=Math.abs(Math.round(mins)),h=Math.floor(m/60),r=m%60;
- return h>0?(lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`):`${r} min`;
 }
 /** Refresh of the home, for the "Try again" of a list that failed to load. */
 const Retry=createContext<{refresh:()=>void;lang:Lang}>({refresh:()=>{},lang:"en"});
@@ -384,11 +379,13 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   void bff<Row[]>("pharmacy","GET","orders/"+chosenRef2+"/notes").then(r=>{if(!live)return;if(r.ok&&Array.isArray(r.data)){setOrderNotes(r.data);setNotesFailed(false);}else{setOrderNotes([]);setNotesFailed(true);}});
   return ()=>{live=false;};
  },[chosenRef2,noteTick]);
+ const noteFor=useRef("");noteFor.current=chosenRef2;
  const saveNote=async()=>{
   const text=noteText.trim();if(!chosenRef2||!text||text.length>1000){setNoteErr(w("Write a note first","Écrire d’abord une note"));return;}
   const intent="notes/"+chosenRef2+" "+text;const key=noteIntents.current[intent]??(noteIntents.current[intent]=uuidV4());
   const r=await bff<Row>("pharmacy","POST","orders/"+chosenRef2+"/notes",{body:{note:text},idempotencyKey:key});
   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete noteIntents.current[intent];
+  if(noteFor.current!==chosenRef2)return;   // another prescription is open: its own note stays
   if(!r.ok){setNoteErr(serverMessage(r.error,lang));return;}
   setNoteText("");setNoteErr("");setNoteTick(n=>n+1);};
  // The drawn age and sex under the name: the patient registry read (the server decides whether this role may read it); "—" when it cannot be read.
@@ -431,7 +428,9 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  // The drawing's queue pages: eight rows a page, "Page 1 of 2" beside the title.
  const PER=8,pages=Math.max(1,Math.ceil(rows.length/PER)),[page,setPage]=useState(0),at=Math.min(page,pages-1),shown=rows.slice(at*PER,at*PER+PER);
  const known=(x:string)=>x==="ready"||x==="empty";
- const lowPhase=combinedPhase(reads,["reorder"]),stockPhase=combinedPhase(reads,["stock","reorder","expiry"]);
+ const lowPhase=combinedPhase(reads,["reorder"]);
+ // The card goes only when the role may read none of its three lists: a store the pharmacist may not open must not hide the pharmacy's own expired stock.
+ const stockLists=["stock","reorder","expiry"].filter(id=>reads[id]?.phase!=="denied"),stockPhase=stockLists.length?combinedPhase(reads,stockLists):"denied";
  const go=(screen:string)=>href(screen);
  const nav=(e:MouseEvent<HTMLAnchorElement>,to:string)=>workspaceNavigationIntent(e,to);
  const notYet=w("Not available yet","Pas encore disponible");
@@ -523,7 +522,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
       <button type="button" className={ph.phRefresh} onClick={refresh} aria-label={w("Refresh","Actualiser")} data-home-refresh><RefreshCw aria-hidden="true"/></button></div>
      <div className={ph.phFilters} role="group" aria-label={p.stageCounts}>
       {filters.map(([value,label,n])=>
-       <button key={value||"all"} type="button" className={ph.tbtn+(value==="urgent"?" "+ph.toneUrgent:value==="routine"?" "+ph.toneNormal:value==="counselling"?" "+ph.toneCounsel:"")} aria-pressed={filter===value} onClick={()=>pickFilter(value)}>{value&&<i className={"dot"} aria-hidden="true"/>}{label} ({n})</button>)}
+       <button key={value||"all"} type="button" className={ph.tbtn+(value==="urgent"?" "+ph.toneUrgent:value==="routine"?" "+ph.toneNormal:value==="counselling"?" "+ph.toneCounsel:"")} aria-pressed={filter===value} onClick={()=>pickFilter(value)}>{value&&<i className={"dot"} aria-hidden="true"/>}{label} ({known(qPhase)?n:"—"})</button>)}
      </div>
      <label className={ph.phSearch}><Search aria-hidden="true"/><input type="search" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder={w("Search in queue...","Chercher dans la file...")} aria-label={w("Search in queue","Chercher dans la file")} autoComplete="off"/></label>
      <div className={ph.phFilterWrap}>
@@ -627,7 +626,8 @@ const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x
 /** The welcome name is never cut: from the drawn 27 px it shrinks to fit the card, down to 17 px; a longer name then wraps. */
 function useFitName(name:string,zoom?:unknown){
  const ref=useRef<HTMLElement>(null);const [size,setSize]=useState<number|null>(null);
- useEffect(()=>{
+ // Before the first paint, so a long name is not seen large and then small.
+ useLayoutEffect(()=>{
   const el=ref.current;if(!el)return;
   // Measured at the drawn 27 px with no wrapping; what React set is put back at once, so a re-measure that finds the same size (no re-render)
   // never leaves the name at 27 px and cut (fault seen on the demo, 13 December). Below 15 px the name wraps instead, as on the doctor home.
@@ -729,6 +729,9 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  const queuePhase=combinedPhase(reads,queueReads);
  // A read that came back full may hold more than it shows: the count then says "at least", never a silent limit.
  const queueCapped=queueReads.some(id=>{const r=reads[id as keyof Reads] as Read|undefined;return !!r?.capped;});
+ // A list that was not read is never counted as nothing: with no row at all the count is a dash, with some rows it says "at least".
+ const queueCount=(n:number)=>known(queuePhase)?String(n):n?fill(t.atLeast,{n}):"—";
+ const recentPhase=combinedPhase(reads,["orders-PROCESSED","orders-VERIFIED"]);
  const released=()=>known(verified?.phase??"loading")?ordersOf("VERIFIED").filter(r=>typeof r.releasedAt==="string"&&r.releasedAt!=="").length:null;
  const work=WORK.map(x=>{const n=x.key==="validated"?released():x.from.length?count(x.from):null,capped=v.statuses.some(s=>s.capped&&(x.from as readonly string[]).includes(s.status))||(x.key==="validated"||x.key==="validate")&&!!verified?.capped;
   // Drawn: "Validated" is validated and not yet released; the released ones have their own part of the ring.
@@ -742,8 +745,8 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  // Today against yesterday up to the same hour, in the hospital's day (GET day-figures). A refused or failed read keeps the counts of the lists.
  const [day,setDay]=useState<{today?:Record<string,number>;previousDay?:Record<string,number>;late?:number}|null>(null);
  useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[round]);
- // Register Sample creates a laboratory request, so it is offered only to who may order one (lab:order).
- const mayOrder=useMayOrderLab();
+ // Register Sample creates a laboratory request, so it is offered only to who may order one, or enter the paper request of an outside doctor.
+ const mayRegister=useLabRequestRight();
  const figure=(key:string,other:number|null)=>typeof day?.today?.[key]==="number"?day.today[key]!:other;
  const trendOf=(i:number)=>{
   if(i===3)return typeof day?.late==="number"?day.late+" "+w("late","en retard"):"—";
@@ -757,7 +760,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
  // Drawn: Scan Barcode, Enter Results and Validate Results open a side panel here ("panel:..."); the others open their page.
- const quick:[Icon,string,string|null][]=[...(mayOrder?[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
+ const quick:[Icon,string,string|null][]=[...(mayRegister?[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
   [IconFileText,w("Enter Results","Saisir les résultats"),"panel:enter"],[IconCircleCheck,w("Validate Results","Valider les résultats"),"panel:validate"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Gérer le CQ"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
  // Alerts of the drawing, each with a second line, a time and its page. Every line comes from a read of this page; a time nobody recorded is a dash.
@@ -819,9 +822,9 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
     :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not available yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
   </div></section>
 
-  <section id="diag-lab-bench" className={lab.lhQueue}><header><h2 className={("h "+lab.lhH)}>{w("Today’s sample queue","File des échantillons du jour")} <span>({queueCapped?fill(t.atLeast,{n:queue.length}):queue.length})</span></h2>{viewAll(g.orders)}</header>
+  <section id="diag-lab-bench" className={lab.lhQueue}><header><h2 className={("h "+lab.lhH)}>{w("Today’s sample queue","File des échantillons du jour")} <span>({queueCapped?fill(t.atLeast,{n:queue.length}):queueCount(queue.length)})</span></h2>{viewAll(g.orders)}</header>
    <div className={lab.lhChips} role="group" aria-label={w("Filter the queue","Filtrer la file")}>
-    {([["",w("All","Tout")],["ROUTINE",w("Routine","Routine")],["URGENT",w("Urgent","Urgent")],["STAT","STAT"]] as const).map(([value,label])=><button key={label} type="button" aria-pressed={filter===value} data-tone={value||undefined} onClick={()=>setFilter(value)}>{value==="URGENT"||value==="STAT"?<i className={("dot "+lab.lhDot)} aria-hidden="true"/>:null}{label} ({value?of(value).length:queue.length})</button>)}
+    {([["",w("All","Tout")],["ROUTINE",w("Routine","Routine")],["URGENT",w("Urgent","Urgent")],["STAT","STAT"]] as const).map(([value,label])=><button key={label} type="button" aria-pressed={filter===value} data-tone={value||undefined} onClick={()=>setFilter(value)}>{value==="URGENT"||value==="STAT"?<i className={("dot "+lab.lhDot)} aria-hidden="true"/>:null}{label} ({queueCount(value?of(value).length:queue.length)})</button>)}
    </div>
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Sample queue","File des échantillons")}><table className={lab.lhTable}>
     <colgroup><col style={{width:50}}/><col style={{width:145}}/><col/><col style={{width:90}}/><col style={{width:88}}/><col style={{width:110}}/></colgroup>
@@ -834,7 +837,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   <section id="diag-lab-status" className={lab.lhWorkload}><header><h2 className={("h "+lab.lhH)}>{w("Today’s workload","Charge du jour")}</h2>{viewAll(LAB_PAGE_ROUTES.reports)}</header><div>
    <div className={lab.lhRing}><svg viewBox="0 0 140 140" role="img" aria-label={work.map(x=>`${w(x.en,x.fr)} ${x.n??"—"}`).join(", ")}>{circle(lab.lhTrack,0,100)}
     {work.map(x=>{const share=total?(x.n??0)/total*100:0;const c=circle("",offset,share,x.key);offset+=share;return c;})}</svg>
-    <span><b>{total}</b><small>{w("Samples","Échantillons")}</small></span></div>
+    <span><b>{total||work.every(x=>x.n!==null)?total:"—"}</b><small>{w("Samples","Échantillons")}</small></span></div>
    <ul className={lab.lhLegend}>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
 
   <section className={lab.lhEquipment}><header><h2 className={("h "+lab.lhH)}>{w("Equipment status","État des équipements")}</h2>{link(LAB_PAGE_ROUTES.equipment,w("View All","Tout voir")+(analyzers&&analyzers.length>6?" ("+analyzers.length+")":""),"link "+lab.lhLink)}</header>{analyzers===null?notConnected(w("Analysers could not be read.","Les analyseurs n’ont pas pu être lus.")):analyzers.length===0?notConnected(w("No analysers registered yet.","Aucun analyseur enregistré pour l’instant.")):<ul className={lab.lhMachines}>{analyzers.slice(0,6).map(a=>{const x=machineState(a,lang);return <li key={String(a.analyzerId??a.analyzerCode)}><button type="button" className={lab.lhMachine} aria-haspopup="dialog" onClick={()=>setMachine(a)}>
@@ -847,7 +850,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
     <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]??"—"}</td>
      <td><span className={("pill "+lab.lhPill)} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{isReleased(r)?w("Released","Libéré"):r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
      <td>{UUID_RE.test(id)?<Link className={("link "+lab.lhLink)} href={"/workforce/laboratory/results?order="+id}>{t.open}</Link>:null}</td></tr>;})}
-     {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{w("No result yet.","Aucun résultat.")}</td></tr>}</tbody></table></div></section>
+     {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{known(recentPhase)?w("No result yet.","Aucun résultat."):<StateMessage {...stateFor(recentPhase,t)!}/>}</td></tr>}</tbody></table></div></section>
 
   <section className={lab.lhStock}><header><h2 className={("h "+lab.lhH)}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>
    {/* The drawn four lines from the hospital stores. A figure that was not read is a dash, never zero; the words over it say why. */}

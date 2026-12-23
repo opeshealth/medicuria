@@ -12,7 +12,8 @@
  * says so plainly (or, when embedded in M14-S01, stays silent and lets the workbench's
  * own state explain).
  */
-import {Activity,CalendarCheck,ClipboardCheck,Download,ListChecks,Printer,Scissors,Search,ShieldCheck} from "lucide-react";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import {Activity,CalendarCheck,ClipboardCheck,Download,ListChecks,Printer,Scissors,ShieldCheck} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -22,7 +23,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
-import type {CaseRow,ConfigRow,Details,Locale} from "../../lib/surgery-and-theatre/theatre-workflow";
+import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {TheatreShell} from "./TheatreShell";
 import {w13} from "../drawn-work/words13";
@@ -31,10 +32,10 @@ import {OPEN_STATES,URGENCY,csv,dash,get,phaseOf,screenForState,type Phase} from
 const T={
  en:{title:"Theatre — my work",sub:"Today's list, who is ready, and who is in recovery",
   kOpen:"Open cases",kReady:"Ready for theatre",kRecovery:"In recovery",kNotReady:"Not ready yet",
-  today:"Today's theatre list",byRoom:"Cases by room",week:"Week",missing:"Missing before theatre",nextCase:"Next case",
+  today:"Today's theatre list",week:"Week",day:"Day",cases:"Cases",noRoomCases:"No case in this room.",missing:"Missing before theatre",nextCase:"Next case",
   search:"Search patient, procedure or room",all:"All",sort:"Sort",asListed:"As listed",byName:"By name",byTime:"By time",
   time:"Time",patient:"Patient",procedure:"Procedure",room:"Room",state:"State",priority:"Priority",open:"Open",
-  printList:"Print the list",exportList:"Export",noRoom:"Not yet in a room",noCases:"No case matches.",
+  printList:"Print the list",more:"More on today’s list",exportList:"Export",noRoom:"Not yet in a room",noCases:"No case matches.",
   noMissing:"Every booked case is ready for theatre.",who:"WHO checklist",ckIn:"Sign in: identity, site, consent, allergy",ckTime:"Time out: team names, procedure, antibiotic",ckOut:"Sign out: counts correct, samples labelled",signIn:"Sign in",timeOut:"Time out",signOut:"Sign out",
   openChecklist:"Open the checklist",openAnaesthesia:"Open anaesthesia",
   cssdSets:"Instrument sets",cssdCycles:"Steriliser cycles",cssdMachines:"Sterilisers",
@@ -48,10 +49,10 @@ const T={
   readyWord:"Ready for theatre",bookedWord:"Booked — not ready yet"},
  fr:{title:"Bloc opératoire — mon travail",sub:"La liste du jour, qui est prêt, et qui est en salle de réveil",
   kOpen:"Dossiers ouverts",kReady:"Prêts pour le bloc",kRecovery:"En salle de réveil",kNotReady:"Pas encore prêts",
-  today:"Liste du bloc du jour",byRoom:"Dossiers par salle",week:"Semaine",missing:"Manquant avant le bloc",nextCase:"Prochain dossier",
+  today:"Liste du bloc du jour",week:"Semaine",day:"Jour",cases:"Cas",noRoomCases:"Aucun cas dans cette salle.",missing:"Manquant avant le bloc",nextCase:"Prochain dossier",
   search:"Rechercher patient, intervention ou salle",all:"Tous",sort:"Trier",asListed:"Comme listés",byName:"Par nom",byTime:"Par heure",
   time:"Heure",patient:"Patient",procedure:"Intervention",room:"Salle",state:"État",priority:"Priorité",open:"Ouvrir",
-  printList:"Imprimer la liste",exportList:"Exporter",noRoom:"Pas encore de salle",noCases:"Aucun dossier ne correspond.",
+  printList:"Imprimer la liste",more:"Plus sur la liste du jour",exportList:"Exporter",noRoom:"Pas encore de salle",noCases:"Aucun dossier ne correspond.",
   noMissing:"Tous les dossiers réservés sont prêts pour le bloc.",who:"Liste de contrôle OMS",ckIn:"Avant induction : identité, site, consentement, allergie",ckTime:"Pause opératoire : noms de l’équipe, intervention, antibiotique",ckOut:"Avant sortie : comptes exacts, prélèvements étiquetés",signIn:"Avant induction",timeOut:"Pause opératoire",signOut:"Avant sortie de salle",
   openChecklist:"Ouvrir la liste de contrôle",openAnaesthesia:"Ouvrir l’anesthésie",
   cssdSets:"Plateaux d’instruments",cssdCycles:"Cycles de stérilisation",cssdMachines:"Stérilisateurs",
@@ -80,7 +81,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   if(signal?.aborted)return;
   if(!c.ok||!st.ok){
    const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};
-   setPhase(phaseOf(bad.status,bad.error));
+   setPhase(bad.status===401?stayOpen("ready","unauth"):phaseOf(bad.status,bad.error));
    return;
   }
   setConfig(Array.isArray(c.data)?c.data:[]); setCases(Array.isArray(st.data)?st.data:[]); setPhase("ready");
@@ -124,15 +125,20 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[openCases,query,chip,sort,identities,config,locale]);
  const byRoom=useMemo(()=>{
-  const groups=new Map<string,CaseRow[]>();
-  for(const c of openCases){const key=roomLabel(c.roomCode)??t.noRoom; groups.set(key,[...(groups.get(key)??[]),c]);}
+  // Every room of the hospital has its card, also when nothing is booked in it (13-theatre.html).
+  const groups=new Map<string,CaseRow[]>(config.filter(r=>r.kind==="ROOM"&&r.status==="ACTIVE").map(r=>[locale==="fr"?r.labelFr:r.labelEn,[]]));
+  // By time; emergencies first (13-theatre.html).
+  const inOrder=[...openCases].sort((a,b)=>URGENCY.indexOf(a.priority)-URGENCY.indexOf(b.priority)||String(a.scheduledStart??"9").localeCompare(String(b.scheduledStart??"9")));
+  for(const c of inOrder){const key=roomLabel(c.roomCode)??t.noRoom; groups.set(key,[...(groups.get(key)??[]),c]);}
   return [...groups.entries()];
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[openCases,config,locale]);
  const week=useMemo(()=>{
-  const days=new Map<string,number>();
+  // Today and the four days after it, in the hospital's time zone; a day without a case shows 0.
+  const word=(d:Date)=>d.toLocaleDateString(locale==="fr"?"fr-FR":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:facilityZone()??undefined});
+  const days=new Map<string,number>([0,1,2,3,4].map(n=>[word(new Date(Date.now()+n*86400000)),0]));
   for(const c of openCases){if(!c.scheduledStart)continue; const d=new Date(c.scheduledStart); if(Number.isNaN(d.getTime()))continue;
-   const key=d.toLocaleDateString(locale==="fr"?"fr-FR":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:facilityZone()??undefined}); days.set(key,(days.get(key)??0)+1);}
+   const key=word(d); if(days.has(key))days.set(key,(days.get(key)??0)+1);}
   return [...days.entries()];
  },[openCases,locale]);
  const printRows=shown.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",who(c.patientRef),procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",stateWord(c.state)]);
@@ -151,7 +157,15 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   const openLink=(c:CaseRow)=><Link className="button-secondary b" href={screenPath(screenForState(c.state))+"?case="+c.caseId}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>;
   const printBtn=<button type="button" className="button-secondary b" onClick={()=>sheetHook.print(t.today)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
   const exportBtn=<button type="button" className="button-secondary b" onClick={()=>csv("theatre-list.csv",[t.time,t.patient,t.procedure,t.room,t.state],printRows)}><Download aria-hidden="true"/><span>{t.exportList}</span></button>;
-  return frame(<>
+  /* The drawn schedule: one card for each room, then the week. */
+  const schedule=<>
+   {byRoom.map(([room,list],n)=><Card key={room} id={"th-room-"+n} title={room}>
+    {list.length===0?<Empty>{t.noRoomCases}</Empty>:<Table caption={room} cols={[t.time,t.patient,t.procedure,t.room,t.state,""]} rows={list.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",
+     stateWord(c.state)+(c.priority==="EMERGENCY"?" · "+stateLabel(c.priority,locale):""),openLink(c)]}))}/>}
+   </Card>)}
+   <Card id="th-week" title={t.week}><Table caption={t.week} cols={[t.day,t.cases]} numeric={[1]} rows={week.map(([d,n])=>({key:d,cells:[d,String(n)]}))}/></Card>
+  </>;
+  const overview=<>
    {!embedded&&<Head variant="stock" icon={Scissors} title={t.title} sub={t.sub} actions={<>{printBtn}{exportBtn}</>}/>}
    <Kpis label={t.today} items={[
     {key:"open",icon:Scissors,label:t.kOpen,value:openCases.length},
@@ -187,11 +201,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
     {embedded&&<div className="cx-row">{printBtn}{exportBtn}</div>}
    </section>
 
-   <Card id="th-rooms" title={t.byRoom}>
-    {byRoom.length===0?<Empty>{t.noCases}</Empty>:byRoom.map(([room,list])=><div key={room}><h3>{room} — {list.length}</h3>
-     <Table caption={room} cols={[t.time,t.patient,t.procedure,t.state]} rows={list.map(c=>({key:c.caseId,cells:[c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),stateWord(c.state)]}))}/></div>)}
-    {week.length>0&&<><h3>{t.week}</h3><div className="cx-row">{week.map(([d,n])=><span key={d} className="cx-cat"><b>{d}</b> · {n}</span>)}</div></>}
-   </Card>
+   {!embedded&&schedule}
 
    <Card id="th-missing" title={w13(locale==="fr"?"fr":"en","Booked and not yet done")}>
     {booked.length===0?<Empty>{t.noMissing}</Empty>:<Table caption={t.missing} cols={[t.patient,t.procedure,t.state,""]} rows={booked.map(c=>({key:c.caseId,cells:[<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),t.bookedWord,openLink(c)]}))}/>}
@@ -202,5 +212,8 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
    </div>}
 
    {!embedded&&<Card id="th-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{printBtn}</div></Card>}
-  </>);
+  </>;
+  if(!embedded)return frame(overview);
+  /* On the schedule the figures, the search and what is still missing are not drawn: they stay, closed, under the drawn blocks. */
+  return frame(<><div className="cx-acts" style={{marginBlockEnd:12}}>{printBtn}</div>{schedule}<details className="cx-card" style={{display:"block"}}><summary style={{cursor:"pointer"}}><b>{t.more}</b></summary>{overview}</details></>);
 }

@@ -1,4 +1,8 @@
 "use client";
+/** Emergency arrival. A patient without a known identity can be registered, so care does not wait. */
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {handsSince} from "../app-shell/person-now";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {findPatients} from "../../lib/registry/find-patients";
@@ -7,7 +11,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {Ambulance,ArrowRightLeft,BedDouble,Check,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,FileText,Footprints,Hourglass,Plus,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
+import {Ambulance,ArrowRightLeft,BedDouble,Check,CalendarCheck,CalendarDays,CalendarX,Car,ClipboardCheck,FileText,Footprints,Hourglass,MoreHorizontal,Plus,Save,Send,Shield,Siren,UserPlus,type LucideIcon} from "lucide-react";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -19,18 +23,18 @@ import {knownHits,knownEmergencyBody} from "../../lib/triage/emergency-known.mjs
 import {useEdSettings} from "../dashboards/triage/emergency/ed-events";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else; add modes there first. */
-const ARRIVAL=["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"] as const;
-const ARRIVAL_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT"] as const;
+const ARRIVAL=["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"] as const;
+const ARRIVAL_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT","PRIVATE_VEHICLE","POLICE","OTHER"] as const;
 const BIRTH=["UNKNOWN","ESTIMATED_AGE","KNOWN"] as const;
 /** 10-emergency drawn select order: Walk-in, Ambulance, Referral, Transfer, Appointment. */
-const DRAWN_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT"] as const;
+const DRAWN_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT","PRIVATE_VEHICLE","POLICE","OTHER"] as const;
 type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
 type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:Arrival;at:string};
 type FieldError="dob"|"age"|"name";
 /** Why the known patients are not listed: refused, signed out, too many searches, failed, or found without a name to show. */
 type SearchGap="sDenied"|"sSignin"|"sLimited"|"sFailed"|"sUnnamed";
 type Notice="invalid"|"ok"|"replay"|"e401"|"e404"|"e503"|"reconcile";
-const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,AMBULANCE:Ambulance,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft};
+const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,AMBULANCE:Ambulance,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft,PRIVATE_VEHICLE:Car,POLICE:Shield,OTHER:MoreHorizontal};
 const BIRTH_ICON:Record<Birth,LucideIcon>={UNKNOWN:CalendarX,ESTIMATED_AGE:Hourglass,KNOWN:CalendarDays};
 const CONCERN_PRESETS:Record<Locale,readonly string[]>={
  en:["Chest pain","Shortness of breath","Trauma / injury","Fever / suspected sepsis","Altered mental status","Severe abdominal pain"],
@@ -39,7 +43,7 @@ const CONCERN_PRESETS:Record<Locale,readonly string[]>={
 const emptyArrival=()=>({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale,sex:"" as ""|"male"|"female",kin:"",known:""});
 const dict={
  en:{title:"Emergency intake",language:"Language",
-  arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",AMBULANCE:"Ambulance",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer"} as Record<Arrival,string>,
+  arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",AMBULANCE:"Ambulance",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer",PRIVATE_VEHICLE:"Private vehicle",POLICE:"Brought by the police",OTHER:"Other"} as Record<Arrival,string>,
   birth:"Date of birth",birthNames:{UNKNOWN:"Unknown",ESTIMATED_AGE:"Estimated age",KNOWN:"Known"} as Record<Birth,string>,
   name:"Name (optional)",nameHint:"Leave empty if unknown",dob:"Date of birth",dobHint:"YYYY-MM-DD",age:"Estimated age (years)",lang2:"Patient's preferred language",
   submit:"Register emergency arrival",sending:"Registering…",
@@ -56,7 +60,7 @@ const dict={
   dName:"Name (leave empty if unknown)",dSex:"Sex (leave empty until examined)",male:"Male",female:"Female",dSexWhy:"Not connected: the intake service does not take the sex yet; it is recorded at triage.",
   dAge:"Estimated age (years)",dConcern:"Presenting concern",dKin:"Accompanying person",dKinWhy:"Not connected: the intake service does not store an accompanying person yet.",dSubmit:"Register arrival"},
  fr:{title:"Admission en urgence",language:"Langue",
-  arrival:"Mode d'arrivée",arrivalNames:{WALK_IN:"Sans rendez-vous",AMBULANCE:"Ambulance",APPOINTMENT:"Rendez-vous",REFERRAL:"Référence",TRANSFER:"Transfert"} as Record<Arrival,string>,
+  arrival:"Mode d'arrivée",arrivalNames:{WALK_IN:"Sans rendez-vous",AMBULANCE:"Ambulance",APPOINTMENT:"Rendez-vous",REFERRAL:"Référence",TRANSFER:"Transfert",PRIVATE_VEHICLE:"Véhicule privé",POLICE:"Amené par la police",OTHER:"Autre"} as Record<Arrival,string>,
   birth:"Date de naissance",birthNames:{UNKNOWN:"Inconnue",ESTIMATED_AGE:"Âge estimé",KNOWN:"Connue"} as Record<Birth,string>,
   name:"Nom (facultatif)",nameHint:"Laisser vide si inconnu",dob:"Date de naissance",dobHint:"AAAA-MM-JJ",age:"Âge estimé (années)",lang2:"Langue préférée du patient",
   submit:"Enregistrer l’arrivée en urgence",sending:"Enregistrement…",
@@ -75,7 +79,7 @@ const dict={
 } as const;
 const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);
 export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}){
- const [lang,setLang]=useShellLanguage();const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang],staff=useCurrentStaff();
  useFacilityProfile();
  const {ask,dialog}=useConfirmDialog(lang);
  // E28/E29: the emergency settings (V711, changed on Emergency settings) choose which arrival modes the drawn form offers and
@@ -168,6 +172,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   }catch{setNotice("e503");}
   finally{sending.current=false;setBusy(false);}
  };
+ useForgetOnNewPerson(()=>{setPending(null);setF(emptyArrival());setConcern("");setDone(null);setNotice(null);});
  const submit=async()=>{
   if(sending.current||done)return;
   if(embedded&&f.known&&!pending){await submitKnown();return;}
@@ -175,6 +180,8 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   const headers=csrfHeader();
   const csrf=headers["x-synq-ops-csrf"];
   const previous=pending;
+  // The same person after signing in again repeats the same request; for anybody else it is forgotten.
+  if(previous&&previous.csrf!==csrf){const hands=await handsSince(previous.csrf,csrf,staff);if(sending.current)return;if(hands==="wait"){setNotice("e401");return;}if(hands==="same")previous.csrf=csrf;}
   if(previous&&previous.csrf!==csrf){setPending(null);setF(emptyArrival());setNotice("reconcile");return;}
   const request=previous??{body:JSON.stringify(body()),csrf};
   setPending(request);sending.current=true;setBusy(true);setNotice(null);
@@ -186,8 +193,11 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    if(res.status===200&&value&&typeof value.patientId==="string"&&uuid.test(value.patientId)&&typeof value.caseId==="string"&&uuid.test(value.caseId)&&typeof value.revision==="number"&&Number.isSafeInteger(value.revision)&&value.revision>0&&value.identityStatus==="PROVISIONAL"&&value.stage==="ARRIVED"&&typeof value.replay==="boolean"){
     setDone({patientId:value.patientId,caseId:value.caseId,revision:value.revision,replay:value.replay,name:f.name.trim(),arrival:f.arrival,at:new Date().toISOString()});
     setNotice(value.replay?"replay":"ok");setPending(null);
-   }else if(res.status===401||res.status===403||res.status===404){
-    setPending(null);setF(emptyArrival());setNotice(previous?"reconcile":res.status===401?"e401":"e404");
+   }else if(res.status===401){
+    // Not recorded; without an earlier unanswered try the form opens again, else the original request stays.
+    if(!previous)setPending(null);setNotice("e401");
+   }else if(res.status===403||res.status===404){
+    setPending(null);setF(emptyArrival());setNotice(previous?"reconcile":"e404");
    }else if((res.status===400||res.status===422)&&!previous){
     setPending(null);setNotice("invalid");
    }else setNotice("e503");

@@ -6,12 +6,21 @@
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {csrfHeader} from "./clinical-bff";
+import {cachedGetJson,invalidateRequests} from "./request-cache.mjs";
 import {uuidV4} from "./uuid";
 import {showTime} from "./facility-profile";
 
 const BASE="/api/operations/proxy/connectors/M37/";
 export type M37Item={id:string;title:string;urgent:boolean;critical?:boolean;read:boolean;at:string|null;link:string|null};
 export type M37Phase="loading"|"ready"|"denied"|"failed";
+const INBOX=BASE+"inbox";
+/** One read of the person's own inbox, shared by the bell and the home page that ask at the same time. Nothing is kept from it. */
+export const readInbox=(signal?:AbortSignal)=>cachedGetJson(INBOX,{ttlMs:0,signal});
+/** The last list of this page's memory: drawn at once when the person comes back to their home, while it is read again. */
+let lastInbox:M37Item[]=[];
+/** After something was read or acknowledged: a read already on the way is not used and the last list is not shown again; the next one asks. */
+export const inboxChanged=()=>{lastInbox=[];invalidateRequests(INBOX);};
+if(typeof window!=="undefined"&&typeof window.addEventListener==="function")for(const e of ["medicuria:session-reset","medicuria:inbox-updated"])window.addEventListener(e,inboxChanged);
 const str=(v:unknown)=>typeof v==="string"?v:null;
 
 export function parseM37Inbox(body:unknown):M37Item[]|null{
@@ -28,26 +37,25 @@ export function parseM37Inbox(body:unknown):M37Item[]|null{
 
 /** The signed-in person's inbox with acknowledge and mark-all-read. */
 export function useM37Inbox(){
- const [state,setState]=useState<{phase:M37Phase;items:M37Item[]}>({phase:"loading",items:[]});
+ const [state,setState]=useState<{phase:M37Phase;items:M37Item[]}>(()=>({phase:"loading",items:lastInbox}));
  const [again,setAgain]=useState(0);
  const keys=useRef(new Map<string,string>());
  useEffect(()=>{
   const ctl=new AbortController();
-  void fetch(BASE+"inbox",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:ctl.signal})
-   .then(async r=>{
-    if(ctl.signal.aborted)return;
-    if(r.status===401||r.status===403){setState({phase:"denied",items:[]});return;}
-    const items=r.ok?parseM37Inbox(await r.json().catch(()=>null)):null;
-    if(!ctl.signal.aborted)setState(items?{phase:"ready",items}:{phase:"failed",items:[]});})
-   .catch(()=>{if(!ctl.signal.aborted)setState({phase:"failed",items:[]});});
+  void readInbox(ctl.signal).then(r=>{
+   if(ctl.signal.aborted)return;
+   const items=r.status===200?parseM37Inbox(r.body):null;
+   lastInbox=items??[];
+   setState(items?{phase:"ready",items}:{phase:r.status===401||r.status===403?"denied":"failed",items:[]});
+  });
   return()=>ctl.abort();
  },[again]);
- const reload=useCallback(()=>setAgain(x=>x+1),[]);
+ const reload=useCallback(()=>{inboxChanged();setAgain(x=>x+1);},[]);
  const ack=useCallback(async(id:string)=>{
   let key=keys.current.get(id);if(!key){key=uuidV4();keys.current.set(id,key);}
   try{
    const r=await fetch(BASE+encodeURIComponent(id)+"/acknowledge",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:"{}"});
-   if(r.status>0&&r.status<500)keys.current.delete(id);
+   if(r.status>0&&r.status<500&&r.status!==401)keys.current.delete(id);
    return r.ok;
   }catch{return false;}
  },[]);

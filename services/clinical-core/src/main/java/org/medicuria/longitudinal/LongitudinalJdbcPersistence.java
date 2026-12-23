@@ -40,6 +40,27 @@ public final class LongitudinalJdbcPersistence implements Persistence {
    }
   }catch(SQLException e){throw new IllegalStateException("clinical persistence unavailable",e);}
  }
+ /** The revision of a case, locked for the rest of the caller's transaction; null when there is no such case. */
+ static Long lockRevision(Connection open,Scope scope)throws SQLException{
+  LongitudinalJdbcScope.install(open,scope);
+  try(PreparedStatement p=open.prepareStatement("SELECT revision FROM medicuria_longitudinal_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND encounter_id=? FOR UPDATE")){
+   p.setQueryTimeout(10);p.setObject(1,scope.tenant());p.setObject(2,scope.facility());p.setObject(3,scope.patient());p.setObject(4,scope.encounter());
+   try(ResultSet r=p.executeQuery()){return r.next()?r.getLong(1):null;}
+  }
+ }
+ /**
+  * The same store on a transaction that somebody else opened and will commit: a stay that ends closes its visit in the transaction that frees the bed.
+  * Installs the patient and visit scope on that connection. An exception must make the owner roll back.
+  */
+ public Persistence within(Connection open){
+  Objects.requireNonNull(open);
+  return new Persistence(){
+   @Override public <T> T transaction(Scope scope,Function<Persistence.Tx,T> action){
+    try{LongitudinalJdbcScope.install(open,scope);}catch(SQLException e){throw new IllegalStateException("clinical persistence unavailable",e);}
+    return action.apply(new JdbcTx(open,scope));
+   }
+  };
+ }
  private final class JdbcTx implements Persistence.Tx {
   private final Connection db;private final Scope scope;
   private State loaded;private boolean loadedOnce=false,written=false;

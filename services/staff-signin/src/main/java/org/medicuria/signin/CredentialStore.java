@@ -41,7 +41,7 @@ public final class CredentialStore {
 
   public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED }
 
-  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
+  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
 
   public record Result(Outcome outcome, String staffId, UUID userRef) {}
 
@@ -161,6 +161,11 @@ public final class CredentialStore {
       audit(c, cell, null, "SETTINGS_CHANGED", null, actor, reason.strip(), Instant.now());
       c.commit();
     }
+  }
+
+  /** This hospital has no sign-in settings yet (the installation writes them). Its name is all the log says, so the cause can be read there. */
+  static final class SignInSettingsMissing extends IllegalStateException {
+    SignInSettingsMissing() { super("sign-in settings are not configured for this hospital"); }
   }
 
   public Settings settings(UUID cell) throws Exception {
@@ -295,6 +300,7 @@ public final class CredentialStore {
           return SetResult.WRONG_CURRENT_SECRET;
         }
         if (newPassword == null || newPassword.length < MIN_PASSWORD || Arrays.equals(newPassword, oneTimePassword)) return SetResult.PASSWORD_TOO_SHORT;
+        if (CommonPasswords.refuses(newPassword, staffId)) return SetResult.PASSWORD_TOO_COMMON;
         SetResult pinCheck = pinCheck(s, newPin, staffId);
         if (pinCheck != SetResult.OK) return pinCheck;
         update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,pin_hash=?,must_set_pin=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
@@ -368,7 +374,36 @@ public final class CredentialStore {
    * right PIN is always accepted, however many wrong ones came before. Every attempt is audited without the PIN.
    */
   public UnlockOutcome unlockScreen(UUID cell, UUID userRef, char[] pin, Instant now) throws Exception {
-    return pinCheck(cell, userRef, pin, now, "SCREEN_UNLOCKED", "SCREEN_UNLOCK_DENIED", null);
+    return unlockScreen(cell, userRef, pin, null, now);
+  }
+  /** The same for one named session (V441): only that session's lock ends, a screen of the same person at another computer stays locked. */
+  public UnlockOutcome unlockScreen(UUID cell, UUID userRef, char[] pin, String sessionId, Instant now) throws Exception {
+    return pinCheck(cell, userRef, pin, now, "SCREEN_UNLOCKED", "SCREEN_UNLOCK_DENIED", sessionId);
+  }
+
+  /** The screen of one session was locked (V441). The lock is kept here, so it outlives the memory of the web server. */
+  public void lockSession(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,actor_id,reason,occurred_at) "
+          + "SELECT ?,staff_id,'SCREEN_LOCKED',?,?,? FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?")) {
+        q.setObject(1, cell); q.setObject(2, userRef); q.setString(3, sessionId); q.setTimestamp(4, Timestamp.from(now)); q.setObject(5, cell); q.setObject(6, userRef);
+        q.executeUpdate();
+      }
+      c.commit();
+    }
+  }
+
+  /**
+   * Whether the screen of this session is locked now. An unlock without a session id counts for every session of the person: the version before V441
+   * wrote it that way. Somebody without a sign-in account has no PIN and so no kept lock.
+   */
+  public boolean sessionLocked(UUID cell, UUID userRef, String sessionId) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.audit l WHERE l.cell_id=? AND l.kind='SCREEN_LOCKED' AND l.reason=? AND l.actor_id=? "
+        + "AND NOT EXISTS(SELECT 1 FROM medicuria_signin.audit u WHERE u.cell_id=l.cell_id AND u.staff_id=l.staff_id AND u.occurred_at>=l.occurred_at "
+        + "AND u.kind='SCREEN_UNLOCKED' AND (u.reason=l.reason OR u.reason IS NULL)) LIMIT 1")) {
+      q.setObject(1, cell); q.setString(2, sessionId); q.setObject(3, userRef);
+      try (var r = q.executeQuery()) { return r.next(); }
+    }
   }
 
   /**
@@ -395,7 +430,7 @@ public final class CredentialStore {
     try (Connection c = db.open(); var q = c.prepareStatement("SELECT emergency_access_pin_recheck FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return r.getBoolean(1);
       }
     }
@@ -490,7 +525,7 @@ public final class CredentialStore {
   public enum RecoveryIssuer { SUPERVISOR, IT_DESK }
 
   /** What a recovery answers. Everything a stranger could probe (unknown ID, wrong or expired code) is the same {@link #REFUSED}. */
-  public enum RecoverResult { OK, REFUSED, ACCOUNT_LOCKED, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY }
+  public enum RecoverResult { OK, REFUSED, ACCOUNT_LOCKED, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY }
 
   /**
    * Hospital settings (registers/facility-settings.d/account-recovery.json, V005 column defaults): how long a code works, and whether a
@@ -514,7 +549,7 @@ public final class CredentialStore {
     try (var c = db.open(); var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
       }
     }
@@ -600,6 +635,7 @@ public final class CredentialStore {
               hasher.hash(newSecret), cell, row.staffId);
         } else {
           if (newSecret.length < MIN_PASSWORD) return RecoverResult.PASSWORD_TOO_SHORT;
+          if (CommonPasswords.refuses(newSecret, row.staffId)) return RecoverResult.PASSWORD_TOO_COMMON;
           update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
               hasher.hash(newSecret), cell, row.staffId);
         }
@@ -629,7 +665,7 @@ public final class CredentialStore {
     try (var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
       }
     }
@@ -685,7 +721,7 @@ public final class CredentialStore {
       try (var q = c.prepareStatement("SELECT session_max_hours FROM medicuria_signin.settings WHERE cell_id=?")) {
         q.setObject(1, cell);
         try (var r = q.executeQuery()) {
-          if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+          if (!r.next()) throw new SignInSettingsMissing();
           hours = r.getInt(1);
         }
       }
@@ -718,6 +754,21 @@ public final class CredentialStore {
           + "WHERE NOT EXISTS(SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNED_OUT' AND reason=?)")) {
         q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setString(4, sessionId); q.setTimestamp(5, Timestamp.from(now));
         q.setObject(6, cell); q.setString(7, sessionId);
+        q.executeUpdate();
+      }
+      c.commit();
+    }
+  }
+
+  /** A job account was opened with one click (no staff ID, password or PIN): one audit row per session, naming the person. A repeated call adds nothing. */
+  public void oneClickSignIn(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,actor_id,reason,occurred_at) "
+          + "SELECT ?,(SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?),'SIGNIN_GRANTED',?,?,? "
+          + "WHERE NOT EXISTS(SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNIN_GRANTED' AND actor_id=? AND reason=?)")) {
+        String reason = "one click " + sessionId;
+        q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setObject(4, userRef); q.setString(5, reason); q.setTimestamp(6, Timestamp.from(now));
+        q.setObject(7, cell); q.setObject(8, userRef); q.setString(9, reason);
         q.executeUpdate();
       }
       c.commit();
@@ -921,6 +972,17 @@ public final class CredentialStore {
     }
   }
 
+  /** The staff ID each of these people signs in with; a person without credentials is left out. */
+  public java.util.Map<UUID, String> staffIds(UUID cell, java.util.Collection<UUID> people) throws Exception {
+    var out = new java.util.HashMap<UUID, String>();
+    if (people.isEmpty()) return out;
+    try (var c = db.open(); var q = c.prepareStatement("SELECT user_ref,staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=ANY(?)")) {
+      q.setObject(1, cell);
+      q.setArray(2, c.createArrayOf("uuid", people.toArray()));
+      try (var r = q.executeQuery()) { while (r.next()) out.put(r.getObject(1, UUID.class), r.getString(2)); }
+    }
+    return out;
+  }
   /** The sign-in half of an account's state, by person: is their own password set, and until when does the one-time password work, and does a lock refuse them. */
   public record FirstSignIn(boolean ownPasswordSet, Instant oneTimePasswordExpiresAt, boolean locked) {
     public FirstSignIn(boolean ownPasswordSet, Instant oneTimePasswordExpiresAt) { this(ownPasswordSet, oneTimePasswordExpiresAt, false); }
@@ -945,7 +1007,7 @@ public final class CredentialStore {
   public String accountIdPrefix(UUID cell) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_id_prefix FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
-      try (var r = q.executeQuery()) { if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital"); return r.getString(1); }
+      try (var r = q.executeQuery()) { if (!r.next()) throw new SignInSettingsMissing(); return r.getString(1); }
     }
   }
   /** The hospital's default language (fr or en), for messages written by the service itself. */
@@ -955,11 +1017,25 @@ public final class CredentialStore {
       try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "fr"; }
     }
   }
+  /** Hospital time zone (V434), for the times written in a message. */
+  public String timeZone(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT time_zone FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "Africa/Douala"; }
+    }
+  }
+  /** The approved length of an emergency access (minutes) and time between two reviews of all access (months); the column defaults without a row. */
+  int[] accessValues(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT emergency_access_minutes,access_review_months FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? new int[] {r.getInt(1), r.getInt(2)} : new int[] {30, 6}; }
+    }
+  }
   /** Hospital setting m33.staff.accountApprover (V436): who approves a new staff account or an added job. Stamped on the request. */
   public String accountApprover(UUID cell) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_approver FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
-      try (var r = q.executeQuery()) { if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital"); return r.getString(1); }
+      try (var r = q.executeQuery()) { if (!r.next()) throw new SignInSettingsMissing(); return r.getString(1); }
     }
   }
   /** True when a sign-in account already uses this staff ID. */
@@ -1018,7 +1094,7 @@ public final class CredentialStore {
     try (var q = c.prepareStatement("SELECT pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,screen_unlock_tries,idle_lock_minutes FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new Settings(r.getInt(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getBoolean(5), r.getInt(6), r.getInt(7));
       }
     }

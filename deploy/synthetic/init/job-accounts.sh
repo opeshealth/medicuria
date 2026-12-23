@@ -79,4 +79,6 @@ printf '%s\n' "$jobs" | while IFS='|' read -r key sub; do
   grep -v "^$key|" "$PERSONAS" > "$PERSONAS.tmp"; cat "$PERSONAS.tmp" > "$PERSONAS"; rm -f "$PERSONAS.tmp"
   echo "job account retired: $key"
 done
-[ "$(grep -c '^grant\.[0-9]*\.actor=' "$ROSTER")" -le 200 ] || { echo "job accounts: the clinical roster holds more than 200 grants" >&2; exit 1; }
+# One grant is one account. The clinical service refuses a longer list when it starts (SyntheticRoster.parse); tests/job_accounts.test.mjs keeps the two equal.
+CLINICAL_GRANTS_MAX=400
+[ "$(grep -c '^grant\.[0-9]*\.actor=' "$ROSTER")" -le "$CLINICAL_GRANTS_MAX" ] || { echo "job accounts: the clinical roster holds more than $CLINICAL_GRANTS_MAX grants" >&2; exit 1; }

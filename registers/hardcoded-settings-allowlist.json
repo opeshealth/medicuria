@@ -10,6 +10,38 @@
  },
  "entries": [
   {
+   "file": "apps/web/components/facility-configuration/ProfileSection.tsx",
+   "kind": "duration",
+   "text": "openingHours:120",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Most characters of the opening-hours line, as the database column (V1395); not a time."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtySessionRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Pause between the two times billing is told of a cancelled clinic session, so that a pricing that was running has ended; not a hospital choice."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtySessionRelayConfig.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the payment question of a clinic session waits for billing before the session goes on; the hospital's choice is whether sessions wait at all."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationArrivals.java",
+   "kind": "duration",
+   "text": "SAME_COMING_HOURS=12",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Matches an emergency desk case with reception's registration of the same coming, as sameComing on the triage screen: how records are paired, not a hospital choice."
+  },
+  {
    "file": "apps/web/lib/print-lists/pharmacy.ts",
    "kind": "duration",
    "text": "SOON_DAYS=90",
@@ -18,84 +50,84 @@
    "reason": "The same 90 days the pharmacy pages use for a batch that expires soon; the printed expiry list lets the person choose 30, 60, 90 or 180."
   },
   {
-    "file": "apps/web/lib/steady-reads.mjs",
-    "kind": "duration",
-    "text": "5*60_000",
-    "count": 1,
-    "category": "technical_timeout",
-    "reason": "How long the last good list stays on screen, marked with its time, while the service does not answer; after that the page says it could not be read."
+   "file": "apps/web/lib/steady-reads.mjs",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the last good list stays on screen, marked with its time, while the service does not answer; after that the page says it could not be read."
   },
   {
-    "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInLimiter.java",
-    "kind": "duration",
-    "text": "LONGEST_WAIT_SECONDS = 5",
-    "count": 1,
-    "category": "security_ceiling",
-    "reason": "Longest wait of an answer after repeated wrong tries (owner order, 22 December 2026). An account is never paused, whatever the settings say."
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInLimiter.java",
+   "kind": "duration",
+   "text": "LONGEST_WAIT_SECONDS = 5",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Longest wait of an answer after repeated wrong tries (owner order, 22 December 2026). An account is never paused, whatever the settings say."
   },
   {
-    "file": "apps/web/lib/app-shell/return-page.mjs",
-    "kind": "duration",
-    "text": "RETURN_PAGE_SECONDS=3600",
-    "count": 1,
-    "category": "technical_timeout",
-    "reason": "How long the browser remembers the page address after a sign-in ran out, for the same person only. It prolongs no sign-in and opens nothing."
+   "file": "apps/web/lib/app-shell/return-page.mjs",
+   "kind": "duration",
+   "text": "RETURN_PAGE_SECONDS=3600",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the browser remembers the page address after a sign-in ran out, for the same person only. It prolongs no sign-in and opens nothing."
   },
   {
-    "file": "apps/web/components/app-shell/session-keeper.mjs",
-    "kind": "duration",
-    "text": "RENEW_AT_SECONDS=600",
-    "count": 1,
-    "category": "technical_timeout",
-    "reason": "When a page asks for the next short session token; the same value as KEEP_SECONDS on the server. How long a person stays signed in is the setting m33.session.maxHours."
+   "file": "apps/web/components/app-shell/session-keeper.mjs",
+   "kind": "duration",
+   "text": "RENEW_AT_SECONDS=600",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "When a page asks for the next short session token; the same value as KEEP_SECONDS on the server. How long a person stays signed in is the setting m33.session.maxHours."
   },
   {
-    "file": "apps/web/components/app-shell/session-keeper.mjs",
-    "kind": "duration",
-    "text": "USED_WITHIN_MINUTES=5",
-    "count": 1,
-    "category": "security_ceiling",
-    "reason": "Only where the hospital's idle time (m33.screenLock.idleMinutes) cannot be read: a session is then renewed only for somebody who used the page within this time."
+   "file": "apps/web/components/app-shell/session-keeper.mjs",
+   "kind": "duration",
+   "text": "USED_WITHIN_MINUTES=5",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Only where the hospital's idle time (m33.screenLock.idleMinutes) cannot be read: a session is then renewed only for somebody who used the page within this time."
   },
   {
-    "file": "apps/web/components/app-shell/session-keeper.mjs",
-    "kind": "duration",
-    "text": "WARN_SECONDS=600",
-    "count": 1,
-    "category": "technical_timeout",
-    "reason": "How early the page says that the sign-in ends; the end itself is the setting m33.session.maxHours."
+   "file": "apps/web/components/app-shell/session-keeper.mjs",
+   "kind": "duration",
+   "text": "WARN_SECONDS=600",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How early the page says that the sign-in ends; the end itself is the setting m33.session.maxHours."
   },
   {
-    "file": "apps/web/components/app-shell/session-keeper.mjs",
-    "kind": "duration",
-    "text": "WARN_UNRENEWED_SECONDS=240",
-    "count": 1,
-    "category": "technical_timeout",
-    "reason": "How early the page says that a renewal gets no answer and the short session runs out."
+   "file": "apps/web/components/app-shell/session-keeper.mjs",
+   "kind": "duration",
+   "text": "WARN_UNRENEWED_SECONDS=240",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How early the page says that a renewal gets no answer and the short session runs out."
   },
   {
-    "file": "apps/web/lib/session-renewal.mjs",
-    "kind": "duration",
-    "text": "KEEP_SECONDS=600",
-    "count": 1,
-    "category": "technical_timeout",
-    "reason": "A session token with more time left than this is kept, so many tabs do not each ask the issuer."
+   "file": "apps/web/lib/session-renewal.mjs",
+   "kind": "duration",
+   "text": "KEEP_SECONDS=600",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "A session token with more time left than this is kept, so many tabs do not each ask the issuer."
   },
   {
-    "file": "apps/web/lib/session-renewal.mjs",
-    "kind": "duration",
-    "text": "MAX_TOKEN_SECONDS=900",
-    "count": 1,
-    "category": "security_ceiling",
-    "reason": "Longest life of one session cookie: a locked or closed account loses access within this time. Never a hospital choice."
+   "file": "apps/web/lib/session-renewal.mjs",
+   "kind": "duration",
+   "text": "MAX_TOKEN_SECONDS=900",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Longest life of one session cookie: a locked or closed account loses access within this time. Never a hospital choice."
   },
   {
-    "file": "apps/web/lib/synthetic-preview/oidc.mjs",
-    "kind": "duration",
-    "text": "12 * 3600",
-    "count": 1,
-    "category": "example_text",
-    "reason": "The in-process preview issuer has no hospital settings; it uses the default of m33.session.maxHours."
+   "file": "apps/web/lib/synthetic-preview/oidc.mjs",
+   "kind": "duration",
+   "text": "12 * 3600",
+   "count": 1,
+   "category": "example_text",
+   "reason": "The in-process preview issuer has no hospital settings; it uses the default of m33.session.maxHours."
   },
   {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
@@ -178,6 +210,22 @@
    "reason": "Upper bound (one week) of the minutes a hospital may choose in a ward task rule; same as the V661 CHECK."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/persistence/RestrictedRecords.java",
+   "kind": "duration",
+   "text": "DEFAULT_HOURS=12",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the registered facility setting restrictedRecords.reasonHours, used only when the hospital has stored no value; restricted_records.test.mjs checks the register default."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/persistence/RestrictedRecords.java",
+   "kind": "duration",
+   "text": "interval '1 hour'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "One line an hour in the list of openings for a screen that reads the same record again and again; keeps the list readable, not a hospital choice."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardListSettings.java",
    "kind": "duration",
    "text": "DEFAULT_LEFT_LIST_DAYS=30",
@@ -210,6 +258,30 @@
    "reason": "Repayment schedule of an advance: one line per calendar month (pay is monthly), a calendar step, not a hospital choice."
   },
   {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Surveillance.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "End of one calendar day; the report day itself is the setting surveillance_weekly_report_day."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Surveillance.java",
+   "kind": "duration",
+   "text": "plusDays(7)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Recognises a period of one week, which has seven days; not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/programmes/SurveillanceWorkspace.tsx",
+   "kind": "duration",
+   "text": "7*86400000",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Recognises a period of one week, which has seven days; not a hospital choice."
+  },
+  {
    "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Registers.java",
    "kind": "duration",
    "text": "plusMonths(1)",
@@ -232,14 +304,6 @@
    "count": 2,
    "category": "protocol_constant",
    "reason": "Minutes in a day, used only to word a waiting time as minutes, hours or days on the doctor queue; a unit conversion, not a hospital choice."
-  },
-  {
-   "file": "apps/web/components/analytics/Analytics.tsx",
-   "kind": "duration",
-   "text": "90*86400000",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
   },
   {
    "file": "apps/web/components/fleet/Fleet.tsx",
@@ -562,6 +626,46 @@
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
   },
   {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/SupplyService.java",
+   "kind": "duration",
+   "text": "MAX_REGISTER_DAYS=366",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Largest period of one printed register, so that one read stays bounded: a full leap year. A longer period is printed year by year."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/SupplyService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the end of the last day of the period, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/PrescribingPatientState.java",
+   "kind": "duration",
+   "text": "plusWeeks(2)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Definition, not a hospital choice: a pregnancy is post-term from 42 completed weeks, two weeks after the due date (WHO, ICD-10)."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpMedicinePayments.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of the read that asks billing whether a prescription is paid; on timeout nothing waits for the payment."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpMedicinePayments.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of the read that asks billing whether a prescription is paid; on timeout nothing waits for the payment."
+  },
+  {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpReleaseAuthority.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(3)",
@@ -584,6 +688,54 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Token renewal margin: a feed token is renewed one minute before it or its grant expires."
+  },
+  {
+   "file": "services/audit-core/src/main/java/org/medicuria/auditcore/ActivityStore.java",
+   "kind": "duration",
+   "text": "${medicuria.audit.department-max-age-hours:24}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The installation default of the registered setting m34.audit.departmentMaxAgeHours."
+  },
+  {
+   "file": "services/audit-core/src/main/resources/application.yml",
+   "kind": "duration",
+   "text": "${MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS:24}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The installation default of the registered setting m34.audit.departmentMaxAgeHours."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/Departments.java",
+   "kind": "duration",
+   "text": "interval '50 years'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Recognises the far date that stands for an assignment without an end; not a hospital choice."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/Http.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of a report to the audit service."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/RelayMain.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often the relay reports the state of its sources; a polling interval inside the software."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/RelayMain.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often the relay copies the departments of the staff; a polling interval inside the software."
   },
   {
    "file": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java",
@@ -1197,7 +1349,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 12,
+   "count": 16,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1509,9 +1661,17 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 10,
+   "count": 16,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
+  },
+  {
+   "file": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java",
+   "kind": "duration",
+   "text": "interval '1 hour'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Software timing, not a hospital choice: the proof the store writes is used in the same transaction; the hour only has to outlast it."
   },
   {
    "file": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",
@@ -1864,6 +2024,22 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Upper bound for scheduling or redriving one message, not a delivery target."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "How far ahead shifts are read to see whether a list of receivers names anybody who works here; it sends nothing."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
@@ -3935,6 +4111,22 @@
    "reason": "Outbox retry delay and lease of the emergency consent relay; software timing."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/incidents/IncidentAlertRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the incident alert relay; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/incidents/IncidentAlertRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry delay and lease of the incident alert relay; software timing."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/TriageEscalationRelay.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(2)",
@@ -4013,6 +4205,22 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic counting bed days one day at a time; not a duration setting."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/FolioService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the day of the next bed census, and the end of the last day a list is asked for; not a duration setting."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/FolioService.java",
+   "kind": "duration",
+   "text": "plusYears(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The longest period one request may read of the list of night releases; a protection of the service, the screens ask month by month."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/FolioService.java",
@@ -4229,6 +4437,46 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "How long this browser tab keeps the retry key of a deposit that got no answer; afterwards the same amount counts as new money. Retry timing inside the software, not a hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/CredentialStore.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4), used only when the hospital's own zone (admin_settings.time_zone) is not saved or cannot be read."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4), used only when the hospital's own zone (admin_settings.time_zone) is not saved or cannot be read."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PrivacyReleaseConsent.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of the call to privacy-core; not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/RecordCopyRequests.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest pause between two tries to hand a request to privacy-core; not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/RecordCopyRequests.java",
+   "kind": "duration",
+   "text": "INTERVAL_SECONDS=10",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Polling interval of the hand-over to privacy-core; not a hospital choice."
   },
   {
    "file": "apps/web/components/billing-and-cashier/cx/data.tsx",
@@ -4591,6 +4839,22 @@
    "reason": "Outbox retry back-off ceiling of the M37 reminder relay, as the laboratory alert relay; software timing, not a hospital choice."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/medication/PharmacyQuestionRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off of the M37 relay of a pharmacist question, as the laboratory alert relay; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/medication/PharmacyQuestionRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off of the M37 relay of a pharmacist question, as the laboratory alert relay; software timing, not a hospital choice."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/nursing/MyWorkTotalsJdbc.java",
    "kind": "duration",
    "text": "Duration.ofDays(93)",
@@ -4681,10 +4945,34 @@
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
+   "text": "interval '1 minute'",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "attendanceThisMonth: an arrival counts as late from one whole minute after the planned start, the same whole-minute arithmetic as the late minutes staffWork shows on the staff list. It is a unit of count for a figure and gates or deducts nothing."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "attendanceThisMonth: the end of the current calendar month, for a figure that is defined as this month."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
    "text": "interval '12 hours'",
    "count": 1,
    "category": "validation_bound",
    "reason": "Unit day roster: an open clock-in counts as CLOCKED_IN for a shift only if it began less than 12 hours before that shift starts, so a forgotten clock-out from an earlier shift is not shown against today's shift. A display matching bound like the 24-hour onDutyNow bound; it gates nothing and is no hospital rule."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/AgreedShare.java",
+   "kind": "duration",
+   "text": "${MEDICURIA_OPERATIONS_INSURANCE_TIMEOUT_MS:3000}",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Network time bound of the service-to-service read of the agreed insurer share, a deployment setting (MEDICURIA_OPERATIONS_INSURANCE_TIMEOUT_MS, 1 to 10000 ms), not a hospital choice; a slow answer marks the share as not checked and never stops the cashier."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/HrPendingDecisions.java",
@@ -4849,7 +5137,7 @@
   {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
    "kind": "duration",
-   "text": "Duration.ofMinutes(30)",
+   "text": "Duration.ofMinutes(5)",
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
@@ -4874,7 +5162,7 @@
    "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
@@ -5413,6 +5701,294 @@
    "count": 1,
    "category": "security_ceiling",
    "reason": "A one-use job sign-in address signed for the sign-in issuer is valid for two minutes."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/FaultNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Network time limit between two services of the installation; no hospital choice."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/FaultNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Network time limit between two services of the installation; no hospital choice."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtySessionRelayConfig.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Network time limit between two services of the installation; no hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffTokenVerifier.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "How long the public keys of the sign-in issuer are kept before they are read again."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffTokenVerifier.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "An unknown key is asked for at most this often, so a false token cannot load the issuer."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffTokenVerifier.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Network time limit between two services of the installation; no hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffTokenVerifier.java",
+   "kind": "duration",
+   "text": "MAX_LIFE_SECONDS = 900",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "A staff token older or longer than the issuer gives is refused."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffTokenVerifier.java",
+   "kind": "duration",
+   "text": "SKEW_SECONDS = 30",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Clock difference allowed between two services when a token is checked."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/HandoffStatus.java",
+   "kind": "duration",
+   "text": "DEFAULT_LATE_MINUTES=15",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Default of the registered installation setting handOffs.lateAfterMinutes (MEDICURIA_HAND_OFF_LATE_MINUTES)."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/CaptureFaults.java",
+   "kind": "duration",
+   "text": "DEFAULT_LATE_MINUTES=15",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Default of the registered installation setting handOffs.lateAfterMinutes (MEDICURIA_HAND_OFF_LATE_MINUTES)."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtySessionNotices.java",
+   "kind": "duration",
+   "text": "DEFAULT_LATE_MINUTES=15",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Default of the registered installation setting handOffs.lateAfterMinutes (MEDICURIA_HAND_OFF_LATE_MINUTES)."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/FaultNotices.java",
+   "kind": "duration",
+   "text": "DEFAULT_LATE_MINUTES=15",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Default of the registered installation setting handOffs.lateAfterMinutes (MEDICURIA_HAND_OFF_LATE_MINUTES)."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/OrderDeliveryService.java",
+   "kind": "duration",
+   "text": "DEFAULT_LATE_MINUTES=15",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Default of the registered installation setting handOffs.lateAfterMinutes (MEDICURIA_HAND_OFF_LATE_MINUTES)."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/HandoffWatch.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "How often the background check looks at the hand-offs; when something is late is the setting handOffs.lateAfterMinutes."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_PHARMACY_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE and the hospital zone of M02 win."
+  },
+  {
+   "file": "services/nutrition-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_NUTRITION_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE and the hospital zone of M02 win."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "interval '24 hours'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "How long after its time an appointment marked as not come may still become arrived: the same day of the appointment (V571 checks the same); a later visit is a new booking, not a hospital choice."
+  },
+  {
+   "file": "apps/web/lib/triage/waiting-arrivals.mjs",
+   "kind": "duration",
+   "text": "12*3600_000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Matching bound: a triage case opened up to 12 hours before the desk's registration belongs to the same coming; an older open case is from an earlier visit. It only decides which case a waiting row opens."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "A report message still undelivered a day after the report was verified is not sent any more; the report itself stays in the results inbox."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingEscalationWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often the worker looks for overdue critical findings; how long a finding may wait is the hospital setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabSettingsService.java",
+   "kind": "duration",
+   "text": "DEFAULT_ESCALATION_MINUTES = 30",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the hospital setting lab.criticalEscalationMinutes (registers/facility-settings.d/lab-results-safety.json)."
+  },
+  {
+   "file": "apps/web/components/wards-maternity/MaternityDrawn.tsx",
+   "kind": "duration",
+   "text": "4*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Which finished labours the birth form offers for one more baby found later; only the length of a choice list. The service sets no time limit on such a birth."
+  },
+  {
+   "file": "apps/web/lib/registry/names-together.ts",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long this page keeps a name it has already read, so a list is drawn at once; the registry is still read each time and its answer replaces the name. Browser memory only."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/CaesareanTheatreRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Lease and back-off of the background sender of caesarean calls to theatre, the same values as the other senders; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/CaesareanTheatreRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Lease and back-off of the background sender of caesarean calls to theatre, the same values as the other senders; software timing."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/MaternityJdbc.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: midnight at the end of the last chosen day of a list, not a chosen duration."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "How far ahead the alert page looks for a gap in the published rota: the most the HR service answers in one read (24 hours). It only shows a warning; no alert depends on it."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OnDutyRoster.java",
+   "kind": "duration",
+   "text": "horizonMinutes=1440",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The longest span the HR service answers in one read of the published rota (its own limit is 1 to 1440 minutes)."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OnDutyRoster.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "One answer of the HR service is reused for a minute, so a burst of alerts does not read the rota each time; cache timing inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/ShiftAuthorityFeed.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Two shifts that follow each other within a minute are continuous cover (a shift written to 06:59 and the next from 07:00); rounding of written times, not a permitted gap."
+  },
+  {
+   "file": "apps/web/components/audit/ActivityLog.tsx",
+   "kind": "duration",
+   "text": "DAYS=7",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The first period shown when the activity log is opened; the reader changes both days on the page and nothing is kept or removed by it."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestIdentityVerifier.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "The longest a sign-in token may last at this verifier; the hospital's own value is the staff sign-in setting, which cannot go above it."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingGaps.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Read bound of the cashier's list of prescriptions without a quantity: the last 7 days, at most 200 rows, the same as the pharmacy list (OrderDeliveryService); nothing is kept or removed by it."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/OrderDeliveryService.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Read bound of the pharmacy's list of prescriptions without a quantity: the last 7 days, at most 200 rows, so the page stays bounded; nothing is kept or removed by it."
+  },
+  {
+   "file": "services/reliability-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_RELIABILITY_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE wins."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/LogicalBackupService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (the backup time of the day before), not a chosen duration."
   }
  ]
 }

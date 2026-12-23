@@ -2822,7 +2822,7 @@
    },
    "post": {
     "operationId": "submitNursingHandover",
-    "summary": "Submit an SBAR handover to a designated receiving nurse",
+    "summary": "Submit an SBAR handover to a designated receiving nurse. V1385: without a published shift, or while the roster cannot be read, the workflow rule nursing.handover_without_verified_shift decides (on by default: accepted, and senderShiftVerified or receiverShiftVerified is false; off: 403 handover_needs_shift or 503 shift_authority_unavailable). A person whom HR has stopped (suspended, left, licence run out) is always refused: 403 withheld_by_hr. The same holds for accepting and refusing one.",
     "x-kind": "ho.submit",
     "security": [
      {
@@ -3486,7 +3486,7 @@
   "/api/v1/clinical/nursing/handovers/{handoverId}/withdraw": {
    "post": {
     "operationId": "withdrawNursingHandover",
-    "summary": "The sender withdraws an unacknowledged handover",
+    "summary": "The sender withdraws an unacknowledged handover. Needs no published shift; a person whom HR has stopped is refused (403 withheld_by_hr).",
     "x-kind": "ho.withdraw",
     "security": [
      {
@@ -4760,7 +4760,7 @@
   "/api/v1/clinical/nursing/handovers/ward": {
    "post": {
     "operationId": "ho_submitWard",
-    "summary": "V515 whole-ward handover: creates one batch and one per-encounter SBAR handover record (mirroring ho.submit) for every occupied bed of the ward (M04 bed board through the read contract). Per-patient entries may override the ward summary. Needs nursing_handover:submit; sender and receiver must be on a published shift and differ; SBAR situation and recommendation are required per patient (patient entry or ward summary); one open handover per encounter still applies. Idempotent by commandId.",
+    "summary": "V515 whole-ward handover: creates one batch and one per-encounter SBAR handover record (mirroring ho.submit) for every occupied bed of the ward (M04 bed board through the read contract). Per-patient entries may override the ward summary. Needs nursing_handover:submit; sender and receiver differ; a published shift is needed as for a single handover (V1385); SBAR situation and recommendation are required per patient (patient entry or ward summary); one open handover per encounter still applies. Idempotent by commandId.",
     "x-kind": "ho.submitWard",
     "security": [
      {
@@ -4951,7 +4951,7 @@
   "/api/v1/clinical/nursing/handovers/ward/{batchId}/acknowledge": {
    "post": {
     "operationId": "ho_ackWard",
-    "summary": "V515: the designated receiver acknowledges a whole-ward handover: every still-open per-patient record of the batch is acknowledged in the same transaction (open tasks move to the receiver, as in ho.ack). Needs nursing_handover:acknowledge and a published shift. Idempotent by commandId.",
+    "summary": "V515: the designated receiver acknowledges a whole-ward handover: every still-open per-patient record of the batch is acknowledged in the same transaction (open tasks move to the receiver, as in ho.ack). Needs nursing_handover:acknowledge, and a published shift as for a single handover (V1385). Idempotent by commandId.",
     "x-kind": "ho.ackWard",
     "security": [
      {
@@ -6111,7 +6111,9 @@
             "ORDER_NOT_DONE",
             "CAESAREAN_CALLED",
             "LABOUR_ALERT",
-            "MOTHER_ALERT"
+            "MOTHER_ALERT",
+            "ANTENATAL_ALERT",
+            "POSTNATAL_ALERT"
            ]
           },
           "patientId": {
@@ -6270,7 +6272,9 @@
             "ORDER_NOT_DONE",
             "CAESAREAN_CALLED",
             "LABOUR_ALERT",
-            "MOTHER_ALERT"
+            "MOTHER_ALERT",
+            "ANTENATAL_ALERT",
+            "POSTNATAL_ALERT"
            ]
           },
           "patientId": {
@@ -7615,6 +7619,153 @@
      },
      "503": {
       "description": "module_not_authorized (default), or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plan-settings": {
+   "get": {
+    "operationId": "getCarePlanSettings",
+    "summary": "Facility setting m10.carePlan.secondPerson: whether a care plan, or a change to one, waits for another person (install default false). Needs nursing_plan:read or clinical:workflow_rules.",
+    "x-kind": "planRule.settings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The value in force and its last change",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "secondPerson": {
+           "type": "boolean"
+          },
+          "defaultSecondPerson": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or unknown field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found"
+     },
+     "409": {
+      "description": "Conflict"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeCarePlanSettings",
+    "summary": "Change m10.carePlan.secondPerson (append-only version with author, time and reason). Needs clinical:workflow_rules.",
+    "x-kind": "planRule.changeSettings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "secondPerson",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "secondPerson": {
+          "type": "boolean"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "201": {
+      "description": "Done"
+     },
+     "400": {
+      "description": "Malformed request or unknown field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "409": {
+      "description": "The current state does not allow it"
+     },
+     "422": {
+      "description": "Invalid input"
+     },
+     "404": {
+      "description": "Not found"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
      }
     }
    }

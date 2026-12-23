@@ -1,3 +1,4 @@
+/** Flat card with a border. */
 import React from 'react';
 import { StyleProp, View, ViewProps, ViewStyle } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

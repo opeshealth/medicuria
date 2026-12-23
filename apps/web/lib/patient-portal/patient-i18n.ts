@@ -1,3 +1,4 @@
+/** Words of the patient's pages in English and French. */
 export type Locale="en"|"fr";
 export const pdict={
  en:{

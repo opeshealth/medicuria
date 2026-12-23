@@ -48,6 +48,24 @@ class ReferralRegisterPgTest{
   assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_referral.outbox WHERE event_type='m16.register.outward_held'",Integer.class));
   assertTrue(reg.list(who(NURSE,OTHER),"rprep",50).isEmpty(),"another facility sees nothing");
  }
+ @SuppressWarnings("unchecked") private static Map<String,Object> body(Reply r){return (Map<String,Object>)r.body();}
+ @Test void aReceivingHospitalIsNamedOnceAndKeptByTheAdministrator(){
+  Actor doctor=new Actor(NURSE,CELL,FAC,Set.of("m16:read","m16:create"));UUID key=UUID.randomUUID();
+  var laquintinie=new ReferralRegisterStore.Hospital(null,"Laquintinie Hospital","Douala","+237 233 42 00 00",null,null);
+  Reply made=reg.addHospital(doctor,key,laquintinie);
+  assertEquals(201,made.status());
+  assertEquals(body(made).get("hospitalId"),body(reg.addHospital(doctor,key,laquintinie)).get("hospitalId"),"a retry makes no duplicate");
+  Reply again=reg.addHospital(doctor,UUID.randomUUID(),new ReferralRegisterStore.Hospital(null,"laquintinie hospital","douala",null,null,null));
+  assertEquals(200,again.status());assertEquals(body(made).get("hospitalId"),body(again).get("hospitalId"),"the same name and town is the same hospital");
+  UUID hospital=UUID.fromString((String)body(made).get("hospitalId"));
+  var hidden=new ReferralRegisterStore.Hospital(null,"Laquintinie Hospital","Douala","",false,1L);
+  assertEquals("permission_denied",assertThrows(Problem.class,()->reg.changeHospital(doctor,UUID.randomUUID(),hospital,hidden)).code);
+  assertEquals(false,body(reg.changeHospital(who(RECEIVER,FAC),UUID.randomUUID(),hospital,hidden)).get("active"));
+  assertEquals("stale_version",assertThrows(Problem.class,()->reg.changeHospital(who(RECEIVER,FAC),UUID.randomUUID(),hospital,hidden)).code);
+  assertEquals("invalid_request",assertThrows(Problem.class,()->reg.addHospital(doctor,UUID.randomUUID(),new ReferralRegisterStore.Hospital(FAC,"This hospital","",null,null,null))).code);
+  assertEquals(1,reg.hospitals(doctor).size());
+  assertTrue(reg.hospitals(who(NURSE,OTHER)).isEmpty(),"another facility sees nothing");
+ }
  @Test void receiverAcknowledgementNeedsAnotherPerson(){
   Reply c=reg.create(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.CreateRequest("rhandover",
    Map.of("f0","REC-1","f1","Ambulance","f2","Fall risk","f4","Ward B"),null,null,null));

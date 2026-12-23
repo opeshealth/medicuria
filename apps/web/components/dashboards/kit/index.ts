@@ -1,3 +1,4 @@
+/** The one entrance to the shared dashboard parts, so that every dashboard uses the same lists, alerts and forms. */
 export {CriticalAlerts,CriticalAlert,DashboardGrid,Panel,PanelAction,Button,TileList,StatTile,Badge,SameNameNote,WorklistTable,StateMessage,Meter,PriorityList} from "./Kit";
 export type {Tone,Span,Column,StateKind,StateProps,PriorityItem,ButtonVariant} from "./Kit";
 export {FormSection,Field,CheckField,RequiredNote,FormError,FormActions} from "./Form";

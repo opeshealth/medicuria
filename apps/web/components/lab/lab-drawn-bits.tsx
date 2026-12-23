@@ -44,6 +44,7 @@ export function Tiles({values}:{values:[string,string][]}){
 export const num=(v:unknown):string=>{const n=typeof v==="number"?v:Number(s(v));return Number.isFinite(n)?String(Math.round(n)):"—";};
 /** Minutes as the drawing shows them ("1 h 48", "45 min"); missing stays a dash. */
 export function minutes(v:unknown,lang:string):string{
+ if(v===null||v===undefined||v==="")return "—";
  const n=typeof v==="number"?v:Number(s(v));if(!Number.isFinite(n))return "—";
  const total=Math.max(0,Math.round(n)),h=Math.floor(total/60),m=total%60;
  return h?(lang==="fr"?`${h} h ${String(m).padStart(2,"0")}`:`${h} h ${m}`):`${m} ${lang==="fr"?"min":"min"}`;
@@ -83,8 +84,8 @@ export function useLabStock():StoresRead&{reload:()=>void}{
  const load=useCallback(async()=>{
   try{
    // The hospital's own words for a laboratory item (setting m11.reagent_store_categories); the built-in list only when it cannot be read.
-   const chosen=await readLabSettings();
-   const [items,all,warned,reorder]=await Promise.all([
+   const [chosen,items,all,warned,reorder]=await Promise.all([
+    readLabSettings(),
     call<Row[]>("M22/items?limit="+STORES_READ_LIMIT),
     call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT+"&withinDays="+ALL_DATED_LOTS_DAYS),
     call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT),

@@ -91,6 +91,7 @@ public final class LabReportService {
     a.tenantId(), a.facilityId(), id, command, p[0], p[1], p[2], version, reportId, reasonCode, note == null ? null : note.strip(), link.documentId(), link.documentVersion(), link.contentDigest(), a.actorId(), now, asSupervisor);
    for (UUID rid : results) exec(c, "INSERT INTO lab_report_results (tenant_id,facility_id,report_id,result_id) VALUES (?,?,?,?)", a.tenantId(), a.facilityId(), id, rid);
    k.outbox(c, a, "lab_report", id, version, "lab.report.amended", command, Map.of("reportId", id.toString(), "amendsReportId", reportId.toString(), "orderId", p[0].toString(), "patientId", p[1].toString(), "recipientId", p[2].toString()));
+   LabReadyNotices.corrected(c, k, a, (UUID) p[0], (UUID) p[1], (UUID) p[2], version, command);
    k.audit(c, a, ref, command, "lab.report.amend", "lab_report", reportId, id, d);
    return new Result(id, false);
   });
@@ -110,9 +111,9 @@ public final class LabReportService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.report.acknowledge", d);
    if (done != null) return new Result(done, true);
-   Object[] p = one(c, "SELECT order_id, patient_id FROM lab_reports WHERE report_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, reportId);
+   Object[] p = one(c, "SELECT order_id, patient_id, recipient_id FROM lab_reports WHERE report_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, reportId);
    if (p == null) throw new Refused("not_found");
-   k.checkPatient(c, a, (UUID) p[1]);
+   k.checkOrderReader(c, a, (UUID) p[1], (UUID) p[2]);
    if (one(c, "SELECT 1 FROM lab_reports WHERE amends_report_id = ?", r -> 1, reportId) != null) throw new Refused("report_superseded");
    if (one(c, "SELECT 1 FROM lab_report_acknowledgements WHERE report_id = ?", r -> 1, reportId) != null) return new Result(reportId, true);
    exec(c, "INSERT INTO lab_report_acknowledgements (tenant_id,facility_id,report_id,command_id,patient_id,acknowledged_by,acknowledged_at,note) VALUES (?,?,?,?,?,?,?,?)",
@@ -126,8 +127,9 @@ public final class LabReportService {
  public List<Map<String, Object>> forOrder(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
-   UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-   if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
+   UUID[] who = one(c, "SELECT patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new UUID[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, orderId);
+   if (who == null || !mayReadOrder(c, a, who[0], who[1])) throw new Refused("not_found");
+   UUID patient = who[0];
    List<Map<String, Object>> reports = query(c, "SELECT p.report_id,p.report_version,p.amends_report_id,p.amendment_reason_code,p.amendment_note,p.m31_document_id,p.m31_document_version,p.m31_content_digest,p.released_by,p.released_at,"
     + "k.acknowledged_by,k.acknowledged_at,k.note FROM lab_reports p LEFT JOIN lab_report_acknowledgements k ON k.tenant_id = p.tenant_id AND k.facility_id = p.facility_id AND k.report_id = p.report_id WHERE p.order_id = ? ORDER BY p.report_version",
     LabRows.map("reportId", "reportVersion", "amendsReportId", "amendmentReasonCode", "amendmentNote", "m31DocumentId", "m31DocumentVersion", "m31ContentDigest", "releasedBy", "releasedAt", "acknowledgedBy", "acknowledgedAt", "acknowledgementNote"), orderId);
@@ -140,6 +142,7 @@ public final class LabReportService {
    }
    // Names for the signature lines of the printed report; null when the person is not in the staff register.
    LabOrderService.putStaffNames(c, reports, "releasedBy", "releasedByName", "acknowledgedBy", "acknowledgedByName");
+   if (!reports.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
    return reports;
   });
  }

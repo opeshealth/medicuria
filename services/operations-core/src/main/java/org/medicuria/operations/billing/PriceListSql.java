@@ -14,7 +14,7 @@ final class PriceListSql {
  static final List<String> GROUPS=List.of("CONSULTATION","LABORATORY","IMAGING","PHARMACY","PROCEDURES","WARD","THEATRE","MATERNITY","OTHER");
  static final Set<String> UNITS=Set.of("EACH","PER_DAY","PER_UNIT");
  static final Set<String> STATES=Set.of("DRAFT","ACTIVE","RETIRED");
- static final Set<String> SOURCE_KINDS=Set.of("REGISTRATION","CONSULTATION","LAB_TEST","IMAGING","DISPENSE","BED","TRIAGE_ARRIVAL","BED_DAY","EMAR_DOSE","WARD_ROUND","PROCEDURE");
+ static final Set<String> SOURCE_KINDS=Set.of("REGISTRATION","CONSULTATION","LAB_TEST","IMAGING","DISPENSE","BED","TRIAGE_ARRIVAL","BED_DAY","EMAR_DOSE","WARD_ROUND","PROCEDURE","BIRTH","TRANSFUSION","AMBULANCE","MORTUARY","ANTENATAL","SPECIALTY");
  /** The accents left on their own by NFD: grave, acute, circumflex, tilde, macron, breve, dot, diaeresis, ring, caron, dot below, cedilla, ogonek. */
  private static final String MARKS="\u0300\u0301\u0302\u0303\u0304\u0306\u0307\u0308\u030A\u030C\u0323\u0327\u0328";
 
@@ -37,7 +37,7 @@ final class PriceListSql {
  }
  /** The group and the unit the approved service mapping gives each charge code; needs the cell and the facility as bound values. */
  static final String MAPPED="(SELECT st.charge_code,min(CASE WHEN st.source_kind IN('CONSULTATION','REGISTRATION','TRIAGE_ARRIVAL') THEN 'CONSULTATION' WHEN st.source_kind='LAB_TEST' THEN 'LABORATORY' "+
-  "WHEN st.source_kind='IMAGING' THEN 'IMAGING' WHEN st.source_kind IN('DISPENSE','EMAR_DOSE') THEN 'PHARMACY' WHEN st.source_kind='PROCEDURE' THEN 'PROCEDURES' "+
+  "WHEN st.source_kind='IMAGING' THEN 'IMAGING' WHEN st.source_kind IN('DISPENSE','EMAR_DOSE') THEN 'PHARMACY' WHEN st.source_kind IN('PROCEDURE','TRANSFUSION','SPECIALTY') THEN 'PROCEDURES' WHEN st.source_kind IN('BIRTH','ANTENATAL') THEN 'MATERNITY' "+
   "WHEN st.source_kind IN('BED','BED_DAY','WARD_ROUND') THEN 'WARD' ELSE 'OTHER' END) AS grp,bool_or(st.source_kind IN('BED','BED_DAY')) AS per_day "+
   "FROM medicuria_operations.m19_service_tariffs st WHERE st.cell_id=? AND st.facility_id=? AND st.status='ACTIVE' GROUP BY st.charge_code)";
  /** The group of a charge code {@code cc} joined to {@link #MAPPED} as {@code sm}: what the hospital recorded, else its mapping, else its code (LAB-101), else OTHER. */

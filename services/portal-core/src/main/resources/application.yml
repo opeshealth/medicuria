@@ -41,3 +41,5 @@ medicuria:
       patient-appointment-requests: ${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS}
       # Phone payment of bills (m18.phonePayments): off unless the installer sets it; payment is made at the cashier.
       phone-payments: ${MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS:false}
+      # A recorded death closes the patient's account and the family's access (m18.deathClosesAccess). Off: the family keeps the access it had.
+      death-closes-access: ${MEDICURIA_PORTAL_SETTING_DEATH_CLOSES_ACCESS:true}

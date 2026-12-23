@@ -8,8 +8,13 @@ import type {Collection,Role} from "../../../lib/hr/people/catalogue";
 import {col,hasStaff,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {certificateRefusal,hireDateText,leaveFigure} from "../../../lib/hr/hire-date";
-import {idOf,isConnected,loadAccountLink,loadPersonAccount,loadPersonPay,loadPersonShifts,type PersonAccount,type PersonPay,type PersonShift} from "../../../lib/hr/people/source";
+import {idOf,isConnected,loadAccountLink,loadPayFile,loadPersonAccount,loadPersonPay,loadPersonShifts,type PayFile,type PersonAccount,type PersonPay,type PersonShift} from "../../../lib/hr/people/source";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {payslipParts} from "../../../lib/hr/my-payslips";
+import {showMoney} from "../../../lib/hr/client";
+import {usePreview} from "../../drawn-support/DualPreview";
+import {payslipDoc} from "../pay/docs";
+import {documentName} from "../../../lib/identity-and-access/staff-accounts";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
@@ -22,7 +27,7 @@ import {icon} from "./icons";
 import {cellValue,fmtDate,useOrg,useRows} from "./lists";
 import {STAFF_STATUS} from "./StaffRegister";
 import {AccountCard,MonthClock,MonthRoster,OverviewFigures,overviewDays,PlaceOfWork,useStaffWork,WeekCard,WeeklySummary,type WorkRead} from "./StaffWork";
-import {facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityToday,useFacilityProfile,facilityDayOf,showTime} from "../../../lib/facility-profile";
 import {rememberResume} from "./Home";
 
 type Staff={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean;terminationDate:string|null;version:number;privateShown?:boolean;identity?:Record<string,any>|null;grade?:{grade:string;since:string}|null;contracts?:any[];history?:any[];changes?:any[]};
@@ -58,17 +63,19 @@ function useAsync<T>(load:(signal:AbortSignal)=>Promise<Result<T>>,key:string){
   return()=>c.abort();},[key]);// eslint-disable-line react-hooks/exhaustive-deps
  return st;
 }
-const hhmm=(v:string)=>{const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false});};
+const hhmm=(v:string)=>{const d=new Date(v);return Number.isNaN(d.getTime())?"—":showTime(d,{part:"time"});};
 /** The person's shifts read from the latest rosters. days limits to the coming week; otherwise the month of today. */
 function PersonShifts({staffId,span}:{staffId:string;span:"week"|"month"}){
  const {t,lang}=usePeople();
  const d=useAsync<PersonShift[]>(sig=>loadPersonShifts(staffId,sig),staffId);
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <NotConnected reason={t("The rosters could not be read for this person (not allowed or not answered).","Les plannings n’ont pas pu être lus pour cette personne (non autorisé ou sans réponse).")}/>;
- const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),span==="week"?now.getDate():1),end=span==="week"?new Date(start.getTime()+7*86_400_000):new Date(now.getFullYear(),now.getMonth()+1,1);
- const list=(d.data??[]).filter(x=>{const a=Date.parse(x.startsAt);return a>=start.getTime()&&a<end.getTime();});
+ // Hospital days, not this computer's: a night shift belongs to the day it starts on at the hospital.
+ const today=facilityToday(),weekEnd=new Date(Date.parse(today+"T00:00:00Z")+7*86_400_000).toISOString().slice(0,10);
+ const dayOf=(at:string)=>facilityDayOf(at)??at.slice(0,10);
+ const list=(d.data??[]).filter(x=>{const day=dayOf(x.startsAt);return span==="week"?day>=today&&day<weekEnd:day.slice(0,7)===today.slice(0,7);});
  return list.length?<DwTable cols={[t("Date","Date"),t("Shift","Garde"),t("From","De"),t("To","À"),t("Overtime","Heures sup.")]} keys={list.map(x=>x.id)}
-  rows={list.map(x=>[fmtDate(x.startsAt.slice(0,10),lang),x.template||"—",hhmm(x.startsAt),hhmm(x.endsAt),x.overtime?t("Yes","Oui"):"—"])}/>:<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings pour cette période.")}</DwEmpty>;
+  rows={list.map(x=>[fmtDate(dayOf(x.startsAt),lang),x.template||"—",hhmm(x.startsAt),hhmm(x.endsAt),x.overtime?t("Yes","Oui"):"—"])}/>:<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings pour cette période.")}</DwEmpty>;
 }
 /** The service refuses pay to every other job; the page says who sees it. */
 const SEES_PAY=(t:(en:string,fr:string)=>string)=>t("Only Human Resources, payroll and the director see pay.","Seuls les ressources humaines, la paie et le directeur voient la paie.");
@@ -86,8 +93,23 @@ function PersonAccountCard({staffId}:{staffId:string}){
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <NotConnected reason={d.failure?.kind==="forbidden"?SEES_PAY(t):t("The payment account could not be read.","Le compte de paiement n’a pas pu être lu.")}/>;
  const x=d.data;
- return <>{x?<DwKv rows={[[t("Payment method","Mode de paiement"),x.method||"—"],[t("Account","Compte"),x.mask||"—"],[t("Status","Statut"),x.status],[t("Since","Depuis"),fmtDate(x.at,lang)]]}/>:<DwEmpty>{t("No payment account recorded.","Aucun compte de paiement enregistré.")}</DwEmpty>}
-  <NotConnected reason={t("CNPS and tax numbers are not served by the payroll service yet.","Les numéros CNPS et fiscal ne sont pas encore servis par le service de paie.")}/></>;
+ return <>{x?<DwKv rows={[[t("Payment method","Mode de paiement"),x.method||"—"],[t("Account","Compte"),x.mask||"—"],[t("Status","Statut"),x.status],[t("Since","Depuis"),fmtDate(x.at,lang)]]}/>:<DwEmpty>{t("No payment account recorded.","Aucun compte de paiement enregistré.")}</DwEmpty>}</>;
+}
+/** The "Pay" tab: monthly pay, payment account with the CNPS and tax numbers, and the payslips. One read of the pay file serves both cards. */
+function PayCards({s}:{s:Staff}){
+ const {t,lang}=usePeople();const preview=usePreview(lang);
+ const d=useAsync<PayFile>(sig=>loadPayFile(s.id,sig),s.id),x=d.data;
+ const none=t("Not recorded","Non renseigné");
+ const wait=d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:!x?<p className="fnote" role={d.failure?.kind==="forbidden"?undefined:"alert"}>{d.failure?.kind==="forbidden"?SEES_PAY(t):t("The pay part of the file could not be read.","La partie paie du dossier n’a pas pu être lue.")}</p>:null;
+ return <><Two a={<DwCard title={t("Monthly pay","Paie mensuelle")}><PersonPayCard staffId={s.id}/><Btn label={t("Payroll","Paie")} icon={icon("Calculator")} href={screenPath("M24-S05")}/></DwCard>}
+   b={<DwCard title={t("Payment and registration","Paiement et immatriculation")}><PersonAccountCard staffId={s.id}/>
+    {wait??<><DwKv rows={[[t("CNPS number","Numéro CNPS"),x!.registration?.cnpsNumber||none],[t("Tax number (NIU)","Numéro fiscal (NIU)"),x!.registration?.taxNumber||none]]}/>
+     {x!.masked&&x!.registration&&<p className="fnote">{t("Only the last three characters are shown to your job.","Seuls les trois derniers caractères sont affichés pour votre poste.")}</p>}</>}</DwCard>}/>
+  <DwCard title={t("Payslips","Bulletins")}>{wait??(!x!.payslipsShown?<p className="fnote">{t("Your job does not show payslips.","Votre poste n’affiche pas les bulletins.")}</p>
+   :x!.payslips.length?<DwTable cols={[t("Period","Période"),t("Net","Net"),""]} keys={x!.payslips.map(p=>p.id)} label={t("Payslips","Bulletins")}
+    rows={x!.payslips.map(p=>[<b key="p">{fmtDate(p.periodStart,lang)} – {fmtDate(p.periodEnd,lang)}</b>,<span key="n" className="tnum">{showMoney(p.net,lang)} {p.currency}</span>,
+     <Btn key="b" label={t("Payslip","Bulletin")} icon={Printer} onClick={()=>{const {run,line}=payslipParts(p,s);preview.open(payslipDoc(lang,run,line));}}/>])}/>
+   :<DwEmpty>{t("No payslip yet.","Aucun bulletin.")}</DwEmpty>)}</DwCard>{preview.node}</>;
 }
 
 /** The person's live records of some lists, with Open and Add. Lists the service does not serve are named once under "Not connected". */
@@ -273,7 +295,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <Two a={<DwCard title={t("Identity","Identité")}><DwKv rows={[[t("Family name","Nom"),s.familyName],[t("Given name","Prénom"),s.givenName],[t("Languages","Langues"),join(...(contacts?.languages??[]))]]}/>
      {s.privateShown===false?<p className="fnote">{PRIVATE(t)}</p>:<DwKv rows={[[t("Sex","Sexe"),s.identity?.sex==="MALE"?t("Male","Masculin"):s.identity?.sex==="FEMALE"?t("Female","Féminin"):t("Not recorded","Non renseigné")],
       [t("Born","Né(e) le"),s.identity?.birthDate?fmtDate(String(s.identity.birthDate),lang):"—"],[t("Nationality","Nationalité"),s.identity?.nationality||"—"],
-      [t("Identity card","Carte d’identité"),s.identity?.idCard||"—"],[t("Marital status","Situation familiale"),({SINGLE:t("Single","Célibataire"),MARRIED:t("Married","Marié(e)"),DIVORCED:t("Divorced","Divorcé(e)"),WIDOWED:t("Widowed","Veuf, veuve"),SEPARATED:t("Separated","Séparé(e)")} as Record<string,string>)[String(s.identity?.maritalStatus??"")]??"—"]]}/>}</DwCard>}
+      [t("Identity document","Pièce d’identité"),documentName(lang==="fr"?"fr":"en",s.identity?.idDocumentType)],[t("Document number","Numéro de la pièce"),s.identity?.idCard||t("Not recorded","Non renseigné")],[t("Marital status","Situation familiale"),({SINGLE:t("Single","Célibataire"),MARRIED:t("Married","Marié(e)"),DIVORCED:t("Divorced","Divorcé(e)"),WIDOWED:t("Widowed","Veuf, veuve"),SEPARATED:t("Separated","Séparé(e)")} as Record<string,string>)[String(s.identity?.maritalStatus??"")]??"—"]]}/>}</DwCard>}
     b={<DwCard title={t("Family and next of kin","Famille et proches")}><DwKv rows={[[t("Emergency contact","Personne à prévenir"),join(contacts?.emergencyName,contacts?.emergencyRelationship,contacts?.emergencyPhone)]]}/>
      <ExtraButtons tab="personal" env={env} p={p} staffId={s.id} own={own}/></DwCard>}/>
    {rc(t("Changes and dependants","Modifications et personnes à charge"),["profile","civil-changes","dependants"])}</>;
@@ -309,15 +331,13 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
   case "attendance":return <>{seesAttendance?<Attendance id={s.id} name={name} staffNo={idOf(s)}/>:<MonthClock staffId={s.id}/>}{rc(t("Exceptions and follow-up","Anomalies et suivi"),seesAttendance||own?["attendance","absences"]:["absences"])}</>;
   case "leave":return <><Balances id={s.id}/>{rc(t("Leave requests and plan","Demandes et plan de congés"),["leave","leave-plan"])}</>;
   case "pay":return <>
-   <Two a={<DwCard title={t("Monthly pay","Paie mensuelle")}><PersonPayCard staffId={s.id}/><Btn label={t("Payroll","Paie")} icon={icon("Calculator")} href={screenPath("M24-S05")}/></DwCard>}
-    b={<DwCard title={t("Payment and registration","Paiement et immatriculation")}><PersonAccountCard staffId={s.id}/></DwCard>}/>
-   <DwCard title={t("Payslips","Bulletins")}><NotConnected reason={t("Payslips are not served as a list yet.","Les bulletins ne sont pas encore servis en liste.")}/></DwCard>
+   <PayCards s={s}/>
    {rc(t("Advances, items and benefits","Avances, éléments et avantages"),["advances","adjustments","accounts","bonuses","claims","attachments","medical-cover","housing","transport","meals","payment-issues","cnps-registration"])}</>;
   case "training":return <><DwCard title={t("Training completed","Formations suivies")}><ExtraButtons tab="training" env={env} p={p} staffId={s.id} own={own}/></DwCard>
    {rc(t("Training and bonds","Formations et engagements"),["training","mandatory","training-plan","bonds"])}{rc(t("Appraisal and objectives","Évaluation et objectifs"),["appraisals","improvement-plans"])}</>;
   case "conduct":return <>{rc(t("Discipline and suspension","Discipline et suspension"),["discipline","suspensions"])}{rc(t("Grievances","Réclamations"),["grievances"])}</>;
   case "health":return <>
-   <DwCard title={t("Medical profile (confidential)","Profil médical (confidentiel)")}><NotConnected reason={t("The medical profile is held by the health service and is not served to this screen yet.","Le profil médical est détenu par le service de santé et n’est pas encore servi à cet écran.")}/></DwCard>
+   <DwCard title={t("Medical profile (confidential)","Profil médical (confidentiel)")}><NotConnected reason={t("The medical profile is held by the health service and cannot be shown here yet.","Le profil médical est détenu par le service de santé et ne peut pas encore être affiché ici.")}/></DwCard>
    {rc(t("Visits, accidents and exposures","Visites, accidents et expositions"),["medical","accidents","exposures","safety","dosimetry","welfare"])}</>;
   case "documents":return <>
    <DwCard title={t("Staff file documents","Pièces du dossier")}><Entries kinds={["attachment"]} staffId={s.id} labels={{attachment:t("Attached file","Fichier joint")}}/></DwCard>

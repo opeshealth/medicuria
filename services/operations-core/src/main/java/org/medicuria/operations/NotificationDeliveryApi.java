@@ -156,6 +156,12 @@ public final class NotificationDeliveryApi {
  @PutMapping("/api/v1/operations/connectors/M37/settings/emergency-alert-role")
  public Map<String,Long> putEmergencyAlertRole(@RequestBody EmergencyAlertRoleRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("revision",service.putEmergencyAlertRole(actor(jwt),r.roleKey(),r.expectedRevision()));}
+ /** V641: the role "alert:doctor-on-duty" reaches (a ward nurse's Escalate); DOCTOR until the hospital sets another. */
+ @GetMapping("/api/v1/operations/connectors/M37/settings/doctor-on-duty-role")
+ public NotificationDeliveryService.EmergencyAlertRole doctorOnDutyRole(@AuthenticationPrincipal Jwt jwt){return service.getDoctorOnDutyRole(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/doctor-on-duty-role")
+ public Map<String,Long> putDoctorOnDutyRole(@RequestBody EmergencyAlertRoleRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putDoctorOnDutyRole(actor(jwt),r.roleKey(),r.expectedRevision()));}
  /** V1278: FORM (default) a form that offers the note must carry it for a critical message; ALWAYS every screen must; OFF never. */
  public record CriticalNoteRequest(String rule,long expectedRevision){}
  @GetMapping("/api/v1/operations/connectors/M37/settings/critical-acknowledgement-note")
@@ -169,6 +175,13 @@ public final class NotificationDeliveryApi {
  @PutMapping("/api/v1/operations/connectors/M37/settings/urgent-alert-receivers")
  public Map<String,Long> putUrgentAlertReceivers(@RequestBody UrgentAlertReceiversRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("revision",service.putUrgentAlertReceivers(actor(jwt),r.jobs(),r.expectedRevision()));}
+ /** V1333: the jobs that answer each alert role, the jobs of the second call, and whether HR's published rota covers the next 24 hours. */
+ public record AlertCoverRequest(Map<String,List<String>> roles,List<String> escalationJobs,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/settings/alert-cover")
+ public NotificationDeliveryService.AlertCover alertCover(@AuthenticationPrincipal Jwt jwt){return service.getAlertCover(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/alert-cover")
+ public Map<String,Long> putAlertCover(@RequestBody AlertCoverRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putAlertCover(actor(jwt),r.roles(),r.escalationJobs(),r.expectedRevision()));}
  @GetMapping("/api/v1/operations/connectors/M37/settings")
  public NotificationDeliveryService.Settings settings(@AuthenticationPrincipal Jwt jwt){return service.getSettings(actor(jwt));}
  @PutMapping("/api/v1/operations/connectors/M37/settings")

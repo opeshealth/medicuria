@@ -22,6 +22,7 @@ type Contract={id:string;contractVersion:number;employerCode:string;countryCode:
 type Detail=StaffRow&{contracts?:Contract[];history?:{eventId:string;action:string;fromStatus?:string|null;toStatus?:string|null;actorId?:string|null;occurredAt:string}[];classification?:string};
 
 const METHODS=["BANK","MOMO","CASH"];
+const METHOD_WORD:Record<string,[string,string]>={BANK:["Bank","Banque"],MOMO:["Mobile money","Mobile money"],CASH:["Cash","Espèces"]};
 const METHOD_CHIP:Record<string,string>={BANK:"BANK",MOBILE_MONEY:"MOMO",CASH:"CASH"};
 
 export function StaffList(){
@@ -50,7 +51,7 @@ export function StaffList(){
    top={<><div className="cx-chips" role="group" aria-label={t("c.method")}>
     <button type="button" aria-pressed={chip===null} onClick={()=>setChip(null)}>{t("c.all")}<em>{(staff.data?.items??[]).length}</em></button>
     {METHODS.map(m=>{const ready=methods.phase==="ready";const n=[...methodOf.values()].filter(x=>x===m).length;
-     return <button key={m} type="button" aria-pressed={chip===m} disabled={!ready} title={ready?undefined:t("staff.methodOff")} onClick={()=>setChip(chip===m?null:m)}>{m}<em>{ready?n:"—"}</em></button>;})}</div>
+     return <button key={m} type="button" aria-pressed={chip===m} disabled={!ready} title={ready?undefined:t("staff.methodOff")} onClick={()=>setChip(chip===m?null:m)}>{METHOD_WORD[m][lang==="fr"?1:0]}<em>{ready?n:"—"}</em></button>;})}</div>
     {methods.phase==="failed"&&<div className="cx-bar"><p className="fnote">{t("staff.methodOff")}</p></div>}</>}/>
  </>;
 }

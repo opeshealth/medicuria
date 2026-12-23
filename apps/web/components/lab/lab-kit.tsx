@@ -44,14 +44,18 @@ const rank=(row:Row)=>PRIORITY_RANK[s(row.priority)]??4;
 /** Most urgent first, then the one that has waited longest. */
 export const urgentFirst=(timeKey:string)=>(a:Row,b:Row)=>rank(a)-rank(b)||s(a[timeKey]).localeCompare(s(b[timeKey]));
 
+/** The names of the last read: the next page or panel is drawn with them while the list is read again. */
+let lastTestNames:Record<string,string>={};
 /** Test names from the hospital's active test list; a test that is not listed is shown by its own code, read as words. */
 export function useTestNames(){
  const {get}=useLab();
- const [names,setNames]=useState<Record<string,string>>({});
+ const [names,setNames]=useState<Record<string,string>>(()=>lastTestNames);
  useEffect(()=>{
   let live=true;
   void get<{versions:Row[]}>("config/TEST",true).then(r=>{
-   if(live&&r)setNames(Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.display)||plainCode(s(v.testCode))])));
+   if(!r)return;
+   lastTestNames=Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.display)||plainCode(s(v.testCode))]));
+   if(live)setNames(lastTestNames);
   });
   return()=>{live=false;};
  },[get]);

@@ -83,7 +83,7 @@ A missing or expired token does not stop clinical-core. M08 answers `formulary_u
 
 1. clinical-core receives `MEDICURIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/medicuria/m11-alerts`).
 2. Tokens follow the steps above. The store path is `clinical-core/m11-alerts/<facility UUID>/token`. The permission list is exactly `m37:create`.
-3. In M37, register, approve and activate the templates `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT`, `M11_CRITICAL_ESCALATED`, `M11_ORDER_RETURNED`, `M11_SPECIMEN_REJECTED`, `M11_OUTSIDE_RESULT` and `M11_ANALYSER_FAULT`, and a role route for `MAINTENANCE_TEAM` (who hears of an analyser fault).
+3. In M37, register, approve and activate the templates `M11_CRITICAL_RESULT`, `M11_CRITICAL_ESCALATED`, `M11_ORDER_RETURNED`, `M11_SPECIMEN_REJECTED`, `M11_OUTSIDE_RESULT` and `M11_ANALYSER_FAULT`, and a role route for `MAINTENANCE_TEAM` (who hears of an analyser fault). The messages that results are ready, corrected or withdrawn need no template: they use the staff message M37 always has. They open the exact order, so operations-core must be updated before clinical-core.
 4. Nothing has to be decided about events that are already pending. On its first start in a facility the relay compares each one with the current report version and the acknowledgement. It closes a report message that a later amendment replaced, and a critical alert that was already acknowledged, and records both event ids in `lab_alert_suppressions`. Everything else is sent once, unacknowledged critical results first. A critical alert nobody acknowledged is never closed, also not after repeated refusals; the database refuses it too.
 
 A missing or expired token keeps the event pending with `last_error_class` `M37_UNAVAILABLE` and an ERROR log line. Alert on that line and on dead-lettered `lab_report` and `lab_critical` events.
@@ -114,6 +114,8 @@ Times on the API are UTC instants. The hospital's time zone decides only which c
 | `MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS` | Environment of clinical-core | 24 | A whole number from 0 to 720. Anything else stops the start with a message that names the setting. 0 means a new consultation never continues an older open visit | Deployer |
 | `MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS` | Environment of clinical-core | 24 | A whole number from 1 to 720. Anything else stops the start with a message that names the setting. A patient sent to a consultation point who is not yet eligible (not triaged, not signed, not paid) is held and looked at again every few seconds; a request older than this is closed as expired, with an audit entry, and staff send the patient again if needed | Deployer |
 | `MEDICURIA_M03_PAYMENT_CLEARED_STATES` | Environment of clinical-core | None: every routine call is refused until it is set | Comma-separated M19 payment states; an unknown state, or `FEE_NOT_CONFIGURED`, counts as not set | Deployer, on the hospital administrator's decision |
+| `MEDICURIA_M03_BILLING_NOT_ANSWERING` | Environment of clinical-core | `CONTINUE`: while billing does not answer, a routine patient goes on and is marked `TO_BE_PAID` | `HOLD` makes the patient wait; anything else counts as `CONTINUE` | Deployer, on the hospital administrator's decision |
+| `MEDICURIA_HAND_OFF_LATE_MINUTES` | Environment of clinical-core, pharmacy-core, operations-core, specialty-core and audit-relay | 15 | A whole number from 1 to 1440; anything else counts as 15 | Deployer |
 | `MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID`, `MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID` | Environment of clinical-core | None: self check-in by QR code answers `self_check_in_not_configured`; staff registration works. A start-up warning says so | Canonical UUIDs | Deployer |
 | `MEDICURIA_M03_QUEUE_CALLS_` + connection values, `MEDICURIA_M03_QUEUE_CALL_CHANNELS` | Environment of clinical-core | None: a call is shown on the waiting-room display and in the portal; no SMS or push message is sent | Channels: `sms`, `push` or both | Deployer |
 
@@ -136,3 +138,11 @@ No NetworkPolicy changes. clinical-core already reaches the database and the edg
 ## Evidence
 
 `python deploy/production/tests/clinical_optional_connections.py --helm <path-to-Helm>` covers off, on and half-configured cases on the rendered chart. `sedm_migrator_pg18.py --execute-disposable --all-services` checks the dispatcher login on PostgreSQL 18.6. No cluster, secret store, issuer or live peer has been used.
+
+## M10 caesarean call to theatre (M14)
+
+A caesarean call opens the theatre request in operations-core and alerts theatre. The chart has no settings group for it yet: clinical-core reads `MEDICURIA_M14_REQUESTS_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_TOKEN_ENDPOINT`, `_CLIENT_ID` and `_CLIENT_SECRET_FILE`. While they are not set the call still reaches the doctor on duty, it waits for theatre, and it is sent when the connection is configured if the labour is still open.
+
+## M01 corrected identities and deaths to scheduling (M02)
+
+When the identity of a patient is corrected, the check-in proofs made from it end in scheduling-core; when a death is recorded, the open appointments are cancelled there. clinical-core reads `MEDICURIA_M01_SCHEDULING_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_SERVICE_ACTOR_ID` and `_TOKEN_DIR` (or `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`). The service identity holds exactly `m02:proof_revoke`. While they are not set the events wait and a start-up warning says so; nothing is lost. The installed stack gets the identity from `init/round3-links.sh`.

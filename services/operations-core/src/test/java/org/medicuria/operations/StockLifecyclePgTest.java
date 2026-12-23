@@ -82,6 +82,7 @@ final class StockLifecyclePgTest {
   assertEquals("replaced by another size", row.get("retiredReason"));
   assertEquals("true", row.get("controlled"), "the ticks of the New item form are kept");
   assertEquals("true", row.get("coldChain"));
+  assertEquals("L1", row.get("lot"), "the batch on the shelf of a cold-chain item");
 
   var back = new StockLifecycleService.RestoreRequest("needed again", UUID.randomUUID());
   assertEquals(false, life.bringBack(boss, "ITEM", item.toString(), back).get("retired"));
@@ -89,6 +90,18 @@ final class StockLifecyclePgTest {
   assertEquals("not_retired", denied(() -> life.bringBack(boss, "ITEM", item.toString(), new StockLifecycleService.RestoreRequest("needed again", UUID.randomUUID()))));
   move(item, "B1", "RECEIVE", null);
   assertEquals(1, ((List<?>) life.position(boss, "ITEM", item.toString()).get("history")).size());
+ }
+
+ /** A right to ask for stock (doctor, nurse) reaches the cupboard of the own department only. */
+ @Test void aPersonWhoMayOnlyRequestReportsTheCupboardOfTheirOwnDepartmentOnly() {
+  ready();
+  UUID item = newItem("LC-CUP");
+  office.setParLevel(boss, new StockOfficeService.ParRequest("WARD-A", item, 4, null, UUID.randomUUID()));
+  UUID par = admin().queryForObject("SELECT par_id FROM medicuria_operations.stock_par_levels WHERE item_id=?", UUID.class, item);
+  var nurse = actor(other, "m22:request");
+  assertEquals("not_unit_member", denied(() -> office.setCupboard(nurse, par, new StockOfficeService.CupboardRequest(2, UUID.randomUUID()))));
+  office.setCupboard(actor(other, "m22:count"), par, new StockOfficeService.CupboardRequest(3, UUID.randomUUID()));
+  assertEquals(3L, admin().queryForObject("SELECT cupboard_quantity FROM medicuria_operations.stock_par_levels WHERE par_id=?", Long.class, par));
  }
 
  @Test void aRetiredItemCannotBePurchasedAndAnOlderRequisitionCannotBeOrdered() {

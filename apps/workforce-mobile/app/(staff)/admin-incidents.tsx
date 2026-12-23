@@ -8,9 +8,8 @@ import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KField, KMessage, KPanel, KScreen, KTabs, useKit } from '../../src/g7/kit';
-import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
-import { incidentDeclare, incidentList, SEVERITIES } from '../../src/admin/api';
+import { codeWord, incidentDeclare, incidentList, oneSend, SEVERITIES, type ItIncident } from '../../src/admin/api';
 import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 
 type Filter = 'ACTIVE' | 'RESOLVED';
@@ -44,21 +43,21 @@ export default function AdminIncidents() {
   const [impact, setImpact] = useState('');
   const [severity, setSeverity] = useState<string>('SEV3');
   const [busy, setBusy] = useState(false);
-  const [cmd, setCmd] = useState<string | null>(null);
+  const [send] = useState(oneSend);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function declare() {
-    const commandId = cmd ?? idempotencyKey();
-    setCmd(commandId); setBusy(true); setMsg(null);
+    const entry = { title: title.trim(), severity, impact: impact.trim() }, made: ItIncident[] = [];
+    setBusy(true); setMsg(null);
     try {
-      const r = await incidentDeclare({ title: title.trim(), severity, impact: impact.trim() }, commandId);
-      setCmd(null); setForm(false); setTitle(''); setImpact(''); setMsg({ ok: true, text: s.declared }); reload();
+      if (!(await send(JSON.stringify(entry), async (key) => { made.push(await incidentDeclare(entry, key)); }))) return;
+      setForm(false); setTitle(''); setImpact(''); setMsg({ ok: true, text: s.declared }); reload();
+      const r = made[0];
       if (r?.id) router.push({ pathname: '/(staff)/admin-incident', params: { id: r.id } } as never);
     } catch (e) {
       setMsg({ ok: false, text: failText(e, lang) });
     } finally { setBusy(false); }
   }
-  const edit = (f: (v: string) => void) => (v: string) => { f(v); setCmd(null); };
 
   return (
     <KScreen dark label={s.title}>
@@ -66,11 +65,11 @@ export default function AdminIncidents() {
       {canManage && !form ? <KButton k={k} kind="alarm" label={s.declare} onPress={() => { setForm(true); setMsg(null); }} height={48} /> : null}
       {canManage && form ? (
         <KPanel k={k} label={s.declare}>
-          <KField k={k} label={s.name} value={title} onChangeText={edit(setTitle)} maxLength={200} />
-          <KField k={k} label={s.impact} value={impact} onChangeText={edit(setImpact)} maxLength={500} multiline />
+          <KField k={k} label={s.name} value={title} onChangeText={setTitle} maxLength={200} />
+          <KField k={k} label={s.impact} value={impact} onChangeText={setImpact} maxLength={500} multiline />
           <AppText variant="secondary" color={k.soft}>{s.severity}</AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            {SEVERITIES.map((v) => <KButton key={v} k={k} height={44} kind={severity === v ? 'primary' : 'ghost'} label={v} a11yLabel={`${s.severity} ${v}`} onPress={() => { setSeverity(v); setCmd(null); }} />)}
+            {SEVERITIES.map((v) => <KButton key={v} k={k} height={44} kind={severity === v ? 'primary' : 'ghost'} label={codeWord(v, lang)} a11yLabel={`${s.severity}: ${codeWord(v, lang)}`} onPress={() => setSeverity(v)} />)}
           </View>
           <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
             <KButton k={k} label={s.send} onPress={() => void declare()} loading={busy} disabled={!title.trim() || !impact.trim()} height={48} />
@@ -82,7 +81,7 @@ export default function AdminIncidents() {
       <KTabs k={k} tabs={[{ key: 'ACTIVE', label: s.active }, { key: 'RESOLVED', label: s.resolved }]} value={filter} onChange={setFilter} />
       <LoadView k={k} state={state} onRetry={reload} loading={s.loading} empty={s.empty} isEmpty={(v) => v.length === 0}>
         {(rows) => <View style={{ gap: space(2) }}>{rows.map((i) => (
-          <Row key={i.id} k={k} title={`${i.severity} · ${i.title}`} badge={i.status} hint={s.open}
+          <Row key={i.id} k={k} title={`${codeWord(i.severity, lang)} · ${i.title}`} badge={codeWord(i.status, lang)} hint={s.open}
             onPress={() => router.push({ pathname: '/(staff)/admin-incident', params: { id: i.id } } as never)}
             lines={[when(i.declaredAt), i.impact, i.ackOverdue ? s.overdue : null]} />
         ))}</View>}

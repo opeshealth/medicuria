@@ -7,6 +7,7 @@ const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}
 const GET_RES=[
  /^worklists\/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail|my-drafts|summary)$/, // my-drafts (item 121), summary counts (item 122)
  new RegExp("^requests/"+U+"$","i"),
+ new RegExp("^patients/"+U+"/(requests|results)$","i"),
  /^config\/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$/,
  /^critical-alerts$/,
  /^settings$/,

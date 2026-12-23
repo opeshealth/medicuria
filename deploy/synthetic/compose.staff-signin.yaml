@@ -14,7 +14,8 @@ services:
     networks: [backend]
     entrypoint: ["sh", "/init/staff-signin-init.sh"]
     environment:
-      MEDICURIA_SYNTHETIC_DEMO_PERSONAS: ${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-1}
+      # Empty = as this stack already has it; a new stack has the buttons (install-hospital.sh switches them off).
+      MEDICURIA_SYNTHETIC_DEMO_PERSONAS: ${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-}
       MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: ${MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL:-}
       # After the @ of the job accounts' login names (init/login-names.catalog); empty = staff IDs only.
       MEDICURIA_SYNTHETIC_LOGIN_DOMAIN: ${MEDICURIA_SYNTHETIC_LOGIN_DOMAIN:-}
@@ -26,6 +27,7 @@ services:
       postgres: { condition: service_healthy }
 
   staff-signin:
+    logging: {driver: json-file, options: {max-size: "20m", max-file: "5"}}
     image: medicuria-synthetic/staff-signin
     build: { context: ../../services/staff-signin, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     restart: unless-stopped
@@ -35,6 +37,9 @@ services:
       # Sign-in tries a minute from one network address. The whole hospital often shares one address, so this covers a full class or a shift change;
       # wrong tries never freeze an account, they only slow the answer. registers/facility-settings.d/sign-in-tries.json
       MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE: ${MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE:-120}
+      # Job accounts that may witness a controlled medicine at the pharmacy with staff ID and PIN; empty = nurses, pharmacists and doctors
+      # (registers/facility-settings.d/pharmacy-witness.json).
+      MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS: ${MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS:-}
       # Notices about staff accounts to M37 as its own service principal (m37:create). The secret comes from init/round3-links.sh, the certificate
       # authority from init/staff-signin-init.sh. Without the secret the service starts and says that notices are off.
       MEDICURIA_SIGNIN_NOTICES_BASE_URL: https://ops-api-synthetic.test:8443
@@ -43,6 +48,10 @@ services:
       MEDICURIA_SIGNIN_NOTICES_CLIENT_SECRET_FILE: /run/medicuria/notices_client_secret
       MEDICURIA_SIGNIN_NOTICES_AUDIENCE: medicuria-synthetic-operations
       MEDICURIA_SIGNIN_NOTICES_CA_FILE: /run/medicuria/ca.pem
+      # Staff accounts and jobs: the administrator's own service token is checked with the issuer's keys (StaffTokenGate). Without these it is refused.
+      MEDICURIA_SIGNIN_STAFF_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_SIGNIN_STAFF_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_SIGNIN_STAFF_CA_FILE: /run/medicuria/ca.pem
     read_only: true
     # Spring Boot's embedded Tomcat needs a writable scratch folder; the rest of the disk stays read-only.
     tmpfs: ["/tmp"]
@@ -69,12 +78,22 @@ services:
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: staff-signin } }
 
+  # The audit relay reads sign-ins, sign-outs and refused sign-ins from this database through a read-only view.
+  audit-links-init:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
   oidc-issuer:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 
   # M09 bedside witness PIN: staff-signin-init writes the key that verifies the witness's proof into clinical-core's secrets first.
   clinical-core:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
+  # M13 pharmacy witness PIN: the same, with the pharmacy's own key.
+  pharmacy-core:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 

@@ -3,14 +3,15 @@ import {DateInput} from "../ui/DateInput";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Archive,Check,ChevronLeft,ChevronRight,ClipboardCheck,FileSearch,LockOpen,LogIn,Plus,Power,Printer,RefreshCw,X} from "lucide-react";
+import {Archive,Check,ChevronLeft,ChevronRight,ClipboardCheck,FileSearch,LockOpen,ListPlus,LogIn,Plus,Power,Printer,RefreshCw,X} from "lucide-react";
 import {usePrivacyRequest} from "./session-access";
+import {SIGN_IN_AGAIN} from "../../lib/ui/forget-on-new-person";
 import {code,uuid,reference,PAGE_SIZE,
  type PolicyRow,type HoldRow,type ErasureRow,type AccountingReport,type AccountingItem} from "../../lib/privacy/client";
 import {gov,failureText,type Locale} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/privacy/privacy.module.css";
-import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
+import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
  TabList,TabPanel,WorklistTable,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
 import {SubjectPicker} from "./SubjectPicker";
 import {toCode,usePatientLabel} from "./people";
@@ -46,6 +47,7 @@ function useCollection<T>(route:string){
    setRows(result.data.slice(0,PAGE_SIZE));
    setState(result.data.length?"ready":"empty");
   }else{
+   if(result.status===401&&shown.current)return;
    shown.current=false;
    setRows([]);setMore(false);
    setState(result.status===401?"signin":result.status===403?"forbidden":
@@ -68,7 +70,7 @@ function useAction(lang:Locale,refresh:()=>Promise<void>){
    const result=await call<{status:string}>("POST",route,{body});
    if(!result.ok){
     if(result.status===403)await refresh();
-    setNotice({kind:"err",text:failureText(lang,result.code)});return false;
+    setNotice({kind:"err",text:result.status===401?SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]:failureText(lang,result.code)});return false;
    }
    setNotice({kind:"ok",text:gov[lang].accepted});
    await refresh();return true;
@@ -166,6 +168,8 @@ export function RetentionPolicies({lang}:{lang:Locale}){
    </TabPanel>
    <Pager page={list.page} more={list.more} setPage={list.setPage} lang={lang} disabled={action.busy}/>
    <NoticeView notice={action.notice}/>
+   <p>{t.policyUsualHelp}</p>
+   <div className={styles.actions}><Button icon={ListPlus} disabled={action.busy} onClick={()=>void action.run("retention-policies/usual",{})}>{t.policyUsual}</Button></div>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.policyNew} columns={2}>
@@ -262,7 +266,7 @@ export function ErasureRequests({lang}:{lang:Locale}){
   setTried(true);
   if(!uuidOk(subject)||!wordsOk(recordClass)||!dateOk)return;
   if(await action.run("erasure-requests",{subjectRef:subject.trim(),recordClass:toCode(recordClass),
-    recordReferenceDate:new Date(reference_).toISOString()})){
+    recordReferenceDate:new Date(facilityInputToIso(reference_)).toISOString()})){
    setTried(false);setSubject("");setRecordClass("");setReference("");
   }
  };

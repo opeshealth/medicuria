@@ -1,16 +1,14 @@
 "use client";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
-import Link from "next/link";
 import {Download,Link2,Lock,LockOpen,MonitorSmartphone,RefreshCw,RotateCcw,ShieldCheck,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import QueueVisibility from "./QueueVisibility";
 import ConnectionIndicator from "./ConnectionIndicator";
-import {ActionButton,Badge,Empty,Field,Notice,fmtTime,styles,toneFor,useOf} from "./ui";
+import {ActionButton,Badge,Field,Notice,fmtTime,styles,useOf} from "./ui";
 import {call} from "../../lib/offline/client";
 import {bindDevice,forgetBinding,openDevice,readSession,savedBinding} from "../../lib/offline/device";
 import type {Device} from "../../lib/offline/device";
-import {errorKey,enumLabel} from "../../lib/offline/i18n";
-import type {Key} from "../../lib/offline/i18n";
+import {errorKey} from "../../lib/offline/i18n";
 import type {DeviceBinding,QueueEntry,Session,SyncReport} from "../../../../packages/offline-device-sdk/src/index.ts";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

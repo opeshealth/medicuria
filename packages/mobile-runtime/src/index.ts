@@ -1,3 +1,4 @@
+/** The one entrance to the shared runtime of the phone apps. */
 export * from "./oidc.ts";
 export * from "./enrollment.ts";
 export * from "./portal.ts";

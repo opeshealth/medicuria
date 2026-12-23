@@ -167,7 +167,7 @@ public final class StockRequestApi {
    case "not_found" -> HttpStatus.NOT_FOUND;
    case "stale_version", "idempotency_collision", "invalid_transition", "stale_stock_balance",
         "cancel_after_picking_denied", "back_order_exists" -> HttpStatus.CONFLICT;
-   case "insufficient_available_stock", "lot_expired", "stock_not_released",
+   case "insufficient_available_stock", "lot_expired", "batch_recalled", "stock_not_released",
         "m22_medication_item_refused", "short_reason_required" -> HttpStatus.UNPROCESSABLE_ENTITY;
    case "invalid_reference", "invalid_stock_request", "invalid_limit",
         "idempotency_key_required" -> HttpStatus.BAD_REQUEST;

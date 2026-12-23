@@ -31,9 +31,14 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   public String code(){return code;}
  }
  public record PolicyProposal(PolicyKind kind,String code,String unit,BigDecimal lower,BigDecimal upper,Integer maxAgeSeconds,
-                              Integer maxFutureSkewSeconds,String sourceRef,String populationNote){}
+                              Integer maxFutureSkewSeconds,String sourceRef,String populationNote,Integer fromMonths,Integer toMonths){
+  /** For every age. */
+  public PolicyProposal(PolicyKind kind,String code,String unit,BigDecimal lower,BigDecimal upper,Integer maxAgeSeconds,Integer maxFutureSkewSeconds,String sourceRef,String populationNote){
+   this(kind,code,unit,lower,upper,maxAgeSeconds,maxFutureSkewSeconds,sourceRef,populationNote,null,null);
+  }
+ }
  public record Policy(UUID policyId,PolicyKind kind,String code,String unit,int version,BigDecimal lower,BigDecimal upper,Integer maxAgeSeconds,
-                      Integer maxFutureSkewSeconds,String sourceRef,String status,UUID proposedBy,UUID reviewedBy){}
+                      Integer maxFutureSkewSeconds,String sourceRef,String status,UUID proposedBy,UUID reviewedBy,Integer fromMonths,Integer toMonths){}
  public record Result(UUID id,boolean replayed){}
  public record QuarantineRow(UUID quarantineId,UUID patient,UUID encounter,String operation,String code,String unit,String reason,String status,Instant at){}
  public record QuarantinePage(List<QuarantineRow> rows,UUID nextCursor){}
@@ -85,6 +90,8 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
      ||p.unit()==null||p.unit().isBlank()||p.unit().length()>64||!p.unit().equals(p.unit().strip())
      ||p.sourceRef()==null||p.sourceRef().strip().length()<3||p.sourceRef().length()>300
      ||(p.populationNote()!=null&&(p.populationNote().isBlank()||p.populationNote().length()>200)))throw new Refused("invalid_policy");
+  // An age span (V1237) is for critical limits only: both ends, in months of life.
+  if((p.fromMonths()==null)!=(p.toMonths()==null)||p.fromMonths()!=null&&(p.kind()!=PolicyKind.CRITICAL||p.fromMonths()<0||p.toMonths()<=p.fromMonths()||p.toMonths()>1800))throw new Refused("invalid_policy");
   boolean staleness=p.kind()==PolicyKind.STALENESS;
   if(staleness){
    if(p.lower()!=null||p.upper()!=null||p.maxAgeSeconds()==null||p.maxFutureSkewSeconds()==null||p.maxAgeSeconds()<=0||p.maxFutureSkewSeconds()<0)throw new Refused("invalid_policy");
@@ -112,9 +119,9 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
     try(ResultSet r=s.executeQuery()){r.next();version=r.getInt(1);}
    }
    UUID id=UUID.randomUUID();
-   exec(c,"INSERT INTO observation_policy_versions (tenant_id,facility_id,policy_id,command_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds,source_ref,population_note,status,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?)",
+   exec(c,"INSERT INTO observation_policy_versions (tenant_id,facility_id,policy_id,command_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds,source_ref,population_note,status,proposed_by,proposed_at,age_from_months,age_to_months) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?::int,?::int)",
     a.tenantId(),a.facilityId(),id,command,p.kind().name(),p.code(),p.unit(),version,p.lower(),p.upper(),p.maxAgeSeconds(),p.maxFutureSkewSeconds(),p.sourceRef().strip(),
-    p.populationNote()==null?null:p.populationNote().strip(),a.actorId(),now);
+    p.populationNote()==null?null:p.populationNote().strip(),a.actorId(),now,p.fromMonths(),p.toMonths());
    outbox(c,a,"observation_policy",id,"observation_policy.proposed",command);
    return new Result(id,false);
   });
@@ -136,8 +143,9 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    UUID[] proposer=new UUID[1];String[] key=new String[3];
    if(!"PROPOSED".equals(statusOf(c,policyId,proposer,key)))throw new Refused("policy_not_pending");
    if(proposer[0].equals(reviewer.actorId())&&WorkflowRules.on(c,reviewer,WorkflowRule.OBSERVATION_POLICY_SECOND_PERSON))throw new Refused("maker_checker");
-   exec(c,"UPDATE observation_policy_versions SET status='RETIRED',retired_by=?,retired_at=? WHERE status='ACTIVE' AND policy_kind=? AND observation_code=? AND unit=?",
-    reviewer.actorId(),now,key[0],key[1],key[2]);
+   exec(c,"UPDATE observation_policy_versions SET status='RETIRED',retired_by=?,retired_at=? WHERE status='ACTIVE' AND policy_kind=? AND observation_code=? AND unit=? "
+     +"AND EXISTS (SELECT 1 FROM observation_policy_versions n WHERE n.policy_id=? AND n.age_from_months IS NOT DISTINCT FROM observation_policy_versions.age_from_months AND n.age_to_months IS NOT DISTINCT FROM observation_policy_versions.age_to_months)",
+    reviewer.actorId(),now,key[0],key[1],key[2],policyId);
    if(exec(c,"UPDATE observation_policy_versions SET status='ACTIVE',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
       reviewer.actorId(),now,note==null||note.isBlank()?null:note.strip(),policyId)!=1)throw new Refused("policy_not_pending");
    outbox(c,reviewer,"observation_policy",policyId,"observation_policy.activated",UUID.randomUUID());
@@ -168,32 +176,56 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
  }
  private static Policy policy(ResultSet r) throws SQLException {
   return new Policy(r.getObject(1,UUID.class),PolicyKind.valueOf(r.getString(2)),r.getString(3),r.getString(4),r.getInt(5),r.getBigDecimal(6),r.getBigDecimal(7),
-   (Integer)r.getObject(8),(Integer)r.getObject(9),r.getString(10),r.getString(11),r.getObject(12,UUID.class),r.getObject(13,UUID.class));
+   (Integer)r.getObject(8),(Integer)r.getObject(9),r.getString(10),r.getString(11),r.getObject(12,UUID.class),r.getObject(13,UUID.class),(Integer)r.getObject(14),(Integer)r.getObject(15));
  }
  /** Full version history for a code (every status), newest version first. */
  public List<Policy> history(TrustedAccessContext a,String code){
   need(a,"observation:policy_read");
   return tx(c->{
    List<Policy> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT policy_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds,source_ref,status,proposed_by,reviewed_by FROM observation_policy_versions WHERE observation_code=? ORDER BY policy_kind,unit,version DESC LIMIT 200")){
+   try(PreparedStatement s=c.prepareStatement("SELECT policy_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds,source_ref,status,proposed_by,reviewed_by,age_from_months,age_to_months FROM observation_policy_versions WHERE observation_code=? ORDER BY policy_kind,unit,version DESC LIMIT 200")){
     s.setQueryTimeout(5);s.setString(1,code);
     try(ResultSet r=s.executeQuery()){while(r.next())out.add(policy(r));}
    }
    return out;
   });
  }
- /** PolicySource: ACTIVE reviewed policies only; any database failure surfaces as SourceUnavailableException so the guard fails closed. */
+ /** One critical limit in force; a bound that is not set is null. */
+ public record CriticalLimit(String code,String unit,BigDecimal lower,BigDecimal upper,Integer fromMonths,Integer toMonths){}
+ /** The hospital's critical limits in force, for the screens where readings are signed. Empty: the hospital entered none. */
+ public List<CriticalLimit> criticalLimits(TrustedAccessContext a){
+  need(a,"observation.read");
+  return tx(c->{
+   List<CriticalLimit> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT observation_code,unit,lower_bound,upper_bound,age_from_months,age_to_months FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND policy_kind='CRITICAL' AND status='ACTIVE' ORDER BY observation_code,unit LIMIT 200")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next())out.add(new CriticalLimit(r.getString(1),r.getString(2),r.getBigDecimal(3),r.getBigDecimal(4),(Integer)r.getObject(5),(Integer)r.getObject(6)));}
+   }
+   return out;
+  });
+ }
+ /** PolicySource: ACTIVE reviewed policies only. A critical limit is matched to a reading by the rule triage uses ({@link org.medicuria.observation.api.CriticalLimits#judges}); the other kinds by their exact code. Any database failure surfaces as SourceUnavailableException so the guard fails closed. */
  @Override public List<ActivePolicy> active(UUID tenant,UUID facility,String code,String unit){
   try{
    return tx(c->{
     List<ActivePolicy> out=new ArrayList<>();
-    try(PreparedStatement s=c.prepareStatement("SELECT policy_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND observation_code=? AND unit=? AND status='ACTIVE'")){
-      s.setQueryTimeout(5);s.setObject(1,tenant);s.setObject(2,facility);s.setString(3,code);s.setString(4,unit);
-      try(ResultSet r=s.executeQuery()){while(r.next())out.add(new ActivePolicy(r.getObject(1,UUID.class),PolicyKind.valueOf(r.getString(2)),r.getString(3),r.getString(4),r.getInt(5),
+    try(PreparedStatement s=c.prepareStatement("SELECT policy_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND (observation_code=? OR policy_kind='CRITICAL') AND unit=? AND status='ACTIVE' ORDER BY observation_code=? DESC,observation_code")){
+      s.setQueryTimeout(5);s.setObject(1,tenant);s.setObject(2,facility);s.setString(3,code);s.setString(4,unit);s.setString(5,code);
+      try(ResultSet r=s.executeQuery()){while(r.next())if(org.medicuria.observation.api.CriticalLimits.judges(r.getString(3),r.getString(4),code,unit))out.add(new ActivePolicy(r.getObject(1,UUID.class),PolicyKind.valueOf(r.getString(2)),r.getString(3),r.getString(4),r.getInt(5),
         r.getBigDecimal(6),r.getBigDecimal(7),(Integer)r.getObject(8),(Integer)r.getObject(9)));}
     }
     return out;
    });
+  }catch(Refused e){throw new SourceUnavailableException("policy store");}
+ }
+
+ /** As above, for one patient: of the critical limits only those of the patient's age ({@link org.medicuria.observation.api.CriticalLimits#forAge}). */
+ @Override public List<ActivePolicy> active(UUID tenant,UUID facility,UUID patient,String code,String unit){
+  var all=active(tenant,facility,code,unit);
+  if(patient==null||all.stream().noneMatch(p->p.kind()==PolicyKind.CRITICAL))return all;
+  try{
+   Set<UUID> mine=tx(c->{var ids=new HashSet<UUID>();for(var l:org.medicuria.observation.api.CriticalLimits.of(c,patient,java.time.LocalDate.now()))ids.add(l.policyId());return ids;});
+   return all.stream().filter(p->p.kind()!=PolicyKind.CRITICAL||mine.contains(p.policyId())).toList();
   }catch(Refused e){throw new SourceUnavailableException("policy store");}
  }
 

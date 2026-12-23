@@ -1,3 +1,4 @@
+/** Invented queue for development without a server. Never real patients. */
 import type { DoctorPresenceBody, QueueItem, TriageRoom } from './types';
 
 const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();

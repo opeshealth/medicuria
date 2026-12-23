@@ -186,7 +186,11 @@ public final class IncidentJdbc {
   +"EXISTS(SELECT 1 FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE'),"
   +"(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1),"
   // V1158: the hospital's own report number, assigned by the database when the report is written
-  +"report_number";
+  +"report_number,"
+  // How it ended: the closing note, when and by whom (V1120)
+  +"(SELECT e.note FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
+  +"(SELECT e.recorded_at FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
+  +"(SELECT e.recorded_by FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1)";
  private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
   boolean hidden=r.getBoolean(14);
   java.util.UUID reporter=r.getObject(13,java.util.UUID.class);
@@ -202,6 +206,9 @@ public final class IncidentJdbc {
   int f=21+Details.KEYS.length;String assignee=r.getString(f+2);
   long number=r.getLong(f+3);m.put("number",r.wasNull()?null:number); // shown as IN-<number>
   m.put("version",r.getLong(f));m.put("assigneeId",assignee);
+  // The closing note may name colleagues: it goes to those who read the whole facility's reports, never to a reporter's own list.
+  boolean outcome=a.capabilities().contains("incident:read_unit");
+  m.put("closingNote",outcome?r.getString(f+4):null);m.put("closedAt",NursingDb.iso(r,f+5));m.put("closedById",outcome?r.getString(f+6):null);
   if(r.getBoolean(f+1))m.put("status","CLOSED");else if(assignee!=null)m.put("status","ASSIGNED");
   return m;
  }
@@ -266,7 +273,7 @@ public final class IncidentJdbc {
     s.executeUpdate();
    }
    NursingDb.outbox(c,a,"nursing_incident",id,1,"nursing_incident.reported",command,authRef,
-    "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert);
+    "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert+",\""+IncidentAlertRelay.TELL+"\":"+alert);
    return new Result(reportBody(c,id,a),false);
   });
  }

@@ -26,13 +26,15 @@ import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
+import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
+import {serverMessage} from "../../../../lib/clinical/server-message";
 import {confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
 
 const TEXT={
  en:{admissionTitle:"Admission assessment",transferTitle:"Transfer coordination",planningTitle:"Discharge planning",authorTitle:"Discharge authorisation",
   patient:"Patient",encounter:"Visit",choosePatient:"Choose a patient first.",reason:"Reason for admission *",breathing:"Breathing /min",oxygen:"Oxygen %",temperature:"Temperature °C",consented:"The patient or family consented to admission",condNow:"Condition now and care during the move *",ward:"Ward",condition:"Condition on admission",stable:"Stable",unstable:"Unstable",plan:"Plan",
   admit:"Admit",approve:"Approve admission",proposeBed:"Propose bed",bed:"Bed",chooseBed:"Choose a free bed in this ward.",
-  from:"From",to:"To",transferReason:"Reason for transfer *",escort:"Escort needed",escortNo:"No",escortYes:"Yes",transferWhy:"Not connected: the transfer service keeps only the destination ward; the reason, the condition and care during the move, and an escort cannot be sent with the request.",
+  from:"From",to:"To",transferReason:"Reason for transfer *",escort:"Escort needed",escortNo:"No",escortYes:"Yes",transferWhy:"Not available: the transfer service keeps only the destination ward; the reason, the condition and care during the move, and an escort cannot be sent with the request.",
   trfNeedReason:"Write the reason for the transfer and the care during the move.",trfDetailsSaved:"Transfer requested; reason, care and escort saved.",trfDetailsFailed:"Transfer requested, but the reason, care and escort were not saved. Save them again.",trfDetailsUnread:"The saved reason, care and escort could not be read.",
   requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record completed transfer",
   expectedDate:"Expected date",needsHome:"Needs at home",followVisit:"Follow-up visit",medsHome:"Medicines to take home",savePlan:"Save plan",
@@ -50,7 +52,7 @@ const TEXT={
  fr:{admissionTitle:"Évaluation à l’admission",transferTitle:"Coordination du transfert",planningTitle:"Planification de sortie",authorTitle:"Autorisation de sortie",
   patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission *",breathing:"Respiration /min",oxygen:"Oxygène %",temperature:"Température °C",consented:"Le patient ou la famille a consenti à l’admission",condNow:"État actuel et soins pendant le déplacement *",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
   admit:"Admettre",approve:"Approuver l’admission",proposeBed:"Proposer le lit",bed:"Lit",chooseBed:"Choisissez un lit libre dans ce service.",
-  from:"De",to:"Vers",transferReason:"Motif du transfert *",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Non connecté : le service des transferts ne garde que le service de destination ; le motif, l’état et les soins pendant le déplacement, et une escorte ne peuvent pas être envoyés avec la demande.",
+  from:"De",to:"Vers",transferReason:"Motif du transfert *",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Non disponible : le service des transferts ne garde que le service de destination ; le motif, l’état et les soins pendant le déplacement, et une escorte ne peuvent pas être envoyés avec la demande.",
   trfNeedReason:"Écrivez le motif du transfert et les soins pendant le déplacement.",trfDetailsSaved:"Transfert demandé ; motif, soins et escorte enregistrés.",trfDetailsFailed:"Transfert demandé, mais le motif, les soins et l’escorte n’ont pas été enregistrés. Enregistrez-les de nouveau.",trfDetailsUnread:"Le motif, les soins et l’escorte enregistrés n’ont pas pu être lus.",
   requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert effectué",
   expectedDate:"Date prévue",needsHome:"Besoins à la maison",followVisit:"Visite de suivi",medsHome:"Médicaments à emporter",savePlan:"Enregistrer le plan",
@@ -66,7 +68,6 @@ const TEXT={
   noAdmission:"Aucune admission n’est demandée pour cette visite.",noTransfer:"Aucun transfert n’est demandé pour cette visite.",confirmApprove:"Approuver cette admission ?",
   confirmAccept:"Accepter ce transfert ?",confirmCancel:"Annuler cette demande de transfert ?",confirmRecord:"Enregistrer que le patient a rejoint le service ?",confirmAuthorise:"Autoriser cette sortie ? L’autorisation met fin à la visite."}
 } as const;
-type W=(typeof TEXT)[Lang];
 
 /** `clear` empties the fields of the form. It runs whenever another patient, or another visit, is chosen: what was written about one patient
  *  is never left on the form of the next. */
@@ -274,7 +275,9 @@ export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
   if(!against){const told=await proposeStayOutcome(stay,"DISCHARGED",why,e.ledger);if(!told.ok){e.setError(refusedWords(told.code,lang));return;}}
   // The doctor finishes the discharge: the outcome is confirmed at once and the bed is free, unless the hospital asks for a second person.
   const end=await confirmStayOutcome(stay,e.ledger);
-  if(!end.ok)e.setError(end.waiting?t.outcomeWaits:t.outcomeNotConfirmed+refusedWords(end.code,lang));
+  // Waiting for the cashier is no failure: the medical discharge is signed.
+  if(!end.ok&&isDischargeWait(end.code))e.setMessage(t.noteSaved+" "+t.authorised+" "+serverMessage(end.code,lang));
+  else if(!end.ok)e.setError(end.waiting?t.outcomeWaits:t.outcomeNotConfirmed+refusedWords(end.code,lang));
  };
  return <form className={cx.card} aria-label={t.authorTitle} onSubmit={ev=>{ev.preventDefault();void submit();}} noValidate>
   {e.pickers}

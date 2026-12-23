@@ -22,6 +22,7 @@ services:
   # Copies the jobs approved on screen to operations-core within 15 seconds, and their end the same way (deploy/production/M33_GRANT_SYNC.md).
   # The persona roster of this stack (source_ref SYNTHETIC-ROSTER-NOT-REAL) is never touched.
   m33-grant-sync:
+    logging: {driver: json-file, options: {max-size: "20m", max-file: "5"}}
     image: medicuria-synthetic/web
     restart: unless-stopped
     networks: [backend]
@@ -52,6 +53,11 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
+    depends_on:
+      identity-init: { condition: service_completed_successfully }
+
+  # The audit relay reads emergency access, jobs, assignments and account changes from this database through read-only views.
+  audit-links-init:
     depends_on:
       identity-init: { condition: service_completed_successfully }
 

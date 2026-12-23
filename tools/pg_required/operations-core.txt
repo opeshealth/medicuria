@@ -9,6 +9,7 @@ BillingPrintRemainingPgTest
 BillingRelayPgTest
 BloodApiPgTest
 CellWriteFencePgTest
+DischargeClearancePgTest
 EvidenceIssuancePgTest
 M14SurgeryPgTest
 M29HierarchyImpactPgTest
@@ -54,6 +55,7 @@ MortuaryEvidenceIssuancePgTest
 ConsultationFeePgTest
 OperationsStatisticsPgTest
 BillingPrintBillingDocsPgTest
+CorrectionRequestPgTest
 ExpensePgTest
 InvoiceAdjustmentPgTest
 LedgerReportPgTest
@@ -83,3 +85,7 @@ ReceptionArrivalChargesPgTest
 StockLifecyclePgTest
 PriceListPgTest
 ArchivePgTest
+CancelledServicesPgTest
+PrescriptionChargesPgTest
+ServicePaymentsPgTest
+SpecialtySessionPgTest

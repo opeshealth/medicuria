@@ -149,6 +149,14 @@
            "null"
           ],
           "format": "date"
+         },
+         "codeVersion": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 80,
+          "description": "Edition of the code list the code was chosen from; null when it was typed by hand or not recorded"
          }
         }
        }
@@ -277,6 +285,14 @@
            "null"
           ],
           "format": "date"
+         },
+         "codeVersion": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 80,
+          "description": "Edition of the code list the code was chosen from; null when it was typed by hand or not recorded"
          }
         }
        }
@@ -377,6 +393,47 @@
      },
      "422": {
       "description": "Invalid reason"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/diagnoses/patients/{patientId}": {
+   "get": {
+    "operationId": "listPatientActiveDiagnoses",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "The diagnoses in force of the patient over every visit, newest first, ruled-out ones left out (at most 500). Each row names its visit (encounterId) and the time it was recorded. Records merged into this one count."
      }
     }
    }

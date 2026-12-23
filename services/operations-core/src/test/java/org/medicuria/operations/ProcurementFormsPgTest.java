@@ -183,6 +183,28 @@ final class ProcurementFormsPgTest {
   assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
  }
 
+ /** Budgets page: spent is the accepted deliveries, on order is what has not come, and spent is empty while nothing came. */
+ @Test void budgetsShowWhatWasReceivedAndWhatIsStillOnOrder(){
+  ready();var j=admin();
+  DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+  var jdbc=new JdbcTemplate(ds);
+  var office=new ProcurementOfficeService(new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime"),jdbc,StockOfficeCommandsPgTest.TEST_ZONE);
+  UUID received=order(1000),waiting=item("M21","REQUISITION","ORDERED",maker,"{\"title\":\"synthetic requisition\"}");
+  for(Object[] c:new Object[][]{{"SPENT",received,1000L},{"SPENT",waiting,500L}}){
+   j.update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor,committed_minor) VALUES(?,?,?,'XAF',5000,1500) ON CONFLICT DO NOTHING",cell,facility,c[0]);
+   j.update("INSERT INTO medicuria_operations.procurement_budget_commitments(commitment_id,cell_id,facility_id,item_id,cost_centre,currency,amount_minor,committed_by) VALUES(?,?,?,?,?,'XAF',?,?)",
+    UUID.randomUUID(),cell,facility,c[1],c[0],c[2],maker);
+  }
+  j.update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor,committed_minor) VALUES(?,?,'UNUSED','XAF',900,0)",cell,facility);
+  var rows=office.budgets(actor(checker,"m21:read"),100);
+  var spent=rows.stream().filter(r->"SPENT".equals(r.get("costCentre"))).findFirst().orElseThrow();
+  assertEquals(1000L,((Number)spent.get("spentMinor")).longValue());
+  assertEquals(500L,((Number)spent.get("onOrderMinor")).longValue());
+  assertEquals(3500L,((Number)spent.get("remainingMinor")).longValue());
+  assertNull(rows.stream().filter(r->"UNUSED".equals(r.get("costCentre"))).findFirst().orElseThrow().get("spentMinor"),"nothing received is empty, not zero");
+  assertThrows(WorkflowViolation.class,()->office.budgets(actor(checker,"m22:read"),100));
+ }
+
  @Test void cancellingAnOrderGivesItsBudgetBackThroughAnAppendOnlyRelease(){
   ready();var s=svc();
   UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");

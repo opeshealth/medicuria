@@ -6,13 +6,15 @@
  * here invents a figure. A screen with no service says so ("Not connected", with the reason) and its action is disabled; it never shows a sample.
  */
 import {DateInput} from "../../ui/DateInput";
+import {WordIcon} from "../../ui/WordIcon";
 import {createContext,useContext,useEffect,useId,useRef,useState,type ComponentType,type CSSProperties,type FormEvent,type ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
-import {CircleCheck,Info,X,Check} from "lucide-react";
+import {CircleCheck,Info,Undo2,X,Check} from "lucide-react";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {CriticalAlerts} from "../kit";
+import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import m from "./dw.module.css";
 
 export const dwm=m;
@@ -163,7 +165,7 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
     const common={id,name:f.k,disabled:off||done,"aria-required":f.req||undefined};
     return f.type==="checkbox"
      ?<label key={f.k} className="chk"><input type="checkbox" {...common} checked={v[f.k]==="1"} onChange={e=>set(f.k,e.target.checked?"1":"")}/> {f.label}</label>
-     :<label key={f.k} htmlFor={id}><span>{f.label}{f.req?" *":""}</span>
+     :<label key={f.k} htmlFor={id}><span><WordIcon words={f.label}/>{f.label}{f.req?" *":""}</span>
       {f.type==="textarea"?<textarea {...common} rows={3} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
        :f.type==="select"?<select {...common} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{(f.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
        :f.type==="file"?<input {...common} type="file"/>
@@ -188,7 +190,7 @@ export function useForms(){
 /** The drawn settings page (.su-*): section menu, rows with their explanation and control, and the reason/approval bar. Read only unless the caller connects a save. */
 export type SetRow={k:string;label:string;help?:string;type:"number"|"text"|"toggle"|"chips"|"lock"|"info"|"select";unit?:string;value?:string|number|boolean|string[];info?:ReactNode;options?:[string,string][]};
 export type SetSection={id:string;name:string;icon:LucideIcon;desc?:string;rows:SetRow[]};
-export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{title:string;sub:string;icon:LucideIcon;sections:SetSection[];at:string;onAt:(id:string)=>void;off:string;children?:ReactNode}){
+export function SetupPage({title,sub,icon:I,sections,at,onAt,off,acts,children}:{title:string;sub:string;icon:LucideIcon;sections:SetSection[];at:string;onAt:(id:string)=>void;off:string;/** Buttons of the page's heading. */acts?:ReactNode;children?:ReactNode}){
  const tr=useTr();
  const sec=sections.find(s=>s.id===at)??sections[0];
  const ctl=(r:SetRow)=>{
@@ -201,7 +203,7 @@ export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{titl
   return <div className="su-in"><DateInput type={r.type} value={r.value==null?"":String(r.value)} disabled aria-label={lab} readOnly/>{r.unit&&<b>{r.unit}</b>}</div>;
  };
  return <>
-  <Head icon={I} title={title} sub={sub}/>
+  <Head icon={I} title={title} sub={sub}>{acts}</Head>
   {children}
   <div className="su"><nav className="su-nav" aria-label={tr("Settings sections","Sections")}>{sections.map(s=><button key={s.id} type="button" aria-current={s===sec} onClick={()=>onAt(s.id)}><s.icon aria-hidden="true"/><span>{s.name}</span></button>)}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{sec.name}</h2>{sec.desc&&<p>{sec.desc}</p>}</header>
@@ -210,7 +212,7 @@ export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{titl
    </section>
    <div className="su-bar"><span>{tr("No unsaved change","Aucun changement")}</span>
     <input placeholder={tr("Reason for the change","Motif du changement")} aria-label={tr("Reason","Motif")} disabled/>
-    <Btn label={tr("Discard","Annuler")} why={off}/><Btn primary label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
+    <Btn icon={Undo2} label={tr("Discard","Annuler")} why={off}/><Btn primary icon={Check} label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
    </div></div></>;
 }
 
@@ -230,14 +232,14 @@ export function useAddress(){
  const [qs,setQs]=useState(()=>sp.toString());
  useEffect(()=>{setQs(sp.toString());},[sp]);
  useEffect(()=>{
-  const sync=()=>setQs(window.location.search.replace(/^\?/,""));
+  const sync=()=>setQs(fullAddress().search.replace(/^\?/,""));
   window.addEventListener("medicuria:navigation-change",sync);window.addEventListener("popstate",sync);
   sync();
   return()=>{window.removeEventListener("medicuria:navigation-change",sync);window.removeEventListener("popstate",sync);};
  },[]);
  const params=new URLSearchParams(qs);
  const navigate=(next:Record<string,string|null>,keep=false)=>{
-  const u=new URL(window.location.href);
+  const u=new URL(fullAddress().href);
   if(!keep)u.search="";
   for(const [k,v] of Object.entries(next)){if(v===null||v==="")u.searchParams.delete(k);else u.searchParams.set(k,v);}
   window.history.pushState(null,"",u.pathname+u.search);

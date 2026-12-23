@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Compiles the clinical service and runs the checks of the longitudinal record.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 classes="$(mktemp -d -t medicuria-m040506-XXXXXX)"

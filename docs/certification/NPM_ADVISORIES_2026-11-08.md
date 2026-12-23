@@ -43,3 +43,10 @@ The gate failed on PR 518 on newly published advisories; that PR changes no depe
 
 ## Update 2026-12-03: image-size remediated
 Metro 0.83.1 now resolves `image-size` to the workspace package `packages/image-size-adapter`. It passes bytes to `image-size` 2.3.0, above the fixed version 2.0.3, through the synchronous call Metro makes. `npm audit --package-lock-only` no longer reports `image-size`, and its exception is removed. The only remaining high finding is `tar`, under its own exception until 2027-01-01. Checks on the integration computer: `node --test tests/image_size_adapter.test.mjs` 3/3, and Android `expo export` of both mobile apps. iOS bundles and native builds were not run. Remove the adapter when an Expo upgrade brings a Metro that does not need it.
+
+## Update 2026-12-23: plist
+`plist` below 5.0.1 was reported high and, through it, 12 Expo build packages (13 high in all). `plist` writes Apple settings files while an app is being built; it is
+not in the app. Root `overrides` now takes `plist` ^5.0.1 (3.1.1 -> 5.2.2), the only package that moves. `npm audit --package-lock-only`: 13 high -> 0 high, 7 moderate left
+(`glob` and `minimatch` in the Expo build tools). `npm ci --dry-run` accepts the lock. In `apps/workforce-mobile` (own lock) the same override and the fixes inside declared
+ranges leave 2 high: `css-select` and `domutils`, which `react-native-svg` uses only to read style sheets inside an SVG file (`react-native-svg/css`); the app never imports that part.
+With plist 5.2.2 installed there, `simple-plist` and `@expo/plist` write and read back a settings file unchanged. An iPhone or iPad build was not run.

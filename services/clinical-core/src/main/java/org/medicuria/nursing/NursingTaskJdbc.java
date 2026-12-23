@@ -168,7 +168,7 @@ public final class NursingTaskJdbc {
    }
    else{
     context.requireInpatient(a,in.encounter(),in.patient());
-    NursingDb.checkPatient(c,in.patient());
+    NursingDb.checkPatient(c,a,in.patient());
    }
    NursingPolicyJdbc.Active pol=NursingPolicyJdbc.active(c,in.category().system(),in.category().code()).orElseThrow(()->new Refused("no_active_policy"));
    if(desk&&(pol.critical()||pol.requiresVerification()))throw new Refused("not_desk_task");
@@ -263,7 +263,7 @@ public final class NursingTaskJdbc {
    T t;
    try{t=lock(c,id);}catch(Refused r){continue;}
    if(!"ASSIGNED".equals(t.status())||!sender.equals(t.assignedTo())||!patient.equals(t.patient()))continue;
-   if(NursingDb.exec(c,"UPDATE nursing_tasks SET assigned_to=?,assigned_at=?,assignment_shift_id=?,accepted_by=?,accepted_at=?,handover_id=?,version=version+1 WHERE task_id=? AND version=?",
+   if(NursingDb.exec(c,"UPDATE nursing_tasks SET assigned_to=?,assigned_at=?,assignment_shift_id=COALESCE(?::uuid,assignment_shift_id),accepted_by=?,accepted_at=?,handover_id=?,version=version+1 WHERE task_id=? AND version=?",
      receiver.actorId(),now,receiverShift,receiver.actorId(),now,handoverId,id,t.version())!=1)throw new Refused("version_conflict");
    UUID cmd=UUID.nameUUIDFromBytes((decisionCommand+":"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    int seq;
@@ -664,6 +664,8 @@ public final class NursingTaskJdbc {
     try(ResultSet r=s.executeQuery()){while(r.next())rows.add(row(r));}
    }
    wardLate(c,a,rows);
+   // The nursing work of one stay is part of the patient's record: opening it is written like opening the chart. A worklist of many patients is not.
+   if(encounter!=null&&!rows.isEmpty()&&rows.getFirst().get("patientId") instanceof String patient)org.medicuria.persistence.RecordReadAudit.write(c,a,UUID.fromString(patient),"nursing:read");
    return page(rows,limit);
   });
  }

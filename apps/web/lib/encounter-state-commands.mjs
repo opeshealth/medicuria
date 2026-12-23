@@ -4,6 +4,7 @@
  */
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
+import {boundedText} from "./bounded-text.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 const ALLOWED=new Set(["encounter.checkin","encounter.activate"]);
 export async function writeEncounterStateCommand(request,patientId,encounterId,options={}){
@@ -15,7 +16,7 @@ export async function writeEncounterStateCommand(request,patientId,encounterId,o
  if(!csrfMatches(request))return reject(403,"csrf_denied");
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  let v;
- try{v=await request.json();}catch{return reject(400,"invalid_request");}
+ try{v=JSON.parse(await boundedText(request,4096)??"");}catch{return reject(400,"invalid_request");}
  if(!v||Object.keys(v).sort().join(",")!=="commandId,expectedRevision,inputs,operation"||!ALLOWED.has(v.operation)||!validUuid(v.commandId)||
     !Number.isSafeInteger(v.expectedRevision)||v.expectedRevision<0||!v.inputs||Array.isArray(v.inputs)||Object.keys(v.inputs).length!==0)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"encounter.write",additionalCapabilities:["patient:view"]});

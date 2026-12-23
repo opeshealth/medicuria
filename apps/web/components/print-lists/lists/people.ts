@@ -1,7 +1,9 @@
+/** Printed lists of human resources. Every page of a list is read; a list that failed or changed while it was read is not printed as complete. */
 import {Briefcase,Building2,CalendarDays,CalendarOff,Clock,Fingerprint,GraduationCap,IdCard,Phone,ShieldCheck,UserCheck,Users} from "lucide-react";
 import {readFacilityProfile,valueAt} from "../../../lib/facility-configuration/facility-settings";
 import {facilityToday,facilityZone,showTime} from "../../../lib/facility-profile";
 import {departmentName} from "../../../lib/service-names";
+import {departmentSlugs} from "../../../lib/hr/people/department-slug";
 import {attendanceSheet,departmentSheet,employeeRecordSheet,employeeSheet,jobsSheet,leaveSheet,licenceSheet,monthDays,noEmployeeSheet,onDutySheet,phoneSheet,rosterSheet,rostersFor,shiftTimesSheet,trainingSheet,weekOf} from "../../../lib/print-lists/people";
 import type {Clock as ClockRecord,Contract,Credential,Department,Directory,EmployeeRecord,Env,Establishment,Head,Leave,Roster,Shift,Staff,Template,Training,UnitDay} from "../../../lib/print-lists/people";
 import {ListReadError,readExtra,readJson} from "../read";
@@ -50,11 +52,16 @@ const everyDepartment=(lang:Lang):Option=>({value:ALL,label:words(lang,"All depa
 const DEPARTMENT:[string,string]=["Department","Service"];
 
 export const PEOPLE:PrintGroup={id:"people",title:["Human resources","Ressources humaines"],icon:Users,lists:[
- {id:"employee-list",read:"hrStaff",title:["Employee list","Liste du personnel"],say:["Every employee by department: staff ID, job, contract, hire date, work telephone","Chaque employé par service : matricule, poste, contrat, date d’embauche, téléphone professionnel"],icon:Users,ref:"EMP",module:"M24",landscape:true,
-  params:[{key:"who",label:["Employees","Employés"],kind:"choice",options:({lang})=>[{value:"active",label:words(lang,"Active employees","Employés actifs")},{value:"all",label:words(lang,"All, those who have left included","Tous, y compris les départs")}]}],
+ {id:"employee-list",read:"hrStaff",title:["Employee list","Liste du personnel"],say:["Every employee by department: staff ID, job, contract, hire date, work telephone","Chaque employé par service : matricule, poste, contrat, date d’embauche, téléphone professionnel"],icon:Users,ref:"EMP",module:"M24",landscape:true,carries:["department"],
+  params:[{key:"department",label:DEPARTMENT,kind:"choice",options:async({lang,signal})=>{const all=await organisation(signal),slugs=departmentSlugs(all);
+    return [everyDepartment(lang),...options(lang,all,"code").map(o=>({...o,value:slugs.get(o.value)??o.value}))];}},
+   {key:"who",label:["Employees","Employés"],kind:"choice",options:({lang})=>[{value:"active",label:words(lang,"Active employees","Employés actifs")},{value:"all",label:words(lang,"All, those who have left included","Tous, y compris les départs")}]}],
   load:async({lang,param,signal})=>{
    const [env,staff,departments,contracts,directory]=await Promise.all([envOf(lang,signal),staffOf(signal),organisation(signal),every<Contract>("contracts",{status:"ACTIVE"},signal),ifAllowed(directoryOf(signal))]);
-   return employeeSheet(env,{staff,departments,contracts,directory,activeOnly:param.who!=="all"});}},
+   // The department chosen here or on the page that opened the list; a word no department has gives an empty list, never everybody.
+   const slugs=departmentSlugs(departments),wanted=param.department;
+   const chosen=!wanted||wanted===ALL?staff:staff.filter(x=>slugs.get(x.departmentCode)===wanted);
+   return employeeSheet(env,{staff:chosen,departments,contracts,directory,activeOnly:param.who!=="all"});}},
  {id:"employee-record",read:"hrStaff",title:["Employee record","Fiche de l’employé"],say:["One employee: identity, job, contracts, licences, training and leave. Never pay or health","Un employé : identité, poste, contrats, autorisations, formations et congés. Jamais le salaire ni la santé"],icon:IdCard,ref:"EMPREC",module:"M24",signs:true,
   // Nobody is chosen at first: opening a file is written in the audit log, so it happens only for the person asked for.
   params:[{key:"person",label:["Employee","Employé"],kind:"choice",options:async({lang,signal})=>[{value:"",label:words(lang,"Choose a person","Choisir une personne")},

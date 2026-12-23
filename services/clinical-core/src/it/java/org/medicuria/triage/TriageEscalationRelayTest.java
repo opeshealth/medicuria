@@ -40,6 +40,35 @@ class TriageEscalationRelayTest {
   new TriageEscalationRelay(m37(seen,new ServiceReader.Reply(409,Map.of("error","idempotency_result_superseded")))).publish(event(TriageEscalationRelay.EVENT));
   assertEquals(seen.get(0),seen.get(1));
  }
+ @Test void aSignedCriticalReadingAndAnEmergencyArrivalHaveTheirOwnMessages()throws Exception{
+  var seen=new ArrayList<Map<String,Object>>();
+  new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.CRITICAL_SIGNED));
+  new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.ARRIVED));
+  assertEquals(2,seen.size());assertNotEquals(seen.get(0).get("title"),seen.get(1).get("title"));
+  for(var m:seen){assertEquals("alert:doctor-on-duty",m.get("recipientRef"));assertEquals("CRITICAL",m.get("severity"));assertFalse(m.toString().contains(P.toString()));}
+ }
+ @Test void aDueReassessmentTellsTheTriageNursesWithoutPatientData()throws Exception{
+  var seen=new ArrayList<Map<String,Object>>();
+  new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.REASSESS_DUE));
+  var sent=seen.getFirst();
+  assertEquals("alert:emergency",sent.get("recipientRef"));assertEquals("HIGH",sent.get("severity"));
+  assertFalse(sent.toString().contains(P.toString())||sent.toString().contains(CASE.toString()));
+ }
+ @Test void aReassessmentThatCannotBeCheckedStaysPending(){
+  var seen=new ArrayList<Map<String,Object>>();
+  TriageEscalationRelay.ScopedConnections down=a->{throw new java.sql.SQLException("down");};
+  assertThrows(ClinicalOutboxDispatcher.Unavailable.class,()->new TriageEscalationRelay(m37(seen,accepted()),down).publish(event(TriageEscalationRelay.REASSESS_DUE)));
+  assertTrue(seen.isEmpty());
+ }
+ @Test void onlyTheLimitOfTheAgeIsApplied(){
+  var every=new org.medicuria.observation.api.CriticalLimits.Limit(UUID.randomUUID(),"HEART_RATE","/min",new java.math.BigDecimal("1"),new java.math.BigDecimal("2"),null,null);
+  var baby=new org.medicuria.observation.api.CriticalLimits.Limit(UUID.randomUUID(),"HEART_RATE","/min",null,new java.math.BigDecimal("9"),0,12);
+  assertEquals(List.of(baby),org.medicuria.observation.api.CriticalLimits.forAge(List.of(every,baby),3));
+  assertEquals(List.of(every),org.medicuria.observation.api.CriticalLimits.forAge(List.of(every,baby),40));
+  assertEquals(List.of(every),org.medicuria.observation.api.CriticalLimits.forAge(List.of(every,baby),null));
+  assertEquals(List.of(baby),org.medicuria.observation.api.CriticalLimits.forAge(List.of(baby),null));
+  assertTrue(baby.breachedBy(new java.math.BigDecimal("10")));assertFalse(baby.breachedBy(new java.math.BigDecimal("9")));
+ }
  @Test void anOutageARefusalAndAnUnknownEventStayPending(){
   var seen=new ArrayList<Map<String,Object>>();
   for(var peer:List.of(m37(seen,null),m37(seen,new ServiceReader.Reply(403,Map.of("error","forbidden")))))

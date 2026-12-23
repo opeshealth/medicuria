@@ -22,7 +22,7 @@ const T={
 let browser,assertions=0;const errors=[],failures=[];
 const check=(ok,message)=>{assertions++;if(!ok)failures.push(message);};
 try{
- for(const layout of ["workforce","platform"])check(/<AppShell[^>]*><ShellControls>\{children\}<\/ShellControls><\/AppShell>/.test(await readFile(path.join(root,"apps/web/app",layout,"layout.tsx"),"utf8")),layout+" layout does not own the shell controls");
+ for(const layout of ["workforce","platform"])check(/<AppShell[^>]*><ShellControls>(?:<PageLetterhead part="head"\/>)?\{children\}(?:<PageLetterhead part="foot"\/>)?<\/ShellControls><\/AppShell>/.test(await readFile(path.join(root,"apps/web/app",layout,"layout.tsx"),"utf8")),layout+" layout does not own the shell controls");
  const at=name=>path.join(temporary,name);
  await writeFile(at("loader.cjs"),`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  // Module class names are scoped by file, as Next does, so one screen's styles cannot reach another.
@@ -35,9 +35,11 @@ import {OperationsWorkbench} from ${web("components/OperationsWorkbench.tsx")};i
 import catalog from ${web("lib/operations-screen-catalog.json")};
 const id=window.location.pathname.split("/").pop(),owner=catalog.modules.find(m=>m.id===id.slice(0,3)),screen=owner?.screens.find(s=>s.id===id);
 const page=screen?<OperationsWorkbench moduleId={owner.id} screenId={id} name={screen.name} nameFr={screen.nameFr} action={screen.primaryAction} inputGroups={screen.dataInputGroups}/>:<PharmacyWorkbench screen={id}/>;
-const state={signedIn:true,identityReady:true,user:"SYNTHETIC USER",facility:"SYNTHETIC",statuses:{}};
+// The readable form token of a signed-in session: without it the frame says that the sign-in has ended.
+document.cookie="__Host-synq_ops_csrf=synthetic-session;Secure;Path=/";
+const state={signedIn:true,identityReady:true,staffId:${JSON.stringify(ID)},user:"SYNTHETIC USER",facility:"SYNTHETIC",statuses:{}};
 createRoot(document.getElementById("root")).render(window.location.search==="?standalone"?page:<AppShell shell="workforce" state={state}><ShellControls>{page}</ShellControls></AppShell>);`);
- await new Promise((resolve,reject)=>webpack({mode:"development",entry:at("entry.tsx"),output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:at("loader.cjs")},{test:/\.css$/,use:at("css.cjs")}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),path.join(root,"apps/web/node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":at("link.cjs"),"next/navigation$":at("navigation.cjs")}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry:at("entry.tsx"),output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:at("loader.cjs")},{test:/\.css$/,use:at("css.cjs")}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),path.join(root,"apps/web/node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":at("link.cjs"),"next/navigation$":at("navigation.cjs")}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  const bundle=await readFile(at("bundle.js"),"utf8");
  // The exact measuring function of the installed audit, not a copy.
  const audit=await readFile(path.join(root,"tests/e2e_installed_desktop_audit.cjs"),"utf8"),from=audit.indexOf("const measureView = "),to=audit.indexOf("const view = await bounded(",from);
@@ -53,18 +55,23 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
   const stylesheets=await trackedStylesheets(root,page);
   await page.route("https://fixture.invalid/**",async route=>{
    const url=new URL(route.request().url()),answer=(status,body)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
-   if(url.pathname.startsWith("/workforce/")){await route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><div id="root"></div></body></html>'});return;}
+   if(url.pathname.startsWith("/workforce/")){await route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><script>window.process={env:{}}</script><div id="root"></div></body></html>'});return;}
    if(await stylesheets.serve(route,url))return;
+   // The frame asks who is signed in; the page stays covered after a new sign-in until this answer names the same person.
+   if(url.pathname==="/api/operations/auth/screen-lock"&&route.request().method()==="POST"){await answer(200,{state:"active",person:ID,expiresIn:900});return;}
    if(url.pathname.startsWith("/api/pharmacy/proxy/")){await answer(...reply);return;}
    const rel=url.pathname.replace("/api/operations/proxy/","");
    if(rel==="catalog"){await answer(200,[{id:"M21",steps:[]},{id:"M22",steps:[]}]);return;}
    if(/^M2[12]\/items$/.test(rel)){await answer(200,[{id:ID,cell:ID,facility:ID,module:rel.slice(0,3),recordType:rel.startsWith("M21")?"REQUISITION":"STOCK_ITEM",status:"REGISTERED",version:1,createdBy:ID,lastActor:ID,fields:{title:"SYNTHETIC ITEM",sku:"SYNTHETIC_SKU",stockClass:"GENERAL",unit:"UNIT"}}]);return;}
    await answer(403,{error:"synthetic_not_authorized"});
   });
+  const account=()=>page.locator("[data-shell-profile]"),languages=()=>page.locator("[data-bar-lang]");
   const open=async screen=>{
    await page.goto("https://fixture.invalid/workforce/clinical/"+screen);
    await page.addScriptTag({content:bundle});
-   await page.locator("header").getByRole("button",{name:x.button}).click();
+   // One menu in the bar holds both languages; below 360 px it is part of the account menu.
+   if(width<360){await account().locator(":scope > summary").click();await account().getByRole("button",{name:x.button}).click();await account().locator(":scope > summary").click();}
+   else{await languages().locator("summary").click();await languages().locator(`button[lang="${lang}"]`).click();}
    await page.waitForFunction(l=>document.documentElement.lang===l,lang);
    await page.waitForLoadState("networkidle");
   };
@@ -100,9 +107,13 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
   // 2. One owner for language and sign-out; the workflow action stays.
   await open("M21-S02");
   await content.getByRole("button",{name:x.refresh}).first().waitFor();
+  check(await page.getByRole("button",{name:x.signOut}).count()===0,`M21-S02 ${where}: sign-out stands outside the account menu`);
+  await account().locator(":scope > summary").click();
   check(await page.getByRole("button",{name:x.signOut}).count()===1,`M21-S02 ${where}: sign-out does not appear exactly once`);
   check(await content.locator(".ops-lang-switch, select:has(option[value=fr])").count()===0,`M21-S02 ${where}: the workbench repeats the language switch`);
-  check(await page.locator("header").getByRole("button",{name:/^(EN|FR),/}).count()===2,`M21-S02 ${where}: the shell language switch is missing`);
+  if(width>=360){await account().locator(":scope > summary").click();await languages().locator("summary").click();}
+  check(await page.locator("header [data-bar-lang] button:visible, header [data-menu-lang] button:visible").count()===2,`M21-S02 ${where}: the shell language switch is missing`);
+  await (width<360?account().locator(":scope > summary"):languages().locator("summary")).click();
   await fits("M21-S02");
 
   // 3. Panel headings, measured in the open record by the installed audit's own function.
@@ -124,8 +135,8 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
 
  // Outside the shell there is no other owner, so the controls stay.
  const page=await browser.newPage();page.on("pageerror",error=>errors.push(error.message));
- await page.route("https://fixture.invalid/**",route=>route.fulfill(new URL(route.request().url()).pathname.startsWith("/workforce/")?{contentType:"text/html",body:'<!doctype html><html lang="en"><body><div id="root"></div></body></html>'}:{status:403,contentType:"application/json",body:'{"error":"synthetic_not_authorized"}'}));
- await page.goto("https://fixture.invalid/workforce/procurement/requisition-editor?standalone");await page.addScriptTag({content:bundle});
+ await page.route("https://fixture.invalid/**",route=>route.fulfill(new URL(route.request().url()).pathname.startsWith("/workforce/")?{contentType:"text/html",body:'<!doctype html><html lang="en"><body><script>window.process={env:{}}</script><div id="root"></div></body></html>'}:{status:403,contentType:"application/json",body:'{"error":"synthetic_not_authorized"}'}));
+ await page.goto("https://fixture.invalid/workforce/clinical/M21-S02?standalone");await page.addScriptTag({content:bundle});
  await page.locator(".ops-lang-switch").first().waitFor({timeout:8000});
  check(await page.getByRole("button",{name:"Sign out"}).count()===1,"a page without the shell lost its sign-out");
  assert.deepEqual(errors,[]);

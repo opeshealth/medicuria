@@ -53,6 +53,10 @@ ALL_FILES = POLICY_FILES + INDEX_FILES
 # medicuria_portal_dispatcher: SELECT on outbox only, policy dispatcher_read_outbox USING(true) (portal V340).
 OWN_POLICY = {('scheduling-core', 'medicuria_schedule.outbox'): {'medicuria_schedule_dispatcher'},
               ('portal-core', 'medicuria_portal.outbox'): {'medicuria_portal_dispatcher'}}
+# V008: the store writes its own proof rows. The policy of V006 already names this login, and a guard limits what it may write.
+ALREADY_NAMED = {('audit-core', 'medicuria_audit.ingest_attestations'): {'medicuria_audit_runtime'}}
+# Its key (tenant_id, patient_id) already finds the row of the foreign key; the third column adds nothing.
+FOUND_BY_KEY = {('clinical-core', 'patient_hospital_numbers')}
 # Where a role comes into being: the synthetic stack (secrets.sh writes the role lists db-init.sh creates) and the production chart.
 ROLE_SOURCES = ('deploy/synthetic/init/secrets.sh', 'deploy/synthetic/init/db-init.sh',
                 'deploy/production/chart/medicuria/templates/_helpers.tpl')
@@ -134,7 +138,7 @@ class NewDatabaseFiles(unittest.TestCase):
             def touches(n):
                 text = (ROOT / n).read_text(encoding='utf-8')
                 for t in mine:
-                    own = OWN_POLICY.get((service, t), set())
+                    own = OWN_POLICY.get((service, t), set()) | ALREADY_NAMED.get((service, t), set())
                     pattern = r'(GRANT|REVOKE)[^;]*\bON\s+(TABLE\s+)?' + re.escape(t) + r'\b[^;]*|(CREATE|ALTER|DROP)\s+POLICY[^;]*\bON\s+' + re.escape(t) + r'\b[^;]*'
                     for m in re.finditer(pattern, text, re.I | re.S):
                         roles = set(re.findall(r'\b(?:TO|FROM)\s+(\w+)', m.group(0), re.I))
@@ -214,6 +218,8 @@ class NewDatabaseFiles(unittest.TestCase):
         # Foreign keys still without an index: only keys made of the tenant, facility and cell columns alone.
         for name, s in result['scopes'].items():
             for f in s['f_foreign_keys_without_leading_index']:
+                if (name, f['table']) in FOUND_BY_KEY:
+                    continue
                 self.assertLessEqual(set(f['columns']), {'tenant_id', 'facility_id', 'cell_id'}, f"{name} {f['table']}")
 
 

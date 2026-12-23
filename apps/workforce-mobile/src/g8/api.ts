@@ -3,7 +3,6 @@ import { acuityOf, getRooms as staffRooms, mxFindEntry, mxPoints, rowLabel } fro
 import type { Acuity, PresenceState } from '../staff/types';
 import * as consult from './consultEncounter';
 import { getWardBoard } from '../ward/board';
-import * as orders from '../consult/orders';
 import * as labResults from '../consult/results';
 
 import { USE_MOCKS } from '../medicuria/flags';
@@ -39,13 +38,6 @@ export type Sections = Partial<Record<NoteSection, string>>;
 export interface Diagnosis { code: string; title: string; primary: boolean; system?: string }
 export interface Note { status: string; version: number; sections?: Partial<Record<NoteSection, string | null>>; diagnoses: Diagnosis[] }
 export interface IcdCode { code: string; title: string; chapter?: string | null; system?: string }
-export interface LabTest { id: number; code: string; name: string; snomed?: string | null; department?: string }
-export interface FormularyItem {
-  id: number; code: string; generic_name: string; strength?: string | null;
-  default_dose?: number | null; default_frequency?: string | null; default_duration_days?: number | null;
-  name_fr?: string | null; strength_value?: number | null; strength_unit?: string | null; concentration?: number | null;
-  is_controlled?: boolean; high_alert?: boolean; programme?: string | null;
-}
 export interface Bed { id: Id; label: string; status: string; admission_id?: number | null; patient?: { id: string; full_name: string; medical_id: string | null } | null }
 export interface Ward { id: Id; name: string; code?: string | null; counts: Record<string, number>; beds: Bed[] }
 
@@ -106,7 +98,6 @@ export async function getNote(id: Id): Promise<Note> {
   };
 }
 
-const dx = (d: Diagnosis[]) => d.map((x) => ({ code: x.code, primary: x.primary }));
 
 /**
  * Draft save: opens the visit if the queue entry has none, then note.create_draft / set_section / remove_section on the encounter
@@ -129,55 +120,6 @@ export async function searchIcd(q: string): Promise<IcdCode[]> {
       .filter((c) => (c.code + c.title).toLowerCase().includes(q.toLowerCase()));
   }
   return consult.searchConcepts(q);
-}
-
-export async function getLabTests(): Promise<LabTest[]> {
-  if (USE_MOCKS) { await delay(); return [{ id: 1, code: 'FBC', name: 'Full blood count' }, { id: 2, code: 'MPS', name: 'Malaria smear' }]; }
-  // Governed M11 TEST configuration (GET /clinical/lab/config/TEST); id is the position in this list, code is the testCode sent on order.
-  return (await orders.labCatalogue()).map((x, i) => ({ id: i + 1, code: x.testCode, name: x.display || x.testCode, department: x.specimenTypeCode ?? undefined }));
-}
-
-/**
- * POST /clinical/lab/orders {commandId, patientId, encounterId, priority, tests[testCode], indication?} -> 201 {id}. `tests` are ids from getLabTests().
- * The consult screen uses src/consult/OrderPanels (LabOrderCard) directly; this keeps the older signature working.
- */
-export async function orderLab(queueId: Id, tests: number[], priority: 'routine' | 'urgent', notes?: string): Promise<{ number?: string }> {
-  if (USE_MOCKS) { await delay(); return { number: 'LAB-0001' }; }
-  const catalogue = await getLabTests();
-  const codes = tests.map((n) => catalogue.find((x) => x.id === n)?.code).filter((c): c is string => !!c);
-  const scope = await orders.consultScope(String(queueId));
-  const r = await orders.orderLabTests(scope, codes, priority === 'urgent' ? 'URGENT' : 'ROUTINE', notes);
-  return { number: r.id };
-}
-
-export async function searchFormulary(q: string): Promise<FormularyItem[]> {
-  if (USE_MOCKS) {
-    await delay();
-    return [{ id: 1, code: 'PCM500', generic_name: 'Paracetamol', strength: '500 mg', default_dose: 1000, default_frequency: 'TDS', default_duration_days: 3 }];
-  }
-  // Medicuria's formulary (GET /content/formulary, UUID ids, coded route) does not fit this older numeric shape: the consult screen
-  // searches it through src/consult/orders searchApprovedFormulary (PrescribeCard). Kept for mocks and older callers only.
-  return notYet('medicine search for prescribing (use the consult Prescribe panel)');
-}
-
-export type DurationUnit = 'hours' | 'days' | 'weeks' | 'months' | 'until_review';
-export interface RxLine {
-  formulary_item_id: number; dose?: number; dose_amount?: number; frequency: string; duration_days?: number;
-  duration_value?: number; duration_unit?: DurationUnit; prn_max_per_24h?: number; instructions?: string;
-  order_type?: 'medication' | 'infusion';
-  infusion?: { fluid?: string; volume_ml: number; rate_ml_h?: number; drops_per_min?: number; additive?: string };
-}
-/** Frequencies accepted by the API (Dosing::FREQUENCIES). */
-export const RX_FREQUENCIES = ['OD', 'BD', 'TDS', 'QDS', 'Q4H', 'Q6H', 'Q8H', 'Q12H', 'NOCTE', 'ALTDAYS', 'WEEKLY', 'MONTHLY', 'PRN', 'STAT'] as const;
-/**
- * POST /pharmacy/visits/{queue}/prescriptions (idempotent) {items[], allergy_override_reason?, dose_override_reason?} → 201;
- * 422 with errors.allergy_override_reason / errors.dose_override_reason when an override reason is needed.
- */
-export async function prescribe(queueId: Id, items: RxLine[], allergyOverride?: string, doseOverride?: string): Promise<{ number?: string }> {
-  if (USE_MOCKS) { await delay(); return { number: 'RX-0001' }; }
-  // Medicuria prescribing needs coded dose unit, route and frequency (POST /medication/orders then /authorize), which RxLine cannot carry:
-  // the consult screen uses src/consult/orders prescribeMedication (PrescribeCard). Kept for mocks and older callers only.
-  return notYet('prescribing from the phone (use the consult Prescribe panel)');
 }
 
 /** GET /wards → bed board. Bed status: free | occupied | cleaning | out_of_service. */
@@ -203,16 +145,16 @@ export async function complete(queueId: Id, sections: Sections, diagnoses: Diagn
   const saved = await saveNote(queueId, sections, diagnoses);
   const v = await consult.visitFor(String(queueId), false);
   if (!v) throw new Error('visit');
-  if (disposition.type === 'admitted') await consult.requestAdmission(v, saved.version, disposition.reason, disposition.ward_name);
+  if (disposition.type === 'admitted') await consult.requestAdmission(v, saved.version, disposition.reason, disposition.ward_name, disposition.ward_id);
   else await consult.discharge(v, saved.version, sections.plan ?? sections.advice ?? '');
   await consult.completeEntry(String(queueId));
 }
 
 // ---------- chart ----------
 
-export interface ChartVisit { id: Id; ticket: string; date?: string | null; department?: string | null; status: string; chief_complaint?: string | null; diagnoses: Diagnosis[] }
-export interface ChartMedicine { prescription?: string | null; drug: string; directions: string; days_left: number | null; ends_at?: string | null }
-export interface Chart { patient: ConsultPatient; visits: ChartVisit[]; medicines: ChartMedicine[] }
+/** `notRead`: parts of this visit that could not be read; the screen says so and never shows them as "none". */
+export interface ChartVisit { id: Id; notRead: ('diagnoses' | 'notes')[]; ticket: string; date?: string | null; department?: string | null; status: string; chief_complaint?: string | null; diagnoses: Diagnosis[] }
+export interface Chart { patient: ConsultPatient; visits: ChartVisit[] }
 export interface LabResult {
   id: number; test?: { name: string; code: string } | null; status: string;
   result?: Record<string, unknown> | null; flags?: Record<string, unknown> | null;
@@ -221,31 +163,30 @@ export interface LabResult {
 
 /**
  * Read-only chart: visits from clinical/encounters/worklist?patient= (newest 10), each with its active diagnoses (DiagnosisHttpHandler lineage)
- * and its first note title (LongitudinalHttpHandler note-index). Name and medicines are not read here (the name read is the audited consult read).
+ * and its first note title (LongitudinalHttpHandler note-index). The name is not read here (it is the audited consult read); medicines come from medOrders/api.
  */
 export async function getChart(patientId: Id): Promise<Chart> {
   if (USE_MOCKS) {
     await delay();
     return {
       patient: mockVisit.patient!,
-      visits: [{ id: 'q-0', ticket: 'A-004', date: '2026-09-01T09:00:00Z', department: 'General OPD', status: 'completed', chief_complaint: 'Headache', diagnoses: [{ code: 'R51', title: 'Headache', primary: true }] }],
-      medicines: [{ prescription: 'RX-0001', drug: 'Paracetamol 500 mg', directions: '1000 mg three times a day for 3 days', days_left: 2 }],
+      visits: [{ id: 'q-0', notRead: [], ticket: 'A-004', date: '2026-09-01T09:00:00Z', department: 'General OPD', status: 'completed', chief_complaint: 'Headache', diagnoses: [{ code: 'R51', title: 'Headache', primary: true }] }],
     };
   }
   const rows = (await consult.visitsOf(String(patientId)))
     .sort((a, b) => (b.startedAt ?? b.updatedAt).localeCompare(a.startedAt ?? a.updatedAt)).slice(0, 10);
   const visits = await Promise.all(rows.map(async (r): Promise<ChartVisit> => {
     const [dx, notes] = await Promise.all([
-      consult.diagnosesOf(r.encounterId).catch(() => []),
-      consult.noteIndex(r.patientId, r.encounterId).catch(() => []),
+      consult.diagnosesOf(r.encounterId).catch(() => null),
+      consult.noteIndex(r.patientId, r.encounterId).catch(() => null),
     ]);
     return {
-      id: r.encounterId, ticket: '', date: r.startedAt ?? r.updatedAt, department: null,
-      status: r.stage.toLowerCase(), chief_complaint: notes.find((n) => n.title)?.title ?? null,
-      diagnoses: dx.filter((d) => d.status === 'ACTIVE').map((d) => ({ code: d.code, title: d.display, primary: d.role === 'PRIMARY', system: d.codeSystem })),
+      id: r.encounterId, notRead: [...(dx ? [] : ['diagnoses' as const]), ...(notes ? [] : ['notes' as const])], ticket: '', date: r.startedAt ?? r.updatedAt, department: null,
+      status: r.stage.toLowerCase(), chief_complaint: notes?.find((n) => n.title)?.title ?? null,
+      diagnoses: (dx ?? []).filter((d) => d.status === 'ACTIVE').map((d) => ({ code: d.code, title: d.display, primary: d.role === 'PRIMARY', system: d.codeSystem })),
     };
   }));
-  return { patient: { id: patientId }, visits, medicines: [] };
+  return { patient: { id: patientId }, visits };
 }
 
 /** GET /clinical/lab/patients/{id}/orders, then GET /clinical/lab/orders/{id}/results for the latest orders; VERIFIED results only. */

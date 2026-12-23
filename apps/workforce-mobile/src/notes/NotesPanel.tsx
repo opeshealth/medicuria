@@ -2,7 +2,7 @@
  * M05 on the phone: the visit's notes list, write a note, send for review, sign, amend a signed note with a reason, and mark a signed
  * note entered in error. Actions are hidden without the grant; the service still decides every state, author and reviewer rule.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Card, CriticalAlert, ListRow, RowAction, StateView } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
@@ -11,6 +11,7 @@ import { P, useCan } from '../medicuria/permissions';
 import { getSession } from '../shell/session';
 import { Field } from '../g8/ui';
 import { errorText } from '../consult/text';
+import { idempotencyKey } from '../medicuria/gateway';
 import { visitFor } from '../g8/consultEncounter';
 import {
   amendNote, createNote, enteredInError, noteOf, notesOf, readyToSign, requestReview, requestRevision, signAmendment, signNote,
@@ -36,6 +37,9 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
   const [b, setB] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const working = useRef(false);
+  /** Names what is being written now; kept while the person presses again after a failure, so one entry stays one note. */
+  const entry = useRef(idempotencyKey());
 
   const load = useCallback(() => {
     setErr(null);
@@ -45,12 +49,13 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
   useEffect(() => { if (canRead) load(); }, [load, canRead]);
 
   const show = (id: string) => { setMsg(null); setMode('none'); noteOf(patientId, encounterId, id).then(setOpen, (e) => setMsg({ ok: false, text: errorText(e, language) })); };
-  const start = (m: Mode) => { setMode(m); setA(''); setB(''); setMsg(null); };
+  const start = (m: Mode) => { setMode(m); setA(''); setB(''); setMsg(null); entry.current = idempotencyKey(); };
   const act = async (fn: () => Promise<unknown>, reopen?: string) => {
-    setBusy(true); setMsg(null);
+    if (working.current) return;
+    working.current = true; setBusy(true); setMsg(null);
     try { await fn(); setMsg({ ok: true, text: t.saved }); setMode('none'); load(); if (reopen) show(reopen); else setOpen(null); }
     catch (e) { setMsg({ ok: false, text: errorText(e, language) }); }
-    finally { setBusy(false); }
+    finally { working.current = false; setBusy(false); }
   };
 
   if (!canRead) return null;
@@ -58,6 +63,8 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
   const mine = !!open && open.author.toLowerCase() === me;
   const st = open?.status ?? '';
   const signed = st === 'SIGNED' || st === 'AMENDED';
+  // The author may sign their own draft at once; a hospital that wants a second reader refuses it and says so.
+  const signable = mine && (st === 'READY' || st === 'REVIEW' || st === 'DRAFT');
   const isAmendDraft = !!open && st === 'DRAFT' && !!rows?.find((r) => r.id === open.id)?.parent;
 
   return (
@@ -80,7 +87,7 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
           <Field label={t.noteTitle} value={a} onChangeText={setA} maxLength={160} />
           <Field label={t.body} value={b} onChangeText={setB} maxLength={8192} multiline />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            <RowAction label={t.save} icon="tick" tone="primary" disabled={busy || !a.trim() || !b.trim()} onPress={() => act(() => createNote(patientId, encounterId, a.trim(), b.trim()))} />
+            <RowAction label={t.save} icon="tick" tone="primary" disabled={busy || !a.trim() || !b.trim()} onPress={() => act(() => createNote(patientId, encounterId, a.trim(), b.trim(), entry.current))} />
             <RowAction label={t.cancel} icon="close" onPress={() => setMode('none')} />
           </View>
         </View>
@@ -90,12 +97,12 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
         <View style={{ gap: space(2) }}>
           <AppText weight="semibold">{open.title || t.untitled} · {t.status[st] ?? st}</AppText>
           {open.body ? <AppText selectable>{open.body}</AppText> : null}
-          {Object.entries(open.sections ?? {}).map(([k, v]) => <AppText key={k}><AppText weight="semibold">{k}: </AppText>{v}</AppText>)}
+          {Object.entries(open.sections ?? {}).map(([k, v]) => <AppText key={k}><AppText weight="semibold">{t.section[k] ?? k.replace(/_/g, ' ')}: </AppText>{v}</AppText>)}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
             {canWrite && st === 'DRAFT' && mine && !isAmendDraft ? <RowAction label={t.requestReview} icon="send" onPress={() => start('review')} /> : null}
             {canWrite && st === 'REVIEW' && !mine ? <RowAction label={t.ready} icon="tick" onPress={() => act(() => readyToSign(patientId, encounterId, open.id), open.id)} disabled={busy} /> : null}
             {canWrite && st === 'REVIEW' && !mine ? <RowAction label={t.revise} icon="back" onPress={() => start('revise')} /> : null}
-            {canSign && ((st === 'READY' && mine) || (isAmendDraft && mine)) ? <RowAction label={isAmendDraft ? t.signAmend : t.sign} icon="edit" tone="primary" onPress={() => start('sign')} /> : null}
+            {canSign && signable ? <RowAction label={isAmendDraft ? t.signAmend : t.sign} icon="edit" tone="primary" onPress={() => start('sign')} /> : null}
             {canWrite && canSign && signed ? <RowAction label={t.amend} icon="edit" onPress={() => start('amend')} /> : null}
             {canFlag && signed ? <RowAction label={t.error} icon="noEntry" tone="danger" onPress={() => start('error')} /> : null}
             <RowAction label={t.close} icon="close" onPress={() => { setOpen(null); setMode('none'); }} />
@@ -111,7 +118,7 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
           {mode === 'revise' ? (
             <View style={{ gap: space(2) }}>
               <Field label={t.comment} value={a} onChangeText={setA} maxLength={2048} multiline />
-              <RowAction label={t.revise} icon="back" tone="primary" disabled={busy || !a.trim()} onPress={() => act(() => requestRevision(patientId, encounterId, open.id, a.trim()), open.id)} />
+              <RowAction label={t.revise} icon="back" tone="primary" disabled={busy || !a.trim()} onPress={() => act(() => requestRevision(patientId, encounterId, open.id, a.trim(), entry.current), open.id)} />
             </View>
           ) : null}
           {mode === 'sign' ? (
@@ -123,7 +130,7 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
               <Field label={t.amendReason} value={a} onChangeText={setA} maxLength={512} />
               <Field label={t.amendText} value={b} onChangeText={setB} maxLength={7000} multiline />
               <RowAction label={t.signAmend} icon="edit" tone="primary" disabled={busy || !a.trim() || !b.trim()}
-                onPress={() => act(() => amendNote(patientId, encounterId, open.id, `${t.amendLine}: ${a.trim()}`, b.trim()))} />
+                onPress={() => act(() => amendNote(patientId, encounterId, open.id, `${t.amendLine}: ${a.trim()}`, b.trim(), entry.current))} />
             </View>
           ) : null}
           {mode === 'error' ? (
@@ -142,7 +149,17 @@ export function NotesPanel({ patientId, encounterId }: { patientId: string; enco
 
 /** Mount for the consultation screen: resolves the visit behind the queue entry; nothing until the visit exists. */
 export function ConsultNotesPanel({ visitId }: { visitId: string }) {
+  const t = useNotesText();
+  const { language } = useA11y();
   const [v, setV] = useState<{ patientId: string; encounterId: string } | null>(null);
-  useEffect(() => { let live = true; visitFor(visitId, false).then((r) => { if (live) setV(r); }, () => undefined); return () => { live = false; }; }, [visitId]);
+  const [err, setErr] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
+  const canRead = useCan(P.noteRead);
+  useEffect(() => {
+    let live = true;
+    visitFor(visitId, false).then((r) => { if (live) { setV(r); setErr(null); } }, (e) => { if (live) setErr(errorText(e, language)); });
+    return () => { live = false; };
+  }, [visitId, language, again]);
+  if (err && !v && canRead) return <StateView kind="error" message={`${t.title}: ${err}`} onRetry={() => setAgain((n) => n + 1)} retryLabel={t.retry} />;
   return v ? <NotesPanel patientId={v.patientId} encounterId={v.encounterId} /> : null;
 }

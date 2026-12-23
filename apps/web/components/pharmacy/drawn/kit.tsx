@@ -4,15 +4,17 @@
  * the list (search, chips with counts, sortable columns, pages) and the right-hand drawer (#veil/#box). Markup and class order follow the
  * drawing so its own scoped sheet (Dw5) applies as drawn; only the app's section 6 changes are in pharmacy-drawn-overrides.module.css. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
  */
+import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../../lib/ui/forget-on-new-person";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
-import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
+import {Fragment,createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
-import {ArrowUpDown,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
+import {ArrowUpDown,Banknote,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {keepReading,mayReadAgain} from "../../../lib/pharmacy/keep-reading.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Dw5} from "../../drawn/Dw5";
+import {isPaymentWait,paymentKind,paymentWords,type PaymentFacts} from "../../../lib/payment-state";
 import {css,drawnOverrides as over} from "./dw-classes";
 
 export {css,drawnOverrides} from "./dw-classes";
@@ -34,13 +36,19 @@ export const NOT_YET:[string,string]=["Not available yet","Pas encore disponible
 /** The drawing's tag(): a pill whose tone follows the drawing's TONES table. */
 /** One meaning per colour (COLOURS.md, 17 December 2026): red act now, amber waiting or late (an expired batch needs attention), green finished or in order (a normal priority too, as the drawing shows it),
  *  blue under way, grey not live. The colour follows the stored status the caller names, never free text. */
-const TONES:Record<string,string[]>={Urgent:["Urgent","Stop requested","Recalled","Denied","Rejected","Outcome unknown","Out of stock","Held"],
- Pending:["To verify","Awaiting second check","Proposed","Low","Waiting","Quarantined","Open","Expiring","Expired","Waiting for review","Waiting for stores","Unconfirmed handover","Stock discrepancy","On hold"],
+const TONES:Record<string,string[]>={Urgent:["Urgent","Stop requested","Recalled","Denied","Rejected","Outcome unknown","Out of stock","Held","Given in error"],
+ Pending:["To verify","Part given","Awaiting second check","Proposed","Low","Waiting","Quarantined","Open","Expiring","Expired","Waiting for review","Waiting for stores","Unconfirmed handover","Stock discrepancy","On hold"],
  Given:["Ready to hand over","Handed over","Reconciled","Approved","Resolved","Active","Received","Done","In use","OK","Normal"],Normal:["To prepare"]};
 /** `tone` is the drawing's English word (it decides the colour); `text` is what is shown, in the reader's language. */
 export function Tag({tone,text}:{tone:string;text?:string}){
  const k=Object.keys(TONES).find(x=>TONES[x].includes(tone))??"Counselling";
  return <span className={cx(css.pill,css[k],tone==="Urgent"&&css.urgentTag)} style={{padding:"0 11px"}}>{text??tone}</span>;
+}
+
+/** Payment of a prescription still to give: green paid, amber to pay or to price, blue when the patient pays later. Nothing for a finished one. */
+export function PaymentTag({r}:{r:PaymentFacts}){
+ const {lang}=useSay(),k=paymentKind(r);
+ return k?<Tag tone={k==="paid"?"Done":k==="later"?"To prepare":"Waiting"} text={paymentWords(r,"pharmacy",lang==="fr")}/>:<>—</>;
 }
 
 /** btn(): a .b button with its icon; `primary` is .b.p. `off` gives the reason it cannot be used, read by screen readers. */
@@ -88,15 +96,15 @@ export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,o
  // eslint-disable-next-line react-hooks/exhaustive-deps
  useEffect(()=>{onShown?.(shown,q.trim(),chip);},[given,q,chip,sort]);
  const pages=Math.max(1,Math.ceil(shown.length/per)),at=Math.min(page,pages-1);
- const offId=useId();
+ const offId=useId(),rowId=useId();
  return <>
   <div className={css.bar}><input className={css.q} type="search" aria-label={say("Search this list","Chercher dans la liste")} placeholder={say("Search this list...","Chercher dans la liste...")} value={q} onChange={e=>{setQ(e.target.value);setPage(0);}}/>
    {chipRow.map(c=><button key={c.key} type="button" className={cx(css.b,chip===c.key&&css.p)} aria-pressed={chip===c.key} disabled={Boolean(c.off)} aria-describedby={c.off?offId:undefined} onClick={()=>{setChip(c.key);setPage(0);}}>{c.text} ({c.off?"—":rows===null?"—":count(c.key)})</button>)}
    {chipRow.some(c=>c.off)&&<span id={offId} className={css.srOnly}>{chipRow.find(c=>c.off)?.off}</span>}</div>
   <table className={cx("list-rows",css.tbl)} aria-label={label}><thead><tr>{cols.map((c,k)=><th key={k} scope="col" aria-sort={Math.abs(sort)===k+1?(sort>0?"ascending":"descending"):undefined}>{c.sort?<button type="button" style={{fontWeight:700}} onClick={()=>sortBy(k)}>{c.head} <ArrowUpDown aria-hidden="true"/></button>:c.head}</th>)}</tr></thead>
    <tbody>{given==="failed"?<tr><td colSpan={cols.length} role="alert">{say(...NOT_READ)}</td></tr>:rows===null?<tr><td colSpan={cols.length} role="status">{say("Loading pharmacy records…","Chargement des dossiers de la pharmacie…")}</td></tr>
-    :shown.length?shown.slice(at*per,at*per+per).map(r=><tr key={keyOf(r)} data-row={keyOf(r)} className={urgent?.(r)?css.rurg:undefined} tabIndex={open?0:undefined} onClick={open?e=>{if(!(e.target as HTMLElement).closest("button,a,input,select"))open(r);}:undefined} onKeyDown={open?e=>{if(e.key==="Enter"&&e.target===e.currentTarget)open(r);}:undefined}>{cols.map((c,j)=><td key={j} data-label={c.head||undefined}>{c.cell(r)}</td>)}</tr>)
-    :<tr><td colSpan={cols.length}>{empty}</td></tr>}</tbody></table>
+    :shown.length?shown.slice(at*per,at*per+per).map((r,i)=><tr key={keyOf(r)} data-row={keyOf(r)} className={urgent?.(r)?css.rurg:undefined} onClick={open?e=>{if(!(e.target as HTMLElement).closest("button,a,input,select"))open(r);}:undefined}>{cols.map((c,j)=><td key={j} data-label={c.head||undefined}>{open&&!j?<span id={rowId+i} style={{display:"contents"}}>{c.cell(r)}</span>:c.cell(r)}{/* The keyboard way to what a click on the row opens; the row shows the focus. */open&&!j?<button type="button" id={rowId+i+"-open"} className={cx(css.srOnly,css.rowOpen)} aria-labelledby={rowId+i+"-open "+rowId+i} onClick={()=>open(r)}><span>{say("Open","Ouvrir")}</span></button>:null}</td>)}</tr>)
+    :<tr><td colSpan={cols.length}>{/* "Nothing matches" is for a search or a filter; a list with no row at all says so. */!all.length&&empty===say("Nothing matches.","Rien ne correspond.")?say("Nothing here yet.","Rien pour l’instant."):empty}</td></tr>}</tbody></table>
   {pages>1&&<div className={css.bar} style={{marginTop:10,alignItems:"center"}}><B icon={ChevronLeft} off={at<1&&say("First page","Première page")} onClick={()=>setPage(at-1)}>{say("Previous","Précédent")}</B>
    <span className={css.g}>{say(`Page ${at+1} of ${pages} · ${shown.length} of ${all.length}`,`Page ${at+1} sur ${pages} · ${shown.length} sur ${all.length}`)}</span>
    <B icon={ChevronRight} off={at>=pages-1&&say("Last page","Dernière page")} onClick={()=>setPage(at+1)}>{say("Next","Suivant")}</B></div>}
@@ -130,7 +138,9 @@ export function Check({label,checked,onChange}:{label:ReactNode;checked:boolean;
 
 /** Pharmacy service reads and commands for the drawn pages, through /api/pharmacy/proxy; one Idempotency-Key per intent (a retry after a lost reply replays). */
 export type Blocked=""|"signedout"|"notallowed"|"off"|"offline";
-export type Io={get:(<X>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry:(route:string)=>boolean};post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string;/** The answer of a saved command. */data?:Row|null}>;busy:boolean;blocked:Blocked;/** A step that was saved. */toast:(m:string)=>void;/** A refusal or a failed read: it stays until closed. */fail:(m:string)=>void};
+export type Io={get:(<X>(route:string)=>Promise<X|null>)&{/** The last failure of this route was an outage, not a refusal. */mayRetry:(route:string)=>boolean};post:(route:string,body:Record<string,unknown>,/** Sent with the body and kept nowhere, not even for a retry: the second person's PIN. */secret?:Record<string,string>)=>Promise<{ok:boolean;error:string;/** The answer of a saved command. */data?:Row|null}>;busy:boolean;blocked:Blocked;/** A step that was saved. */toast:(m:string)=>void;/** A refusal or a failed read: it stays until closed. */fail:(m:string)=>void};
+/** Refusals of one step that the form answers in its own words; any other 403 means that the page is not for this person. */
+const ON_THE_FORM=/^(permission_denied|.*_must_be_independent|witness_.*|pharmacist_required|technician_dispensing_off|allergy_needs_pharmacist)$/;
 const IoContext=createContext<Io|null>(null);
 export function useIo(){const io=useContext(IoContext);if(!io)throw new Error("pharmacy io");return io;}
 /** bare: wraps drawers opened from another page, without the page layout of its own. */
@@ -138,23 +148,27 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  const [lang]=useShellLanguage();
  const notice=useSavedNotice();
  const [blocked,setBlocked]=useState<Blocked>(""),[busy,setBusy]=useState(false);const intents=useRef<Record<string,string>>({});const pending=useRef(false);
- const explain=useCallback((status:number,error:string)=>{if(status===401)setBlocked("signedout");else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&error!=="permission_denied"&&!error.endsWith("_must_be_independent"))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[]);
+ const opened=useRef(false);
+ // Another person (or a sign-out): the page starts new, so an open drawer and what was typed in it do not stay for them.
+ const [person,setPerson]=useState(0);
+ useForgetOnNewPerson(()=>{intents.current={};opened.current=false;setBlocked("");setPerson(n=>n+1);});
+ const explain=useCallback((status:number,error:string)=>{if(status===401){if(opened.current){stayOpen("","signedout");notice.fail(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);}else setBlocked("signedout");}else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&!ON_THE_FORM.test(error))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[lang,notice.fail]);
  const outages=useRef(new Set<string>());
- const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
- const post=useCallback(async(route:string,body:Record<string,unknown>)=>{
+ const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){opened.current=true;setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
+ const post=useCallback(async(route:string,body:Record<string,unknown>,secret?:Record<string,string>)=>{
   if(pending.current)return {ok:false,error:"busy"};pending.current=true;setBusy(true);
   const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());
-  try{const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});
-   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
+  try{const r=await bff<Row>("pharmacy","POST",route,{body:secret?{...body,...secret}:body,idempotencyKey:key});
+   if(r.ok||(r.status!==0&&r.status!==401&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
    if(!r.ok){explain(r.status,r.error);return {ok:false,error:r.error};}
    if(typeof window!=="undefined")void import("../../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());
    return {ok:true,error:"",data:r.data};}finally{pending.current=false;setBusy(false);}
  },[explain]);
  const say:Say=(en,fr)=>lang==="fr"?fr:en;
   const title=typeof given==="string"?given:say(given[0],given[1]);
- const main=blocked==="signedout"?<><h2>{say("Signed out","Déconnecté")}</h2><Note tone="warn" icon={LockIcon}>{say("You are signed out.","Vous êtes déconnecté.")}</Note><Bar><B icon={LogInIcon} primary href="/login">{say("Sign in again","Se reconnecter")}</B></Bar></>
-  :blocked==="notallowed"||blocked==="off"?<><h2>{say("Not allowed","Non autorisé")}</h2><Note tone="danger" icon={LockIcon}>{blocked==="off"?say("Dispensing is not switched on in this hospital. An administrator switches it on.","La dispensation n’est pas activée dans cet hôpital. Un administrateur l’active."):say("This is not part of the pharmacist's work.","Ceci ne fait pas partie du travail du pharmacien.")}</Note><Bar><B icon={HomeIcon} primary href="/workforce">{say("Back to the dashboard","Retour au tableau de bord")}</B></Bar></>
-  :<><h2>{title}</h2>{children}</>;
+ const main=blocked==="signedout"?<><h1 className={over.title}>{say("Signed out","Déconnecté")}</h1><Note tone="warn" icon={LockIcon}>{say("You are signed out.","Vous êtes déconnecté.")}</Note><Bar><B icon={LogInIcon} primary href="/login">{say("Sign in again","Se reconnecter")}</B></Bar></>
+  :blocked==="notallowed"||blocked==="off"?<><h1 className={over.title}>{say("Not allowed","Non autorisé")}</h1><Note tone="danger" icon={LockIcon}>{blocked==="off"?say("Dispensing is not switched on in this hospital. An administrator switches it on.","La dispensation n’est pas activée dans cet hôpital. Un administrateur l’active."):say("This is not part of the pharmacist's work.","Ceci ne fait pas partie du travail du pharmacien.")}</Note><Bar><B icon={HomeIcon} primary href="/workforce">{say("Back to the dashboard","Retour au tableau de bord")}</B></Bar></>
+  :<>{bare?<h2>{title}</h2>:<h1 className={over.title}>{title}</h1>}<Fragment key={person}>{children}</Fragment></>;
  return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:notice.say,fail:notice.fail}}>
   <Dw5 className={over.host}><div lang={lang} data-pharmacy-page={page}>
    {blocked==="offline"&&<div className="ph-off" role="status">{say("Offline. You can read, but nothing can be changed until the server is back.","Hors ligne. Vous pouvez lire, mais rien ne peut être modifié avant le retour du serveur.")}</div>}
@@ -189,7 +203,7 @@ export function useDrawer(){
 /** A drawer form's own end: the error line (#ph-err) and the one wide action button, as the drawer draws them. */
 export function Ok({err,icon:Icon,children,off,onClick}:{err:string;icon:LucideIcon;children:ReactNode;off?:string|false;onClick:()=>void}){
  const id=useId();
- return <><div className={css.err} role="alert">{err}</div>
+ return <>{isPaymentWait(err)?<div role="status"><Note tone="warn" icon={Banknote}>{err}</Note></div>:<div className={css.err} role="alert">{err}</div>}
   <button type="button" className={cx(css.b,css.p)} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={Boolean(off)} aria-describedby={off?id:undefined} onClick={onClick}><Icon aria-hidden="true"/><span>{children}</span></button>
   {off&&<span id={id} className={css.srOnly}>{off}</span>}</>;
 }

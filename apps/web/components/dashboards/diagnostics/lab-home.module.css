@@ -193,7 +193,17 @@ a.lhAlert:hover{filter:brightness(.95)}
  .lhRecent .lhTable{min-width:0}
  .lhAlerts>div{position:absolute;left:14px;right:14px;top:44px;bottom:4px;overflow:auto;margin:0}
 }
-@media(max-width:767px),(pointer:coarse){.lhHome .lhChips button,.lhHome .lhNext,.lhLink,.lhAlert,.lhHome .lhMachine{min-height:48px}.lhTable td{height:48px}}
+/* Below the drawn page (1200px) the drawn small type and 32px controls give way to the shared helper size and 44px targets, as on the pharmacy home.
+   The avatar repeats its class because globals.css sets the drawing's own .av with the weight of three classes and one element. */
+@media(max-width:1199px){
+ .lhWelcome>small,.lhKpiText>span,.lhKpiText>small,.lhTrend,.lhHome .lhTile,.lhHome .lhLink,.lhHome .lhChips button,.lhHome .lhNext,.lhTable,.lhTable th,.lhWho small,.lhHome .lhAv.lhAv.lhAv,.lhHome .lhPill,
+ .lhRing small,.lhLegend,.lhEmpty,.lhAlert>span:nth-child(2),.lhAlert>span:nth-child(2) small,.lhAlertTime,.lhStockRows :is(a,li>span)>span:nth-child(2),.lhHome .lhMachine{font-size:var(--type-helper)}
+ .lhTable{min-width:680px}
+ .lhHome .lhLink,.lhHome .lhChips button,.lhHome .lhMachine{min-height:44px}
+ .lhAlert{height:auto;min-height:44px}
+ .lhAlert>span:nth-child(2){white-space:normal}
+}
+@media(max-width:767px),(pointer:coarse){.lhHome .lhChips button,.lhHome .lhNext,.lhHome .lhLink,.lhAlert,.lhHome .lhMachine{min-height:48px}.lhTable td{height:48px}}
 /* Phone: each sample is one stacked block (time and patient, tests, priority and status, next step); no column is cut at the edge. */
 @media(max-width:767px){
  .lhTable{display:block;min-width:0;font-size:14px}

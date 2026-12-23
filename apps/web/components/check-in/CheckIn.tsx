@@ -1,4 +1,5 @@
 "use client";
+/** What a scanned consultation point shows to signed-in staff: the point, its queue and adding a patient to it. */
 import {useCallback,useEffect,useState,type FormEvent} from "react";
 import {CircleCheck,Hourglass,LogIn,QrCode,RefreshCw,UserPlus} from "lucide-react";
 import {FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";

@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw16";
 import "../drawn/Dw17";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
@@ -19,10 +20,10 @@ import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/Drawn
 import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,CircleX,Clock,FilePlus,FolderCheck,FolderOpen,Hourglass,Inbox,LayoutDashboard,Link2,ListChecks,MessageSquare,MousePointerClick,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,User,UserCheck,X,type LucideIcon} from "lucide-react";
 import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
-import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
+import {api,uuid,code,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import styles from "./referral-workspace.module.css";
-import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";
+import {facilityInputToIso,Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import type {Column,Tone} from "../dashboards/kit";
 import {EncounterPicker,NotePicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {REFERRAL_REASONS,DOCUMENT_KIND_LABELS,TRANSPORT_MODES,isReferralReason,referralReasonLabel} from "../../lib/referrals/reason-codes";
@@ -31,6 +32,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";
 import {EvidenceProofPicker} from "./EvidenceProofPicker";
+import {HospitalField} from "./ReceivingHospitals";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {useJsonRead} from "../dashboards/doctor/DrawnMore";
 import {PatientContextBar} from "../encounters/PatientContext";
@@ -72,7 +74,7 @@ const dictionary={
   returned:"The receiving facility refused this referral. It is back with the referring team: reopen it or withdraw it.",recorded:"Recorded steps",
   more:"Load more",detailFailed:"This referral could not be opened: ",
   open:"Open",overdue:"Overdue",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",badHash:"A fingerprint is 64 characters, digits and letters a to f.",
-  badDate:"Choose a time in the future.",addAttachment:"Add attachment",removeAttachment:"Remove",document:"Signed note",kindCode:"Document type",digest:"Encounter",chooseReason:"Select a reason",recipientFromConsent:"Set by the patient consent you chose.",recipientPick:"Choose the patient consent, or enter the identifier of the receiving facility.",serverDigest:"Only signed notes can be sent. The server reads each note and calculates its fingerprint when you send.",reasonDetail:"Explain the reason in the signed summary note.",badRef:"This reference is not valid.",
+  badDate:"Choose a time in the future.",addAttachment:"Add attachment",removeAttachment:"Remove",document:"Signed note",kindCode:"Document type",digest:"Encounter",chooseReason:"Select a reason",recipientFromConsent:"Set by the patient consent you chose.",recipientPick:"Choose the patient consent, or choose the receiving hospital.",serverDigest:"Only signed notes can be sent. The server reads each note and calculates its fingerprint when you send.",reasonDetail:"Explain the reason in the signed summary note.",badRef:"This reference is not valid.",
   decision:"Receiving decision",request:"Clinical request",wrongState:"This step does not apply to the referral at its present status.",
   linked:"Linked",none:"None",appointmentsFail:"The appointment list could not be read.",escReason:"Escalation reason code",closureProof:"Attendance proof",
   tabToSend:"To send",tabWaiting:"Awaiting reply",tabReturned:"Refused",tabAccepted:"Accepted",tabFollowup:"In follow-up",tabClosed:"Closed",
@@ -109,7 +111,7 @@ const dictionary={
   returned:"L'établissement receveur a refusé cette référence. Elle revient à l'équipe référente : rouvrez-la ou retirez-la.",recorded:"Étapes enregistrées",
   more:"Charger plus",detailFailed:"Cette référence n'a pas pu être ouverte : ",
   open:"Ouvrir",overdue:"En retard",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",badHash:"Une empreinte comporte 64 caractères, chiffres et lettres de a à f.",
-  badDate:"Choisissez une heure future.",addAttachment:"Ajouter une pièce jointe",removeAttachment:"Retirer",document:"Note signée",kindCode:"Type de document",digest:"Consultation",chooseReason:"Choisir un motif",recipientFromConsent:"Défini par le consentement du patient choisi.",recipientPick:"Choisissez le consentement du patient, ou saisissez l'identifiant de l'établissement receveur.",serverDigest:"Seules les notes signées peuvent être envoyées. Le serveur lit chaque note et calcule son empreinte à l'envoi.",reasonDetail:"Expliquez le motif dans la note de résumé signée.",badRef:"Cette référence n'est pas valide.",
+  badDate:"Choisissez une heure future.",addAttachment:"Ajouter une pièce jointe",removeAttachment:"Retirer",document:"Note signée",kindCode:"Type de document",digest:"Consultation",chooseReason:"Choisir un motif",recipientFromConsent:"Défini par le consentement du patient choisi.",recipientPick:"Choisissez le consentement du patient, ou choisissez l’hôpital receveur.",serverDigest:"Seules les notes signées peuvent être envoyées. Le serveur lit chaque note et calcule son empreinte à l'envoi.",reasonDetail:"Expliquez le motif dans la note de résumé signée.",badRef:"Cette référence n'est pas valide.",
   decision:"Décision de réception",request:"Demande clinique",wrongState:"Cette étape ne s'applique pas à la référence dans son état actuel.",
   linked:"Lié",none:"Aucun",appointmentsFail:"La liste des rendez-vous n'a pas pu être lue.",escReason:"Code du motif d'escalade",closureProof:"Preuve de présence",
   tabToSend:"À envoyer",tabWaiting:"En attente de réponse",tabReturned:"Refusées",tabAccepted:"Acceptées",tabFollowup:"En suivi",tabClosed:"Closes",
@@ -208,9 +210,10 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
    setCursor(response.data.nextCursor);
    setSelected(prev=>items.find(x=>x.id===prev?.id)||(after?prev:null));
    setState("ready");
+  }else if(response.status===401){setState(stayOpen("ready","signin"));
   }else if(!quiet){
    setCommandScope("");setPending([]);setRows([]);setSelected(null);setHistory([]);setDetail(null);setEscs([]);setCursor(undefined);setNotice("");
-   setState(response.status===401?"signin":response.status===403?"forbidden":"error");
+   setState(response.status===403?"forbidden":"error");
   }
  },[]);
  // Each detail read gets an epoch and an abort signal; a reply for an earlier selection is dropped.
@@ -300,7 +303,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
  const reasonText=(c:string|null|undefined)=>c&&isReferralReason(c)?referralReasonLabel(c,lang):words(c);
  const confirmed=(action:string,danger=false)=>selected?ask({title:action,message:fill(t.confirmBody,{action,patient:who(selected.patient_ref),reason:reasonText(selected.reason_code)}),confirmLabel:action,tone:danger?"danger":"primary"}):Promise.resolve(false);
  const create=()=>{
-  const deadline=new Date(form.responseDeadline);
+  const deadline=new Date(facilityInputToIso(form.responseDeadline));
   const documents=attachmentRows(form.attachments);
   if(!check([["patientRef",uuid.test(form.patientRef)],["recipientFacility",uuid.test(form.recipientFacility),t.recipientPick],["consentProofId",!consentPatient.current||consentPatient.current===form.patientRef,t.consentOtherPatient],
    ["reasonCode",isReferralReason(form.reasonCode),t.chooseReason],["summaryNote",uuid.test(form.summaryEncounter)&&uuid.test(form.summaryNote)],["consentProofId",!consentRequired&&!form.consentProofId||uuid.test(form.consentProofId)],
@@ -429,7 +432,8 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
        if(proof&&uuid.test(form.patientRef)&&proof.patientRef.toLowerCase()!==form.patientRef.toLowerCase()){consentPatient.current=proof.patientRef.toLowerCase();change("consentProofId")("");setErrors(x=>({...x,consentProofId:t.consentOtherPatient}));return;}
        consentPatient.current=proof?proof.patientRef.toLowerCase():"";
        change("consentProofId")(proofId);if(proof){if(!uuid.test(form.patientRef))change("patientRef")(proof.patientRef);change("recipientFacility")(proof.recipientFacility);}}}/>
-     <Field label={t.recipient} lang={lang} required error={errors.recipientFacility}>{!consentRequired&&!form.consentProofId?<input value={form.recipientFacility} spellCheck={false} autoComplete="off" onChange={e=>change("recipientFacility")(e.target.value.trim())}/>:<output aria-live="polite">{uuid.test(form.recipientFacility)?t.recipientFromConsent:t.recipientPick}</output>}</Field>
+     {!consentRequired&&!form.consentProofId?<HospitalField id="rf-hospital" label={t.recipient+" *"} lang={lang} value={form.recipientFacility} error={errors.recipientFacility} onChange={change("recipientFacility")}/>
+      :<Field label={t.recipient} lang={lang} required error={errors.recipientFacility}><output aria-live="polite">{uuid.test(form.recipientFacility)?t.recipientFromConsent:t.recipientPick}</output></Field>}
     </FormSection>
     <FormSection legend={t.request} columns={2}>
      <Field label={t.reason} lang={lang} required hint={t.reasonDetail} error={errors.reasonCode}><select value={form.reasonCode} onChange={e=>change("reasonCode")(e.target.value)}>

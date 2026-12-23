@@ -16,7 +16,6 @@ A named volume (`medicuria-synthetic_pgdata`) survives `down` and is easy to fin
 The data path is **`/var/lib/postgresql`**, not `/var/lib/postgresql/data`.
 
 - The stack runs `postgres:18.6`. From version 18 the official image declares `VOLUME /var/lib/postgresql` and writes its data to `/var/lib/postgresql/18/docker`. Version 17 and older used `/var/lib/postgresql/data`.
-- The live server confirms it: its nameless volume is mounted at `/var/lib/postgresql`.
 - `compose.ha.yaml` mounts the failover nodes' named volumes at the same path.
 
 A named volume mounted at `/var/lib/postgresql/data` would stay empty while the data went to a nameless volume again. Step 1 checks the path on the stack in front of you before anything is changed.

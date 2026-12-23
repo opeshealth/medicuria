@@ -112,8 +112,10 @@ final class ImagingCommissioningPgIntegrationTest {
    refused("illegal_state",()->s.svc(checker()).decidePatientIdentifier(checker(),id,true,s.now));
    // One central audit row per change that was made: none for a refusal (the conflict rolled back) and none for a replay.
    assertEquals("m12.patient_identifier.propose "+s.maker+",m12.patient_identifier.approve "+s.checker+",m12.patient_identifier.retire "+s.checker,audited(command));
-   assertEquals(4,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12' AND outcome='OK'",s.tenant));
-   assertEquals(3,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12'",patient));
+   // The one row more is the payment check of the examination itself (V1249).
+   assertEquals(1,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12' AND operation='service.payment_checked'",patient));
+   assertEquals(4+1,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12' AND outcome='OK'",s.tenant));
+   assertEquals(3+1,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12'",patient));
   }
  }
  private String audited(UUID command)throws SQLException{return s.str("SELECT string_agg(operation||' '||actor_id,',' ORDER BY audit_seq) FROM safety_command_audit WHERE command_id=?",command);}
@@ -156,7 +158,8 @@ final class ImagingCommissioningPgIntegrationTest {
    s.svc(checker()).retireConfig(checker(),id,s.now);assertEquals("pacs_adapter_not_configured",port.launch(rg(),reference).reason());
    assertTrue(s.svc(checker()).retireConfig(checker(),id,s.now).replayed());
    assertEquals("m12.pacs_connection.propose "+s.maker+",m12.pacs_connection.approve "+s.checker+",m12.pacs_connection.retire "+s.checker,audited(command));
-   assertEquals(3,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12'",s.tenant),"refused drafts and the refused approval left none");
+   assertEquals(1,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12' AND operation='service.payment_checked'",patient),"the payment check of the examination (V1249)");
+   assertEquals(3+1,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12'",s.tenant),"refused drafts and the refused approval left none");
   }
  }
  private record Booked(UUID request,UUID patient){}

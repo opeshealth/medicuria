@@ -12,6 +12,11 @@ class EmergencyStatusCheckTest {
   var v=EmergencyStatus.check(c("MASS_CASUALTY","ROAD_TRAFFIC","Bus crash, Nkolbisson",25),ME,Instant.EPOCH);
   assertEquals("MASS_CASUALTY",v.get("level"));assertEquals(25,v.get("expectedCasualties"));assertEquals(ME.toString(),v.get("changedBy"));
  }
+ /** The triage nurse and the ward nurse record casualties: they also read how the status changed. A right over anything else does not open it. */
+ @Test void whoRecordsCasualtiesReadsTheHistory(){
+  assertTrue(EmergencyStatus.HISTORY_READERS.contains("m29:casualty_record"));
+  assertEquals(java.util.Set.of("m29:emergency_declare","m29:emergency_start","m29:read","m29:casualty_read","m29:casualty_record"),EmergencyStatus.HISTORY_READERS);
+ }
  @Test void normalNeedsNoIncident(){assertEquals("NORMAL",EmergencyStatus.check(c("NORMAL",null,null,null),ME,Instant.EPOCH).get("level"));}
  @Test void refusesBadInput(){
   assertThrows(IllegalArgumentException.class,()->EmergencyStatus.check(c("PANIC","FIRE","x",1),ME,Instant.EPOCH));

@@ -73,10 +73,10 @@ export function Chart({id,title,sub,children,wide}:{id:string;title:string;sub:s
  return <section className={"cx-card"+(wide?" "+"wide":"")} aria-labelledby={"fh-"+id} data-finance-chart={id}><h2 id={"fh-"+id}>{title}</h2><small>{sub}</small>{children}</section>;
 }
 
-/** The state of a read inside its block: loading, refused or failed (with Try again). */
-export function ReadState({phase,t,onRetry}:{phase:Src["phase"];t:T;onRetry:()=>void}){
+/** The state of a read inside its block: loading, refused or failed (with Try again). While it loads it keeps the room of what is coming, so the page does not move. */
+export function ReadState({phase,t,onRetry,room="10rem"}:{phase:Src["phase"];t:T;onRetry:()=>void;room?:string}){
  if(phase==="ready")return null;
- return <p className="m" role="status" aria-busy={phase==="loading"||undefined}>{stateWhy(phase,t)}
+ return <p className="m" role="status" aria-busy={phase==="loading"||undefined} style={phase==="loading"?{minBlockSize:room}:undefined}>{stateWhy(phase,t)}
   {phase==="failed"&&<> · <button type="button" className="button-secondary" onClick={onRetry}>{t.retry}</button></>}</p>;
 }
 export function Empty({text}:{text:string}){return <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{text}</b></div>;}

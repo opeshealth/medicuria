@@ -1,5 +1,7 @@
 # Handover: mobile app release setup and live builds, 9 December 2026
 
+> **Older document.** Parts of it are wrong now. For the current handover, read [HANDOVER-2026-12-13.md](HANDOVER-2026-12-13.md).
+
 Session: UI/UX and mobile audit, then mobile release setup. Written at the weekly usage limit.
 
 ## State

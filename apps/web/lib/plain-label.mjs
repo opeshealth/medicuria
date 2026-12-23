@@ -23,8 +23,11 @@ export function plainLabNames(value) {
 export function plainFields(value, fields) {
   if (Array.isArray(value)) return value.map(v => plainFields(v, fields));
   if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === "string" && fields.includes(k) ? plainLabel(v) : plainFields(v, fields)]));
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k,
+    !fields.includes(k) ? plainFields(v, fields) : typeof v === "string" ? plainLabel(v) : Array.isArray(v) ? v.map(x => typeof x === "string" ? plainLabel(x) : plainFields(x, fields)) : plainFields(v, fields)]));
 }
+/** Names of tests, analysers and controls in the laboratory's lists. None of these fields ever holds a patient's name or a result. */
+export const LAB_FIELDS = ["display", "testName", "testNames", "analyzerName", "controlName"];
 /** Names of medicines, units and code lists (M30), and of charges (M19; the proxy adds "name" for its own configuration lists, where no patient is named). */
 export const CONTENT_FIELDS = ["displayEn", "displayFr", "formulation", "permittedUse"];
 export const BILLING_FIELDS = ["description", "chargeDescription", "basisRef"];

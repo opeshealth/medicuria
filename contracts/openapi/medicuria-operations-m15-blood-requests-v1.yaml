@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria operations M15 doctor blood requests
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     A doctor (m15:request) asks the blood bank for a blood product for one patient. The blood bank (m15:read) lists the facility's
     requests and acknowledges them (m15:reserve, never the requester). The requester may cancel while the request is REQUESTED.
@@ -9,6 +9,10 @@ info:
     not clinical acceptance. V630 (1.1.0): requiredBy; lifecycle REQUESTED -> ACKNOWLEDGED -> CROSSMATCHED -> RESERVED -> ISSUED -> CLOSED
     or CANCELLED. RESERVED and ISSUED are set by the unit actions RESERVE and ISSUE (/api/v1/operations/M15/units/{id}/actions) when
     requestRef is this request's requestId; the reservation must be for the request's patient.
+    1.3.0 (V1334): emergency release. A doctor (m15:request and m15:reaction_review) signs, with a reason, that blood is given before the group
+    and crossmatch are known, with the request or afterwards. The blood bank may then reserve the units the hospital's own compatibility rules
+    name for the recipient code GROUP_NOT_KNOWN (none is shipped). Another person reviews the release afterwards. URGENT and EMERGENCY
+    requests and a signed release tell the staff on shift who prepare blood; a refusal tells the requester.
 servers:
   - url: https://operations.invalid
 security:
@@ -63,6 +67,53 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M15/requests/{id}/emergency-release:
+    post:
+      operationId: signBloodEmergencyRelease
+      summary: A doctor signs the emergency release of a request already sent. Once per request; a repeated commandId replays.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, reason]
+              properties:
+                commandId: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200': {description: Signed or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequest'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M15/requests/{id}/emergency-review:
+    post:
+      operationId: reviewBloodEmergencyRelease
+      summary: The review afterwards (m15:reaction_review or m15:screen_review), never by the signer. Once; a repeated commandId replays.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, outcome]
+              properties:
+                commandId: {type: string, format: uuid}
+                outcome: {type: string, enum: [JUSTIFIED, NOT_JUSTIFIED]}
+                note: {type: [string, 'null'], maxLength: 500, description: Required (3 characters or more) when NOT_JUSTIFIED}
+      responses:
+        '200': {description: Reviewed or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequest'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -85,6 +136,7 @@ components:
         indication: {type: string, minLength: 3, maxLength: 1000}
         consentRecorded: {type: boolean, description: 'V1261: false is refused with transfusion_consent_required while the M15 setting blood_request_consent_required is 1 (default 0)'}
         requiredBy: {type: [string, 'null'], format: date-time, description: When the blood is needed at the bedside}
+        emergencyReason: {type: [string, 'null'], minLength: 3, maxLength: 500, description: 'V1334: signs the emergency release with the request; why the blood cannot wait for the group and crossmatch'}
     BloodRequest:
       type: object
       required: [requestId, patientRef, product, units, urgency, indication, consentRecorded, status, version, requestedBy, createdAt]
@@ -105,3 +157,9 @@ components:
         decidedAt: {type: [string, 'null'], format: date-time}
         requiredBy: {type: [string, 'null'], format: date-time}
         refusalReason: {type: [string, 'null'], description: Set only when status is REFUSED}
+        emergencyReason: {type: [string, 'null'], description: 'V1334: set when a doctor signed the emergency release'}
+        emergencySignedBy: {type: [string, 'null'], format: uuid}
+        emergencySignedAt: {type: [string, 'null'], format: date-time}
+        emergencyReviewedBy: {type: [string, 'null'], format: uuid}
+        emergencyReviewedAt: {type: [string, 'null'], format: date-time}
+        emergencyReviewOutcome: {type: [string, 'null'], enum: [JUSTIFIED, NOT_JUSTIFIED, null]}

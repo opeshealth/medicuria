@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.medication.manual_dose_second_person",
+  "module": "M09",
+  "labelEn": "A second person confirms a dose given without scanning",
+  "labelFr": "Une deuxième personne confirme une dose donnée sans scanner",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.manual_dose_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as before: without a scan, a second person checks patient, medicine, dose, route and time. A hospital with too few staff on a ward may switch it off; the nurse still states why no scan was made. The database stamps the rule on the check and on the dose record and refuses a dose that does not follow it (V1390). Never a setting: a controlled medicine, and every medicine that the administration policy names, always needs a witness, and the witness is never the person who gives the dose. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules; medication_dose_checks; medication_dose_records",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a dose given without scanning needs a second person before it is given. Off: the nurse states why no scan was made and goes on alone. A controlled medicine always needs a witness.",
+  "helpFr": "Activé (défaut) : une dose donnée sans scanner est confirmée par une deuxième personne avant d’être donnée. Désactivé : l’infirmier indique pourquoi il n’a pas scanné et continue seul. Un stupéfiant exige toujours un témoin.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_manual_dose_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.manual_dose_second_person"
+    }
+   }
+  }
+ }
+]

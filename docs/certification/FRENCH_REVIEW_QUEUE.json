@@ -4136,8 +4136,8 @@
   },
   {
    "key": "board.patientTransferConsentAndReceiving",
-   "en": "Patient-transfer consent and receiving-facility acceptance are external proofs; handover is refused without them",
-   "fr": "Le consentement du patient et l'acceptation de l'établissement receveur sont des preuves externes ; le transfert est refusé sans elles",
+   "en": "Patient-transfer consent and receiving-facility acceptance are external proofs; handover is refused without them while the hospital setting asks for them",
+   "fr": "Le consentement du patient et l'acceptation de l'établissement receveur sont des preuves externes ; le transfert est refusé sans elles tant que le paramètre de l'hôpital les exige",
    "source": [
     "apps/web/components/transport/TransportBoardPanel.tsx"
    ],
@@ -5049,8 +5049,8 @@
   },
   {
    "key": "wbf.M29.locationRef",
-   "en": "Location identifier",
-   "fr": "Identifiant du lieu",
+   "en": "Place",
+   "fr": "Lieu",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5060,8 +5060,8 @@
   },
   {
    "key": "wbf.M29.departmentRef",
-   "en": "Department identifier",
-   "fr": "Identifiant du département",
+   "en": "Department",
+   "fr": "Service",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5071,8 +5071,8 @@
   },
   {
    "key": "wbf.M29.serviceCode",
-   "en": "Service catalogue code",
-   "fr": "Code du catalogue de services",
+   "en": "Service code",
+   "fr": "Code du service",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5082,8 +5082,8 @@
   },
   {
    "key": "wbf.M29.schemaVersion",
-   "en": "Configuration schema version",
-   "fr": "Version du schéma de configuration",
+   "en": "Version of these settings",
+   "fr": "Version de ces réglages",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5093,8 +5093,8 @@
   },
   {
    "key": "wbf.M29.changeImpact",
-   "en": "Reviewed impact summary",
-   "fr": "Résumé d'impact examiné",
+   "en": "What this change means for the hospital",
+   "fr": "Ce que ce changement implique pour l’hôpital",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5104,8 +5104,8 @@
   },
   {
    "key": "wbf.M29.parentRef",
-   "en": "Parent hierarchy node",
-   "fr": "Nœud parent de la hiérarchie",
+   "en": "Part of",
+   "fr": "Fait partie de",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],

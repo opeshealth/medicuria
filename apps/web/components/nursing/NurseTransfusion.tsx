@@ -21,6 +21,7 @@
 import {DateInput} from "../ui/DateInput";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CheckCheck,Droplet,Play,ShieldAlert,UserSearch} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -30,7 +31,7 @@ import {compareIdentity,readWristband,shortRecord} from "../../lib/blood-bank/be
 import {facilityInputToIso} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {commandIds} from "../../lib/nursing/task-direction";
-import {CriticalAlert,CriticalAlerts} from "../dashboards/kit/index";
+import {CriticalAlert,CriticalAlerts,confirmAccessible} from "../dashboards/kit/index";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -125,9 +126,9 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
   if(!ref.test(scannedUnit)||!uuid.test(bedsidePatient)){setMsg(t.refused+(wrist.kind==="recordNumberOnly"?t.recordOnly:wrist.kind==="unreadable"?t.unreadable:""));return;}
   await act("BEDSIDE_CHECK",{scannedUnitRef:scannedUnit,scannedPatientRef:bedsidePatient});
  };
- const start=async()=>{if(!window.confirm(t.confirmStart))return;await act("ADMINISTER",{});};
+ const start=async()=>{if(!await confirmAccessible(t.confirmStart,L,{title:t.start,confirmLabel:t.start,cancelLabel:L==="fr"?"Annuler":"Cancel",tone:"primary"}))return;await act("ADMINISTER",{});};
  const word=(map:Record<string,{en:string;fr:string}>,code:string)=>map[code]?.[L]??code;
- const field=(id:string,label:string,control:React.ReactNode)=><div className={s.field}><label className={s.label} htmlFor={id}>{label}</label>{control}</div>;
+ const field=(id:string,label:string,control:React.ReactNode)=><div className={s.field}><label className={s.label} htmlFor={id}><WordIcon words={label}/>{label}</label>{control}</div>;
  const checks=unit?.reservation?.bedsideChecksPassed??0;
  return <section className={s.card} aria-labelledby="nurse-tx-title" data-nurse-transfusion="">
   <h2 id="nurse-tx-title" className={s.h2}><Droplet aria-hidden="true"/>{t.title}</h2>

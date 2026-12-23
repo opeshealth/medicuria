@@ -12,7 +12,7 @@ test("whoever assesses may escalate, and the triage nurse sets the priority",()=
  assert.match(read(J+"triage/TriagePriorityService.java"),/raiseManualEscalation[\s\S]{0,200}"triage:assess"/);
  assert.match(read(J+"triage/TriageAuthenticatedCommandGateway.java"),/"ESCALATION_RAISED"[^\n]*"triage:assess"/);
  assert.ok(grant("triagenurse","clinical").includes("triage:prioritize"));
- assert.ok(!grant("wardnurse","clinical").includes("triage:prioritize"),"the ward nurse escalates without setting priorities");
+ for(const nurse of ["wardnurse","midwife"])assert.ok(grant(nurse,"clinical").includes("triage:prioritize"),nurse+" sets the priority of the triage they do");
 });
 test("an escalation leaves one event of identifiers only, and both programs relay it",()=>{
  const relay=read(J+"triage/TriageEscalationRelay.java"),policy=read(DB+"runtime-authority/R1220__m03_triage_escalation_outbox_scope.sql");

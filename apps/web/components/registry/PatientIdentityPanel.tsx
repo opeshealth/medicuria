@@ -11,10 +11,11 @@ import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handof
 import {canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row} from "../../lib/registry/patient-filter";
 import {ageYears,sexLabel,sexShort,recordNumber} from "../../lib/registry/patient-search";
 import {PatientAttributesPanel,type AttributeLeaveGuard} from "./PatientAttributes";
+import {DeathMarkPanel,DeceasedNote} from "./DeathMark";
 import {PatientSearch} from "./PatientSearch";
 import {Panel,Badge,PatientBanner,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
 import s from "./patient-search.module.css";
-type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;administrativeSex?:string|null;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
+type Detail=Row&{deceased?:boolean;mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;administrativeSex?:string|null;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 const dict={
  en:{searchIntro:"Find the patient first. Register a new patient only when the search finds no one.",recordIntro:"Identity, contact details and earlier versions of one patient record.",newPatient:"Register new patient",find:"Find the patient",profile:"Identity",sex:"Sex",dob:"Date of birth",years:"years",estimated:"estimated",record:"Record no.",status:"Identity check",unknownName:"Name not recorded",language:"Preferred language",merged:"Merged into record",
   lineage:"Earlier versions of these details",none:"No earlier versions.",fix:"Request a correction",bookAppt:"Book appointment",sendTriage:"Check in",openEncounters:"Visits",openChart:"Clinical chart",documents:"Clinical documents",change:"Change patient",loading:"Opening the patient record…",
@@ -65,6 +66,7 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
   {head(t.recordIntro)}
   {!sel&&!state&&<Panel title={t.find} headingLevel={2}><PatientSearch lang={lang} showRegister={false} onPick={p=>attributeGuard.current(()=>void open(p.patientId))}/></Panel>}
   {state&&<StateMessage {...state} action={state.kind!=="loading"?<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>:undefined}/>}
+  {sel&&<DeceasedNote patient={sel.patientId} lang={lang} known={sel.deceased===true}/>}
   {sel&&<PatientBanner lang={lang} name={sel.legalName??t.unknownName} identifier={t.record+" "+recordNumber(sel.patientId)}
    demographics={[age===null||age===undefined?"":age+" "+t.years+(sel.dateOfBirth?"":" ("+t.estimated+")"),sexShort(sel.administrativeSex,lang)].filter(Boolean).join(" · ")||undefined}
    action={<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}/>}
@@ -79,8 +81,8 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
     </dl>
     <div className={s.actions}>
      {!sel.mergedInto&&<>
-      <Link className={s.primary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(sel.patientId)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>
-      <Link className={s.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><UserCheck size={20} aria-hidden="true"/>{t.sendTriage}</Link>
+      {!sel.deceased&&<><Link className={s.primary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(sel.patientId)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>
+      <Link className={s.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><UserCheck size={20} aria-hidden="true"/>{t.sendTriage}</Link></>}
       <Link className={s.secondary} href={screenPath("M04-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><ClipboardList size={20} aria-hidden="true"/>{t.openEncounters}</Link>
       <Link className={s.secondary} href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><HeartPulse size={20} aria-hidden="true"/>{t.openChart}</Link>
       {sidebar.includes(screenPath("M31-S04"))&&<Link className={s.secondary} href={screenPath("M31-S04")} onClick={()=>setPatientHandoff(sel.patientId)}><FileText size={20} aria-hidden="true"/>{t.documents}</Link>}
@@ -90,6 +92,7 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
    </div>
   </Panel>}
   {sel&&<Panel title={t.lineage} headingLevel={3}>{!sel.history.length?<p className={s.hint}>{t.none}</p>:<ul className={s.list}>{sel.history.map(h=><li key={h.supersededRevision}>{stateLabel(h.changeKind,lang)} · {stateLabel(h.reasonCode,lang)} · {h.supersededAt.slice(0,10)}</li>)}</ul>}</Panel>}
+  {sel&&!sel.mergedInto&&<DeathMarkPanel key={"death-"+sel.patientId} patient={sel.patientId} lang={lang} editable={sidebar.includes(screenPath("M01-S04"))}/>}
   {sel&&<PatientAttributesPanel key={sel.patientId} onGuardReady={registerAttributeGuard} patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/>}
   {sel&&<Panel title={t.dup} headingLevel={3} icon={Users}>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"?<p className={s.hint} role="note">{t.dupOff}</p>:
    <div aria-live="polite">{dupFlag.state==="unknown"?<p className={s.hint}>{t.dupUnknown}</p>:dupFlag.state==="unavailable"?<p role="alert">{t.dupUnavailable}</p>:dupFlag.state==="none"?<p className={s.hint}>{t.dupNone}</p>:

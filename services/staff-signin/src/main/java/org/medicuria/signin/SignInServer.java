@@ -121,6 +121,10 @@ public final class SignInServer {
 
   /** The hospital cell and the web server's back-channel secret, for EmergencyAccessOverviewController (same caller check as the screen lock). */
   UUID cell() { return config.cell(); }
+  private volatile StaffTokenVerifier staffTokens;
+  /** Checks the token of the person who administers staff; without it that administration is refused (StaffTokenGate). Set before start. */
+  public SignInServer withStaffTokens(StaffTokenVerifier v) { this.staffTokens = v; return this; }
+  StaffTokenVerifier staffTokens() { return staffTokens; }
   /** The credential store, for the staff account steps that end a suspended or closed person's sessions. */
   CredentialStore store() { return store; }
   boolean backChannelCaller(String authorization) {
@@ -187,7 +191,7 @@ public final class SignInServer {
     }
     String lang = lang(q.get("lang"), x.header("Accept-Language"));
     Flow f = new Flow(token(), state, token(), lang, clock.instant().plus(FLOW_TTL));
-    flows.put(f.id, f);
+    keep(f);
     x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
     if (deviceId(x) == null) x.response().addHeader("Set-Cookie", DEVICE_COOKIE + "=" + token() + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=157680000");
     html(x, 200, Pages.signIn(f.lang, f.state, f.csrf, "", null, true));
@@ -265,7 +269,7 @@ public final class SignInServer {
     String lang = lang(form(x.rawQuery()).get("lang"), x.header("Accept-Language"));
     Flow f = new Flow(token(), "", token(), lang, clock.instant().plus(FLOW_TTL));
     f.stage = Stage.CHANGE;
-    flows.put(f.id, f);
+    keep(f);
     x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
     html(x, 200, Pages.changePin(f.lang, f.csrf, pinLength(), "", Map.of()));
   }
@@ -306,7 +310,7 @@ public final class SignInServer {
     String lang = lang(form(x.rawQuery()).get("lang"), x.header("Accept-Language"));
     Flow f = new Flow(token(), "", token(), lang, clock.instant().plus(FLOW_TTL));
     f.stage = Stage.RECOVER_ID;
-    flows.put(f.id, f);
+    keep(f);
     x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
     html(x, 200, Pages.recoverStart(f.lang, f.csrf, recoveryMethods(), "", "", null));
   }
@@ -408,9 +412,13 @@ public final class SignInServer {
     Map<String, String> p = body(x);
     String ref = p.getOrDefault("user_ref", "");
     String pin = p.getOrDefault("pin", "");
-    if (!USER_REF.matcher(ref).matches()) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
+    String session = p.get("session_id");
+    if (!USER_REF.matcher(ref).matches() || session != null && !SessionController.SESSION.matcher(session).matches()) {
+      send(x, 400, "application/json", "{\"error\":\"invalid_request\"}");
+      return;
+    }
     if (!unlockAttempts.allow("unlock:" + ref.toLowerCase(), clock.instant())) { send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}"); return; }
-    var outcome = store.unlockScreen(config.cell(), UUID.fromString(ref), pin.toCharArray(), clock.instant());
+    var outcome = store.unlockScreen(config.cell(), UUID.fromString(ref), pin.toCharArray(), session, clock.instant());
     switch (outcome) {
       case OK -> send(x, 200, "application/json", "{\"result\":\"ok\"}");
       case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":true}");
@@ -423,15 +431,22 @@ public final class SignInServer {
   private static final Pattern REQUEST_HASH = Pattern.compile("^[0-9a-f]{64}$");
   /** The second person who watches a controlled dose: named by the staff ID they type beside the nurse, not by the session. */
   private static final String WITNESS = "MEDICATION_WITNESS";
-  private static final java.util.Set<String> STEP_UP_PURPOSES = java.util.Set.of("EMERGENCY_ACCESS", WITNESS);
-  /** Names of the derived signing keys. clinical-core holds only the witness key, so it can sign no other kind of proof. */
-  static final String STEP_UP_KEY = "medicuria-pin-step-up-v1", WITNESS_KEY = "medicuria-medication-witness-v1";
+  /** The second person when the pharmacy hands over a controlled medicine; also named by the typed staff ID, and their job is checked (WitnessJobs). */
+  private static final String PHARMACY_WITNESS = "PHARMACY_WITNESS";
+  private static final java.util.Set<String> STEP_UP_PURPOSES = java.util.Set.of("EMERGENCY_ACCESS", WITNESS, PHARMACY_WITNESS);
+  /** Names of the derived signing keys. clinical-core and pharmacy-core each hold only their own witness key, so they can sign no other kind of proof. */
+  static final String STEP_UP_KEY = "medicuria-pin-step-up-v1", WITNESS_KEY = "medicuria-medication-witness-v1", PHARMACY_WITNESS_KEY = "medicuria-pharmacy-witness-v1";
+  /** Whose job allows them to witness at the pharmacy. Until it is given, nobody's job can be read and the check answers unavailable. */
+  private volatile WitnessJobs witnessJobs;
+  SignInServer withWitnessJobs(WitnessJobs jobs) { this.witnessJobs = jobs; return this; }
 
   /**
    * PIN step-up over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml /internal/step-up). Only the web server calls
    * it, with its unlock secret, for the user_ref of the session it has verified. Same failure counter as the screen lock;
    * audited in CredentialStore. On success returns a proof bound to the person, purpose and request hash, valid STEP_UP_SECONDS.
-   * MEDICATION_WITNESS names the person by a typed staff_id instead; an unknown one is refused exactly like a wrong PIN.
+   * MEDICATION_WITNESS and PHARMACY_WITNESS name the person by a typed staff_id instead; an unknown one is refused exactly like a wrong PIN.
+   * For MEDICATION_WITNESS the proof also says whether the person's approved job may witness doses (nonce with "JOB-" before it); clinical-core decides what that allows.
+   * PHARMACY_WITNESS also needs a clinical job: said only after the right PIN, so it tells nobody else what a person's job is.
    */
   void stepUp(Exchange x) throws Exception {
     if (config.unlockSecret().isEmpty()) { notFound(x); return; }
@@ -441,7 +456,7 @@ public final class SignInServer {
     String pin = p.getOrDefault("pin", "");
     String purpose = p.getOrDefault("purpose", "");
     String hash = p.getOrDefault("request_hash", "");
-    boolean witness = WITNESS.equals(purpose), unknown = false;
+    boolean pharmacy = PHARMACY_WITNESS.equals(purpose), witness = pharmacy || WITNESS.equals(purpose), unknown = false;
     if (witness) {
       if (!ref.isEmpty() || p.getOrDefault("staff_id", "").isBlank()) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
       var account = store.userRefOf(config.cell(), p.get("staff_id"));
@@ -456,14 +471,37 @@ public final class SignInServer {
     var outcome = store.stepUpPin(config.cell(), UUID.fromString(ref), pin.toCharArray(), purpose, now);
     switch (outcome) {
       case OK -> {
+        if (pharmacy) {
+          boolean may;
+          try {
+            WitnessJobs jobs = witnessJobs;
+            if (jobs == null) throw new IllegalStateException("not_configured");
+            may = jobs.mayWitness(UUID.fromString(ref));
+          } catch (Exception e) {
+            System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "the job of a pharmacy witness could not be read (" + e.getClass().getSimpleName() + ")");
+            send(x, 503, "application/json", "{\"error\":\"unavailable\"}"); return;
+          }
+          if (!may) { send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false,\"reason\":\"not_registered\"}"); return; }
+        }
         long exp = now.getEpochSecond() + STEP_UP_SECONDS;
         byte[] n = new byte[16]; random.nextBytes(n);
-        String payload = "v1|" + ref.toLowerCase() + "|" + purpose + "|" + hash + "|" + exp + "|" + Base64.getUrlEncoder().withoutPadding().encodeToString(n);
-        send(x, 200, "application/json", "{\"result\":\"ok\",\"proof\":\"" + stepUpProof(config.unlockSecret(), witness ? WITNESS_KEY : STEP_UP_KEY, payload) + "\""
+        String payload = "v1|" + ref.toLowerCase() + "|" + purpose + "|" + hash + "|" + exp + "|" + (WITNESS.equals(purpose) && witnessesDosesByJob(ref) ? "JOB-" : "") + Base64.getUrlEncoder().withoutPadding().encodeToString(n);
+        send(x, 200, "application/json", "{\"result\":\"ok\",\"proof\":\"" + stepUpProof(config.unlockSecret(), pharmacy ? PHARMACY_WITNESS_KEY : witness ? WITNESS_KEY : STEP_UP_KEY, payload) + "\""
             + (witness ? ",\"user_ref\":\"" + ref.toLowerCase() + "\"" : "") + ",\"expiresAt\":" + exp + "}");
       }
       case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":" + !unknown + "}");
       default -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}");
+    }
+  }
+
+  /** A job that cannot be read is never taken for a yes: the proof then says nothing about it and the professional register decides alone. */
+  private boolean witnessesDosesByJob(String ref) {
+    WitnessJobs jobs = witnessJobs;
+    if (jobs == null) return false;
+    try { return jobs.mayWitnessDose(UUID.fromString(ref)); }
+    catch (Exception e) {
+      System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "the job of a dose witness could not be read (" + e.getClass().getSimpleName() + ")");
+      return false;
     }
   }
 
@@ -619,6 +657,17 @@ public final class SignInServer {
     return x.request().getRemoteAddr();
   }
 
+  /** Most sign-ins under way at one time, far above a whole hospital at once; then the oldest page gives way, so nobody new is refused. */
+  private static final int MOST_FLOWS = 20_000;
+  private void keep(Flow f) {
+    while (flows.size() >= MOST_FLOWS) {
+      var oldest = flows.values().stream().min(java.util.Comparator.comparing(v -> v.expires));
+      if (oldest.isEmpty()) break;
+      flows.remove(oldest.get().id);
+    }
+    flows.put(f.id, f);
+  }
+
   private void sweep() {
     Instant now = clock.instant();
     flows.values().removeIf(f -> now.isAfter(f.expires));
@@ -630,7 +679,7 @@ public final class SignInServer {
   private static String field(CredentialStore.SetResult r) {
     return switch (r) {
       case WRONG_CURRENT_SECRET -> "current";
-      case PASSWORD_TOO_SHORT -> "new_password";
+      case PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON -> "new_password";
       default -> "new_pin";
     };
   }

@@ -1,4 +1,5 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {shownPatientNumber} from "../registry/patient-number.mjs";
 import {allergyName,allergyWords,readAllergySummary} from "../allergies/allergy-reading.mjs";
 // Nursing role home (G-S04) for the ward nurse, the ward manager / charge nurse and the administering nurse.
 // Every row comes from an existing authorised BFF list route; each read is re-authorised by its service. Nothing is invented:
@@ -143,7 +144,8 @@ export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
 
 // ---------------------------------------------------------------- display helpers
 /** A short, non-identifying reference for a row; never a substitute for checking two identifiers on the record. */
-export function patientRef(id){return validId(id)?id.slice(0,4).toUpperCase()+"-"+id.slice(4,8).toUpperCase():"—";}
+/** The hospital patient number; a dash while it is not known. */
+export function patientRef(id){return shownPatientNumber(id);}
 const DAY=86400000;
 /** Local calendar day [start,end) of now. */
 export function dayWindow(now=new Date()){const s=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();return [s,s+DAY];}
@@ -334,6 +336,7 @@ export const NURSE_TEXT=Object.freeze({
   title:"Ward nursing",
   ward:"Ward",chooseWard:"Choose a ward",asOf:"Updated {t}",urgent:"Needs attention now",
   u_doses:"Doses overdue",u_myTasks:"Nursing tasks overdue",u_observations:"Observation alerts open",u_duty:"On-duty alerts waiting",u_handovers:"Handovers to acknowledge",
+  u1_doses:"Dose overdue",u1_myTasks:"Nursing task overdue",u1_observations:"Observation alert open",u1_duty:"On-duty alert waiting",u1_handovers:"Handover to acknowledge",
   attention:"Act now",clear:"None waiting",open:"Open",openList:"Open full list",more:"more than ",firstPage:"From the first page of results.",
   loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",off:"This module is not switched on at this hospital.",unavailable:"Could not be read. This does not mean there is nothing waiting.",
   board:"Ward board",boardCaption:"Beds on {w}, with tasks, doses and alerts for each patient",boardNone:"Choose a ward to see its beds.",bed:"Bed",patient:"Patient",since:"In bed since",allergies:"Allergies",tasks:"Tasks",doses:"Doses",alerts:"Alerts",flags:"Flags",
@@ -363,6 +366,7 @@ export const NURSE_TEXT=Object.freeze({
   title:"Soins infirmiers du service",
   ward:"Service",chooseWard:"Choisir un service",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",
   u_doses:"Doses en retard",u_myTasks:"Tâches infirmières en retard",u_observations:"Alertes d’observation ouvertes",u_duty:"Alertes de garde en attente",u_handovers:"Transmissions à acquitter",
+  u1_doses:"Dose en retard",u1_myTasks:"Tâche infirmière en retard",u1_observations:"Alerte d’observation ouverte",u1_duty:"Alerte de garde en attente",u1_handovers:"Transmission à acquitter",
   attention:"À traiter",clear:"Rien en attente",open:"Ouvrir",openList:"Ouvrir la liste complète",more:"plus de ",firstPage:"D’après la première page de résultats.",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",off:"Ce module n’est pas activé dans cet hôpital.",unavailable:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien en attente.",
   board:"Tableau du service",boardCaption:"Lits de {w}, avec les tâches, doses et alertes de chaque patient",boardNone:"Choisissez un service pour voir ses lits.",bed:"Lit",patient:"Patient",since:"Au lit depuis",allergies:"Allergies",tasks:"Tâches",doses:"Doses",alerts:"Alertes",flags:"Signalements",

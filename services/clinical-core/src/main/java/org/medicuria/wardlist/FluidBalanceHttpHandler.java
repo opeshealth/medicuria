@@ -26,7 +26,7 @@ public final class FluidBalanceHttpHandler {
  private static final Pattern PATH=Pattern.compile("^/api/v1/clinical/adt/encounters/("+U+")/fluid-balance$");
  private static final String TOTALS="/api/v1/clinical/adt/fluid-balance/totals";
  public static boolean handles(String raw){return raw!=null&&(PATH.matcher(raw).matches()||TOTALS.equals(raw));}
- private static final Set<String> KEYS=Set.of("commandId","direction","description","volumeMl","measuredAt","correctsEntryId");
+ private static final Set<String> KEYS=Set.of("commandId","direction","description","volumeMl","measuredAt","correctsEntryId","startedAt","endedAt");
 
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
  public FluidBalanceHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock){
@@ -94,7 +94,7 @@ public final class FluidBalanceHttpHandler {
     UUID corrects=null;
     if(body.get("correctsEntryId")!=null){if(!(body.get("correctsEntryId") instanceof String ce)||!ce.matches(U))throw new IllegalArgumentException("corrects");corrects=UUID.fromString(ce);}
     Instant measured;try{measured=Instant.parse(at);}catch(RuntimeException e){throw new IllegalArgumentException("at");}
-    var entry=new FluidBalance.Entry(UUID.fromString(cmd),dir,desc,ml,measured,corrects);
+    var entry=new FluidBalance.Entry(UUID.fromString(cmd),dir,desc,ml,measured,corrects,time(body,"startedAt"),time(body,"endedAt"));
     FluidBalance.checkRecord(a,entry,now);
     UUID patient=patientOf(a,encounter);
     var o=tx(a,c->FluidBalance.record(c,a,encounter,patient,entry,now));
@@ -102,6 +102,11 @@ public final class FluidBalanceHttpHandler {
    }catch(FluidBalance.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
    catch(IllegalArgumentException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);}
   }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+ }
+ private static Instant time(Map<String,Object> body,String key){
+  if(body.get(key)==null)return null;
+  if(!(body.get(key) instanceof String s))throw new IllegalArgumentException(key);
+  try{return Instant.parse(s);}catch(RuntimeException e){throw new IllegalArgumentException(key);}
  }
  /** GET {@value #TOTALS}?from=&to= (ISO instants, at most 48 h): facility fluid totals, read only, no state change so no audit row. */
  private void totals(ClinicalExchange x,UUID rid)throws IOException{

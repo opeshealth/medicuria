@@ -25,17 +25,25 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
   return new DrugReferencePort(){
    @Override public ResolvedDrug resolve(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
-    return new ResolvedDrug(e.display(),null,null,e.highAlert(),true);
+    return new ResolvedDrug(e.display(),null,null,e.highAlert(),true,e.controlled());
    }
    @Override public EntryRoutes routes(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
-    try{return new EntryRoutes(e.route(),MedicationRoutes.choices(rules.definition(),e.route()));}
+    try{return new EntryRoutes(e.route(),MedicationRoutes.choices(rules.definition(),e.route()),weightUnits(rules.definition()));}
     catch(IllegalArgumentException malformed){throw new SafetyRefused("rule_evaluator_unconfigured");}
    }
    @Override public void validateCoding(TrustedAccessContext x,String kind,String system,String code){
     if(!(rules.definition().get("codeRefs") instanceof List<?> refs)||refs.stream().noneMatch(r->r instanceof Map<?,?> m&&kind.equals(m.get("kind"))&&system.equals(m.get("system"))&&code.equals(m.get("code"))))throw new SafetyRefused("invalid_order");
    }
   };
+ }
+
+ /** The units in which the approved package accepts a body weight; empty when it names none, and then an order cannot carry one. */
+ static List<Coding> weightUnits(Map<String,Object> definition){
+  List<Coding> out=new ArrayList<>();
+  if(definition.get("codeRefs") instanceof List<?> refs)for(Object r:refs)
+   if(r instanceof Map<?,?> m&&"WEIGHT_UNIT".equals(m.get("kind"))&&m.get("system") instanceof String system&&m.get("code") instanceof String code)out.add(new Coding(system,code));
+  return out;
  }
 
  // ---------------------------------------------------------------- rules
@@ -93,7 +101,8 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
    if(o.weight()!=null)order.put("weight",quantity(o.weight()));
    // A missing input is an absent fact: the rule that needs it is INDETERMINATE and says so, instead of comparing with a placeholder.
    for(var v:s.inputs())if(!v.missing())inputs.put(v.inputId().replace('.','_'),v.state());
-   return Map.of("order",order,"safety",inputs,"patient",Map.of("allergy_codes",patient.allergyCodes(),"active_entry_ids",patient.activeEntryIds()));
+   Map<String,Object> who=patient.state().facts();who.put("allergy_codes",patient.allergyCodes());who.put("active_entry_ids",patient.activeEntryIds());
+   return Map.of("order",order,"safety",inputs,"patient",who);
   }
  }
 }

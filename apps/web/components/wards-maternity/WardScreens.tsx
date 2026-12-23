@@ -4,9 +4,10 @@
  * Their drawn head, buttons, columns and cards stay in place; no service lists handovers, ward orders or ward registers yet, so each shows one
  * honest "Not available yet" line and its buttons cannot be pressed (SpecPage). Contract sketches: docs/drawings/contracts-needed/14-wards-maternity.yaml.
  */
-import {Check,ClipboardList,FileText,FlaskConical,Printer,Plus} from "lucide-react";
+import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Play,Printer,Plus,Users} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
-import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
+import {Card,Empty,Head,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {readBoards} from "../../lib/beds/read-boards";
@@ -18,7 +19,9 @@ import {SpecPage,type PageSpec,type PageText} from "../drawn-work/DrawnWork";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {MaternityDrawn} from "./MaternityDrawn";
-import {wardViewPath,type WardView} from "./ward-routes";
+import {wardViewPath} from "./ward-routes";
+import {RegisterButtons,useStayFacts} from "./WardLists";
+import {ListButtons} from "../drawn-support/ListButtons";
 import {HANDOVER_CHANGED,PrintListButton,WardFormButton} from "./WardDialogs";
 import {useStaffNames} from "../signing/Signatures";
 import {showTime} from "../../lib/facility-profile";
@@ -54,7 +57,7 @@ export function WardViewScreen({view}:{view:"patients"|"handover"|"orders"|"regi
  if(view==="patients")return <div lang={l} data-ward-view={view}><WardShell><WardInpatients l={l}/></WardShell></div>;
  if(view==="stock")return <div lang={l} data-ward-view={view}><WardShell><WardStock l={l}/></WardShell></div>;
  if(view==="handover")return <div lang={l} data-ward-view={view}><WardShell>
-  <Head variant="stock" icon={FileText} title={w14(l,"Ward handover")} sub={l==="fr"?SPECS.handover.fr.sub:SPECS.handover.en.sub}/>
+  <Head variant="stock" icon={ArrowLeftRight} title={w14(l,"Ward handover")} sub={w14(l,"One writes, the next shift accepts.")}/>
   <div className="cx-row"><WardFormButton k="handover" l={l}/></div><WardNotes l={l}/><HandoverDetail l={l}/></WardShell></div>;
  return <div lang={l} data-ward-view={view}><WardShell><SpecPage spec={SPECS[view]} lang={l} variant="stock" notBuilt={l==="fr"?"Non connecté : aucun service pour cette étape.":"Not connected: no service exists for this step yet."}/></WardShell></div>;
 }
@@ -160,6 +163,7 @@ async function wardPatients():Promise<WardPatient[]|null>{
 /** Drawn "Tests, imaging and blood": the orders of the ward's patients, composed from the existing reads: the clinical order search (laboratory
  *  M11 and imaging M12, limited by the server to the reader's care scope and the module switches) and the blood bank requests (M15). A part
  *  the server refuses is said; nothing is invented. New orders are placed with the drawn buttons (laboratory order form, Send, Attach). */
+const ORDER_COLS:[string,string][]=[["Patient record","Dossier"],["Kind","Type"],["What is asked","Demande"],["State","État"]];
 function WardOrders({l}:{l:"en"|"fr"}){
  type Row={key:string;what:string;where:string;state:string;patientId:string;bed:string;at:string};
  const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);
@@ -188,13 +192,14 @@ function WardOrders({l}:{l:"en"|"fr"}){
  })();return()=>{live=false;};},[l]);
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  return <>
-  <Head variant="stock" icon={FlaskConical} title={w14(l,"Tests, imaging and blood")} sub={w14(l,"Ordered from the ward, with the result and its files.")}/>
+  <Head variant="stock" icon={FlaskConical} title={w14(l,"Tests, imaging and blood")} sub={tw(l,["Ordered from the ward and followed to the result.","Demandés du service, suivis au résultat."])}/>
   {/* div, not p: these buttons open a dialog, which may not stand inside a paragraph */}
-  <div className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/></div>
+  <div className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/>
+   <ListButtons l={l} file="ward-orders" title={["Tests, imaging and blood","Examens, imagerie et sang"]} cols={ORDER_COLS} rows={rows?rows.map(r=>[patientLabel(who[r.patientId],l)+" · "+r.bed,r.where,r.what,r.state]):undefined}/></div>
   {notes.map(n=><p key={n} className="fnote" role="status">{n}</p>)}
   <section className="cx-card cx-list" aria-label={w14(l,"Tests, imaging and blood")}>
-   <Table caption={w14(l,"Tests, imaging and blood")} cols={[w14(l,"What"),w14(l,"Where"),w14(l,"State"),tw(l,["Patient","Patient"])]}
-    rows={(rows??[]).map(r=>({key:r.key,cells:[r.what,r.where,r.state,r.bed+" · "+patientLabel(who[r.patientId],l)]}))}/>
+   <Table caption={w14(l,"Tests, imaging and blood")} cols={ORDER_COLS.map(c=>tw(l,c))}
+    rows={(rows??[]).map(r=>({key:r.key,cells:[<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><small> <BedMark/>{r.bed}</small></span>,r.where,r.what,r.state]}))}/>
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:rows.length===0?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
  </>;
@@ -210,9 +215,9 @@ function WardRegisters({l}:{l:"en"|"fr"}){
  const failed=c==="failed"?<Empty>{tw(l,["The ward figures could not be read for your role.","Les chiffres des services n’ont pas pu être lus pour votre rôle."])}</Empty>:c===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:null;
  const STAGE:Record<string,[string,string]>={PLANNED:["Planned","Prévues"],ACTIVE:["In hospital","Hospitalisés"],DISCHARGE_PLANNED:["Discharge planned","Sortie prévue"],DISCHARGED:["Discharged","Sortis"]};
  return <>
-  <Head variant="stock" icon={ClipboardList} title={w14(l,"Registers and reports")} sub={w14(l,"Documents first, then figures.")}/>
+  <Head variant="stock" icon={ChartColumn} title={w14(l,"Registers and reports")} sub={w14(l,"Documents first, then figures.")}/>
   <div className="cx-grid2">
-   <Card id="wr-docs" title={w14(l,"Documents")}><div className="cx-row"><PrintListButton l={l} source="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></div></Card>
+   <Card id="wr-docs" title={w14(l,"Documents")}><div className="cx-row"><RegisterButtons l={l}/><PrintListButton l={l} source="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></div></Card>
    <Card id="wr-ward" title={w14(l,"By ward")}>{failed??<Table caption={w14(l,"By ward")} cols={[tw(l,["Ward","Service"]),tw(l,["Beds","Lits"]),tw(l,["Occupied","Occupés"])]} numeric={[1,2]}
     rows={d!.byWard.map(x=>({key:x.wardId,cells:[x.ward,String(x.beds),String(x.occupied)]}))}/>}</Card>
    <Card id="wr-beds" title={w14(l,"Bed states")}>{failed??<Table caption={w14(l,"Bed states")} cols={[tw(l,["State","État"]),tw(l,["Beds","Lits"])]} numeric={[1]}
@@ -231,8 +236,8 @@ function WardStock({l}:{l:"en"|"fr"}){
  useEffect(()=>{if(!may){setRows([]);setNote(tw(l,["Your job may not send or read stock requests. Ask the head of the stock office.","Votre poste ne peut ni envoyer ni lire les demandes de stock. Adressez-vous au responsable du magasin."]));return;}
   let live=true;void (async()=>{
   try{
-   const units=await getRequestUnits();const out:StockRequestSummary[]=[];
-   for(const u of units.slice(0,20))out.push(...await listRequests({scope:"mine",unit:u.unitCode}));
+   const units=await getRequestUnits();
+   const out:StockRequestSummary[]=(await Promise.all(units.slice(0,20).map(u=>listRequests({scope:"mine",unit:u.unitCode})))).flat();
    const seen=new Set<string>();
    if(live)setRows(out.filter(r=>!seen.has(r.requestNo)&&seen.add(r.requestNo)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
   }catch(e){const f=failure(e);if(live){setRows([]);setNote(f.kind==="denied"?tw(l,["Stock requests could not be read for your role.","Les demandes de stock n’ont pas pu être lues pour votre rôle."]):tw(l,["The stock office service did not answer.","Le service du magasin n’a pas répondu."]));}}
@@ -241,12 +246,12 @@ function WardStock({l}:{l:"en"|"fr"}){
   PICKED:["Picked","Préparée"],ISSUED:["Issued","Délivrée"],PART_ISSUED:["Part issued","Partiellement délivrée"],RECEIVED:["Received","Reçue"],CANCELLED:["Cancelled","Annulée"]};
  const state=(s:string)=>tw(l,ST[s]??[s,s]);
  return <>
-  <Head variant="stock" icon={FileText} title={w14(l,"Stock requests")} sub={w14(l,"What the ward asks the stock office for.")}/>
+  <Head variant="stock" icon={Package} title={w14(l,"Stock requests")} sub={w14(l,"Ward supplies from the stock office.")}/>
   {may&&<div className="cx-row"><WardFormButton k="stock" l={l}/></div>}
   {note&&<p className="fnote" role="status">{note}</p>}
   <section className="cx-card cx-list" aria-label={w14(l,"Stock requests")}>
-   <Table caption={w14(l,"Stock requests")} cols={[w14(l,"Request"),w14(l,"Item"),w14(l,"State"),""]}
-    rows={(rows??[]).map(r=>({key:r.requestNo,cells:[r.requestNo,String(r.lineCount)+" "+tw(l,r.lineCount===1?["line","ligne"]:["lines","lignes"]),state(r.status),""]}))}/>
+   <Table caption={w14(l,"Stock requests")} cols={[w14(l,"Reference"),w14(l,"Ward"),w14(l,"Item"),w14(l,"State"),""]}
+    rows={(rows??[]).map(r=>({key:r.requestNo,cells:[r.requestNo,r.unitCode||"—",String(r.lineCount)+" "+tw(l,r.lineCount===1?["line","ligne"]:["lines","lignes"]),state(r.status),""]}))}/>
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:rows.length===0&&!note?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
  </>;
@@ -280,18 +285,21 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  // HAZ-24: two inpatients of the same name are both marked, also when a search shows only one of them.
  const same=sameNames(list.map(r=>r.patientId),id=>who[id]);
  const shown=list.filter(r=>!q.trim()||(r.bed+" "+patientLabel(who[r.patientId],l)).toLowerCase().includes(q.trim().toLowerCase()));
- const ST:Record<string,[string,string]>={OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
+ // The bed service answers IN_SERVICE or OUT_OF_SERVICE for the bed; every row here is a bed with a patient in it.
+ const ST:Record<string,[string,string]>={IN_SERVICE:["In bed","Au lit"],OUT_OF_SERVICE:["In bed; bed out of service","Au lit ; lit hors service"],OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
+ const facts=useStayFacts(l,list.flatMap(r=>r.encounterId?[r.encounterId]:[]),false);const why=(r:R)=>(r.encounterId&&facts[r.encounterId.toLowerCase()]?.reason)||"—";
+ const cols:[string,string][]=[["Bed","Lit"],["Patient","Patient"],["Reason","Motif"],["Alerts","Alertes"],["State","État"]];
  const open=(r:R)=>wardViewPath("record")+"?"+new URLSearchParams({patientId:r.patientId,bed:r.bed,...(r.encounterId?{encounter:r.encounterId}:{})}).toString();
  return <>
-  <Head variant="stock" icon={ClipboardList} title={tw(l,["Inpatients","Patients hospitalisés"])} sub={tw(l,["By bed.","Par lit."])}/>
-  <p className="cx-row"><input type="search" value={q} onChange={e=>setQ(e.currentTarget.value)} placeholder={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])} aria-label={tw(l,["Search","Rechercher"])}/></p>
+  <Head variant="stock" icon={Users} title={tw(l,["Inpatients","Patients hospitalisés"])} sub={tw(l,["By bed.","Par lit."])}/>
   {rows==="failed"&&<p className="fnote" role="status">{tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])}</p>}
   <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
-   <div className="list-rows-wrap"><table className="list-rows"><caption className="sr-only">{tw(l,["Inpatients","Patients hospitalisés"])}</caption>
-    <thead><tr>{[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]].map(c=><th key={c[0]} scope="col">{tw(l,c as [string,string])}</th>)}<th scope="col"><span className="sr-only">{tw(l,["Open","Ouvrir"])}</span></th></tr></thead>
-    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}<SameNameNote is={same.get(r.patientId)} lang={l}/></td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
-     <td data-action=""><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
+   <div className="cx-bar fil"><SearchBox value={q} onChange={setQ} label={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])}/>{Array.isArray(rows)&&<span className="cx-count">{shown.length} / {list.length}</span>}</div>
+   {shown.length>0&&<Table caption={tw(l,["Inpatients","Patients hospitalisés"])} cols={[...cols.map(c=>tw(l,c)),""]} rows={shown.map(r=>({key:r.key,cells:[
+     <span key="b"><BedMark/>{r.bed}</span>,<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><SameNameNote is={same.get(r.patientId)} lang={l}/></span>,why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE),
+     <a key="o" className="button-secondary b" href={open(r)}><Play aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></a>]}))}/>}
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
+  <div className="cx-row"><ListButtons l={l} file="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={cols} rows={Array.isArray(rows)?shown.map(r=>[r.bed,patientLabel(who[r.patientId],l),why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE)]):undefined}/></div>
  </>;
 }

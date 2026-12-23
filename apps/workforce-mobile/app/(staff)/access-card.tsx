@@ -9,6 +9,8 @@ import { Field, useAnnounce } from '../../src/g7/ui';
 import { newIdempotencyKey } from '../../src/g5/api';
 import { normaliseCardCode, redeemAccessCard, type AccessCardRedemption } from '../../src/accessCard/api';
 import { useT } from '../../src/i18n/accessCard';
+import { NotInMedicuria } from '../../src/medicuria/gateway';
+import { errMsg } from '../../src/g4/ui';
 
 /** Nurse: scan a printed patient access card → the holder joins the triage worklist (POST /access-cards/{code}/redeem). */
 export default function AccessCardScan() {
@@ -37,7 +39,7 @@ export default function AccessCardScan() {
       haptic('called');
       announce(`${r.already_open ? t.alreadyOpen : t.issued}. ${t.ticket} ${r.ticket}. ${r.patient.full_name}.`);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : t.error;
+      const msg = e instanceof NotInMedicuria ? t.notYet : errMsg(e, t.error);
       setError(msg); announce(msg); haptic('moved');
     } finally { setBusy(false); }
   };

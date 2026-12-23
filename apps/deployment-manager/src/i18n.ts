@@ -1,3 +1,4 @@
+/** Words of the deployment manager in English and French. */
 import type {Language} from "./model";
 
 const en = {

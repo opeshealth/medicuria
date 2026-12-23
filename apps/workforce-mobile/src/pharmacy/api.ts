@@ -21,17 +21,24 @@ export type DispenseStatus =
 export interface QueueRow {
   orderRef: string; patientRef: string; patientLabel: string | null; orderVersion: number; productCode: string; quantity: number | string;
   unit: string | null; priority: string | null; status: string; dispenseCount: number; latestDispenseStatus: string | null; latestDispenseId: string | null;
+  /** Set when another medicine was approved in place of the prescribed one. */
+  approvedSubstitutionId?: string | null;
 }
 /** GET pharmacy/orders/{order}/dispenses row (DispenseService.dispensesOf). */
 export interface DispenseRow {
   dispenseId: string; orderRef: string; productCode: string; batchId: string; batchNo: string; expiryDate: string; locationCode: string;
   quantity: number | string; unit: string; status: DispenseStatus; stopRequested: boolean; witnessRequired: boolean; reservedAt: string;
+  givenInErrorAt?: string | null;
 }
 /** GET pharmacy/stock row. */
 export interface StockRow {
   batchId: string; productCode: string; batchNo: string; expiryDate: string; unit: string | null; status: string;
   locationCode: string | null; onHand: number | string | null; reserved: number | string | null; available: number | string | null;
+  /** Every code that names this medicine (the list's entry and its product code). */
+  medicineCodes?: string[] | null;
 }
+/** A batch may be saved under the medicine's other code than the prescription. */
+export const sameMedicine = (b: StockRow, productCode: string) => [b.productCode, ...(b.medicineCodes ?? [])].some((c) => c.toUpperCase() === productCode.toUpperCase());
 
 // ---------------------------------------------------------------- reads
 
@@ -87,7 +94,9 @@ async function send<T>(step: string, path: string, body?: unknown): Promise<T> {
 }
 
 /** POST pharmacy/dispenses {orderRef, productCode, quantity, unit, locationCode, substitutionId?} (pharmacy.reserve). Quantity may be part of the order. */
-export function reserve(row: QueueRow, quantity: string, locationCode: string) {
+export async function reserve(row: QueueRow, quantity: string, locationCode: string) {
+  // The changed medicine has its own checks to read, which only the computer shows: the phone never prepares the replaced one instead.
+  if (row.approvedSubstitutionId) throw new ApiError(422, 'substitution_on_computer', { error: 'substitution_on_computer' });
   return send<{ dispenseId: string; batchId: string; status: DispenseStatus }>(`reserve:${row.orderRef}`, 'pharmacy/dispenses',
     { orderRef: row.orderRef, productCode: row.productCode, quantity, unit: row.unit, locationCode });
 }
@@ -99,11 +108,11 @@ export const prepare = (id: string, checks: string[]) => send<{ status: Dispense
 export const consume = (id: string) => send<{ status: DispenseStatus; denialCode?: string | null }>(`consume:${id}`, `pharmacy/dispenses/${seg(id)}/release-consumption`);
 /** POST pharmacy/dispenses/{id}/status-lookup, no body (medication:release:read). */
 export const statusLookup = (id: string) => send<{ status: DispenseStatus }>(`lookup:${id}`, `pharmacy/dispenses/${seg(id)}/status-lookup`);
-/** POST pharmacy/dispenses/{id}/handover {recipientRef, recipientCheckCode, quantity, instructionsAcknowledged, witnessId?, occurredAt} (pharmacy.dispense). */
-export function handover(id: string, h: { recipientRef: string; recipientCheckCode: string; quantity: string; instructionsAcknowledged: boolean; witnessId?: string | null }) {
+/** POST pharmacy/dispenses/{id}/handover {recipientRef, recipientCheckCode, quantity, instructionsAcknowledged} (pharmacy.dispense). A medicine that needs a witness is handed over on the pharmacy computer. */
+export function handover(id: string, h: { recipientRef: string; recipientCheckCode: string; quantity: string; instructionsAcknowledged: boolean }) {
   return send<{ status: DispenseStatus }>(`handover:${id}`, `pharmacy/dispenses/${seg(id)}/handover`, {
     recipientRef: h.recipientRef.trim(), recipientCheckCode: h.recipientCheckCode, quantity: h.quantity,
-    instructionsAcknowledged: h.instructionsAcknowledged, witnessId: h.witnessId?.trim() ? h.witnessId.trim() : null, occurredAt: new Date().toISOString(),
+    instructionsAcknowledged: h.instructionsAcknowledged, witnessId: null,
   });
 }
 /** POST pharmacy/dispenses/{id}/handover-confirmation, no body (medication:release:confirm): resend the confirmation to the prescriber. */

@@ -1,5 +1,7 @@
 # MEDICURIA — Project Memory, Vision & Engineering Constitution
 
+> **Older document.** Parts of it are wrong now. For the product, read [00-product.md](../spec/00-product.md).
+
 **Product name update, 2 December 2026.** The platform is Medicuria. Its website is https://medicuria.com and its repository is https://github.com/Opesware-Technologies/medicuria.
 
 **Document:** MEDICURIA-PM-001 · **Version:** 1.1 · **Recorded:** 31 October 2026 (Africa/Douala)\

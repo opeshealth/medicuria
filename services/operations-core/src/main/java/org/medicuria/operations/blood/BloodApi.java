@@ -10,6 +10,9 @@ import org.medicuria.operations.WorkforceAdmission;
 import org.medicuria.operations.domain.WorkflowViolation;
 import static org.medicuria.operations.blood.BloodModels.*;
 
+/**
+ * Addresses of the blood bank: units, custody and safety policy. The person's rights are read again for every request, not taken from the token alone.
+ */
 @RestController
 @RequestMapping("/api/v1/operations/M15")
 public final class BloodApi {

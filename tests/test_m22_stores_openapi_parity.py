@@ -26,7 +26,7 @@ class M22StoresContractTest(unittest.TestCase):
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(set().union(*(java_routes(a) for a in self.apis)), contract)
-        self.assertEqual(112, len(contract))  # StockOfficeReadsApi (drawn office figures and the invoice with lines) and StockControlApi + StockOfficeApi + StockLinkedRecordsApi incl. the V524 drawn-completion office section, StockOfficeCommandsApi and StockOfficeFormsApi (round 2); kept equal to the controller route count
+        self.assertEqual(114, len(contract))  # StockOfficeReadsApi (drawn office figures and the invoice with lines) and StockControlApi + StockOfficeApi + StockLinkedRecordsApi incl. the V524 drawn-completion office section, StockOfficeCommandsApi and StockOfficeFormsApi (round 2); kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -74,6 +74,7 @@ class M22StoresContractTest(unittest.TestCase):
             "InspectionRequest": ("storeCode", "kind", "result", "note", "commandId"),
             "DisposalRequest": ("itemId", "lot", "bin", "quantity", "reason", "method", "commandId"),
             "RecallRequest": ("lot", "reason", "commandId"),
+            "RecallAnswerRequest": ("unitCode", "quantityFound", "commandId"),
             "PeriodRequest": ("month", "commandId"),
             "ItemProfileRequest": ("titleFr", "purchaseUnit", "issueUnit", "packFactor", "lotTracked", "expiryTracked", "sterile", "hazardous", "assetFlag", "freezeSensitive", "venClass", "abcClass", "barcode", "storageCondition", "defaultStore", "defaultZone", "defaultRack", "defaultShelf", "defaultBin", "preferredSupplierRef", "leadTimeDays", "safetyStock", "minimumLevel", "commandId"),
             "FreezeRequest": ("reason", "commandId"),
@@ -106,7 +107,7 @@ class M22StoresContractTest(unittest.TestCase):
             records["DispositionRequest"],
             records["TemperatureRequest"], records["ParRequest"], records["CupboardRequest"], records["KitRequest"],
             records["DonationRequest"], records["LoanRequest"], records["ComplaintRequest"], records["InspectionRequest"],
-            records["DisposalRequest"], records["RecallRequest"], records["PeriodRequest"],
+            records["DisposalRequest"], records["RecallRequest"], records["RecallAnswerRequest"], records["PeriodRequest"],
             ("commandId",), ("accept", "commandId"),
             ("commandId", "note"), ("decision", "commandId"), ("itemId", "lot", "commandId"),
             ("reason", "commandId"), ("lot", "reason", "commandId"),

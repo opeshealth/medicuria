@@ -244,6 +244,14 @@ final class PatientRegistryHttpPgIntegrationTest {
    var mine=call("GET","/api/v1/clinical/patients/names?ids="+p+","+q+","+UUID.randomUUID(),tok("ALICE"),null);
    assertEquals(200,mine.statusCode(),mine.body());
    assertTrue(mine.body().contains("List First")&&mine.body().contains("List Second"),mine.body());
+   for(String comma:List.of("%2C","%2c")){
+    var encoded=call("GET","/api/v1/clinical/patients/names?ids="+p+comma+q,tok("ALICE"),null);
+    assertEquals(200,encoded.statusCode(),encoded.body());
+    assertEquals(call("GET","/api/v1/clinical/patients/names?ids="+p+","+q,tok("ALICE"),null).body(),encoded.body(),"an encoded comma is the same list");
+    assertFalse(call("GET","/api/v1/clinical/patients/names?ids="+p+comma+q,tok("ELSE"),null).body().contains(p));
+    assertEquals(200,call("GET","/api/v1/clinical/patients/names?ids="+String.join(comma,Collections.nCopies(50,p)),tok("ALICE"),null).statusCode());
+    assertEquals(400,call("GET","/api/v1/clinical/patients/names?ids="+String.join(comma,Collections.nCopies(51,p)),tok("ALICE"),null).statusCode());
+   }
    var other=call("GET","/api/v1/clinical/patients/names?ids="+p,tok("ELSE"),null);
    assertEquals(200,other.statusCode(),other.body());assertFalse(other.body().contains(p),"another facility's patient is left out");
    assertEquals(400,call("GET","/api/v1/clinical/patients/names",tok("ALICE"),null).statusCode());

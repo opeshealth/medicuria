@@ -11,10 +11,10 @@ import type {ReactNode} from "react";
 // Every screen below is loaded on its own, with its own stylesheet (see ./screens).
 import {
  ClinicalReadWorkspace,StaffPreferences,TriageQueueWorkspace,TriageReassessmentReview,LongitudinalReadWorkspace,SharedOps001Workspace,
- InboxNotificationDetail,NotificationWorkbench,SchedulingWorkbench,ReferralWorkbench,GovernedConfigPanel,ProxyAccessWorkbench,M14Workbench,
+ InboxNotificationDetail,NotificationWorkbench,SchedulingWorkbench,ReferralWorkbench,GovernedConfigPanel,ProxyAccessWorkbench,M14Workbench,TheatreNotices,
  SpecialtyPackageScreen,DrawnInsurance,BloodBankWorkbench,SpecialtyWorkbench,BillingWorkbench,M36Workbench,RegistryWorkbench,
  PatientIdentityPanel,BedBoard,EncounterOverview,EncounterWorklist,AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,
- DiagnosisWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardRoundPage,
+ DiagnosisWorkbench,PharmacyWorkbench,PharmacyDrawnPage,DepartmentStockRequests,LabDrawnScreen,NursingWorkbench,WardNurses,WardRoundPage,
  ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
  TriageAssessmentWorkspace,NoteWorkbench,ObservationCapture,AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue,ObservationWorkspace,
  IntegrationWorkbench,OperationsWorkbench,TransportBoardPanel,MaintenancePanel,MortuaryWorkbench,TemplateDesigner,TemplatePreview,DocumentArchive,
@@ -177,8 +177,17 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // <total-pharmacy-lab> Pharmacist (R11) and laboratory (R15): only the drawn pages are reachable (owner, 13 Dec 2026: "a TOTAL REPLACEMENT of UI";
  // "if the drawing doesn't have it, the dashboard shouldn't have it"). A screen the drawing does not have is not reachable for these roles.
  const drawnRole=dashboardProfile(shellState.roleProfile);
-  // Drawn Notifications (the shared layer of drawings 1 to 8: bell page, preview, settings) for every role, before the total-replacement branches below refuse it: the pharmacist's and laboratory's drawn menus refuse M37 on their own routes, and the bell must open the drawn page. The older inbox workbench stays for M37-S03/S04 and detail links.
-  if(screenId==="M37-S01"||screenId==="M37-S02"){const m37=shellState.statuses.M37;if(m37==="role"||m37==="off")redirect("/workforce?refused=1");return <DoctorNotifications/>;}
+  // The administrators' menu opens the list drawn for them (drawing 15: no preview beside it, so nothing twice). The bell (?item=, ?view=all) opens the shared page with its filters.
+  const m37Admin=(screenId==="M37-S01"||screenId==="M37-S02")&&shellState.statuses.M37!=="role"&&shellState.statuses.M37!=="off"?adminItProfile(shellState.roleProfile):null;
+  if(m37Admin){const asked=await searchParams;if(!asked?.notification&&!asked?.item&&asked?.view!=="all")return <AdminItWithClassic screenId={screenId} profile={m37Admin}/>;}
+  // Drawn Notifications (the shared layer of drawings 1 to 8: bell page, preview, settings) for every role, before the total-replacement branches below refuse it: the pharmacist's and laboratory's drawn menus refuse M37 on their own routes, and the bell must open the drawn page. The older inbox workbench stays for M37-S03/S04; one notification (?notification=, see lib/notification-links.ts) opens on its own page.
+  if(screenId==="M37-S01"||screenId==="M37-S02"){const m37=shellState.statuses.M37;if(m37==="role"||m37==="off")redirect("/workforce?refused=1");
+   const notification=screenId==="M37-S02"?(await searchParams)?.notification:undefined;
+   // The theatre jobs have their own drawn list (13-theatre.html). The bell (?item=, ?view=all) opens the shared page.
+   if(notification===undefined&&theatreViewerRole(drawnRole)){const asked=await searchParams;if(!asked?.item&&asked?.view!=="all")return <TheatreNotices/>;}
+   if(notification===undefined)return <DoctorNotifications/>;
+   if(typeof notification!=="string"||!validRecordId.test(notification))notFound();
+   return <InboxNotificationDetail key={notification} id={notification}/>;}
  // A pharmacy technician who dispenses (their menu is R12) works on the pharmacist's drawn pages. Their stores and
  // procurement pages (M21, M22-S01) stay the ones they had, stock requests open the department page, and a page the drawing does not have (Help) opens below.
  const pharmacyTechnician=drawnRole==="R12"&&shellState.pharmacyDispenser==="technician";
@@ -353,6 +362,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
  if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>;
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
+ // "Nurse assignments" of the wards menu opens M10-S01: who looks after whom and the load per nurse stand first, for whoever may read them.
+ if(screenId==="M10-S01")return <>{!nurse&&<WardNurses/>}<NursingWorkbench screen="M10-S01"/></>;
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M07")return screenId==="M07-S05"?<TabbedScreenStack tabs={[
@@ -383,15 +394,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  if(screen.module==="M33")return <M33Workstation screen={screenId} profile={adminItProfile(shellState.roleProfile)}/>;
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
- // M37: live delivery inbox, detail/ack, templates and consent, failures and escalation through the allow-listed operations proxy.
- if(screen.module==="M37"){
-  const notification=screenId==="M37-S02"?(await searchParams)?.notification:undefined;
-  if(notification!==undefined){
-   if(typeof notification!=="string"||!validRecordId.test(notification))notFound();
-   return <InboxNotificationDetail key={notification} id={notification}/>;
-  }
-  return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
- }
+ // M37: templates and consent, failures and escalation (the inbox and one notification are answered above) through the allow-listed operations proxy.
+ if(screen.module==="M37")return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){

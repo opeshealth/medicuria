@@ -7,8 +7,6 @@
 #   class:<Name>     named by no tools/pg_required file that a workflow passes to tools/assert_surefire_ran.py
 #   switch:<NAME>    read by test sources but set by no workflow, so the classes behind it skip in every lane
 # Nothing listed here is verified or accepted; these classes are NOT evidence until a guarded lane runs them.
-class:AuditManifestReadTest | services/audit-core: listed in tools/pg_required/audit-core.txt but no workflow passes a file naming it to the skip guard
-class:AuditPgIntegrationTest | services/audit-core: listed in tools/pg_required/audit-core.txt but no workflow passes a file naming it to the skip guard
 class:CellIsolationPgTest | services/cell-lifecycle-core: listed in tools/pg_required/cell-lifecycle-core.txt but no workflow passes a file naming it to the skip guard
 class:ContentPgIntegrationTest | services/clinical-content-core: listed in tools/pg_required/clinical-content-core.txt but no workflow passes a file naming it to the skip guard
 class:FleetPgIntegrationTest | services/cell-lifecycle-core: listed in tools/pg_required/cell-lifecycle-core.txt but no workflow passes a file naming it to the skip guard
@@ -22,7 +20,6 @@ class:SpecialtyStatisticsPgIntegrationTest | services/specialty-core: listed in 
 class:StockListPgIntegrationTest | services/clinical-content-core: listed in tools/pg_required/clinical-content-core.txt but no workflow passes a file naming it to the skip guard
 class:TypedRecordPgIntegrationTest | services/specialty-core: listed in tools/pg_required/specialty-core.txt but no workflow passes a file naming it to the skip guard
 workflow:m30-content-ci.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green
-workflow:m34-audit-pg18.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green
 workflow:m35-integration-pg18.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green
 workflow:m38-device-client-ci.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green
 workflow:m38-offline-ci.yml | sets a PG test switch and runs Maven without the skip guard; a skipped class leaves the lane green

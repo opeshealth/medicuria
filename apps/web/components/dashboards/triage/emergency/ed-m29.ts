@@ -9,7 +9,7 @@ import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 
 export type Level="NORMAL"|"ALERT"|"MASS_CASUALTY";
-export type Status={level:Level;kind?:string;incident?:string;location?:string;expectedCasualties?:number|null;changedAt?:string;version:number;canDeclare:boolean};
+export type Status={level:Level;kind?:string;incident?:string;location?:string;expectedCasualties?:number|null;changedAt?:string;version:number;canDeclare:boolean;/** Only who may declare fully lowers the level; absent from an older service. */canStandDown?:boolean};
 export type Change=Status&{reason:string;recordedAt:string};
 export type Casualty={casualtyId:string;tag:string;tagNumber:number;triageTag:string;sex:string|null;estimatedAge:number|null;description:string|null;disposition:string;version:number;registeredAt:string;
  /** 10-H7: the patient record the casualty was identified as (IDENTIFY command), when known. */
@@ -32,11 +32,11 @@ export async function call<T>(method:"GET"|"POST",path:string,body?:unknown):Pro
  }catch{return {ok:false,status:0,code:"unreachable"};}
 }
 
-export type MassState={status:Status|null|"denied"|"unavailable";history:Change[]|null;board:Board|null|"denied";reload:()=>void};
+export type MassState={status:Status|null|"denied"|"unavailable";history:Change[]|null|"unread";board:Board|null|"denied";reload:()=>void};
 /** Reads the status, then (only if the status is readable) its history and the casualty board. */
 export function useMass(withBoard=true):MassState{
  const [status,setStatus]=useState<Status|null|"denied"|"unavailable">(null);
- const [history,setHistory]=useState<Change[]|null>(null);
+ const [history,setHistory]=useState<Change[]|null|"unread">(null);
  const [board,setBoard]=useState<Board|null|"denied">(null);
  const [tick,setTick]=useState(0);
  const reload=useCallback(()=>setTick(n=>n+1),[]);
@@ -49,7 +49,7 @@ export function useMass(withBoard=true):MassState{
    if(!st.ok||!withBoard)return;
    const [h,b]=await Promise.all([call<{changes:Change[]}>("GET","emergency-status/history"),call<Board>("GET","casualties")]);
    if(!live)return;
-   setHistory(h.ok&&Array.isArray(h.data.changes)?h.data.changes:null);
+   setHistory(h.ok&&Array.isArray(h.data.changes)?h.data.changes:"unread");
    setBoard(b.ok?b.data:"denied");
   })();
   return ()=>{live=false;};

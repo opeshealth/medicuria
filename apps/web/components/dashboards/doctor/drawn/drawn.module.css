@@ -27,6 +27,13 @@
 .headActs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .root.root .pg :global(.g4head){justify-content:space-between}
 .links{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px}
+/* The head's day button as drawn (icon, "Today, 4 Dec 2026", chevron); the date box lies invisible over it. Same size as the day chip of the other pages. */
+.day.day{position:relative;display:inline-flex;margin:0;align-items:center;gap:10px;min-height:46px;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+.day:hover{background:var(--surface-subtle)}
+.day:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.day input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
+@media(max-width:767px){.day.day{min-height:48px}}
+@media(forced-colors:active){.day{border-color:CanvasText}}
 
 /* .sm: the drawing's 33px button is the 32px row control; a page action is 44px (HANDOVER 3.4), 48px on a phone. */
 .root.root :global(.sm){height:auto;min-height:44px;line-height:normal;overflow-wrap:normal;cursor:pointer;text-decoration:none}
@@ -141,7 +148,7 @@
 .sum td{padding:6px 8px;border-top:1px solid var(--border)}
 .sum td:last-child,.sum th:last-child{text-align:end;font-variant-numeric:tabular-nums}
 .sum tbody td:last-child{font-weight:700}
-.sum tfoot th,.sum tfoot td{border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
+.sum tfoot th,.sum tfoot td{background:var(--surface-subtle);border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
 .barRow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
 .track{background:var(--neutral-bg);border-radius:4px;height:10px;overflow:hidden}
 .fill{display:block;height:10px;border-radius:4px}
@@ -226,6 +233,7 @@ form.card{padding:20px}
 .dl td{height:44px;padding:0 14px;border-bottom:1px solid var(--border)}
 .sheet{border:1px solid var(--border-strong);padding:26px 30px;background:var(--paper)}
 .sheetTitle{display:block;text-align:center;font-size:16px;margin:12px 0 4px;text-transform:uppercase;font-weight:700}
+.sheetTitle svg{width:1.1em;height:1.1em;margin-right:6px;vertical-align:-.15em}
 .sheet h3{margin:6px 0 10px;font-size:16px;text-align:center;color:var(--navy)}
 .sheet h4{margin:14px 0 6px;font-size:14px;color:var(--navy)}
 .sheet p{margin:0 0 8px;font-size:14px}

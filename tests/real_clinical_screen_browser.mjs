@@ -174,5 +174,5 @@ try{
 const results={canonicalRegisteredRoutes:registered.length,workspaceHomeNavigationVerified:true,screens:screens.length,viewportCases:views.length,expectedViewportCases:screens.length*3,apiChecks,scopeRefusals,redirects:verifiedRedirects,images:samples.length,errors,clinicalCertification:"DENIED",limits:["No deployed OIDC session issuer","No configured real clinical cell in tests","Clinical field dictionaries and clinical mutation APIs unfinished"]};
 writeFileSync(resolve(folder,"real-screen-browser.json"),JSON.stringify(results,null,2)+"\n");
 console.log(JSON.stringify({screens:results.screens,viewports:results.viewportCases,apiChecks:results.apiChecks,redirects:results.redirects,errors:errors.length,samples:results.images},null,2));
+assert.deepEqual(errors,[]); // first: names the screen, the width and the issue in the log
 assert.equal(results.viewportCases,results.expectedViewportCases);
-assert.deepEqual(errors,[]); // names the screen and the issue in the log

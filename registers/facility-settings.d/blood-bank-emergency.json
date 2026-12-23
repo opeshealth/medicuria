@@ -1,0 +1,20 @@
+[
+ {
+  "key": "blood_lab_one_person_allowed",
+  "module": "M15",
+  "labelEn": "One person may record and validate a blood group or a cross-match (1 = yes, 0 = no)",
+  "labelFr": "Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "AABB Technical Manual: a second person checks a blood group and a cross-match, so the default is 0. 1 lets a shift with one technician go on; the row is stamped, and another person confirms it afterwards. The database reads the same setting (V1334). The independent receiver at issue and the two bedside checks do not change."
+ }
+]

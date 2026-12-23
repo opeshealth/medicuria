@@ -1,4 +1,5 @@
 "use client";
+/** Prints a document filled from a real record. When the record cannot be read, the page says why instead of printing an empty form. */
 import {Languages,Printer} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {OutsideShell} from "../app-shell/ShellControls";

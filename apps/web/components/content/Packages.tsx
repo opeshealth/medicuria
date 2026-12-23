@@ -7,7 +7,7 @@ import {enumLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,severityWord,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {ApprovalRuleNote,useApprovalRule} from "./approval-rule";
-import {FacilityDateTimeInput,StructuredInspector,facilityNowInput} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,StructuredInspector,facilityNowInput} from "../dashboards/kit";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;sourceAttribution:string;effectiveFrom:string;effectiveTo:string|null;
  previousId:string|null;authorId:string;version:number;updatedAt:string;definition?:any;goldenCases?:any[]};
@@ -77,7 +77,7 @@ function Inner(){
     </div>
     <div className={styles.actions}>
      <ActionButton icon={FilePlus2} label={t("pk.create")} reason={createReason} busy={busy} onClick={()=>void run<Pkg>(()=>call("POST","packages",{key:createKey.current,body:{packageKey:f.key,definition:def.value,sourceAttribution:f.source.trim(),
-      dependsOn:deps.map(k=>({type:"CODE_SYSTEM",key:k})),effectiveFrom:new Date(f.from).toISOString(),effectiveTo:f.to?new Date(f.to).toISOString():null,goldenCases:goldenParsed}}),d=>{createKey.current=newKey();setSel(d.id);setDone(t("pk.create"));})}/>
+      dependsOn:deps.map(k=>({type:"CODE_SYSTEM",key:k})),effectiveFrom:new Date(facilityInputToIso(f.from)).toISOString(),effectiveTo:f.to?new Date(facilityInputToIso(f.to)).toISOString():null,goldenCases:goldenParsed}}),d=>{createKey.current=newKey();setSel(d.id);setDone(t("pk.create"));})}/>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit({def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN})}><FileText aria-hidden="true"/>{t("pk.template")}</button>
     </div>
    </form></>}

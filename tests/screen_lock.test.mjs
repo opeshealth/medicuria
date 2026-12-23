@@ -6,7 +6,7 @@ import {existsSync,readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {ACTIVITY_EVENTS,LOCKED_MARKER,SCREEN_LOCK_ROUTE,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent,unlockAnswer} from "../apps/web/components/app-shell/screen-lock.mjs";
+import {ACTIVITY_EVENTS,LOCKED_MARKER,SCREEN_LOCK_ROUTE,idleDelay,idleLeft,joinTabs,lastUsedEntry,leftUnused,lockChange,lockMarkerPresent,unlockAnswer} from "../apps/web/components/app-shell/screen-lock.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=p=>readFileSync(path.join(root,p),"utf8");
@@ -127,19 +127,51 @@ test("the idle clock belongs to one sign-in: a new sign-in on a shared computer 
  assert.match(read("apps/web/app/api/operations/auth/logout/route.ts"),/clearScreenLock\(response\)/);
 });
 
+test("a page opened again after the idle time, with every page closed, locks at once; the right PIN and another person's sign-in do not",()=>{
+ const now=1_000_000_000,five=300_000;
+ assert.equal(leftUnused(now,five,lastUsedEntry("a",now-five),"a"),true);
+ assert.equal(leftUnused(now,five,lastUsedEntry("a",now-five+1),"a"),false,"still inside the hospital's minutes");
+ assert.equal(leftUnused(now,five,lastUsedEntry("b",now-3_600_000),"a"),false,"a new sign-in never starts locked");
+ assert.equal(leftUnused(now,five,null,"a"),false);
+ assert.equal(leftUnused(now,five,lastUsedEntry(null,now-3_600_000),null),false,"without a known sign-in nothing is judged");
+ const shell=read("apps/web/components/app-shell/AppShell.tsx");
+ assert.match(shell,/if\(leftUnused\(Date\.now\(\),idleMs,before,signInTag\)\)void lockRef\.current\(\);else\{used\(\);check\(\);\}/);
+ // Both ways out of the lock store the time of the PIN; without it the next page would lock again.
+ assert.match(shell,/setLocked\(false\);setLockEnded\(false\);[\s\S]{0,400}setItem\(LAST_USED_STORE,lastUsedEntry\(signInTag,Date\.now\(\)\)\)/);
+ assert.match(read("apps/web/app/locked/LockedPage.tsx"),/type==="unlocked"\)localStorage\.setItem\(LAST_USED_STORE,lastUsedEntry\(tag,Date\.now\(\)\)\)/);
+});
+
 test("other tabs follow the lock and open again only for the same sign-in",()=>{
  assert.equal(lockChange({marked:true,locked:false,message:null,tag:"a"}),"lock");
  assert.equal(lockChange({marked:true,locked:true,message:{type:"unlocked",tag:"a"},tag:"a"}),"none","a message alone opens nothing while the lock stands");
  assert.equal(lockChange({marked:false,locked:true,message:{type:"unlocked",tag:"a"},tag:"a"}),"open");
  assert.equal(lockChange({marked:false,locked:true,message:{type:"unlocked",tag:"b"},tag:"a"}),"reload","someone else's sign-in never shows this work");
  assert.equal(lockChange({marked:false,locked:true,message:null,tag:"a"}),"reload");
+ assert.equal(lockChange({marked:false,locked:false,message:{type:"signedOut",tag:"a"},tag:"a"}),"reload","signed out in another tab: an open tab closes too");
+ assert.equal(lockChange({marked:false,locked:false,message:{type:"signedOut",tag:"b"},tag:"a"}),"none","the sign-out of another sign-in changes nothing here");
  assert.equal(lockChange({marked:false,locked:true,message:{type:"unlocked",tag:null},tag:null}),"reload");
+});
+
+test("a tab that signs out tells the others and never itself, so it leaves the page once",async()=>{
+ const own=[],other=[];let heard;const arrived=new Promise(go=>{heard=go;});
+ const here=joinTabs(m=>own.push(m)),there=joinTabs(m=>{other.push(m);heard();});
+ try{
+  here.tell({type:"signedOut",tag:"a"});await arrived;await new Promise(go=>setTimeout(go,50));
+  assert.deepEqual(other,[{type:"signedOut",tag:"a"}]);
+  assert.deepEqual(own,[],"its own sign-out would read the page again while it goes to the sign-in page");
+ }finally{here.leave();there.leave();}
+ assert.doesNotThrow(()=>{const none=joinTabs(()=>{},null);none.tell({type:"locked"});none.leave();},"a browser without channels");
+ for(const f of ["apps/web/components/app-shell/AppShell.tsx","apps/web/app/locked/LockedPage.tsx"]){
+  const src=read(f);
+  assert.doesNotMatch(src,/new BroadcastChannel/,f+": a second channel object would hear the first");
+  assert.equal(src.match(/joinTabs\(/g).length,1,f);assert.match(src,/tabs\.current\?\.tell\(\{type,tag/,f);
+ }
 });
 
 test("a refresh while locked shows the lock page alone and keeps the session; without the marker it is the sign-in page",async()=>{
  const file=path.join(root,"apps/web/proxy.ts");
  const js=ts.transpileModule(readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const mod={exports:{}};
+ const mod={exports:{}};let refused=false,secret="s";
  class Reply{constructor(body,init){this.kind="reply";this.status=init.status;this.headers=new Headers(init.headers);}
   static make(kind,to){return {kind,to:String(to??""),headers:new Headers()};}
   static rewrite(to){return Reply.make("rewrite",to);} static next(){return Reply.make("next");} static redirect(to){return Reply.make("redirect",to);}}
@@ -148,10 +180,11 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
   if(name.endsWith("workforce-routes.mjs"))return {canonicalRedirect:()=>null};
   if(name.endsWith("public-page-routes.mjs"))return {publicPageRedirect:()=>null};
   if(name.endsWith("display-language"))return {queryLanguage:()=>null,LANGUAGE_HEADER:"x"};
-  if(name.endsWith("operations-auth"))return {OPS_COOKIE:{token:"token"},opsConfig:()=>({issuer:"i",clientId:"c",clientSecret:"s"})};
+  if(name.endsWith("operations-auth"))return {OPS_COOKIE:{token:"token"},opsConfig:()=>({issuer:"i",clientId:"c",clientSecret:secret})};
   if(name.endsWith("verified-oidc-session.mjs"))return {fetchIssuerJwks:async()=>({})};
   if(name.endsWith("verified-claims.mjs"))return {verifiedClaims:token=>token==="good"?{}:null};
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER};
+  if(name.endsWith("session-renewal.mjs"))return {sessionRefused:async token=>token==="good"&&refused};
   if(name.endsWith("return-page.mjs"))return {LAST_PERSON_COOKIE:"person",RETURN_PAGE_COOKIE:"return",RETURN_PAGE_SECONDS:3600,returnAddress:()=>null};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
@@ -163,6 +196,8 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
  const out=await ask("/workforce",{});assert.equal(out.status,307);assert.match(out.headers.get("Location"),/\/login$/);
  assert.equal((await ask("/workforce",{token:"good"})).kind,"next");
  assert.equal((await ask("/workforce",{token:"bad",[LOCKED_MARKER]:"1"})).kind,"rewrite","a refused token never opens a page");
+ refused=true;assert.equal((await ask("/workforce",{token:"good"})).status,307,"an ended session opens no page, although its token has not run out");
+ refused=false;secret=undefined;assert.equal((await ask("/workforce",{token:"good"})).status,307,"without the server's own secret nobody is signed in");
  const page=read("apps/web/app/locked/page.tsx")+read("apps/web/app/locked/LockedPage.tsx");
  assert.doesNotMatch(page,/AppShell|loadShellState/,"nothing of a work page is rendered");
  assert.match(page,/res\.status===401/,"without a held session the marker alone leads to the sign-in page");

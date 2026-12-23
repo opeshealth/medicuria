@@ -1,4 +1,5 @@
 import test from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {formBody,target} from "./workforce-proxy.mjs";
 
@@ -15,6 +16,16 @@ test("only the drawn workforce steps reach staff-signin", () => {
   assert.equal(target("POST", ["accounts", id, "delete"]), null);
   assert.equal(target("GET", ["roles"]), null);
   assert.equal(target("PUT", ["roles"]), null);
+});
+
+test("every staff administration call carries the signed identity of the person, on reads and on commands", () => {
+  const route = readFileSync(new URL("../../app/api/identity-and-access/workforce/[...segments]/route.ts", import.meta.url), "utf8");
+  assert.match(route, /const STAFF_TOKEN="X-Medicuria-Staff-Token"/);
+  assert.equal(route.match(/fetch\(channel\.url/g).length, 2);
+  assert.equal(route.match(/\[STAFF_TOKEN\]:own/g).length, 2, "a call without it is refused by staff-signin");
+  assert.match(route, /own=exchanged\.token/, "the token of the session itself, never one the browser sends");
+  const contract = readFileSync(new URL("../../../../contracts/openapi/medicuria-staff-signin-v1.yaml", import.meta.url), "utf8");
+  assert.match(contract, /name: X-Medicuria-Staff-Token/);
 });
 
 test("the person and facility come from the session; the browser cannot name them", () => {
@@ -84,7 +95,8 @@ test("staff accounts: only the contract's calls; name, department and jobs pass,
 });
 
 test("staff accounts: the department name goes with the request, and the three settings of adding staff can be proposed", () => {
-  const made = formBody("/internal/workforce/staff-accounts", {commandId: id, givenName: "Awa", familyName: "Test", departmentId: id, departmentName: "Maternity", jobs: [{code: "JOB_NURSE", head: false}]}, me);
+  const made = formBody("/internal/workforce/staff-accounts", {commandId: id, givenName: "Awa", familyName: "Test", departmentId: id, departmentName: "Maternity", staffIdLetters: "MAT", jobs: [{code: "JOB_NURSE", head: false}]}, me);
+  assert.equal(made.form.get("staff_id_letters"), "MAT");
   assert.equal(made.form.get("department_name"), "Maternity");
   assert.equal(made.form.get("job"), "JOB_NURSE");
   assert.deepEqual(formBody(`/internal/workforce/staff-accounts/${id}/jobs`, {commandId: id, departmentId: id, departmentName: "x".repeat(121), job: {code: "JOB_NURSE"}}, me), {error: "invalid_request"});

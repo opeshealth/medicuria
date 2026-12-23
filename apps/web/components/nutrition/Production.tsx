@@ -1,5 +1,7 @@
 "use client";
+import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
+import {BedMark} from "../ui/BedMark";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {SettingProposals} from "../operations/SettingProposals";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
@@ -8,11 +10,11 @@ import {call,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {Batch,Failure,Page} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import {Check,CookingPot,Play,Plus,Printer,Repeat,ShieldCheck,X} from "lucide-react";
-import {FacilityDateTimeInput,isoToFacilityInput} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,isoToFacilityInput} from "../dashboards/kit";
 import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useWardPatients} from "./ui";
 
 const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"];
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>facilityToday();
 function localInput(d:Date){return isoToFacilityInput(d);}
 
 function Inner(){
@@ -44,7 +46,7 @@ function Inner(){
  async function create(){
   if(createReason||busy)return;
   setBusy(true);setFailure(null);setDone(null);
-  const r=await call<Batch>("POST","batches",{key:createKey.current,body:{wardCode:formWard,mealDate:form.date,mealType:form.meal,cutoffAt:new Date(cutoff).toISOString()}});
+  const r=await call<Batch>("POST","batches",{key:createKey.current,body:{wardCode:formWard,mealDate:form.date,mealType:form.meal,cutoffAt:new Date(facilityInputToIso(cutoff)).toISOString()}});
   setBusy(false);
   if(!r.ok){setFailure(r);return;}
   createKey.current=newKey();setDone(t("pr.done"));setSelected(r.data.id);list.reload();
@@ -138,7 +140,7 @@ function Inner(){
      <dt><strong>{t("pr.total")}</strong></dt><dd><strong>{b.portions?.TOTAL??0}</strong></dd></dl>
     <h3>{t("pr.lines")}</h3>
     {(b.lines??[]).length===0?<Empty hint={false}/>:<ul className={styles.list}>{b.lines!.map(l=><li key={l.id} className={styles.card}>
-     <strong>{l.patientLabel}</strong> <span className={styles.hint}>{l.bedCode}</span><br/>
+     <strong>{l.patientLabel}</strong> <span className={styles.hint}><BedMark/>{l.bedCode}</span><br/>
      {enumLabel(lang,"diet",l.dietCategory)} · {enumLabel(lang,"texture",l.texture)} · <Badge tone={toneFor(l.status)}>{enumLabel(lang,"mealStatus",l.status)}</Badge>
      {l.holdReason&&<div className={styles.hint}>{safetyLabel(lang,l.holdReason)}</div>}</li>)}</ul>}
     <h3>{t("pr.exceptions")}</h3>

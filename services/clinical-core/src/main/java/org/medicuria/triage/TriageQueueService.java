@@ -15,6 +15,19 @@ public final class TriageQueueService {
  static boolean emergency(TriageCase c){
   return TriageIntakeService.emergencyIntake(c.metadata().get("intakeKind"))||"EMERGENCY".equals(c.metadata().get("firstLook"))||c.escalationReason()!=null;
  }
+ /**
+  * What a step changes in the emergency mark the payment rule reads: true marked, false withdrawn, null nothing. Only a corrected first look withdraws
+  * it: an escalation that was dealt with was an emergency all the same. The screens raise an escalation with the reason of an emergency first look, to
+  * tell the doctor; that one belongs to the first look, so it does not keep the mark when the look was wrong. It stays open until a person resolves it.
+  */
+ static Boolean emergencyMark(TriageCase before,TriageCase after){
+  boolean was=before!=null&&emergency(before),is=emergency(after);
+  String earlier=before==null?null:before.metadata().get("firstLook"),look=after.metadata().get("firstLook");
+  if(is&&(!was||"EMERGENCY".equals(look)&&!"EMERGENCY".equals(earlier)))return true;
+  if(!"EMERGENCY".equals(earlier)||!"NO_EMERGENCY_SIGNS".equals(look))return null;
+  boolean ofTheLook=before.escalationReason()!=null&&before.escalationReason().equals(before.metadata().get("firstLookReason"));
+  return !is||ofTheLook&&!TriageIntakeService.emergencyIntake(after.metadata().get("intakeKind"))?false:null;
+ }
  /** Routine call in the decided order: emergency bypass, then the first look, then the payment. The payment facts used are part of the audited case. */
  public TriageCase call(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriagePaymentClearance.Answer payment){
   return call(a,e,c,q,payment,true,true);

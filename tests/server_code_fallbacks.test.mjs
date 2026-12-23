@@ -61,3 +61,12 @@ test("audit SY-14: a version or revision conflict tells the user to reload and c
   assert.ok(isKnownServerCode(code),code);
  }
 });
+
+test("a service that is down is named as unreachable, never as a mistake in the record",async()=>{
+ const {serverMessage,isKnownServerCode}=await import("../apps/web/lib/clinical/server-message.ts");
+ for(const code of ["nursing_unavailable","notes_unavailable","medication_unavailable","portal_unavailable","hr_unavailable"]){
+  assert.match(serverMessage(code,"en"),/^The service cannot be reached\./,code);
+  assert.match(serverMessage(code,"fr"),/^Le service est injoignable\./,code);
+ }
+ assert.doesNotMatch(serverMessage("bed_unavailable","en"),/cannot be reached/,"a taken bed is not a service that is down");
+});

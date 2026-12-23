@@ -4,6 +4,7 @@
  * today; a field a service does not return is null, and the page says "Not connected" for it. Nothing is guessed or typed in.
  */
 import {useEffect,useMemo,useState} from "react";
+import {inChart} from "../../lib/patients/chart-of.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 
 export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -130,7 +131,7 @@ export type Imaging={requestId:string;encounterId:string;patientId:string;study:
 export function parseImaging(requests:unknown,results:unknown,patient:string):Imaging[]|null{
  const req=listOf(requests,["items","requests"]),res=listOf(results,["items","results"]);
  if(!req&&!res)return null;
- const mine=(r:Row)=>(str(r.patientId)||str(r.patient_id)).toLowerCase()===patient.toLowerCase();
+ const mine=(r:Row)=>inChart({patientId:str(r.patientId)||str(r.patient_id),chartPatientId:r.chartPatientId},patient);
  const done=new Map<string,Row>();for(const r of (res??[]).filter(mine))done.set(str(r.requestId)||str(r.request_id),r);
  return (req??[]).filter(mine).map(r=>{const id=str(r.requestId)||str(r.request_id),v=done.get(id);return {requestId:id,encounterId:(str(r.encounterId)||str(r.encounter_id)).toLowerCase(),patientId:patient,
   study:str(r.procedureDisplay)||str(r.procedure_display)||str(r.procedureCode)||"—",state:str(r.lifecycleState)||str(r.lifecycle_state)||str(r.status),
@@ -138,12 +139,25 @@ export function parseImaging(requests:unknown,results:unknown,patient:string):Im
   by:v?actorOf(v,["verifiedBy","authorId","reportedBy"]):null,at:v?timeOf(v,["verifiedAt","verified_at"]):null,critical:v?(v.criticalFinding===true||v.critical_finding===true):false};});
 }
 
-export type Visit={encounterId:string;stage:string;startedAt:string|null};
+/** `patientId` is the record the visit was written on: another one than the chart's when that record was merged into it. */
+export type Visit={encounterId:string;patientId:string;stage:string;startedAt:string|null};
 export function parseVisits(body:unknown,patient:string):Visit[]|null{
  const rows=listOf(body,["items"]);
- return rows?rows.filter(x=>str(x.patientId).toLowerCase()===patient.toLowerCase()&&UUID.test(str(x.encounterId)))
-  .map(x=>({encounterId:str(x.encounterId).toLowerCase(),stage:str(x.stage),startedAt:timeOf(x,["startedAt","updatedAt"])}))
+ return rows?rows.filter(x=>inChart(x,patient)&&UUID.test(str(x.encounterId)))
+  .map(x=>({encounterId:str(x.encounterId).toLowerCase(),patientId:str(x.patientId).toLowerCase(),stage:str(x.stage),startedAt:timeOf(x,["startedAt","updatedAt"])}))
   .sort((a,b)=>(Date.parse(b.startedAt??"")||0)-(Date.parse(a.startedAt??"")||0)):null;
+}
+
+/** The measurements shown per visit: the service's code and the column it fills. */
+export const VISIT_VITALS=[["BODY_TEMPERATURE","temp"],["BP_SYSTOLIC","sys"],["BP_DIASTOLIC","dia"],["HEART_RATE","pulse"],["SPO2_ROOM_AIR","spo2"],["BODY_WEIGHT","weight"]] as const;
+export type VitalRow={at:string}&Record<string,string>;
+/** One row per moment of measurement, newest first; `urls` are the reads of VISIT_VITALS in the same order. A rejected or replaced value is left out. */
+export function vitalRows(reads:Record<string,FetchState>,urls:readonly string[]):VitalRow[]{
+ const by=new Map<string,Record<string,string>>();
+ VISIT_VITALS.forEach(([,col],i)=>{const s=urls[i]?reads[urls[i]]:undefined;if(s?.phase!=="ready")return;
+  for(const o of listOf(s.body,["observations"])??[]){const at=timeOf(o,["measuredAt"]);if(!at||/^(REJECTED|INVALIDATED|CORRECTED|SUPERSEDED)/.test(str(o.status)))continue;
+   const row=by.get(at)??{};row[col]=str(o.value)+(str(o.unit)&&col!=="temp"?" "+str(o.unit):"");by.set(at,row);}});
+ return [...by].sort((a,b)=>Date.parse(b[0])-Date.parse(a[0])).map(([at,v])=>({...v,at}));
 }
 
 export type FetchState={phase:"reading"|"ready"|"denied"|"failed";body:unknown};

@@ -28,7 +28,8 @@ test("a click on a person opens the file by the record id the service knows, nev
  for(const s of [register,frame])assert.doesNotMatch(s,/staffId\?\?\w\.id/);
  assert.match(register,/HR_PATH\.file\(r\.id\)/);
  assert.match(directory,/HR_PATH\.file\(r\.id\)/);
- assert.match(src("components/analytics/director/DirectorWorkspace.tsx"),/<StaffRegister embedded\/>/);
+ const list=src("components/analytics/director/DepartmentStaff.tsx");
+ assert.match(list,/HR_PATH\.file\(p\.id\)/);assert.match(list,/id:x\.id,/);
 });
 test("the director reads every tab of a file and changes nothing in it; the job menu is known as the director's",()=>{
  assert.equal(personaOf("R38",{}),"director");

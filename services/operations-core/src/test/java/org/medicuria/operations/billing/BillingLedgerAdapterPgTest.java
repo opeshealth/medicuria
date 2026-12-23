@@ -132,8 +132,8 @@ final class BillingLedgerAdapterPgTest {
    // reader token has no m19:payer -> refused by M19 -> adapter reports unavailable (403 is never turned into a business answer)
    assertEquals("billing_ledger_unavailable",problem(()->asReader.postPayerSettlement(f.cell,f.fac,claim,2200,"XTS","PAY-1",cmd)).code());
    long journalsBefore=f.count("m19_journals");
-   // wrong amount / currency never settle
-   assertEquals("billing_ledger_rejected:settlement_amount_mismatch",problem(()->asPayer.postPayerSettlement(f.cell,f.fac,claim,2199,"XTS","PAY-1",UUID.randomUUID())).code());
+   // more than the shares cover, without an admission to complete them on, never settles
+   assertEquals("billing_ledger_rejected:settlement_amount_mismatch",problem(()->asPayer.postPayerSettlement(f.cell,f.fac,claim,2201,"XTS","PAY-1",UUID.randomUUID())).code());
    assertEquals(journalsBefore,f.count("m19_journals"));
    String posting=asPayer.postPayerSettlement(f.cell,f.fac,claim,2200,"XTS","PAY-1",cmd);
    assertEquals(journalsBefore+1,f.count("m19_journals"));
@@ -147,12 +147,24 @@ final class BillingLedgerAdapterPgTest {
    // same command id, different request: collision
    assertEquals("billing_ledger_rejected:idempotency_collision",problem(()->asPayer.postPayerSettlement(f.cell,f.fac,claim,2200,"XTS","PAY-OTHER",cmd)).code());
    f.balancedLedger();
-   // ambiguous claim reference (two live allocations) is never guessed
+   // two shares of one claim are settled together; the part the insurer refused goes back to what the patient owes
    UUID inv2=f.issuedInvoice();UUID amb=UUID.randomUUID();
    f.billing.allocatePayerShare(f.c(f.payer),inv2,"PAYER-X",amb.toString(),500,"BK-A-"+amb);
    f.billing.allocatePayerShare(f.c(f.payer),inv2,"PAYER-X",amb.toString(),500,"BK-B-"+amb);
-   assertEquals("billing_ledger_rejected:claim_allocation_ambiguous",problem(()->asPayer.postPayerSettlement(f.cell,f.fac,amb,500,"XTS","PAY-2",UUID.randomUUID())).code());
+   assertNotNull(asPayer.postPayerSettlement(f.cell,f.fac,amb,700,"XTS","PAY-2",UUID.randomUUID()));
    assertEquals("ISSUED",f.invoice(inv2).get("status"));
+   assertEquals(1500L,((Number)f.invoice(inv2).get("patientDueMinor")).longValue());   // 2200 less the 700 the insurer paid
+   f.balancedLedger();
+   // a claim nobody had typed a share for: billed on the admission's invoice when it is sent, completed to the amount paid
+   UUID enc3=UUID.randomUUID(),claim3=UUID.randomUUID();
+   UUID acct3=f.id(f.billing.openAccount(f.c(f.clerk),f.m("patientRef",UUID.randomUUID().toString(),"encounterRef",enc3.toString(),"currency","XTS")),"accountId");
+   f.postedCharge(acct3,"CC1",2);
+   UUID inv3=f.id(f.billing.draftInvoice(f.c(f.clerk),acct3),"invoiceId");f.billing.issueInvoice(f.c(f.issuer),inv3,f.m());   // 2200
+   assertEquals(1000L,asPayer.shareClaim(f.cell,f.fac,claim3,enc3,"PAYER-X",1000,"XTS",UUID.randomUUID()));
+   assertEquals(1200L,((Number)f.invoice(inv3).get("patientDueMinor")).longValue());
+   assertNotNull(asPayer.settleClaim(f.cell,f.fac,claim3,enc3,"PAYER-X",1500,"XTS","PAY-3",UUID.randomUUID()));
+   assertEquals(700L,((Number)f.invoice(inv3).get("patientDueMinor")).longValue());
+   f.balancedLedger();
   }finally{srv.stop(0);}
  }
 

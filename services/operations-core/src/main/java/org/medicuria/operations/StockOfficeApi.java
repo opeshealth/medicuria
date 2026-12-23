@@ -197,6 +197,13 @@ public final class StockOfficeApi {
  public Map<String, Object> recall(@RequestBody StockOfficeService.RecallRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.startRecall(actor(jwt), r);
  }
+ /** Open recalls of the batches the caller's own departments received (m22:request). */
+ @GetMapping("/recalls/department")
+ public List<Map<String, Object>> departmentRecalls(@AuthenticationPrincipal Jwt jwt) { return service.departmentRecalls(actor(jwt)); }
+ @PostMapping("/recalls/{recallId}/answers")
+ public Map<String, Object> answerRecall(@PathVariable UUID recallId, @RequestBody StockOfficeService.RecallAnswerRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.answerRecall(actor(jwt), recallId, r);
+ }
  @PostMapping("/recalls/{recallId}/close")
  public Map<String, Object> closeRecall(@PathVariable UUID recallId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
   return service.closeRecall(actor(jwt), recallId, command(body));

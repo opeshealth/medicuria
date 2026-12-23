@@ -9,7 +9,7 @@ const en = {
   currentVersion: 'Your version',
   newVersion: 'A new version is available',
   newVersionBody: 'Install the latest app from the download page for new features and fixes.',
-  getApp: 'Get the new version',
+  getApp: 'Update',
   dismiss: 'Dismiss',
 };
 const fr: typeof en = {
@@ -23,7 +23,7 @@ const fr: typeof en = {
   currentVersion: 'Votre version',
   newVersion: 'Une nouvelle version est disponible',
   newVersionBody: 'Installez la dernière application depuis la page de téléchargement pour profiter des nouveautés et corrections.',
-  getApp: 'Obtenir la nouvelle version',
+  getApp: 'Mettre à jour',
   dismiss: 'Fermer',
 };
 export const versioning = { en, fr };

@@ -172,7 +172,7 @@ test("triage officer is least privilege, scoped to care patients, and clinician 
  const roles=new Map(read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>/^(clinician|wardnurse)\|clinical\|/.test(l)).map(l=>[l.split("|")[0],l.split("|")[3].split(",")]));
  assert.ok(roles.get("clinician").includes("triage:prioritize")&&roles.get("clinician").includes("triage:receive")&&roles.get("clinician").includes("triage:read"));
  assert.ok(!roles.get("clinician").includes("triage:queue"));
- assert.ok(!roles.get("wardnurse").includes("triage:prioritize"));
+ assert.ok(roles.get("wardnurse").includes("triage:prioritize"),"whoever does the triage sets the priority (22 December 2026)");
  const m03=JSON.parse(read("apps/web/lib/app-shell/catalog.json")).groups.flatMap(g=>g.modules??[]).find(m=>m.id==="M03");
  assert.deepEqual(m03.permissionPrefixes,["triage:"]);
 });

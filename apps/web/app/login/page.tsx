@@ -17,6 +17,7 @@ import {readPublicIdentity} from "../../lib/patient-portal/read-public-identity"
 import {StaffSignInForm} from "./StaffSignInForm";
 import {Dw2} from "../../components/drawn/Dw2";
 import "../../styles/gate.css";
+import {StaffAppDownload} from "./StaffAppDownload";
 import {LoginRolePicker} from "./LoginRolePicker";
 import {LOGIN_TEXT as TEXT} from "./login-text";
 
@@ -112,8 +113,10 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
        <Link className="gx-link" data-login-patient href={"/portal/patient?lang="+locale}><UserRound aria-hidden="true"/>{t.patientSignIn}</Link>
       )}</li>}
       <li><Link className="gx-link" href={"/portal?lang="+locale}><FileText aria-hidden="true"/>{t.patientInfo}</Link></li>
+      <li><Link className="gx-link" data-login-privacy href={"/privacy-notice?lang="+locale}><ShieldCheck aria-hidden="true"/>{t.privacy}</Link></li>
       {demo&&<li><a className="gx-link" href="#choose-job"><ChevronDown aria-hidden="true"/>{t.demo}</a></li>}
      </ul>
+     <StaffAppDownload words={{title:t.appTitle,scan:t.appScan,tap:t.appTap,button:t.appButton,code:t.appCode}}/>
      <div className="glang" role="group" aria-label={t.language}>
       <Languages aria-hidden="true"/>
       {locale==="en"

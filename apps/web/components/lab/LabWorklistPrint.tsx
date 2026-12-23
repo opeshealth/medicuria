@@ -41,15 +41,15 @@ export function PrintWorklist({list,className}:{list:LabList;className?:string})
  const head=[fr?"Heure":"Time",t.patient,fr?"Analyses":"Tests",t.priority];
  const stamp=printedAt||openedAt;
  const table=<table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-  <tbody>{all.map(row=><tr key={s(row.specimenId)}><td>{row.requestedAt||row.receivedAt?showTime(s(row.requestedAt??row.receivedAt)):"—"}</td><td>{patientName(row.patientId)} · {recordNumber(s(row.patientId))}</td><td>{testNames(row.testCodes)}<br/><small>{[s(row.accessionNo),plainCode(s(row.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</small></td>
+  <tbody>{all.map(row=><tr key={s(row.specimenId)}><td>{row.requestedAt||row.receivedAt?showTime(s(row.requestedAt??row.receivedAt),{zone:true}):"—"}</td><td>{patientName(row.patientId)} · {recordNumber(s(row.patientId))}</td><td>{testNames(row.testCodes)}<br/><small>{[s(row.accessionNo),plainCode(s(row.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</small></td>
    <td>{s(row.priority)==="STAT"?"STAT":stateLabel(row.priority,lang)}</td></tr>)}</tbody></table>;
- const shown=<p>{t.bar.printed}: {stamp&&showTime(stamp)} · {t.bar.shown}: {all.length}</p>;
+ const shown=<p>{t.bar.printed}: {stamp&&showTime(stamp,{zone:true})} · {t.bar.shown}: {all.length}</p>;
  const paper=<>
-  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={title} lang={lang} date={stamp?showTime(stamp):undefined}/>
+  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={title} lang={lang} date={stamp?showTime(stamp,{zone:true}):undefined}/>
   {shown}{table}
   {/* The drawn signature boxes: technician and supervisor. */}
   <div className="mc-lh mc-lh-a4-landscape mc-lh-signs">{[fr?"Technicien":"Technician",fr?"Responsable":"Supervisor"].map(x=><div key={x}><b>{x}</b><span>{LETTERHEAD_TEXT[lang].nameSignDate}</span></div>)}</div>
-  <PrintFooter model={model} lang={lang} printedAt={stamp?showTime(stamp):undefined}/>
+  <PrintFooter model={model} lang={lang} printedAt={stamp?showTime(stamp,{zone:true}):undefined}/>
  </>;
  return <>
   <button type="button" className={className??css.secondary} disabled={!all.length||!!printedAt} aria-haspopup="dialog" onClick={()=>setOpenedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.bar.print}</button>

@@ -1,3 +1,4 @@
+import {isPatientNumber,patientOfNumber,shownPatientNumber} from "../registry/patient-number.mjs";
 /**
  * Bedside identity for a transfusion (W5-06, W1-06). The patient is identified by scanning the wristband, or by choosing the patient from the
  * registry list when the wristband cannot be read; a raw reference is never typed. The scan is read for the full patient reference it carries:
@@ -13,11 +14,14 @@ export function readWristband(scan:string):WristbandRead{
  if(raw.length>512)return {kind:"unreadable"};
  const found=[...new Set((raw.match(UUID_ANY)??[]).map(x=>x.toLowerCase()))];
  if(found.length===1)return {kind:"patient",patientId:found[0]};
- if(found.length===0&&/^[A-F0-9]{8}$/i.test(raw))return {kind:"recordNumberOnly"};
+ // The whole hospital number printed on the wristband names the patient when this page has read that patient; any other number is not guessed.
+ const numbered=found.length===0?patientOfNumber(raw):null;
+ if(numbered)return {kind:"patient",patientId:numbered};
+ if(found.length===0&&(isPatientNumber(raw)||/^[A-F0-9]{8}$/i.test(raw)))return {kind:"recordNumberOnly"};
  return {kind:"unreadable"};
 }
-/** Short record number shown beside the name (same rule as reception). */
-export const shortRecord=(patientId:string)=>patientId.slice(0,8).toUpperCase();
+/** The hospital patient number shown beside the name (same rule as reception). */
+export const shortRecord=(patientId:string)=>shownPatientNumber(patientId);
 /** "match" only when the full references are equal; the record number alone never decides. */
 export function compareIdentity(reserved:string|null|undefined,scanned:string|null|undefined):"match"|"mismatch"|"unknown"{
  if(!reserved||!scanned)return "unknown";

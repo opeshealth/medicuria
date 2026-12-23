@@ -11,6 +11,7 @@ import org.medicuria.medication.api.AcceptedUnknownInputs;
 import org.medicuria.safety.*;
 import org.medicuria.safety.PatientSafetyState.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.ServicePayment;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
 
@@ -24,30 +25,31 @@ import org.medicuria.workflowrules.WorkflowRules;
  * Hazards: H02 stale allergy/order, H04 incorrect unit/dose/rule.
  */
 public final class MedicationJdbc extends MedicationSupport {
- private final DrugReferencePort drugs;private final RuleEvaluator evaluator;
- public MedicationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DrugReferencePort drugs,RuleEvaluator evaluator){
-  super(connections,gate);this.drugs=Objects.requireNonNull(drugs);this.evaluator=Objects.requireNonNull(evaluator);
+ private final DrugReferencePort drugs;private final RuleEvaluator evaluator;private final PatientStatePort states;
+ public MedicationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DrugReferencePort drugs,RuleEvaluator evaluator){this(connections,gate,drugs,evaluator,MedicationPorts.NO_PATIENT_STATE);}
+ public MedicationJdbc(BedOccupancyJdbc.Connections connections,ModuleGate gate,DrugReferencePort drugs,RuleEvaluator evaluator,PatientStatePort states){
+  super(connections,gate);this.drugs=Objects.requireNonNull(drugs);this.evaluator=Objects.requireNonNull(evaluator);this.states=Objects.requireNonNull(states);
  }
 
  // ------------------------------------------------------------------------------------------------ content
- private static final String VERSION_COLS="formulary_entry_id,formulary_version,medication_display,form_system,form_code,high_alert,priority,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,frequency_system,frequency_code,as_needed,duration_value,duration_unit_system,duration_unit_code,dispense_quantity_value,dispense_unit_system,dispense_unit_code,indication_diagnosis_id,indication_text,weight_value,weight_unit_system,weight_unit_code";
+ private static final String VERSION_COLS="formulary_entry_id,formulary_version,medication_display,form_system,form_code,high_alert,priority,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,frequency_system,frequency_code,as_needed,duration_value,duration_unit_system,duration_unit_code,dispense_quantity_value,dispense_unit_system,dispense_unit_code,indication_diagnosis_id,indication_text,weight_value,weight_unit_system,weight_unit_code,controlled";
  private static Quantity q(ResultSet r,int i) throws SQLException {BigDecimal v=r.getBigDecimal(i);return v==null?null:new Quantity(v,r.getString(i+1),r.getString(i+2));}
  private static OrderContent content(ResultSet r,UUID patient,UUID encounter) throws SQLException {
   OrderInput in=new OrderInput(patient,encounter,r.getObject(1,UUID.class),r.getLong(2),r.getString(7),q(r,8),new Coding(r.getString(11),r.getString(12)),new Coding(r.getString(13),r.getString(14)),r.getBoolean(15),q(r,16),q(r,19),r.getObject(22,UUID.class),r.getString(23),q(r,24));
-  return new OrderContent(in,r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6));
+  return new OrderContent(in,r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getBoolean(27));   // empty on a version written before V1390 reads as false
  }
- private static OrderContent load(Connection c,TrustedAccessContext a,OrderHead h) throws SQLException {
+ static OrderContent load(Connection c,TrustedAccessContext a,OrderHead h) throws SQLException {
   return SafetySql.one(c,"SELECT "+VERSION_COLS+" FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->content(r,h.patientId(),h.encounterId()),a.tenantId(),h.orderId(),h.version()).orElseThrow(()->new SafetyRefused("unavailable"));
  }
  private static void insertVersion(Connection c,TrustedAccessContext a,UUID order,int version,String status,UUID command,OrderContent x,String reason,Instant effective,Instant now,String auth) throws SQLException {
   OrderInput o=x.in();
-  SafetySql.exec(c,"INSERT INTO medication_order_versions (tenant_id,facility_id,order_id,version,status,command_id,"+VERSION_COLS+",reason_code,effective_at,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+  SafetySql.exec(c,"INSERT INTO medication_order_versions (tenant_id,facility_id,order_id,version,status,command_id,"+VERSION_COLS+",reason_code,effective_at,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),order,version,status,command,o.formularyEntryId(),o.formularyVersion(),x.display(),x.formSystem(),x.formCode(),x.highAlert(),o.priority(),o.dose().value(),o.dose().unitSystem(),o.dose().unitCode(),
    o.route().system(),o.route().code(),o.frequency().system(),o.frequency().code(),o.asNeeded(),
    o.duration()==null?null:o.duration().value(),o.duration()==null?null:o.duration().unitSystem(),o.duration()==null?null:o.duration().unitCode(),
    o.dispense()==null?null:o.dispense().value(),o.dispense()==null?null:o.dispense().unitSystem(),o.dispense()==null?null:o.dispense().unitCode(),
    o.indicationDiagnosisId(),o.indicationText(),
-   o.weight()==null?null:o.weight().value(),o.weight()==null?null:o.weight().unitSystem(),o.weight()==null?null:o.weight().unitCode(),
+   o.weight()==null?null:o.weight().value(),o.weight()==null?null:o.weight().unitSystem(),o.weight()==null?null:o.weight().unitCode(),x.controlled(),
    reason,effective,a.actorId(),now,auth);
  }
  private static void validateCodes(DrugReferencePort drugs,TrustedAccessContext a,OrderInput o){
@@ -64,7 +66,7 @@ public final class MedicationJdbc extends MedicationSupport {
   validateCodes(view,a,o);
   ResolvedDrug d=view.resolve(a,o.formularyEntryId(),o.formularyVersion());
   if(d==null||!d.active())throw new SafetyRefused("formulary_entry_not_active");
-  return new OrderContent(o,d.display(),d.formSystem(),d.formCode(),d.highAlert());
+  return new OrderContent(o,d.display(),d.formSystem(),d.formCode(),d.highAlert(),d.controlled());
  }
  private static String orderHash(OrderInput o){
   return MedicationModel.fingerprint(o.patientId(),o.encounterId(),o.formularyEntryId(),o.formularyVersion(),o.priority(),o.dose(),o.route(),o.frequency(),o.asNeeded(),o.duration(),o.dispense(),o.indicationDiagnosisId(),o.indicationText(),o.weight());
@@ -78,15 +80,26 @@ public final class MedicationJdbc extends MedicationSupport {
  }
 
  // ------------------------------------------------------------------------------------------------ draft
- public Map<String,Object> draft(TrustedAccessContext a,UUID command,OrderInput raw,Instant now){
+ public Map<String,Object> draft(TrustedAccessContext a,UUID command,OrderInput raw,Instant now){return draft(a,command,raw,null,now);}
+ /** Which orders are for the ward and which go home (as FHIR MedicationRequest.category). */
+ public static final Set<String> CATEGORIES=Set.of("INPATIENT","OUTPATIENT","DISCHARGE");
+ /**
+  * category null: the service reads it from the stay. In a bed it is a ward order, also while the discharge is planned or signed: only the prescriber says that a
+  * medicine goes home (category DISCHARGE). Without a bed it is decided when the order is signed.
+  */
+ public Map<String,Object> draft(TrustedAccessContext a,UUID command,OrderInput raw,String category,Instant now){
+  if(category!=null&&!CATEGORIES.contains(category))throw new SafetyRefused("invalid_order");
   String auth=gate.authorizationRef();need(a,"medication:prescribe");
   OrderInput o=MedicationModel.validate(raw);Objects.requireNonNull(command);
-  OrderContent x=MedicationModel.inScope(a,o.patientId())?resolve(a,o):null;String hash=orderHash(o);   // outside the scope guarded refuses, or replays without the content
+  OrderContent x=MedicationModel.inScope(a,o.patientId())?resolve(a,o):null;String hash=category==null?orderHash(o):MedicationModel.fingerprint(orderHash(o),category);   // outside the scope guarded refuses, or replays without the content
   return guarded(a,o.patientId(),"medication.draft",command,auth,"medication:prescribe",c->{
    PatientSafetyState.lock(c,a,o.patientId());
    var prior=replay(c,a,command,"medication.draft",hash);if(prior.isPresent())return prior.get();
+   living(c,a,o.patientId());
+   var stay=org.medicuria.facility.api.StayReads.now(c,a.tenantId(),a.facilityId(),o.encounterId());
+   String kind=category!=null?category:stay.inBed()?"INPATIENT":null;
    UUID order=UUID.randomUUID();
-   SafetySql.exec(c,"INSERT INTO medication_orders (tenant_id,facility_id,order_id,patient_id,encounter_id,prescriber_id,current_version,status) VALUES (?,?,?,?,?,?,1,'DRAFT')",a.tenantId(),a.facilityId(),order,o.patientId(),o.encounterId(),a.actorId());
+   SafetySql.exec(c,"INSERT INTO medication_orders (tenant_id,facility_id,order_id,patient_id,encounter_id,prescriber_id,current_version,status,category) VALUES (?,?,?,?,?,?,1,'DRAFT',?)",a.tenantId(),a.facilityId(),order,o.patientId(),o.encounterId(),a.actorId(),kind);
    insertVersion(c,a,order,1,"DRAFT",command,x,null,null,now,auth);
    orderEvent(c,a,order,o.patientId(),1,"DRAFT",null,command);
    return finish(c,a,command,"medication.draft",hash,auth,o.patientId(),orderResult(order,1,"DRAFT",null));
@@ -127,11 +140,11 @@ public final class MedicationJdbc extends MedicationSupport {
    x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3),x.getBoolean(4)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
   return new Target(r.patient(),()->!MedicationModel.inScope(a,r.patient())?null:r.existing()?evaluator.forExisting(a,r.entry(),r.version()):evaluator.forDecision(a,r.entry(),r.version()));
  }
- /** The active recorded allergies of a patient; the same rows feed the rules and the list the prescriber reads. Parameters: tenant, then the patient four times. */
+ /** The active recorded allergies of a patient, with those of every record merged into it; the same rows feed the rules and the list the prescriber reads. Parameters: tenant, then the patient four times. */
  private static final String ACTIVE_ALLERGIES=" FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id IN "
     // An allergy assigned to this patient after an M01 merge reversal is checked too. One assigned away is still checked: a check errs toward warning.
     +org.medicuria.registration.PatientMergeReversal.chartFiledUnder("allergy_intolerance_versions")
-    +" AND (v.patient_id=? OR "+org.medicuria.registration.PatientMergeReversal.chartOwner("allergy_intolerance_versions","v.allergy_id::text||':'||v.version","v.patient_id")+"=?) AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error')";
+    +" AND (v.patient_id IN "+org.medicuria.registration.PatientMergeReversal.CHART+" OR "+org.medicuria.registration.PatientMergeReversal.chartOwner("allergy_intolerance_versions","v.allergy_id::text||':'||v.version","v.patient_id")+" IN "+org.medicuria.registration.PatientMergeReversal.CHART+") AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error')";
  private static List<MedicationAllergyReading.Allergy> recordedAllergies(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
   // A coded allergy recorded without its words is shown by its code: it is never left out of the list.
   return SafetySql.query(c,"SELECT v.allergy_id,v.version,COALESCE(v.substance_display,v.substance_text,v.substance_code),v.intolerance_type,v.criticality,v.verification_status,v.substance_code IS NOT NULL"+ACTIVE_ALLERGIES+" ORDER BY 3,1",
@@ -145,7 +158,7 @@ public final class MedicationJdbc extends MedicationSupport {
    currentRevision(c,a,patient);   // not_found for a patient this hospital does not hold, instead of an empty list that reads as "no allergy"
    var list=recordedAllergies(c,a,patient);String status=MedicationAllergyReading.status(c,a,patient);
    return map("patientId",patient.toString(),"allergies",MedicationAllergyReading.json(list),"confirmationRequired",MedicationAllergyReading.required(c,a,list,status),"allergyListDigest",MedicationAllergyReading.digest(list),
-    "allergyStatus",status,"statusMustBeRecorded",MedicationAllergyReading.statusMustBeRecorded(c,a,list,status));
+    "allergyStatus",status,"statusMustBeRecorded",MedicationAllergyReading.statusMustBeRecorded(c,a,list,status),"patientState",states.of(c,a,patient,Instant.now()).json());
   });
  }
  /** The routes the prescriber may choose for a formulary entry, from the reviewed rule package. No patient data. */
@@ -153,15 +166,17 @@ public final class MedicationJdbc extends MedicationSupport {
   gate.authorizationRef();need(a,"medication:prescribe");
   EntryRoutes r=drugs.routes(a,entry,version);List<Object> choices=new ArrayList<>();
   for(Coding x:r.choices())choices.add(map("system",x.system(),"code",x.code()));
-  return map("formularyEntryId",entry.toString(),"formularyVersion",version,"entryRoute",r.entryRoute(),"choices",choices);
+  List<Object> weights=new ArrayList<>();
+  for(Coding x:r.weightUnits())weights.add(map("system",x.system(),"code",x.code()));
+  return map("formularyEntryId",entry.toString(),"formularyVersion",version,"entryRoute",r.entryRoute(),"choices",choices,"weightUnits",weights);
  }
- private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
+ private PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order,Instant now) throws SQLException {
   List<String> codes=new ArrayList<>();boolean uncoded=false;
   for(String code:SafetySql.query(c,"SELECT COALESCE(v.substance_system||'|'||v.substance_code,'')"+ACTIVE_ALLERGIES+" ORDER BY 1",r->r.getString(1),a.tenantId(),patient,patient,patient,patient))
    if(code.isEmpty())uncoded=true;else codes.add(code);
-  return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order));
+  return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id IN "+org.medicuria.registration.PatientMergeReversal.CHART+" AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order),states.of(c,a,patient,now));
  }
- private static Guard evaluate(Connection c,TrustedAccessContext a,UUID patient,UUID order,RuleEvaluator evaluator,OrderContent x,Instant now) throws SQLException {
+ private Guard evaluate(Connection c,TrustedAccessContext a,UUID patient,UUID order,RuleEvaluator evaluator,OrderContent x,Instant now) throws SQLException {
   PatientSafetyState.lock(c,a,patient);
   RulePackage rules=MedicationConfig.activeRules(c,a.tenantId()).orElseThrow(()->new SafetyRefused("rule_package_unconfigured"));
   @SuppressWarnings("unchecked") List<String> required=(List<String>)rules.payload().get("requiredInputIds");
@@ -169,7 +184,7 @@ public final class MedicationJdbc extends MedicationSupport {
   if(s.displayOnly())throw new SafetyRefused("unavailable");
   // The rules run also when something is missing: what is known still warns (V1217).
   try{
-   Evaluation e=evaluator.evaluate(rules,x,s,patientFacts(c,a,patient,order));
+   Evaluation e=evaluator.evaluate(rules,x,s,patientFacts(c,a,patient,order,now));
    if(e==null||e.verdict()==null)throw new SafetyRefused("rule_evaluator_unconfigured");
    return new Guard(rules,s,e,null);
   }catch(SafetyRefused refusal){
@@ -200,14 +215,15 @@ public final class MedicationJdbc extends MedicationSupport {
   return g.rules().payload().get("overrideReasonCodes") instanceof List<?> l&&l.contains(signed.get()[2])?Optional.of(signed.get()[2]):Optional.empty();
  }
  private static UUID recordAssessment(Connection c,TrustedAccessContext a,OrderHead h,int orderVersion,UUID command,String kind,Guard g,String outcome,String override,List<String> accepted,Long post,Instant now,String auth) throws SQLException {
-  return recordAssessment(c,a,h,orderVersion,command,kind,g,outcome,override,accepted,post,null,now,auth);
+  return recordAssessment(c,a,h,orderVersion,command,kind,g,outcome,override,accepted,post,null,List.of(),null,now,auth);
  }
- /** triggeredBy: the command of the person after whose action the service assessed the order by itself (V1230); null when a person asked for the assessment. */
- private static UUID recordAssessment(Connection c,TrustedAccessContext a,OrderHead h,int orderVersion,UUID command,String kind,Guard g,String outcome,String override,List<String> accepted,Long post,UUID triggeredBy,Instant now,String auth) throws SQLException {
+ /** triggeredBy: the command of the person after whose action the service assessed the order by itself (V1230); null when a person asked for the assessment.
+  *  matches and matchReason: the new allergies the medicine matches at a reassessment, and why the prescriber goes on (V1390). */
+ private static UUID recordAssessment(Connection c,TrustedAccessContext a,OrderHead h,int orderVersion,UUID command,String kind,Guard g,String outcome,String override,List<String> accepted,Long post,UUID triggeredBy,List<MedicationAllergyMatch.Match> matches,String matchReason,Instant now,String auth) throws SQLException {
   UUID id=UUID.randomUUID();Snapshot s=g.snapshot();
-  SafetySql.exec(c,"INSERT INTO medication_safety_assessments (tenant_id,facility_id,assessment_id,order_id,order_version,patient_id,command_id,kind,safety_revision,post_revision,registry_version,rule_package_version,rule_package_hash,input_versions,missing_input_ids,stale_input_ids,snapshot_complete,outcome,findings,override_reason_code,accepted_unknown_inputs,override_basis,triggered_by_command,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?::jsonb,?,?,?,?,?,?,?)",
+  SafetySql.exec(c,"INSERT INTO medication_safety_assessments (tenant_id,facility_id,assessment_id,order_id,order_version,patient_id,command_id,kind,safety_revision,post_revision,registry_version,rule_package_version,rule_package_hash,input_versions,missing_input_ids,stale_input_ids,snapshot_complete,outcome,findings,override_reason_code,accepted_unknown_inputs,override_basis,triggered_by_command,matched_allergies,allergy_match_reason,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?::jsonb,?,?,?,?,?::jsonb,?,?,?,?)",
    a.tenantId(),a.facilityId(),id,h.orderId(),orderVersion,h.patientId(),command,kind,s.safetyRevision(),post,s.registryVersion(),g.rules().version(),g.rules().hash(),inputVersionsJson(s),
-   c.createArrayOf("text",s.missingInputIds().toArray()),c.createArrayOf("text",s.staleInputIds().toArray()),s.complete(),outcome,findingsJson(g.evaluation()),override,c.createArrayOf("text",accepted.toArray()),"OVERRIDDEN".equals(outcome)?overrideBasis(c,a,h.patientId(),g):null,triggeredBy,a.actorId(),now,auth);
+   c.createArrayOf("text",s.missingInputIds().toArray()),c.createArrayOf("text",s.staleInputIds().toArray()),s.complete(),outcome,findingsJson(g.evaluation()),override,c.createArrayOf("text",accepted.toArray()),"OVERRIDDEN".equals(outcome)?overrideBasis(c,a,h.patientId(),g):null,triggeredBy,matches.isEmpty()?null:SafetyJson.render(MedicationAllergyMatch.json(matches)),matches.isEmpty()?null:matchReason,a.actorId(),now,auth);
   if(g.evaluation()!=null)ContentPin.record(c,a,ContentPin.ASSESSMENT,id,g.evaluation().contentPins(),now,auth);
   return id;
  }
@@ -264,12 +280,14 @@ public final class MedicationJdbc extends MedicationSupport {
   */
  public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,Instant now){return authorize(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,null,now);}
  public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Instant now){return authorize(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,null,now);}
- public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,Instant now){
-  Map<String,Object> out=sign(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,acceptedUnknown,now);
+ public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,Instant now){return authorize(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,acceptedUnknown,null,now);}
+ /** allergyMatchReason: why the prescriber goes on although the medicine matches a recorded allergy by name or family (MedicationAllergyMatch); asked only then. */
+ public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,String allergyMatchReason,Instant now){
+  Map<String,Object> out=sign(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,acceptedUnknown,MedicationAllergyMatch.reason(allergyMatchReason),now);
   recheckOthers(a,command,null,order,now);
   return out;
  }
- private Map<String,Object> sign(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,Instant now){
+ private Map<String,Object> sign(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,String matchReason,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:authorize");
   if(overrideReason!=null)MedicationModel.reason(overrideReason);
   if(interactionOverride!=null)MedicationModel.reason(interactionOverride);
@@ -277,7 +295,8 @@ public final class MedicationJdbc extends MedicationSupport {
   if(allergiesRead!=null&&!allergiesRead.matches("[0-9a-f]{64}"))throw new SafetyRefused("invalid_request");
   SortedSet<String> named=MedicationUnknownInputs.named(acceptedUnknown);
   // Without a confirmation the fingerprint is the one of before V1211, so a command sent then still replays.
-  String hash=!named.isEmpty()?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,List.copyOf(named)):allergiesRead==null?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride):MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead);Target t=target(a,order);UUID patient=t.patient();
+  String asked=!named.isEmpty()?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,List.copyOf(named)):allergiesRead==null?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride):MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead);
+  String hash=matchReason==null?asked:MedicationModel.fingerprint(asked,matchReason);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,"medication.authorize",command,auth,"medication:authorize",t.evaluator(),(rulesOf,fresh)->c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.authorize",hash);if(prior.isPresent())return prior.get();
@@ -285,6 +304,7 @@ public final class MedicationJdbc extends MedicationSupport {
    if(!Set.of("DRAFT","HELD").contains(h.status()))throw new SafetyRefused("illegal_state");
    if(h.version()!=ifVersion)throw new SafetyRefused("stale_version");
    if(l.revision()!=basisRevision)throw new SafetyRefused("stale_revision");
+   living(c,a,patient);
    OrderContent x=load(c,a,h);
    fresh.use();Guard g=evaluate(c,a,patient,order,rulesOf,x,now);
    var allergies=recordedAllergies(c,a,patient);String allergyStatus=MedicationAllergyReading.status(c,a,patient);
@@ -307,6 +327,9 @@ public final class MedicationJdbc extends MedicationSupport {
    MedicationInteractions.Screen interactions=MedicationInteractions.screen(c,a,patient,order,h.version());
    MedicationInteractions.enforce(interactions,a,interactionAck,interactionOverride);
    MedicationAllergyReading.enforce(MedicationAllergyReading.required(c,a,allergies,allergyStatus),allergies,allergiesRead);
+   // V1357: the medicine itself matches a recorded allergy by name or family. The doctor goes on with a reason; the setting is the one of the reading.
+   var matches=MedicationAllergyMatch.find(x.display(),allergies,MedicationAllergyMatch.families(c));
+   if(!matches.isEmpty()&&matchReason==null&&MedicationAllergyReading.required(c,a,allergies,allergyStatus))throw new SafetyRefused(MedicationAllergyMatch.NOT_ANSWERED);
    // V1219: a second person checks a high-alert prescription only where the hospital asks for it. The automatic checks above always ran.
    if(x.highAlert()&&WorkflowRules.on(c,a,WorkflowRule.MEDICATION_HIGH_ALERT_SECOND_CHECK)){
     var checker=SafetySql.one(c,"SELECT checked_by FROM medication_independent_checks WHERE tenant_id=? AND order_id=? AND order_version=?",r->r.getObject(1,UUID.class),a.tenantId(),order,h.version());
@@ -318,13 +341,61 @@ public final class MedicationJdbc extends MedicationSupport {
    insertVersion(c,a,order,v,"AUTHORIZED",command,x,overrideReason,null,now,auth);
    UUID id=recordAssessment(c,a,h,v,command,"AUTHORIZE",g,outcome,"OVERRIDDEN".equals(outcome)?overrideReason:null,goOn?gaps:List.of(),adv.safetyRevision(),now,auth);
    MedicationInteractions.record(c,a,command,order,v,patient,MedicationInteractions.STAGE_PRESCRIBE,interactions,interactionOverride,now,auth);
-   MedicationAllergyReading.record(c,a,command,order,v,patient,allergies,allergyStatus,allergiesRead!=null,now,auth);
+   MedicationAllergyReading.record(c,a,command,order,v,patient,allergies,allergyStatus,allergiesRead!=null,matches,matchReason,now,auth);
    SafetySql.exec(c,"UPDATE medication_orders SET current_version=?,status='AUTHORIZED',authorized_by=?,assessed_post_revision=? WHERE tenant_id=? AND order_id=?",v,a.actorId(),adv.safetyRevision(),a.tenantId(),order);
    orderEvent(c,a,order,patient,v,"AUTHORIZED",adv.safetyRevision(),command);
+   int doses=scheduleDoses(c,a,order,h.encounterId(),x,command,now);
    Map<String,Object> out=orderResult(order,v,"AUTHORIZED",l.revision());
-   out.put("postRevision",adv.safetyRevision());out.put("assessmentId",id.toString());out.put("outcome",outcome);out.put("interactionScreening",interactions.status());
+   out.put("postRevision",adv.safetyRevision());out.put("assessmentId",id.toString());out.put("outcome",outcome);out.put("interactionScreening",interactions.status());out.put("dosesScheduled",(long)doses);
    return finish(c,a,command,"medication.authorize",hash,auth,patient,out);
   });
+ }
+
+ /** A recorded death ends prescribing; stopping, dose records and results stay possible. */
+ private static void living(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
+  if(org.medicuria.registration.api.DeathMarks.deceased(c,a.tenantId(),patient))throw new SafetyRefused(org.medicuria.registration.api.DeathMarks.REFUSAL);
+ }
+ /**
+  * The doses of a ward order, in the transaction that signs it, at the hospital's round times (V1240). Nothing for an as-needed order, an order to take home, a patient
+  * who is not in a bed, or a frequency that cannot be turned into times: the medicine round lists those that wait for times. An order signed again after a pause keeps the
+  * doses it still has, and the end of its course is counted from the first signature.
+  */
+ private static int scheduleDoses(Connection c,TrustedAccessContext a,UUID order,UUID encounter,OrderContent x,UUID command,Instant now) throws SQLException {
+  if(x.in().asNeeded())return 0;
+  String category=SafetySql.one(c,"SELECT COALESCE(category,'') FROM medication_orders WHERE tenant_id=? AND order_id=?",r->r.getString(1),a.tenantId(),order).orElse("");
+  var stay=org.medicuria.facility.api.StayReads.now(c,a.tenantId(),a.facilityId(),encounter);
+  if(!stay.inBed()||!category.isEmpty()&&!category.equals("INPATIENT"))return 0;
+  return MedicationDoses.generate(c,a,order,x,command,now);
+ }
+ /** Reasons of a stop that the end of the stay makes. */
+ public static final String STOP_DEATH="PATIENT_DIED",STOP_STAY="STAY_ENDED";
+ /**
+  * The stay ended: its open orders stop here, on the caller's transaction, so no dose stays due. A death stops every open order of the patient; otherwise the ward orders of
+  * this visit stop and what goes home stays. The service's own step after a person's permitted command, like recheckOthers: no medication capability is asked or given.
+  */
+ void stopForStay(Connection c,TrustedAccessContext a,UUID command,UUID patient,UUID encounter,boolean death,Instant now) throws SQLException {
+  if(!gate.enabled())return;
+  String auth=gate.authorizationRef(),reason=death?STOP_DEATH:STOP_STAY;
+  // An order written before V1240 has no category: it was for the ward when it has doses.
+  String which=" FROM medication_orders o WHERE o.tenant_id=? AND o.facility_id=? AND o.patient_id=? AND o.status IN ('DRAFT','AUTHORIZED','HELD') AND (? OR (o.encounter_id=? AND (o.category='INPATIENT' OR (o.category IS NULL AND EXISTS "
+   +"(SELECT 1 FROM medication_order_doses d WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id)))))";
+  if(SafetySql.one(c,"SELECT 1"+which+" LIMIT 1",r->1,a.tenantId(),a.facilityId(),patient,death,encounter).isEmpty())return;
+  PatientSafetyState.lock(c,a,patient);
+  for(UUID order:SafetySql.query(c,"SELECT o.order_id"+which+" ORDER BY o.order_id",r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),patient,death,encounter)){
+   UUID step=UUID.nameUUIDFromBytes(("M08:stay|"+command+"|"+order).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   OrderHead h=lockOrder(c,a,order);
+   boolean draft="DRAFT".equals(h.status());String target=draft?"CANCELLED":"DISCONTINUED",op=draft?"medication.cancel":"medication.discontinue";
+   int v=h.version()+1;OrderContent x=load(c,a,h);Long revision=null;
+   raiseStops(c,a,order,reason,step);
+   if(!draft){
+    long seen=currentRevision(c,a,patient);
+    revision=PatientSafetyState.advance(c,a,new Locked(a.tenantId(),a.facilityId(),patient,seen),change(order,v,MedicationModel.INPUT_ACTIVE_ORDERS,MedicationModel.ENTITY_TYPE,"ORDERS_CHANGED","M08:"+op,step,auth,now),seen,now).safetyRevision();
+   }
+   insertVersion(c,a,order,v,target,step,x,reason,now,now,auth);
+   SafetySql.exec(c,"UPDATE medication_orders SET current_version=?,status=? WHERE tenant_id=? AND order_id=?",v,target,a.tenantId(),order);
+   orderEvent(c,a,order,patient,v,target,revision,step);
+   SafetyAudit.record(c,a,patient,MedicationModel.MODULE,op,step,auth,"OK",reason.toLowerCase(Locale.ROOT));
+  }
  }
 
  /** Refusals of one order that say nothing about the next one. */
@@ -349,27 +420,35 @@ public final class MedicationJdbc extends MedicationSupport {
     r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),patient));
    for(UUID order:waiting){
     if(order.equals(except))continue;
-    try{reassess(a,UUID.nameUUIDFromBytes(("M08:recheck|"+command+"|"+order).getBytes(java.nio.charset.StandardCharsets.UTF_8)),order,now,command);}
+    try{reassess(a,UUID.nameUUIDFromBytes(("M08:recheck|"+command+"|"+order).getBytes(java.nio.charset.StandardCharsets.UTF_8)),order,null,now,command);}
     catch(SafetyRefused r){if(!THIS_ORDER_ONLY.contains(r.code()))return;}   // the content service or the lock is not available: the next order would only wait for the same answer
    }
   }catch(RuntimeException left){/* the orders stay in the reassessment list, which is derived from the revision */}
  }
 
  /** S07 "Reassess affected order". A PASS clears the order from the queue, and so does the reason given at signing when it answers exactly the same findings. No new version and no revision: assessing changes no input. */
- public Map<String,Object> reassess(TrustedAccessContext a,UUID command,UUID order,Instant now){return reassess(a,command,order,now,null);}
+ public Map<String,Object> reassess(TrustedAccessContext a,UUID command,UUID order,Instant now){return reassess(a,command,order,null,now);}
+ /**
+  * allergyMatchReason: why the prescriber goes on although the medicine matches an allergy that was recorded or changed after the signing (MedicationAllergyMatch). The
+  * same question as at signing; without the reason the order is not cleared. Match and reason are kept on the assessment.
+  */
+ public Map<String,Object> reassess(TrustedAccessContext a,UUID command,UUID order,String allergyMatchReason,Instant now){return reassess(a,command,order,MedicationAllergyMatch.reason(allergyMatchReason),now,null);}
  /** triggeredBy is set when the service does it by itself: nobody is looking at the order, so an allergy that the prescriber did not read when signing it is never cleared this way. */
- private Map<String,Object> reassess(TrustedAccessContext a,UUID command,UUID order,Instant now,UUID triggeredBy){
+ private Map<String,Object> reassess(TrustedAccessContext a,UUID command,UUID order,String matchReason,Instant now,UUID triggeredBy){
   boolean automatic=triggeredBy!=null;String op=automatic?"medication.reassess.automatic":"medication.reassess",capability=automatic?null:"medication:assess";
   String auth=gate.authorizationRef();Objects.requireNonNull(command);if(!automatic)need(a,"medication:assess");
-  String hash=MedicationModel.fingerprint(order);Target t=target(a,order);UUID patient=t.patient();
+  String hash=matchReason==null?MedicationModel.fingerprint(order):MedicationModel.fingerprint(order,matchReason);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,op,command,auth,capability,t.evaluator(),(rulesOf,fresh)->c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,op,hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
    if(!Set.of("AUTHORIZED","HELD").contains(h.status()))throw new SafetyRefused("illegal_state");
    if(h.assessedPost()!=null&&h.assessedPost()>=l.revision())throw new SafetyRefused("not_review_required");
-   if(automatic&&MedicationAllergyReading.newSinceSigning(c,a,order,recordedAllergies(c,a,patient)))throw new SafetyRefused(MedicationAllergyReading.CHANGED);
-   fresh.use();Guard g=evaluate(c,a,patient,order,rulesOf,load(c,a,h),now);
+   var allergies=recordedAllergies(c,a,patient);boolean newAllergy=MedicationAllergyReading.newSinceSigning(c,a,order,allergies);
+   if(automatic&&newAllergy)throw new SafetyRefused(MedicationAllergyReading.CHANGED);
+   OrderContent x=load(c,a,h);
+   List<MedicationAllergyMatch.Match> matches=newAllergy?MedicationAllergyMatch.find(x.display(),allergies,MedicationAllergyMatch.families(c)):List.of();
+   fresh.use();Guard g=evaluate(c,a,patient,order,rulesOf,x,now);
    String outcome=outcomeOf(g);List<String> gaps=g.gaps();
    // The prescriber already said, when signing this order, that this information could not be known: the same gap does not stop the order again.
    boolean answerable=g.evaluation()!=null&&!g.rejected()&&(g.evaluation().verdict()==Verdict.PASS||g.evaluation().overridable()||MedicationUnknownInputs.undecided(g.evaluation()));
@@ -381,7 +460,8 @@ public final class MedicationJdbc extends MedicationSupport {
     if(reason!=null)outcome="OVERRIDDEN";
    }
    boolean cleared=Set.of("PASS","OVERRIDDEN").contains(outcome);
-   UUID id=recordAssessment(c,a,h,h.version(),command,"REASSESS",g,outcome,reason,covered&&cleared?gaps:List.of(),null,triggeredBy,now,auth);
+   if(cleared&&!matches.isEmpty()&&matchReason==null)throw new SafetyRefused(MedicationAllergyMatch.NOT_ANSWERED);
+   UUID id=recordAssessment(c,a,h,h.version(),command,"REASSESS",g,outcome,reason,covered&&cleared?gaps:List.of(),null,triggeredBy,matches,matchReason,now,auth);
    if(cleared)SafetySql.exec(c,"UPDATE medication_orders SET assessed_post_revision=? WHERE tenant_id=? AND order_id=?",l.revision(),a.tenantId(),order);
    return finish(c,a,command,op,hash,auth,patient,assessmentResult(id,outcome,g,null));
   });
@@ -506,21 +586,50 @@ public final class MedicationJdbc extends MedicationSupport {
 
  // ------------------------------------------------------------------------------------------------ reads (display only: none of these feeds a decision)
  private static final String REVIEW="(o.status IN ('AUTHORIZED','HELD') AND s.safety_revision > COALESCE(o.assessed_post_revision,0))";
- private static final String WORK_COLS="o.order_id,o.patient_id,o.status,o.current_version,o.prescriber_id,o.updated_at,v.medication_display,v.priority,"+REVIEW+",s.safety_revision,o.assessed_post_revision,EXISTS(SELECT 1 FROM medication_release_stops p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.order_id AND p.resolution IS NULL)";
+ private static final String WORK_COLS="o.order_id,o.patient_id,o.status,o.current_version,o.prescriber_id,o.updated_at,v.medication_display,v.priority,"+REVIEW+",s.safety_revision,o.assessed_post_revision,EXISTS(SELECT 1 FROM medication_release_stops p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.order_id AND p.resolution IS NULL),medication_order_given_late_at(o.tenant_id,o.order_id)";
  private static final String WORK_FROM=" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version JOIN patient_safety_state s ON s.tenant_id=o.tenant_id AND s.patient_id=o.patient_id WHERE o.tenant_id=? AND o.facility_id=?";
  private static Map<String,Object> workRow(ResultSet r) throws SQLException {
   long assessed=r.getLong(11);Long a=r.wasNull()?null:assessed;
   return map("orderId",r.getObject(1,UUID.class).toString(),"patientId",r.getObject(2,UUID.class).toString(),"status",r.getString(3),"version",(long)r.getInt(4),"prescriberId",r.getObject(5,UUID.class).toString(),"updatedAt",r.getTimestamp(6).toInstant().toString(),
-   "medication",r.getString(7),"priority",r.getString(8),"reviewRequired",r.getBoolean(9),"currentRevision",r.getLong(10),"assessedRevision",a,"openStop",r.getBoolean(12));
+   "medication",r.getString(7),"priority",r.getString(8),"reviewRequired",r.getBoolean(9),"currentRevision",r.getLong(10),"assessedRevision",a,"openStop",r.getBoolean(12),
+   "givenLateAt",r.getTimestamp(13)==null?null:r.getTimestamp(13).toInstant().toString());   // the last dose given of this order, when it was given after its time limit
+ }
+ /** One patient's list also says which visit each order belongs to and how the medicine is taken, so a chart need not open every order. */
+ private static final String TAKEN_COLS=",o.encounter_id,v.dose_value,v.dose_unit_code,v.route_code,v.frequency_code,o.created_at";
+ private static Map<String,Object> patientRow(ResultSet r) throws SQLException {
+  Map<String,Object> m=new LinkedHashMap<>(workRow(r));
+  m.put("encounterId",r.getObject(14,UUID.class).toString());m.put("dose",r.getBigDecimal(15).stripTrailingZeros().toPlainString());m.put("doseUnit",r.getString(16));
+  m.put("route",r.getString(17));m.put("frequency",r.getString(18));m.put("createdAt",r.getTimestamp(19).toInstant().toString());
+  return m;
  }
  /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort) unless the session also holds medication:facility. */
  private static Array scope(Connection c,TrustedAccessContext a) throws SQLException{return c.createArrayOf("uuid",a.permittedPatientIds().toArray());}
  private static boolean outside(TrustedAccessContext a,UUID patient){return !MedicationModel.inScope(a,patient);}
  public List<Map<String,Object>> worklist(TrustedAccessContext a,UUID patient){
-  gate.authorizationRef();need(a,"medication:read");
+  String auth=gate.authorizationRef();need(a,"medication:read");
   if(patient!=null&&outside(a,patient))return List.of();
-  return tx(c->patient==null?SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a))
-   :SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),patient));
+  // Reading one patient's medicines leaves its trace with the read, like the allergies do.
+  if(patient!=null)return tx(c->{var rows=SafetySql.query(c,"SELECT "+WORK_COLS+TAKEN_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::patientRow,a.tenantId(),a.facilityId(),patient);
+   if(!rows.isEmpty()){SafetyAudit.record(c,a,patient,MedicationModel.MODULE,"medication.read.list",null,auth,"OK",null);org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"medication:read");}
+   return rows;});
+  return tx(c->SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
+ }
+ /**
+  * The payment state of the reader's own authorized prescriptions, so a doctor sees whether the medicine was paid: billing's word (UNKNOWN when it did
+  * not answer) and whether the patient pays later. Never an amount. Whether the pharmacy waits for the payment is the pharmacy's own rule.
+  */
+ public List<Map<String,Object>> withPayment(TrustedAccessContext a,List<Map<String,Object>> rows,ServicePayment.Billing billing){
+  var own=rows.stream().filter(r->"AUTHORIZED".equals(r.get("status"))&&a.actorId().toString().equals(r.get("prescriberId"))).toList();
+  if(own.isEmpty())return rows;
+  Set<UUID> patients=new HashSet<>();own.forEach(r->patients.add(UUID.fromString((String)r.get("patientId"))));
+  Set<UUID> later=tx(c->ServicePayment.paysLater(c,a,patients));
+  var answer=billing.read(a,ServicePayment.MEDICINE,own.stream().map(r->UUID.fromString((String)r.get("orderId"))).toList(),patients);
+  for(var r:own){
+   UUID patient=UUID.fromString((String)r.get("patientId"));
+   r.put("paymentState",answer==null?ServicePayment.UNKNOWN:answer.together(List.of(UUID.fromString((String)r.get("orderId")))));
+   r.put("paysLater",later.contains(patient)||answer!=null&&answer.later(patient,List.of(UUID.fromString((String)r.get("orderId"))))||ServicePayment.urgent(((String)r.get("priority")).toUpperCase(Locale.ROOT)));
+  }
+  return rows;
  }
  /** S07. Which inputs changed comes from the revision log, so nothing can be queued without a recorded change. */
  public List<Map<String,Object>> reassessmentQueue(TrustedAccessContext a){
@@ -582,7 +691,7 @@ public final class MedicationJdbc extends MedicationSupport {
    var cutoff=java.sql.Timestamp.from(now.minusSeconds(hours*3600L));
    return SafetySql.query(c,"SELECT "+WORK_COLS+",(SELECT min(x.recorded_at) FROM medication_order_versions x WHERE x.tenant_id=o.tenant_id AND x.order_id=o.order_id AND x.status='AUTHORIZED')"
      +WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status='AUTHORIZED' AND o.updated_at<? ORDER BY o.updated_at LIMIT 200",
-    r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));var started=r.getTimestamp(13);m.put("startedAt",started==null?null:started.toInstant().toString());
+    r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));var started=r.getTimestamp(14);m.put("startedAt",started==null?null:started.toInstant().toString());
      m.put("reviewDueAt",r.getTimestamp(6).toInstant().plusSeconds(hours*3600L).toString());return m;},
     a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a),cutoff);
   });
@@ -597,6 +706,8 @@ public final class MedicationJdbc extends MedicationSupport {
    long rev=currentRevision(c,a,h.patientId());
    Map<String,Object> m=map("orderId",order.toString(),"patientId",h.patientId().toString(),"encounterId",h.encounterId().toString(),"status",h.status(),"version",(long)h.version(),"prescriberId",h.prescriberId().toString(),"authorizedBy",str(h.authorizedBy()),
     "currentRevision",rev,"assessedRevision",h.assessedPost(),"reviewRequired",Set.of("AUTHORIZED","HELD").contains(h.status())&&rev>(h.assessedPost()==null?0L:h.assessedPost()),"highAlert",x.highAlert(),"dose",x.in().dose().json());
+    // What "prescribe again" starts from.
+    m.put("medicationDisplay",x.display());m.put("formularyEntryId",x.in().formularyEntryId().toString());m.put("formularyVersion",x.in().formularyVersion());
     // Additive display fields for the pharmacy prescription detail (same read, no decision use): sig, indication and the recorded weight.
     m.put("route",MedicationSupport.map("system",x.in().route().system(),"code",x.in().route().code()));
     m.put("frequency",MedicationSupport.map("system",x.in().frequency().system(),"code",x.in().frequency().code()));
@@ -621,7 +732,14 @@ public final class MedicationJdbc extends MedicationSupport {
      Timestamp hand=r.getTimestamp(9);var given=r.getBigDecimal(12);
      return map("ticketId",r.getObject(1,UUID.class).toString(),"dispenseId",r.getObject(2,UUID.class).toString(),"orderVersion",(long)r.getInt(3),"quantity",r.getBigDecimal(4).stripTrailingZeros().toPlainString(),"unitCode",r.getString(5),"expiresAt",r.getTimestamp(6).toInstant().toString(),"decision",r.getString(7),"denialCode",r.getString(8),"handedOverAt",hand==null?null:hand.toInstant().toString(),"handedOverQuantity",given==null?null:given.stripTrailingZeros().toPlainString(),"handedOverUnitCode",r.getString(13),"stopReason",r.getString(10),"stopResolution",r.getString(11));},a.tenantId(),order));
    m.put("allergiesRead",MedicationAllergyReading.latest(c,a,order));
+   // Compared with the list as it is now, also for a signed order: the pharmacist and the nurse see an allergy that was recorded later.
+   var recorded=recordedAllergies(c,a,h.patientId());var matches=MedicationAllergyMatch.find(x.display(),recorded,MedicationAllergyMatch.families(c));
+   m.put("allergyMatches",MedicationAllergyMatch.json(matches));
+   m.put("allergyMatchReasonRequired",!matches.isEmpty()&&MedicationAllergyReading.required(c,a,recorded,MedicationAllergyReading.status(c,a,h.patientId())));
    m.put("unknownInputsAllowed",MedicationUnknownInputs.allowed(c,a));
+   // The first dose of an urgent or once-only order that is too late to give: the prescriber may give one new time for it.
+   m.put("missedDose","AUTHORIZED".equals(h.status())?MedicationDoses.missed(c,a,order,x,Instant.now()).map(MedicationDoses.Missed::json).orElse(null):null);
+   m.put("givenLate",MedicationDoses.givenLate(c,a,order));
    m.put("administrations",null);   // M09 is not built: null means not available, never "none given"
    return m;
   });

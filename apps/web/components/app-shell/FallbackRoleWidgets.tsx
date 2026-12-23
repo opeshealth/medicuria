@@ -1,4 +1,5 @@
 "use client";
+/** Home page parts for a job without a drawn home: its main worklist and counts. A list the service refuses is shown as not permitted, not as empty. */
 import {useEffect,useMemo,useState} from "react";
 import {Activity,Ambulance,ArrowRight,BarChart3,BellRing,BookOpenCheck,ChevronsDownUp,ChevronsUpDown,Cpu,Download,FileSignature,FolderOpen,Globe2,Lock,ShieldAlert,Snowflake,UserCheck,UtensilsCrossed,WifiOff} from "lucide-react";
 import type {LucideIcon} from "lucide-react";

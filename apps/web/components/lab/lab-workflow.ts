@@ -48,7 +48,8 @@ export function labStepFor(order:Rec|null|undefined,results:unknown,staffId:stri
   const entered=recs(results).filter(r=>r.status==="ENTERED");
   if(!entered.length)return "enter";
   const me=typeof staffId==="string"&&UUID.test(staffId)?staffId.toLowerCase():"";
-  return me&&entered.every(r=>String(r.enteredBy??"").toLowerCase()===me)?"awaitVerify":"verify";
+  // ownValidationAllowed: the hospital lets one qualified person validate their own entry (lab.ownResultValidationAllowed, off by default).
+  return me&&entered.every(r=>r.ownValidationAllowed!==true&&String(r.enteredBy??"").toLowerCase()===me)?"awaitVerify":"verify";
  }
  if(status==="VERIFIED")return "release";
  return "closed";

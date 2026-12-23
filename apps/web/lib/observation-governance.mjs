@@ -13,8 +13,12 @@ const CODE=/^[A-Za-z0-9._:\-]{1,128}$/;
 const DECIMAL=/^-?(0|[1-9][0-9]{0,17})(\.[0-9]{1,12})?$/;
 const RESOLUTION=/^[A-Z][A-Z0-9_]{2,63}$/;
 const PROPOSE_REQUIRED=["commandId","kind","code","unit","sourceRef"];
-const PROPOSE_OPTIONAL=["lower","upper","maxAgeSeconds","maxFutureSkewSeconds","populationNote"];
+const PROPOSE_OPTIONAL=["lower","upper","maxAgeSeconds","maxFutureSkewSeconds","populationNote","ageFromMonths","ageToMonths"];
 const POLICY_KEYS="code,kind,lower,maxAgeSeconds,maxFutureSkewSeconds,policyId,proposedBy,reviewedBy,sourceRef,status,unit,upper,version";
+/** The age span of a critical limit in months (end excluded): both or neither. An older record service does not send it. */
+const AGE_KEYS=["ageFromMonths","ageToMonths"];
+const ageSpan=p=>AGE_KEYS.every(k=>p[k]===undefined||p[k]===null)||(AGE_KEYS.every(k=>Number.isSafeInteger(p[k])&&p[k]>=0&&p[k]<=1800)&&p.ageFromMonths<p.ageToMonths);
+const keysWithoutAge=o=>Object.keys(o).filter(k=>!AGE_KEYS.includes(k)).sort().join(",");
 const QUARANTINE_KEYS="at,code,encounterId,operation,patientId,quarantineId,reason,status,unit";
 const POLICY_STATUS=new Set(["PROPOSED","ACTIVE","REJECTED","RETIRED","SUPERSEDED"]);
 const plainText=(x,max,min=1)=>typeof x==="string"&&x.length>=min&&x.length<=max&&x===x.trim()&&!/[\u0000-\u001f]/.test(x);
@@ -30,6 +34,8 @@ export function parsePolicyProposal(v){
  const out={commandId:v.commandId.toLowerCase(),kind:v.kind,code:v.code,unit:v.unit,sourceRef:v.sourceRef};
  for(const k of ["lower","upper"])if(k in v){if(typeof v[k]!=="string"||!DECIMAL.test(v[k]))return null;out[k]=v[k];}
  for(const k of ["maxAgeSeconds","maxFutureSkewSeconds"])if(k in v){if(!Number.isSafeInteger(v[k])||v[k]<0||v[k]>2147483647)return null;out[k]=v[k];}
+ for(const k of AGE_KEYS)if(k in v)out[k]=v[k];
+ if(!ageSpan(out)||("ageFromMonths" in out&&out.kind!=="CRITICAL"))return null;
  if("populationNote" in v){if(!plainText(v.populationNote,200))return null;out.populationNote=v.populationNote;}
  return Object.freeze(out);
 }
@@ -49,7 +55,7 @@ export function parseResolution(v){
 }
 const iso=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 function verifyPolicy(p){
- return p&&typeof p==="object"&&Object.keys(p).sort().join(",")===POLICY_KEYS&&validUuid(p.policyId)&&POLICY_KINDS.includes(p.kind)&&CODE.test(p.code)&&
+ return p&&typeof p==="object"&&keysWithoutAge(p)===POLICY_KEYS&&ageSpan(p)&&validUuid(p.policyId)&&POLICY_KINDS.includes(p.kind)&&CODE.test(p.code)&&
   typeof p.unit==="string"&&Number.isSafeInteger(p.version)&&p.version>0&&POLICY_STATUS.has(p.status)&&typeof p.sourceRef==="string"&&
   ["lower","upper"].every(k=>p[k]===null||(typeof p[k]==="string"&&/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(p[k])))&&
   ["maxAgeSeconds","maxFutureSkewSeconds"].every(k=>p[k]===null||Number.isSafeInteger(p[k]))&&
@@ -138,6 +144,17 @@ export async function listCorrections(request,options={}){
  const b=r.body;
  if(!b||Object.keys(b).join(",")!=="items"||!Array.isArray(b.items)||b.items.length>200||!b.items.every(verifyCorrection))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,items:b.items});
+}
+/** The hospital's critical limits in force, read by the triage screens. An empty list means the hospital entered none. */
+export async function listCriticalLimits(request,options={}){
+ if([...new URL(request.url).searchParams.keys()].length)return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation.read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-critical-limits",scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(r.status!==200)return mapRefusal(r.status);
+ const b=r.body,bound=v=>v===null||(typeof v==="string"&&/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(v));
+ if(!b||Object.keys(b).join(",")!=="limits"||!Array.isArray(b.limits)||b.limits.length>200||!b.limits.every(l=>l&&keysWithoutAge(l)==="code,lower,unit,upper"&&ageSpan(l)&&CODE.test(l.code)&&typeof l.unit==="string"&&bound(l.lower)&&bound(l.upper)))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,limits:b.limits});
 }
 /** Re-enters a RELEASED quarantine once: only the case revision comes from the browser; the backend reads the reviewed sealed payload under its original command id. */
 export async function reenterQuarantine(request,quarantineId,options={}){

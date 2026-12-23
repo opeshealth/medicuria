@@ -35,15 +35,23 @@ const WEB_PATHS = [
   ["/api/v1/hr", services["hr-api-synthetic.test"]],
   ["/api/v1/offline", services["offline-api-synthetic.test"]],
 ];
+/** The web app is built without knowing the hospital's sign-in address, so its policy lets a form go to any https address. Here that address is
+ * known: only it stays allowed. A policy that already names its issuer, or an address that is not https, is left as it is. */
+export function closeFormAction(policy, issuer) {
+  let origin;
+  try { const u = new URL(issuer); if (u.protocol !== "https:" || u.username || u.password) return policy; origin = u.origin; } catch { return policy; }
+  return policy.replace(/form-action 'self' https:(?=;|$)/, `form-action 'self' ${origin}`);
+}
 const under = (url, prefix) => url === prefix || url.startsWith(prefix + "/") || url.startsWith(prefix + "?");
 // A dot segment, a doubled slash or an escaped dot, slash or backslash could step out of a path route upstream, so path routes refuse them.
 const unsafe = (url) => /\/\.{1,2}(\/|$)|\/\/|%2e|%2f|%5c|\\/i.test(url.split("?")[0]);
 
 /** Returns pick(host, url) -> {host, port, path, tls?} or null (answered 421). host is the Host header's name, lower case, without port.
  * The issuer is served under its own path on the web host only when issuer names that host (for example https://app.medicuria.com/oidc);
- * the prefix is removed, because the issuer serves discovery, /jwks, /authorize and /token at its root. */
-export function edgeRoutes({ webHost, issuer, staffSignin = false }) {
-  const routes = { ...services, [webHost]: { host: "web", port: 3000 } };
+ * the prefix is removed, because the issuer serves discovery, /jwks, /authorize and /token at its root.
+ * publishedOnly: the listener other devices reach answers for the web host only; the services' own names work on the private network only. */
+export function edgeRoutes({ webHost, issuer, staffSignin = false, publishedOnly = false }) {
+  const routes = { ...(publishedOnly ? {} : services), [webHost]: { host: "web", port: 3000 } };
   const named = new URL(issuer || "https://oidc-synthetic.test");
   const issuerPrefix = named.hostname === webHost && named.pathname.length > 1 ? named.pathname.replace(/\/$/, "") : null;
   return function pick(host, url) {

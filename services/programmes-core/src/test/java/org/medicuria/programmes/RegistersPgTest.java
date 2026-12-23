@@ -151,4 +151,29 @@ class RegistersPgTest {
   assertEquals("invalid_field",code(()->reg.accessReport(reader,3,"Mars/Base")));
   assertEquals("permission_denied",code(()->reg.accessReport(clerk,3,null)));
  }
+ /** HIV and tuberculosis follow-up (FollowUps, V107): its own right, one running follow-up per programme, the missed list, entries only added, an end that stays. */
+ @Test void longFollowUpListsTheMissedVisitsAndKeepsItsOwnRight(){
+  var f=new FollowUps(db,"Africa/Douala");UUID p=UUID.randomUUID();
+  LocalDate today=LocalDate.now(java.time.ZoneId.of("Africa/Douala"));UUID key=k();
+  var q=new FollowUps.Enrol(p,"HIV",today.minusDays(40),today.minusDays(10),null,null);
+  assertEquals("permission_denied",code(()->f.enrol(clerk,k(),q)),"a surveillance clerk neither records");
+  assertEquals("permission_denied",code(()->f.list(reader,null,null,null,0,25)),"nor reads this list");
+  var e=b(f.enrol(maker,key,q));
+  assertEquals(id(e),id(b(f.enrol(maker,key,q))),"a retry gives the same follow-up");
+  assertEquals("duplicate_record",code(()->f.enrol(maker,k(),q)));
+  assertEquals(1,items(f.list(maker,"HIV","MISSED",null,0,25)).size());
+  assertEquals("invalid_field",code(()->f.entry(maker,k(),id(e),new FollowUps.Entry(1L,"CONTACT",today,today.plusDays(3),null))),"a contact says what was done");
+  var seen=b(f.entry(maker,k(),id(e),new FollowUps.Entry(1L,"SEEN",today,today.plusDays(30),null)));
+  assertEquals(today.toString(),seen.get("lastSeenOn"));
+  assertEquals(0,items(f.list(maker,null,"MISSED",null,0,25)).size());
+  assertEquals("stale_version",code(()->f.entry(maker,k(),id(e),new FollowUps.Entry(1L,"SEEN",today,today.plusDays(30),null))));
+  assertEquals("invalid_field",code(()->f.end(maker,k(),id(e),new FollowUps.End(2L,"NOT_INFECTED","Wrong outcome here"))));
+  assertEquals("ENDED",b(f.end(maker,k(),id(e),new FollowUps.End(2L,"TRANSFERRED","Moved to another town"))).get("status"));
+  assertEquals("invalid_transition",code(()->f.entry(maker,k(),id(e),new FollowUps.Entry(3L,"SEEN",today,today.plusDays(30),null))));
+  assertEquals(3L,count("SELECT count(*) FROM "+T+"outbox WHERE aggregate_id=?",id(e)));
+  assertEquals(0L,count("SELECT count(*) FROM "+T+"outbox WHERE aggregate_id=? AND payload::text LIKE '%HIV%'",id(e)),"the programme never leaves the table");
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"followup_entries"));
+  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.ALL);
+  assertEquals("not_found",code(()->f.detail(other,id(e))),"another facility sees nothing");
+ }
 }

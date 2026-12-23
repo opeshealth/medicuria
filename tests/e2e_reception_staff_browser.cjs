@@ -340,7 +340,8 @@ async function incidents(page, lang, s) {
 async function team(page, lang) {
   await openDesk(page, lang, "team");
   const date = await need(hook(page, "[data-reception-team-date]", page.locator('main input[type="date"]')), "[data-reception-team-date]");
-  const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  // The day after the one on the page: around midnight the hospital and this machine are not on the same day.
+  const tomorrow = new Date(Date.parse(await date.inputValue()) + 86400e3).toISOString().slice(0, 10);
   const w = page.waitForResponse(r => r.url().includes("/api/hr/proxy/rosters/shifts?date=" + tomorrow), { timeout: 15000 }).catch(() => null);
   await date.fill(tomorrow);
   const r = await w; if (!r) throw new Error("changing the date did not reload the shifts");

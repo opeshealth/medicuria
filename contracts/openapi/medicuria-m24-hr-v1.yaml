@@ -648,7 +648,8 @@ paths:
     get:
       operationId: organisation
       summary: Organisation
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with
+        (setting `staff_id_department_letters`).
       x-permission: m24:staff_read
       responses:
         '401':
@@ -723,7 +724,9 @@ paths:
     get:
       operationId: staffList
       summary: Staff list
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. With `includeSex=true` each item carries `sex` (MALE, FEMALE, or null when it is not recorded) for
+        `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read`, and each such reading writes an audit record. Otherwise `sex` is
+        always null and `sexShown` of the page is false, so an empty value is never taken for "not recorded".
       parameters:
       - name: q
         in: query
@@ -755,6 +758,11 @@ paths:
           default: 25
           minimum: 1
           maximum: 100
+      - name: includeSex
+        in: query
+        required: false
+        schema:
+          type: boolean
       x-permission: m24:staff_read
       responses:
         '401':
@@ -799,10 +807,10 @@ paths:
     get:
       operationId: staffGet
       summary: Staff get
-      description: Requires `m24:staff_read`. `identity` (sex, birth date, nationality, identity card, marital status) and the `reason` of a change
-        are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; `m24:staff_private_read` alone
-        and `m24:staff_manage` alone read the identity card number with only its last three characters. Anybody else gets `identity` null and
-        `privateShown` false. Each reading of another person's private part writes an audit record.
+      description: Requires `m24:staff_read`. `identity` (sex, birth date, nationality, identity card and `idDocumentType`, marital status) and
+        the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; `m24:staff_private_read`
+        alone and `m24:staff_manage` alone read the identity card number with only its last three characters. Anybody else gets `identity` null
+        and `privateShown` false. Each reading of another person's private part writes an audit record.
       parameters:
       - name: id
         in: path
@@ -2905,7 +2913,7 @@ paths:
     post:
       operationId: overtime
       summary: Overtime
-      description: Requires `m24:overtime_authorize`.
+      description: Requires `m24:overtime_authorize`. Nobody authorises their own overtime (`403 decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3010,7 +3018,9 @@ paths:
     get:
       operationId: shiftAuthority
       summary: Shift authority
-      description: Requires `m24:shift_authority_read`.
+      description: Requires `m24:shift_authority_read`. `shifts` lists the published shifts, `withheld` the published shifts that give no authority.
+        `notAllowedToWork` lists `{actor_id, reason}` for every account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT
+        or LICENCE_EXPIRED (the last verified licence or registration ran out and no renewal is waiting for a check).
       parameters:
       - name: horizonMinutes
         in: query
@@ -3180,7 +3190,7 @@ paths:
     get:
       operationId: attendance
       summary: Attendance
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_read` (reading only), `m24:attendance_review` (review).
       parameters:
       - name: staffId
         in: query
@@ -3231,6 +3241,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+      x-permission-by:
+        reading only: m24:attendance_read
+        review: m24:attendance_review
     post:
       operationId: capture
       summary: Capture
@@ -3322,6 +3335,31 @@ paths:
                         type: integer
                       days:
                         type: number
+                  attendanceThisMonth:
+                    type: object
+                    description: The current month so far. recorded is false, and the three clock figures null, while nobody clocked in this month.
+                      unjustifiedAbsences and absencesToDecide count the absence register of Human Resources (absence and abandonment, not lateness).
+                    properties:
+                      recorded:
+                        type: boolean
+                      lateArrivals:
+                        type:
+                        - integer
+                        - 'null'
+                        description: Shifts of a published roster whose first clock record is at least one minute after the planned start.
+                      lateStaff:
+                        type:
+                        - integer
+                        - 'null'
+                      shiftsWithoutClockRecord:
+                        type:
+                        - integer
+                        - 'null'
+                        description: Ended shifts without a clock record, approved leave or an absence on file. Never called an absence.
+                      unjustifiedAbsences:
+                        type: integer
+                      absencesToDecide:
+                        type: integer
                   withinDays:
                     type: integer
                   asOf:
@@ -3468,7 +3506,8 @@ paths:
     post:
       operationId: attDecision
       summary: Att decision
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_review`. Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor
+        hours they entered (`403 reviewer_must_be_independent`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3576,7 +3615,8 @@ paths:
     post:
       operationId: leaveDecision
       summary: Leave decision
-      description: Requires `m24:leave_decide`.
+      description: Requires `m24:leave_decide`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request
+        they entered (`403 decider_must_be_independent`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -4087,7 +4127,10 @@ paths:
     post:
       operationId: runDecision
       summary: Run decision
-      description: Requires `m24:payroll_approve`.
+      description: 'Requires `m24:payroll_approve`. Nobody approves their own pay (never a setting): when the run pays the approver, that one
+        line is held out (`heldStaffId`) and waits for another approver at `/runs/{id}/held-pay/approval`; the rest of the run is approved. Own
+        pay is recognised through the staff file of the sign-in: an approver without one sends `notPaidHere` true when the run has `ownPayUnknown`,
+        or gets `409 own_pay_unknown`. `403 decider_is_subject` only when several lines of the run belong to the approver.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -4117,7 +4160,45 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Decision'
+              $ref: '#/components/schemas/RunDecision'
+  /runs/{id}/held-pay/approval:
+    post:
+      operationId: heldPayApproval
+      summary: Held pay approval
+      description: Requires `m24:payroll_approve`. Approves the one line held out because it is the pay of the person who approved the run. Refused
+        for that person (`403 decider_is_subject`) and for the preparer or sender of the run (`403 approver_must_be_independent`). Until then
+        the line is not in the payment file, is not instructed (`409 own_pay_waiting` when nothing else is left), is no payslip, and the run cannot
+        be reconciled.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
   /runs/{id}/reversal:
     post:
       operationId: reversal
@@ -6933,7 +7014,9 @@ paths:
       operationId: pendingHrDecisions
       summary: HR items waiting for a decision the caller may make
       description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, payroll runs `m24:payroll_approve`;
-        never an item the caller asked for, prepared or submitted. A caller with neither permission gets an empty list. Read-only.
+        never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run, held
+        out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with neither permission
+        gets an empty list. Read-only.
       responses:
         '200': &id002
           $ref: '#/components/responses/Result'
@@ -7722,6 +7805,228 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           description: invalid_field
+  /activity:
+    get:
+      operationId: hrActivity
+      summary: Latest activity of human resources
+      description: Requires `m24:staff_manage` or `m24:staff_approve`. What was last done on HR records, from the audit records. It names the
+        kind of record, what was done, when and by whom; never the person the record is about, a reason, an amount or any other value. Pay, health,
+        discipline and other private records, readings and clock records are left out.
+      parameters:
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 5
+          minimum: 1
+          maximum: 50
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - type
+                      - reference
+                      - change
+                      - at
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        type:
+                          type: string
+                          description: What the record is, for example STAFF, LEAVE, CONTRACT or STAFFRECORD.
+                        kind:
+                          type:
+                          - string
+                          - 'null'
+                          description: The list a STAFFRECORD belongs to, for example missions. Empty for every other type.
+                        reference:
+                          type: string
+                        change:
+                          type: string
+                          enum:
+                          - ADDED
+                          - CHANGED
+                          - APPROVED
+                          - REFUSED
+                          - CANCELLED
+                        at:
+                          type: string
+                          format: date-time
+                        byName:
+                          type:
+                          - string
+                          - 'null'
+                          description: Who did it. Empty when the account has no staff file the caller may see.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/pay-file:
+    get:
+      operationId: staffPayFile
+      summary: Registration numbers and payslips of one person
+      description: Requires `m24:staff_read`, and the right to see other people's pay (payroll, Human Resources or `m24:staff_private_read`) unless
+        the file is the caller's own. The payslips of another person also require `m24:payroll_read`. The CNPS and tax numbers are sent with only
+        their last three characters to a caller who holds `m24:staff_manage` alone. Each reading of another person's file writes an audit record.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: The registration numbers and the payslips.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - registration
+                - masked
+                - payslipsShown
+                - payslips
+                properties:
+                  masked:
+                    type: boolean
+                    description: True when only the last three characters of the numbers are sent.
+                  registration:
+                    type:
+                    - object
+                    - 'null'
+                    description: Empty when no registration is recorded. A number that is not recorded is empty.
+                    properties:
+                      cnpsNumber:
+                        type:
+                        - string
+                        - 'null'
+                      taxNumber:
+                        type:
+                        - string
+                        - 'null'
+                      status:
+                        type: string
+                        enum:
+                        - PENDING
+                        - FILED
+                        - REGISTERED
+                  payslipsShown:
+                    type: boolean
+                    description: False when the caller may not read pay runs; the list is then empty and says nothing about the person.
+                  payslips:
+                    type: array
+                    description: Lines of APPROVED or RECONCILED runs, newest first, 24 at most.
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        runId:
+                          type: string
+                          format: uuid
+                        runStatus:
+                          type: string
+                        periodStart:
+                          type: string
+                          format: date
+                        periodEnd:
+                          type: string
+                          format: date
+                        currency:
+                          type: string
+                        gross:
+                          type: number
+                        totalDeductions:
+                          type: number
+                        net:
+                          type: number
+                        breakdown:
+                          type: array
+                          items:
+                            type: object
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/onboarding-identity:
+    get:
+      operationId: staffOnboardingIdentity
+      summary: Identity document and employment reference of one person
+      description: Requires `m24:staff_read` and one of `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`. For the preparation
+        and approval of a sign-in account. The number is masked like the identity card of `GET /staff/{id}`. Each reading of another person's
+        file writes an audit record.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: What Human Resources recorded; null when it is not recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - documentType
+                - documentNumber
+                - masked
+                - employmentReference
+                properties:
+                  documentType:
+                    type:
+                    - string
+                    - 'null'
+                    enum:
+                    - NATIONAL_ID_CARD
+                    - PASSPORT
+                    - null
+                  documentNumber:
+                    type:
+                    - string
+                    - 'null'
+                  masked:
+                    type: boolean
+                  employmentReference:
+                    type: string
+                    description: The number of the staff file.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
 components:
   securitySchemes:
     oidc:
@@ -7764,7 +8069,7 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists,
-        double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction,
+        own_pay_waiting, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction,
         evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record, department_head_exists,
         department_assistant_exists, assistant_required
       content:
@@ -7918,6 +8223,8 @@ components:
         idCard:
           type: string
         maritalStatus:
+          type: string
+        idDocumentType:
           type: string
       required:
       - expectedVersion
@@ -8306,6 +8613,22 @@ components:
           additionalProperties: true
         sourceReference:
           type: string
+    RunDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type: string
+        notPaidHere:
+          type: boolean
+          description: The approver has no staff file and confirms that no line of the run is their own pay; written in the audit.
+      required:
+      - expectedVersion
+      - approve
     PeriodRequest:
       type: object
       additionalProperties: false
@@ -9063,6 +9386,7 @@ components:
 x-permissions:
   vocabulary:
   - m24:attendance_capture
+  - m24:attendance_read
   - m24:attendance_review
   - m24:comp_read
   - m24:confidential_read

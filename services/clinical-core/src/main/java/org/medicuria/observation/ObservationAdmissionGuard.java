@@ -73,7 +73,9 @@ public final class ObservationAdmissionGuard {
   *        plausibility holds are not applied again (that review is exactly what the release was), while terminology, device and critical-result
   *        handling still are, so a released critical value still raises its alert.
   */
- public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now,boolean reviewedRelease){
+ public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now,boolean reviewedRelease){return evaluate(tenant,facility,null,operation,in,now,reviewedRelease);}
+ /** The same for a known patient, whose age decides which critical limits apply. */
+ public Decision evaluate(UUID tenant,UUID facility,UUID patient,String operation,Map<String,String> in,Instant now,boolean reviewedRelease){
   Objects.requireNonNull(tenant);Objects.requireNonNull(facility);Objects.requireNonNull(operation);Objects.requireNonNull(in);Objects.requireNonNull(now);
   if(operation.equals("observation.attach_device"))return devices==null?Decision.ADMIT:checkDevice(tenant,facility,in.get("device"));
   if(!CAPTURES.contains(operation))return Decision.ADMIT;
@@ -98,7 +100,7 @@ public final class ObservationAdmissionGuard {
   Decision admitted=Decision.admit(reference,down,NOT_EVALUATED);
   if(policies==null)return admitted;
   List<ActivePolicy> active;
-  try{active=policies.active(tenant,facility,code,unit);}catch(RuntimeException e){return Decision.admit(reference,down==null?"POLICY_UNAVAILABLE":down,UNAVAILABLE);}
+  try{active=policies.active(tenant,facility,patient,code,unit);}catch(RuntimeException e){return Decision.admit(reference,down==null?"POLICY_UNAVAILABLE":down,UNAVAILABLE);}
   Instant at;
   try{at=Instant.parse(measured);}catch(RuntimeException e){return admitted;}
   for(ActivePolicy p:active){

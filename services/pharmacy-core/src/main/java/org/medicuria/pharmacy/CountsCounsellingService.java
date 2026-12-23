@@ -107,10 +107,11 @@ public class CountsCounsellingService {
    Map<String,Object> head=db.one("SELECT count_id,product_code,scope_label,status,started_by,started_at,submitted_by,submitted_at,decided_by,decided_at,decision_note FROM "+S+"stock_counts WHERE count_id=?",id);
    boolean counting="COUNTING".equals(head.get("status"));
    // Blind counting: while COUNTING no expected, counted or variance value leaves the service.
+   // "moved" says only that the place changed since the count began (given, received, moved): count that line again before sending. Never how much.
    String cols=counting
-    ?"batch_id,location_code,product_code,batch_no,expiry_date,unit"
-    :"batch_id,location_code,product_code,batch_no,expiry_date,unit,expected_on_hand,counted_on_hand,variance,reason_code,reason_note";
-   head.put("lines",db.rows("SELECT "+cols+" FROM "+S+"stock_count_lines WHERE count_id=? ORDER BY product_code,expiry_date,location_code",id));
+    ?"batch_id,location_code,product_code,batch_no,expiry_date,unit,EXISTS(SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=l.cell_id AND s.facility_id=l.facility_id AND s.batch_id=l.batch_id AND s.location_code=l.location_code AND s.on_hand<>l.expected_on_hand) AS moved"
+    :"batch_id,location_code,product_code,batch_no,expiry_date,unit,(expected_on_hand+moved_since_start) AS expected_on_hand,moved_since_start,counted_on_hand,variance,reason_code,reason_note";
+   head.put("lines",db.rows("SELECT "+cols+" FROM "+S+"stock_count_lines l WHERE l.count_id=? ORDER BY l.product_code,l.expiry_date,l.location_code",id));
    return head;
   });
  }
@@ -127,6 +128,13 @@ public class CountsCounsellingService {
    for(Map<String,Object> r:expected)want.put(Db.uuid(r.get("batchId"))+"|"+r.get("locationCode"),r);
    if(b.lines().size()!=want.size())throw new Violation("count_lines_incomplete");
    boolean needsReasons=false;
+   // What was given, received or moved since the count started is not a difference. The balances of the counted places are held while it is read,
+   // so a box given at this moment is either in both figures or in neither.
+   db.rows("SELECT s.batch_id FROM "+S+"stock_balances s JOIN "+S+"stock_count_lines l ON l.cell_id=s.cell_id AND l.facility_id=s.facility_id AND l.batch_id=s.batch_id AND l.location_code=s.location_code WHERE l.count_id=? ORDER BY s.batch_id,s.location_code FOR UPDATE OF s",id);
+   Map<String,BigDecimal> moved=new HashMap<>();
+   for(Map<String,Object> r:db.rows("SELECT l.batch_id,l.location_code,s.on_hand-l.expected_on_hand AS moved FROM "+S+"stock_count_lines l JOIN "+S+"stock_balances s ON s.cell_id=l.cell_id AND s.facility_id=l.facility_id AND s.batch_id=l.batch_id AND s.location_code=l.location_code WHERE l.count_id=?",id))
+    moved.put(Db.uuid(r.get("batchId"))+"|"+r.get("locationCode"),new BigDecimal(r.get("moved").toString()));
+   int movedLines=(int)moved.values().stream().filter(v->v.signum()!=0).count();
    Set<String> seen=new HashSet<>();
    for(CountLineInput in:b.lines()){
     if(in.batchId()==null)throw new Violation("malformed_request");
@@ -135,16 +143,17 @@ public class CountsCounsellingService {
     Map<String,Object> line=want.get(k);
     if(line==null||!seen.add(k))throw new Violation("count_lines_incomplete");
     BigDecimal counted=countedQty(in.countedQuantity());
-    BigDecimal variance=counted.subtract(new BigDecimal(line.get("expectedOnHand").toString()));
+    BigDecimal since=moved.getOrDefault(k,BigDecimal.ZERO);
+    BigDecimal variance=counted.subtract(new BigDecimal(line.get("expectedOnHand").toString())).subtract(since);
     String reason=optReason(in.reasonCode());validateCountReason(reason);
     if(variance.signum()!=0&&reason==null)needsReasons=true;
-    db.jdbc.update("UPDATE "+S+"stock_count_lines SET counted_on_hand=?,variance=?,reason_code=?,reason_note=? WHERE count_id=? AND batch_id=? AND location_code=?",
-     counted,variance,reason,optReasonNote(in.reasonNote()),id,in.batchId(),loc);
+    db.jdbc.update("UPDATE "+S+"stock_count_lines SET counted_on_hand=?,moved_since_start=?,variance=?,reason_code=?,reason_note=? WHERE count_id=? AND batch_id=? AND location_code=?",
+     counted,since,variance,reason,optReasonNote(in.reasonNote()),id,in.batchId(),loc);
    }
    String to=needsReasons?"NEEDS_REASONS":"WAITING_APPROVAL";
    db.jdbc.update("UPDATE "+S+"stock_counts SET status=?,submitted_by=?,submitted_at=?,row_version=row_version+1 WHERE count_id=?",to,a.id(),db.ts(db.now()),id);
-   db.audit(a,key,"COUNT",id,"SUBMITTED","COUNTING",to,m());
-   return new Reply(200,m("countId",id,"status",to));
+   db.audit(a,key,"COUNT",id,"SUBMITTED","COUNTING",to,m("movedLines",movedLines));
+   return new Reply(200,m("countId",id,"status",to,"movedLines",movedLines));
   });
  }
 

@@ -1,3 +1,7 @@
+/**
+ * Browser calls to the patient portal service (staff side) through the web app's own address. A write carries the form token; the access token is never
+ * seen here.
+ */
 import {clientIntents,requestIntent} from "../uuid.ts";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};

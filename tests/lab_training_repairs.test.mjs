@@ -38,7 +38,10 @@ test("the manager's own proposal is offered for approval only when the service s
 
 test("buttons a person may not use are not shown, and the refusals have words in both languages",()=>{
  const flow=read("apps/web/components/lab/drawn/LabFlow.tsx"),words=read("apps/web/components/lab/lab-text.ts");
- assert.match(flow,/\{mayOrder&&<button[^>]*onClick=\{\(\)=>openRegister\(\)\}/);
+ assert.match(flow,/mayRegister=useLabRequestRight\(\)/);assert.match(flow,/\{mayRegister&&<button[^>]*onClick=\{\(\)=>openRegister\(\)\}/);
+ assert.match(flow,/\{mayOrder&&<Act onClick=\{\(\)=>openRegister\(who\)\}/);
+ // The right comes from the server's own list: the full request, the paper request of an outside doctor, or nothing.
+ assert.match(read("apps/web/components/lab/drawn/LabViewer.tsx"),/includes\("lab:order"\)\?"order":r\.includes\("lab:outside_request"\)\?"paper":false/);
  assert.match(flow,/\{mayOrder&&<Act onClick=\{\(\)=>cancelling/);
  for(const code of ["invalid_collection","invalid_result","self_receipt_refused","self_review_refused"])assert.equal(words.split(code+":\"").length-1,2,code);
 });
@@ -47,8 +50,16 @@ test("V1221: both choices are on by default, stamped and checked by the database
  const sql=read("services/clinical-core/db/migration/V1221__m11_lab_one_person_settings.sql");
  assert.match(sql,/received_by <> collected_by OR same_person_receipt_allowed/);
  assert.equal(sql.split("reviewed_by <> proposed_by OR self_review_allowed").length-1,2);
- for(const s of JSON.parse(read("registers/facility-settings.d/lab-one-person.json"))){assert.equal(s.default,1);assert.ok(s.labelFr);}
+ for(const s of JSON.parse(read("registers/facility-settings.d/lab-one-person.json"))){assert.equal(s.default,s.key==="lab.paperRequestCallSecondPerson"?0:1);assert.ok(s.labelFr);}
  assert.doesNotMatch(sql,/lab_result_verifications/,"nobody validates their own result: untouched");
+});
+
+test("V1252: one person may tell the doctor of a paper request, unless the hospital asks for two",()=>{
+ const sql=read("services/clinical-core/db/migration/V1252__m11_paper_request_call_second_person_setting.sql");
+ assert.match(sql,/reached_staff_id <> attempted_by OR same_person_call_allowed/);assert.match(sql,/told_staff_id <> acknowledged_by OR same_person_call_allowed/);
+ assert.match(sql,/paper_call_second_person boolean NOT NULL DEFAULT false/);
+ const flow=read("apps/web/components/lab/drawn/LabFlow.tsx");
+ assert.match(flow,/row\.callNeedsColleague===true\?say\(/);assert.match(flow,/request entered and call made by/);assert.match(flow,/demande saisie et appel passé par/);
 });
 
 test("the overdue sweep runs by itself and escalates to someone other than the ordering doctor",()=>{

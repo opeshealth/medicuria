@@ -93,6 +93,8 @@ public final class ClinicalCaseCore {
         public String admissionReason="", dischargePlan="", dischargeAuthority="", room="", location="";
         public boolean admissionRequested=false,admissionApproved=false,transferRequested=false,transferAccepted=false;
         public boolean onLeave=false,dischargeAuthorized=false;
+        /** Not stored and not part of any digest: until when the closed visit was a stay, read again for each command. MAX while the bed is held. */
+        Instant stayUntil;
         public final Set<UUID> careTeam=new LinkedHashSet<>();
         public final Map<UUID,Note> notes=new LinkedHashMap<>();
         public final Map<UUID,Observation> observations=new LinkedHashMap<>();
@@ -128,6 +130,14 @@ public final class ClinicalCaseCore {
             default java.sql.Connection connection(){return null;}
         }
     }
+    /** Takes back a planned or signed discharge; reached only through M04 (StayVisits), which checks the bed, the outcome and the right. */
+    static final String CANCEL_DISCHARGE="encounter.cancel_discharge";
+    private static final Set<String> WRITES_IN_STAY=Set.of("note.create_draft","observation.capture_numeric","observation.capture_text","observation.capture_categorical","observation.capture_correction","observation.create_set");
+    /** A new note: the visit is open, or it was a stay (the notes about its end are often written afterwards). */
+    static boolean takesNotes(State s){return s.stage==Stage.ACTIVE||s.stage==Stage.DISCHARGE_PLANNED||s.stage==Stage.DISCHARGED&&s.stayUntil!=null;}
+    /** A new measurement taken at {@code at} (null for a set): the visit is open, or it was measured before the patient left the bed. */
+    static boolean takesMeasurements(State s,Instant at){
+        return s.stage==Stage.ACTIVE||s.stage==Stage.DISCHARGE_PLANNED||s.stage==Stage.DISCHARGED&&s.stayUntil!=null&&(at==null||!at.isAfter(s.stayUntil));}
     private final Persistence persistence;
     public ClinicalCaseCore(Persistence persistence){this.persistence=Objects.requireNonNull(persistence);}
     public Result execute(Scope scope,Actor actor,Command command,String capability,
@@ -154,10 +164,15 @@ public final class ClinicalCaseCore {
             return new Result(previous.revision(),previous.eventHash(),true);
         }
         if(source.revision!=command.expectedRevision())throw new IllegalStateException("stale revision");
-        if(source.stage==Stage.DISCHARGED && !action.startsWith("note.") && !action.startsWith("observation."))
+        if(source.stage==Stage.DISCHARGED && !action.startsWith("note.") && !action.startsWith("observation.") && !action.equals(CANCEL_DISCHARGE))
             throw new IllegalStateException("closed encounter");
         admission.accept(tx);
-        State next=new State(source);mutation.accept(next);
+        State next=new State(source);
+        // The patient may still be in the bed after the discharge was signed (waiting for the cashier, for the family): care is still recorded.
+        if(source.stage==Stage.DISCHARGED && WRITES_IN_STAY.contains(action) && tx.connection()!=null)
+            try{next.stayUntil=org.medicuria.facility.api.StayReads.until(tx.connection(),scope.tenant(),scope.facility(),scope.encounter());}
+            catch(java.sql.SQLException e){throw new IllegalStateException("clinical persistence unavailable",e);}
+        mutation.accept(next);
         if(!scope.equals(next.scope)||next.revision!=source.revision||next.events.size()!=source.events.size()||
            next.outbox.size()!=source.outbox.size()||next.receipts.size()!=source.receipts.size())
             throw new SecurityException("unauthorized aggregate mutation");

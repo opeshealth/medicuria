@@ -293,6 +293,7 @@ class LogicalBackupRestorePgTest {
  @Test void scheduleFollowsTheFacilityInterval(){
   Map<String,Object> s=lb.schedule(ops);
   assertEquals(Boolean.TRUE,s.get("due"));assertEquals(24L,((Number)s.get("intervalHours")).longValue());
+  assertNull(s.get("keyRef"),"no automatic backups, so no key to fill in");
   body(settings.change(admin40,k(),"backup_full_interval_hours",new FacilitySettings.Change(6,0L,"Pilot wants four backups a day")));
   created("reliability");
   s=lb.schedule(ops);
@@ -301,11 +302,28 @@ class LogicalBackupRestorePgTest {
   assertEquals(Boolean.TRUE,lb.schedule(ops).get("due"));
   assertEquals("invalid_setting_value",code(()->settings.change(admin40,k(),"backup_retention_days",new FacilitySettings.Change(0,0L,"zero days is not allowed"))));
  }
+ /** The hospital's backup time: from a day on, the next backup starts then, on the hospital's clock (Douala is one hour ahead of UTC). */
+ @Test void theNightlyBackupStartsAtTheTimeTheHospitalSet()throws Exception{
+  AutoBackup auto=new AutoBackup(db,lb,cfg);
+  Files.writeString(secrets.resolve("auto-scopes"),cell+" "+facility+" k1\n");
+  cfg.zone=ZoneId.of("Africa/Douala");
+  assertEquals(2,auto.run(),"the first backup does not wait for the night"); // 1 December, 06:00 UTC
+  assertEquals("2026-12-02T01:00:00Z",lb.schedule(ops).get("nextDueAt"),"02:00 in Douala");
+  body(settings.change(admin40,k(),"backup_night_minute",new FacilitySettings.Change(23*60+30,0L,"The generator runs until midnight")));
+  assertEquals("2026-12-01T22:30:00Z",lb.schedule(ops).get("nextDueAt"));
+  clock.now=Instant.parse("2026-12-01T22:29:00Z");assertEquals(0,auto.run());
+  clock.now=Instant.parse("2026-12-01T22:31:00Z");assertEquals(2,auto.run());assertEquals(0,auto.run());
+  assertEquals("2026-12-02T22:30:00Z",lb.schedule(ops).get("nextDueAt"),"it does not drift");
+  body(settings.change(admin40,k(),"backup_full_interval_hours",new FacilitySettings.Change(6,0L,"Pilot wants four backups a day")));
+  assertEquals("2026-12-02T04:31:00Z",lb.schedule(ops).get("nextDueAt"),"several a day count from the last one");
+  assertEquals("invalid_setting_value",code(()->settings.change(admin40,k(),"backup_night_minute",new FacilitySettings.Change(1440,1L,"There is no minute 1440"))));
+ }
  /** Backups are taken and checked with nobody signed in; the hospital's settings decide when, and whether at all. */
  @Test void backupsAreTakenAndCheckedWithoutAPerson()throws Exception{
   AutoBackup auto=new AutoBackup(db,lb,cfg);
   assertEquals(0,auto.run(),"no facility is named for automatic backups yet");
   Files.writeString(secrets.resolve("auto-scopes"),"# cell facility key\n"+cell+" "+facility+" k1\n");
+  assertEquals("k1",lb.schedule(ops).get("keyRef"),"the backup screen fills in the key of the automatic backups");
   assertEquals(2,auto.run(),"one backup per configured target");
   String verified="SELECT count(*) FROM "+M40+".backups WHERE status='VERIFIED' AND recorded_by='"+AutoBackup.RECORDER+"' AND verified_by='"+AutoBackup.VERIFIER+"'";
   assertEquals(2,admin.queryForObject(verified,Integer.class));
@@ -321,6 +339,7 @@ class LogicalBackupRestorePgTest {
   clock.now=clock.now.plus(Duration.ofHours(25));
   assertEquals(0,auto.run(),"the hospital turned automatic backups off");
   Files.writeString(secrets.resolve("auto-scopes"),"not-a-uuid "+facility+" k1\n");
+  assertNull(lb.schedule(ops).get("keyRef"),"an unreadable list does not close the backup screen");
   assertThrows(IllegalStateException.class,auto::run);
  }
  /** A backup that cannot be taken, or that fails its checks, is told to people once, not at every retry. */

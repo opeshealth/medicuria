@@ -19,7 +19,7 @@ import {Grid3,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
 import {dash,getAllCases,useTheatreCases,type CaseRow} from "./theatre-data";
-import {useCssd,useCssdPaged,type CssdCycle,type Programme} from "./cssd-data";
+import {useCssdPaged,type CssdCycle,type Programme} from "./cssd-data";
 import {kindWord,type Implant,type Incident} from "./CaseIncidentsImplants";
 
 export function TheatreRegisters(){
@@ -65,13 +65,8 @@ export function TheatreRegisters(){
    <Card id="tr-docs" title={w("Documents")}>
     <div className="cx-row">
      <button type="button" className="button-secondary b" onClick={()=>{setPaper("list");sheet.print(w("Theatre list"));}}><Printer aria-hidden="true"/><span>{w("Theatre list")}</span></button>
-     <button type="button" className="button-secondary b" disabled={cycles.phase!=="ready"} onClick={()=>{setPaper("cycles");sheet.print(w("Sterilisation register"));}}><Printer aria-hidden="true"/><span>{w("Sterilisation register")}</span></button>
      <button type="button" className="button-secondary b" onClick={()=>{setPaper("operations");sheet.print(w("Operation register"));}}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
-    </div>
-    <h3>{w("More registers")}</h3>
-    <div className="cx-row">
-     <button type="button" className="button-secondary b" disabled={implants.phase!=="ready"} onClick={()=>{setPaper("implants");sheet.print(w("Implant register"));}}><Printer aria-hidden="true"/><span>{w("Implant register")}</span></button>
-     <button type="button" className="button-secondary b" disabled={incidents.phase!=="ready"} onClick={()=>{setPaper("incidents");sheet.print(w("Incident register"));}}><Printer aria-hidden="true"/><span>{w("Incident register")}</span></button>
+     <button type="button" className="button-secondary b" disabled={cycles.phase!=="ready"} onClick={()=>{setPaper("cycles");sheet.print(w("Sterilisation register"));}}><Printer aria-hidden="true"/><span>{w("Sterilisation register")}</span></button>
     </div>
    </Card>
    <Grid3>
@@ -79,6 +74,12 @@ export function TheatreRegisters(){
     <Card id="tr-states" title={w("Case states")}>{cases.length===0?<Empty>{w("Nothing yet.")}</Empty>:<Bars label={w("Case states")} data={count(c=>stateLabel(c.state,l))}/>}</Card>
     <Card id="tr-cycles" title={w("Cycle results")}>{cycles.phase==="loading"?<Empty icon={false}>{why("Loading…","Chargement…")}</Empty>:(cycles.data?.items.length??0)===0?<Empty>{w("Nothing yet.")}</Empty>:<Bars label={w("Cycle results")} data={(()=>{const m=new Map<string,number>();for(const c of cycles.data!.items)m.set(cycleWord(c.state),(m.get(cycleWord(c.state))??0)+1);return [...m.entries()] as [string,number][];})()}/>}</Card>
    </Grid3>
+   <Card id="tr-more" title={w("More registers")}>
+    <div className="cx-row">
+     <button type="button" className="button-secondary b" disabled={implants.phase!=="ready"} onClick={()=>{setPaper("implants");sheet.print(w("Implant register"));}}><Printer aria-hidden="true"/><span>{w("Implant register")}</span></button>
+     <button type="button" className="button-secondary b" disabled={incidents.phase!=="ready"} onClick={()=>{setPaper("incidents");sheet.print(w("Incident register"));}}><Printer aria-hidden="true"/><span>{w("Incident register")}</span></button>
+    </div>
+   </Card>
   </>;
  return <div lang={l} data-theatre-registers=""><TheatreShell>
   <Head variant="stock" icon={ChartBar} title={w("Registers and reports")} sub={w("Documents first, then figures.")}/>

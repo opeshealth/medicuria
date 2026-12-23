@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Compiles and runs the checks of the inbox of the longitudinal record, one scenario at a time.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="$(mktemp -d)"

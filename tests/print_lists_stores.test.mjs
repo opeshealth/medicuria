@@ -97,6 +97,15 @@ test("goods received and movements take the month on the hospital's clock",()=>{
  assert.deepEqual(fr.sections[1].rows.map(r=>[r[5],text(r[6])]),[["Réservé",5],["Délivré","−5"]]);
  assert.equal(row(L.movementSheet([m("1","2026-12-02 08:00:00+00","ADJUST",{direction:"DECREASE",signed:-1})],items,"2026-12","en",clock),0)[5],"Correction, less");
 });
+// The computer that prints may stand on another clock than the hospital: the sheet must be the same on each.
+test("a movement carries the hospital's time on every computer clock, at each edge of the day and month",t=>{
+ const before=process.env.TZ;t.after(()=>{if(before===undefined)delete process.env.TZ;else process.env.TZ=before;});
+ const at=[["2026-11-30 23:00:00+00","01/12/2026","00:00"],["2026-12-15 22:59:00+00","15/12/2026","23:59"],["2026-12-15 23:00:00+00","16/12/2026","00:00"],["2026-12-31 22:59:00+00","31/12/2026","23:59"]];
+ for(const tz of ["UTC","Africa/Douala","America/New_York","Asia/Tokyo"]){process.env.TZ=tz;for(const [occurredAt,day,time] of at){
+  const sheet=L.movementSheet([{movementId:"1",occurredAt,movement:"RECEIVE",quantity:5,signed:5}],items,"2026-12","en",clock);
+  assert.deepEqual([sheet.sections[0]?.title,row(sheet,0)[0]],[day,time],tz+" "+occurredAt);
+ }}
+});
 test("open orders: refused, cancelled and closed ones are out; late and part received are said",()=>{
  const o=(ref,x={})=>({itemId:ID(1),purchaseRef:ref,title:"Paper",supplierRef:"S",supplierTitle:"Zeta",state:"ORDERED",amountMinor:1000,currency:"XAF",orderedAt:"2026-12-01 08:00:00+00",decision:"ORDER_APPROVAL",dueDeliveryOn:null,firstReceivedAt:null,...x});
  const en=L.orderSheet([o("P1"),o("P2",{dueDeliveryOn:"2026-12-20"}),o("P3",{dueDeliveryOn:"2026-12-10",firstReceivedAt:"2026-12-11 08:00:00+00"}),o("P4",{decision:"ORDER_CANCEL"}),o("P5",{state:"CLOSED"}),o("P6",{decision:"ORDER_REJECTION"})],"en",clock);

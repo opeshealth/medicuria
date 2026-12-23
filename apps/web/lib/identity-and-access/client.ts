@@ -1,3 +1,4 @@
+/** Browser calls to the access administration through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {uuidV4} from "../uuid.ts";
 import {intentKey} from "../operations/intent-call.mjs";
 export type Failure={ok:false;status:number;code:string};
@@ -30,7 +31,7 @@ export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unkno
   try{body=await res.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
   if(res.ok){if(intent)intents.delete(intent);return {ok:true,status:res.status,data:body as T};}
   // A definite refusal ends the intent; only a lost answer or a server failure keeps the key for the retry.
-  if(intent&&res.status>=400&&res.status<500&&res.status!==408&&res.status!==429)intents.delete(intent);
+  if(intent&&res.status>=400&&res.status<500&&res.status!==401&&res.status!==408&&res.status!==429)intents.delete(intent);
   const e=body as {error?:unknown};
   return {ok:false,status:res.status,code:typeof e?.error==="string"?e.error:"grant_admin_unavailable"};
  }catch{return {ok:false,status:0,code:"grant_admin_unavailable"};}

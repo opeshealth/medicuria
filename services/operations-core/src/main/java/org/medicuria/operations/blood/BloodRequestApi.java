@@ -28,6 +28,16 @@ public final class BloodRequestApi {
   if(request==null||request.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   return store.create(admission.requireAuthoritativeGrant(jwt),request);
  }
+ /** Emergency release (V1334): a doctor signs, with a reason, that blood is given before the group and crossmatch are known. */
+ @PostMapping("/{id}/emergency-release")
+ public RequestView emergencyRelease(@PathVariable UUID id,@RequestBody EmergencyRelease request,@AuthenticationPrincipal Jwt jwt){
+  return store.emergencyRelease(admission.requireAuthoritativeGrant(jwt),id,request);
+ }
+ /** The review afterwards, by another person than the signer. */
+ @PostMapping("/{id}/emergency-review")
+ public RequestView emergencyReview(@PathVariable UUID id,@RequestBody EmergencyReview request,@AuthenticationPrincipal Jwt jwt){
+  return store.emergencyReview(admission.requireAuthoritativeGrant(jwt),id,request);
+ }
  @PostMapping("/{id}/decision")
  public RequestView decide(@PathVariable UUID id,@RequestBody Decision request,@AuthenticationPrincipal Jwt jwt){
   return store.decide(admission.requireAuthoritativeGrant(jwt),id,request);

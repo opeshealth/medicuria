@@ -115,7 +115,7 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
    const intent=JSON.stringify(body);
    const idempotencyKey=(intents.current[intent]??=uuidV4());
    const r=await api<{status?:string}>("POST","staff-resources",{body,idempotencyKey});
-   if(r.ok||(r.status>=400&&r.status<500))delete intents.current[intent];
+   if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete intents.current[intent];
    if(r.ok){setMessage(t.done);setPick({staffRef:"",resourceId:""});setTick(n=>n+1);return;}
    if(r.error==="offline"){setMessage(t.offline);return;}
    // Someone else changed this link after it was read: show the latest version, never a generic refusal.

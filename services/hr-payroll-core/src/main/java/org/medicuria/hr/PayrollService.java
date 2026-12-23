@@ -24,7 +24,10 @@ public class PayrollService {
  public PayrollService(Db db,TimeService time){this.db=db;this.time=time;}
 
  public record RuleSetRequest(String countryCode,String employerCode,String currency,LocalDate effectiveFrom,Map<String,Object> rules,String sourceReference){}
- public record Decision(long expectedVersion,boolean approve,String note){}
+ /** notPaidHere: read only at the approval of a run, by an approver whose sign-in has no staff file (ownPayUnknown); see decide. */
+ public record Decision(long expectedVersion,boolean approve,String note,Boolean notPaidHere){
+  public Decision(long expectedVersion,boolean approve,String note){this(expectedVersion,approve,note,null);}
+ }
  public record PeriodRequest(String employerCode,String countryCode,String currency,LocalDate periodStart,LocalDate periodEnd){}
  public record AdjustmentRequest(UUID periodId,UUID staffId,String kind,String amount,String reason,UUID correctsRunId){}
  public record Transition(long expectedVersion){}
@@ -322,11 +325,44 @@ public class PayrollService {
    }
    if(!storedHash(run).equals(((String)run.get("batchHash")).trim()))throw new Violation("evidence_mismatch",List.of("BATCH_HASH"));
    if(doubleCounts(id,null))throw new Violation("attendance_overlap",List.of("RECALCULATE_RUN"));
-   db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='APPROVED',approved_by=?,approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
+   // Nobody approves their own pay (never a setting): the approver's own line is held out and waits for another approver (V1546 enforces it too)
+   List<Map<String,Object>> own=db.rows("SELECT staff_id FROM medicuria_hr.payroll_lines WHERE run_id=? AND medicuria_hr.leaving_is_own(staff_id)",id);
+   if(own.size()>1)throw new Violation("decider_is_subject",List.of("SEVERAL_OWN_LINES"));
+   // Own pay is recognised through the staff file of the sign-in. Without that link the approver says for the record that no line is theirs.
+   boolean unknown=ownPayUnknown(a,id);
+   if(unknown&&!Boolean.TRUE.equals(d.notPaidHere()))throw new Violation("own_pay_unknown");
+   UUID held=own.isEmpty()?null:(UUID)own.getFirst().get("staffId");
+   db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='APPROVED',held_staff_id=?,approved_by=?,approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",held,a.id(),id);
    db.jdbc.update("UPDATE medicuria_hr.pay_periods SET status='LOCKED',version=version+1 WHERE id=?",run.get("periodId"));
-   db.audit(a,cmd,"PAYROLLRUN",id,"APPROVE","SUBMITTED","APPROVED",d.expectedVersion()+1,m("batchHash",run.get("batchHash")));
+   db.audit(a,cmd,"PAYROLLRUN",id,"APPROVE","SUBMITTED","APPROVED",d.expectedVersion()+1,m("batchHash",run.get("batchHash"),"ownPayHeldOut",held!=null,"declaredNotPaidHere",unknown));
    return new Reply(200,runView(id,false));
   });
+ }
+ /** The one pay line held out of the approval (the approver's own) is approved by another person: never its subject, the preparer or the sender. */
+ public Reply approveHeldPay(Actor a,UUID cmd,UUID id,Transition t){
+  a.require(Perm.PAYROLL_APPROVE);
+  return db.command(a,cmd,"RUN_HELD_PAY|"+id,t,()->{
+   Map<String,Object> run=lockRun(id,t.expectedVersion());
+   if(!"APPROVED".equals(run.get("status"))||!heldOut(run))throw new Violation("invalid_transition");
+   if(a.id().equals(run.get("approvedBy"))||ownPay(run.get("heldStaffId")))throw new Violation("decider_is_subject");
+   if(a.id().equals(run.get("preparedBy"))||a.id().equals(run.get("submittedBy")))throw new Violation("approver_must_be_independent");
+   if(!storedHash(run).equals(((String)run.get("batchHash")).trim()))throw new Violation("evidence_mismatch",List.of("BATCH_HASH"));
+   db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET held_approved_by=?,held_approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
+   db.audit(a,cmd,"PAYROLLRUN",id,"APPROVE_HELD_PAY","APPROVED","APPROVED",t.expectedVersion()+1,m("staffId",run.get("heldStaffId").toString()));
+   return new Reply(200,runView(id,false));
+  });
+ }
+ /** True while the line held out of the approval still waits for another approver: it is not exported, paid, reconciled or shown as a payslip. */
+ static boolean heldOut(Map<String,Object> run){return run.get("heldStaffId")!=null&&run.get("heldApprovedBy")==null;}
+ /** True when nobody can tell whether the run pays this person: their sign-in has no staff file, and the run has lines of staff without a sign-in. */
+ private boolean ownPayUnknown(Actor a,UUID run){
+  if(!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE user_ref=? LIMIT 1",a.id()).isEmpty())return false;
+  // A confidential file is not visible here (s.id is null). It counts as unknown, unless it is the reader's own, which leaving_is_own recognises.
+  return !db.rows("SELECT 1 FROM medicuria_hr.payroll_lines l LEFT JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? AND s.user_ref IS NULL LIMIT 1",run).isEmpty()
+   &&db.rows("SELECT 1 FROM medicuria_hr.payroll_lines WHERE run_id=? AND medicuria_hr.leaving_is_own(staff_id) LIMIT 1",run).isEmpty();
+ }
+ private boolean ownPay(Object staffId){
+  return Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT medicuria_hr.leaving_is_own(?)",Boolean.class,staffId));
  }
  /** Reversal is only possible while no money has been confirmed; otherwise a correcting run is required. */
  public Reply reverse(Actor a,UUID cmd,UUID id,ReverseRequest r){
@@ -355,7 +391,7 @@ public class PayrollService {
    String f=" FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.pay_periods p ON p.id=r.period_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,base);
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
-   return db.pageOf(db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges,r.batch_hash,r.prepared_by,r.approved_by,r.version"+f+w+
+   return db.pageOf(db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges,r.batch_hash,r.prepared_by,r.approved_by,(r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL) AS held_pay_waiting,r.version"+f+w+
     " ORDER BY p.period_start DESC,r.run_no DESC LIMIT ? OFFSET ?",args),page,size,total);
   });
  }
@@ -369,6 +405,11 @@ public class PayrollService {
    Map<String,Object> r=runView(id,true);
    // True when the reader prepared or submitted this run; the approve button then shows "You prepared it." (approval is still refused on the server).
    r.put("preparedByMe",a.id().equals(r.get("preparedBy"))||a.id().equals(r.get("submittedBy")));
+   // Approving a run that pays the reader leaves their own line out; a line already held out needs another person than its subject.
+   r.put("paysMe",!db.rows("SELECT 1 FROM medicuria_hr.payroll_lines WHERE run_id=? AND medicuria_hr.leaving_is_own(staff_id) LIMIT 1",id).isEmpty());
+   r.put("ownPayUnknown",ownPayUnknown(a,id));
+   r.put("heldPayWaiting",heldOut(r));
+   r.put("heldPayIsMine",heldOut(r)&&ownPay(r.get("heldStaffId")));
    r.put("adjustments",db.rows("SELECT id,staff_id,kind,amount,reason,status,requested_by,approved_by,version,corrects_run_id FROM medicuria_hr.pay_adjustments WHERE period_id=? ORDER BY created_at",r.get("periodId")));
    r.put("variance",variance(r));
    r.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM medicuria_hr.audit_events WHERE aggregate_type='PAYROLLRUN' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
@@ -423,6 +464,7 @@ public class PayrollService {
    if(!List.of("APPROVED","RECONCILED").contains(run.get("status")))throw new Violation("invalid_transition");
    StringBuilder b=new StringBuilder("staff_number,family_name,given_name,currency,gross,total_deductions,net\r\n");
    @SuppressWarnings("unchecked") List<Map<String,Object>> ls=(List<Map<String,Object>>)run.get("lines");
+   if(heldOut(run))ls=ls.stream().filter(l->!run.get("heldStaffId").equals(l.get("staffId"))).toList();   // held-out pay is not in the payment file
    for(Map<String,Object> l:ls)b.append(String.join(",",csvCell((String)l.get("staffNumber")),csvCell((String)l.get("familyName")),csvCell((String)l.get("givenName")),
     csvCell(((String)l.get("currency")).trim()),((BigDecimal)l.get("gross")).toPlainString(),((BigDecimal)l.get("totalDeductions")).toPlainString(),((BigDecimal)l.get("net")).toPlainString())).append("\r\n");
    db.audit(a,cmd,"PAYROLLRUN",id,"EXPORT",(String)run.get("status"),(String)run.get("status"),((Number)run.get("version")).longValue(),m("rows",ls.size(),"batchHash",run.get("batchHash")));
@@ -439,9 +481,10 @@ public class PayrollService {
    // while nothing is confirmed the whole run can still be reversed; afterwards only the affected employees are held back
    if(doubleCounts(runId,null)&&db.rows("SELECT 1 FROM medicuria_hr.payment_instructions WHERE run_id=? AND status IN ('CONFIRMED','MISMATCH')",runId).isEmpty())
     throw new Violation("attendance_overlap",List.of("RECALCULATE_RUN"));
-   int created=0;List<String> missing=new ArrayList<>();
+   int created=0;List<String> missing=new ArrayList<>();boolean waiting=false;
    for(Map<String,Object> l:db.rows("SELECT l.staff_id,l.net,l.currency,s.staff_number FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? AND l.net>0 ORDER BY s.staff_number",runId)){
     UUID sid=(UUID)l.get("staffId");
+    if(heldOut(run)&&sid.equals(run.get("heldStaffId"))){waiting=true;continue;}   // the approver's own pay waits for another approver
     if(!db.rows("SELECT 1 FROM medicuria_hr.payment_instructions WHERE period_id=? AND staff_id=? AND status IN ('INSTRUCTED','CONFIRMED','MISMATCH')",run.get("periodId"),sid).isEmpty())continue;
     List<Map<String,Object>> acct=db.rows("SELECT account_mask FROM medicuria_hr.payment_accounts WHERE staff_id=?",sid);
     if(acct.isEmpty()){missing.add("NO_ACCOUNT:"+l.get("staffNumber"));continue;}
@@ -452,10 +495,11 @@ public class PayrollService {
      UUID.randomUUID(),a.cell(),a.facility(),runId,sid,run.get("periodId"),ref,l.get("net"),((String)l.get("currency")).trim(),acct.getFirst().get("accountMask"),a.id());
     created++;
    }
+   if(created==0&&missing.isEmpty()&&waiting)throw new Violation("own_pay_waiting");
    if(created==0&&missing.isEmpty())throw new Violation("payment_exists");
    if(created==0)throw new Violation("contract_missing",missing);
    db.audit(a,cmd,"PAYROLLRUN",runId,"INSTRUCT_PAYMENTS","APPROVED","APPROVED",t.expectedVersion(),m("instructions",created,"missingAccounts",missing.size()));
-   return new Reply(201,m("created",created,"missingAccounts",missing,"note","Instructions are NOT payments: funds move only when an external provider confirms and a second person records the evidence."));
+   return new Reply(201,m("created",created,"missingAccounts",missing,"heldPayWaiting",waiting,"note","Instructions are NOT payments: funds move only when an external provider confirms and a second person records the evidence."));
   });
  }
  /** Records external evidence. The confirmer must differ from the instructor; amounts must match exactly; provider references are single-use. */
@@ -495,7 +539,8 @@ public class PayrollService {
     BigDecimal net=(BigDecimal)l.get("net");expected=expected.add(net);
     List<Map<String,Object>> ins=db.rows("SELECT status,amount,confirmed_amount,reference,provider_ref FROM medicuria_hr.payment_instructions WHERE run_id=? AND staff_id=? AND status<>'CANCELLED' ORDER BY created_at DESC",runId,l.get("staffId"));
     String state;String kind=null;
-    if(net.signum()==0){state="NOT_DUE";}
+    if(heldOut(run)&&l.get("staffId").equals(run.get("heldStaffId"))){state="HELD";kind="HELD_FOR_APPROVAL";}
+    else if(net.signum()==0){state="NOT_DUE";}
     else if(ins.isEmpty()){state="MISSING";kind="NO_INSTRUCTION";}
     else{
      Map<String,Object> live=ins.stream().filter(i->List.of("CONFIRMED","MISMATCH","INSTRUCTED").contains(i.get("status"))).findFirst().orElse(ins.getFirst());
@@ -553,7 +598,7 @@ public class PayrollService {
    UUID staff=UUID.fromString(String.valueOf(me.get("id")));
    return m("linked",true,"staff",m("staffNumber",me.get("staffNumber"),"givenName",me.get("givenName"),"familyName",me.get("familyName")),"items",db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
     "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
-    "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staff));
+    "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') AND (r.held_staff_id IS DISTINCT FROM l.staff_id OR r.held_approved_by IS NOT NULL) ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staff));
   });
  }
 

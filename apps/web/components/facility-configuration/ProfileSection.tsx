@@ -1,4 +1,5 @@
 "use client";
+/** Hospital name, address, currency, language and formats. A save names the version it was read from, so two people cannot overwrite each other. */
 import {uuidV4} from "../../lib/uuid";
 import {RefreshCw,RotateCcw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -8,7 +9,7 @@ import {TEXT} from "../../lib/facility-configuration/facility-settings";
 import type {Profile,ProfileChange,ProfileValues} from "../../lib/facility-configuration/facility-settings";
 import {showTime} from "../../lib/facility-profile";
 import {Seal} from "../brand/Brand";
-import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
+import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
 import {AREA,PROFILE_FIELDS,fieldWord,fill,person,type Locale,type SectionKey} from "./text";
 import styles from "./facility-configuration.module.css";
 
@@ -16,8 +17,8 @@ type ProfileSectionKey="profile"|"billing"|"documents";
 type Name=keyof ProfileValues;
 type Outcome="saved"|"stale"|"denied"|"failed";
 const CHOICES:Partial<Record<Name,string[]>>={defaultLanguage:["en","fr"],dateFormat:["DD/MM/YYYY","MM/DD/YYYY","YYYY-MM-DD"],timeFormat:["24H","12H"]};
-const LENGTH:Partial<Record<Name,number>>={hospitalName:160,defaultCurrency:3,address:400,phone:40,email:160,city:60,taxNumber:120,authorisationNumber:120};
-const TEXT_FIELDS:Record<ProfileSectionKey,Name[]>={profile:["hospitalName","defaultLanguage","dateFormat","timeFormat"],billing:["defaultCurrency"],documents:["address","phone","email","city"]};
+const LENGTH:Partial<Record<Name,number>>={hospitalName:160,defaultCurrency:3,address:400,phone:40,email:160,city:60,taxNumber:120,authorisationNumber:120,openingHours:120,confidentialityLine:240};
+const TEXT_FIELDS:Record<ProfileSectionKey,Name[]>={profile:["hospitalName","defaultLanguage","dateFormat","timeFormat"],billing:["defaultCurrency"],documents:["address","phone","email","city","openingHours","taxNumber","authorisationNumber","confidentialityLine"]};
 const same=(a:unknown,b:unknown)=>(a??null)===(b??null);
 const fieldsOf=(section:ProfileSectionKey)=>PROFILE_FIELDS[section] as Name[];
 
@@ -89,7 +90,7 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
  const dirty=store.dirty(section);
  const sending=store.toSend(section)!;
  const shown=(name:Name,value:unknown)=>name.endsWith("Base64")?(value?t.imageSet:t.imageNone):
-  value===null||value===undefined||value===""?t.empty:name==="defaultLanguage"?(value==="fr"?"Français":"English"):String(value);
+  value===null||value===undefined||value===""?t.empty:name==="defaultLanguage"?(value==="fr"?"Français":"English"):typeof value==="boolean"?(value?words.yes:words.no):String(value);
  const changedNames=(profile.configured?dirty:(Object.keys(draft) as Name[]).filter(name=>!same(draft[name],profile.values[name]))).filter(name=>!name.endsWith("MediaType"));
  const changes=changedNames.map(name=>fieldWord(name,locale)+": "+shown(name,profile.values[name])+" → "+shown(name,draft[name])).join("; ");
  const nameError=section==="profile"&&!(draft.hospitalName??"").trim()?t.required:null;
@@ -125,7 +126,7 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
    <p className={styles.note}>{profile.configured?fill(t.lastChange,{who:person(profile.changedBy,t)||t.staff,when:profile.changedAt?showTime(profile.changedAt):"—"}):t.firstSetup}</p>
    <RequiredNote lang={locale}/>
    <FormSection legend={legend} columns={2}>
-    {TEXT_FIELDS[section].map(name=><Field key={name} lang={locale} label={label(name)} required={name==="hospitalName"||name==="defaultCurrency"} wide={name==="address"} error={errorOf(name)}>
+    {TEXT_FIELDS[section].map(name=><Field key={name} lang={locale} label={label(name)} required={name==="hospitalName"||name==="defaultCurrency"} wide={name==="address"||name==="confidentialityLine"} error={errorOf(name)}>
      {CHOICES[name]?<select value={String(draft[name]??"")} onChange={e=>text(name,e.target.value)}>{CHOICES[name]!.map(o=><option key={o} value={o}>{name==="defaultLanguage"?(o==="fr"?"Français":"English"):o}</option>)}</select>:
       <input value={String(draft[name]??"")} maxLength={LENGTH[name]} autoComplete="off" type={name==="email"?"email":"text"} onChange={e=>text(name,e.target.value)}/>}
     </Field>)}
@@ -145,6 +146,7 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
       <Seal hospitalName={draft.hospitalName} city={draft.city} sealMediaType={draft.sealMediaType} sealBase64={draft.sealBase64} size={132} id="settings-seal"/>
      </div>
      {draft.sealBase64&&<button type="button" className="button-secondary" onClick={()=>edit({sealMediaType:null,sealBase64:null})}><Trash2 aria-hidden="true"/>{words.removeSeal}</button>}
+     <CheckField lang={locale} label={fieldWord("sealWatermark",locale)} checked={draft.sealWatermark!==false} onChange={checked=>edit({sealWatermark:checked})}/>
     </div>
    </FormSection>}
    {dirty.length>0&&<FormSection legend={t.reason}>

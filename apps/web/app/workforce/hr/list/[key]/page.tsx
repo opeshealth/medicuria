@@ -1,3 +1,4 @@
+/** One human resources list. An unknown list is answered as not found. */
 import {LeavingListPage} from "../../../../../components/hr/people/Leaving";
 import {loadShellState} from "../../../../../lib/app-shell/load-shell-state";
 import {col} from "../../../../../lib/hr/people/model";

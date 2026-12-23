@@ -14,9 +14,9 @@ import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
 import {preparesAccounts,csvText,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
-import {CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,canResetPin,requestsWaiting,resetPin,unlockAccount,
+import {documentName,notRecorded,type OnboardingIdentity,CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,canResetPin,requestsWaiting,resetPin,unlockAccount,
  alone,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
-import {askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
+import {onboardingIdentity,askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
 import {JobRights,StaffRequestDecision} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
@@ -75,7 +75,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const known=new Set(all.map(a=>a.account_id)),before=(earlier.rows.accounts??[]).filter(r=>!known.has(r.key)),title=t("Staff accounts","Comptes du personnel");
  return <>
   <Head icon="users" title={title} sub={t("Who can sign in, with which job and until when.","Qui se connecte, avec quel poste et jusqu’à quand.")} id="admin-it-h"
-   acts={preparesAccounts(role)&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
+   acts={preparesAccounts(role)&&st.phase!=="forbidden"&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   <div className="cx-card">
    {st.phase!=="ready"?<PhaseMessage bare phase={st.phase} lang={lang} onRetry={()=>void st.retry()}/>:<>
@@ -120,11 +120,14 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const notice=useSavedNotice(),say=notice.say;
  const load=useCallback(async()=>{const r=await readAccount(first.account_id);if(r.ok){setA(r.data.account);setFailed(null);}else setFailed(phaseOf(r));},[first.account_id]);
  useEffect(()=>{void load();},[load,first]);
+ const [identity,setIdentity]=useState<OnboardingIdentity|"denied"|"failed"|null>(null);
+ const fact=(v:(x:OnboardingIdentity)=>string)=>identity===null?"—":identity==="denied"?t("Your job does not show it","Votre poste ne l’affiche pas"):identity==="failed"?t("The staff file did not answer","Le dossier n’a pas répondu"):v(identity);
  const readLink=useCallback(async()=>{
   const f=await staffFileOf(first.staff_id);
   if(!f.ok){setLink({state:"unknown",file:null});return;}
   if(!f.data){setLink({state:"no_file",file:null});return;}
   const l=await loadAccountLink(f.data.id);
+  void onboardingIdentity(f.data.id).then(r=>setIdentity(r.ok?r.data:r.kind==="forbidden"?"denied":"failed"));
   setLink({file:f.data.id,state:!l.ok?"unknown":l.data.linked?"linked":l.data.request?.status==="REQUESTED"?"waiting":"none"});
  },[first.staff_id]);
  useEffect(()=>{void readLink();void loadOrg().then(r=>{if(r.ok)setOrg(r.data);});},[readLink]);
@@ -152,7 +155,9 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
   {requests.length>0&&<Card title={t("Waiting for approval","En attente d’approbation")}>
    {mine.length>0?<StaffRequestDecision requests={mine} lang={lang} onDone={changed}/>
     :<p>{t(`This waits for ${approverName(lang,a.approver)}. They have a notification.`,`En attente : ${approverName(lang,a.approver)}. Une notification a été envoyée.`)} {block?refusalText(lang,block):""}</p>}</Card>}
-  <Card title={t("Details","Détails")}><Kv missing="—" rows={[[t("Name","Nom"),personOf(a)],[t("Staff ID","Matricule"),a.staff_id],[t("Prepared by","Préparé par"),[a.created_by_name,a.created_at&&showTime(a.created_at)].filter(Boolean).join(" · ")],
+  <Card title={t("Details","Détails")}><Kv missing="—" rows={[[t("Name","Nom"),personOf(a)],[t("Staff ID","Matricule"),a.staff_id],
+   [t("Identity document","Pièce d’identité"),fact(x=>documentName(lang,x.documentType))],[t("Document number","Numéro de la pièce"),fact(x=>x.documentNumber||notRecorded(lang))],
+   [t("Employment reference","Référence d’emploi"),fact(x=>x.employmentReference||notRecorded(lang))],[t("Prepared by","Préparé par"),[a.created_by_name,a.created_at&&showTime(a.created_at)].filter(Boolean).join(" · ")],
    [t("Decided by","Décidé par"),[a.decided_by_name,a.decided_at&&showTime(a.decided_at)].filter(Boolean).join(" · ")],
    [t("One-time password","Mot de passe à usage unique"),passwordState(lang,a.one_time_password)+(a.one_time_password==="issued"&&a.one_time_password_expires_at?" · "+t("until ","jusqu’au ")+showTime(a.one_time_password_expires_at):"")],
    [t("Human Resources file","Dossier RH"),<span key="l">{words[link.state]} {link.state==="none"&&a.state!=="refused"&&<Btn label={t("Ask Human Resources to link it","Demander le lien aux RH")} icon="link" disabled={busy} onClick={()=>void ask()}/>}</span>]]}/></Card>

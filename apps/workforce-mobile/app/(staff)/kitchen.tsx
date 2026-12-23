@@ -6,6 +6,7 @@ import { space } from '../../src/theme';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { deliverTray, getTrays, getWorklist, IDENTITY_METHODS, type Tray, type WorkRow } from '../../src/nutrition/api';
+import { maybeRecorded } from '../../src/ward/answers';
 import { nutError, useNutT, word } from '../../src/nutrition/i18n';
 import { ScanField } from '../../src/transfusion/ScanField';
 import { readWristband } from '../../src/transfusion/api';
@@ -53,9 +54,8 @@ export default function Kitchen() {
     setBusy(true); setMsg(null);
     try {
       await deliverTray(tray, band.patientId, method, key.current);
-      setMsg({ ok: true, text: t.delivered }); setOpen(null); setScan('');
-    } catch (e) { setMsg({ ok: false, text: nutError(t, e) }); }
-    key.current = idempotencyKey();
+      setMsg({ ok: true, text: t.delivered }); setOpen(null); setScan(''); key.current = idempotencyKey();
+    } catch (e) { if (!maybeRecorded(e)) key.current = idempotencyKey(); setMsg({ ok: false, text: nutError(t, e) }); }
     setBusy(false);
     load();
   };

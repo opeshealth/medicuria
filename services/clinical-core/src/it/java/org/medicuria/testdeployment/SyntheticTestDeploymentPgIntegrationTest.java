@@ -148,6 +148,9 @@ final class SyntheticTestDeploymentPgIntegrationTest {
 
  @Test void admissionToDischargeRunsOnTheRealAggregateBedAuthorityAndAdtWorkflow()throws Exception{
   ready();start();try{
+   // this hospital names the people of each ward and asks for consent to admission; both are off by default (V1222, V1216)
+   try(Connection c=admin()){for(String rule:List.of("admission.ward_grant_required","admission.consent_required"))
+    exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,?,1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac,rule);}
    UUID e=UUID.randomUUID();long rev=approvedAdmission(p1,e);
    String w=ward("SYN1"),b1=bed(w,"B1"),b2=bed(w,"B2");
    // provisioning twice, wrong patients and missing capability
@@ -180,7 +183,10 @@ final class SyntheticTestDeploymentPgIntegrationTest {
    var o=call("POST","/api/v1/clinical/adt/encounters/"+e+"/outcome",tok(nurse),"{\"commandId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+p1+"\",\"outcome\":\"DISCHARGED\",\"reason\":\"synthetic discharge\"}");
    assertEquals(201,o.statusCode(),o.body());String oid=field(o.body(),"outcomeId");
    assertEquals(403,call("POST","/api/v1/clinical/adt/outcomes/"+oid+"/confirm",tok(nurse),"{\"commandId\":\""+UUID.randomUUID()+"\"}").statusCode(),"proposer cannot confirm");
-   assertEquals(200,call("POST","/api/v1/clinical/adt/outcomes/"+oid+"/confirm",tok(charge),"{\"commandId\":\""+UUID.randomUUID()+"\"}").statusCode());
+   // no billing service here: the ward is told so, never "unpaid", and goes on with a recorded reason (V1231)
+   var silent=call("POST","/api/v1/clinical/adt/outcomes/"+oid+"/confirm",tok(charge),"{\"commandId\":\""+UUID.randomUUID()+"\"}");
+   assertEquals(409,silent.statusCode());assertTrue(silent.body().contains("billing_not_answering"),silent.body());
+   assertEquals(200,call("POST","/api/v1/clinical/adt/outcomes/"+oid+"/confirm",tok(charge),"{\"commandId\":\""+UUID.randomUUID()+"\",\"withoutPayment\":{\"basis\":\"BILLING_SILENT\",\"reason\":\"billing is down\"}}").statusCode());
    assertEquals(0L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL",e));
    var sum=call("GET",enc(p1,e,"summary"),tok(clin),null);assertEquals(200,sum.statusCode(),sum.body());assertEquals("DISCHARGED",field(sum.body(),"stage"));
    assertEquals(200,call("GET",enc(p1,e,"audit"),tok(clin),null).statusCode());

@@ -1,3 +1,8 @@
+/**
+ * Web door to the operations service: purchasing, stores, maintenance, transport, hospital settings, documents, notices and the mortuary. An address
+ * passes only when a pattern below names it for that method; everything else is refused, so a new service address is closed until it is listed here. The
+ * service itself decides who may do what.
+ */
 import {operationsSegmentAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
@@ -33,7 +38,7 @@ const m37TypePreferences=/^connectors\/M37\/notification-preferences$/;
 // M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling is allowed (POST only); the provider callback is NOT proxied.
 const m37Redrive=new RegExp("^connectors/M37/"+uuid+"/redrive$");
 // settings/critical-acknowledgement-note (V1278): when a critical message needs a note to be acknowledged; m37:deliver reads, m37:approve changes.
-const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|settings\/urgent-alert-receivers|allocation|limits)$/;
+const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|settings\/urgent-alert-receivers|settings\/alert-cover|settings\/emergency-alert-role|settings\/doctor-on-duty-role|allocation|limits)$/;
 // M37 schedule a QUEUED notification (POST {at}); the server validates the window (not past, at most 30 days) and state.
 const m37Schedule=new RegExp("^connectors/M37/"+uuid+"/schedule$");
 const mortuaryList=/^M27\/cases$/;
@@ -90,6 +95,9 @@ extraQuery.push({test:p=>m27Registers.test(p),keys:["kind"],validate:(sp,url)=>{
 // Facility settings of one module: read, and change one setting (optimistic version, reason and commandId in the body).
 extraGet.push(/^M(?:21|22|23|25|27)\/facility-settings$/);
 extraPost.push(/^M(?:21|22|23|25|27)\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
+// The M31 settings (largest file, file types, second person of an administration step) had an API but no way in from the browser.
+extraGet.push(/^M31\/facility-settings$/);
+extraPost.push(/^M31\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
 // ===== proxy slot M21 begin =====
 // M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
 const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");
@@ -277,7 +285,9 @@ extraQuery.push({test:p=>p==="M22/stores/office/supplier-balance",keys:["supplie
 extraPost.push(new RegExp("^M22/stores/office/invoices/"+uuid+"$"));
 // Steps on the drawn stock pages (StockOfficeApi POST; the service checks the permission, the facility, the second person and the commandId):
 // use this batch first, donation decision, quarantine release or refusal, temperature excursion and its decision, recall close, count freeze.
-extraPost.push(new RegExp("^M22/stores/office/(?:lots/use-first|excursions|count-freezes|count-freezes/"+uuid+"/end|donations/"+uuid+"/decision|intake-holds/"+uuid+"/decision|recalls/"+uuid+"/(?:close|excursion-decision))$"));
+extraPost.push(new RegExp("^M22/stores/office/(?:lots/use-first|excursions|count-freezes|count-freezes/"+uuid+"/end|donations/"+uuid+"/decision|intake-holds/"+uuid+"/decision|recalls/"+uuid+"/(?:close|answers|excursion-decision))$"));
+// Open recalls of the batches the caller's own departments received (StockOfficeApi GET, m22:request).
+extraGet.push(/^M22\/stores\/office\/recalls\/department$/);
 // Printed store documents and the movements of a month for the accounts (StockOfficeApi GET, m22:read).
 extraGet.push(/^M22\/stores\/office\/(?:print-document|periods\/export)$/);
 extraQuery.push({test:p=>p==="M22/stores/office/print-document",keys:["kind","key"],validate:(sp,url)=>{
@@ -462,13 +472,16 @@ extraGet.push(new RegExp("^M27/cases/"+uuid+"/evidence-options$"),new RegExp("^M
 // M14 surgery (built at the product owner's direction; Issue #71 review pending): the documented M14Api routes only. Consent proofs and config issuance are not writable here beyond the maker-checker endpoints.
 const m14Case="^M14/cases/"+uuid;
 const m14Reads=new RegExp("^M14/(?:config|config/status|cases|handovers/incoming|handovers/receivers)$|"+m14Case+"$");
-const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|recovery|handover(?:/acknowledge)?)$");
+const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|closure|recovery|handover(?:/acknowledge)?)$");
 extraGet.push(m14Reads);
 extraPost.push(m14Writes,new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary(?:/signatures)?$"));
 extraGet.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary$"));
 extraLimited.push(/^M14\/cases$/);
 // Patients sent to theatre by the ward or the emergency department (M14WardLinkApi, contract medicuria-m14-ward-links-v1): the waiting
-// requests, and closing one. Sending a request and the ward's preparation are not called through this proxy, so they are not open here.
+// requests, and closing one; for the ward, the theatre cases of one patient (medicines given, orders) and its "Before theatre" form.
+// Sending a request is done by the services themselves, so it is not open here.
+extraGet.push(new RegExp("^M14/patients/"+uuid+"/cases$"));
+extraPost.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/ward-preparation$"));
 extraGet.push(/^M14\/theatre-requests$/);
 extraPost.push(new RegExp("^M14/theatre-requests/"+uuid+"/close$"));
 // M14 theatre sterilisation (contracts/openapi/medicuria-m14-cssd-v1.json): sets, cycles, sterilisers, biological tests, the sets of a case, and the M14 facility settings.
@@ -532,9 +545,9 @@ extraPost.push(new RegExp("^governance/(?:complaints|actions|budgets)$|^governan
 extraGet.push(/^governance\/approvals-policy$/);
 // V1220: announcements, acting director, the director's own account (added to, never edited).
 extraGet.push(/^governance\/(?:announcements|delegations|account-entries|reports)$/);
-extraPost.push(new RegExp("^governance/(?:announcements|delegations|account-entries|reports)$|^governance/reports/"+uuid+"/(?:approve|refuse|sent)$|^governance/delegations/"+uuid+"/end$|^governance/account-entries/"+uuid+"/confirm$"));
+extraPost.push(new RegExp("^governance/(?:announcements|delegations|account-entries|reports)$|^governance/reports/"+uuid+"/(?:approve|refuse|sent)$|^governance/delegations/"+uuid+"/end$|^governance/account-entries/"+uuid+"/(?:confirm|refuse)$"));
 // Director money summary (M19 through MoneyFigures) and the attachments of director record pages (V1240 store).
-extraGet.push(/^governance\/money-summary$/);
+extraGet.push(/^governance\/money-(?:summary|by-method)$/);
 // Register of decisions (from,to), follow-up actions of one item (subjectRef) and Ask for more (V1222).
 extraGet.push(/^governance\/decisions$/,/^governance\/actions\/for$/);
 extraPost.push(/^governance\/info-requests$/);
@@ -542,7 +555,7 @@ extraQuery.push({test:p=>p==="governance/decisions",keys:["from","to"],validate:
 extraQuery.push({test:p=>p==="governance/actions/for",keys:["subjectRef"],validate:(sp,url)=>{const v=sp.get("subjectRef");if(!v||!/^[A-Z0-9]{2,4}:[A-Z_]{2,30}:[A-Za-z0-9._-]{1,80}$/.test(v))return "invalid_filter";url.searchParams.set("subjectRef",v);return null;}});
 // The director decides an M21 requisition above the two-signature limit with a first signature (ApprovalsInboxApi; m21:approve, never the requester).
 extraPost.push(new RegExp("^M21/procurement/requisitions/"+uuid+"/first-signature$"));
-extraQuery.push({test:p=>p==="governance/money-summary",keys:["from","to"],validate:(sp,url)=>{const f=sp.get("from"),t=sp.get("to");if(!f||!t||!isoInstant.test(f)||!isoInstant.test(t))return "invalid_range";url.searchParams.set("from",f);url.searchParams.set("to",t);return null;}});
+extraQuery.push({test:p=>p==="governance/money-summary"||p==="governance/money-by-method",keys:["from","to"],validate:(sp,url)=>{const f=sp.get("from"),t=sp.get("to");if(!f||!t||!isoInstant.test(f)||!isoInstant.test(t))return "invalid_range";url.searchParams.set("from",f);url.searchParams.set("to",t);return null;}});
 extraGet.push(new RegExp("^governance/records/director-(?:approvals|supplies|incidents|reports|account)/[A-Za-z0-9._:|-]{1,120}(?:/attachments/"+uuid+")?$"));
 extraPost.push(new RegExp("^governance/records/director-(?:approvals|supplies|incidents|reports|account)/[A-Za-z0-9._:|-]{1,120}/attachments$"));
 // ===== proxy slot governance end =====
@@ -634,8 +647,9 @@ function allow(path:string,method:"GET"|"POST"|"PUT"){
 const MAX_PATH_SEGMENTS=9;
 // Stock and buying lists that answer page by page (ListPage in operations-core): a hospital has about 850 items and one call gives at most 200.
 const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
-// Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi) and the movements of a stock card.
-const offsetLists=(path:string)=>/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests)$/.test(path)||m22StockCard.test(path);
+// Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi), what to buy
+// (StockOfficeReadsApi reorder-suggestions) and the movements of a stock card.
+const offsetLists=(path:string)=>/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path);
 // Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use).
 const wideLists=new RegExp("^(?:M27/registers|M22/stores/reports/returns-review|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}

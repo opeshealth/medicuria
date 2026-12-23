@@ -1,4 +1,5 @@
 "use client";
+/** Reads a QR code with the camera. The picture stays in the browser; only the text read is handed on. */
 import {useEffect,useRef} from "react";
 import jsQR from "jsqr";
 import styles from "./gate.module.css";

@@ -36,7 +36,9 @@ export function moneyIntent(parts:readonly (string|number)[],store:Store=browser
  if(!kept)try{store.setItem(name,JSON.stringify({key,at:now()}));}catch{/* storage full: the key lives for this attempt only */}
  return {key,again:!!kept,answered:r=>{if(r.ok||["conflict","invalid","notconfigured","notfound"].includes(r.kind??""))try{store.removeItem(name);}catch{/* nothing was kept */}}};
 }
-if(typeof window!=="undefined")window.addEventListener("medicuria:session-reset",()=>{
+if(typeof window!=="undefined")window.addEventListener("medicuria:session-reset",event=>{
+ // The same person after signing in again: a payment whose answer was lost keeps its key.
+ if((event as CustomEvent<{samePerson?:boolean}|null>).detail?.samePerson)return;
  memory.clear();
  try{for(let i=window.sessionStorage.length-1;i>=0;i--){const k=window.sessionStorage.key(i);if(k?.startsWith(PREFIX))window.sessionStorage.removeItem(k);}}catch{/* storage refused */}
 });
