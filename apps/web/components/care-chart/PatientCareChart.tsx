@@ -233,6 +233,7 @@ export default function PatientCareChart(){
    <div className={styles.entryStatus}>
     <Badge tone={statusTone(e.status)}>{t.status[e.status as keyof typeof t.status]??stateLabel(e.status,lang)}</Badge>
     {e.late&&<Badge tone="info">{t.lateEntry}</Badge>}
+    {e.givenLate&&<Badge tone="warning">{t.givenLate}</Badge>}
     {e.flag==="reaction"&&<Badge tone="urgent">{t.reaction}</Badge>}
     {href&&<Link href={href} className={styles.sourceLink} onClick={event=>handOff(event,e.encounter)}><ExternalLink className="icon-md" aria-hidden="true"/>{t.openSource}</Link>}
    </div>

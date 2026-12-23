@@ -357,6 +357,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const kind=(b:BedRow)=>b.assignmentId?"occupied":b.reserved?"reserved":b.evs==="DIRTY"||b.evs==="IN_PROGRESS"?"cleaning":"free";
  const allBeds=Object.values(boards).flatMap(b=>b==="unread"?[]:b);
  const counts={occupied:0,free:0,reserved:0,cleaning:0};for(const b of allBeds)counts[kind(b)]++;
+ // The totals are shown once every ward is read; a part of the wards never passes for the whole hospital.
+ const wardReads=(occupancy.data??[]).map(w=>boards[w.wardId]),bedCount=(n:number)=>wardReads.includes("unread")?"—":wardReads.some(b=>b===undefined)?"…":String(n);
  const byWard=new Map<string,number>();for(const v of visits){const p=places[v.encounterId];if(p&&p!=="unread"&&p.ward)byWard.set(p.ward,(byWard.get(p.ward)??0)+1);}
  const tasksMine=useJsonRead<Record<string,unknown>[]>(sub===1?"/api/nursing/proxy/my-tasks?limit=100":null,pTasks);
  const tasksGiven=useJsonRead<Record<string,unknown>[]>(sub===1?"/api/nursing/proxy/tasks-assigned-by-me?limit=100":null,pTasks);
@@ -399,8 +401,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    {tab==="beds"?<>
     <Unread phase={occupancy.phase} lang={lang} what={t.whatBeds}/>
     {occupancy.phase==="ready"&&<><div className={cx.bar}>
-     <span className={cx.pill+" "+cx.rou}><Ic icon={BedDouble}/>{t.occupied}: {counts.occupied}</span><span className={cx.pill+" "+cx.ok}><Ic icon={Bed}/>{t.free}: {counts.free}</span>
-     <span className={cx.pill+" "+cx.warn}><Ic icon={Bookmark}/>{t.reserved}: {counts.reserved}</span><span className={cx.pill+" "+cx.grey}><Ic icon={SprayCan}/>{t.cleaning}: {counts.cleaning}</span></div>
+     <span className={cx.pill+" "+cx.rou}><Ic icon={BedDouble}/>{t.occupied}: {bedCount(counts.occupied)}</span><span className={cx.pill+" "+cx.ok}><Ic icon={Bed}/>{t.free}: {bedCount(counts.free)}</span>
+     <span className={cx.pill+" "+cx.warn}><Ic icon={Bookmark}/>{t.reserved}: {bedCount(counts.reserved)}</span><span className={cx.pill+" "+cx.grey}><Ic icon={SprayCan}/>{t.cleaning}: {bedCount(counts.cleaning)}</span></div>
      {(occupancy.data??[]).map(w=>{const beds=boards[w.wardId];return <div key={w.wardId} className={cx.gap10+" "+cx.wardBlock}>
       <Card icon={Building2} title={w.name||w.ward} id={"ip-w-"+w.wardId}>
        {beds===undefined?<Unread phase="reading" lang={lang} what={t.whatBeds}/>:beds==="unread"?<Unread phase="failed" lang={lang} what={w.name}/>:

@@ -158,7 +158,7 @@ test("lock, unlock, sign-out and renewal never overlap in one browser",async()=>
  assert.deepEqual(names,["medicuria-session"]);assert.equal(await oneAtATime(async()=>8,null),8,"an old browser still works");
  const shell=read("apps/web/components/app-shell/AppShell.tsx"),lock=read("apps/web/components/app-shell/ScreenLock.tsx"),keeper=read("apps/web/components/app-shell/SessionKeeper.tsx");
  assert.match(shell,/oneAtATime\(\(\)=>fetch\(SCREEN_LOCK_ROUTE/);assert.match(shell,/oneAtATime\(\(\)=>fetch\("\/api\/operations\/auth\/logout"/);
- assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(askSession\)/);
+ assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(async\(\)=>\{[^}]*await askSession\(\)/);
 });
 
 test("the end is said in words, English and French, and the typed form stays; another person's session reads the page again",()=>{

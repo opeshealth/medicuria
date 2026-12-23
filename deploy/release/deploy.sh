@@ -7,6 +7,12 @@
 # The database is never rolled back. Never removes a volume of the stack, never runs "docker compose down", never seeds. Prints no secret.
 # The repository checkout this script lives in supplies the compose files and init scripts; it should be at <sha>.
 set -euo pipefail
+# Out of the reach of the terminal (see shielded.sh), unless deploy-release.sh did that already.
+if [ -z "${RELEASE_SHIELD:-}" ]; then
+  # shellcheck source=/dev/null
+  . "$(dirname "$0")/shielded.sh"; rc=0; shielded bash "$0" "$@" || rc=$?; exit "$rc"
+fi
+unset RELEASE_SHIELD
 
 usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 SHA=${1:-}; [ -n "$SHA" ] || usage; shift
@@ -137,7 +143,7 @@ image_of() {
 STAMP=$(date +%Y%m%d-%H%M%S)
 STATE="$BACKUP_DIR/release-state-$TARGET.env"        # what is deployed now (read by rollback.sh)
 PREV_STATE="$BACKUP_DIR/release-previous-$STAMP.env" # what ran before this deploy
-RIGHTS_CHANGED=0; SWAPPED=0; CHANGED=(); APPLIED=(); NOW_MIGRATING=""; REHEARSAL=""; PLAN=""
+FINISHED=0; RIGHTS_CHANGED=0; SWAPPED=0; CHANGED=(); APPLIED=(); NOW_MIGRATING=""; REHEARSAL=""; PLAN=""
 REDO=" "   # services to swap although their image did not change (new settings or rights, read at start)
 
 # Takes away what this rehearsal made, found by its own project name; the name is checked again before anything is removed.
@@ -153,8 +159,22 @@ clean_rehearsal() {
   v=$(docker volume ls -q --filter "name=$PROJECT"; docker ps -aq --filter "name=$PROJECT")
   if [ -z "$v" ]; then echo "the copy $PROJECT is removed; the running stack was not touched"; else echo "LEFT BEHIND of $PROJECT, remove by hand: $v" >&2; fi
 }
+# Ends as HUP, INT or TERM would, but by the way back. Bash runs it when the step at hand is finished. From here on no signal cuts the way back, and the
+# programs it starts ignore them too.
+# An overlap swap is several commands with two containers side by side: it is finished as a whole first (WHOLE=1).
+WHOLE=0; STOP=""
+stopped() { if [ "$WHOLE" = 1 ]; then STOP=${STOP:-$1}; return 0; fi; trap '' HUP INT TERM PIPE; exit "$1"; }
 on_exit() {
-  local rc=$?
+  local rc=$? log=/dev/null
+  trap '' HUP INT TERM PIPE; set +e   # nor does a terminal that is gone: what cannot be shown is in the file
+  [ "$rc" -ne 0 ] && [ "$DRY$REHEARSE$FINISHED" = 000 ] && [ -d "$BACKUP_DIR" ] && log="$BACKUP_DIR/release-back-$STAMP.log"
+  way_back "$rc" 2>&1 | tee -a "$log" >&2
+  exit "$rc"
+}
+way_back() {
+  local rc=$1
+  [ "$FINISHED" = 0 ] || return
+  case "$rc" in 129|130|141|143) echo "STOPPED from outside (lost session, Ctrl-C or kill), exit code $rc" ;; esac
   if [ "$REHEARSE" = 1 ]; then
     [ -z "$PLAN" ] || rm -f -- "$PLAN"
     clean_rehearsal; [ "$rc" -eq 0 ] || echo "REHEARSAL FAILED (see above)" >&2; return
@@ -187,6 +207,16 @@ on_exit() {
   fi
 }
 trap on_exit EXIT
+trap 'stopped 129' HUP; trap 'stopped 130' INT; trap 'stopped 143' TERM; trap 'stopped 141' PIPE
+
+# One rule at the start and at the end: every service of the whole stack is ready, and no container is unhealthy.
+stack_ready() {
+  local said unhealthy
+  said=$(bash ./readiness.sh 2>&1) || { awk '$2!="ready"' <<<"$said"; return 1; }
+  unhealthy=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter health=unhealthy | wc -l)
+  [ "$unhealthy" -eq 0 ] || { echo "$unhealthy unhealthy container(s)"; return 1; }
+  echo "$said"
+}
 
 # One statement or file, as the database administrator, through the one-shot db-init container (it reaches the leader through "postgres").
 dbadmin() { # <database> [psql arguments]; stdin is passed on
@@ -404,10 +434,8 @@ if command -v git >/dev/null && git -C "$REPO" rev-parse HEAD >/dev/null 2>&1; t
 fi
 "${DC[@]}" config -q || die "compose files do not render"
 bash "$HERE/release-files.sh" check "$REPO" || die "the release is not complete (see above)"
-if [ "$REHEARSE" = 0 ]; then   # the check at the end asks the same of the whole stack, and takes the release back when it fails
-  off=$(bash ./readiness.sh 2>/dev/null | awk '$2=="NOT-READY"' || true)
-  [ -z "$off" ] || { echo "WARNING: not ready already now. Repair it first: whatever is still so at the end takes the release back:"; echo "$off"; }
-fi
+# The check at the end takes the release back for the same finding, so it stops here, before anything is changed.
+[ "$REHEARSE" = 1 ] || stack_ready || die "the running stack is not ready (see above). Repair it first; nothing was changed"
 missing=()
 for img in "${IMAGES[@]}"; do
   if [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ]; then look=(docker image inspect); else look=(docker manifest inspect); fi
@@ -573,8 +601,8 @@ migrate() { # <database> on the running stack; remembers what can no longer be u
   files=$(waiting "$db")
   NOW_MIGRATING=$db
   migrate_db "$db"
-  NOW_MIGRATING=""
   if [ -n "$files" ]; then while IFS= read -r f; do APPLIED+=("$db $f"); done <<<"$files"; fi
+  NOW_MIGRATING=""
 }
 # The grants of the kitchen feed name columns of clinical V1320, and the second file adds the diets already written; both as in db-init.sh.
 FEED=("$REPO/deploy/production/commissioning/m04_nutrition_context_delivery.sql" "$REPO/deploy/production/commissioning/m04_nutrition_context_backfill.sql")
@@ -677,7 +705,8 @@ swap() { # <services>: those that run now and whose image, settings or rights ch
     SWAPPED=$((SWAPPED+1)); CHANGED+=("$s")
     if can_overlap "$old" "$s"; then
       echo "-- swap $s (overlap: old keeps serving until the new one is healthy)"
-      swap_overlap "$s" "$old" || die "$s: the new container did not become healthy (the old one is still serving)"
+      WHOLE=1; swap_overlap "$s" "$old" || die "$s: the new container did not become healthy (the old one is still serving)"
+      WHOLE=0; [ -z "$STOP" ] || stopped "$STOP"
     else
       echo "-- swap $s (recreate)"
       "${DC[@]}" up -d --no-build --no-deps --force-recreate "$s"
@@ -851,15 +880,14 @@ for s in operations-core clinical-core pharmacy-core; do
   said=$("${DC[@]}" logs --no-log-prefix --tail 5000 "$s" 2>/dev/null | grep -o 'payment question:.*' | tail -n1 || true)
   case "$said" in *answered*|*"address found"*) echo "$s: $said" ;; *) echo "WARNING: $s: ${said:-payment question: nothing in the log}. Unpaid services may not be held" ;; esac
 done
-bash ./readiness.sh || die "readiness of the whole stack failed"
-unhealthy=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter health=unhealthy | wc -l)
-[ "$unhealthy" -eq 0 ] || die "$unhealthy unhealthy container(s)"
+stack_ready || die "the whole stack is not ready (see above)"
 
 # ---------------------------------------------------------------- 8. done
+FINISHED=1; trap '' HUP INT TERM PIPE; set +e   # the release is good: from here nothing takes it back
 {
   echo "# written by deploy.sh $STAMP"
   echo "MODE=images"; echo "DEPLOYED_TAG=$SHA"; echo "DEPLOYED_AT=$STAMP"; echo "BACKUP_FILE=$BACKUP_FILE"; echo "PREVIOUS_STATE=$PREV_STATE"
-} > "$STATE"
+} > "$STATE" || echo "WARNING: $STATE was not written" >&2
 sed -i 's/^ATTEMPT=open/ATTEMPT=done/' "$PREV_STATE"
 echo "$CATALOGS" > "$PHASH_FILE"
 # The director and the administrator receive every urgent alert. Repeatable, no accounts added; a refusal never fails the release.
@@ -867,3 +895,4 @@ bash ./set-urgent-alert-receivers.sh --apply || echo "WARNING: the urgent alert 
 # Links between services that are missing, in plain words. A finding, never a failure of the release.
 bash ./check-links.sh || echo "WARNING: links between services are missing (see above)."
 step "8/8 done: $TARGET runs $SHA (swapped: ${CHANGED[*]:-none}); backup $BACKUP_FILE"
+exit 0

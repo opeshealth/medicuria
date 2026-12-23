@@ -4,6 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {parseBody} from "../apps/web/lib/medication/medication-bff.mjs";
+import {parseBody as parseDose} from "../apps/web/lib/dose-administration/dose-administration-bff.mjs";
+import {medicationEntries} from "../apps/web/lib/care-chart/care-chart.mjs";
+import {gapMinutes,gapReasonReady,gapWords} from "../apps/web/lib/medication/dose-gap.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const J="services/clinical-core/src/main/java/org/medicuria/",DB="services/clinical-core/db/";
 const orders=()=>read(J+"medication/MedicationJdbc.java"),doses=()=>read(J+"medication/MedicationDoses.java"),giving=()=>read(J+"doseadministration/DoseAdministrationJdbc.java");
@@ -36,9 +39,46 @@ test("the doctor gives one new time; it closes the missed dose in the same trans
  assert.match(giving(),/"dose_replaced"/);assert.match(grants(),/GRANT SELECT,INSERT ON medication_order_dose_replacements/);
  const body={commandId:id,ifVersion:2,scheduledTimes:["2026-12-23T10:00:00Z"],replacesDoseId:other};
  assert.deepEqual(parseBody("doses",body),body);
+ const full={...body,notGivenConfirmed:true,gapReason:"Pain is severe"};assert.deepEqual(parseBody("doses",full),full);
+ for(const bad of [{notGivenConfirmed:false},{notGivenConfirmed:"true"},{gapReason:"x"},{gapReason:"y".repeat(301)}])assert.equal(parseBody("doses",{...body,...bad}),null);
+ assert.equal(parseBody("doses",{commandId:id,ifVersion:2,notGivenConfirmed:true}),null,"the words belong to a missed dose");
  assert.equal(parseBody("doses",{...body,scheduledTimes:["2026-12-23T10:00:00Z","2026-12-23T11:00:00Z"]}),null,"one new time only");
  assert.equal(parseBody("doses",{commandId:id,ifVersion:2,replacesDoseId:other}),null,"the doctor gives the time");
  assert.equal(parseBody("doses",{...body,replacesDoseId:"x"}),null);
+});
+test("the time limit is judged at the time given, not at the time of typing",()=>{
+ const g=giving();assert.match(g,/rightTime\(o,p,in\.givenAt\(\)==null\?now:in\.givenAt\(\),in\.alreadyGiven\(\)\)/);assert.doesNotMatch(g,/rightTime\(o,p,now\)/);
+ assert.match(g,/"given_in_future"/);assert.match(g,/"given_before_prescription"/);assert.match(sql(),/CHECK \(given_at <= checked_at\)/);
+ const c={system:"urn:s",code:"C1"},body={commandId:id,doseId:other,patientId:other,orderVersion:1,identityMethod:"WRISTBAND_SCAN",scanRef:"SCAN-0001",medication:c,doseValue:"1",unit:c,route:c};
+ assert.ok(parseDose("check",body),"a phone that sends no time still works");
+ assert.equal(parseDose("check",{...body,givenAt:"2026-12-23T10:05:00Z"})?.givenAt,"2026-12-23T10:05:00Z");assert.equal(parseDose("check",{...body,givenAt:"10:05"}),null);
+ const round=read("apps/web/components/nursing/NurseMedicationRound.tsx");assert.match(round,/givenAt:occurred\(d\)/);assert.match(round,/enterGiven/);
+});
+test("a dose really given after the limit is recorded as given late; the stop before giving stays",()=>{
+ const g=giving(),s=sql();
+ assert.match(g,/if\(alreadyGiven&&/);assert.match(g,/throw new SafetyRefused\("dose_too_late"\)/);
+ assert.match(g,/if\(givenLate&&"REALTIME"\.equals\(in\.entryMode\(\)\)\)throw new SafetyRefused\("late_entry_required"\)/,"never without a reason");
+ assert.match(g,/"medication\.administer",command,auth,"OK",givenLate\?"given_late":null/,"the audit says so");
+ assert.match(s,/CHECK \(right_time <> given_late\)/);assert.match(s,/a dose given late is recorded with the time that was stated and checked/);
+ assert.match(grants(),/medication_dose_given_late\(uuid,uuid\)/);
+ const c={system:"urn:s",code:"C1"},body={commandId:id,doseId:other,patientId:other,orderVersion:1,identityMethod:"WRISTBAND_SCAN",scanRef:"SCAN-0001",medication:c,doseValue:"1",unit:c,route:c};
+ const at="2026-12-23T11:20:00Z";assert.equal(parseDose("check",{...body,givenAt:at,alreadyGiven:true})?.alreadyGiven,true);
+ for(const bad of [{alreadyGiven:true},{givenAt:at,alreadyGiven:false},{givenAt:at,alreadyGiven:"yes"}])assert.equal(parseDose("check",{...body,...bad}),null,"only with the real time");
+ const mar=medicationEntries({patientId:other,doses:[{doseId:id,medicationDisplay:"M",scheduledAt:"2026-12-23T10:00:00Z",status:"ADMINISTERED",late:false,record:{outcome:"ADMINISTERED",occurredAt:at,entryMode:"LATE",givenLate:true}}]},other);
+ assert.equal(mar[0].givenLate,true,"the chart");
+ for(const [file,key] of [["nursing/nurse-medication-round-i18n.ts","givenLate"],["medication/medication-i18n.ts","givenLate"],["dose-administration/dose-administration-i18n.ts","givenLate"]]){
+  const w=read("apps/web/components/"+file);assert.match(w,new RegExp(key+':"Given late"'));assert.match(w,new RegExp(key+':"Donnée? en retard"'));}
+ assert.match(read("apps/web/components/nursing/NurseMedicationRound.tsx"),/alreadyGiven:true/);
+ const doctor=read("apps/web/components/medication/MedicationWorkbench.tsx");assert.match(doctor,/givenLateAt/);assert.match(doctor,/gapMinutes\(late\.givenAt,late\.nextDoseAt\)/,"the real time");
+});
+test("before a new time the doctor confirms the dose was not given and sees the gap to the next dose",()=>{
+ const d=doses(),s=sql();assert.match(d,/"not_given_unconfirmed"/);assert.match(d,/"gap_reason_required"/);assert.match(s,/CHECK \(not_given_confirmed\)/);
+ const words=read("apps/web/components/medication/medication-i18n.ts");
+ assert.doesNotMatch(words,/The first dose was not given in time|n’a pas été donnée à temps/,"no record does not say not given");
+ assert.equal((words.match(/notGivenTick:"/g)??[]).length,2);assert.equal((words.match(/gapWarn:"/g)??[]).length,2);
+ assert.equal(gapMinutes("2026-12-23T15:30:00Z","2026-12-23T16:00:00Z"),30);assert.equal(gapMinutes("2026-12-23T16:00:00Z","2026-12-23T16:00:00Z"),null);assert.equal(gapMinutes("2026-12-23T16:00:00Z",null),null);
+ assert.equal(gapWords(30,false),"30 minutes");assert.equal(gapWords(90,false),"1 hour and 30 minutes");assert.equal(gapWords(121,true),"2 heures et 1 minute");assert.equal(gapWords(360,false),"6 hours");
+ assert.ok(gapReasonReady("ok"));assert.ok(!gapReasonReady(" x "));
 });
 test("a reassessment by hand compares the medicine with a new allergy, as signing does",()=>{
  const o=orders(),at=o.indexOf("private Map<String,Object> reassess(");const body=o.slice(at,o.indexOf("// ----",at));

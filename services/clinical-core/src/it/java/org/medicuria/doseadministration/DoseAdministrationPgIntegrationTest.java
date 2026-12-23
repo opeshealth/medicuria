@@ -330,6 +330,44 @@ final class DoseAdministrationPgIntegrationTest {
   refused("terminology_system_not_allowed",()->m.svc(a).check(a,UUID.randomUUID(),badUnit,fx.now));
  }
 
+ /** V1390: the limit is judged at the time given. Typed in after the limit, a dose given in time is saved as a late entry with its reason. */
+ @Test void aDoseGivenInTimeAndTypedInLateIsRecorded()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.minusSeconds(4200));java.time.Instant given=fx.now.minusSeconds(3900);
+  refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),check(o),fx.now));   // a phone that sends no time is judged as before
+  refused("given_in_future",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,fx.now.plusSeconds(60)),fx.now));
+  refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,fx.now.minusSeconds(500)),fx.now));   // given after the limit
+  refused("outside_time_window",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,fx.now.minusSeconds(8000)),fx.now));
+  UUID command=UUID.randomUUID();var ck=m.svc(a).check(a,command,givenAt(o,given),fx.now);
+  assertTrue(m.svc(a).check(a,command,givenAt(o,given),fx.now).replayed());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_checks WHERE check_id=? AND given_at<checked_at",ck.checkId()));
+  refused("late_entry_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,given),fx.now));
+  var late=new AdministerInput(o.doseId(),p,ck.checkId(),1,ck.safetyRevision(),MED,DOSE,UNIT,ROUTE,null,given,null,"LATE","SYNTHETIC_LATE",null);
+  assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),late,fx.now).outcome());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND entry_mode='LATE' AND late_reason_code='SYNTHETIC_LATE' AND occurred_at<recorded_at",o.doseId()));
+ }
+ /** V1390: a dose really given after the limit is a fact: saved with the real time and a reason, and marked everywhere. Nothing is given on it: the stop before giving stays. */
+ @Test void aDoseReallyGivenAfterTheLimitIsRecordedAsGivenLate()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.minusSeconds(4200));java.time.Instant given=fx.now.minusSeconds(300);
+  refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),givenAt(o,given),fx.now));
+  refused("invalid_check",()->m.svc(a).check(a,UUID.randomUUID(),already(o,null),fx.now));
+  refused("given_in_future",()->m.svc(a).check(a,UUID.randomUUID(),already(o,fx.now.plusSeconds(60)),fx.now));
+  var ck=m.svc(a).check(a,UUID.randomUUID(),already(o,given),fx.now);
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_checks WHERE check_id=? AND given_late AND NOT right_time",ck.checkId()));
+  refused("late_entry_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,given),fx.now));   // also when typed in at once
+  refused("dose_too_late",()->m.svc(a).administer(a,UUID.randomUUID(),lateGive(o,ck,fx.now),fx.now));   // another time than the one checked
+  UUID command=UUID.randomUUID();
+  assertEquals("ADMINISTERED",m.svc(a).administer(a,command,lateGive(o,ck,given),fx.now).outcome());
+  assertTrue(m.svc(a).administer(a,command,lateGive(o,ck,given),fx.now).replayed());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND given_late AND late_reason_code='SYNTHETIC_LATE' AND medication_dose_given_late(tenant_id,dose_id)",o.doseId()));
+  assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.administer' AND outcome='OK' AND detail_code='given_late'",p));
+  assertEquals(Boolean.TRUE,((java.util.Map<?,?>)m.svc(a).history(a,o.doseId(),fx.now).get("record")).get("givenLate"));
+  var early=m.dose(p,Set.of());var ok=checked(a,early);m.svc(a).administer(a,UUID.randomUUID(),give(early,ok.checkId(),ok.safetyRevision(),null,fx.now),fx.now);
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND NOT given_late",early.doseId()));
+ }
+ private static CheckInput already(DoseOrder o,java.time.Instant at){return new CheckInput(o.doseId(),o.patientId(),o.orderVersion(),"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,UNIT,ROUTE,null,at,true);}
+ private static AdministerInput lateGive(DoseOrder o,DoseAdministrationJdbc.CheckResult ck,java.time.Instant at){return new AdministerInput(o.doseId(),o.patientId(),ck.checkId(),1,ck.safetyRevision(),MED,DOSE,UNIT,ROUTE,null,at,null,"LATE","SYNTHETIC_LATE",null);}
+ private static CheckInput givenAt(DoseOrder o,java.time.Instant at){return new CheckInput(o.doseId(),o.patientId(),o.orderVersion(),"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,UNIT,ROUTE,null,at,false);}
+
  @Test void t14LateAndDowntimeEntriesCarryProvenance()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());var ck=checked(a,o);java.time.Instant then=fx.now.minusSeconds(1800);
   refused("late_entry_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,then),fx.now));

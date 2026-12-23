@@ -9,7 +9,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {PatientPicker} from "../shared-pickers/pickers";
@@ -37,7 +37,7 @@ type Worklist={items:Due[];total:number;overdue:number};
  * Status is always words, never colour alone. Every clinical field starts EMPTY: there is no default dose, unit, route, time, reason or witness, and dose_id is picked from the order owner's list, never generated here.
  */
 export type DoseAdministrationScreen="M09-S01"|"M09-S02"|"M09-S03"|"M09-S04"|"M09-S05";
-type Dose={doseId:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string}|null};
+type Dose={doseId:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string;givenLate?:boolean}|null};
 type Mar={patientId:string;doses:Dose[];safety:{revision:number;complete:boolean;missingInputIds:string[];staleInputIds:string[]}};
 type Hist={record:Record<string,unknown>;corrections:Record<string,unknown>[]};
 /** The hospital's approved lists (W1-04): identity methods and reasons come only from the ACTIVE administration policy, with its reviewed wording. */
@@ -47,7 +47,7 @@ type CheckWitness={checkId:string;doseId:string;witnessRequired:boolean;validUnt
 type CorrectionWitness={attestationId:string;witnessId:string;attestedAt:string};
 const HEADING:Record<DoseAdministrationScreen,Key>={"M09-S01":"s01","M09-S02":"s02","M09-S03":"s03","M09-S04":"s04","M09-S05":"s05"};
 const MAR_SLOTS=[{id:"00",label:"00:00–05:59",en:"Night",fr:"Nuit",from:0,to:5},{id:"06",label:"06:00–11:59",en:"Morning",fr:"Matin",from:6,to:11},{id:"12",label:"12:00–17:59",en:"Afternoon",fr:"Après-midi",from:12,to:17},{id:"18",label:"18:00–23:59",en:"Evening",fr:"Soir",from:18,to:23}] as const;
-const EMPTY={patient:"",dose:"",orderVersion:"",safetyRev:"",identityMethod:"",scanRef:"",scanReason:"",medSystem:"",medCode:"",doseValue:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",siteSystem:"",siteCode:"",checkId:"",attestationId:"",occurredAt:"",entryMode:"",lateReason:"",downtimeRef:"",outcome:"",reasonCode:"",escalationRef:"",reviewAt:"",kind:"",purpose:""};
+const EMPTY={patient:"",dose:"",orderVersion:"",safetyRev:"",identityMethod:"",scanRef:"",scanReason:"",medSystem:"",medCode:"",doseValue:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",siteSystem:"",siteCode:"",checkId:"",attestationId:"",occurredAt:"",entryMode:"",lateReason:"",downtimeRef:"",outcome:"",reasonCode:"",escalationRef:"",reviewAt:"",kind:"",purpose:"",alreadyGiven:""};
 type Form=typeof EMPTY;
 const clean=(o:Record<string,unknown>)=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==""&&v!==undefined&&v!==null));
 const newCommand=()=>uuidV4().toLowerCase();
@@ -135,11 +135,14 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  }
  useAutoRefresh(()=>loadWork(true),screen==="M09-S01"&&!busy&&!refusal);
  useAutoRefresh(()=>loadWitnessQueue(true),(screen==="M09-S01"||screen==="M09-S02")&&!busy&&!refusal&&witnessQ.state!=="hidden");
+ /** The patient and dose chosen now: a slow answer about the ones before is dropped. */
+ const now=useRef({patient:f.patient,dose:f.dose,checkId:f.checkId});now.current={patient:f.patient,dose:f.dose,checkId:f.checkId};
  async function loadHistory(dose=f.dose){
   if(!uuid.test(dose))return invalid();
   setBusy(true);setError("");
   const r=await medicationCall<Hist>("GET","history/"+dose.toLowerCase());
-  setBusy(false);if(r.ok)setHist(r.data);else{setHist(null);fail(r.error);}
+  setBusy(false);if(now.current.dose!==dose)return;
+  if(r.ok)setHist(r.data);else{setHist(null);fail(r.error);}
  }
  async function loadPick(){
   setPick(p=>({...p,state:"loading"}));
@@ -161,6 +164,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   if(!uuid.test(check)){setCheckW({state:"idle",data:null});return;}
   setCheckW(c=>({...c,state:"loading"}));
   const r=await medicationCall<CheckWitness>("GET","checkWitness/"+check.toLowerCase());
+  if(now.current.checkId!==check)return;
   if(r.ok){setCheckW({state:"ok",data:r.data});const att=r.data.attestation?.attestationId;if(att)setF(x=>x.checkId.toLowerCase()===check.toLowerCase()?{...x,attestationId:att}:x);}
   else setCheckW({state:"failed",data:null});
  }
@@ -168,6 +172,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   if(!uuid.test(dose)){setCorrW({state:"idle",items:[]});return;}
   setCorrW(c=>({...c,state:"loading"}));
   const r=await medicationCall<{items:CorrectionWitness[]}>("GET","correctionWitnesses/"+dose.toLowerCase());
+  if(now.current.dose!==dose)return;
   if(r.ok&&Array.isArray(r.data.items))setCorrW({state:"ok",items:r.data.items});else setCorrW({state:"failed",items:[]});
  }
  /** Another patient or dose: nothing entered for the previous one travels with the new one. */
@@ -209,7 +214,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  },[screen,f.dose]);
  const given=()=>({medication:codedOf(f.medSystem,f.medCode),doseValue:f.doseValue.trim(),unit:codedOf(f.unitSystem,f.unitCode),route:codedOf(f.routeSystem,f.routeCode)});
  const ident=()=>({doseId:f.dose.toLowerCase(),patientId:f.patient.toLowerCase()});
- const confirmChecks=()=>{const v=num(f.orderVersion);if(!v)return invalid();void send("check",f.dose,{...ident(),orderVersion:v,identityMethod:f.identityMethod.trim(),scanRef:f.scanRef.trim(),scanUnavailableReason:f.scanReason,...given()},undefined,d=>{setF(x=>({...x,checkId:String(d.checkId),safetyRev:String(d.safetyRevision)}));setWitnessInfo(d.witnessRequired===true);});};
+ const confirmChecks=()=>{const v=num(f.orderVersion);if(!v)return invalid();void send("check",f.dose,{...ident(),orderVersion:v,identityMethod:f.identityMethod.trim(),scanRef:f.scanRef.trim(),scanUnavailableReason:f.scanReason,...given(),...(f.occurredAt?{givenAt:instant(f.occurredAt),...(f.alreadyGiven?{alreadyGiven:true}:{})}:{})},undefined,d=>{if(now.current.dose!==f.dose||now.current.patient!==f.patient)return;setF(x=>({...x,checkId:String(d.checkId),safetyRev:String(d.safetyRevision)}));setWitnessInfo(d.witnessRequired===true);});};
  /** The witness picks a dose from the list; the server refuses if the witness is the person who did the check. */
  const witnessDose=async(w:WitnessRequest)=>{
   const ok=await ask({title:t("witnessThis"),message:`${name(w.patientId)} · ${w.medicationDisplay??t("dose")} · ${t("colCheckedBy")} ${staffName(w.checkedBy)}. ${t("witnessConfirm")}`,confirmLabel:t("attest"),tone:"primary"});
@@ -378,7 +383,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
          const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});
          const tone=d.late?"overdue":d.status==="ADMINISTERED"?"given":d.status==="HELD"||d.status==="REFUSED"?"held":undefined;
          return <div key={d.doseId} data-dose-status={d.status} data-tone={tone} className={marCss.doseCard}>
-          <div className={marCss.doseCardTime}>{when(d.scheduledAt)} · {statusText(d.status)}{d.late?` (${t("late")})`:""}</div>
+          <div className={marCss.doseCardTime}>{when(d.scheduledAt)} · {statusText(d.status)}{d.late?` (${t("late")})`:d.record?.givenLate?` (${t("givenLate")} · ${when(d.record.occurredAt)})`:""}</div>
           <div className={marCss.doseCardLinks}>
            {(d.status==="DUE"||d.status==="CHECKED")&&<>{taskLink("M09-S02",t("open"),go)}{taskLink("M09-S04",t("s04"),go)}</>}
            {d.record&&taskLink("M09-S05",t("s05"),go)}
@@ -388,7 +393,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
        })}
       </tr>)}</tbody></table></div>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("s01")+": "+name(mar.patientId)}</caption>
       <thead><tr><th scope="col">{t("colMedication")}</th><th scope="col">{t("colDoseUnit")}</th><th scope="col">{t("colRoute")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colActual")}</th><th scope="col">{t("colStatus")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
-      <tbody>{filteredMarDoses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??codeOf(d.medication)}</td><td>{d.doseValue} {codeOf(d.unit)}</td><td>{codeOf(d.route)}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
+      <tbody>{filteredMarDoses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??codeOf(d.medication)}</td><td>{d.doseValue} {codeOf(d.unit)}</td><td>{codeOf(d.route)}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.record?.givenLate?t("givenLate"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
     </>}
    </section>;
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
@@ -441,7 +446,8 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
     <FormSection legend={t("identLegend")} columns={2}>{governed("m09-im","identityMethod","identityMethod",pick.data?.identityMethods.map(m=>m.code),true,v=>setF(x=>({...x,identityMethod:v,...(manualMethod(v)?{scanRef:""}:{scanReason:""})})))}
      {f.identityMethod&&!manualMethod(f.identityMethod)&&txt("m09-scan","scanRef","scanRef",{required:true})}
      {f.identityMethod&&manualMethod(f.identityMethod)&&<Choice id="m09-scan-why" text={t("scanReason")} value={f.scanReason} set={up("scanReason")} options={["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE"]} render={v=>t(("scan_"+v) as Key)} empty={t("select")} lang={lang} required/>}</FormSection>
-    {givenFields}
+    {givenFields}<FacilityDateTimeInput id="m09-given-at" label={t("givenAlready")} lang={lang} value={f.occurredAt} onChange={up("occurredAt")}/>
+    {f.occurredAt&&<CheckField id="m09-was-given" lang={lang} label={t("wasGiven")} checked={!!f.alreadyGiven} onChange={v=>setF(x=>({...x,alreadyGiven:v?"yes":""}))}/>}
     <FormActions primary={t("confirmChecks")} icon={<ClipboardCheck aria-hidden="true"/>} busy={busy}/></Form>
    {f.checkId&&<p role="status">{t("checkDone")}</p>}{witnessInfo===false&&<p role="status">{t("witnessNotNeeded")}</p>}
    {witnessInfo&&witnessStatus}
@@ -468,7 +474,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
     {hist&&<div className={styles.details}><h2>{t("original")}</h2><dl>
       {field("colStatus",statusText(String(hist.record.outcome??"")))}{field("colMedication",String(hist.record.medicationDisplay??hist.record.medicationCode??""))}
       {field("colDoseUnit",[hist.record.doseValue,hist.record.doseUnitCode].filter(Boolean).join(" "))}{field("colRoute",String(hist.record.routeCode??""))}{field("siteCode",String(hist.record.siteCode??""))}
-      {field("colActual",when(hist.record.occurredAt))}{field("recordedAt",when(hist.record.recordedAt))}{hist.record.reasonCode?field("reasonCode",String(hist.record.reasonCode)):null}
+      {field("colActual",when(hist.record.occurredAt)+(hist.record.givenLate===true?" · "+t("givenLate"):""))}{field("recordedAt",when(hist.record.recordedAt))}{hist.record.reasonCode?field("reasonCode",String(hist.record.reasonCode)):null}
       {field("actor",staffName(hist.record.actorId))}{hist.record.witnessId?field("witness",staffName(hist.record.witnessId)):null}</dl>
      <h2>{t("corrections")}</h2>{hist.corrections.length===0?<p>{t("noCorrections")}</p>:<ol>{hist.corrections.map(c=><li key={String(c.correctionId)}>{stateLabel(String(c.kind),lang)} · {String(c.reasonCode)} · {t("actor")} {staffName(c.actorId)}{c.witnessId?" · "+t("witness")+" "+staffName(c.witnessId):""} · {t("recordedAt")} {showTime(String(c.recordedAt))}</li>)}</ol>}</div>}
     <FormSection legend={t("correctionLegend")} columns={2} note={t("correctionNote")}><Choice id="m09-kind" text={t("kind")} value={f.kind} set={up("kind")} options={["AMEND","ENTERED_IN_ERROR"]} render={v=>t(("kind_"+v) as Key)} empty={t("select")} lang={lang} required/>{governed("m09-rc2","reasonCode","reasonCode",pick.data?.reasonCodes.CORRECTION)}

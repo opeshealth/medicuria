@@ -132,9 +132,9 @@ export function verifyStaffOidcTokens({idToken,accessToken,jwks,issuer,clientId,
     !identity.amr.some(x=>acceptedMfaMethods.includes(x)))denied();
  if(access.azp!==undefined&&access.azp!==clientId)denied();
  if(access.client_id!==undefined&&access.client_id!==clientId)denied();
- const scopes=access.scope===undefined?[]:typeof access.scope==="string"&&access.scope.length<4096?
+ const scopes=access.scope===undefined?[]:typeof access.scope==="string"&&access.scope.length<16000?
   access.scope.split(" ").filter(Boolean):null;
- if(!scopes||scopes.length>128||new Set(scopes).size!==scopes.length||
+ if(!scopes||scopes.length>512||new Set(scopes).size!==scopes.length||
     !scopes.every(x=>/^[A-Za-z0-9:._-]{2,80}$/.test(x)))denied();
  // These are verified authentication facts, NOT authorization/cell grants.
  return Object.freeze({subject:identity.sub,authenticatedAt:identity.auth_time,

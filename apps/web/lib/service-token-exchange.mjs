@@ -16,7 +16,7 @@ export const AUDIENCE_ENV=Object.freeze({
  programmes:"MEDICURIA_PROGRAMMES_OIDC_AUDIENCE",reliability:"MEDICURIA_RELIABILITY_OIDC_AUDIENCE",scheduling:"MEDICURIA_SCHEDULING_OIDC_AUDIENCE"
 });
 const GRANT="urn:ietf:params:oauth:grant-type:token-exchange",ACCESS="urn:ietf:params:oauth:token-type:access_token";
-const bearerShape=/^[A-Za-z0-9_.~-]{16,8192}$/;
+const bearerShape=/^[A-Za-z0-9_.~-]{16,16000}$/;
 const audienceShape=/^[A-Za-z0-9_.:/-]{3,180}$/;
 const denied=(status,error)=>Object.freeze({ok:false,status,error});
 const loginAgeShape=/^[1-9][0-9]{0,8}$/;

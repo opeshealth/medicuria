@@ -45,7 +45,7 @@ BEGIN
   SELECT array_agg(p ORDER BY p) INTO v_add FROM unnest(j.rights) p
    WHERE p<>ALL(j.permissions) AND NOT EXISTS(SELECT 1 FROM medicuria_identity.role_profile_versions v
     WHERE v.cell_id=j.cell_id AND v.facility_id=j.facility_id AND v.profile_code=j.profile_code AND v.content->'permissions' ? p);
-  CONTINUE WHEN v_add IS NULL OR cardinality(j.permissions)+cardinality(v_add)>128;
+  CONTINUE WHEN v_add IS NULL OR cardinality(j.permissions)+cardinality(v_add)>512;
   INSERT INTO medicuria_identity.permission_catalog(cell_id,permission) SELECT j.cell_id,p FROM unnest(v_add) p ON CONFLICT(cell_id,permission) DO NOTHING;
   UPDATE medicuria_identity.role_profiles SET permissions=permissions||v_add,version=version+1,updated_at=clock_timestamp()
    WHERE cell_id=j.cell_id AND facility_id=j.facility_id AND profile_code=j.profile_code;

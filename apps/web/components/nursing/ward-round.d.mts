@@ -40,6 +40,8 @@ export function checksFor(role:Role,plan:Plan|null|undefined):{ids:CheckId[];pla
 export function listedChecks(plan:Plan|null|undefined):Map<CheckId,PlanCheck>;
 export function toCheckToday(plan:Plan|null|undefined):{kind:CheckId;dueAt:string|null}[];
 export function ordersOf(plan:Plan|null|undefined):{kind:CheckId;reason:string|null;dueAt:string|null}[];
+export function vitalsTime(nextRoundDueAt:string|null|undefined,plan:Plan|null|undefined):string|null|undefined;
+export function vitalsDueCount(times:readonly (string|null|undefined)[],now?:number):number|null;
 export function overdue(dueAt:string|null|undefined,now?:number):boolean;
 export function reasonError(reason:unknown):"reasonShort"|"reasonLong"|null;
 export const WARD_CHECK_ROUTES:{readonly checks:(id:string)=>string;readonly entries:(id:string)=>string;readonly settings:()=>string};

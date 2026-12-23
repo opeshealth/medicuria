@@ -152,3 +152,46 @@ test("blood unit, patient conversation and appointment: a slow answer is checked
  assert.match(src("patient-portal/PortalStaffDesk.tsx"),/if\(wanted\.current!==id\)return;/);
  assert.equal(src("scheduling/SchedulingWorkbench.tsx").match(/if\(shownAppointment\.current!==id\)return;/g).length,2);
 });
+
+const dose=(x,n,word)=>({doseId:id(7,n),orderId:id(8,n),patientId:x.patient,orderVersion:1,scheduledAt:"2026-12-23T08:00:00Z",overdue:false,late:false,status:"DUE",medicationDisplay:word,medication:"s | m"+n,doseValue:"1",unit:"s | u",route:"s | r"});
+const roundWork=[dose(A,1,"FIRSTMEDICINE"),dose(B,2,"SECONDMEDICINE")];
+const roundAnswer=(url,holdFirst)=>url.includes("worklist")?{body:{items:roundWork,withoutTimes:[]}}
+ :url.includes("mar/"+A.patient)?{hold:holdFirst,body:{patientId:A.patient,doses:[roundWork[0]]}}:url.includes("mar/"+B.patient)?{body:{patientId:B.patient,doses:[roundWork[1]]}}
+ :url.includes("pickLists")?{body:{identityMethods:[],reasonCodes:{}}}:url.includes("witnessRequests")?{body:{items:[]}}:null;
+const byWord=(host,word)=>[...host.querySelectorAll("button")].filter(b=>b.textContent.trim()===word);
+test("medicines round: the slow list of the first patient never stands under the second patient",async()=>{
+ answer=url=>roundAnswer(url,true);
+ const {NurseMedicationRound}=load("apps/web/components/nursing/NurseMedicationRound.tsx");
+ const p=await mount(h(NurseMedicationRound));
+ const rowOf=word=>[...p.host.querySelectorAll("tbody tr")].find(r=>r.textContent.includes(word))?.querySelector("[data-action] button");
+ await press(rowOf("FIRSTMEDICINE"));
+ assert.doesNotMatch(p.host.textContent,/FIRSTMEDICINE|SECONDMEDICINE/,"nothing is shown before the answer");
+ await press(byWord(p.host,"Next patient")[0]);
+ assert.match(p.host.textContent,/SECONDMEDICINE/);
+ await letGo();
+ assert.match(p.host.textContent,/SECONDMEDICINE/);assert.doesNotMatch(p.host.textContent,/FIRSTMEDICINE/);
+ await p.close();
+});
+test("medicines round: back to the list and the second patient, the first answer still on its way",async()=>{
+ answer=url=>roundAnswer(url,true);
+ const {NurseMedicationRound}=load("apps/web/components/nursing/NurseMedicationRound.tsx");
+ const p=await mount(h(NurseMedicationRound));
+ const rowOf=word=>[...p.host.querySelectorAll("tbody tr")].find(r=>r.textContent.includes(word))?.querySelector("[data-action] button");
+ await press(rowOf("FIRSTMEDICINE"));await press(byWord(p.host,"Back")[0]??[...p.host.querySelectorAll("button")].find(b=>/round|back/i.test(b.textContent)));
+ await press(rowOf("SECONDMEDICINE"));await letGo();
+ assert.match(p.host.textContent,/SECONDMEDICINE/);assert.doesNotMatch(p.host.textContent,/FIRSTMEDICINE/);
+ await p.close();
+});
+test("giving and recording belong to the patient shown: every page drops a late answer about the one before",()=>{
+ const src=f=>readFileSync(path.join(root,"apps/web/components",f),"utf8");
+ const round=src("nursing/NurseMedicationRound.tsx");
+ assert.match(round,/const mar=marRead&&cur&&marRead\.patientId\.toLowerCase\(\)===cur\.toLowerCase\(\)\?marRead:null;/);
+ assert.equal(round.match(/if\(!shownHere\(d\)\)return toast\(t\("tOtherPatient"\)\);/g).length,2,"give and not given refuse a dose of another list");
+ assert.equal(round.match(/if\(moved\(\)\)return toast/g).length,2,"nothing is sent when the patient changed between two steps");
+ assert.match(src("dashboards/nurse/NurseDashboard.tsx"),/<NurseVitalsRecord key=\{recording\.patientId\+":"\+recording\.encounterId\}/);
+ assert.equal(src("dose-administration/DoseAdministrationWorkbench.tsx").match(/if\(now\.current\.(dose|checkId)!==/g).length,4);
+ assert.match(src("medication/MedicationWorkbench.tsx"),/if\(detailAsked\.current!==id\)return;[\s\S]*if\(reconAsked\.current!==id\)return;/);
+ assert.match(src("blood-bank/BloodBankWorkbench.tsx"),/if\(choices\.current===chosen\)\{setSelected\(next\)/);
+ assert.match(src("wards-maternity/MaternityDrawn.tsx"),/if\(birthNow\.current!==birth\)return;[\s\S]*if\(labourNow\.current===labour\)setReadings/);
+ assert.match(src("app-shell/AppShell.tsx"),/if\(res\.ok\)\{tellTabs\("signedOut"\);/);
+});

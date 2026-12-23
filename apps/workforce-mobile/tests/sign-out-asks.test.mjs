@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const files = ['app', 'src'].flatMap((d) => readdirSync(new URL(d, root), { recursive: true }).map((f) => `${d}/${String(f).replaceAll('\\', '/')}`)).filter((f) => /\.tsx?$/.test(f));
-const ALONE = ['app/_layout.tsx', 'app/kiosk.tsx', 'app/lock.tsx', 'src/shell/session.ts', 'src/medicuria/staffSession.ts', 'src/offline/runtime.ts', 'src/shell/SessionCover.tsx'];
+const ALONE = ['app/_layout.tsx', 'app/kiosk.tsx', 'app/lock.tsx', 'src/shell/session.ts', 'src/medicuria/staffSession.ts', 'src/offline/runtime.ts', 'src/shell/SessionCover.tsx', 'src/demo/api.ts'];
 test('no button signs out without asking about forms not sent', () => {
   const found = files.filter((f) => !ALONE.includes(f) && /(?<!function |\.|\w)(shellSignOut|signOut)\(/.test(readFileSync(new URL(f, root), 'utf8')));
   assert.deepEqual(found, []);

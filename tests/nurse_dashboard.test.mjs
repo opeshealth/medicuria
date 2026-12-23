@@ -426,3 +426,25 @@ test("one waiting alert reads in the singular, several in the plural, in English
  assert.equal(unitWords("0",["handover","handovers"],"en"),"0 handovers");
  assert.equal(unitWords("—",["handover","handovers"],"en"),"— handovers");
 });
+
+test("vital signs due follow the ward round's list, and a bed without a time is never counted as 0",async()=>{
+ const {vitalsTime,vitalsDueCount}=await import("../apps/web/components/nursing/ward-round.mjs");
+ const now=Date.parse("2026-12-23T10:00:00Z"),past="2026-12-23T09:00:00Z",later="2026-12-23T12:00:00Z";
+ const plan=(...checks)=>({phase:"ready",checks}),vit=dueAt=>({kind:"vitals",source:"ORDER",dueAt});
+ assert.equal(vitalsTime(later,plan(vit(past))),past);
+ assert.equal(vitalsTime(null,plan(vit(null))),null);
+ assert.equal(vitalsTime(null,undefined),null);
+ assert.equal(vitalsTime(null,plan({kind:"pain",source:"ADDED",dueAt:null})),undefined);
+ assert.equal(vitalsDueCount([past,later,null],now),1);
+ assert.equal(vitalsDueCount([later,null],now),null);
+ assert.equal(vitalsDueCount([later,undefined],now),0);
+ assert.equal(vitalsDueCount([],now),0);
+});
+
+test("the Inpatients figure counts the chosen ward, as the Inpatients list does",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/components/dashboards/nurse/NurseDashboard.tsx",import.meta.url),"utf8");
+ assert.match(src,/const inpatients=boardRows\.filter\(r=>r\.occupied&&!!r\.patientId\)\.length;/);
+ assert.match(src,/const inRows=boardRows\.filter\(.*r\.occupied&&!!r\.patientId\);/);
+ assert.doesNotMatch(src,/const inpatients=home\.wards/);
+});

@@ -483,7 +483,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
      {fact(t.review,t.yes,data.reviewRequired===true)}
      {fact(t.stop,t.yes,data.openStop===true)}
     </dl>}
-    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date())}/></div>
+    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date(),{zone:true})}/></div>
    </div>}
    {sending&&d&&<section className={styles.doc} aria-label={t.sendPt} data-send-to-patient="">
     <h3>{t.sendPt}</h3>

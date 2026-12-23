@@ -25,7 +25,7 @@ export const GATEWAY_SERVICES=Object.freeze(Object.keys(ORIGIN_ENV));
 const REQUEST_HEADERS=["accept","accept-language","content-type","idempotency-key","if-match","if-none-match"];
 const RESPONSE_HEADERS=["content-type","etag","location","retry-after","content-language","content-disposition"];
 const MAX_BODY=1_048_576;
-const bearerShape=/^Bearer ([A-Za-z0-9_.~-]{16,8192})$/;
+const bearerShape=/^Bearer ([A-Za-z0-9_.~-]{16,16000})$/;
 const segmentShape=/^[A-Za-z0-9_.:@~!$&'()*+,;=-]{1,200}$/;
 const json=(status,error)=>new Response(JSON.stringify({error}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 

@@ -697,9 +697,9 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
     const rows=[...by.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([t,v])=>[t,v["8480-6"]||v["8462-4"]?(v["8480-6"]??"—")+"/"+(v["8462-4"]??"—"):"—",v["8867-4"]??"—",v["9279-1"]??"—",v["8310-5"]??"—",v["2708-6"]??"—",v.by??"—"]);
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="meds"){
-    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string}|null}[]}>("GET","mar/"+p);
+    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string;givenLate?:boolean}|null}[]}>("GET","mar/"+p);
     if(!r.ok){return fail(r.status);}
-    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt):d.status,""]);
+    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):d.status,""]);
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="move"){
     // Longitudinal ADT summary: the requested destination ward (named from the occupancy read) and whether the receiving side accepted.

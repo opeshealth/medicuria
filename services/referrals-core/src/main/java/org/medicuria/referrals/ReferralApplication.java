@@ -47,7 +47,7 @@ public class ReferralApplication{
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> perms=jwt.getClaimAsStringList("medicuria_permissions");
-   if(perms==null||perms.size()<1||perms.size()>64||new HashSet<>(perms).size()!=perms.size()
+   if(perms==null||perms.size()<1||perms.size()>512||new HashSet<>(perms).size()!=perms.size()
      ||!PERMISSIONS.containsAll(perms))throw new Problem("grant_denied");
    Number exp=jwt.getClaim("medicuria_grant_expires");
    if(exp==null||exp.longValue()<=now.getEpochSecond()||exp.longValue()>now.getEpochSecond()+900)

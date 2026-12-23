@@ -12,7 +12,7 @@ const config=async(kind:"TEST"|"REFERENCE_INTERVAL"|"CRITICAL_LIMIT",signal?:Abo
 const stores=(path:string,signal?:AbortSignal)=>{const at=(offset:number)=>STORES+path+(path.includes("?")?"&":"?")+"limit="+PAGE+"&offset="+offset;let last=0;
  return readAll<Row[],Row>(at(0),p=>{last=p.length;return p;},(_,read)=>last<PAGE?null:at(read),signal);};
 // Noon, so that a plain date stays the same day in the hospital's time zone.
-const fmt=():Fmt=>({day:v=>showTime(v+"T12:00:00Z",{part:"date"}),time:v=>showTime(v),today:facilityToday()});
+const fmt=():Fmt=>({day:v=>showTime(v+"T12:00:00Z",{part:"date"}),time:v=>showTime(v,{zone:true}),today:facilityToday()});
 
 /** Not a warning period: ten years, so that the report returns every batch that has an expiry date. */
 const EVERY_BATCH=3650;

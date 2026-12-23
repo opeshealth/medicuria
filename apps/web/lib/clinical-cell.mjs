@@ -130,7 +130,7 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
    staff.sessionExpiresAt>Date.now()&&typeof staff.bearer==="string"&&
    /^[A-Za-z0-9_.~-]{16,8192}$/.test(staff.bearer)&&
    Array.isArray(staff.capabilities)&&staff.capabilities.length>0&&
-   staff.capabilities.length<=128&&new Set(staff.capabilities).size===staff.capabilities.length&&
+   staff.capabilities.length<=512&&new Set(staff.capabilities).size===staff.capabilities.length&&
    staff.capabilities.every(x=>typeof x==="string"&&/^[a-z][a-z0-9:._-]{2,63}$/.test(x));
   if(!validSession)return {error:reject(401,"authentication_required")};
  }else staff=readSessionCookie(request.headers.get("cookie"),{env});

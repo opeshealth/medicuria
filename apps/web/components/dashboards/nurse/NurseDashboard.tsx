@@ -70,7 +70,7 @@ import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePat
 import {MyLeave} from "../../hr/MyLeave";
 import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans} from "../../nursing/NurseInpatientExtras";
 import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
-import {ordersOf,toCheckToday} from "../../nursing/ward-round.mjs";
+import {ordersOf,toCheckToday,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {facilityInstant,facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -94,14 +94,14 @@ type Loaded=Record<string,Read<any>|undefined>;
  *  side list, charts and latest activity. The drawing is in English; every word here has its French. */
 const HOME_TEXT={
  en:{today:"Today",welcome:"Welcome back,",pageActions:"Page actions",findPatient:"Find patient",startRound:"Start medication round",resume:"Resume",resumeWho:"Resume the triage of {p}",resumeNone:"No triage is in progress to resume.",
-  toTriage:"To triage",medsDue:"Medicines due",vitalsDue:"Vital signs due",ordersDue:"Doctor's orders",inpatients:"Inpatients",notYet:"Not available yet",
+  toTriage:"To triage",medsDue:"Medicines due",vitalsDue:"Vital signs due",noRoundTime:"No round time set",ordersDue:"Doctor's orders",inpatients:"Inpatients",notYet:"Not available yet",
   ordersNotYet:"No list of doctor's orders is available yet.",
   triageNext:"Triage next patient",triage:"Triage",emergency:"Emergency",notSaid:"Not recorded",triageEmpty:"Nobody is waiting for triage.",
   queueTitle:"Work queue",queueSub:"Most urgent first. {n} items.",why:"Why",since:"Since",action:"Action",urgent:"Urgent",overdue:"Overdue",due:"Due",
   tellDoctorBtn:"Tell doctor",giveDose:"Give dose",allWaiting:"All waiting patients",queueEmpty:"Nothing is waiting.",
   sideList:"Next for you",medsTitle:"Medicines due",medsEmpty:"No medicines due in the loaded list.",
   samplesTitle:"Samples to collect",samplesNotYet:"No list of samples to collect is available yet.",
-  handoverTitle:"Handover",toAccept:"{n} notes to accept",toAcceptOne:"{n} note to accept",allRead:"All notes read",tasksTitle:"Tasks",openForMe:"{n} open for me",wardRound:"Ward round",bedsToCheck:"{n} beds to check",bedsToCheckOne:"{n} bed to check",
+  handoverTitle:"Handover",toAccept:"{n} notes to accept",toAcceptOne:"{n} note to accept",allRead:"All notes read",tasksTitle:"Tasks",openForMe:"{n} open for me",wardRound:"Ward round",bedsToCheck:"{n} beds past their check time",bedsToCheckOne:"{n} bed past its check time",
   worseOne:"{n} patient getting worse",worseMany:"{n} patients getting worse",tellDoctor:"Tell the doctor.",criticalReading:"critical reading",seeReadings:"See readings",
   waitTitle:"Waiting time at triage",waitSub:"Minutes, longest first",openTitle:"Work still open",openSub:"By kind",openLabel:"open",
   kindTriage:"Triage",kindMeds:"Medicines",kindVitals:"Vital signs",kindOrders:"Orders",kindSamples:"Samples",
@@ -113,7 +113,7 @@ const HOME_TEXT={
   inpatientsEmpty:"No patient is in a bed on this ward.",inpatientsNone:"No patient matches this search.",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",
   checksTitle:"Checks still to do",byBed:"By bed",actNow:"act now",wardLists:"Ward lists",
   vitalsTitle:"Vital signs",vitalsSub:"Readings outside the normal range are flagged and sent to the doctor",where:"Where",dueCol:"Due",state:"State",record:"Record",
-  dueNow:"Due",vitalsNone:"No inpatient's vital signs are due on this ward.",vitalsOutpatients:"Outpatients waiting for vital signs are taken at triage (Triage queue).",
+  dueNow:"Due",vitalsNone:"No time is set for the next vital signs on this ward. See the Ward round for the checks still to do.",vitalsOutpatients:"Outpatients waiting for vital signs are taken at triage (Triage queue).",
   worseTitle:"Getting worse",whatCol:"What",notAcknowledged:"Not acknowledged",acknowledged:"Acknowledged",worseNone:"No patient is getting worse.",
   readingsTitle:"Readings",readingsSub:"Due and recorded",stillDue:"Still due",recorded:"Recorded",patientsLabel:"patients",
   done:"Done",recordAgain:"Record again",notTold:"Doctor not told",toldAt:"Told {t}",sampleDue:"Sample due",collect:"Collect",given:"Given",
@@ -123,14 +123,14 @@ const HOME_TEXT={
   samplesPageTitle:"Samples",samplesSub:"Collect, label at the bedside, send to the laboratory",testsCol:"Tests",tubeCol:"Tube",
   printDispatch:"Print dispatch list",printHandoverSheet:"Print handover sheet",notBuilt:"Not available yet",samplesChart:"Samples",tubesNeeded:"Tubes needed"},
  fr:{today:"Aujourd’hui",welcome:"Bienvenue,",pageActions:"Actions de la page",findPatient:"Chercher un patient",startRound:"Commencer la tournée",resume:"Reprendre",resumeWho:"Reprendre le tri de {p}",resumeNone:"Aucun tri en cours à reprendre.",
-  toTriage:"À trier",medsDue:"Médicaments à donner",vitalsDue:"Signes vitaux à prendre",ordersDue:"Prescriptions médicales",inpatients:"Hospitalisés",notYet:"Pas encore disponible",
+  toTriage:"À trier",medsDue:"Médicaments à donner",vitalsDue:"Signes vitaux à prendre",noRoundTime:"Aucune heure de tour fixée",ordersDue:"Prescriptions médicales",inpatients:"Hospitalisés",notYet:"Pas encore disponible",
   ordersNotYet:"Aucune liste de prescriptions médicales n’est encore disponible.",
   triageNext:"Trier le patient suivant",triage:"Trier",emergency:"Urgence",notSaid:"Non renseigné",triageEmpty:"Personne n’attend le tri.",
   queueTitle:"File de travail",queueSub:"Les plus urgents d’abord. {n} éléments.",why:"Motif",since:"Depuis",action:"Action",urgent:"Urgent",overdue:"En retard",due:"À faire",
   tellDoctorBtn:"Prévenir le médecin",giveDose:"Donner la dose",allWaiting:"Tous les patients en attente",queueEmpty:"Rien n’attend.",
   sideList:"À faire ensuite",medsTitle:"Médicaments à donner",medsEmpty:"Aucun médicament à donner dans la liste chargée.",
   samplesTitle:"Prélèvements à faire",samplesNotYet:"Aucune liste de prélèvements à faire n’est encore disponible.",
-  handoverTitle:"Transmissions",toAccept:"{n} notes à accepter",toAcceptOne:"{n} note à accepter",allRead:"Toutes les notes sont lues",tasksTitle:"Tâches",openForMe:"{n} à faire pour moi",wardRound:"Tour de salle",bedsToCheck:"{n} lits à contrôler",bedsToCheckOne:"{n} lit à contrôler",
+  handoverTitle:"Transmissions",toAccept:"{n} notes à accepter",toAcceptOne:"{n} note à accepter",allRead:"Toutes les notes sont lues",tasksTitle:"Tâches",openForMe:"{n} à faire pour moi",wardRound:"Tour de salle",bedsToCheck:"{n} lits dont l’heure de contrôle est passée",bedsToCheckOne:"{n} lit dont l’heure de contrôle est passée",
   worseOne:"{n} patient dont l’état s’aggrave",worseMany:"{n} patients dont l’état s’aggrave",tellDoctor:"Prévenez le médecin.",criticalReading:"valeur critique",seeReadings:"Voir les mesures",
   waitTitle:"Attente au triage",waitSub:"Minutes, la plus longue d’abord",openTitle:"Travail restant",openSub:"Par type",openLabel:"à faire",
   kindTriage:"Triage",kindMeds:"Médicaments",kindVitals:"Signes vitaux",kindOrders:"Prescriptions",kindSamples:"Prélèvements",
@@ -142,7 +142,7 @@ const HOME_TEXT={
   inpatientsEmpty:"Aucun patient n’occupe un lit dans ce service.",inpatientsNone:"Aucun patient ne correspond à cette recherche.",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmières ; une seconde approuve",
   checksTitle:"Contrôles restants",byBed:"Par lit",actNow:"agir",wardLists:"Listes du service",
   vitalsTitle:"Signes vitaux",vitalsSub:"Les valeurs anormales sont signalées au médecin",where:"Lieu",dueCol:"À faire",state:"État",record:"Saisir",
-  dueNow:"À faire",vitalsNone:"Aucun signe vital d’hospitalisé n’est à prendre dans ce service.",vitalsOutpatients:"Les signes vitaux des patients externes sont pris au tri (File de triage).",
+  dueNow:"À faire",vitalsNone:"Aucune heure n’est fixée pour les prochains signes vitaux dans ce service. Voir le Tour de salle pour les contrôles à faire.",vitalsOutpatients:"Les signes vitaux des patients externes sont pris au tri (File de triage).",
   worseTitle:"S’aggrave",whatCol:"Quoi",notAcknowledged:"Non pris en compte",acknowledged:"Pris en compte",worseNone:"Aucun patient dont l’état s’aggrave.",
   readingsTitle:"Mesures",readingsSub:"Dues et notées",stillDue:"À prendre",recorded:"Notées",patientsLabel:"patients",
   done:"Fait",recordAgain:"Saisir à nouveau",notTold:"Médecin non informé",toldAt:"Prévenu à {t}",sampleDue:"Prélèvement à faire",collect:"Prélever",given:"Données",
@@ -170,12 +170,12 @@ const weekOf=(day:string):string[]=>{
 const initials=(n:string)=>n.split(/\s+/).filter(Boolean).map(w=>w[0]).join("").slice(0,2).toUpperCase();
 /** Drawn warning-score pill: 0 green, 1 to 4 amber, 5 or more red (the home's own words: "5 or more: tell the doctor now"). Display only. */
 const scoreTone=(n:number)=>n>=5?"urg":n>=1?"warn":"ok";
-type KpiProps={key:string;label:string;Icon:typeof Pill;tone?:"warn"|"urg"|"ok";value?:number|string;href?:string;state?:StateProps;pending?:string};
+type KpiProps={key:string;label:string;Icon:typeof Pill;tone?:"warn"|"urg"|"ok";value?:number|string;href?:string;state?:StateProps;pending?:string;note?:string};
 /** One drawn count tile (.cx-kpi): round icon, label, figure; the whole tile opens its list. A refused, failed or not-yet-connected list says so
  *  in a dash of the figure's size, so the row keeps its height; KpiNote gives the reason and "Try again" under the tiles. */
-function Kpi({label,Icon,tone,value,href,state,pending}:KpiProps){
+function Kpi({label,Icon,tone,value,href,state,pending,note}:KpiProps){
  const body=<><span aria-hidden="true"><Icon/></span>
-  <div><small>{label}</small>{pending?<><b aria-hidden="true">—</b><span className="visually-hidden">{pending}</span></>:state?<><b aria-hidden="true" title={state.message}>—</b><span className="visually-hidden">{state.message}</span></>:<b>{value}</b>}</div></>;
+  <div><small>{label}</small>{pending?<><b aria-hidden="true">—</b><span className="visually-hidden">{pending}</span></>:state?<><b aria-hidden="true" title={state.message}>—</b><span className="visually-hidden">{state.message}</span></>:<><b>{value}</b>{note&&<small>{note}</small>}</>}</div></>;
  const cls=tone?"cx-kpi "+tone:"cx-kpi";
  return <li>{href&&!state&&!pending?<Link className={cls} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>:<div className={cls} title={pending}>{body}</div>}</li>;
 }
@@ -606,10 +606,12 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
 
  const hasAllergy=(r:BoardRow)=>r.allergy?.phase==="ready"&&(r.allergy as {state?:string}).state==="HAS_ALLERGIES";
  const attentionBedsCount=useMemo(()=>boardRows.filter(needsAttention).length,[boardRows]);
- const overdueRoundsCount=useMemo(()=>{
-  const now=Date.now();
-  return boardRows.filter(r=>Boolean(r.occupied&&r.nextRoundDueAt&&Date.parse(r.nextRoundDueAt)<now)).length;
- },[boardRows]);
+ // Ward-check list of each stay, the same read as the ward round (a hook, so it runs before any page returns).
+ const stayPlans=useStayPlans(page==="home"||page==="vitals"||page==="ward"||page==="reports"?boardRows.filter(r=>r.occupied&&!!r.patientId&&!!r.encounterId).map(r=>r.encounterId as string):[]);
+ // Vital signs of the chosen ward: each occupied bed with its time from the ward round's list or the ward's round time.
+ const roundRows=useMemo(()=>boardRows.filter(r=>r.occupied).map((r):BoardRow=>({...r,nextRoundDueAt:vitalsTime(r.nextRoundDueAt,r.encounterId?stayPlans[r.encounterId]:undefined)})),[boardRows,stayPlans]);
+ /** Beds past their time; null when no time is set (shown as a dash with the reason, never 0). */
+ const overdueRoundsCount=vitalsDueCount(roundRows.map(r=>r.nextRoundDueAt));
  const occupiedBedsWithStay=useMemo(()=>boardRows.filter((r):r is BoardRow&{patientId:string;encounterId:string}=>r.occupied&&!!r.patientId&&!!r.encounterId),[boardRows]);
 
  // The patient this nurse is attending to on the chosen ward. Choosing a ward selects its most urgent patient; a click on a bed or a name
@@ -734,7 +736,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const hot=figures.some(f=>(f.count??0)>0);
  const tabs:Record<Tab,{label:string;count:string|null;late:boolean}>={
   board:{label:t.board,count:tally(home.board,boardRows.filter(r=>r.occupied).length),late:boardRows.some(needsAttention)},
-  rounds:{label:lang==="fr"?"Tournées du service":"Ward rounds",count:tally(home.board,boardRows.filter(r=>r.occupied).length),late:overdueRoundsCount>0},
+  rounds:{label:lang==="fr"?"Tournées du service":"Ward rounds",count:tally(home.board,boardRows.filter(r=>r.occupied).length),late:(overdueRoundsCount??0)>0},
   doses:{label:t.medRound,count:tally(loaded.doses,doses.length,true),late:hasRows(loaded.doses)&&doses.some(d=>d.overdue)},
   obs:{label:lang==="fr"?"Constantes & NEWS2":"Vitals & NEWS2",count:tally(loaded.observations,obs.length),late:obs.some(a=>a.kind==="CRITICAL")},
   tasks:{label:wardTasksLabel,count:tally(taskRead,tasks.length-myTaskIds.size),late:tasks.some(x=>x.overdue&&!myTaskIds.has(x.taskId))},
@@ -790,16 +792,17 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // Vital signs due: beds of the chosen ward whose ward round is past its time; no ward set up reads as none due.
  const vitalsState:StateProps|undefined=loaded.occupancy?.phase==="empty"?undefined:stateFor(loaded.occupancy)??(home.wards.length?stateFor(home.board):undefined);
  // Drawn FINAL nurse home (nur_app.js homeBody): six count tiles; a list with no service behind it yet keeps its tile and says so.
- const inpatients=home.wards.reduce((s,w)=>s+w.occupied,0);
+ // Inpatients of the chosen ward, as on the Inpatients page; the sum of all wards read as more patients than the list shows.
+ const inpatients=boardRows.filter(r=>r.occupied&&!!r.patientId).length;
  const dueState=(n:number|null,failed:Phase|null):StateProps|undefined=>n!==null?undefined:stateOf(failed??"loading",t);
  const ordersState=dueState(dueCounts.orders,dueCounts.ordersFailed),samplesState=dueState(dueCounts.samples,dueCounts.samplesFailed);
  const kpis:KpiProps[]=[
   {key:"triage",label:h.toTriage,Icon:Users,tone:"warn",value:waitingTriage.length,href:screenRoute("M03-S01"),state:stateFor(triageRead)},
   {key:"meds",label:h.medsDue,Icon:Pill,tone:"warn",value:loaded.doses?.total??doses.length,href:screenRoute(SCREENS.doses),state:stateFor(loaded.doses)},
-  {key:"vitals",label:h.vitalsDue,Icon:HeartPulse,value:overdueRoundsCount,href:screenRoute(SCREENS.capture),state:vitalsState},
+  {key:"vitals",label:h.vitalsDue,Icon:HeartPulse,value:overdueRoundsCount??"—",note:overdueRoundsCount===null?h.noRoundTime:undefined,href:screenRoute(SCREENS.capture),state:vitalsState},
   {key:"orders",label:h.ordersDue,Icon:ClipboardList,value:dueCounts.orders??undefined,href:dueCounts.orders!==null?"/workforce/nurse?view=orders":undefined,state:ordersState},
   {key:"samples",label:h.samplesTitle,Icon:TestTube,value:dueCounts.samples??undefined,href:dueCounts.samples!==null?"/workforce/nurse?view=samples":undefined,state:samplesState},
-  {key:"inpatients",label:h.inpatients,Icon:BedDouble,value:inpatients,href:screenRoute(SCREENS.board),state:stateFor(loaded.occupancy)},
+  {key:"inpatients",label:h.inpatients,Icon:BedDouble,value:inpatients,href:screenRoute(SCREENS.board),state:vitalsState},
  ];
  const today=useMemo(()=>{
   const at=new Date(),locale=lang==="fr"?"fr-FR":"en-GB",zone=profile?.timeZone||undefined;
@@ -903,7 +906,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   {sideTile({id:"nurse-handover-next",data:"data-nurse-handover-next",Icon:ArrowLeftRight,title:h.handoverTitle,
    sub:handoverState?handoverState.message:handovers.length?(handovers.length===1?h.toAcceptOne:h.toAccept).replace("{n}",String(handovers.length)):h.allRead,kind:handoverState?.kind,href:handoverState?undefined:screenRoute(SCREENS.handovers)})}
   {sideTile({id:"nurse-tasks-next",Icon:ListChecks,title:h.tasksTitle,sub:myOpen===null?stateOf(loaded.myTasks?.phase,t).message:h.openForMe.replace("{n}",String(myOpen)),kind:myOpen===null?stateOf(loaded.myTasks?.phase,t).kind:undefined,href:myOpen===null?undefined:screenRoute(SCREENS.tasks)})}
-  {sideTile({id:"nurse-ward-round",Icon:BedDouble,title:h.wardRound,sub:vitalsState?vitalsState.message:(oneOnly(overdueRoundsCount,lang)?h.bedsToCheckOne:h.bedsToCheck).replace("{n}",String(overdueRoundsCount)),kind:vitalsState?.kind,href:vitalsState?undefined:screenRoute("M04-S08")})}
+  {sideTile({id:"nurse-ward-round",Icon:BedDouble,title:h.wardRound,sub:vitalsState?vitalsState.message:overdueRoundsCount===null?h.noRoundTime:(oneOnly(overdueRoundsCount,lang)?h.bedsToCheckOne:h.bedsToCheck).replace("{n}",String(overdueRoundsCount)),kind:vitalsState?.kind,href:vitalsState?undefined:screenRoute("M04-S08")})}
  </ul>;
  // Drawn charts, each from rows already read: waiting time per arrival, open work by kind, the last warning score per inpatient, doses by time due.
  const waitRows:ChartRow[]=[...waitingTriage].map(q=>[nameOnly(q.patientId),Math.max(0,-(minutesFrom(q.arrivedAt)??0))] as ChartRow).sort((a,b)=>b[1]-a[1]);
@@ -914,7 +917,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   const k=Number.isFinite(at)?String(Math.floor(at/60000)):"~";m[k]??={at:Number.isFinite(at)?at:Infinity,label:Number.isFinite(at)?homeTime(d.scheduledAt as string,{part:"time"}):h.whenNeeded,n:0};m[k].n++;return m;},{}))
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  // "Work still open" by kind: the home's ring, drawn again on My workday.
- const openRing=<Ring label={h.openLabel} empty={h.nothingYet} rows={[...(stateFor(triageRead)?[]:[[h.kindTriage,waitingTriage.length] as ChartRow]),...(stateFor(loaded.doses)?[]:[[h.kindMeds,doses.length] as ChartRow]),...(vitalsState?[]:[[h.kindVitals,overdueRoundsCount] as ChartRow]),...(dueCounts.orders!==null?[[h.kindOrders,dueCounts.orders] as ChartRow]:[]),...(dueCounts.samples!==null?[[h.kindSamples,dueCounts.samples] as ChartRow]:[])]}
+ const openRing=<Ring label={h.openLabel} empty={h.nothingYet} rows={[...(stateFor(triageRead)?[]:[[h.kindTriage,waitingTriage.length] as ChartRow]),...(stateFor(loaded.doses)?[]:[[h.kindMeds,doses.length] as ChartRow]),...(vitalsState||overdueRoundsCount===null?[]:[[h.kindVitals,overdueRoundsCount] as ChartRow]),...(dueCounts.orders!==null?[[h.kindOrders,dueCounts.orders] as ChartRow]:[]),...(dueCounts.samples!==null?[[h.kindSamples,dueCounts.samples] as ChartRow]:[])]}
   missing={([[h.kindTriage,stateFor(triageRead)],[h.kindMeds,stateFor(loaded.doses)],[h.kindVitals,vitalsState],[h.kindOrders,ordersState],[h.kindSamples,samplesState]] as [string,StateProps|undefined][])
    .flatMap(([label,s])=>s?[{label,words:<><span aria-hidden="true">—</span><span className="visually-hidden">{s.message}</span></>}]:[])}/>;
  const chartState=(read:{phase:Phase}|undefined)=>{const s=stateFor(read);return s?<div><StateMessage {...s} action={canRetry(s)?retry:undefined}/></div>:null;};
@@ -956,8 +959,6 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  </Dw3Page>;
  // The drawn home is the whole of "My work": nothing below it. The ward lists, census, handovers, on-duty alerts, admissions and discharges,
  // staffing and capacity live on the Inpatients page (menu "Inpatients", ?view=...), under the drawn inpatient list.
- // Ward-check list of each stay on the Inpatients page and in Reports > Ward (a hook, so it runs before any page returns).
- const stayPlans=useStayPlans(page==="ward"||(page==="reports"&&reportTab==="ward")?boardRows.filter(r=>r.occupied&&!!r.patientId&&!!r.encounterId).map(r=>r.encounterId as string):[]);
  // <total-nurse-2> begin: My work for the nurse (R06) only, as drawn in 3-nurse.html (13 Dec 2026). R07 and R57 keep the home below.
  // Drawn differences from that home: a triage row's "Why" is what the patient said at reception (the triage record's arrival reason, read for
  // the eight shown rows), and "Latest activity" is the drawn Time | Patient | What table (no service lists a shift's records yet: said in place).
@@ -1024,7 +1025,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const inpatientsState:StateProps|undefined=stateFor(loaded.occupancy)??(home.wards.length?stateFor(home.board):undefined);
  // Drawn Vital signs page: inpatients whose round is due (bed board), then patients getting worse (critical observation alerts), then charts.
  const nowMs=Date.now();
- const vitalsRows=boardRows.filter((r):r is BoardRow&{patientId:string}=>r.occupied&&!!r.patientId&&!!r.nextRoundDueAt)
+ const vitalsRows=roundRows.filter((r):r is BoardRow&{patientId:string}=>!!r.patientId&&!!r.nextRoundDueAt)
   .map(r=>{const due=Date.parse(r.nextRoundDueAt as string),late=due<nowMs,saved=r.encounterId?recorded[r.encounterId]:undefined;
    // Recorded in this session stays "Done" until a later round is itself past its time.
    return {r,late,done:saved&&!(late&&due>saved.at)?saved:null};}).sort((a,b)=>Date.parse(a.r.nextRoundDueAt as string)-Date.parse(b.r.nextRoundDueAt as string));
@@ -1197,8 +1198,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    const given=dayFigures.given,dosesKpi:KpiProps={...dayKpi("given",w.dosesGiven,Pill,given),...(given.value!==undefined&&given.of!==undefined?{value:`${given.value} ${dayText(lang).of} ${given.of}`}:{})};
    const reportKpis:KpiProps[]=[dayKpi("arrivals",w.arrivals,Users,dayFigures.arrivals),dayKpi("triaged",w.triaged,ClipboardCheck,dayFigures.triaged),
        dosesKpi,
-       {key:"vitals",label:w.vitalsStillDue,Icon:HeartPulse,value:overdueRoundsCount,state:vitalsState} as KpiProps,
-       {key:"inpatients",label:w.inpatients,Icon:BedDouble,value:inpatients,state:stateFor(loaded.occupancy)} as KpiProps,
+       {key:"vitals",label:w.vitalsStillDue,Icon:HeartPulse,value:overdueRoundsCount??"—",note:overdueRoundsCount===null?h.noRoundTime:undefined,state:vitalsState} as KpiProps,
+       {key:"inpatients",label:w.inpatients,Icon:BedDouble,value:inpatients,state:vitalsState} as KpiProps,
        dayKpi("samples",w.samplesSent,TestTube,dayFigures.samples)];
    const givenRows:ChartRow[]=reportDay===todayDay&&given.value!==undefined?[[h.given,given.value]]:[];
    body=<>
@@ -1211,8 +1212,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        {figure:"triaged",value:dayFigures.triaged.value??"—"},
        {figure:"given",value:dayFigures.given.value??"—"},
        {figure:"doses",value:dayFigures.given.of??"—"},
-       {figure:"vitals",value:vitalsState?"—":overdueRoundsCount},
-       {figure:"inpatients",value:stateFor(loaded.occupancy)?"—":inpatients},
+       {figure:"vitals",value:vitalsState?"—":overdueRoundsCount??"— ("+h.noRoundTime+")"},
+       {figure:"inpatients",value:vitalsState?"—":inpatients},
        {figure:"samples",value:dayFigures.samples.value??"—"},
       ]}/>
     </DrawnHead>
@@ -1259,7 +1260,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // <total-nurse-3> begin: the nurse's drawn form and pages. Vital signs > Record opens the drawn form in place; Doctor's orders and Samples
  // are the drawn pages with their real lists and actions (NurseDoctorOrders, NurseSamples). R07 and R57 keep the pages below.
  if(page==="vitals"&&recording)return <section lang={lang} data-role-home data-nurse-page="vitals-record"><>
-  <NurseVitalsRecord patientId={recording.patientId} encounterId={recording.encounterId} where={recording.where} onClose={(m:string,readings?:string)=>{if(m){const stay=recording.encounterId;setVitalsToast(m);setRecorded(x=>({...x,[stay]:{at:Date.now(),readings:readings??""}}));}setRecording(null);home.refresh();window.scrollTo(0,0);}}/></></section>;
+  <NurseVitalsRecord key={recording.patientId+":"+recording.encounterId} patientId={recording.patientId} encounterId={recording.encounterId} where={recording.where} onClose={(m:string,readings?:string)=>{if(m){const stay=recording.encounterId;setVitalsToast(m);setRecorded(x=>({...x,[stay]:{at:Date.now(),readings:readings??""}}));}setRecording(null);home.refresh();window.scrollTo(0,0);}}/></></section>;
  // every nurse profile (R06, R07 charge nurse, R57) gets the real orders and samples pages; a session with no nurse profile keeps the honest empty pages below
  if(["R06","R07","R57"].includes(dashboardProfile(state.roleProfile)??"")&&(page==="orders"||page==="samples"))return <section lang={lang} data-role-home data-nurse-page={page}><>
   {page==="orders"?<NurseDoctorOrders/>:<NurseSamples/>}</></section>;

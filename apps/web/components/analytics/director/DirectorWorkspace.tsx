@@ -410,6 +410,9 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const mayDecide=role!=="acting"||myDelegation;
  const entries=useRead("/api/operations/proxy/governance/account-entries",view==="account",listOf,tick);
  /* Approvals inbox (operations-core GET /governance/approvals-inbox via /api/operations/approvals-inbox): items the director may decide, never their own. */
+ /* Rosters sent by the heads wait in their own card on Approvals: the home counts them too, so it never says that nothing waits. */
+ const rostersRead=useRead("/api/hr/proxy/rosters/awaiting-approval",view==="home"&&role!=="deputy",b=>{const l=listOf(b);return l&&(b as {canApprove?:unknown}).canApprove===true?{n:l.length}:l?{n:0}:null;},tick);
+ const rostersWaiting=rostersRead&&typeof rostersRead==="object"?rostersRead.n:0;
  const inbox=useRead("/api/operations/approvals-inbox",view==="home"||view==="approvals"||view==="supplies"||view==="reports",b=>b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)?{items:(b as {items:DRow[]}).items,unavailable:Array.isArray((b as {unavailable?:unknown}).unavailable)?(b as {unavailable:string[]}).unavailable:[]}:null,tick);
  /* What this person decided in the last 30 days: operations and HR keep their own part. */
  const decidedUrl=today&&zone?"?from="+encodeURIComponent(dayStart(addDays(today,-30),zone))+"&to="+encodeURIComponent(dayStart(addDays(today,1),zone)):"";
@@ -448,7 +451,8 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const apView=(l:DRow[])=>{const q=apQ.trim().toLowerCase();const f=q?l.filter(x=>(apTitle(x)+" "+kindWord(x)+" "+askedBy(x)).toLowerCase().includes(q)):l;return apSort==="name"?[...f].sort((a,b)=>apTitle(a).localeCompare(apTitle(b))):f;};
  const SOURCE:Record<string,[string,string]>={M19:["billing","la facturation"],M21:["purchasing","les achats"],M22:["the stores","le magasin"],M24:["HR","les RH"]};
  const inboxBody=(cols:string[],most?:number)=>inbox===null?<Busy/>:inbox==="denied"||inbox==="unavailable"?<NcTable cols={cols} why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>:<>
-  {inbox.items.length>0?<Table cols={cols} rows={inboxRows(inbox.items).slice(0,most)}/>:<Empty>{tr("Nothing is waiting for your decision.","Rien n’attend votre décision.")}</Empty>}
+  {rostersWaiting>0&&<Banner icon={Users} title={tr("Rosters waiting for approval","Plannings en attente d’approbation")}>{rostersWaiting+tr(". Open Approvals to decide."," : ouvrez Approbations pour décider.")}</Banner>}
+  {inbox.items.length>0?<Table cols={cols} rows={inboxRows(inbox.items).slice(0,most)}/>:rostersWaiting>0?null:<Empty>{tr("Nothing is waiting for your decision.","Rien n’attend votre décision.")}</Empty>}
   {unreadSources}</>;
  const unreadSources=inbox&&typeof inbox==="object"&&inbox.unavailable.length>0?<NotConnected why={tr("Not read just now: ","Non lu pour l’instant : ")+inbox.unavailable.map(s=>SOURCE[s]?tr(SOURCE[s][0],SOURCE[s][1]):s).join(", ")}/>:null;
 
@@ -637,7 +641,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
    {isNavigableStatus(state.statuses.M24)&&<PageMore always lang={L==="fr"?"fr":"en"} items={[{key:"attendance",icon:CalendarClock,label:tr("My shifts and attendance","Mes postes et ma présence"),onClick:askForAttendance}]}/>}
   </div>
   <Kpis items={[
-   inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length),icon:SquareCheck,tone:"warn",go:()=>go("approvals")}:{label:tr("Waiting for you","En attente de vous"),icon:SquareCheck,...noFigure(inbox),go:()=>go("approvals")},
+   inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length+rostersWaiting),icon:SquareCheck,tone:"warn",go:()=>go("approvals")}:{label:tr("Waiting for you","En attente de vous"),icon:SquareCheck,...noFigure(inbox),go:()=>go("approvals")},
    (f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Banknote,tone:"ok",go:goTo("money")}:{label:tr("Cash received yesterday","Encaissements d’hier"),icon:Banknote,...noFigure(yesterdaySum),go:goTo("money")})(summaryFigure(yesterdaySum,"revenueMinor",L==="fr"?"fr":"en")) as Kpi,
    ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,{go:goTo("activity")})]).map(k=>{const b=rowOf(dayRows,"inpatient.beds_in_service");return b&&num(b)!==null?{...k,value:<>{k.value} / {displayValue(b,L)}</>}:k;}),
    (Array.isArray(incidents)?(n=>({label:tr("Open safety matters","Incidents ouverts"),value:String(n),icon:Shield,...(n>0?{tone:"urg" as const}:{}),go:goTo("quality")}))(incidents.filter(i=>i.status==="OPEN"||i.status==="REPORTED"||i.status==="ASSIGNED").length+(emergency&&typeof emergency==="object"?emergency.pending:0))
@@ -696,7 +700,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   {role!=="deputy"&&<PeopleFrame profile="director"><RostersWaitingCard/></PeopleFrame>}
   <div className="cx-card"><Chips label={PAGE.approvals[L]} value={chip} onChange={setChip} items={[{id:"all",label:tr("All","Tous"),n:waiting.length+decided.length},{id:"wait",label:tr("Waiting","En attente"),n:waiting.length},{id:"ok",label:tr("Approved, 30 days","Approuvé, 30 jours"),n:approved.length}]}/>
    <div className="cx-bar fil"><label className="cx-search"><Search aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} value={apQ} onChange={e=>setApQ(e.target.value)}/></label><label className="fsel">{tr("Sort","Trier")}<select value={apSort} onChange={e=>setApSort(e.target.value==="name"?"name":"listed")}><option value="listed">{tr("As listed","Ordre initial")}</option><option value="name">{tr("By name","Par nom")}</option></select></label><span className="cx-count tnum">{rows.length+" / "+all.length}</span></div>
-   {inbox===null?<Busy/>:!Array.isArray((inbox as {items?:unknown}).items)?<NcTable cols={approvalCols} why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>:rows.length?<Table cols={approvalCols} rows={inboxRows(rows)}/>:<Empty>{apQ?tr("Nothing matches.","Rien ne correspond."):chip==="ok"?tr("Nothing approved in the last 30 days.","Rien d’approuvé ces 30 derniers jours."):tr("Nothing is waiting for your decision.","Rien n’attend votre décision.")}</Empty>}{unreadSources}</div>
+   {inbox===null?<Busy/>:!Array.isArray((inbox as {items?:unknown}).items)?<NcTable cols={approvalCols} why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>:rows.length?<Table cols={approvalCols} rows={inboxRows(rows)}/>:<Empty>{apQ?tr("Nothing matches.","Rien ne correspond."):chip==="ok"?tr("Nothing approved in the last 30 days.","Rien d’approuvé ces 30 derniers jours."):tr("No request in this list.","Aucune demande dans cette liste.")}</Empty>}{unreadSources}</div>
   <ListTools>{exportList("approvals",approvalCols.slice(0,4),plain)}<Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!rows.length} onClick={()=>doc(PAGE.approvals[L],<DocTable head={approvalCols.slice(0,4)} rows={plain}/>)}/></ListTools>
   {/* Staff changes and new posts proposed by HR wait for the director too. */}
   {role==="director"&&<PeopleFrame profile="director"><DecisionsCard/></PeopleFrame>}</>;})(inbox&&typeof inbox==="object"?inbox.items:[]);

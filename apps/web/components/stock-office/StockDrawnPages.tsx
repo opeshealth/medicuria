@@ -527,7 +527,7 @@ function RegisterForm({page, lang, w, onDone, onClose}: {page: StockSpecPage; la
 
 /** Drawn head button of a page whose words list no action (7-stock-office.html: "New kit", "New disposal", "Set budget"): it opens the page's form. */
 const FORM_BUTTON: Partial<Record<StockSpecPage, [string, string]>> = {kits: ["New kit", "Nouveau kit"], disposal: ["New disposal", "Nouvelle destruction"], budgets: ["Set budget", "Fixer le budget"],
- "ward-par-levels": ["Set par level", "Définir la dotation"]};
+ "ward-par-levels": ["New par level", "Nouvelle dotation"]};
 /** Icon of the drawn head button of a page; a plus where the drawing adds something. */
 const HEAD_ICON: Partial<Record<StockSpecPage, LucideIcon>> = {"cold-chain": Thermometer, "store-inspections": ClipboardCheck, "quality-complaints": MessageSquareWarning, "recall-and-quarantine": OctagonAlert};
 

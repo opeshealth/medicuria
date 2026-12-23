@@ -604,7 +604,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    else if(next==="open")uncover();
    else if(next==="reload"){
     if(lockingRef.current||asking)return;
-    if(message?.type==="signedOut"){window.location.reload();return;}
+    if(message?.type==="signedOut"){setLocked(true);forgetSession();window.setTimeout(()=>window.location.reload(),50);return;}
     // The lock is gone without an unlock here: the sign-in ended, or somebody signed in. Only the server says who; the cover stays until then.
     asking=true;
     void oneAtATime(askSession).then(answer=>{
@@ -691,7 +691,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   forgetSession();
   try{
    const res=await oneAtATime(()=>fetch("/api/operations/auth/logout",{method:"POST",headers:csrfHeader(),credentials:"same-origin",cache:"no-store"}));
-   if(res.ok){window.location.href="/";return;}
+   if(res.ok){tellTabs("signedOut");window.location.href="/";return;}
   }catch{/* reported below */}
   setSignOutError(true);
  };

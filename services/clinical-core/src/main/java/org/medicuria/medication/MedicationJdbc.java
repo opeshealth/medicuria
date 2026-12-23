@@ -586,19 +586,20 @@ public final class MedicationJdbc extends MedicationSupport {
 
  // ------------------------------------------------------------------------------------------------ reads (display only: none of these feeds a decision)
  private static final String REVIEW="(o.status IN ('AUTHORIZED','HELD') AND s.safety_revision > COALESCE(o.assessed_post_revision,0))";
- private static final String WORK_COLS="o.order_id,o.patient_id,o.status,o.current_version,o.prescriber_id,o.updated_at,v.medication_display,v.priority,"+REVIEW+",s.safety_revision,o.assessed_post_revision,EXISTS(SELECT 1 FROM medication_release_stops p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.order_id AND p.resolution IS NULL)";
+ private static final String WORK_COLS="o.order_id,o.patient_id,o.status,o.current_version,o.prescriber_id,o.updated_at,v.medication_display,v.priority,"+REVIEW+",s.safety_revision,o.assessed_post_revision,EXISTS(SELECT 1 FROM medication_release_stops p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.order_id AND p.resolution IS NULL),medication_order_given_late_at(o.tenant_id,o.order_id)";
  private static final String WORK_FROM=" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version JOIN patient_safety_state s ON s.tenant_id=o.tenant_id AND s.patient_id=o.patient_id WHERE o.tenant_id=? AND o.facility_id=?";
  private static Map<String,Object> workRow(ResultSet r) throws SQLException {
   long assessed=r.getLong(11);Long a=r.wasNull()?null:assessed;
   return map("orderId",r.getObject(1,UUID.class).toString(),"patientId",r.getObject(2,UUID.class).toString(),"status",r.getString(3),"version",(long)r.getInt(4),"prescriberId",r.getObject(5,UUID.class).toString(),"updatedAt",r.getTimestamp(6).toInstant().toString(),
-   "medication",r.getString(7),"priority",r.getString(8),"reviewRequired",r.getBoolean(9),"currentRevision",r.getLong(10),"assessedRevision",a,"openStop",r.getBoolean(12));
+   "medication",r.getString(7),"priority",r.getString(8),"reviewRequired",r.getBoolean(9),"currentRevision",r.getLong(10),"assessedRevision",a,"openStop",r.getBoolean(12),
+   "givenLateAt",r.getTimestamp(13)==null?null:r.getTimestamp(13).toInstant().toString());   // the last dose given of this order, when it was given after its time limit
  }
  /** One patient's list also says which visit each order belongs to and how the medicine is taken, so a chart need not open every order. */
  private static final String TAKEN_COLS=",o.encounter_id,v.dose_value,v.dose_unit_code,v.route_code,v.frequency_code,o.created_at";
  private static Map<String,Object> patientRow(ResultSet r) throws SQLException {
   Map<String,Object> m=new LinkedHashMap<>(workRow(r));
-  m.put("encounterId",r.getObject(13,UUID.class).toString());m.put("dose",r.getBigDecimal(14).stripTrailingZeros().toPlainString());m.put("doseUnit",r.getString(15));
-  m.put("route",r.getString(16));m.put("frequency",r.getString(17));m.put("createdAt",r.getTimestamp(18).toInstant().toString());
+  m.put("encounterId",r.getObject(14,UUID.class).toString());m.put("dose",r.getBigDecimal(15).stripTrailingZeros().toPlainString());m.put("doseUnit",r.getString(16));
+  m.put("route",r.getString(17));m.put("frequency",r.getString(18));m.put("createdAt",r.getTimestamp(19).toInstant().toString());
   return m;
  }
  /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort) unless the session also holds medication:facility. */
@@ -690,7 +691,7 @@ public final class MedicationJdbc extends MedicationSupport {
    var cutoff=java.sql.Timestamp.from(now.minusSeconds(hours*3600L));
    return SafetySql.query(c,"SELECT "+WORK_COLS+",(SELECT min(x.recorded_at) FROM medication_order_versions x WHERE x.tenant_id=o.tenant_id AND x.order_id=o.order_id AND x.status='AUTHORIZED')"
      +WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status='AUTHORIZED' AND o.updated_at<? ORDER BY o.updated_at LIMIT 200",
-    r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));var started=r.getTimestamp(13);m.put("startedAt",started==null?null:started.toInstant().toString());
+    r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));var started=r.getTimestamp(14);m.put("startedAt",started==null?null:started.toInstant().toString());
      m.put("reviewDueAt",r.getTimestamp(6).toInstant().plusSeconds(hours*3600L).toString());return m;},
     a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a),cutoff);
   });
@@ -738,6 +739,7 @@ public final class MedicationJdbc extends MedicationSupport {
    m.put("unknownInputsAllowed",MedicationUnknownInputs.allowed(c,a));
    // The first dose of an urgent or once-only order that is too late to give: the prescriber may give one new time for it.
    m.put("missedDose","AUTHORIZED".equals(h.status())?MedicationDoses.missed(c,a,order,x,Instant.now()).map(MedicationDoses.Missed::json).orElse(null):null);
+   m.put("givenLate",MedicationDoses.givenLate(c,a,order));
    m.put("administrations",null);   // M09 is not built: null means not available, never "none given"
    return m;
   });

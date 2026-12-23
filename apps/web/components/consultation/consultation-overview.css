@@ -61,6 +61,10 @@
 .cvw-table th,.cvw-table td{padding:var(--space-3);text-align:left;border-bottom:1px solid var(--divider);vertical-align:top}
 .cvw-table th{background:var(--surface-subtle);font-weight:var(--weight-title)}
 .cvw-table tr:last-child td{border-bottom:0}
+/* A column is never narrower than its longest word, and a state stays on one line; the two row actions stand one under the other when there is no room. */
+.cvw-table :is(th,td),.cvw-table :is(th,td) *{overflow-wrap:break-word;word-break:normal;min-width:auto}
+.cvw-table .cvw-tags>*,.cvw-table .cvw-row-actions>*{white-space:nowrap}
+.cvw-row-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .cvw :is(a,button):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .cvw-step-label{min-width:0;text-align:left}
 /* One main column for the current step, a context column (allergies, vitals, medicines) beside it on wide screens, below it otherwise. */
@@ -123,6 +127,8 @@
  .cvw-table tr:last-child{border-bottom:0}
  .cvw-table td{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--space-2);padding:var(--space-1) var(--space-3);border-bottom:0}
  .cvw-table td::before{content:attr(data-label);font-weight:var(--weight-title);color:var(--text-muted)}
+ .cvw-table :is(th,td),.cvw-table :is(th,td) *{min-width:0}
+ .cvw-table .cvw-row-actions>*{white-space:normal}
 }
 @media print{
  .cvw-noprint,.cvw-pick,.cvw-tabs{display:none}

@@ -397,15 +397,15 @@ export function Reports({t}:{t:LabPageText}){
   <p className={css.foot}>{signature}</p>
   {(printedAt||previewAt)&&data&&(()=>{
    const stamp=printedAt||previewAt;
-   const line=signature+` (${showTime(s(data.periodStart))} - ${showTime(s(data.periodEnd))})`;
+   const line=signature+` (${showTime(s(data.periodStart),{zone:true})} - ${showTime(s(data.periodEnd),{zone:true})})`;
    const sheet=(x:ReportTable)=><table><thead><tr>{x.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{x.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}{totalRow(x)}</tbody></table>;
    const grid=<>{sheet(table)}{origin&&sheet(origin)}{table.note&&<p>{table.note}</p>}</>;
    const paper=<>
     <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/>
-    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp)}/>
+    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp,{zone:true})}/>
     <p>{line}</p>{grid}
-    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp)} printedBy={person||null}/>
+    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp,{zone:true})} printedBy={person||null}/>
    </>;
    return <>
     {previewAt&&<LabPaperPreview title={t.reportNames[report]} lang={lang} paper={paper} onClose={()=>setPreviewAt("")} printDisabled={!!printedAt} onPrint={()=>setPrintedAt(new Date().toISOString())}

@@ -20,8 +20,8 @@ public final class MedicationDoses extends MedicationSupport {
  public static final String REPLACED="REPLACED";
  public MedicationDoses(BedOccupancyJdbc.Connections connections,ModuleGate gate){super(connections,gate);}
 
- /** status is the M08 lifecycle state of the order now, and orderVersion its current version. alertFlags is never null: an empty set says that the drug is neither high-alert nor controlled. A closed dose has the status REPLACED. assessedPost is the safety revision the order was last assessed at; null when never assessed. */
- public record DoseView(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String status,UUID formularyEntryId,long formularyVersion,String display,BigDecimal doseValue,String unitSystem,String unitCode,String routeSystem,String routeCode,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPost){}
+ /** status is the M08 lifecycle state of the order now, and orderVersion its current version. alertFlags is never null: an empty set says that the drug is neither high-alert nor controlled. A closed dose has the status REPLACED. assessedPost is the safety revision the order was last assessed at; null when never assessed. prescribedAt is the first signature. */
+ public record DoseView(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String status,UUID formularyEntryId,long formularyVersion,String display,BigDecimal doseValue,String unitSystem,String unitCode,String routeSystem,String routeCode,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPost,Instant prescribedAt){}
 
  public Map<String,Object> issue(TrustedAccessContext a,UUID command,UUID order,int ifVersion,List<Instant> scheduledTimes,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:dose:issue");
@@ -50,6 +50,14 @@ public final class MedicationDoses extends MedicationSupport {
  record Missed(UUID doseId,Instant scheduledAt,Instant nextDoseAt){
   Map<String,Object> json(){return map("doseId",doseId.toString(),"scheduledAt",scheduledAt.toString(),"nextDoseAt",nextDoseAt==null?null:nextDoseAt.toString());}
  }
+ /** The doses of this order that were given after their time limit, the last first, with the real time and the next dose that has no record: the prescriber sees how short the gap became. */
+ static List<Object> givenLate(Connection c,TrustedAccessContext a,UUID order) throws SQLException {
+  return new ArrayList<>(SafetySql.query(c,"SELECT d.dose_id,d.scheduled_at,medication_dose_given_at(d.tenant_id,d.dose_id) AS given_at,r.late_reason_code,r.actor_id,(SELECT min(n.scheduled_at) FROM medication_order_doses n WHERE n.tenant_id=d.tenant_id AND n.order_id=d.order_id AND n.scheduled_at>d.scheduled_at"
+    +" AND NOT EXISTS (SELECT 1 FROM medication_dose_records q WHERE q.tenant_id=n.tenant_id AND q.dose_id=n.dose_id)) FROM medication_order_doses d JOIN medication_dose_records r ON r.tenant_id=d.tenant_id AND r.facility_id=d.facility_id AND r.dose_id=d.dose_id"
+    +" WHERE d.tenant_id=? AND d.facility_id=? AND d.order_id=? AND medication_dose_given_late(d.tenant_id,d.dose_id) ORDER BY 3 DESC LIMIT 20",
+   r->{Timestamp next=r.getTimestamp(6);return map("doseId",r.getObject(1,UUID.class).toString(),"scheduledAt",r.getTimestamp(2).toInstant().toString(),"givenAt",r.getTimestamp(3).toInstant().toString(),"reasonCode",r.getString(4),"recordedBy",r.getObject(5,UUID.class).toString(),"nextDoseAt",next==null?null:next.toInstant().toString());},
+   a.tenantId(),a.facilityId(),order));
+ }
  /** Empty when no dose of this order may get a new time: it is not too late yet, it is recorded, the next dose is already due, or a new time was given before. */
  static Optional<Missed> missed(Connection c,TrustedAccessContext a,UUID order,MedicationModel.OrderContent x,Instant now) throws SQLException {
   if(x.in().asNeeded()||"routine".equals(x.in().priority())&&!DoseTimes.single(x.in().frequency().code()))return Optional.empty();
@@ -62,13 +70,17 @@ public final class MedicationDoses extends MedicationSupport {
   return first.filter(m->m.nextDoseAt()==null||m.nextDoseAt().isAfter(now));
  }
  /**
-  * "Give a new time for the missed dose": the first dose of an urgent or once-only order was not given within its time limit, so the nurse can no longer record it. The
-  * prescriber gives one new time; the new dose and the closing of the missed one are written together. No limit is changed: the new dose has the same ones.
+  * "Give a new time for the missed dose": the first dose of an urgent or once-only order has no record and its time limit has passed. That says nothing about whether it
+  * was given, so the prescriber first confirms that it was not (notGivenConfirmed); one who does not confirm changes nothing. The new time comes nearer to the next dose than
+  * planned: the prescriber decides, with one reason (gapReason), asked only when there is a next dose. The new dose, the closing of the missed one and both answers are
+  * written together. No limit is changed: the new dose has the same ones.
   */
- public Map<String,Object> replace(TrustedAccessContext a,UUID command,UUID order,int ifVersion,UUID missedDose,Instant at,Instant now){
+ public Map<String,Object> replace(TrustedAccessContext a,UUID command,UUID order,int ifVersion,UUID missedDose,Instant at,boolean notGivenConfirmed,String gapReason,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:dose:issue");
   if(missedDose==null||at==null)throw new SafetyRefused("invalid_order");
-  String hash=MedicationModel.fingerprint(order,ifVersion,"REPLACES",missedDose,at);UUID patient=patientOf(a,order);
+  String why=gapReason==null||gapReason.isBlank()?null:gapReason.strip();
+  if(why!=null&&(why.length()<2||why.length()>300))throw new SafetyRefused("invalid_order");
+  String hash=MedicationModel.fingerprint(order,ifVersion,"REPLACES",missedDose,at,notGivenConfirmed,String.valueOf(why));UUID patient=patientOf(a,order);
   return guarded(a,patient,"medication.dose.replace",command,auth,"medication:dose:issue",c->{
    PatientSafetyState.Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.dose.replace",hash);if(prior.isPresent())return prior.get();
@@ -79,10 +91,12 @@ public final class MedicationDoses extends MedicationSupport {
    Missed missed=missed(c,a,order,MedicationJdbc.load(c,a,h),now).filter(m->m.doseId().equals(missedDose)).orElseThrow(()->new SafetyRefused("dose_not_replaceable"));
    // The person chooses a time in whole minutes, so the minute that is running counts as now.
    if(at.isBefore(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))||missed.nextDoseAt()!=null&&!at.isBefore(missed.nextDoseAt()))throw new SafetyRefused("new_time_not_allowed");
+   if(!notGivenConfirmed)throw new SafetyRefused("not_given_unconfirmed");
+   if(missed.nextDoseAt()!=null&&why==null)throw new SafetyRefused("gap_reason_required");
    UUID dose=UUID.randomUUID();
    if(!insert(c,a,dose,order,h.version(),patient,at,command,now,auth))throw new SafetyRefused("conflict");
-   SafetySql.exec(c,"INSERT INTO medication_order_dose_replacements (tenant_id,facility_id,missed_dose_id,new_dose_id,order_id,command_id,replaced_by,replaced_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),missedDose,dose,order,command,a.actorId(),now,auth);
+   SafetySql.exec(c,"INSERT INTO medication_order_dose_replacements (tenant_id,facility_id,missed_dose_id,new_dose_id,order_id,command_id,replaced_by,replaced_at,authorization_ref,not_given_confirmed,next_due_at,gap_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),missedDose,dose,order,command,a.actorId(),now,auth,true,missed.nextDoseAt(),missed.nextDoseAt()==null?null:why);
    return finish(c,a,command,"medication.dose.replace",hash,auth,patient,map("orderId",order.toString(),"orderVersion",(long)h.version(),"replacedDoseId",missedDose.toString(),"doses",List.of(map("doseId",dose.toString(),"scheduledAt",at.toString()))));
   });
  }
@@ -162,7 +176,7 @@ public final class MedicationDoses extends MedicationSupport {
   record Row(RoundOrder order,boolean asNeeded,Instant last,Instant start,BigDecimal duration,String unit){}
   var rows=SafetySql.query(c,"SELECT o.order_id,o.current_version,o.patient_id,o.encounter_id,o.prescriber_id,v.medication_display,v.dose_value,v.dose_unit_code,v.route_code,v.frequency_code,v.as_needed,"
     +"(SELECT max(d.scheduled_at) FROM medication_order_doses d WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id),"
-    +"(SELECT max(r.occurred_at) FROM medication_dose_records r JOIN medication_order_doses d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.dose_id=r.dose_id WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id AND r.outcome='ADMINISTERED'),"
+    +"(SELECT max(medication_dose_given_at(r.tenant_id,r.dose_id)) FROM medication_dose_records r JOIN medication_order_doses d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.dose_id=r.dose_id WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id AND r.outcome='ADMINISTERED'),"
     +"(SELECT min(x.recorded_at) FROM medication_order_versions x WHERE x.tenant_id=o.tenant_id AND x.order_id=o.order_id AND x.status='AUTHORIZED'),v.duration_value,v.duration_unit_code"
     +" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version"
     +" WHERE o.tenant_id=? AND o.facility_id=? AND o.status='AUTHORIZED' AND COALESCE(o.category,'INPATIENT')='INPATIENT' AND (? OR o.patient_id=ANY(?)) AND "+org.medicuria.facility.api.StayReads.inBed("o")+LIVING
@@ -187,7 +201,7 @@ public final class MedicationDoses extends MedicationSupport {
 
  /** The dose d was closed: the doctor gave a new time for it. */
  private static final String CLOSED="EXISTS (SELECT 1 FROM medication_order_dose_replacements x WHERE x.tenant_id=d.tenant_id AND x.missed_dose_id=d.dose_id)";
- private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,CASE WHEN "+CLOSED+" THEN '"+REPLACED+"' ELSE o.status END,v.formulary_entry_id,v.formulary_version,v.medication_display,v.dose_value,v.dose_unit_system,v.dose_unit_code,v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id,o.assessed_post_revision,COALESCE(v.controlled,false) OR medication_name_is_controlled(v.medication_display)";
+ private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,CASE WHEN "+CLOSED+" THEN '"+REPLACED+"' ELSE o.status END,v.formulary_entry_id,v.formulary_version,v.medication_display,v.dose_value,v.dose_unit_system,v.dose_unit_code,v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id,o.assessed_post_revision,COALESCE(v.controlled,false) OR medication_name_is_controlled(v.medication_display),(SELECT min(s.recorded_at) FROM medication_order_versions s WHERE s.tenant_id=o.tenant_id AND s.order_id=o.order_id AND s.status='AUTHORIZED')";
  private static final String FROM=" FROM medication_order_doses d JOIN medication_orders o ON o.tenant_id=d.tenant_id AND o.order_id=d.order_id JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version";
  /** Nothing is due for a patient marked as deceased, also when the death was recorded before deaths stopped the orders. */
  private static final String LIVING=" AND NOT patient_is_deceased(o.tenant_id,o.patient_id)";
@@ -198,7 +212,7 @@ public final class MedicationDoses extends MedicationSupport {
   return Collections.unmodifiableSet(out);
  }
  private static DoseView view(ResultSet r) throws SQLException {
-  return new DoseView(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4),r.getString(5),r.getObject(6,UUID.class),r.getLong(7),r.getString(8),r.getBigDecimal(9),r.getString(10),r.getString(11),r.getString(12),r.getString(13),r.getTimestamp(14).toInstant(),flags(r.getBoolean(15),r.getBoolean(18)),r.getObject(16,UUID.class),r.getObject(17,Long.class));
+  return new DoseView(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4),r.getString(5),r.getObject(6,UUID.class),r.getLong(7),r.getString(8),r.getBigDecimal(9),r.getString(10),r.getString(11),r.getString(12),r.getString(13),r.getTimestamp(14).toInstant(),flags(r.getBoolean(15),r.getBoolean(18)),r.getObject(16,UUID.class),r.getObject(17,Long.class),r.getTimestamp(19)==null?null:r.getTimestamp(19).toInstant());
  }
  private static void inTransaction(Connection c) throws SQLException {if(c.getAutoCommit()||c.isReadOnly())throw new SafetyRefused("unavailable");}
 

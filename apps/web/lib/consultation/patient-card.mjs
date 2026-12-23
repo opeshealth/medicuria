@@ -78,7 +78,7 @@ export function visitFromQueue(body,{entryId,patientId,encounterId}={}){
  return {
   pointEn:str(e.pointNameEn),pointFr:str(e.pointNameFr),
   queuedAt:str(e.queuedAt),
-  priorityEn:str(e.priorityLabelEn),priorityFr:str(e.priorityLabelFr),emergency:e.emergency===true,
+  priorityEn:str(e.priorityLabelEn)??str(e.priorityCode),priorityFr:str(e.priorityLabelFr),emergency:e.emergency===true,
   startedBy:str(e.startedBy),
  };
 }

@@ -102,7 +102,7 @@ const TOOLS:[string,string][]=[["Pan","Déplacer"],["Zoom","Zoom"],["Window","Fe
 const DOCS:[string,string,string][]=[["request","Request form","Bon de demande"],["slip","Appointment slip","Fiche de rendez-vous"],["label","Work label (80 mm)","Étiquette de travail (80 mm)"],["consent","Safety screening and consent","Dépistage de sécurité et consentement"],["report","Radiology report","Compte rendu de radiologie"],["critrec","Critical finding record","Fiche de découverte critique"],["handover","Results handover receipt","Reçu de remise des résultats"],["cd","Image copy (CD) release note","Bon de remise de la copie des images (CD)"],["doserec","Radiation dose record","Fiche de dose de rayonnement"],["paynote","Payment notice for cashier","Avis de paiement pour la caisse"]];
 type Rec=Record<string,unknown>;
 const str=(v:unknown)=>v===null||v===undefined||v===""?"":typeof v==="boolean"?(v?"✓":"✗"):String(v);
-const at=(v:unknown)=>{const t=str(v);return t?showTime(t):"";};
+const at=(v:unknown)=>{const t=str(v);return t?showTime(t,{zone:true}):"";};
 const answers=(v:unknown):Rec=>{if(typeof v==="string"){try{const o=JSON.parse(v);return o&&typeof o==="object"?o as Rec:{};}catch{return {};}}return v&&typeof v==="object"?v as Rec:{};};
 /** Rows of one imaging document, read only from the request record the M12 service returned. Empty values are left out; nothing is invented. */
 export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{

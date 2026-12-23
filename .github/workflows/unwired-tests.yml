@@ -73,7 +73,7 @@ jobs:
             tests/activity_log.test.mjs \
             tests/activity_log_job_rights.test.mjs \
             tests/own_job_rights_and_critical_alert.test.mjs \
-            tests/clinical_rights_have_a_job.test.mjs tests/critical_limit_matching.test.mjs \
+            tests/clinical_rights_have_a_job.test.mjs tests/rights_ceiling.test.mjs tests/critical_limit_matching.test.mjs \
             tests/m36_proxy_policy.test.mjs \
             tests/m38_native_adapters_wiring.test.mjs \
             tests/m38_queue_enrollment_web.test.mjs \
@@ -272,7 +272,7 @@ jobs:
             tests/restricted_records.test.mjs tests/review_notice_and_record_copy.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs tests/patient_number_web.test.mjs \
-            tests/drawn_home_areas.test.mjs tests/login_staff_app_download.test.mjs tests/drafts_survive_sign_in_again.test.mjs tests/medicine_doses_recheck.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/child_health_and_specialty_record.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
+            tests/drawn_home_areas.test.mjs tests/training_visit_chart_repairs.test.mjs tests/login_staff_app_download.test.mjs tests/drafts_survive_sign_in_again.test.mjs tests/medicine_doses_recheck.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/child_health_and_specialty_record.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
             tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/print_lists_wards.test.mjs tests/print_lists_downtime.test.mjs tests/hospital_stay_repairs.test.mjs tests/discharge_waits_for_cashier.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |

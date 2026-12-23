@@ -115,8 +115,8 @@ function usePatientDocuments(patientId:string,encounterId:string){
   const times=[...new Set(d.readings.map(r=>r.measuredAt))].sort((a,b)=>Date.parse(a)-Date.parse(b));
   const chartHead=[x.time,x.by,x.item,x.observation];
   const chart=times.map(at=>{const set=d.readings.filter(r=>r.measuredAt===at);
-   return [showTime(at),[...new Set(set.map(r=>r.author).filter((a):a is string=>!!a))].map(a=>staffName(staff,a,l)).join(", ")||"—",x.vitalSigns,set.map(words).join(" · ")];});
-  const time=(v:unknown)=>str(v)?showTime(str(v)):"—";
+   return [showTime(at,{zone:true}),[...new Set(set.map(r=>r.author).filter((a):a is string=>!!a))].map(a=>staffName(staff,a,l)).join(", ")||"—",x.vitalSigns,set.map(words).join(" · ")];});
+  const time=(v:unknown)=>str(v)?showTime(str(v),{zone:true}):"—";
   const medicine=(r:Json)=>str(r.medicationDisplay)||"—",state=(r:Json)=>stateLabel(str(r.status),l);
   const sheet=(title:string,head:string[],rows:string[][],signs:string[],body:ReactNode):Sheet=>({title,file:d.id+"-"+patientRef(pid),head,rows,signs,body,record:{documentType:"NURSING_SHEET",subjectRef:pid,documentRef:"nurse-"+d.id+":"+pid}});
   if(d.id==="band"){

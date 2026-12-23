@@ -51,7 +51,8 @@
        }
       }
      }
-    }
+    },
+    "description": "givenLateAt: the time of the last dose given of the order when that was after its time limit, else null."
    }
   },
   "/api/v1/medication/worklists/reassessment": {
@@ -157,7 +158,8 @@
        "format": "uuid"
       }
      }
-    ]
+    ],
+    "description": "givenLateAt: the time of the last dose given of the order when that was after its time limit, else null."
    }
   },
   "/api/v1/medication/patients/{patientId}/reconciliations": {
@@ -664,7 +666,7 @@
       }
      }
     ],
-    "description": "missedDose is the first dose of an urgent or once-only order that is too late to give and may get one new time {doseId, scheduledAt, nextDoseAt}, or null."
+    "description": "missedDose is the first dose of an urgent or once-only order that is too late to give and may get one new time {doseId, scheduledAt, nextDoseAt}, or null. givenLate lists the doses given after their time limit, the last first, at most 20: {doseId, scheduledAt, givenAt (the real time), reasonCode, recordedBy, nextDoseAt (the next dose without a record, or null)}. Such a dose counts as given: it is never a missedDose."
    }
   },
   "/api/v1/medication/orders/{orderId}/revise": {
@@ -1189,13 +1191,23 @@
           "type": "string",
           "format": "uuid",
           "description": "Give a new time for the missed dose: scheduledTimes holds exactly one time, which replaces this dose. Only the first dose of an urgent or once-only order that is past the late limit of the administration policy and has no record, once for each order. The missed dose is closed in the same transaction."
+         },
+         "notGivenConfirmed": {
+          "type": "boolean",
+          "description": "Only with replacesDoseId, where it must be true: the prescriber confirms that the missed dose was not given. Kept on the replacement."
+         },
+         "gapReason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Only with replacesDoseId, required when a next dose exists: why it may follow sooner than planned. Kept on the replacement."
          }
         }
        }
       }
      }
     },
-    "description": "With replacesDoseId: 409 dose_not_replaceable when the dose cannot get a new time; 422 new_time_not_allowed when the time is in the past or not before the next dose. No time limit is changed."
+    "description": "With replacesDoseId: 409 dose_not_replaceable when the dose cannot get a new time; 422 new_time_not_allowed when the time is in the past or not before the next dose; 409 not_given_unconfirmed; 409 gap_reason_required when a next dose exists. A short gap is never refused. No time limit is changed."
    }
   },
   "/api/v1/medication/orders/{orderId}/authorize": {

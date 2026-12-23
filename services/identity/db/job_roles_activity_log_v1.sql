@@ -58,7 +58,7 @@ BEGIN
   UPDATE medicuria_identity.role_profiles r SET permissions=r.permissions||a.add,version=r.version+1,updated_at=clock_timestamp()
    FROM (SELECT array_agg(x) AS add FROM unnest(v_base) x WHERE x=ANY(v_new)) a
    WHERE r.cell_id=p_cell AND r.facility_id=p_fac AND r.profile_code=j.code AND r.updated_by<>v_by AND a.add IS NOT NULL
-    AND NOT r.permissions && a.add AND cardinality(r.permissions)+cardinality(a.add)<=128;
+    AND NOT r.permissions && a.add AND cardinality(r.permissions)+cardinality(a.add)<=512;
   SELECT array_agg(x ORDER BY x) INTO v_head FROM unnest(v_head) x WHERE x<>ALL(v_base);
   IF v_head IS NULL THEN
    DELETE FROM medicuria_identity.job_head_permissions WHERE cell_id=p_cell AND facility_id=p_fac AND profile_code=j.code AND updated_by=v_by;
@@ -69,7 +69,7 @@ BEGIN
    UPDATE medicuria_identity.job_head_permissions h SET permissions=h.permissions||a.add,updated_at=clock_timestamp()
     FROM (SELECT array_agg(x) AS add FROM unnest(v_head) x WHERE x=ANY(v_new)) a
     WHERE h.cell_id=p_cell AND h.facility_id=p_fac AND h.profile_code=j.code AND h.updated_by<>v_by AND a.add IS NOT NULL
-     AND NOT h.permissions && a.add AND cardinality(h.permissions)+cardinality(a.add)<=64;
+     AND NOT h.permissions && a.add AND cardinality(h.permissions)+cardinality(a.add)<=512;
   END IF;
   INSERT INTO medicuria_identity.job_access(cell_id,facility_id,profile_code,tenant_id,menu_key,head_menu_key,patient_scope,password_only,clinical_steps)
    VALUES(p_cell,p_fac,j.code,p_tenant,j.menu_key,j.menu_key||'2',j.patient_scope,j.password_only,COALESCE(string_to_array(NULLIF(j.clinical_steps,''),','),'{}'))

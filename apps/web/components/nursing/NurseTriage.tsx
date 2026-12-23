@@ -86,7 +86,7 @@ export const NURSE_TRIAGE_TEXT={
   okQueued:"Triage signed. Patient is in the doctor's queue.",okHeldPayment:"Triage signed. The patient joins the doctor's queue when payment is confirmed at the cashier.",
   okHeld:"Triage signed. The patient joins the doctor's queue once the triage record has been checked.",okNone:"Triage signed. Not sent to a doctor yet.",okUnknown:"Triage signed.",
   priorityOther:" A second clinician sets the priority; yours is in the triage note.",
-  notStored:" Priority NOT recorded: tell the doctor.",emergencyPriority:"Emergency priority chosen at triage",
+  noPriorityList:"This hospital has not approved its list of priorities yet. The priority is written in the triage note only and does not reach the doctor’s queue: tell the doctor, and ask an administrator to approve the list.",notStored:" Priority NOT recorded: tell the doctor.",emergencyPriority:"Emergency priority chosen at triage",
   lost:"The answer did not arrive. Press Sign triage again: nothing is recorded twice.",stale:"Someone else changed this patient's record. The list has been read again; check it and sign again.",
   noRight:"Your role cannot do this.",session:"Your session has ended. Sign in again.",refused:"Not recorded. Check the patient's row and try again.",
   payment:"Waiting for payment at the cashier: a routine patient is triaged once the consultation fee is paid. An emergency never waits.",
@@ -117,7 +117,7 @@ export const NURSE_TRIAGE_TEXT={
   okQueued:"Triage signé. Le patient est dans la file du médecin.",okHeldPayment:"Triage signé. Le patient rejoint la file du médecin dès que le paiement est confirmé à la caisse.",
   okHeld:"Triage signé. Le patient rejoint la file du médecin dès que le dossier de triage a été vérifié.",okNone:"Triage signé. Pas encore envoyé à un médecin.",okUnknown:"Triage signé.",
   priorityOther:" Un second clinicien définit la priorité ; la vôtre figure dans la note de triage.",
-  notStored:" Priorité NON enregistrée : prévenez le médecin.",emergencyPriority:"Priorité Urgence choisie au triage",
+  noPriorityList:"Cet hôpital n’a pas encore approuvé sa liste de priorités. La priorité figure seulement dans la note de triage et n’arrive pas dans la file du médecin : prévenez le médecin et demandez à un administrateur d’approuver la liste.",notStored:" Priorité NON enregistrée : prévenez le médecin.",emergencyPriority:"Priorité Urgence choisie au triage",
   lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Signer le triage : rien n’est enregistré deux fois.",stale:"Quelqu’un d’autre a modifié le dossier de ce patient. La liste a été relue ; vérifiez-la et signez de nouveau.",
   noRight:"Votre rôle ne permet pas cette action.",session:"Votre session a pris fin. Reconnectez-vous.",refused:"Non enregistré. Vérifiez la ligne du patient et réessayez.",
   payment:"En attente de paiement à la caisse : un patient non urgent est trié une fois les frais de consultation payés. Une urgence n’attend jamais.",
@@ -198,11 +198,13 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  },[]);
  // F-11: a list that could not be read is said, with a way to read it again; it never looks like an empty list.
  const [unreadLists,setUnreadLists]=useState<string[]>([]),[again2,setAgain2]=useState(0);
+ /** The hospital has no approved list of priorities: the service then refuses every one, so the nurse is told before the signature, not after. */
+ const [noPriorityList,setNoPriorityList]=useState(false);
  const missed=(list:string,failed:boolean)=>setUnreadLists(l=>failed?(l.includes(list)?l:[...l,list]):l.filter(x=>x!==list));
  // The priority names, only for a job that may read them; the others see the recorded codes.
  const may=usePriorityRight();
  useEffect(()=>{
-  if(may)void readList("acuity-labels").then(v=>{if(v){const active=v.active as {labels?:Label[]}|null|undefined;setLabels(active&&Array.isArray(active.labels)?active.labels:null);}missed("priorities",!v);});
+  if(may)void readList("acuity-labels").then(v=>{if(v){const active=v.active as {labels?:Label[]}|null|undefined;setLabels(active&&Array.isArray(active.labels)?active.labels:null);setNoPriorityList(!active);}missed("priorities",!v);});
  },[may,again2]);
  useEffect(()=>{
   void load();
@@ -460,6 +462,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
      {opt("ac",t.priority,Flag,[["",t.choose],...priorities.map(p=>[p.value,p.label] as [string,string])])}
      {canSend&&points.length?opt("to",t.narrative.sendTo,Send,points.map(p=>[p.pointId,L==="fr"?p.nameFr:p.nameEn]),sendTo):<div className={s.field}><label className={s.label} htmlFor="nt-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label><select className={s.in} id="nt-to" aria-describedby="nt-to-why"><option>{pointsUnread||t.noPoint}</option></select><span id="nt-to-why" className={s.sr}>{canSend?pointsUnread||t.noPoint:t.noRight}</span></div>}
     </div>
+    {noPriorityList?<p className={s.pill+" "+s.warn} role="status" data-tone="urg" data-no-priority-list=""><TriangleAlert aria-hidden="true"/>{t.noPriorityList}</p>:null}
     {listsNote}
     <EscalationReminder key={row.caseId} lang={L} readings={typed} months={months} escalated={row.manualEscalation===true} onEscalate={reason=>escalateNow(row,reason)} disabled={busy} className={s.g}/>
     <div className={s.end}>
@@ -510,11 +513,11 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    <h2 className={s.h2}><Stethoscope aria-hidden="true"/>{t.triagedToday.replace("{n}",String(done2.length))}</h2>
    <section className={kit.listCard} aria-label={t.triagedToday.replace("{n}",String(done2.length))} data-nurse-triaged="">
     <table className={listClass}><thead><tr>{[[t.patient,Users],[t.complaint,MessageIcon],[t.triaged,Stethoscope],[t.priority,Flag],[t.sentTo,Send],[t.action,MousePointerClick]].map(([h,I])=>{const Icon=I as typeof Users;return <th scope="col" key={h as string}><Icon aria-hidden="true" className={s.thIcon}/>{h as string}</th>;})}</tr></thead>
-     <tbody>{donePaged.part.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode);return <tr key={r.caseId} data-case-id={r.caseId}>
+     <tbody>{donePaged.part.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode),level=lab?(L==="fr"?lab.labelFr:lab.labelEn):r.priorityCode?({ROUTINE:t.routine,URGENT:t.urgent,EMERGENCY:t.emergency} as Record<string,string>)[r.priorityCode]??r.priorityCode:"";return <tr key={r.caseId} data-case-id={r.caseId}>
       <td data-label={t.patient}><b className={s.n}>{name(r.patientId)}</b></td>
       <td data-label={t.complaint}>{said[r.caseId]??<span className={s.dash}>—</span>}</td>
       <td data-label={t.triaged}>{r.signedAt?<time dateTime={r.signedAt}>{showTime(r.signedAt)}</time>:<span className={s.dash}>—</span>}</td>
-      <td data-label={t.priority}>{lab?<span className={s.pill} data-tone={r.emergency?"urg":"rou"}><Info aria-hidden="true"/>{L==="fr"?lab.labelFr:lab.labelEn}</span>:<span className={s.dash}>—</span>}{due.get(r.caseId)?.overdue?<> <span className={s.pill} data-tone="urg" data-measure-again=""><TriangleAlert aria-hidden="true"/>{t.measureAgain}</span></>:null}</td>
+      <td data-label={t.priority}>{level?<span className={s.pill} data-tone={r.emergency?"urg":"rou"}><Info aria-hidden="true"/>{level}</span>:<span className={s.dash}>—</span>}{due.get(r.caseId)?.overdue?<> <span className={s.pill} data-tone="urg" data-measure-again=""><TriangleAlert aria-hidden="true"/>{t.measureAgain}</span></>:null}</td>
       <td data-label={t.sentTo}>{standing(r.caseId)}</td>
       {/* <total-nurse-3> begin: Triage again opens the repeat triage (the service decides the priority right and says so if refused) */}
       <td data-label={t.action} data-action=""><button type="button" className={"button-secondary "+s.btn} data-nurse-triage-again="" onClick={()=>{setAgain({patientId:r.patientId,caseId:r.caseId});const u=new URL(fullAddress().href);u.searchParams.set("case",r.caseId);window.history.replaceState(null,"",u.toString());window.scrollTo(0,0);}}><Stethoscope aria-hidden="true"/>{t.triageAgain}</button></td>

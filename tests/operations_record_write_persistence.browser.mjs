@@ -212,7 +212,9 @@ try {
   const showsRecord = title => page.waitForFunction(name => document.querySelector("#record-detail-heading")?.textContent === name, title);
   async function setup(language = process.env.OPERATIONS_RECOVERY_LANGUAGE || "en") {
     resetStore();
-    await page.evaluate(() => {document.getElementById("navigation-probe")?.remove();window.resetFixture();});
+    // The new page replaces the old one a moment later: a press before that would open a record of the page that is going away.
+    await page.evaluate(() => {document.getElementById("navigation-probe")?.remove();document.querySelector("[data-module-id]")?.setAttribute("data-before-reset","");window.resetFixture();});
+    await page.waitForFunction(() => !document.querySelector("[data-before-reset]"));
     await record("SYNTHETIC A").waitFor();
     await press(page.locator('.ops-lang button[lang="' + language + '"]'));
     await press(record("SYNTHETIC A"));

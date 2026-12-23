@@ -5,7 +5,7 @@
   "labelEn": "Address of the staff app offered on the sign-in page",
   "labelFr": "Adresse de l'application du personnel proposée sur la page de connexion",
   "type": "string",
-  "default": "https://www.medicuria.com/downloads/medicuria-workforce.apk",
+  "default": "https://www.medicuria.com/downloads/Medicuria.apk",
   "scope": "facility",
   "ownerService": "web",
   "readApi": "",

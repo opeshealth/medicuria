@@ -118,9 +118,12 @@ export function parseBody(verb,v){
   case "interactionReview":{const b=closed(v,["commandId","ifVersion"],["acknowledgement","overrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&opt(b,"acknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"overrideReasonCode",reason)?Object.freeze(clean(b)):null;}
   case "doses":{
    // Without times the service makes them from the frequency and the hospital's round times.
-   const b=closed(v,["commandId","ifVersion"],["scheduledTimes","replacesDoseId"]);
+   const b=closed(v,["commandId","ifVersion"],["scheduledTimes","replacesDoseId","notGivenConfirmed","gapReason"]);
    // "Give a new time for the missed dose": exactly one time, chosen by the doctor, for one named dose.
    if(b&&b.replacesDoseId!==undefined&&(!cmd(b.replacesDoseId)||!Array.isArray(b.scheduledTimes)||b.scheduledTimes.length!==1))return null;
+   // The doctor's words with it: the missed dose was not given, and why the next dose may follow sooner. The service refuses when one is missing.
+   if(b&&b.replacesDoseId===undefined&&(b.notGivenConfirmed!==undefined||b.gapReason!==undefined))return null;
+   if(b&&(!opt(b,"notGivenConfirmed",x=>x===true)||!opt(b,"gapReason",x=>typeof x==="string"&&x.trim().length>=2&&x.length<=300&&!/[\u0000-\u001f]/.test(x))))return null;
    if(b&&b.scheduledTimes===undefined)return cmd(b.commandId)&&count(b.ifVersion)?Object.freeze(b):null;
    if(!b||!cmd(b.commandId)||!count(b.ifVersion)||!Array.isArray(b.scheduledTimes)||b.scheduledTimes.length<1||b.scheduledTimes.length>100)return null;
    if(!b.scheduledTimes.every(x=>typeof x==="string"&&INSTANT.test(x)&&!Number.isNaN(Date.parse(x)))||new Set(b.scheduledTimes.map(x=>Date.parse(x))).size!==b.scheduledTimes.length)return null;

@@ -530,11 +530,11 @@ const general: FormWire = {
   async submit({ values: v, key, ctx }) { await writeReport(unpack(v[0])[0], echo([line(ctx, 'Area|Région', word(AREA, v[1], ctx)), v[2]], v[3], v[4] === 'Yes'), ctx, key); return sent(WRITTEN); },
 };
 const urgent: FormWire = {
-  note: 'This sends the report with an urgent finding and alerts the doctor.|Ceci envoie le compte rendu avec un résultat urgent et alerte le médecin.',
+  note: 'This sends the report marked urgent. Call the doctor yourself first.|Ceci envoie le compte rendu marqué urgent. Appelez d’abord le médecin vous-même.',
   fields: [echoPick, { l: 'What was seen|Ce qui a été vu', ty: 'textarea', req: true }, { l: 'Doctor told|Médecin prévenu', ty: 'text', req: true }, { l: 'Time told|Heure', ty: 'time', req: true }],
   async submit({ values: v, key, ctx }) {
     await writeReport(unpack(v[0])[0], echo([v[1]], `${say('Urgent finding|Résultat urgent', ctx.lang)}. ${say('Doctor told|Médecin prévenu', ctx.lang)}: ${v[2]}, ${v[3]}`, true), ctx, key);
-    return sent('Report sent and the doctor alerted.|Compte rendu envoyé et médecin alerté.');
+    return sent('Urgent report sent.|Compte rendu urgent envoyé.');
   },
 };
 const canWrite = (r: WireRow) => toWrite(rawOf(r)) && live(rawOf(r));

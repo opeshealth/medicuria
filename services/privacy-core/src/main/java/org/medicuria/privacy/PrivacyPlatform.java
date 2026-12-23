@@ -32,7 +32,7 @@ public class PrivacyPlatform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.size()>64||grants.isEmpty())throw new Problem("grant_denied");
+   if(grants==null||grants.size()>512||grants.isEmpty())throw new Problem("grant_denied");
    Set<String> set=new HashSet<>(grants);
    if(set.size()!=grants.size()||!PERMISSIONS.containsAll(set))throw new Problem("grant_denied");
    Number until=jwt.getClaim("medicuria_grant_expires");

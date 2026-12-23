@@ -238,7 +238,10 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
   if(detailWanted.current!==id)return;
   setScreening(s.ok?s.data:null);setEvents(e.ok?e.data:null);setTrace(tr.ok?tr.data:null);setDetailFor(id);
  },[]);
+ /** Counts every choice of a unit. A refresh or read that began before the last choice never puts the unit before back on the page. */
+ const choices=useRef(0);
  const refresh=useCallback(async(keepId?:string)=>{
+  const chosen=choices.current;
   const [list,pol,rules,rcv]=await Promise.all([
    allUnits(),
    api<PolicyStatus>("GET","policy"),
@@ -262,8 +265,7 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
    // A unit that has just moved on to another step stays open so its new state can be read.
    let next=list.data.find(x=>x.unitId===keepId)??null;
    if(!next){const one=await api<Unit>("GET","unit/"+keepId);if(one.ok)next=one.data;}
-   setSelected(next);
-   if(next)void loadDetail(next.unitId);
+   if(choices.current===chosen){setSelected(next);if(next)void loadDetail(next.unitId);}
   }
   setState("ready");
  },[screen,loadDetail]);
@@ -278,7 +280,7 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  useAutoRefresh(()=>refresh(selected?.unitId),!busy);
  // Entries belong to one unit and one person: they are cleared on a new selection and after every saved step.
  const clearEntries=()=>{setForm(initial);setScreenRows(EMPTY_ROWS);setFormError("");setSigns([]);setPickPatient(false);};
- const pick=(u:Unit|null)=>{clearEntries();intents.clear();setNotice(null);setStop(false);setSelected(u);setScreening(null);setEvents(null);setTrace(null);setDetailFor("");detailWanted.current="";if(u)void loadDetail(u.unitId);};
+ const pick=(u:Unit|null)=>{choices.current++;clearEntries();intents.clear();setNotice(null);setStop(false);setSelected(u);setScreening(null);setEvents(null);setTrace(null);setDetailFor("");detailWanted.current="";if(u)void loadDetail(u.unitId);};
  /** Sends one intent. Its command id is kept until it succeeds, so a retry with the same values is the same command. */
  const post=async(route:string,body:Record<string,unknown>,keep?:string,intent?:string,commandField:"commandId"|null="commandId",preserve?:Partial<Form>)=>{
   if(busy)return;
@@ -363,7 +365,8 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  const openUnit=async(id:string)=>{
   const known=units.find(u=>u.unitId===id);
   if(known){pick(known);return;}
-  const one=await api<Unit>("GET","unit/"+id);
+  const chosen=++choices.current,one=await api<Unit>("GET","unit/"+id);
+  if(choices.current!==chosen)return;
   if(one.ok)pick(one.data);else setNotice({kind:"problem",text:t.failed});
  };
  const select=(label:string,k:keyof Form,options:Record<string,{en:string;fr:string}>|readonly string[],required=true)=>field(label,<select value={form[k]} required={required} onChange={e=>change(k)(e.target.value)}>

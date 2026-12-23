@@ -21,7 +21,7 @@ import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {Baby,BedDouble,Check,ClipboardCheck,DoorClosed,Download,HeartPulse,PencilLine,Printer,Undo2} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
@@ -141,12 +141,15 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [care,setCare]=useState<NewbornCare[]>([]);
  const [careBusy,setCareBusy]=useState<NewbornCareItem|null>(null);
  const [careErr,setCareErr]=useState<string|null>(null);
+ // The woman and the birth open now: a slow answer about the one before is never shown under the next.
+ const labourNow=useRef<string|null>(null),birthNow=useRef<string|null>(null);labourNow.current=labourSel;birthNow.current=birthSel;
  const loadBirth=useCallback(async(birth:string|null)=>{
   if(!birth){setChecks([]);setCare([]);return;}
   const [x,y]=await Promise.all([maternity<{items:PostnatalCheck[]}>("GET","births/"+birth+"/checks"),maternity<{items:NewbornCare[]}>("GET","births/"+birth+"/care")]);
+  if(birthNow.current!==birth)return;
   setChecks(x.ok?x.data.items??[]:[]);setCare(y.ok?y.data.items??[]:[]);
  },[]);
- useEffect(()=>{void loadBirth(birthSel);},[birthSel,loadBirth]);
+ useEffect(()=>{setChecks([]);setCare([]);void loadBirth(birthSel);},[birthSel,loadBirth]);
  const loadMat=useCallback(async(lang:"en"|"fr")=>{
   // A job without the right to read maternity asks for nothing: the page says so, never "no record".
   if(!mayRead("maternity")){setMatErr(lang==="fr"?"Votre poste ne peut pas lire les dossiers de maternité. L’équipe de maternité les tient.":"Your job may not read the maternity records. The maternity team keeps them.");return;}
@@ -159,7 +162,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  },[period]);
  const loadReadings=useCallback(async(labour:string|null)=>{
   if(!labour){setReadings([]);return;}
-  const r=await maternity<{items:Reading[]}>("GET","labours/"+labour+"/readings");setReadings(r.ok?r.data.items??[]:[]);
+  const r=await maternity<{items:Reading[]}>("GET","labours/"+labour+"/readings");if(labourNow.current===labour)setReadings(r.ok?r.data.items??[]:[]);
  },[]);
 
  const loadAnc=useCallback(async()=>{
@@ -181,12 +184,13 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  useEffect(()=>{void loadAnc();},[loadAnc]);
  useEffect(()=>{void loadBeds(locale);},[loadBeds,locale]);
  useEffect(()=>{void loadMat(locale);},[loadMat,locale]);
- useEffect(()=>{void loadReadings(labourSel);},[loadReadings,labourSel]);
+ useEffect(()=>{setReadings([]);void loadReadings(labourSel);},[loadReadings,labourSel]);
  const ancEpisode=view==="anc"&&id?episodes.find(x=>x.id===id):undefined;
  const ancPreg=view==="anc"&&id?preg.find(p=>p.pregnancyId===id)??(ancEpisode?preg.find(p=>p.patientId===ancEpisode.patient_ref):undefined):undefined;
- useEffect(()=>{if(!ancPreg){setVisits([]);setPregChecks([]);return;}
-  void maternity<Page<PostnatalCheck>>("GET","pregnancies/"+ancPreg.pregnancyId+"/checks").then(r=>setPregChecks(r.ok?r.data.items??[]:[]));
-  void maternity<{items:Visit[]}>("GET","pregnancies/"+ancPreg.pregnancyId+"/visits").then(r=>setVisits(r.ok?r.data.items??[]:[]));
+ useEffect(()=>{setVisits([]);setPregChecks([]);if(!ancPreg)return;let live=true;
+  void maternity<Page<PostnatalCheck>>("GET","pregnancies/"+ancPreg.pregnancyId+"/checks").then(r=>{if(live)setPregChecks(r.ok?r.data.items??[]:[]);});
+  void maternity<{items:Visit[]}>("GET","pregnancies/"+ancPreg.pregnancyId+"/visits").then(r=>{if(live)setVisits(r.ok?r.data.items??[]:[]);});
+  return()=>{live=false;};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[ancPreg?.pregnancyId]);
  const matIds=useMemo(()=>[...preg.map(p=>p.patientId),...labours.map(x=>x.patientId),...births.map(b=>b.motherPatientId)],[preg,labours,births]);

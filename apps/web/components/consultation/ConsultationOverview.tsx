@@ -42,6 +42,7 @@ import {PatientDemographicsCard} from "../encounters/PatientDemographicsCard";
 import {PatientSummaryCard} from "./PatientSummaryCard";
 import {DoctorPharmacyQuestions} from "../pharmacy/DoctorPharmacyQuestions";
 import type {TriageRead} from "../triage/QueueTriageRecord";
+import {withTriageReadings} from "../../lib/consultation/triage-vitals.mjs";
 import {triageRows} from "../../lib/consultation/triage-rows.mjs";
 import {triageNews} from "../../lib/triage-news.mjs";
 import {ConsultationOnePage,SafetyLines,type RequestLine,type VitalTile} from "./ConsultationOnePage";
@@ -125,7 +126,7 @@ const T={
   lastVisits:"Last visits",visitsTitle:"Visits of this patient",noVisits:"No other visit could be found in the loaded lists.",seeAll:"See all",viewVisit:"View",openRecord:"Patient record",problems:"Active problems",sinceDate:"since {d}",stepView:"Step view",backProfile:"Back to profile",
   visitsNote:"Visits are listed from the lab, imaging, referral and appointment records read for this patient. Open the encounter worklist for the full history.",
   vitals:"Latest vitals for this visit",noVitals:"No vitals recorded for this visit yet.",trend:"Trend",chartFor:"Show trend for",systolic:"Systolic",diastolic:"Diastolic",
-  alerts:"Needs attention",unverified:"Not yet verified",critical:"Critical value",critNote:"recorded as critical",
+  alerts:"Needs attention",unverified:"Not yet verified",atTriage:"Taken at triage",critical:"Critical value",critNote:"recorded as critical",
   diagnoses:"Active diagnoses for this visit",noDiagnoses:"No active diagnosis recorded for this visit.",
   dxCode:"Code",dxDisplay:"Diagnosis",dxCertainty:"Certainty",dxRole:"Role",status:"Status",
   notes:"Clinical notes for this visit",noNotes:"No notes yet for this visit.",readNote:"Read note",openEditor:"Open note",
@@ -163,7 +164,7 @@ const T={
   lastVisits:"Dernières consultations",visitsTitle:"Consultations de ce patient",noVisits:"Aucune autre consultation trouvée dans les listes chargées.",seeAll:"Tout voir",viewVisit:"Voir",openRecord:"Dossier du patient",stepView:"Vue par étapes",backProfile:"Retour au profil",sinceDate:"depuis le {d}",problems:"Problèmes actifs",
   visitsNote:"Les consultations sont reprises des dossiers de laboratoire, d’imagerie, d’orientation et de rendez-vous lus pour ce patient. Ouvrez la liste des consultations pour l’historique complet.",
   vitals:"Dernières constantes de cette consultation",noVitals:"Aucune constante enregistrée pour cette consultation.",trend:"Tendance",chartFor:"Afficher la tendance de",systolic:"Systolique",diastolic:"Diastolique",
-  alerts:"À surveiller",unverified:"Non vérifiée",critical:"Valeur critique",critNote:"valeur enregistrée comme critique",
+  alerts:"À surveiller",unverified:"Non vérifiée",atTriage:"Prise au triage",critical:"Valeur critique",critNote:"valeur enregistrée comme critique",
   diagnoses:"Diagnostics actifs de cette consultation",noDiagnoses:"Aucun diagnostic actif enregistré pour cette consultation.",
   dxCode:"Code",dxDisplay:"Diagnostic",dxCertainty:"Certitude",dxRole:"Rôle",status:"Statut",
   notes:"Notes cliniques de cette consultation",noNotes:"Aucune note pour cette consultation.",readNote:"Lire la note",openEditor:"Ouvrir la note",
@@ -688,11 +689,14 @@ export default function ConsultationOverview({
  },[openNotes,patientId,encounterId]);
 
 
+ // The triage nurse's readings belong to this visit: they count, and show, beside the ones taken since.
+ const triageObs=page?.triageRead?.observations;
+ const readings=useMemo(()=>withTriageReadings(obs,triageObs),[obs,triageObs]);
  const tiles=useMemo(()=>VITALS.map(v=>{
-  const found=v.codes.map(c=>({code:c,row:latest(obs[c]??[])}));
+  const found=v.codes.map(c=>({code:c,row:latest(readings[c]??[])}));
   if(found.every(f=>!f.row))return null;
   return {def:v,found};
- }).filter((x):x is NonNullable<typeof x>=>x!==null),[obs]);
+ }).filter((x):x is NonNullable<typeof x>=>x!==null),[readings]);
 
  const chartDef=tiles.find(x=>x.def.key===chart)??tiles[0]??null;
  const chartRows=chartDef?chartDef.found.find(f=>f.row)?.code:undefined;
@@ -719,7 +723,7 @@ export default function ConsultationOverview({
  const INLINE_DRAWER_KEYS:Partial<Record<string,DrawerKind>>={vitals:"vitals",note:"note",dx:"dx",rx:"rx",lab:"lab",img:"img"};
  // What this visit already holds, per step. Prescriptions are read per patient (no visit on the row), so only a save from this chart counts.
  const stepCounts={
-  vitals:done||tiles.length>0?tiles.length:null,
+  vitals:done||Object.keys(obs).length>0?Object.keys(obs).length:null,
   note:notes===null?null:notes.length,
   dx:dxStatus==="ready"?activeDx.length:null,
   rx:null,
@@ -914,7 +918,7 @@ export default function ConsultationOverview({
        const first=found.map(f=>f.row).find(Boolean) as Obs;
        const crit=found.some(f=>isCritical(f.row??undefined));
        const value=def.key==="bp"?found.map(f=>f.row?.value??"—").join("/"):first.value;
-       const before=previous(obs[found.find(f=>f.row)?.code??""]??[],first);
+       const before=previous(readings[found.find(f=>f.row)?.code??""]??[],first);
        const move=before?trend(first.value,before.value):null;
        const Arrow=move==="up"?ArrowUpRight:move==="down"?ArrowDownRight:ArrowRight;
        return <li key={def.key} data-critical={crit||undefined}>
@@ -988,17 +992,18 @@ export default function ConsultationOverview({
      const crit=rows.some(r=>isCritical(r??undefined));
      const first=rows.find(Boolean) as Obs;
      const value=def.key==="bp"?(found.map(f=>f.row?.value??"—").join("/")):first.value;
-     const unverified=rows.some(r=>r&&r.status!=="VERIFIED");
+     const unverified=rows.some(r=>r&&r.status!=="VERIFIED"&&r.status!=="TRIAGE");
      const selected=chartDef?.def.key===def.key;
      return <li key={def.key}><button type="button" className={"cvw-tile"+(crit?" cvw-crit":"")} aria-pressed={selected} aria-label={t.chartFor+" "+def[locale]} onClick={()=>setChart(def.key)}>
       <span className="cvw-tile-name">{def[locale]}</span>
       <span className="cvw-tile-val">{value}<small>{first.unit}</small></span>
       <span className="cvw-tile-meta">{showTime(first.measuredAt)}</span>
       {crit&&<Badge tone="urgent">{first.interpretation&&isCritical(first)?interpretationText(first.interpretation,locale):t.critical}</Badge>}
+      {rows.some(r=>r?.status==="TRIAGE")&&<Badge>{t.atTriage}</Badge>}
       {unverified&&<Badge>{t.unverified}: {stateLabel(first.status,locale)}</Badge>}
      </button></li>;})}</ul>}
    {chartDef&&chartDef.def.codes.length>1&&<div className="cvw-pick" role="group" aria-label={t.trend}>{chartDef.def.codes.map(c=><button key={c} type="button" className="sm" aria-pressed={activeChartCode===c} onClick={()=>setChartCode(c)}>{c==="BP_SYSTOLIC"?t.systolic:t.diastolic}</button>)}</div>}
-   {chartDef&&activeChartCode&&obs[activeChartCode]&&<VitalsTrendChart rows={obs[activeChartCode]} locale={locale}/>}
+   {chartDef&&activeChartCode&&readings[activeChartCode]&&<VitalsTrendChart rows={readings[activeChartCode]} locale={locale}/>}
   </TabPanel>
 
   <TabPanel idPrefix="chart" tabKey="notes" active={activeTab==="notes"} className="cvw-panel">
@@ -1060,8 +1065,8 @@ export default function ConsultationOverview({
        </span></td>
        <td data-label={t.colDispense}>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{history===undefined?t.detailNotLoaded:history===null?t.detailsUnavailable:t.noDispense}</span>}</td>
        <td data-label={t.colHandover}>{latestD?.handedOverAt?<span>{t.handedOver}: {latestD.handedOverQuantity??latestD.quantity} {latestD.handedOverUnit??latestD.unit} · {showTime(latestD.handedOverAt)}</span>:"—"}</td>
-       <td data-label={t.colOpen}><PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</PatientTaskLink>
-        {" "}<button type="button" className="cvw-secondary cvw-noprint" data-prescribe-again="" onClick={()=>{setAgain(a=>({orderId:o.orderId,turn:(a?.turn??0)+1}));setDrawer("rx");}}><RotateCcw aria-hidden="true"/>{locale==="fr"?"Prescrire à nouveau":"Prescribe again"}</button></td>
+       <td data-label={t.colOpen}><span className="cvw-row-actions"><PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</PatientTaskLink>
+        <button type="button" className="cvw-secondary cvw-noprint" data-prescribe-again="" onClick={()=>{setAgain(a=>({orderId:o.orderId,turn:(a?.turn??0)+1}));setDrawer("rx");}}><RotateCcw aria-hidden="true"/>{locale==="fr"?"Prescrire à nouveau":"Prescribe again"}</button></span></td>
       </tr>;})}</tbody>
     </table></div>}
   </TabPanel>

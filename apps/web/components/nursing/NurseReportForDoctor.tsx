@@ -56,7 +56,7 @@ export function NurseReportForDoctor({messageId}:{messageId:string}){
  if(report.subject)rows.push([death?t.colleague:t.about,report.subject]);
  if(report.reasonCode)rows.push([t.reason,reasonLabel(report.reasonCode,L)]);
  if(report.note)rows.push([t.words,report.note]);
- rows.push([death?t.found:t.when,report.happenedAt?showTime(report.happenedAt):"—"],[t.by,staff.find(report.reportedBy)?.displayName??"—"]);
+ rows.push([death?t.found:t.when,report.happenedAt?showTime(report.happenedAt,{zone:true}):"—"],[t.by,staff.find(report.reportedBy)?.displayName??"—"]);
  return <div data-nurse-report={report.kind}>
   <dl className="cx-kv">{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd style={{whiteSpace:"pre-wrap"}}>{v}</dd></div>)}</dl>
   <div className="cx-row">

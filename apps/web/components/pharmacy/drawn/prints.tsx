@@ -32,7 +32,7 @@ function Table({head,rows}:{head:string[];rows:string[][]}){
 export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en"|"fr";data:DocData;onClose:()=>void}){
  useFacilityProfile();const staff=useStaffNames();
  // Every paper: today at the hospital, moments on the hospital's clock, and staff by name (a short reference while the name cannot be read).
- const data:DocData={...given,today:facilityToday()||given.today,clock:(v,part)=>{try{return showTime(String(v),part?{part}:{});}catch{return String(v);}},
+ const data:DocData={...given,today:facilityToday()||given.today,clock:(v,part)=>{try{return showTime(String(v),{part,zone:true});}catch{return String(v);}},
   staff:id=>staff.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase())?.displayName??""};
  const meta=docMeta(docId);
  const [docLang,setDocLang]=useState<"en"|"fr">(lang);

@@ -28,7 +28,7 @@ export function parseStaffRolePolicy(source,expectedTenantId){
  const roles=Object.create(null);
  for(const role of names){
   const caps=input.roles[role];
-  if(!Array.isArray(caps)||caps.length<1||caps.length>128||
+  if(!Array.isArray(caps)||caps.length<1||caps.length>512||
      new Set(caps).size!==caps.length||!caps.every(c=>typeof c==="string"&&CAP.test(c)))deny();
   roles[role]=Object.freeze([...caps]);
  }

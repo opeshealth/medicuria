@@ -152,7 +152,7 @@ export async function assess(ctx: Ctx, ref: { patientId: string; caseId: string 
       stage = 'ASSESSING';
     }
     if (stage !== 'ASSESSING' && (todo.length || note))
-      throw new ApiError(409, (raise ? say('The emergency is recorded and the alert goes to the doctor on duty. |L’urgence est enregistrée et l’alerte part au médecin de garde. ', ctx) : '') + say('This assessment is already signed. Ask for the patient to be triaged again.|Cette évaluation est déjà signée. Demandez un nouveau triage du patient.', ctx));
+      throw new ApiError(409, (raise ? say('The emergency is recorded. Call the doctor on duty now. |L’urgence est enregistrée. Appelez maintenant le médecin de garde. ', ctx) : '') + say('This assessment is already signed. Ask for the patient to be triaged again.|Cette évaluation est déjà signée. Demandez un nouveau triage du patient.', ctx));
     for (const r of todo) {
       const id = idOf(r);
       await send(10 + place(r.code), 'OBSERVATION_RECORD', { observation: { id, code: r.code, value: r.value, unit: r.unit, takenAt: new Date().toISOString() } });
@@ -213,6 +213,6 @@ export const tellDoctor = (options: WireField['options'], fixed?: (raw: Raw) => 
   submit: async ({ values, key, ctx }) => {
     const [patientId, encounterId] = pair(values[0]);
     await post(ctx, 'clinical/nursing/doctor-reports', { commandId: key, patientId, kind: 'WARD_CONCERN', ...(encounterId ? { encounterId } : {}), note: values[1].slice(0, 1000) }, key);
-    return sent('The doctor is told.|Le médecin est prévenu.');
+    return sent('Message sent to the doctor. If it is urgent, call them as well.|Message envoyé au médecin. En cas d’urgence, appelez-le aussi.');
   },
 });

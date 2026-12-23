@@ -88,18 +88,48 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
  @SuppressWarnings("unchecked") @Test void aMissedFirstDoseGetsOneNewTime()throws Exception{
   ready();setup(false);priority="urgent";var o=authorized();UUID missed=issue(o,-180),next=issue(o,600);var a=m.nurse();
   refused("dose_too_late",()->m09(a).check(a,UUID.randomUUID(),check(missed,o.patient(),o.version()),fx.now));
-  refused("new_time_not_allowed",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),missed,fx.now.plusSeconds(601*60L),fx.now));
-  refused("dose_not_replaceable",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),next,fx.now,fx.now));
-  UUID command=UUID.randomUUID();var z=doses(prescriber).replace(prescriber,command,o.order(),o.version(),missed,fx.now,fx.now);
+  refused("new_time_not_allowed",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),missed,fx.now.plusSeconds(601*60L),true,"Synthetic reason",fx.now));
+  refused("not_given_unconfirmed",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),missed,fx.now,false,"Synthetic reason",fx.now));
+  refused("gap_reason_required",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),missed,fx.now,true,null,fx.now));
+  refused("given_before_prescription",()->m09(a).check(a,UUID.randomUUID(),givenAt(check(missed,o.patient(),o.version()),fx.now.minusSeconds(170*60L)),fx.now));
+  refused("dose_not_replaceable",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),next,fx.now,true,"Synthetic reason",fx.now));
+  UUID command=UUID.randomUUID();java.time.Instant near=fx.now.plusSeconds(570*60L);   // 30 minutes before the next dose: the prescriber decides
+  var z=doses(prescriber).replace(prescriber,command,o.order(),o.version(),missed,near,true,"Synthetic reason",fx.now);
   UUID fresh=UUID.fromString((String)((Map<String,Object>)((List<Object>)z.get("doses")).get(0)).get("doseId"));
-  doses(prescriber).replace(prescriber,command,o.order(),o.version(),missed,fx.now,fx.now);   // a retry after a lost reply
+  doses(prescriber).replace(prescriber,command,o.order(),o.version(),missed,near,true,"Synthetic reason",fx.now);   // a retry after a lost reply
   assertEquals(1L,count("SELECT count(*) FROM medication_order_dose_replacements WHERE order_id=? AND missed_dose_id=? AND new_dose_id=?",o.order(),missed,fresh));
+  assertEquals(1L,count("SELECT count(*) FROM medication_order_dose_replacements r JOIN medication_order_doses n ON n.tenant_id=r.tenant_id AND n.dose_id=? AND n.scheduled_at=r.next_due_at WHERE r.order_id=? AND r.not_given_confirmed AND r.gap_reason='Synthetic reason'",next,o.order()));
   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.dose.replace' AND outcome='OK'",o.patient()));
   refused("dose_replaced",()->m09(a).check(a,UUID.randomUUID(),check(missed,o.patient(),o.version()),fx.now));
-  refused("dose_not_replaceable",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),fresh,fx.now.plusSeconds(60),fx.now));
+  refused("dose_not_replaceable",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),fresh,fx.now.plusSeconds(60),true,"Synthetic reason",fx.now));
   assertFalse(worklistDoses(m09(a).worklist(a,0,25,fx.now)).contains(missed.toString()));
+  refused("outside_time_window",()->m09(a).check(a,UUID.randomUUID(),check(fresh,o.patient(),o.version()),fx.now));
+ }
+ /** V1390: a once-only dose has no next dose, so only the confirmation is asked, and the new dose can be given. */
+ @SuppressWarnings("unchecked") @Test void aNewTimeWithoutANextDoseNeedsNoReason()throws Exception{
+  ready();setup(false);priority="urgent";var o=authorized();UUID missed=issue(o,-180);var a=m.nurse();
+  var z=doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),missed,fx.now,true,null,fx.now);
+  UUID fresh=UUID.fromString((String)((Map<String,Object>)((List<Object>)z.get("doses")).get(0)).get("doseId"));
+  assertEquals(1L,count("SELECT count(*) FROM medication_order_dose_replacements WHERE order_id=? AND not_given_confirmed AND next_due_at IS NULL AND gap_reason IS NULL",o.order()));
   assertEquals("ADMINISTERED",administerFresh(a,fresh,o).outcome());
  }
+ /** V1390: a first dose given after the limit counts as given: no new time, and the prescriber sees it with its real time and the next dose. */
+ @SuppressWarnings("unchecked") @Test void aDoseGivenLateCountsAsGivenAndThePrescriberSeesIt()throws Exception{
+  ready();setup(false);priority="urgent";var o=authorized();UUID first=issue(o,-180),next=issue(o,30);var a=m.nurse();
+  assertNotNull(orders(prescriber).detail(prescriber,o.order()).get("missedDose"));
+  var k=check(first,o.patient(),o.version());
+  refused("given_before_prescription",()->m09(a).check(a,UUID.randomUUID(),new CheckInput(k.doseId(),k.patientId(),k.orderVersion(),k.identityMethod(),k.scanRef(),k.medication(),k.doseValue(),k.unit(),k.route(),null,fx.now.minusSeconds(60*60L),true),fx.now));
+  var ck=m09(a).check(a,UUID.randomUUID(),new CheckInput(k.doseId(),k.patientId(),k.orderVersion(),k.identityMethod(),k.scanRef(),k.medication(),k.doseValue(),k.unit(),k.route(),null,fx.now,true),fx.now);
+  m09(a).administer(a,UUID.randomUUID(),new AdministerInput(first,o.patient(),ck.checkId(),o.version(),ck.safetyRevision(),medication(),DOSE,UNIT,ROUTE,SITE,fx.now,null,"LATE","SYNTHETIC_LATE",null),fx.now);
+  refused("dose_not_replaceable",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),first,fx.now,true,"Synthetic reason",fx.now));
+  var detail=orders(prescriber).detail(prescriber,o.order());assertNull(detail.get("missedDose"));
+  var late=(Map<String,Object>)((List<Object>)detail.get("givenLate")).get(0);
+  assertEquals(first.toString(),late.get("doseId"));assertEquals("SYNTHETIC_LATE",late.get("reasonCode"));assertNotNull(late.get("nextDoseAt"));
+  var row=orders(prescriber).worklist(prescriber,o.patient()).stream().filter(x->o.order().toString().equals(x.get("orderId"))).findFirst().orElseThrow();
+  assertEquals(late.get("givenAt"),row.get("givenLateAt"));assertNotNull(row.get("encounterId"));
+  assertEquals(1L,count("SELECT count(*) FROM medication_order_doses WHERE dose_id=?",next));
+ }
+ private static CheckInput givenAt(CheckInput k,java.time.Instant at){return new CheckInput(k.doseId(),k.patientId(),k.orderVersion(),k.identityMethod(),k.scanRef(),k.medication(),k.doseValue(),k.unit(),k.route(),k.scanUnavailableReason(),at,false);}
  /** V1390: a controlled medicine is known by its name, whatever the flags of the policy say, and never goes without a witness. */
  @Test void aControlledMedicineAlwaysNeedsAWitness()throws Exception{
   ready();setup(false);drugName="Chlorhydrate de morphine 10 mg/ml";var o=authorized();UUID dose=issue(o,0);var a=m.nurse();

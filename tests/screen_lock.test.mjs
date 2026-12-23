@@ -133,6 +133,8 @@ test("other tabs follow the lock and open again only for the same sign-in",()=>{
  assert.equal(lockChange({marked:false,locked:true,message:{type:"unlocked",tag:"a"},tag:"a"}),"open");
  assert.equal(lockChange({marked:false,locked:true,message:{type:"unlocked",tag:"b"},tag:"a"}),"reload","someone else's sign-in never shows this work");
  assert.equal(lockChange({marked:false,locked:true,message:null,tag:"a"}),"reload");
+ assert.equal(lockChange({marked:false,locked:false,message:{type:"signedOut",tag:"a"},tag:"a"}),"reload","signed out in another tab: an open tab closes too");
+ assert.equal(lockChange({marked:false,locked:false,message:{type:"signedOut",tag:"b"},tag:"a"}),"none","the sign-out of another sign-in changes nothing here");
  assert.equal(lockChange({marked:false,locked:true,message:{type:"unlocked",tag:null},tag:null}),"reload");
 });
 

@@ -65,7 +65,7 @@ export interface MarDose {
   doseValue: string | null; unit: Coded | null; route: Coded | null; scheduledAt: string | null;
   /** DUE, CHECKED, or the recorded outcome (GIVEN, OMITTED, REFUSED, HELD). */
   status: string; late: boolean;
-  record: { outcome?: string; occurredAt?: string; reasonCode?: string | null; actorId?: string } | null;
+  record: { outcome?: string; occurredAt?: string; givenLate?: boolean; reasonCode?: string | null; actorId?: string } | null;
 }
 export interface Mar {
   patientId: string; doses: MarDose[];

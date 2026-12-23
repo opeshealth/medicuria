@@ -66,6 +66,8 @@ export function idleLeft(now,idleMs,ownLast,stored,tag){
  */
 export function lockChange({marked,locked,message,tag}){
  if(marked)return locked?"none":"lock";
+ // Signed out in another tab: this tab of the same sign-in closes too, locked or not.
+ if(message?.type==="signedOut"&&message.tag===tag)return "reload";
  if(!locked)return "none";
  return message?.type==="unlocked"&&!!tag&&message.tag===tag?"open":"reload";
 }

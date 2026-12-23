@@ -160,7 +160,7 @@ export default function WardPatient() {
                 </View>
               ))}
               {done.map((d) => (
-                <AppText key={d.doseId} variant="secondary">{d.medicationDisplay ?? d.medication.code} · {t.status[d.status] ?? d.status} {time(d.record?.occurredAt)}{d.record?.reasonCode ? ` · ${pickLabel(pick.data, d.record.reasonCode, lang)}` : ''}</AppText>
+                <AppText key={d.doseId} variant="secondary">{d.medicationDisplay ?? d.medication.code} · {d.record?.givenLate ? t.givenLate : t.status[d.status] ?? d.status} {time(d.record?.occurredAt)}{d.record?.reasonCode ? ` · ${pickLabel(pick.data, d.record.reasonCode, lang)}` : ''}</AppText>
               ))}
             </>
           )}

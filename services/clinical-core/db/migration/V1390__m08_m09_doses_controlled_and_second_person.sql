@@ -2,6 +2,10 @@
 -- 1. A dose that is too late. The first dose of an urgent or once-only order that passed its time limit can no longer be recorded. The prescriber may give
 --    ONE new time: medication_order_dose_replacements closes the missed dose and names the new one, in one transaction. No limit is changed. A closed
 --    dose takes no check and no record; a recorded dose is never replaced.
+--    "No record" does not say "not given": the prescriber confirms that the dose was not given, and gives a reason when the new time comes nearer to the next
+--    dose. Both stay on the row. A dose given in time and typed in later is checked at the time it was given (medication_dose_checks.given_at).
+--    A dose that was REALLY given after the limit is a fact and gets its record: given_late on the check and on the record, with the real time and a reason.
+--    It then counts as given: no new time replaces it, and the prescriber sees it.
 -- 2. A new allergy at a reassessment. When the medicine matches an allergy recorded after the signing, the reassessment keeps the match and the
 --    prescriber's reason, and clears the order only with that reason (the rule of V1357 at signing).
 -- 3. Controlled medicines. An order version keeps the formulary's restriction CONTROLLED. medication_controlled_names() also recognises them by name, so
@@ -35,6 +39,10 @@ CREATE TABLE medication_order_dose_replacements (
  replaced_by uuid NOT NULL,
  replaced_at timestamptz NOT NULL,
  authorization_ref text NOT NULL CHECK (authorization_ref ~ '^[A-Za-z0-9][A-Za-z0-9:/_.\-]{5,255}$'),
+ not_given_confirmed boolean NOT NULL CHECK (not_given_confirmed),   -- the prescriber says that the missed dose was not given
+ next_due_at timestamptz,                                             -- the dose that follows the new one; NULL when there is none
+ gap_reason text CHECK (length(btrim(gap_reason)) BETWEEN 2 AND 300),
+ CHECK ((next_due_at IS NULL) = (gap_reason IS NULL)),                -- a shorter gap is the prescriber's decision, with a reason
  PRIMARY KEY (tenant_id, missed_dose_id),
  UNIQUE (tenant_id, new_dose_id),
  UNIQUE (tenant_id, order_id),   -- one new time for each order
@@ -45,6 +53,48 @@ CREATE TABLE medication_order_dose_replacements (
 );
 COMMENT ON TABLE medication_order_dose_replacements IS 'A first dose that was too late to give and the one new time the prescriber gave for it (V1390). Append-only';
 CREATE INDEX medication_order_dose_replacements_order ON medication_order_dose_replacements (tenant_id, facility_id, order_id);
+ALTER TABLE medication_dose_checks ADD COLUMN given_at timestamptz;
+ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_given_at_check CHECK (given_at <= checked_at);
+COMMENT ON COLUMN medication_dose_checks.given_at IS 'The time of giving that the nurse stated and the check judged; NULL when the check was made for a dose about to be given (V1390)';
+-- The right time was not kept, and the row says so; it never passes for a dose given in time.
+ALTER TABLE medication_dose_checks ADD COLUMN given_late boolean NOT NULL DEFAULT false;
+ALTER TABLE medication_dose_checks DROP CONSTRAINT medication_dose_checks_right_time_check;
+ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_right_time_check CHECK (right_time <> given_late);
+ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_given_late_check CHECK (NOT given_late OR given_at IS NOT NULL);
+ALTER TABLE medication_dose_records ADD COLUMN given_late boolean NOT NULL DEFAULT false;
+ALTER TABLE medication_dose_records ADD CONSTRAINT medication_dose_records_given_late_check CHECK (NOT given_late OR (outcome = 'ADMINISTERED' AND late_reason_code IS NOT NULL));
+COMMENT ON COLUMN medication_dose_records.given_late IS 'The dose was given after the late limit of the administration policy; occurred_at is the real time and late_reason_code says why (V1390)';
+CREATE FUNCTION medication_dose_records_given_late_guard() RETURNS trigger LANGUAGE plpgsql AS $guard$
+BEGIN
+ IF NEW.given_late AND NEW.entry_mode <> 'DOWNTIME' AND NOT EXISTS (SELECT 1 FROM medication_dose_checks k WHERE k.tenant_id = NEW.tenant_id
+   AND k.facility_id = NEW.facility_id AND k.check_id = NEW.check_id AND k.dose_id = NEW.dose_id AND k.given_late AND k.given_at = NEW.occurred_at) THEN
+  RAISE EXCEPTION 'a dose given late is recorded with the time that was stated and checked' USING ERRCODE = '23514';
+ END IF;
+ RETURN NEW;
+END
+$guard$;
+REVOKE ALL ON FUNCTION medication_dose_records_given_late_guard() FROM PUBLIC;
+CREATE TRIGGER medication_dose_records_given_late_guard BEFORE INSERT ON medication_dose_records FOR EACH ROW EXECUTE FUNCTION medication_dose_records_given_late_guard();
+-- For reading: the time a dose was given, as corrected, and whether that was after the limit. NULL and false for a dose without a record of giving or entered in error.
+CREATE FUNCTION medication_dose_given_at(t uuid, dose uuid) RETURNS timestamptz LANGUAGE sql STABLE SET search_path = public, pg_temp AS $given$
+ SELECT COALESCE((SELECT k.occurred_at FROM medication_dose_corrections k WHERE k.tenant_id = r.tenant_id AND k.dose_id = r.dose_id AND k.occurred_at IS NOT NULL
+   ORDER BY k.correction_seq DESC LIMIT 1), r.occurred_at)
+  FROM medication_dose_records r WHERE r.tenant_id = t AND r.dose_id = dose AND r.outcome = 'ADMINISTERED'
+   AND NOT EXISTS (SELECT 1 FROM medication_dose_corrections e WHERE e.tenant_id = r.tenant_id AND e.dose_id = r.dose_id AND e.kind = 'ENTERED_IN_ERROR')
+$given$;
+CREATE FUNCTION medication_dose_given_late(t uuid, dose uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path = public, pg_temp AS $given$
+ SELECT COALESCE((SELECT COALESCE(
+   (SELECT medication_dose_is_late(t, d.scheduled_at, medication_dose_given_at(t, dose)) FROM medication_order_doses d WHERE d.tenant_id = t AND d.dose_id = dose
+     AND medication_dose_given_at(t, dose) <> r.occurred_at),   -- the time was corrected afterwards
+   r.given_late) FROM medication_dose_records r WHERE r.tenant_id = t AND r.dose_id = dose AND medication_dose_given_at(t, dose) IS NOT NULL), false)
+$given$;
+-- For the prescriber's list: the time of the last dose given of an order, only when it was given late.
+CREATE FUNCTION medication_order_given_late_at(t uuid, ordered uuid) RETURNS timestamptz LANGUAGE sql STABLE SET search_path = public, pg_temp AS $given$
+ SELECT CASE WHEN medication_dose_given_late(t, last.dose_id) THEN last.at END
+  FROM (SELECT d.dose_id, medication_dose_given_at(t, d.dose_id) AS at FROM medication_order_doses d WHERE d.tenant_id = t AND d.order_id = ordered) last
+  WHERE last.at IS NOT NULL ORDER BY last.at DESC LIMIT 1
+$given$;
+REVOKE ALL ON FUNCTION medication_dose_given_at(uuid,uuid), medication_dose_given_late(uuid,uuid), medication_order_given_late_at(uuid,uuid) FROM PUBLIC;
 ALTER TABLE medication_order_dose_replacements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE medication_order_dose_replacements FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON medication_order_dose_replacements FROM PUBLIC;
@@ -64,6 +114,10 @@ BEGIN
  IF EXISTS (SELECT 1 FROM medication_order_doses e WHERE e.tenant_id = NEW.tenant_id AND e.order_id = NEW.order_id
    AND e.scheduled_at < fresh.scheduled_at AND e.dose_id <> missed.dose_id) THEN
   RAISE EXCEPTION 'only the first dose gets a new time, before the next dose' USING ERRCODE = '23514';
+ END IF;
+ IF NEW.next_due_at IS DISTINCT FROM (SELECT min(n.scheduled_at) FROM medication_order_doses n WHERE n.tenant_id = NEW.tenant_id AND n.order_id = NEW.order_id
+   AND n.scheduled_at > fresh.scheduled_at) THEN
+  RAISE EXCEPTION 'the next dose is not the one the prescriber saw' USING ERRCODE = '23514';
  END IF;
  IF EXISTS (SELECT 1 FROM medication_dose_records r WHERE r.tenant_id = NEW.tenant_id AND r.dose_id = NEW.missed_dose_id) THEN
   RAISE EXCEPTION 'a recorded dose is never replaced' USING ERRCODE = '23514';

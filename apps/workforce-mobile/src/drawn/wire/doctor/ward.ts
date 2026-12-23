@@ -166,7 +166,7 @@ const tellDoctorFields: FormWire['fields'] = [PATIENT, { l: 'What is wrong|Ce qu
 /** A nurse's message about a patient, seen by the patient's doctor. */
 export async function reportToDoctor(ctx: Ctx, patientId: string, encounterId: string, note: string, key: string) {
   await told(ctx, () => mx.command('clinical', 'POST', 'clinical/nursing/doctor-reports', { commandId: key, patientId, kind: 'WARD_CONCERN', ...(encounterId ? { encounterId } : {}), note: note.trim().slice(0, 1000) }, key));
-  return sent('The doctor has been told.|Le médecin est prévenu.');
+  return sent('Message sent to the doctor. If it is urgent, call them as well.|Message envoyé au médecin. En cas d’urgence, appelez-le aussi.');
 }
 const tellDoctor: FormWire = { fields: tellDoctorFields, note: 'The message goes to the patient’s doctor. In an emergency, call as well.|Le message va au médecin du patient. En cas d’urgence, appelez aussi.', submit: ({ values, key, ctx }) => reportToDoctor(ctx, values[0], '', values[1], key) };
 const reportDeath: FormWire = {
@@ -178,7 +178,7 @@ const reportDeath: FormWire = {
   check: (v) => ((hospitalInstant(typedDate(hospitalToday()), v[0]) ?? '') > new Date().toISOString() ? ['This time has not come yet today.|Cette heure n’est pas encore passée aujourd’hui.'] : []),
   async submit({ values, row, key, ctx }) {
     await told(ctx, () => mx.command('clinical', 'POST', 'clinical/nursing/death-reports', { commandId: key, patientId: ids(row).patientId, foundAt: hospitalInstant(typedDate(hospitalToday()), values[0]), observations: values[1].trim(), colleaguePresent: values[2] === 'Yes' ? 'Yes / Oui' : 'No / Non' }, key));
-    return sent('The doctor has been told and will come to confirm.|Le médecin est prévenu et vient confirmer.');
+    return sent('Report sent to the doctor. Call them as well, so that they come to confirm.|Signalement envoyé au médecin. Appelez-le aussi pour qu’il vienne confirmer.');
   },
 };
 const roundSheet = doc(async (ctx, row) => {
@@ -296,7 +296,7 @@ const reaction: FormWire & When = {
       category: 'NOT_YET_KNOWN', severity: SEVERITY.find(([, l]) => en(l) === values[n])?.[0] ?? '', signs: SIGNS.filter((_, i) => values[i] === 'yes').map(([c]) => c).sort(),
       onsetAt: new Date(sendTime(key) - (num(values[n + 2]) ?? 0) * 60_000).toISOString(), transfusionStopped: values[n + 1] === 'Yes', note: values[n + 3]?.trim().slice(0, 500) || null,
     } }, key));
-    return sent('Reaction reported. The blood bank and the doctor are told.|Réaction signalée. La banque de sang et le médecin sont prévenus.');
+    return sent('Reaction recorded. Call the doctor and the blood bank now.|Réaction enregistrée. Appelez maintenant le médecin et la banque de sang.');
   },
 };
 /** The same report sent again must say the same moment, or the hospital would take it for another one. */

@@ -15,7 +15,8 @@ const scenarios=[];let context,assertionGroups=0;
 try{
  const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),navigation=path.join(temporary,"navigation.cjs"),entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,'const ts=require('+JSON.stringify(require.resolve("typescript"))+');module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};');
- await writeFile(css,'module.exports=function(source){return "const style=document.createElement(\'style\');style.textContent="+JSON.stringify(source.replace(/:global\\(([^)]*)\\)/g,"$1"))+";document.head.append(style);export default new Proxy({}, {get:(_,key)=>String(key)});";};');
+ // As in the application, a class name of a module file is its own ("shell_app-shell"): the .shell and .main of globals.css never lay out the frame.
+ await writeFile(css,'module.exports=function(source){const own=this.resourcePath.endsWith(".module.css")?"_"+require("node:path").basename(this.resourcePath,".module.css"):"";const text=source.split(/(:global\\([^)]*\\))/).map(part=>part.startsWith(":global(")?part.slice(8,-1):part.replace(/\\.([A-Za-z_][\\w-]*)/g,(all,name)=>all+own)).join("");return "const style=document.createElement(\'style\');style.textContent="+JSON.stringify(text)+";document.head.append(style);export default new Proxy({}, {get:(_,key)=>String(key)+"+JSON.stringify(own)+"});";};');
  await writeFile(link,'const React=require('+JSON.stringify(reactRoot)+');module.exports=React.forwardRef(function Link({children,onClick,...props},ref){return React.createElement("a",{...props,ref,onClick:event=>{onClick?.(event);if(event.defaultPrevented)return;event.preventDefault();if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;window.__route(props.href);}},children);});');
  await writeFile(navigation,'exports.usePathname=()=>location.pathname;exports.useSearchParams=()=>new URLSearchParams(location.search);exports.useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});');
  await writeFile(entry,[
@@ -63,7 +64,7 @@ try{
    const width=nominalWidth/zoom,height=900/zoom,touch=width<768?48:44;
    await setLayoutSize(width,height);await page.evaluate(()=>window.__route("/workforce/clinical-notes/clinical-workspace"));
    await page.evaluate(language=>window.__lang(language),language);
-   await page.locator('.shell[lang="'+language+'"]').waitFor();
+   await page.locator('.shell_app-shell[lang="'+language+'"]').waitFor();
    await expanded("false");
    assert.equal(await menu.count(),1,"one Menu button at a time");
    const metrics=await page.evaluate(()=>({layoutWidth:innerWidth,layoutHeight:innerHeight,devicePixelRatio,visualScale:visualViewport.scale,baseFontSize:getComputedStyle(document.documentElement).fontSize}));

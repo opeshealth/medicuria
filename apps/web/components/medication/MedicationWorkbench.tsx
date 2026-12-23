@@ -26,6 +26,7 @@ import {FormularyPicker} from "./FormularyPicker";
 import {TerminologyPicker} from "./TerminologyPicker";
 import {RoutePicker} from "./RoutePicker";
 import {matchReasonReady,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
+import {GAP_REASON_MAX,gapMinutes,gapReasonReady,gapWords} from "../../lib/medication/dose-gap.mjs";
 import {reasonNeeded,unknownInputs,unknownTick} from "../../lib/medication/unknown-inputs.mjs";
 import {AllergyMatchNotice,AllergyReading,StoredAllergyReading,type AllergyChoice,type StoredReading} from "./AllergyReading";
 import {routeWords} from "../../lib/medication/route-words.mjs";
@@ -54,11 +55,11 @@ import {PatientContextBar} from "../encounters/PatientContext";
  * No drug, dose, unit, route or reason suggestion or default value lives in this file.
  */
 export type MedicationScreen="M08-S01"|"M08-S02"|"M08-S03"|"M08-S04"|"M08-S05"|"M08-S06"|"M08-S07";
-type Row={orderId:string;patientId:string;status:string;version:number;prescriberId:string;updatedAt:string;medication:string;priority:string;reviewRequired:boolean;currentRevision:number;assessedRevision:number|null;openStop:boolean;changedInputs?:{safetyRevision:number;writerModule:string;inputIds:string}[]};
+type Row={orderId:string;patientId:string;status:string;version:number;prescriberId:string;updatedAt:string;medication:string;priority:string;reviewRequired:boolean;currentRevision:number;assessedRevision:number|null;openStop:boolean;givenLateAt?:string|null;changedInputs?:{safetyRevision:number;writerModule:string;inputIds:string}[]};
 type Assessment={assessmentId:string;orderVersion:number;kind:string;safetyRevision:number;postRevision:number|null;rulePackageVersion:number;rulePackageHash:string;outcome:string;missingInputIds:string;staleInputIds:string;inputVersions:{inputId:string;entityVersion:number|null;state:string;missing:boolean;stale:boolean}[];findings:{code:string;severity:string;detailRef:string}[];overrideReasonCode:string|null;recordedAt:string;acceptedUnknownInputs?:string[]};
 type Fulfil={ticketId:string;dispenseId:string;quantity:string;unitCode:string;expiresAt:string;decision:string|null;denialCode:string|null;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnitCode:string|null;stopReason:string|null;stopResolution:string|null};
 type Coding={system:string;code:string};type FhirQty={value:number;system:string;code:string};
-type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;allergyMatches?:AllergyMatch[];allergyMatchReasonRequired?:boolean;missedDose?:{doseId:string;scheduledAt:string;nextDoseAt:string|null}|null;unknownInputsAllowed?:boolean;
+type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;allergyMatches?:AllergyMatch[];allergyMatchReasonRequired?:boolean;missedDose?:{doseId:string;scheduledAt:string;nextDoseAt:string|null}|null;givenLate?:{doseId:string;scheduledAt:string;givenAt:string;reasonCode:string|null;recordedBy:string;nextDoseAt:string|null}[];unknownInputsAllowed?:boolean;
  fhir:{medicationReference:{reference:string;display:string};priority:string;dosageInstruction:{asNeededBoolean:boolean;route:{coding:Coding[]};timing:{code:{coding:Coding[]}};doseAndRate:{doseQuantity:FhirQty}[]}[];dispenseRequest?:{quantity?:FhirQty;expectedSupplyDuration?:FhirQty}};
  versions:{version:number;status:string;reasonCode:string|null;effectiveAt:string|null;recordedBy:string;recordedAt:string}[];assessments:Assessment[];fulfilment:Fulfil[];administrations:null};
 type Line={sourceType:string;sourceRef:string;formularyEntryId:string;formularyVersion:string;reportedText:string;doseText:string;lastDoseAt:string;discrepancy:boolean;discrepancyNote:string;disposition:string};
@@ -168,7 +169,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [allergyRead,setAllergyRead]=useState<AllergyChoice>({ready:false});const [allergyTurn,setAllergyTurn]=useState(0);
  /** Why this order goes on although its medicine matches a recorded allergy; kept for that order only. */
  const [again,setAgain]=useState<{row:Row;matches:AllergyMatch[];why:string}|null>(null);   // a reassessment that waits for the reason, because of a matching allergy
- const [newTime,setNewTime]=useState("");   // the new time for a missed first dose
+ const [newTime,setNewTime]=useState(""),[notGiven,setNotGiven]=useState(""),[gapWhy,setGapWhy]=useState("");   // the new time for a missed first dose
  const [matchWhy,setMatchWhy]=useState<{order:string;text:string}>({order:"",text:""});const [formulation,setFormulation]=useState("");
  const [ixChoice,setIxChoice]=useState<InteractionChoice>({ready:false});const [ixScreen,setIxScreen]=useState<InteractionScreen|null>(null);
  const [dxRetry,setDxRetry]=useState(0);
@@ -241,8 +242,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const name=usePatientNames([editor.patient,detail?.patientId,...(rows??[]).map(r=>r.patientId),...(review?.held??[]).map(h=>h.patientId)]);
  const staff=useStaffNames(),who=(id:string|null|undefined)=>staffName(staff,id,lang);
  const contentReview=()=>run(async()=>{setReview(null);const r=await send<Review>("content-review","contentReview",{});if(r){setReview(r);const q=await medicationCall<{items:Row[]}>("GET","queue");if(q.ok)setRows(q.data.items);}});
- const loadDetail=async(id=order)=>{if(!uuid.test(id.trim()))return fail("not_found");const r=await medicationCall<Detail>("GET","detail/"+id.trim());if(r.ok)setDetail(r.data);else fail(r.error);};
- const loadRecons=async(id=patient)=>{if(!uuid.test(id.trim()))return setError(t("invalid"));setReconFail(null);const r=await medicationCall<{items:Recon[]}>("GET","reconciliations/"+id.trim());if(r.ok){setRecons(r.data.items);setReconRead(true);}else{setRecons([]);setReconRead(false);setReconFail({status:r.status,code:r.error});fail(r.error);}};
+ /** Only the answer about the prescription or patient asked for last is shown. */
+ const detailAsked=useRef(""),reconAsked=useRef("");
+ const loadDetail=async(id=order)=>{if(!uuid.test(id.trim()))return fail("not_found");detailAsked.current=id;const r=await medicationCall<Detail>("GET","detail/"+id.trim());if(detailAsked.current!==id)return;if(r.ok)setDetail(r.data);else fail(r.error);};
+ const loadRecons=async(id=patient)=>{if(!uuid.test(id.trim()))return setError(t("invalid"));setReconFail(null);reconAsked.current=id;const r=await medicationCall<{items:Recon[]}>("GET","reconciliations/"+id.trim());if(reconAsked.current!==id)return;if(r.ok){setRecons(r.data.items);setReconRead(true);}else{setRecons([]);setReconRead(false);setReconFail({status:r.status,code:r.error});fail(r.error);}};
  useEffect(()=>{if(screen!=="M08-S02"&&screen!=="M08-S03")void readRows();/* eslint-disable-next-line react-hooks/exhaustive-deps */},[screen]);
  useEffect(()=>{if(autoOrder){const id=autoOrder;setAutoOrder("");void run(()=>loadDetail(id));}/* eslint-disable-next-line react-hooks/exhaustive-deps */},[autoOrder]);
  // Unsaved prescription or reconciliation input: the browser asks before refresh/close, and the M08 links ask before leaving.
@@ -270,8 +273,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const set=(k:keyof Editor)=>(v:string)=>setEditor(e=>({...e,[k]:v}));
  const setLine=(i:number,patch:Partial<Line>)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,...patch}:l));
 /** Another patient: nothing read or entered for the previous one stays on screen. */
- const choosePatient=(id:string)=>{setPatient(id);setEncounter("");setRecons([]);setReconRead(false);setReconFail(null);setLines([blankLine()]);if(screen==="M08-S02"&&id)void run(()=>loadRecons(id));};
- const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setNewTime("");setError("");setOverride("");setIxScreen(null);setIxChoice({ready:false});if(id)void run(()=>loadDetail(id));};
+ const choosePatient=(id:string)=>{reconAsked.current=id;setPatient(id);setEncounter("");setRecons([]);setReconRead(false);setReconFail(null);setLines([blankLine()]);if(screen==="M08-S02"&&id)void run(()=>loadRecons(id));};
+ const chooseOrder=(id:string)=>{detailAsked.current=id;setOrder(id);setDetail(null);setNewTime("");setNotGiven("");setGapWhy("");setError("");setOverride("");setIxScreen(null);setIxChoice({ready:false});if(id)void run(()=>loadDetail(id));};
  const orderLink=(id:string,patient:string)=><Link className="button-open" href={here("M08-S05")} onClick={go(here("M08-S05"),{order:id})} data-m08-order-link="M08-S05" aria-label={t("open")+": "+patient}><ChevronRight className="icon-sm" aria-hidden="true"/>{t("open")}</Link>;
  const clinicalHref=(target:"M05-S01"|"M05-S02",patientId:string,encounterId:string)=>{const qs=new URLSearchParams({patientId,encounterId}).toString();return `${screenPath(target)}?${qs}`;};
  const carryClinical=(patientId:string,encounterId:string,forM08=false)=>{setEncounterContext({patient:patientId,encounter:encounterId});setPatientHandoff(patientId);if(forM08)handOff({patient:patientId});};
@@ -323,7 +326,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <td data-label={t("patient")} data-primary=""><b>{name(r.patientId)}</b><small>{stateLabel(r.priority,lang)}</small></td>
     <td data-label={t("medication")}>{r.medication}</td>
     <td data-label={t("prescriber")}>{who(r.prescriberId)}</td>
-    <td data-label={t("status")}><span className={drawn.pill} data-tone={r.status==="AUTHORIZED"?"good":r.status==="HELD"?"warning":"neutral"}>{label(lang,"st",r.status)}</span>{r.reviewRequired&&<> <span className={drawn.pill} data-tone="warning">{t("review")}</span></>}</td>
+    <td data-label={t("status")}><span className={drawn.pill} data-tone={r.status==="AUTHORIZED"?"good":r.status==="HELD"?"warning":"neutral"}>{label(lang,"st",r.status)}</span>{r.reviewRequired&&<> <span className={drawn.pill} data-tone="warning">{t("review")}</span></>}{r.givenLateAt&&<> <span className={drawn.pill} data-tone="warning">{t("givenLate")} · {showTime(r.givenLateAt)}</span></>}</td>
     <td data-action=""><button type="button" className={"button-open "+drawn.rowAction} aria-pressed={r.orderId===order} onClick={()=>chooseOrder(r.orderId)}><FileText aria-hidden="true"/>{r.orderId===order?DRAWN[lang].opened:DRAWN[lang].open}</button></td>
    </tr>)}</tbody></table></div>}
  </section>;
@@ -342,7 +345,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const columns:Column<Row>[]=[
   {key:"patient",label:t("patient"),render:r=><strong style={wrap}>{name(r.patientId)}</strong>},
   {key:"medication",label:t(screen==="M08-S07"?"affectedOrder":"medication"),render:r=><><span style={wrap}>{r.medication}</span><span className="actions">{orderLink(r.orderId,name(r.patientId))}<RecordLink href={recordPath("prescription",r.orderId)} label={DETAIL_TEXT[lang].openRecord}/></span></>},
-  {key:"status",label:t("status"),render:r=><Badge tone={r.status==="AUTHORIZED"?"good":r.status==="HELD"?"warning":undefined}>{label(lang,"st",r.status)}</Badge>},
+  {key:"status",label:t("status"),render:r=><><Badge tone={r.status==="AUTHORIZED"?"good":r.status==="HELD"?"warning":undefined}>{label(lang,"st",r.status)}</Badge>{r.givenLateAt&&<> <Badge tone="warning">{t("givenLate")} · {showTime(r.givenLateAt)}</Badge></>}</>},
   {key:"priority",label:t("priority"),render:r=><Badge tone={priorityTone(r.priority)}>{stateLabel(r.priority,lang)}</Badge>},
   {key:"prescriber",label:t(screen==="M08-S07"?"responsible":"prescriber"),render:r=><span style={wrap}>{who(r.prescriberId)}</span>},
   ...(screen==="M08-S07"?[
@@ -490,15 +493,27 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {detail.highAlert&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
    </div></section>}
    {detail&&<section className={styles.panel} aria-labelledby="md-iss"><h2 id="md-iss">{t("issueDoses")}</h2>
+   {/* Recorded by the nurse as given after the time limit. The gap to the next dose is counted from the real time. */}
+   {!!detail.givenLate?.length&&<ul data-given-late="">{detail.givenLate.map((late,i)=>{const gap=i===0?gapMinutes(late.givenAt,late.nextDoseAt):null;
+     return <li key={late.doseId}><Badge tone="warning">{t("givenLate")}</Badge> {t("givenLateLine").replace("{due}",showTime(late.scheduledAt)).replace("{at}",showTime(late.givenAt)).replace("{why}",late.reasonCode?stateLabel(late.reasonCode,lang):"-")} {who(late.recordedBy)}
+      {i===0&&late.nextDoseAt&&<p role="status"><CircleAlert aria-hidden="true"/> <strong>{gap===null?t("givenLatePast").replace("{next}",showTime(late.nextDoseAt))
+       :t("givenLateGap").replace("{gap}",gapWords(gap,lang==="fr")).replace("{next}",showTime(late.nextDoseAt)).replace("{plan}",gapWords(gapMinutes(late.scheduledAt,late.nextDoseAt)??0,lang==="fr"))}</strong></p>}</li>;})}</ul>}
    {detail.status==="AUTHORIZED"&&detail.missedDose&&<form className="form-stack" noValidate aria-labelledby="md-missed-h" onSubmit={e=>{e.preventDefault();
      const missed=detail.missedDose,iso=newTime?facilityInputToIso(newTime):null;
      if(!missed||!iso){setError(t("needTimes"));return;}
-     void run(async()=>{if(await send("newtime-"+missed.doseId+iso,"doses/"+detail.orderId,{ifVersion:detail.version,scheduledTimes:[iso],replacesDoseId:missed.doseId})){setNewTime("");setStatus(t("newTimeSaved"));await loadDetail(detail.orderId);}});}}>
+     if(notGiven!==missed.doseId){setError(t("e_not_given_unconfirmed"));return;}
+     if(missed.nextDoseAt&&!gapReasonReady(gapWhy)){setError(t("e_gap_reason_required"));return;}
+     void run(async()=>{if(await send("newtime-"+missed.doseId+iso,"doses/"+detail.orderId,{ifVersion:detail.version,scheduledTimes:[iso],replacesDoseId:missed.doseId,notGivenConfirmed:true,...(missed.nextDoseAt?{gapReason:gapWhy.trim()}:{})})){setNewTime("");setNotGiven("");setGapWhy("");setStatus(t("newTimeSaved"));await loadDetail(detail.orderId);}});}}>
     <h3 id="md-missed-h">{t("missedDose")}</h3>
     <p>{t("missedDoseHint")}</p>
     <p className={styles.muted}>{t("missedDue")}: <time dateTime={detail.missedDose.scheduledAt}>{showTime(detail.missedDose.scheduledAt)}</time>{detail.missedDose.nextDoseAt&&<> · {t("missedNext")}: <time dateTime={detail.missedDose.nextDoseAt}>{showTime(detail.missedDose.nextDoseAt)}</time></>} · {getFacilityZoneLabel(lang)}</p>
     <FacilityDateTimeInput id="md-newtime" label={t("newTime")} lang={lang} required value={newTime} onChange={setNewTime}/>
-    <div className={styles.actions}><button className="button" type="submit" disabled={busy||!newTime}><Clock aria-hidden="true"/>{t("newTimeSubmit")}</button></div></form>}
+    {(()=>{const missed=detail.missedDose!,gap=gapMinutes(newTime?facilityInputToIso(newTime):null,missed.nextDoseAt);if(gap===null||!missed.nextDoseAt)return null;
+     return <p role="status"><CircleAlert aria-hidden="true"/> <strong>{t("gapWarn").replace("{gap}",gapWords(gap,lang==="fr")).replace("{next}",showTime(missed.nextDoseAt)).replace("{plan}",gapWords(gapMinutes(missed.scheduledAt,missed.nextDoseAt)??0,lang==="fr"))}</strong></p>;})()}
+    {detail.missedDose.nextDoseAt&&<KitField label={t("gapReason")} lang={lang} required><input id="md-gap-why" type="text" autoComplete="off" required maxLength={GAP_REASON_MAX} value={gapWhy} onChange={e=>setGapWhy(e.target.value)}/></KitField>}
+    {/* The tick belongs to this dose: another order starts without it. */}
+    <CheckField id="md-not-given" lang={lang} required label={t("notGivenTick")} checked={notGiven===detail.missedDose.doseId} onChange={v=>setNotGiven(v?detail.missedDose!.doseId:"")}/>
+    <div className={styles.actions}><button className="button" type="submit" disabled={busy||!newTime||notGiven!==detail.missedDose.doseId||(detail.missedDose.nextDoseAt!==null&&!gapReasonReady(gapWhy))}><Clock aria-hidden="true"/>{t("newTimeSubmit")}</button></div></form>}
    {detail.status!=="AUTHORIZED"?<StateMessage kind="unavailable" message={t("issueOnlyAuthorized")}/>:<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
      const times=doseTimes.map(x=>x?facilityInputToIso(x):null);
      if(times.some(x=>!x)||new Set(times).size!==times.length){setError(t("needTimes"));return;}

@@ -48,7 +48,7 @@ public class IntegrationApplication{
    UUID id=UUID.fromString(jwt.getSubject()),cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell")),
     facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> ps=jwt.getClaimAsStringList("medicuria_permissions");
-   if(ps==null||ps.isEmpty()||ps.size()>64||new HashSet<>(ps).size()!=ps.size()||
+   if(ps==null||ps.isEmpty()||ps.size()>512||new HashSet<>(ps).size()!=ps.size()||
      !PERMISSIONS.containsAll(ps))throw new Problem("grant_denied");
    Number exp=jwt.getClaim("medicuria_grant_expires");
    if(exp==null||exp.longValue()<=now.getEpochSecond()||exp.longValue()>now.getEpochSecond()+900)

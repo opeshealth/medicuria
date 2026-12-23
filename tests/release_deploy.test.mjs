@@ -17,7 +17,14 @@ const posix=p=>p.replaceAll("\\","/").replace(/^([A-Za-z]):/,(_,d)=>process.plat
 // Every call is written to $FAKE/calls in one line; what a service runs is kept in $FAKE/image-<service>.
 const DOCKER=String.raw`#!/usr/bin/env bash
 RUNS=" staff-signin oidc-issuer operations-core privacy-core clinical-core pharmacy-core hr-payroll-core m07-nutrition-delivery audit-core audit-relay portal-core tls-edge web "
-F=$FAKE; all="$*"; note() { echo "$*" >> "$F/calls"; }
+F=$FAKE; all="$*"
+note() {
+  echo "$*" >> "$F/calls"
+  # A step that takes a moment, and the signal in the middle of it, to the script that was started ($FAKE/started), once.
+  if [ -n "$SIGNAL" ] && [ "$*" = "$SIGNAL_AT" ] && [ ! -f "$F/signalled" ] && { [ -z "$SIGNAL_AFTER" ] || grep -qx "$SIGNAL_AFTER" "$F/calls"; }; then
+    : > "$F/signalled"; echo "signal sent" >> "$F/calls"; kill -s "$SIGNAL" "$(cat "$F/started")"; command -p sleep 1; echo "step finished" >> "$F/calls"
+  fi
+}
 case "$MEDICURIA_DEPLOY_OFFLINE $all" in "1 login"*|"1 manifest"*|"1 pull"*|"1 compose"*" pull --quiet"*) note REGISTRY ;; esac
 case "$1 $2" in
  "tag "*) [ -n "$BUILDING" ] || { [ "$2" != gone ] || exit 1; echo "$2" > "$F/recorded-$(tr -c "a-z0-9\n" _ <<<"$3")"; exit 0; }; case "$BUILDING" in 1) i=\${3#*medicuria-}; note "docker $all"; cat "$F/label-\${2}" 2>/dev/null > "$F/label-\${i%%:*}" || echo "$2" > "$F/label-\${i%%:*}" ;; esac; exit 0 ;;
@@ -32,7 +39,7 @@ case "$1" in
  info) exit 0 ;;
  rm) note "docker $all"; exit 0 ;;
  ps) [ -z "$NO_CLINICIANS_STEP" ] || case "$all" in *service=job-clinicians-init*) exit 0 ;; esac; case "$all" in *health=unhealthy*) exit 0 ;; *working_dir*) echo "$F/old/deploy/synthetic"; exit 0 ;; esac
-     s=$(sed -n 's/.*compose.service=\([a-z0-9-]*\).*/\1/p' <<<"$all"); [[ "$RUNS" != *" $s "* ]] || echo "c-$s"; exit 0 ;;
+     s=$(sed -n 's/.*compose.service=\([a-z0-9-]*\).*/\1/p' <<<"$all"); if [ -n "$ALSO_LOST_AFTER" ] && [ "$s" = "$ALSO" ]; then grep -qx "$ALSO_LOST_AFTER" "$F/calls" || echo "c-$s"; exit 0; fi; [[ "$RUNS" != *" $s "* ]] || echo "c-$s"; exit 0 ;;
  inspect) s=\${@: -1}; s=\${s#c-}; img=$(cat "$F/image-$s" 2>/dev/null || echo old)
    case "$3" in '{{.Image}}') echo "$img" ;; '{{.Config.Image}}@{{.Image}}') echo "medicuria/$s@$img" ;;
      *State.StartedAt*) case "$s" in *-init|*-authority) echo "exited none 0 2026-01-01T00:00:00Z" ;; *) echo "running healthy 0 2026-01-01T00:00:00Z" ;; esac ;; *) echo 0 ;; esac; exit 0 ;;
@@ -78,7 +85,7 @@ const FILES={ // service: [files of the release that runs, new files]
  "pharmacy-core":[["migration/V001__a.sql"],["migration/V568__w.sql"]],"hr-payroll-core":[["migration/V001__a.sql"],[]],
  "privacy-core":[["migration/V001__a.sql"],["migration/V011__a.sql"]],"specialty-core":[["migration/V001__a.sql"],[]],"portal-core":[["migration/V001__a.sql"],["migration/V561__c.sql"]],
  "audit-core":[["migration/V001__a.sql"],["migration/V008__s.sql"]],"staff-signin":[["migration/V001__a.sql"],[]]};
-function release({args=[],env={},extra=[],files={},after}={}){
+function release({args=[],env={},extra=[],files={},after,live}={}){
  const dir=mkdtempSync(join(tmpdir(),"release-")),put=(p,s)=>{mkdirSync(join(dir,p,".."),{recursive:true});writeFileSync(join(dir,p),s);};
  try{
   for(const d of ["release","synthetic"])cpSync(join(root,"deploy",d),join(dir,"new/deploy",d),{recursive:true});
@@ -99,12 +106,14 @@ function release({args=[],env={},extra=[],files={},after}={}){
   if(env.GONE)rmSync(join(dir,"new",env.GONE));
   for(const f of extra)put(`new/services/${f}`,"SELECT 1;\n");
   for(const [f,text] of Object.entries(files))put(f,text);
-  mkdirSync(join(dir,"backups"),{recursive:true});put("live.env","A=1\n");put("calls","");
+  mkdirSync(join(dir,"backups"),{recursive:true});mkdirSync(join(dir,"live-root"));put("live.env","A=1\nMEDICURIA_DEMO_LOGIN_FOR=everyone\n");put("calls","");
   put("bin/docker",DOCKER);put("bin/curl",'#!/usr/bin/env bash\n[ -z "$PAGE_DOWN" ] || { grep -q "$PAGE_DOWN" "$FAKE/calls" && { printf 502; exit 0; }; }\nprintf 200\n');put("bin/sleep","#!/bin/sh\nexit 0\n");
   put("first.sh",'PATH="$FAKE/bin:$PATH"\n');
+  put("start.sh",'echo $$ > "$FAKE/started"; exec bash "$@"\n'); // the process a signal is sent to
+  for(const f of ["deploy-release.sh"])cpSync(join(root,"deploy/live",f),join(dir,"new/deploy/live",f));
   for(const b of ["docker","curl","sleep"])chmodSync(join(dir,"bin",b),0o755);
   const run={encoding:"utf8",timeout:900000,env:{...process.env,PATH:join(dir,"bin")+delimiter+process.env.PATH,FAKE:posix(dir),BASH_ENV:posix(join(dir,"first.sh")),
-   MEDICURIA_SIGNIN_URL:"http://127.0.0.1:9/staff-signin/",FAIL_AT:"none",DUMP_LAST:"pharmacy_synthetic_test",MEDICURIA_SWAP_MODE:"recreate",MEDICURIA_LIVE_ENV:posix(join(dir,"live.env")),
+   MEDICURIA_SIGNIN_URL:"http://127.0.0.1:9/staff-signin/",FAIL_AT:"none",DUMP_LAST:"pharmacy_synthetic_test",MEDICURIA_SWAP_MODE:"recreate",MEDICURIA_LIVE_ROOT:posix(join(dir,"live-root")),MEDICURIA_LIVE_ENV:posix(join(dir,"live.env")),
    MEDICURIA_LIVE_BACKUP_DIR:posix(join(dir,"backups")),MEDICURIA_BASELINE_SERVICES:posix(join(dir,"old/services")),MEDICURIA_DEPLOY_MIN_FREE_GB:"0",...env}};
   // Nothing starts unless a bash inside a bash finds the pretend tools.
   put("which.sh","command -v docker curl; bash -c 'command -v docker curl'\n");
@@ -115,9 +124,11 @@ function release({args=[],env={},extra=[],files={},after}={}){
    put("backups/release-previous-1.env",["clinical_core","oidc_issuer"].map(s=>`IMAGE_${s}=x@old\n`).join("")+`PREVIOUS_MODE=local\nPREVIOUS_STACK=${posix(join(dir,"old/deploy/synthetic"))}\n`+(after.keep?`KEEP_SERVICE=${after.keep}\n`:"")+(env.RULES_NEW?"PAYMENT_RULES_NEW=1\n":""));
    for(const s of ["clinical-core","oidc-issuer"])put(`image-${s}`,"new\n");
   }
-  const r=spawnSync(bash,after?[join(dir,"new/deploy/release/rollback.sh").replaceAll("\\","/"),"--target","live"]:[join(dir,"new/deploy/release/deploy.sh").replaceAll("\\","/"),SHA,"--target","live",...(args.includes("--rehearse")?[]:["--baseline-ledger"]),...args],run);
+  const r=spawnSync(bash,after?[join(dir,"new/deploy/release/rollback.sh").replaceAll("\\","/"),"--target","live"]:[join(dir,"start.sh").replaceAll("\\","/"),...(live?[join(dir,"new/deploy/live/deploy-release.sh").replaceAll("\\","/"),SHA]:[join(dir,"new/deploy/release/deploy.sh").replaceAll("\\","/"),SHA,"--target","live"]),...(args.includes("--rehearse")?[]:["--baseline-ledger"]),...args],run);
+  // What still runs with the paths of this release (Git Bash and Linux both have /proc).
+  const left=env.SIGNAL?spawnSync(bash,["-c",'for p in /proc/[0-9]*; do [ "$p" = "/proc/$$" ] || tr "\\0" " " < "$p/cmdline" 2>/dev/null | grep -F "$1/" ; done; true',"x",posix(dir)],{encoding:"utf8"}).stdout.trim():"";
   const images=Object.fromEntries(readdirSync(dir).filter(f=>f.startsWith("image-")).map(f=>[f.slice(6),readFileSync(join(dir,f),"utf8").trim()]));
-  return {code:r.status,out:r.stdout+r.stderr,calls:readFileSync(join(dir,"calls"),"utf8").trim().split("\n").filter(Boolean),backups:readdirSync(join(dir,"backups")),states:readdirSync(join(dir,"backups")).filter(f=>f.startsWith("release-previous-2")).map(f=>readFileSync(join(dir,"backups",f),"utf8")),image:s=>images[s]??"old"};
+  return {left,link:existsSync(join(dir,"live-root/current")),code:r.status,out:r.stdout+r.stderr,calls:readFileSync(join(dir,"calls"),"utf8").trim().split("\n").filter(Boolean),backups:readdirSync(join(dir,"backups")),states:readdirSync(join(dir,"backups")).filter(f=>f.startsWith("release-previous-2")).map(f=>readFileSync(join(dir,"backups",f),"utf8")),image:s=>images[s]??"old"};
  }finally{rmSync(dir,{recursive:true,force:true});}
 }
 const inOrder=(calls,...want)=>{let at=-1;for(const w of want){const i=calls.indexOf(w,at+1);assert.ok(i>at,`${w} comes after the step before it\n${calls.join("\n")}`);at=i;}};
@@ -215,7 +226,35 @@ test("the list of release files names every file on the disk; when this fails: b
 test("the last check: a step that needs no container does not take a good release back, any other missing service does",()=>{
  let r=release({env:{NO_CLINICIANS_STEP:"1"}});assert.equal(r.code,0,r.out);assert.match(r.out,/job-clinicians-init\s+ready\s+no container needed/);
  assert.match(r.states[0],/^ATTEMPT=done$/m);
- r=release({env:{ALSO:"scheduling-core"}});assert.notEqual(r.code,0);assert.match(r.out,/WARNING: not ready already now[^]*scheduling-core\s+NOT-READY missing/);assert.equal(r.image("web"),"old");
+ // Missing already at the start: nothing is touched, not even a backup is made; a dry run says the same.
+ for(const args of [[],["--dry-run"]]){
+  r=release({args,env:{ALSO:"scheduling-core"}});
+  assert.notEqual(r.code,0);assert.match(r.out,/scheduling-core\s+NOT-READY missing[^]*FAILED: the running stack is not ready/);assert.deepEqual(r.calls,[]);assert.deepEqual(r.backups,[]);
+ }
+ // Lost during the release: the check at the end takes it back.
+ r=release({env:{ALSO:"scheduling-core",ALSO_LOST_AFTER:"up web"}});
+ assert.notEqual(r.code,0);assert.match(r.out,/scheduling-core\s+NOT-READY missing[^]*the whole stack is not ready/);assert.equal(r.image("web"),"old");
+});
+// The signal comes while a step runs that takes a moment and notes its own end: the step is finished, then the way back runs once, then nothing is left.
+for(const [signal,code] of [["HUP",129],["INT",130],["TERM",143]])test(`${signal} at three moments: the step at hand is finished, the way back runs exactly once, the exit code is ${code}`,()=>{
+ for(const [at,moment] of [["backup","before"],["up operations-core","between"],["token check new new","last"]]){
+  const live=moment==="between"; // once through deploy-release.sh, the way it is started on the server, with the signal to that script
+  const r=release({live,env:{SIGNAL:signal,SIGNAL_AT:at,SIGNAL_AFTER:moment==="last"?"up web":""}}),why=`${signal} ${moment}\n${r.out}\n${r.calls.join("\n")}`;
+  assert.equal(r.code,code,why);assert.equal(r.calls.filter(c=>c==="signal sent").length,1,why);assert.equal(r.calls.filter(c=>c==="step finished").length,1,why);
+  assert.equal(r.calls[r.calls.indexOf("signal sent")+1],"step finished",why);
+  assert.equal(r.left,"",why);assert.equal(r.out.split("STOPPED from outside").length,2,why);assert.equal(r.link,false,why);
+  assert.ok(r.backups.some(f=>f.startsWith("release-back-")),why);
+  const once=c=>assert.equal(r.calls.filter(x=>x===c).length,1,`${c}: ${why}`);
+  if(moment==="before"){
+   assert.match(r.out,/FAILED before any service was swapped/,why);assert.ok(!r.calls.some(c=>/^(up |migrate|rights)/.test(c)),why);
+   for(const s of r.states)assert.match(s,/^ATTEMPT=nothing changed$/m,why);
+  }else{
+   assert.equal(r.out.split("going back to the earlier services").length,2,why);once("rights restore");assert.match(r.states[0],/^ATTEMPT=open$/m,why);
+   for(const s of ["staff-signin","oidc-issuer","web"])assert.equal(r.image(s),"old",`${s}: ${why}`);
+   if(live){assert.ok(!r.calls.includes("migrate postgres clinical_synthetic_test"),why);assert.equal(r.image("operations-core"),"old",why);}
+   else assert.equal(r.image("clinical-core"),"new",why);
+  }
+ }
 });
 test("a second attempt after an unfinished one goes back to the state before the first, and starts the recorded image, not a tag",()=>{
  const files={"backups/release-previous-1.env":"IMAGE_clinical_core=x@before\nIMAGE_operations_core=x@before\nIMAGE_staff_signin=x@before\nPREVIOUS_MODE=local\nRIGHTS_BEFORE=1\nKEEP_SERVICE=operations-core\nKEEP_SERVICE=clinical-core\nPAYMENT_RULES_NEW=1\nATTEMPT=open\n",
@@ -247,6 +286,14 @@ test("the order: rehearsal, sign-in, billing before care, pharmacy, the log engi
  assert.equal(r.calls.filter(c=>c==="migrate postgres clinical_synthetic_test").length,1);
  assert.deepEqual(r.calls.slice(-2),["up web","token check new new"]);
  assert.match(r.out,/beds and billing: every patient/);assert.match(r.out,/portal choices: the relay is running/);assert.match(r.out,/merged patient records: the relay is switched on/);
+});
+test("the wider limit on rights: operations first, then the identity file, before the files that add rights; the job buttons are left as the hospital set them",()=>{
+ const init=readFileSync(join(root,"deploy/synthetic/init/identity-init.sh"),"utf8"),at=f=>{const i=init.indexOf(` ${f}_v1`);assert.ok(i>0,f);return i;};
+ assert.ok(at("job_roles")<at("rights_ceiling")&&at("rights_ceiling")<at("job_roles_activity_log")&&at("rights_ceiling")<at("job_roles_added_rights"));
+ const code=readFileSync(join(root,"deploy/release/deploy.sh"),"utf8").replaceAll("\r","");
+ inOrder(code.split("\n").map(l=>l.trim()),"migrate operations_synthetic_test","swap operations-core",'"${DC[@]}" run --rm --no-deps -T identity-init </dev/null',"swap m33-grant-sync",'swap "${G_CARE[@]}"');
+ for(const f of ["release/deploy.sh","release/rollback.sh","release/settings-check.sh","live/deploy-release.sh","live/rollback-release.sh"])assert.doesNotMatch(readFileSync(join(root,"deploy",f),"utf8"),/DEMO_LOGIN_FOR/,f);
+ assert.match(readFileSync(join(root,"deploy/synthetic/compose.live.yaml"),"utf8"),/MEDICURIA_DEMO_LOGIN_FOR: \$\{MEDICURIA_DEMO_LOGIN_FOR:-/);
 });
 test("a migration that the hospital's own data refuses is found on the copy: nothing on the running stack is touched",()=>{
  const r=release({env:{FAIL_AT:"copy clinical_synthetic_test"}});
@@ -301,7 +348,7 @@ test("a sign-in page that stops answering after a group goes back too",()=>{
  assert.ok(!r.calls.includes("migrate postgres clinical_synthetic_test"));assert.equal(r.calls.filter(c=>c==="up operations-core").length,2);
 });
 test("no script of the release removes a volume of the hospital or takes the stack down, and live refuses the failover files",()=>{
- for(const f of ["release/deploy.sh","release/rollback.sh","release/image-source.sh","live/deploy-release.sh","live/rollback-release.sh","live/build-images.sh"]){
+ for(const f of ["release/deploy.sh","release/rollback.sh","release/image-source.sh","release/shielded.sh","live/deploy-release.sh","live/rollback-release.sh","live/build-images.sh"]){
   const code=readFileSync(join(root,"deploy",f),"utf8").split("\n").filter(l=>!l.trim().startsWith("#")).join("\n");
   // The one exception: the volumes of a rehearsal, whose name is checked twice.
   const guarded=code.replace(/\[\[ "\$PROJECT" =~ \^medicuria-rehearsal-[^\n]+\|\| return 0([\s\S]*?)case "\$v" in "\$PROJECT"_\*\) docker volume rm "\$v"/,"$1");

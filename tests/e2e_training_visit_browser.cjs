@@ -384,9 +384,13 @@ async function nurseSigns(at, s, viewport) {
   await page.locator("[data-nurse-triage-toast]").filter({ hasText: t.signed }).first().waitFor({ timeout: 45000 })
     .catch(async () => { throw new Error(`the triage was not signed; the screen says: "${(await page.locator("[data-nurse-triage-toast]").allInnerTexts()).join(" ").trim() || "nothing"}"`); });
   s.triaged = true;
+  const answer = (await page.locator("[data-nurse-triage-toast]").allInnerTexts()).join(" ");
+  must(!/priority not recorded|priorité non enregistrée/i.test(answer), `the triage is signed but the chosen priority was lost; the screen says: "${answer.trim()}"`);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('[data-nurse-triaged] tr').filter({ hasText: is(s.given) }).first().waitFor({ timeout: 30000 });
-  return "vital signs recorded, triage signed; after a reload the patient is under those triaged today";
+  const level = page.locator('[data-nurse-triaged] tr').filter({ hasText: is(s.given) }).first().locator("td").nth(3);
+  must(/[a-z]/i.test(await level.innerText()), "the priority of the signed triage is not shown under those triaged today");
+  return "vital signs and priority recorded, triage signed; after a reload the patient is under those triaged today with the priority";
 }
 
 /* ---------------- 06 cashier ---------------- */

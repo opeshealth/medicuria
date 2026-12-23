@@ -186,6 +186,52 @@ test("after a new sign-in in this browser the page is covered until the server s
  assert.equal(main.style.visibility,"hidden");assert.equal(resets,1);
  window.removeEventListener("medicuria:session-reset",count);await p.close();main.remove();
 });
+/** One open tab with the keeper and a page that holds typed text. */
+async function keptTab(mark){
+ const {SessionKeeper}=load("apps/web/components/app-shell/SessionKeeper.tsx");signIn(ME,mark);
+ const main=document.createElement("main");main.id="app-content";main.innerHTML="<textarea>Typed by A</textarea>";document.body.append(main);
+ const p=await mount(h(SessionKeeper,{lang:"en",person:ME,tag:"t",idleMs:null,locked:false}));
+ let resets=0;const count=()=>resets++;window.addEventListener("medicuria:session-reset",count);
+ const root=document.documentElement;
+ return {p,main,resets:()=>resets,covered:()=>root.hasAttribute("data-who-unknown")&&main.style.visibility==="hidden",
+  open:()=>!root.hasAttribute("data-who-unknown")&&main.style.visibility==="",
+  focus:async()=>{await act(async()=>{window.dispatchEvent(new dom.window.Event("focus"));});await settle();},
+  retry:async()=>{await act(async()=>p.host.querySelector("[data-who-retry]").click());await settle();},
+  end:async()=>{window.removeEventListener("medicuria:session-reset",count);await p.close();main.remove();}};
+}
+test("a lost answer after another sign-in leaves the page covered, with Try again and the sign-in link; the owner gets the text back, another person never sees it",async()=>{
+ let lost=false;answer=url=>lost&&session(url)?{status:503,body:{}}:session(url);
+ const tab=await keptTab("L1");assert.ok(tab.open());
+ lost=true;signIn(OTHER,"L2");await tab.focus();
+ assert.ok(tab.covered());assert.ok(tab.p.host.querySelector("[data-who-retry]"));assert.match(tab.p.host.querySelector("a").href,/\/login\?lang=en/);
+ await tab.retry();assert.ok(tab.covered());assert.equal(tab.resets(),0);
+ answer=url=>session(url)?{body:{state:"waiting"}}:null;await tab.retry();assert.ok(tab.covered(),"an answer without a name opens nothing");
+ answer=url=>session(url)?{body:{state:"ended"}}:null;await tab.retry();assert.ok(tab.covered(),"nobody signed in opens nothing");
+ answer=session;signIn(ME,"L3");await tab.retry();assert.ok(tab.open());assert.equal(tab.main.textContent,"Typed by A");assert.equal(tab.resets(),0);
+ lost=true;answer=url=>session(url)?{status:503,body:{}}:null;signIn(OTHER,"L4");await tab.focus();assert.ok(tab.covered());
+ answer=session;await tab.retry();assert.ok(tab.covered(),"covered until the page is read again");assert.equal(tab.resets(),1);
+ await tab.end();
+});
+test("a slow answer asked before the change names the person of before and opens nothing",async()=>{
+ answer=session;const tab=await keptTab("S1");
+ answer=url=>session(url)?{hold:true,body:{state:"active",person:ME,tag:"t",expiresIn:900}}:null;
+ await act(async()=>{window.dispatchEvent(new dom.window.Event("medicuria:sign-in-ended"));});assert.equal(held.length,1);
+ signIn(OTHER,"S2");await letGo();
+ assert.ok(tab.covered());assert.equal(tab.resets(),0);
+ answer=session;await tab.retry();assert.ok(tab.covered());assert.equal(tab.resets(),1);
+ await tab.end();
+});
+test("two tabs: a tab in the background covers itself when somebody signs in in the other one, before it is seen",async()=>{
+ answer=session;const tab=await keptTab("T1");let asked=0;answer=url=>{if(session(url))asked++;return session(url);};
+ Object.defineProperty(document,"visibilityState",{value:"hidden",configurable:true});
+ try{
+  signIn(OTHER,"T2");await act(async()=>{await new Promise(r=>setTimeout(r,1100));});
+  assert.ok(tab.covered());assert.equal(asked,0);
+ }finally{Object.defineProperty(document,"visibilityState",{value:"visible",configurable:true});}
+ await act(async()=>{document.dispatchEvent(new dom.window.Event("visibilitychange"));});await settle();
+ assert.ok(asked>0);assert.ok(tab.covered());assert.equal(tab.resets(),1);
+ await tab.end();
+});
 test("no page of the platform empties a form because a sign-in ended",()=>{
  const pages=["OperationsWorkbench","diagnoses/DiagnosisWorkbench","encounters/EncounterCommands","forms-and-documents/TemplateDesigner","observations/ObservationCapture","triage/EmergencyIntakeWorkbench"];
  for(const f of pages){const s=readFileSync(path.join(root,"apps/web/components/"+f+".tsx"),"utf8");

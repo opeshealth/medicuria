@@ -66,7 +66,7 @@ export function verifyOperationsJwt(token,{issuer,audience,jwks,now=Date.now(),e
     payload.medicuria_grant_expires>epoch+900||
     payload.medicuria_grant_expires>payload.exp)deny("grant_expired");
  const grants=payload.medicuria_permissions;
- if(!Array.isArray(grants)||!grants.length||grants.length>128||
+ if(!Array.isArray(grants)||!grants.length||grants.length>512||
     !grants.every(p=>typeof p==="string"&&PERM.test(p))||
     new Set(grants).size!==grants.length)deny("grant_denied");
  if(!jwks||!Array.isArray(jwks.keys)||jwks.keys.length>50)deny("jwks_unavailable");

@@ -167,6 +167,10 @@
       ],
       "format": "date-time"
      },
+     "givenLate": {
+      "type": "boolean",
+      "description": "The dose was given after the late limit of the policy (corrections of the time applied). False for a dose not given or entered in error."
+     },
      "lateReasonCode": {
       "type": [
        "string",
@@ -314,6 +318,10 @@
      "witnessRequired"
     ],
     "properties": {
+     "lastGivenLate": {
+      "type": "boolean",
+      "description": "The dose of lastGivenAt was given after its time limit."
+     },
      "lastGivenAt": {
       "type": [
        "string",
@@ -567,7 +575,7 @@
   "/api/v1/clinical/medication-dose-checks": {
    "post": {
     "operationId": "checkDose",
-    "description": "409 outside_time_window: too early. 409 dose_too_late: past the late limit, the prescriber must give a new time. 409 dose_replaced: the prescriber already gave this dose a new time.",
+    "description": "The time limits are judged at givenAt, or now when it is absent. 409 outside_time_window: too early. 409 dose_too_late: past the late limit; a dose that was already given is checked again with its givenAt (and alreadyGiven when that was after the limit), one that was not given needs a new time from the prescriber. 422 given_in_future; 422 given_before_prescription (also when the dose is recorded). 409 dose_replaced: the prescriber already gave this dose a new time.",
     "x-capability": "medication:check",
     "requestBody": {
      "required": true,
@@ -624,6 +632,15 @@
          },
          "route": {
           "$ref": "#/components/schemas/Coded"
+         },
+         "givenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the dose was given, for a dose checked and typed in afterwards. Absent: now. Never in the future, never before the prescription was signed."
+         },
+         "alreadyGiven": {
+          "type": "boolean",
+          "description": "With givenAt only (else invalid_check): the dose was really given at that time. After the late limit it is accepted, never as a dose in time: the check and the record carry givenLate. The witness rules are unchanged."
          },
          "scanUnavailableReason": {
           "type": "string",
@@ -897,6 +914,7 @@
     "operationId": "administerDose",
     "x-capability": "medication:administer",
     "x-event": "MedicationAdministered",
+    "description": "A dose given after the late limit is recorded only with a check made with alreadyGiven, at the same time (occurredAt equals its givenAt; else 409 dose_too_late), as entryMode LATE with a reason (else 409 late_entry_required). The record and the event carry givenLate, the audit detail is given_late.",
     "requestBody": {
      "required": true,
      "content": {

@@ -197,13 +197,11 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
     <div><dt>{t.priority}</dt><dd className={v?.emergency?styles.urgent:undefined}>{priority}</dd></div>
     <div><dt>{t.doctor}</dt><dd>{doctor}</dd></div>
    </dl>
-   <ul className={styles.tags} aria-label={t.allergy+", "+t.problem}>
-    {allergyState===null&&<li className={styles.tag}>{t.allergy}: {t.loading}</li>}
-    {(allergies??[]).map(a=><li key={a.label} className={styles.tag+" "+styles.tagDanger}><AlertTriangle aria-hidden="true"/>{t.allergy}: {a.label}{a.high?` (${t.highRisk})`:""}</li>)}
-    {allergies&&allergies.length===0&&allergyState==="NO_KNOWN_ALLERGIES"&&<li className={styles.tag}><ShieldCheck aria-hidden="true"/>{t.noKnownAllergy}</li>}
-    {allergyState!==null&&list.length===0&&allergyState!=="NO_KNOWN_ALLERGIES"&&<li className={styles.tag+" "+(allergyState==="NOT_ASSESSED"||allergyState==="UNKNOWN"?styles.tagWarn:styles.tagDanger)}><ShieldAlert aria-hidden="true"/>{allergyGap}</li>}
+   {/* The band above says the allergy state (none known, not read, the first allergy); only what it does not say is listed here. */}
+   {(list.length>1||problems.length>0)&&<ul className={styles.tags} aria-label={(list.length>1?t.allergy+", ":"")+t.problem}>
+    {list.slice(1).map(a=><li key={a.label} className={styles.tag+" "+styles.tagDanger}><AlertTriangle aria-hidden="true"/>{t.allergy}: {a.label}{a.high?` (${t.highRisk})`:""}</li>)}
     {problems.map(p=><li key={p} className={styles.tag}><ClipboardList aria-hidden="true"/>{p}</li>)}
-   </ul>
+   </ul>}
   </div>
   {qr&&<figure className={styles.qr}>
    {/* eslint-disable-next-line @next/next/no-img-element -- a generated data URL, nothing to optimise */}

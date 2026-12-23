@@ -75,12 +75,13 @@ jobs:
            ('SYN-CXR','SYNTHETIC','Chest X-ray','Radiographie du thorax','Radiography','examination',1,ARRAY['SYNTHETIC-1']),
            ('SYN-US','SYNTHETIC','Abdominal ultrasound','Échographie abdominale','Ultrasound','examination',1,ARRAY['SYNTHETIC-2']) ON CONFLICT DO NOTHING;
           SQL
-      # Without the safety input registry no allergy answer and no prescription can be saved. Only this part of the script is run: the rest is not used here.
-      - name: Prepare the safety input registry and the allergy terms
+      # Without the safety input registry no allergy answer and no prescription can be saved; without an approved list of priorities the priority of a
+      # signed triage is refused. Only these parts of the script are run: the rest is not used here.
+      - name: Prepare the safety input registry, the allergy terms and the triage priorities
         continue-on-error: true
         env:
           MEDICURIA_SYNTHETIC_PG_CONTAINER: medicuria-synthetic-postgres-1
-        run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs allergy
+        run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs allergy triage
       # The same script sets up imaging: the safety questions, and the examinations the doctor may choose.
       # Missing laboratory tests, medicines, rules or stock are not hidden: the steps of the journey that need them then fail.
       - name: Prepare the laboratory tests, the medicines, the prescribing rules, the release policy and the pharmacy stock

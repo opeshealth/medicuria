@@ -379,11 +379,13 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   void bff<Row[]>("pharmacy","GET","orders/"+chosenRef2+"/notes").then(r=>{if(!live)return;if(r.ok&&Array.isArray(r.data)){setOrderNotes(r.data);setNotesFailed(false);}else{setOrderNotes([]);setNotesFailed(true);}});
   return ()=>{live=false;};
  },[chosenRef2,noteTick]);
+ const noteFor=useRef("");noteFor.current=chosenRef2;
  const saveNote=async()=>{
   const text=noteText.trim();if(!chosenRef2||!text||text.length>1000){setNoteErr(w("Write a note first","Écrire d’abord une note"));return;}
   const intent="notes/"+chosenRef2+" "+text;const key=noteIntents.current[intent]??(noteIntents.current[intent]=uuidV4());
   const r=await bff<Row>("pharmacy","POST","orders/"+chosenRef2+"/notes",{body:{note:text},idempotencyKey:key});
   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete noteIntents.current[intent];
+  if(noteFor.current!==chosenRef2)return;   // another prescription is open: its own note stays
   if(!r.ok){setNoteErr(serverMessage(r.error,lang));return;}
   setNoteText("");setNoteErr("");setNoteTick(n=>n+1);};
  // The drawn age and sex under the name: the patient registry read (the server decides whether this role may read it); "—" when it cannot be read.

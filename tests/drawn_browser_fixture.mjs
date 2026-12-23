@@ -2,7 +2,7 @@
  * repository, with explicitly synthetic same-origin API answers. Not a live clinical integration and not an acceptance claim.
  * Only framework navigation (next/link, next/navigation) is substituted; module CSS is injected as written, globals.css as a stylesheet. */
 import {createRequire} from "node:module";
-import {mkdtemp,readFile,writeFile,rm} from "node:fs/promises";
+import {mkdtemp,readdir,readFile,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -44,10 +44,14 @@ export async function drawnFixture({name,entry,api,viewport={width:1440,height:1
  try{
   const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),navigation=path.join(temporary,"navigation.cjs"),entryFile=path.join(temporary,"entry.tsx");
   await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});const watch=${JSON.stringify(watch)};module.exports=function(source){for(const point of watch)if(this.resourcePath.endsWith(point.file)){if(!source.includes(point.from))throw Error("watched text not found in "+point.file+": "+point.from);source=source.replace(point.from,point.to);}return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
-  // Module class names stay as written (no hashing), so the copied drawing CSS applies as it is; :global(x) becomes x. A module name that globals.css
-  // also uses (.shell, .main, .panel) gets "_own": in the application the two never meet, and here the global rule would change the page's layout.
-  const taken=[...new Set([...(await readFile(web("app/globals.css"),"utf8")).replace(/\/\*[\s\S]*?\*\//g,"").matchAll(/\.([A-Za-z_][\w-]*)(?=[^{}]*\{)/g)].map(m=>m[1]))];
-  await writeFile(css,`const taken=new Set(${JSON.stringify(taken)});module.exports=function(source){const own=this.resourcePath.endsWith(".module.css"),names=own?[...taken]:[];const text=source.split(/(:global\\([^)]*\\))/).map(part=>part.startsWith(":global(")?part.slice(8,-1):own?part.replace(/\\.([A-Za-z_][\\w-]*)/g,(all,name)=>taken.has(name)?all+"_own":all):part).join("");return "const style=document.createElement('style');style.textContent="+JSON.stringify(text)+";document.head.append(style);const taken=new Set("+JSON.stringify(names)+");export default new Proxy({}, {get:(_,key)=>taken.has(key)?key+'_own':String(key)});";};`);
+  // The application gives every module file class names of its own. Here a name stays as written, so that a script can read it, unless globals.css or
+  // another module file uses it too (.stack, .panel, .page): then it ends in a mark of its file. Without that, the rule of one file would lay out the
+  // elements of another (a 12px bar over a whole form), which never happens in the application. :global(x) becomes x.
+  const namesOf=text=>new Set([...text.replace(/\/\*[\s\S]*?\*\//g,"").replace(/:global\([^)]*\)/g,"").matchAll(/\.([A-Za-z_][\w-]*)(?=[^{}]*\{)/g)].map(m=>m[1]));
+  const taken=namesOf(await readFile(web("app/globals.css"),"utf8")),once=new Set();
+  for(const folder of ["app","components"])for(const file of await readdir(web(folder),{recursive:true}))if(file.endsWith(".module.css"))
+   for(const name of namesOf(await readFile(path.join(web(folder),file),"utf8")))(once.has(name)?taken:once).add(name);
+  await writeFile(css,`const taken=new Set(${JSON.stringify([...taken])});module.exports=function(source){const own=this.resourcePath.endsWith(".module.css"),mark="_"+require("node:crypto").createHash("sha256").update(this.resourcePath).digest("hex").slice(0,6);const text=source.split(/(:global\\([^)]*\\))/).map(part=>part.startsWith(":global(")?part.slice(8,-1):own?part.replace(/\\.([A-Za-z_][\\w-]*)/g,(all,name)=>taken.has(name)?all+mark:all):part).join("");return "const style=document.createElement('style');style.textContent="+JSON.stringify(text)+";document.head.append(style);const taken=new Set("+JSON.stringify(own?[...taken]:[])+");export default new Proxy({}, {get:(_,key)=>taken.has(key)?key+"+JSON.stringify(mark)+":String(key)});";};`);
   // A link records where it would go (window.__followed) and stays on the page; onClick handlers (hand-overs) still run. A script that wants
   // the address to change defines window.__go(href) (shellEntry below does): it gets the ordinary presses only.
   await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=React.forwardRef(function Link({children,onClick,href,...props},ref){return React.createElement("a",{...props,href,ref,onClick:event=>{onClick?.(event);const plain=!event.defaultPrevented&&!event.button&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&!event.currentTarget.target&&!event.currentTarget.hasAttribute("download");event.preventDefault();(window.__followed??=[]).push(String(href));if(plain)window.__go?.(String(href));}},children);});`);

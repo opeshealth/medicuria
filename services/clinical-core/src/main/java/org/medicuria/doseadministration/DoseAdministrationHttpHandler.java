@@ -75,6 +75,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
  private static Integer optInt(Map<String,Object> b,String k){Object v=b.get(k);if(v==null)return null;if(!(v instanceof Long n)||n<0||n>1_000_000)throw new IllegalArgumentException(k);return n.intValue();}
  private static long num(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long v)||v<1||v>1_000_000_000_000L)throw new IllegalArgumentException(k);return v;}
  private static Instant optTime(Map<String,Object> b,String k){String s=opt(b,k);if(s==null)return null;try{return Instant.parse(s);}catch(RuntimeException e){throw new IllegalArgumentException(k);}}
+ private static boolean flag(Map<String,Object> b,String k){Object v=b.get(k);if(v==null)return false;if(!(v instanceof Boolean f))throw new IllegalArgumentException(k);return f;}
  private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
   if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
   Set<String> all=new HashSet<>(required);all.addAll(optional);
@@ -94,7 +95,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    case "not_found"->404;
    case "stale_version","stale_revision"->412;
    case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","dose_too_late","dose_replaced","order_not_active","order_review_required","policy_not_draft","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","witness_pin_not_allowed","scan_reason_required","late_entry_required"->409;
-   case "invalid_check","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_dose_value","reason_not_allowed","site_not_allowed","terminology_system_not_allowed","escalation_required","downtime_not_approved","invalid_policy","constraint_violation","invalid_safety_change"->422;
+   case "invalid_check","given_in_future","given_before_prescription","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_dose_value","reason_not_allowed","site_not_allowed","terminology_system_not_allowed","escalation_required","downtime_not_approved","invalid_policy","constraint_violation","invalid_safety_change"->422;
    default->503;   // module_not_authorized, downtime_entry_unavailable, policy_unconfigured, safety_registry_unconfigured, dose_source_unavailable, content_unavailable, bedside_verification_unavailable, alert_flags_unavailable, witness_pin_unavailable, evidence_expired, lock_timeout, unavailable
   };
  }
@@ -200,8 +201,8 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
       Map<String,Object> o=new LinkedHashMap<>();o.put("policyVersion",(long)v);o.put("status","ACTIVE");
       send(x,200,SafetyJson.render(o),rid);}
      case "medication-dose-checks"->{
-      allow(b,Set.of("commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"),Set.of("scanRef","scanUnavailableReason"));
-      var r=svc.check(a,uuid(b.get("commandId")),new CheckInput(uuid(b.get("doseId")),uuid(b.get("patientId")),num(b,"orderVersion"),req(b,"identityMethod"),opt(b,"scanRef"),coded(b.get("medication")),DoseAdministrationModel.parseDose(req(b,"doseValue")),coded(b.get("unit")),coded(b.get("route")),opt(b,"scanUnavailableReason")),now);
+      allow(b,Set.of("commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"),Set.of("scanRef","scanUnavailableReason","givenAt","alreadyGiven"));
+      var r=svc.check(a,uuid(b.get("commandId")),new CheckInput(uuid(b.get("doseId")),uuid(b.get("patientId")),num(b,"orderVersion"),req(b,"identityMethod"),opt(b,"scanRef"),coded(b.get("medication")),DoseAdministrationModel.parseDose(req(b,"doseValue")),coded(b.get("unit")),coded(b.get("route")),opt(b,"scanUnavailableReason"),optTime(b,"givenAt"),flag(b,"alreadyGiven")),now);
       Map<String,Object> o=new LinkedHashMap<>();o.put("checkId",r.checkId().toString());o.put("orderVersion",r.orderVersion());o.put("safetyRevision",r.safetyRevision());o.put("validUntil",r.validUntil().toString());o.put("witnessRequired",r.witnessRequired());o.put("replay",r.replayed());
       send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
      case "medication-dose-witnesses"->{

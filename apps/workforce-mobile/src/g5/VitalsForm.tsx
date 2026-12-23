@@ -29,8 +29,8 @@ const TX = {
     already: 'These signs are already recorded.', bpPair: 'Enter both blood pressure figures.', bpOrder: 'The first figure must be higher than the second.',
     unsaved: 'Save the signs you typed before signing.', confirm: 'Confirm this value',
     look: 'First look: I see no emergency signs', needLook: 'Say what you saw at first look: tick “no emergency signs”, or mark an emergency.',
-    overrideFirstLook: 'When you save, the emergency is recorded with your reason and the doctor on duty is alerted. The priority itself is set on the triage desk.',
-    raised: 'Emergency recorded. The alert goes to the doctor on duty.', saveEmergency: 'Save the emergency before signing.', raiseNow: 'Save the emergency',
+    overrideFirstLook: 'When you save, the emergency is recorded with your reason. Call the doctor on duty yourself, now. The priority itself is set on the triage desk.',
+    raised: 'Emergency recorded. Call the doctor on duty now.', saveEmergency: 'Save the emergency before signing.', raiseNow: 'Save the emergency',
     tooLate: 'NOT saved: this triage is over, so no alert can go out from here. Call the doctor on duty now, then register the patient again under New walk-in with the danger signs ticked.',
   },
   fr: {
@@ -44,8 +44,8 @@ const TX = {
     already: 'Ces constantes sont déjà enregistrées.', bpPair: 'Saisissez les deux chiffres de la tension.', bpOrder: 'Le premier chiffre doit être plus grand que le second.',
     unsaved: 'Enregistrez les constantes saisies avant de signer.', confirm: 'Confirmer cette valeur',
     look: 'Premier regard : je ne vois aucun signe d’urgence', needLook: 'Indiquez ce que vous avez vu au premier regard : cochez « aucun signe d’urgence » ou signalez une urgence.',
-    overrideFirstLook: 'À l’enregistrement, l’urgence est notée avec votre motif et le médecin de garde est alerté. La priorité est fixée au poste de triage.',
-    raised: 'Urgence enregistrée. L’alerte part au médecin de garde.', saveEmergency: 'Enregistrez l’urgence avant de signer.', raiseNow: 'Enregistrer l’urgence',
+    overrideFirstLook: 'À l’enregistrement, l’urgence est notée avec votre motif. Appelez vous-même le médecin de garde, maintenant. La priorité est fixée au poste de triage.',
+    raised: 'Urgence enregistrée. Appelez maintenant le médecin de garde.', saveEmergency: 'Enregistrez l’urgence avant de signer.', raiseNow: 'Enregistrer l’urgence',
     tooLate: 'NON enregistré : ce triage est terminé, aucune alerte ne peut partir d’ici. Appelez le médecin de garde maintenant, puis enregistrez à nouveau le patient (nouvelle arrivée) en cochant les signes de danger.',
   },
 } as const;

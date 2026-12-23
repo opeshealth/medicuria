@@ -16,6 +16,7 @@ deploy/release/release-files.sh
 deploy/release/rights-before.sh
 deploy/release/rollback.sh
 deploy/release/settings-check.sh
+deploy/release/shielded.sh
 deploy/release/token-check.mjs
 deploy/synthetic/backup-nightly.sh
 deploy/synthetic/backup-schedule.sh
@@ -749,6 +750,7 @@ services/identity/db/oidc_replay_roles_rls_v1.sql
 services/identity/db/oidc_replay_state_candidate.sql
 services/identity/db/operations_staff_job_holders_sync_v1.sql
 services/identity/db/operations_workforce_grants_sync_authority_v1.sql
+services/identity/db/rights_ceiling_v1.sql
 services/identity/db/staff_account_approval_v1.sql
 services/identity/db/staff_administrator_authority_v1.sql
 services/identity/db/staff_job_holders_feed_v1.sql
@@ -944,6 +946,7 @@ services/operations-core/db/migration/V1336__payment_before_procedure_blood_and_
 services/operations-core/db/migration/V1337__m19_specialty_session_is_a_billable_service.sql
 services/operations-core/db/migration/V1370__m19_fully_credited_bill_is_settled.sql
 services/operations-core/db/migration/V1380__m19_patient_number_on_labels.sql
+services/operations-core/db/migration/V1391__one_ceiling_for_the_rights_of_a_person.sql
 services/operations-core/db/migration/V140__m36_device_gateway_integration.sql
 services/operations-core/db/migration/V144__m22_returned_goods_quarantine.sql
 services/operations-core/db/migration/V146__m31_document_renditions.sql

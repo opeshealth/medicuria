@@ -85,7 +85,7 @@ export function PrintListPage({id}:{id:string}){
   const rows=sheet.sections.flatMap(s=>s.rows.map(r=>[...(many?[s.title??""]:[]),...sheet.cols.map((_,k)=>{const x=cellText(r[k]);return x==="–"?"":x;})]));
   const url=URL.createObjectURL(new Blob([csvOf([...(many?[lang==="fr"?"Groupe":"Group"]:[]),...sheet.cols.map(c=>c.label[i])],rows,separatorFor(lang))],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=def.id+"-"+facilityToday()+".csv";a.click();URL.revokeObjectURL(url);};
- const body=(at:string,ref:string)=>sheet&&<PrintSheet sheet={sheet} title={title} lang={lang} model={model} reference={ref} printedAt={showTime(at)} printedBy={person} landscape={def.landscape} signs={def.signs} icon={def.icon}/>;
+ const body=(at:string,ref:string)=>sheet&&<PrintSheet sheet={sheet} title={title} lang={lang} model={model} reference={ref} printedAt={showTime(at,{zone:true})} printedBy={person} landscape={def.landscape} signs={def.signs} icon={def.icon}/>;
  return <div className="pl-page" data-print-list={def.id} data-state={sheet?"ready":problem??"reading"}>
   <div className="pl-top"><div><h1>{title}</h1><p>{def.say[i]}{sheet?" · "+countRows(sheet)+" "+t.rows:""}{chosen&&sheet?" · "+chosen:""}</p></div>
    <div className="pl-acts"><Link className="pl-btn" href="/workforce/print-lists"><ArrowLeft aria-hidden="true"/>{t.back}</Link>

@@ -151,11 +151,12 @@ function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lan
   <div role="status" aria-live="polite" data-m06-lifecycle-status={phase}>{shown?"":phase==="unavailable"?"":x[phase]}{phase!=="done"&&e.message&&<span> {e.message}</span>}</div>
  </>;
 }
+/* What belongs to the visit before is emptied (e.generation) before the new page is shown: done later, it could wipe a choice made at once. */
 /** The recorded values of one measurement, to pick the one to act on. Staff never type a record reference. */
 function Chooser({e,x,lang,value,onChoose}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr";value:string;onChoose:(id:string)=>void}){
  const [code,setCode]=useState(""),[list,setList]=useState<Row[]>([]),[state,setState]=useState<"idle"|"loading"|"ready"|"failed">("idle"),[turn,setTurn]=useState(0);
  const url=e.loaded&&code?"/api/clinical/longitudinal/"+e.patient+"/"+e.encounter+"/observations?code="+encodeURIComponent(code):"";
- useEffect(()=>{setCode("");},[e.generation]);
+ useLayoutEffect(()=>{setCode("");},[e.generation]);
  useEffect(()=>{
   if(!url){setList([]);setState("idle");return;}
   let live=true;setState("loading");
@@ -192,7 +193,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
  const busy=e.phase==="loading"||e.phase==="saving"||!!props.externalBusy;
  const ready=e.loaded&&uuid.test(obs);
  useDraftGuard(e,!!(obs||reason),lang);
- useEffect(()=>{setObs("");setReason("");setRows([]);},[e.generation]);
+ useLayoutEffect(()=>{setObs("");setReason("");setRows([]);},[e.generation]);
  const choose=(id:string)=>{e.cancelInspect();setRows([]);setObs(id);if(id)void e.inspect(id).then(r=>{if(r)setRows(r);});};
  const act=useCallback(async(label:string,operation:string,needsReason:boolean)=>{
   const why=reason.trim();
@@ -228,7 +229,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
  const [value,setValue]=useState(""),[at,setAt]=useState(""),[why,setWhy]=useState("");
  const [corr,setCorr]=useState(""),[invId,setInvId]=useState(""),[invWhy,setInvWhy]=useState("");
  const busy=e.phase==="loading"||e.phase==="saving"||!!props.externalBusy;
- useEffect(()=>{setPrior("");setRows([]);setValue("");setAt("");setWhy("");setCorr("");setInvId("");setInvWhy("");},[e.generation]);
+ useLayoutEffect(()=>{setPrior("");setRows([]);setValue("");setAt("");setWhy("");setCorr("");setInvId("");setInvWhy("");},[e.generation]);
  useDraftGuard(e,!!(prior||value||at||why||corr||invId||invWhy),lang);
  const draft=useRef<{key:string;id:string}|null>(null);
  const original=rows.find(r=>r.id===prior)??null;

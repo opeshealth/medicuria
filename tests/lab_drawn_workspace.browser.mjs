@@ -18,16 +18,18 @@ const frame=web("components/lab/drawn/LabDrawnFrame.tsx"),flow=web("components/l
 const result=(id,status,enteredBy,value)=>({resultId:id,status,enteredBy,enteredByName:"SYNTHETIC STAFF",testCode:"SYNTHETIC_A",analyteCode:"SYNTHETIC_ANALYTE",valueKind:"QUANTITY",value,unit:"SYNTHETIC_UNIT",interpretation:"NOT_EVALUATED",observedAt:"2026-12-13T08:30:00Z",specimenId:SA});
 const order=(id,patient,status,extra={})=>({orderId:id,patientId:patient,status,priority:"ROUTINE",version:1,testCodes:["SYNTHETIC_A"],tests:["SYNTHETIC_A"],requestedAt:"2026-12-13T08:00:00Z",requestedByName:"SYNTHETIC DOCTOR",
  panels:[{testCode:"SYNTHETIC_A",version:1,requiredAnalytes:["SYNTHETIC_ANALYTE"]}],specimens:[],...extra});
-const state={collected:false,lost:1,critical:true,denial:null};
+const state={collected:false,lost:1,critical:true,denial:null,calls:[]};
 const orders=()=>({
  [OA]:order(OA,PA,state.collected?"COLLECTED":"ACCEPTED",{specimens:[{specimenId:SA,orderId:OA,status:state.collected?"COLLECTED":"AWAITING_COLLECTION",accessionNo:"LABABCDEFGH23",specimenTypeCode:"SYNTHETIC_TYPE",version:1,collectedByMe:state.collected,collectedByName:"SYNTHETIC STAFF"}]}),
- [OC]:order(OC,PC,"PROCESSED"),[OD]:order(OD,PD,"PROCESSED"),[OE]:order(OE,PE,"VERIFIED")});
+ [OC]:order(OC,PC,"PROCESSED"),[OD]:order(OD,PD,"PROCESSED"),[OE]:order(OE,PE,"VERIFIED",{releasedAt:"2026-12-13T09:10:00Z"})});
 const results={[OA]:[],[OC]:[result(RC,"ENTERED",STAFF,"4.1")],[OD]:[result(RD,"ENTERED",OTHER,"4.2")],[OE]:[result(RE,"VERIFIED",OTHER,"5")]};
 const names={[PA]:"SYNTHETIC PATIENT A",[PC]:"SYNTHETIC PATIENT C",[PD]:"SYNTHETIC PATIENT D",[PE]:"SYNTHETIC PATIENT E"};
-const lab=async({method,path})=>{
+const lab=async({method,path,body})=>{
  const rel=path.slice("/api/lab/proxy/".length);
  if(method==="POST"){
   if(rel===`specimens/${SA}/collect`){if(state.lost-->0)return [503,{error:"lab_unavailable"}];state.collected=true;return [201,{accepted:true}];}
+  // The service keeps each call and gives it back with the notification: the read-back then belongs to the doctor who was reached.
+  if(rel===`critical/${N1}/attempts`)state.calls.push({methodCode:body.methodCode,outcomeCode:body.outcomeCode,reachedStaffId:body.reachedStaffId});
   if(rel===`critical/${N1}/acknowledge`){state.critical=false;return [201,{accepted:true}];}
   return [201,{accepted:true}];
  }
@@ -36,10 +38,10 @@ const lab=async({method,path})=>{
  if(rel==="orders/status/PROCESSED")return [200,{orders:[all[OC],all[OD]]}];
  if(rel==="orders/status/VERIFIED")return [200,{orders:[all[OE]]}];
  if(rel==="worklist")return [200,{specimens:[]}];
- if(rel==="critical/open")return [200,{notifications:state.critical?[{notificationId:N1,orderId:OD,patientId:PD,testCode:"SYNTHETIC_A",analyteCode:"SYNTHETIC_ANALYTE",value:"9.9",unit:"SYNTHETIC_UNIT",interpretation:"CRITICAL_HIGH",dueAt:"2026-12-13T09:00:00Z",attempts:0}]:[]}];
+ if(rel==="critical/open")return [200,{notifications:state.critical?[{notificationId:N1,orderId:OD,patientId:PD,testCode:"SYNTHETIC_A",analyteCode:"SYNTHETIC_ANALYTE",value:"9.9",unit:"SYNTHETIC_UNIT",interpretation:"CRITICAL_HIGH",dueAt:"2026-12-13T09:00:00Z",attempts:state.calls.length,attemptLog:state.calls,canRecordCall:true,canRecordPhoneAcknowledgement:true}]:[]}];
  if(rel.startsWith("config/"))return [200,{versions:[]}];
  const m=rel.match(/^orders\/([0-9a-f-]{36})(?:\/(results|reports))?$/);
- if(m&&all[m[1]]){if(m[2]==="results")return [200,{results:results[m[1]]}];if(m[2]==="reports")return [200,{reports:m[1]===OE?[{reportId:REPORT,releasedAt:"2026-12-13T09:10:00Z",reportVersion:1}]:[]}];return [200,all[m[1]]];}
+ if(m&&all[m[1]]){if(m[2]==="results")return [200,{results:results[m[1]]}];if(m[2]==="reports")return [200,{reports:m[1]===OE?[{reportId:REPORT,releasedAt:"2026-12-13T09:10:00Z",reportVersion:1,resultIds:[RE]}]:[]}];return [200,all[m[1]]];}
  return undefined;
 };
 const api=async call=>{
@@ -119,10 +121,11 @@ try{
  const {commandId,...said}=attempt[0].body;assert.ok(commandId);assert.deepEqual(said,{methodCode:"PHONE",outcomeCode:"REACHED",reachedStaffId:DOCTOR});
  await dialog().getByLabel("The clinician read the result back correctly").check();
  await dialog().getByRole("button",{name:"Record acknowledgement",exact:true}).click();await dialog().waitFor({state:"detached"});
- assert.equal(posts(`/api/lab/proxy/critical/${N1}/acknowledge`)[0].body.readBackConfirmed,true);pass();
+ // The laboratory records what the doctor read back on the telephone: the record names the doctor of the call before it.
+ const {commandId:readBackCommand,...readBack}=posts(`/api/lab/proxy/critical/${N1}/acknowledge`)[0].body;assert.ok(readBackCommand);assert.deepEqual(readBack,{readBackConfirmed:true,reachedStaffId:DOCTOR});pass();
 
  // A wrong verified result is corrected by a new version (kept pending owner decision, patient safety): reachable from the released report.
- await page.getByRole("button",{name:/^Released \(/}).click();await page.getByRole("button",{name:"Open report",exact:true}).click();
+ await page.getByRole("button",{name:/^Released \(/}).click();await page.getByRole("button",{name:"View report",exact:true}).click();
  await dialog().getByRole("button",{name:"Correct report",exact:true}).click();
  await dialog().locator("#la-new").fill("5.5");await dialog().locator("#la-why").selectOption("Wrong value typed");
  await dialog().getByRole("button",{name:"Send for validation",exact:true}).click();
@@ -143,7 +146,7 @@ try{
  // A refusal the frame names (no permission, signed out, switched off) replaces the page; any other refused read (wrong facility) says
  // the list could not be loaded, never an empty list.
  for(const [denial,shown] of [[[403,{error:"permission_denied"}],'section [role="alert"]'],[[401,{error:"authentication_required"}],'section [role="alert"]'],
-  [[503,{error:"module_not_authorized"}],'section [role="alert"]'],[[403,{error:"facility_scope_denied"}],'[role="status"]:has-text("The list could not be loaded")']]){
+  [[503,{error:"module_not_authorized"}],'section [role="alert"]'],[[403,{error:"facility_scope_denied"}],'[role="alert"]:has-text("The list could not be loaded")']]){
   state.denial=denial;await page.reload();
   await page.locator(shown).first().waitFor();
   assert.equal(await page.getByText("SYNTHETIC PATIENT",{exact:false}).count(),0);assert.equal(await page.getByRole("button",{name:"Receive",exact:true}).count(),0);

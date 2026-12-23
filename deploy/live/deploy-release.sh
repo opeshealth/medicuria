@@ -44,11 +44,14 @@ elif [ -r "$TOKEN_FILE" ]; then
 else
   echo "no $TOKEN_FILE: pulling anonymously (works only if the GHCR packages are public)"
 fi
+# shellcheck source=/dev/null
+. "$REPO/deploy/release/shielded.sh"
 cleanup() { [ "$LOGGED_IN" = 1 ] && docker logout ghcr.io >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # before deploy.sh runs nothing is changed; while it runs they are handed on to it
 
 # A dry run lists what would happen, a rehearsal works on a copy of its own: no tag, no backup, no link.
-case " $* " in *" --dry-run "*|*" --rehearse "*) bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"; exit ;; esac
+case " $* " in *" --dry-run "*|*" --rehearse "*) shielded bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"; exit ;; esac
 
 # ---- 2. keep what runs now as :pre-<sha>, so rollback never needs a pull or a rebuild and a prune never deletes it
 echo "== tagging running images as :pre-$SHA"
@@ -64,10 +67,11 @@ done
 
 # ---- 3. the shared pull-based deploy (backup first, migrations, one-at-a-time swaps, automatic rollback)
 export MEDICURIA_SWAP_MODE=${MEDICURIA_SWAP_MODE:-overlap}
-bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"
+shielded bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"
 
 # ---- 4. success: move the current link, prune older :pre-* tags (keep the newest $KEEP_PRE releases)
-ln -sfn "$REPO" "$ROOT/current"
+trap '' HUP INT TERM; set +e   # the release is done: a lost terminal must not keep the link on the earlier one
+ln -sfn "$REPO" "$ROOT/current" || { echo "FAILED: the link $ROOT/current was not moved; run: ln -sfn $REPO $ROOT/current" >&2; exit 1; }
 echo "current -> $REPO"
 mapfile -t pres < <(docker images --format '{{.Tag}} {{.CreatedAt}}' "${REG}*" | awk '$1 ~ /^pre-/ {print $1}' | sort -u)
 if [ "${#pres[@]}" -gt "$KEEP_PRE" ]; then

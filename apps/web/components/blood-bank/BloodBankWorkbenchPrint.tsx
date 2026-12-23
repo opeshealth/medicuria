@@ -28,7 +28,7 @@ const L={
   withdrawn:"RETIRÉ : ce résultat a été retiré par le laboratoire et ne doit pas être utilisé.",reactionOpen:"Ouverte : en attente de la revue du médecin"},
 } as const;
 type Names={patient:(id:string)=>string;staff:(id:string|null|undefined)=>string;word:(code:string|null|undefined)=>string};
-const time=(v:string|null|undefined)=>v?showTime(v):null;
+const time=(v:string|null|undefined)=>v?showTime(v,{zone:true}):null;
 
 function title(kind:SlipKind,lang:SlipLang){
  const t=(catalog as {id:string;en:string;fr:string}[]).find(x=>x.id===SLIP_TEMPLATE[kind]);
@@ -69,7 +69,7 @@ export function useBloodSlip(lang:SlipLang){
  const {open,node}=usePreview(lang);
  const slip=useCallback((kind:SlipKind,sections:SlipSection[],warning?:string|null)=>{
   const heading=title(kind,lang);
-  const printedAt=showTime(new Date().toISOString());
+  const printedAt=showTime(new Date().toISOString(),{zone:true});
   open({title:heading,sections,warning,html:hospital=>slipHtml({kind,lang,title:heading,hospital,sections,printedAt,warning})});
  },[lang,open]);
  return {slip,node};

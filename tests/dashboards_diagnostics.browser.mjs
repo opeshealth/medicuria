@@ -83,7 +83,7 @@ try{
  await page.route("https://diagnostics.fixture/**",route=>{
   const url=new URL(route.request().url()),key=url.pathname+url.search;
   assert.equal(route.request().method(),"GET","the home only reads");
-  if(!url.pathname.startsWith("/api/"))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0"><div id="root"></div></html>'});
+  if(!url.pathname.startsWith("/api/"))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0"><script>window.process={env:{}}</script><div id="root"></div></html>'});
   if(failMode==="off")return route.fulfill({status:503,contentType:"application/json",body:'{"error":"module_not_authorized"}'});
   if(failMode==="partial"&&url.pathname.endsWith("/queue"))return route.fulfill({status:503,contentType:"application/json",body:'{"error":"pharmacy_unavailable"}'});
   if(failMode==="partial"&&url.pathname.includes("/M22/"))return route.fulfill({status:403,contentType:"application/json",body:'{"error":"forbidden"}'});

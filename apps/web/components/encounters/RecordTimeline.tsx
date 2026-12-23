@@ -16,7 +16,7 @@ type Phase="off"|"reading"|"ready"|"denied"|"failed";
 /** One line. source is the service, in words. */
 export type TimelineEntry={key:string;at:string|null;what:string;state?:string;by?:string|null};
 export type TimelineSource={name:string;phase:Phase;entries:TimelineEntry[]};
-type Care={key:string;kind:string;status:string;title:string;at:string;amount:string;route:string;actor:string|null;detail?:string};
+type Care={givenLate?:boolean;key:string;kind:string;status:string;title:string;at:string;amount:string;route:string;actor:string|null;detail?:string};
 /** The nursing care of the latest visits: one read per visit. */
 const VISITS_READ=5;
 const text={
@@ -39,7 +39,7 @@ export function RecordTimeline({patientId,lang,visits,known}:{patientId:string;l
  // Who gave a unit, and when, is in the unit's own trace.
  const traces=useReads(mine.map(u=>"/api/blood-bank/proxy/trace/"+u.unitId));
  const traceOf=Object.fromEntries(mine.map(u=>[u.unitId,traces["/api/blood-bank/proxy/trace/"+u.unitId]?.body]));
- const care=(list:unknown):TimelineEntry[]=>(list as Care[]).map(e=>({key:e.key,at:e.at,what:[e.title,e.detail,e.amount,e.route].filter(Boolean).join(" · "),state:(words.status as Record<string,string>)[e.status]??e.status,by:e.actor}));
+ const care=(list:unknown):TimelineEntry[]=>(list as Care[]).map(e=>({key:e.key,at:e.at,what:[e.title,e.detail,e.amount,e.route].filter(Boolean).join(" · "),state:e.givenLate?words.givenLate:(words.status as Record<string,string>)[e.status]??e.status,by:e.actor}));
  const marBody=bodies([MAR])[0],doses=marBody===undefined?[]:medicationEntries(marBody,patientId);
  const taskBodies=bodies(tasks) as {tasks?:unknown[];nextAfter?:unknown}[];
  const sources:TimelineSource[]=[...known,

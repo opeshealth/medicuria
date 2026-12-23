@@ -315,6 +315,12 @@ html body dialog.lockScreen:modal::backdrop{background:var(--sidebar-bg)}
 /* While locked nothing else in the document is drawn, printed or read out, wherever it hangs (menus, drawers, print copies). The page keeps its
    place and what was typed. */
 html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){visibility:hidden!important}
+/* It is not known who is signed in: nothing of the page is drawn, also no open window, until the server names the person (SessionKeeper). */
+html[data-who-unknown] body :not(dialog.whoCover,dialog.whoCover *,dialog.lockScreen,dialog.lockScreen *){visibility:hidden!important}
+html body dialog.whoCover,html body dialog.whoCover:modal{visibility:visible;box-sizing:border-box;width:min(560px,calc(var(--window-w) - var(--space-6)));margin:auto;padding:var(--space-6);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-control);font-size:var(--type-body)}
+html body dialog.whoCover:modal::backdrop{background:var(--sidebar-bg)}
+.whoCover p{margin:0}
+.whoCover>div{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-4)}
 @media(prefers-reduced-motion:reduce){.lockScreen{transition:none}}
 /* Drawn frame (owner's drawings, 13 Dec 2026): on a desktop the top bar is one 68px row (a long hospital, department or staff name wraps inside its own box instead of pushing the bar onto a second row), and the page sits 8px under the bar, 21px from the sidebar and 16px from the right edge. */
 @media(min-width:1280px){.top{flex-wrap:nowrap}.place{flex:0 0 auto}.main{padding:8px 16px 20px 21px}}

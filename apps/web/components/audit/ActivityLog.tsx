@@ -155,7 +155,7 @@ function Log(){
     <caption className="visually-hidden">{t("Activity log","Journal d’activité")}</caption>
     <thead><tr><th scope="col">{t("When","Quand")}</th><th scope="col">{t("Who","Qui")}</th><th scope="col">{t("What","Action")}</th><th scope="col">{t("Patient or person","Patient ou personne")}</th><th scope="col">{t("Result","Résultat")}</th><th scope="col"><span className="visually-hidden">{t("Details","Détails")}</span></th></tr></thead>
     <tbody>{shown.map(r=>{const p=who(r);return <tr key={r.eventId}>
-     <td data-time data-label={t("When","Quand")}><time dateTime={r.occurredAt}>{showTime(r.occurredAt,{seconds:true})}</time></td>
+     <td data-time data-label={t("When","Quand")}><time dateTime={r.occurredAt}>{showTime(r.occurredAt,{seconds:true,zone:true})}</time></td>
      <td data-label={t("Who","Qui")}><span className={styles.who}><strong>{p.name}</strong><small>{[p.number,p.department].filter(Boolean).join(" · ")}</small></span></td>
      <td data-primary data-label={t("What","Action")}><span>{whatOf(r.action,lang)}</span></td>
      <td data-label={t("Patient or person","Patient ou personne")}><span>{about(r)}</span></td>
@@ -164,7 +164,7 @@ function Log(){
     </tr>;})}</tbody></table></div>}
 
   {!st.problem&&!blind&&asked&&asked.from<=asked.to&&!st.busy&&(found.length>0||more)&&<nav className={styles.paging} aria-label={t("Pages of the log","Pages du journal")}>
-   <span className={styles.muted} role="status">{shown.length>0?t("Lines ","Lignes ")+(page*SHOWN+1)+"–"+(page*SHOWN+shown.length):""}{here&&more&&last?(shown.length?" · ":"")+t("Looked back to ","Recherche effectuée jusqu’au ")+showTime(last.occurredAt):""}</span>
+   <span className={styles.muted} role="status">{shown.length>0?t("Lines ","Lignes ")+(page*SHOWN+1)+"–"+(page*SHOWN+shown.length):""}{here&&more&&last?(shown.length?" · ":"")+t("Looked back to ","Recherche effectuée jusqu’au ")+showTime(last.occurredAt,{zone:true}):""}</span>
    <span className={styles.actions}><button type="button" className="button-secondary" disabled={page===0} onClick={()=>step(page-1)}><ChevronLeft aria-hidden="true"/>{t("Newer","Plus récent")}</button>
     {here&&more&&found.length<(page+1)*SHOWN?<button type="button" className="button-secondary" data-activity-further="" onClick={()=>void fill((page+1)*SHOWN,here,kind,words)}><RotateCcw aria-hidden="true"/>{t("Look further back","Chercher plus loin")}</button>
     :<button type="button" className="button-secondary" data-activity-older="" disabled={found.length<=(page+1)*SHOWN&&!more} onClick={()=>step(page+1)}>{t("Older","Plus ancien")}<ChevronRight aria-hidden="true"/></button>}</span></nav>}
@@ -185,7 +185,7 @@ function ResultWord({outcome,lang}:{outcome:string;lang:"en"|"fr"}){
 function Detail({row,lang,who,about,onPerson,onPatient}:{row:ActivityRow;lang:"en"|"fr";who:{name:string;number:string|null;department:string|null};about:string;onPerson?:()=>void;onPatient?:()=>void}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
  return <><dl className={styles.facts}>
-  <dt>{t("When","Quand")}</dt><dd>{showTime(row.occurredAt,{seconds:true})}</dd>
+  <dt>{t("When","Quand")}</dt><dd>{showTime(row.occurredAt,{seconds:true,zone:true})}</dd>
   <dt>{t("Who","Qui")}</dt><dd>{who.name}</dd>
   <dt>{t("Staff ID","Matricule")}</dt><dd>{who.number??t("Not available","Non disponible")}</dd>
   <dt>{t("Department","Service")}</dt><dd>{who.department??t("Not recorded","Non enregistré")}</dd>
@@ -212,7 +212,7 @@ function Health(){
  if(!st.rows.length)return <StateMessage kind="empty" lang={lang} message={t("No part of the hospital has reported to the log yet.","Aucune partie de l’hôpital n’a encore envoyé d’informations au journal.")}/>;
  // What needs attention first, then by name.
  const weight=(s:SourceHealth)=>s.blocked?0:s.waiting?1:2,rows=[...st.rows].sort((a,b)=>weight(a)-weight(b)||sourceWords(a.source,lang).localeCompare(sourceWords(b.source,lang)));
- const when=(v:string|null)=>v?showTime(v,{seconds:true}):t("None yet","Aucune pour l’instant");
+ const when=(v:string|null)=>v?showTime(v,{seconds:true,zone:true}):t("None yet","Aucune pour l’instant");
  return <div className={styles.page}><div className={styles.actions}><button type="button" className="button-secondary" onClick={()=>setTurn(n=>n+1)}><RotateCcw aria-hidden="true"/>{t("Read again","Relire")}</button></div>
   <div className="list-rows-wrap"><table className="list-rows" data-activity-health=""><caption className="visually-hidden">{t("Technical health of the log","État technique du journal")}</caption>
    <thead><tr><th scope="col">{t("Source","Source")}</th><th scope="col">{t("State","État")}</th><th scope="col">{t("Last event","Dernier événement")}</th><th scope="col">{t("Waiting","En attente")}</th><th scope="col">{t("Last check","Dernier contrôle")}</th><th scope="col">{t("Last problem","Dernier problème")}</th></tr></thead>

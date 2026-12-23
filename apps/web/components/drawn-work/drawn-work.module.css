@@ -185,6 +185,8 @@
    stands clear of its words. */
 .root.root:global(.dw-7) :global(.cx-list>.ch){padding:12px 14px;margin:0}
 .root.root:global(.dw-7) :global(.cx-list>.fnote){padding-inline:14px}
+/* The arrow of a link in a line of text stands on that line. */
+.root.root:global(.dw-7) :global(.fnote .lnk>svg){vertical-align:-.125em}
 .root.root:global(.dw-7) :global(.cx-list>.cx-kv){margin:12px 14px}
 .root.root:global(.dw-7) :global(.ch h2){display:inline-flex;align-items:center;gap:var(--space-2)}
 .root.root:global(.dw-7) :global(.cx-acts[role=group]){margin-block:12px}

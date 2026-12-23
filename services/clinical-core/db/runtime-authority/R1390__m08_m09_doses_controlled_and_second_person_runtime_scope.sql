@@ -17,6 +17,6 @@ GRANT SELECT,INSERT ON medication_order_dose_replacements TO medicuria_clinical_
 CREATE POLICY m05_job_use_witness_insert ON professional_authority_job_uses FOR INSERT TO medicuria_clinical_runtime
  WITH CHECK (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid
   AND witness_proof_hash IS NOT NULL AND operation='medication.witness' AND practitioner_id<>NULLIF(current_setting('app.actor_id',true),'')::uuid);
-GRANT EXECUTE ON FUNCTION medication_dose_is_late(uuid,timestamptz,timestamptz),medication_controlled_names(),medication_name_is_controlled(text),
+GRANT EXECUTE ON FUNCTION medication_dose_is_late(uuid,timestamptz,timestamptz),medication_dose_given_at(uuid,uuid),medication_dose_given_late(uuid,uuid),medication_order_given_late_at(uuid,uuid),medication_controlled_names(),medication_name_is_controlled(text),
  medication_dose_is_controlled(uuid,uuid),professional_authority_witness_by_job(uuid,uuid,uuid,text[]) TO medicuria_clinical_runtime;
 COMMIT;

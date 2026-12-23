@@ -105,13 +105,13 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft","malformed acknowledgement retains input");
   fixture.hold=true;await page.getByRole("button",{name:"Create draft",exact:true}).evaluate(element=>{element.click();element.click();});
   for(let i=0;i<50&&!fixture.complete;i++)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(fixture.complete);
-  assert.equal(fixture.posts.length,3);assert.equal(fixture.posts[0].body.commandId,fixture.posts[1].body.commandId);assert.equal(fixture.posts[1].body.commandId,fixture.posts[2].body.commandId);assert.equal(fixture.posts[2].body.patientId,PATIENT);assert.equal(fixture.posts[2].body.encounterId,ENCOUNTER);
+  assert.equal(fixture.posts.length,3);assert.equal(fixture.posts[0].body.commandId,fixture.posts[1].body.commandId);assert.equal(fixture.posts[1].body.commandId,fixture.posts[2].body.commandId);assert.equal(fixture.posts[2].body.patientId,PATIENT);assert.equal(fixture.posts[2].route.split("/encounters/")[1],ENCOUNTER+"/care-plans","the visit is named once, in the address");
   assert.equal(await page.locator("#nw-title").isDisabled(),true);fixture.hold=false;fixture.complete();fixture.complete=null;
   await page.waitForFunction(()=>!document.querySelector("fieldset[aria-busy=true]"));
   // The task page: the task is chosen there and opens in a panel over the lists.
   await page.goto(origin+"/workforce/nursing/nursing-task-execution");const outcome=page.getByRole("button",{name:"Record task outcome",exact:true});
   const choose=async id=>{await page.locator(`#nw-task option[value="${id}"]`).waitFor({state:"attached"});await page.locator("#nw-task").selectOption(id);};
-  fixture.wrongTask=true;await choose(TASK);await page.getByText("Check the entered values.",{exact:true}).waitFor();
+  fixture.wrongTask=true;await choose(TASK);await page.locator("dialog[open]").getByText("Check the entered values.",{exact:true}).waitFor();
   assert.equal(await outcome.count(),0,"wrong-patient detail never retains active task controls");
   fixture.wrongTask=false;await page.getByRole("button",{name:"Close",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#nw-task").value==="");assert.equal(await outcome.count(),0,"closing the task hides its command controls");

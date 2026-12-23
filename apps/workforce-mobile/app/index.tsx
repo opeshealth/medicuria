@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Pressable, View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Screen } from '../src/components';
 import { useA11y } from '../src/a11y/A11yProvider';
-import { minTarget, space } from '../src/theme';
+import { space } from '../src/theme';
 import { getToken } from '../src/api/client';
 import { demoStaffSignIn, getDemo, type DemoInfo } from '../src/demo/api';
+import { DemoLoginSelect } from '../src/demo/DemoLoginSelect';
 import { isLocked, staffHome, useSession } from '../src/shell';
 import { HospitalSeal } from '../src/hospital/HospitalSeal';
 import { useHospitalIdentity } from '../src/hospital/identity';
@@ -13,14 +14,15 @@ import { useHospitalIdentity } from '../src/hospital/identity';
 /** One login screen: pick a staff role or kiosk, then sign in. Patient sign-in lives in the Medicuria patient app. */
 export default function Login() {
   const router = useRouter();
-  const { language } = useA11y();
+  const { language, mood, highContrast } = useA11y();
+  // The page is navy only outside daylight and high contrast (Screen): the words follow it, or they are white on white.
+  const onNavy = mood !== 'daylight' && !highContrast;
   const fr = language === 'fr';
   const { kind, role } = useSession();
   const hospital = useHospitalIdentity();
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showDemo, setShowDemo] = useState(false);
 
   useEffect(() => {
     if (!kind) return;
@@ -54,33 +56,18 @@ export default function Login() {
     }
   }
 
-  const demoRoles = demo?.enabled ? demo.roles : [];
+  const demoRoles = demo?.enabled ? demo.roles.filter((r) => r.role !== 'patient') : [];
 
   return (
     <Screen dark style={{ justifyContent: 'center', alignItems: 'center' }}>
       <HospitalSeal size={120} white />
-      <AppText variant="title" inverse center>{hospital.name ?? 'Medicuria'}</AppText>
-      <AppText inverse center>{fr ? 'Qui êtes-vous ?' : 'Who are you?'}</AppText>
+      <AppText variant="title" inverse={onNavy} center>{hospital.name ?? 'Medicuria'}</AppText>
+      <AppText inverse={onNavy} center>{fr ? 'Qui êtes-vous ?' : 'Who are you?'}</AppText>
       <View style={{ width: '100%', maxWidth: 420, gap: space(3), marginTop: space(4) }}>
         <Button label={fr ? 'Je suis membre du personnel' : "I'm staff"} onPress={() => router.push('/(staff)/sign-in' as never)} />
         <Button variant="secondary" label={fr ? 'Mode kiosque (accueil)' : 'Kiosk mode (front desk)'} onPress={() => router.push('/kiosk' as never)} />
-        {demo?.enabled ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={showDemo ? (fr ? 'Masquer les postes' : 'Hide the jobs') : (fr ? 'Choisir un poste' : 'Choose a job')}
-              accessibilityState={{ expanded: showDemo, disabled: !!busy }}
-              disabled={!!busy}
-              onPress={() => setShowDemo((v) => !v)}
-              style={{ minHeight: minTarget, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <AppText inverse center>{showDemo ? (fr ? 'Masquer les postes' : 'Hide the jobs') : (fr ? 'Choisir un poste' : 'Choose a job')}</AppText>
-            </Pressable>
-            {showDemo ? demoRoles.filter((r) => r.role !== 'patient').map((r) => (
-              <Button key={r.role} label={r.label} onPress={() => tryDemo(r.role)} loading={busy === r.role} disabled={!!busy} />
-            )) : null}
-            {error ? <AppText color="#FCA5A5" center accessibilityRole="alert">{error}</AppText> : null}
-          </>
+        {demoRoles.length > 0 ? (
+          <DemoLoginSelect dark roles={demoRoles} busy={busy} error={error} onPick={(r) => { void tryDemo(r); }} />
         ) : null}
       </View>
     </Screen>

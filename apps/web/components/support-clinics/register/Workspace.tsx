@@ -284,7 +284,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
      :<tr><td colSpan={4}><Empty text={loading?w.loading:unread.length?w.notRead:w.nothingWaiting}/></td></tr>}</tbody></table></div></Card>
    <div className="grid2">
     <Card title={w.byArea}>{bars.length?<Bars items={bars}/>:!loading&&!unread.length?<Empty text={w.nothingWaiting}/>:null}</Card>
-    <Card title={w.latest}>{latest.length?<ul className="tl">{latest.map(({id,r})=><li key={id+r.id}><b>{title(id,r)} · {pick([spec.st[r.state]?.[0]??r.state,spec.st[r.state]?.[1]??r.state],lang)}</b><small>{showTime(String(r.at))} · {pick(spec.screens[id].n,lang)}</small></li>)}</ul>:!loading&&!unread.length?<Empty text={w.nothingWaiting}/>:null}</Card>
+    <Card title={w.latest}>{latest.length?<ul className="tl">{latest.map(({id,r})=><li key={id+r.id}><b>{title(id,r)} · {pick([spec.st[r.state]?.[0]??r.state,spec.st[r.state]?.[1]??r.state],lang)}</b><small>{showTime(String(r.at))} · {pick(spec.screens[id].n,lang)}</small></li>)}</ul>:!loading&&!unread.length?<Empty text={lang==="fr"?"Rien pour l’instant.":"Nothing yet."}/>:null}</Card>
    </div>
   </div>
  </div>;

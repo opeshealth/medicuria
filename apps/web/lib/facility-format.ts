@@ -1,6 +1,6 @@
 // Dates in the hospital's format (M29 facility profile). Pure, so it is unit tested without a browser.
-/** part: only the date, or only the time, of the moment. noZone: the zone name is left out (home pages, which always show the hospital's clock). */
-export type DateStyle={utc?:boolean;seconds?:boolean;part?:"date"|"time";noZone?:boolean};
+/** part: only the date, or only the time, of the moment. noZone: the zone name is left out. zone: read by showTime only, which leaves the name out unless it is asked for (printed documents, exports, activity log). */
+export type DateStyle={utc?:boolean;seconds?:boolean;part?:"date"|"time";noZone?:boolean;zone?:boolean};
 const two=(n:number)=>String(n).padStart(2,"0");
 /** The clock of a time zone at one moment, as if it were UTC. Null for a zone this browser does not know. */
 function clockIn(zone:string,d:Date):Date|null{

@@ -44,7 +44,7 @@ public class Platform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.isEmpty()||grants.size()>64)throw new Violation("grant_denied");
+   if(grants==null||grants.isEmpty()||grants.size()>512)throw new Violation("grant_denied");
    Set<String> distinct=new HashSet<>(grants);
    if(distinct.size()!=grants.size()||!Perm.ALL.containsAll(distinct))throw new Violation("grant_denied");
    Number exp=jwt.getClaim("medicuria_grant_expires");
