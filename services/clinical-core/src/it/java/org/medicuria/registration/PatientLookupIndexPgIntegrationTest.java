@@ -58,6 +58,9 @@ final class PatientLookupIndexPgIntegrationTest {
   assertEquals(1,ix.tokens("Eric Mbarga",d).size());
   assertNull(ix.token("Madonna",d),"a single name token is too weak to index");
   assertNull(ix.token("Ada Lovelace",null));
+  // REG-13: an age-only record is indexed on its name, and a search with a birth date finds it too; a single word stays too weak.
+  assertEquals(2,ix.tokens("Mbarga Eric",null).size());assertArrayEquals(ix.tokens("Eric Mbarga",null).get(0),ix.searchTokens("Eric Mbarga",d).get(1));
+  assertFalse(Arrays.equals(ix.token("Eric Mbarga",d),ix.tokens("Eric Mbarga",null).get(0)));assertTrue(ix.tokens("Madonna",null).isEmpty());assertTrue(ix.searchTokens("Eric Mbarga",null).isEmpty());
   assertFalse(Arrays.equals(ix.token("Ada Lovelace",d),new PatientLookupIndexer(()->null,new byte[32]).token("Ada Lovelace",d)),"keyed: another key gives another token");
  }
 

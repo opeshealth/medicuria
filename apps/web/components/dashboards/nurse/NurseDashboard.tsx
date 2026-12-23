@@ -1,6 +1,7 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
+import {BedMark} from "../../ui/BedMark";
 import "../../drawn/Dw3";
 import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from "react";
 import {NURSE_SCREEN_EXTRAS_DRAWN,readNurseScreenExtras,type NurseScreenExtras} from "../../nursing/nurse-doctor-report";
@@ -10,6 +11,7 @@ import {useOldLists} from "../../../lib/steady-reads-browser";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {CalendarCheck,CalendarClock,ChartColumn,CircleAlert,Eye,FileSpreadsheet,User,UsersRound,Printer,History,Phone,Activity,ArrowLeft,ArrowLeftRight,ArrowRight,BedDouble,BellRing,Building2,Check,ClipboardCheck,ClipboardList,Clock,FileText,HeartPulse,Info,LayoutGrid,List,ListChecks,Lock,MessagesSquare,Pill,Plus,RotateCcw,Search,ShieldAlert,TriangleAlert,Users,FolderOpen,Play,ChevronRight,CircleCheck,CloudOff,TestTube} from "lucide-react";
+import {WordIcon} from "../../ui/WordIcon";
 import {CriticalAlert,CriticalAlerts,Badge,Meter,Panel,PanelAction,PatientBanner,StatTile,StateMessage,TileList,WorklistTable,type AllergyState,type Column,type StateProps} from "../kit/index";
 import {calculateNews2} from "../kit/clinical-scores";
 import {DetailPanel} from "../../ui/DetailPanel";
@@ -861,7 +863,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const canRetry=(x:StateProps)=>x.kind==="unavailable"&&x.message!==t.off||x.kind==="login";
  // Drawn "Work queue": most urgent first. Patients getting worse (Tell doctor), then arrivals waiting for triage (Triage), then overdue doses
  // (Give dose), then samples to collect (Collect), as drawn. Eight rows are shown, as drawn.
- const who=(pid:string,sub?:string)=>{const n=nameOnly(pid);return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(n)}</span><span><b>{n}</b><small>{sub??[patientRef(pid),placeOf(pid)].filter(Boolean).join(" · ")}</small></span></div>;};
+ const who=(pid:string,sub?:string)=>{const n=nameOnly(pid);return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(n)}</span><span><b>{n}</b><small>{sub??<>{patientRef(pid)}{placeOf(pid)?<> · <BedMark/>{placeOf(pid)}</>:null}</>}</small></span></div>;};
  const queue:{key:string;patient:string;why:ReactNode;since:ReactNode;action:ReactNode;urgent?:boolean}[]=[
   ...worsePatients.map(p=>({key:"w"+p,patient:p,urgent:true,why:reasonOf(p),since:<span className="pill urg"><TriangleAlert aria-hidden="true"/>{h.urgent}</span>,
    action:<NurseTellDoctor patientId={p}/>})),
@@ -933,7 +935,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     <h2 id="nurse-queue-title">{h.queueTitle}</h2><small>{queueSub(queue.length)}</small>
     {queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
      :<table className={"list-rows cx-tb"} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
-      <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.why}</th><th scope="col">{h.since}</th><th scope="col">{h.action}</th></tr></thead>
+      <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.why}/>{h.why}</th><th scope="col"><WordIcon words={h.since}/>{h.since}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
       <tbody>{queue.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
        <td data-label={t.patient}>{who(r.patient)}</td>
        <td data-label={h.why}>{r.why}</td>
@@ -977,7 +979,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
       <h2 id="nurse-queue-title">{h.queueTitle}</h2><small>{queueSub(queue2.length)}</small>
       {queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
        :<table className={"list-rows cx-tb"} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
-        <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.why}</th><th scope="col">{h.since}</th><th scope="col">{h.action}</th></tr></thead>
+        <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.why}/>{h.why}</th><th scope="col"><WordIcon words={h.since}/>{h.since}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
         <tbody>{queue2.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
          <td data-label={t.patient}>{who(r.patient)}</td>
          <td data-label={h.why}>{r.why}</td>
@@ -1037,7 +1039,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const vitalsChips=[{id:"all",label:NEED_TEXT[lang].all,count:vitalsRows.length},{id:"late",label:h.overdue,count:vitalsRows.filter(x=>vitalsState3(x)==="late").length},{id:"due",label:h.dueNow,count:vitalsRows.filter(x=>vitalsState3(x)==="due").length},
   ...(vitalsRows.some(x=>x.done)?[{id:"done",label:h.done,count:vitalsRows.filter(x=>x.done).length}]:[])];
  const vitalsShown=vitalsRows.filter(x=>(vitalsChip==="all"||vitalsState3(x)===vitalsChip)&&matches(vitalsQuery,nameOf(x.r.patientId),patientRef(x.r.patientId),x.r.bed));
- const emptyTable=(cols:string[],label:string,words:string)=><><table className={listClass} aria-label={label}><thead><tr>{cols.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead><tbody/></table><p className="g" role="status">{words}</p></>;
+ const emptyTable=(cols:string[],label:string,words:string)=><><table className={listClass} aria-label={label}><thead><tr>{cols.map(c=><th scope="col" key={c}><WordIcon words={c}/>{c}</th>)}</tr></thead><tbody/></table><p className="g" role="status">{words}</p></>;
  // >>> enable-nurse-2: drawn buttons with no hospital service yet are on (owner order 14 Dec 2026); pressing one says nothing was saved.
  const notBuiltButton=(label:string,Icon:typeof Pill,id:string)=><NotConnectedButton lang={lang} label={label} icon={Icon} className="button-secondary" data={id}/>;
  // <<< enable-nurse-2
@@ -1097,7 +1099,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      :!missed.length?<p className="g" role="status">{w.noMissed}</p>
      :<><ListTools lang={lang} query={missedQuery} onQuery={setMissedQuery} shown={missedShown.length} total={missed.length} label={w.missedTitle}/>
       <table className={listClass} aria-labelledby="nurse-missed">
-       <thead><tr><th scope="col">{w.task}</th><th scope="col">{t.patient}</th><th scope="col">{w.givenTo}</th><th scope="col">{w.lateBy}</th><th scope="col">{h.action}</th></tr></thead>
+       <thead><tr><th scope="col"><WordIcon words={w.task}/>{w.task}</th><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={w.givenTo}/>{w.givenTo}</th><th scope="col"><WordIcon words={w.lateBy}/>{w.lateBy}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
        <tbody>{missedShown.map(x=>{const m=minutesFrom(x.dueAt);return <tr key={x.taskId}>
         <td data-label={w.task}><b>{x.description||x.category||"—"}</b></td>
         <td data-label={t.patient}>{x.patientId?who(x.patientId):"—"}</td>
@@ -1134,7 +1136,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    // Drawn "Assign task": the New task form opens over the list with that colleague chosen.
    const assign=(ref:string|null|undefined,name:string)=><button type="button" className="button-primary" aria-label={w.assignTask+" · "+name} onClick={()=>{setTeamSaid("");setAssignTo(ref??"");window.scrollTo(0,0);}}><ListChecks aria-hidden="true"/><span>{w.assignTask}</span></button>;
    const areaRows=countRows(on.map(areaOf));
-   const head=(cols:string[])=><thead><tr>{cols.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>;
+   const head=(cols:string[])=><thead><tr>{cols.map(c=><th scope="col" key={c}><WordIcon words={c}/>{c}</th>)}</tr></thead>;
    const onShown=on.filter(x=>matches(teamQuery,nameOfShift(x),jobOf(personOf(x)?.role),areaOf(x),x.staffNumber));
    const staffShown=directory.entries.filter(x=>matches(teamQuery,x.displayName,jobOf(x.role),x.department));
    const shiftDay=(x:Shift)=>x.startsAt?facilityDay(x.startsAt,profile?.timeZone):"";
@@ -1151,7 +1153,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    const rosterPaper=(l:Lang)=>({title:weekTitle(l),file:"week-roster-"+(week[0]??""),head:[MORE_TEXT[l].staff,...week.map(d=>dayName(d,{weekday:"short",day:"numeric"},l))],
     rows:weekStaff.map(([,shifts])=>[[nameOfShift(shifts[0]),jobOf(personOf(shifts[0])?.role,l)].filter(Boolean).join(" · "),...week.map(d=>shifts.filter(x=>shiftDay(x)===d).map(shiftWords).join(", ")||"—")])});
    const weekTable=<table className={listClass} aria-labelledby="nurse-team-list">
-    <thead><tr><th scope="col">{w.staff}</th>{dayHeads.map(({d,label})=><th scope="col" key={d} aria-current={d===todayDay?"date":undefined}>{label}</th>)}</tr></thead>
+    <thead><tr><th scope="col"><WordIcon words={w.staff}/>{w.staff}</th>{dayHeads.map(({d,label})=><th scope="col" key={d} aria-current={d===todayDay?"date":undefined}>{label}</th>)}</tr></thead>
     <tbody>{weekStaff.map(([k,shifts])=><tr key={k}><td data-label={w.staff}><b>{nameOfShift(shifts[0])}</b><small>{jobOf(personOf(shifts[0])?.role)||shifts[0].staffNumber}</small></td>
      {dayHeads.map(({d,label})=>{const day=shifts.filter(x=>shiftDay(x)===d);return <td key={d} data-label={label}>{day.length?day.map((x,n)=><span className={"pill"+(d===todayDay?" rou":"")} key={x.id||n}>{shiftWords(x)}</span>):"—"}</td>;})}</tr>)}</tbody></table>;
    const panel=teamTab==="on"?(staffState?<StateMessage {...staffState} action={canRetry(staffState)?retry:undefined}/>:!on.length?<p className="g" role="status">{st.phase==="empty"?w.noWeek:w.noOnDuty}</p>
@@ -1269,10 +1271,10 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     :!vitalsRows.length?<p className="g" role="status">{h.vitalsNone}</p>
     :<><ListTools lang={lang} query={vitalsQuery} onQuery={setVitalsQuery} shown={vitalsShown.length} total={vitalsRows.length} chips={vitalsChips} chip={vitalsChip} onChip={setVitalsChip} label={h.vitalsTitle}/>
      <Paged rows={vitalsShown} view={vitalsChip+"|"+vitalsQuery} lang={lang}>{part=><table className={listClass} aria-labelledby={id}>
-      <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.where}</th><th scope="col">{h.dueCol}</th><th scope="col">{h.state}</th><th scope="col">{h.action}</th></tr></thead>
+      <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.where}/>{h.where}</th><th scope="col"><WordIcon words={h.dueCol}/>{h.dueCol}</th><th scope="col"><WordIcon words={h.state}/>{h.state}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
       <tbody>{part.map(({r,late,done})=><tr key={r.bedId}>
        <td data-label={t.patient}>{who(r.patientId)}</td>
-       <td data-label={h.where}>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</td>
+       <td data-label={h.where}><BedMark/>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</td>
        <td data-label={h.dueCol}><span>{clock(r.nextRoundDueAt??null)}</span></td>
        <td data-label={h.state}>{done?<><span className="pill ok">{h.done}</span><small>{[showTime(done.at,{part:"time"}),done.readings].filter(Boolean).join(" · ")}</small></>:<span className={late?"pill urg":"pill warn"}>{late?h.overdue:h.dueNow}</span>}</td>
        {/* <total-nurse-3> begin: the drawn Record opens the drawn form on this page (a stay is needed to record against). */}
@@ -1288,7 +1290,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     :!worsePatients.length?<p className="g" role="status">{h.worseNone}</p>
     :<><ListTools lang={lang} query={worseQuery} onQuery={setWorseQuery} shown={worseShown.length} total={worsePatients.length} label={h.worseTitle}/>
      <table className={listClass} aria-labelledby="nurse-worse-title">
-     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.whatCol}</th><th scope="col">{h.state}</th><th scope="col">{h.action}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.whatCol}/>{h.whatCol}</th><th scope="col"><WordIcon words={h.state}/>{h.state}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
      <tbody>{worseShown.map(p=>{const acknowledged=worseAlerts.filter(x=>x.patientId===p).every(x=>x.acknowledged),told=toldOf(p);return <tr key={p}>
       <td data-label={t.patient}>{who(p)}</td>
       <td data-label={h.whatCol}>{reasonOf(p)}</td>
@@ -1336,9 +1338,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    :<><ListTools lang={lang} query={inQuery} onQuery={setInQuery} shown={inShown.length} total={inRows.length} chips={inChips} chip={chipNow} onChip={setInChip} label={h.inpatientsTitle}/>
     {!inShown.length?<p className="g" role="status">{h.inpatientsNone}</p>
     :<Paged rows={inShown} view={chipNow+"|"+inQuery+"|"+(home.ward??"")} lang={lang}>{part=><table className={listClass} aria-labelledby="nurse-inpatients-list">
-     <thead><tr><th scope="col">{h.wardAndBed}</th><th scope="col">{t.patient}</th><th scope="col">{h.inFor}</th><th scope="col">{h.warningScore}</th><th scope="col">{h.doctorsOrders}</th><th scope="col">{h.action}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={h.wardAndBed}/>{h.wardAndBed}</th><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.inFor}/>{h.inFor}</th><th scope="col"><WordIcon words={h.warningScore}/>{h.warningScore}</th><th scope="col"><WordIcon words={h.doctorsOrders}/>{h.doctorsOrders}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
      <tbody>{part.map(r=><tr key={r.bedId} data-patient-row>
-      <td data-label={h.wardAndBed}><b>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</b></td>
+      <td data-label={h.wardAndBed}><b><BedMark/>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</b></td>
       <td data-label={t.patient}>{r.encounterId?<button type="button" className={styles.nameOpen} title={h.recordBtn} onClick={()=>openRecord(r)}><b>{nameOnly(r.patientId)}</b><span className="visually-hidden"> · {h.recordBtn}</span></button>:<b>{nameOnly(r.patientId)}</b>}<small>{patientRef(r.patientId)}</small></td>
       <td data-label={h.inFor}>{(()=>{const v=inFor(r);return v===null?"…":v||<span className="g" title={h.noAdmissionReason}>—</span>;})()}</td>
       <td data-label={h.warningScore}>{typeof r.lastNews2==="number"?<span className={"pill "+scoreTone(r.lastNews2)}>{r.lastNews2}{scoreTone(r.lastNews2)==="urg"?" · "+h.actNow:""}</span>:<span className="g">{h.noReadings}</span>}</td>
@@ -1357,7 +1359,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const reportDeath=!inpatientsState&&<ReportDeathButton lang={lang} patients={inRows.map(r=>({id:r.patientId,label:[nameOnly(r.patientId),patientRef(r.patientId)].filter(Boolean).join(" · ")}))}/>;
  // Drawn after the list: the "Beds" card (the free ones), the "Care plans" card, then "Print handover sheet"; the charts follow.
  const inpatientsMore=<>
-  {!inpatientsState&&hasRows(home.board)&&<section className="cx-card" aria-labelledby="nurse-free-beds" data-nurse-free-beds=""><h2 id="nurse-free-beds">{ip.freeBeds}</h2><p>{freeBeds.length?ip.free.replace("{l}",freeBeds.join(" · ")):ip.noFree}</p></section>}
+  {!inpatientsState&&hasRows(home.board)&&<section className="cx-card" aria-labelledby="nurse-free-beds" data-nurse-free-beds=""><h2 id="nurse-free-beds"><BedMark/>{ip.freeBeds}</h2><p>{freeBeds.length?ip.free.replace("{l}",freeBeds.join(" · ")):ip.noFree}</p></section>}
   {!inpatientsState&&<InpatientCarePlans lang={lang} stays={inRows.filter(r=>!!r.encounterId).map(r=>({patientId:r.patientId,encounterId:r.encounterId as string,where:[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}))} nameOf={id=>nameOnly(id)} refOf={id=>patientRef(id)} initials={initials}/>}
   <div className="cx-row end"><button type="button" className="button-secondary" disabled={!handovers.length} onClick={()=>handoverSheet.print(h.printHandoverSheet)} data-nurse-inpatients-print=""><Printer aria-hidden="true"/>{h.printHandoverSheet}</button></div>
   {handoverSheet.sheet(h.printHandoverSheet,<table><thead><tr><th scope="col">{t.patient}</th><th scope="col">{h.handoverTitle}</th><th scope="col">{t.state}</th></tr></thead>
@@ -1454,7 +1456,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   </section>}
 
   <DetailPanel open={patientOpen&&Boolean(chosenBed)} onClose={()=>setPatientOpen(false)} closeLabel={lang==="fr"?"Fermer":"Close"} wide
-   title={chosenBed?nameOf(chosenBed.patientId)+" · "+t.bed+" "+chosenBed.bed:(lang==="fr"?"Patient pris en charge":"Patient you are attending")}>
+   title={chosenBed?<>{nameOf(chosenBed.patientId)} · <BedMark/>{t.bed+" "+chosenBed.bed}</>:(lang==="fr"?"Patient pris en charge":"Patient you are attending")}>
    <SelectedPatient panelRef={selectedPanelRef} beds={occupiedBedsWithStay} chosen={chosenBed} critical={critical}
    doses={doses} tasks={tasks} alerts={obs} nameOf={nameOf} t={t} lang={lang} onSelect={id=>selectPatient(id,false)} onOpenNews2={launchBedsideNews2}
    wardLabel={currentWard?wardTitle(currentWard,lang):""}/>
@@ -1476,7 +1478,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
 
   <div className={styles.board}>
    <div className={styles.queue} data-nurse-queue>
-   {home.wards.length>0&&<div className={styles.wardPick}><label htmlFor="nurse-ward">{t.ward}</label>
+   {home.wards.length>0&&<div className={styles.wardPick}><label htmlFor="nurse-ward"><WordIcon words={t.ward}/>{t.ward}</label>
     <select id="nurse-ward" value={home.ward??""} onChange={e=>home.choose(e.target.value)}>
      {home.wards.map(w=><option key={w.wardId} value={w.wardId} data-ward-code={w.ward}>{wardTitle(w,lang)}</option>)}
     </select></div>}
@@ -1612,7 +1614,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        <caption className={styles.srOnly}>{t.medCaption}</caption>
        <thead>
         <tr>
-         <th scope="col">{t.patient}</th>
+         <th scope="col"><WordIcon words={t.patient}/>{t.patient}</th>
          {MAR_SLOTS.map(sl=><th scope="col" key={sl.id} data-current-shift={sl.id===activeShift||undefined}>
           <span className={styles.marSlotTitle}>{sl[lang]}</span>
           <span className={styles.marSlotHours}>{sl.label}</span>
@@ -1627,7 +1629,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
           <th scope="row" className={styles.marPatientCell}>
            <div className={styles.marPatientStack}>
             <Ref id={group.patientId} nameOf={nameOf}/>
-            {bedLabel&&<span className={styles.marPatientMeta}>{t.bed} {bedLabel}</span>}
+            {bedLabel&&<span className={styles.marPatientMeta}><BedMark/>{t.bed} {bedLabel}</span>}
             {group.patientId&&<Go screen={SCREENS.doses} patientId={group.patientId} encounterId={encId} className={styles.quickChip} showArrow={false}><Pill aria-hidden="true"/>{lang==="fr"?"MAR complet":"Full MAR"}</Go>}
            </div>
           </th>
@@ -1656,7 +1658,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      :<WorklistTable<Dose> clinical caption={t.medCaption} rows={filteredDoses.slice(0,rowLimit("doses"))} rowKey={d=>d.doseId} rowTone={d=>d.overdue?"urgent":undefined}
       columns={[
        {key:"time",label:t.time,render:d=><span className={styles.cellStack}><strong>{clock(d.scheduledAt)}</strong><span className={styles.muted}>{dueText(d.scheduledAt,lang,new Date(),d.overdue)}</span></span>},
-       {key:"patient",label:t.patient,render:d=><span className={styles.cellStack}><Ref id={d.patientId} nameOf={nameOf}/>{d.patientId&&bedByPatient.get(d.patientId)&&<span className={styles.muted}>· {t.bed} {bedByPatient.get(d.patientId)}</span>}</span>},
+       {key:"patient",label:t.patient,render:d=><span className={styles.cellStack}><Ref id={d.patientId} nameOf={nameOf}/>{d.patientId&&bedByPatient.get(d.patientId)&&<span className={styles.muted}>· <BedMark/>{t.bed} {bedByPatient.get(d.patientId)}</span>}</span>},
        {key:"med",label:t.medication,render:d=>d.medication||"—"},
        {key:"status",label:t.status,render:d=><Badge tone={d.overdue?"urgent":"info"}>{d.overdue?t.overdue:t.due}</Badge>},
        {key:"go",label:t.open,render:d=>{
@@ -1721,12 +1723,12 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    {side("handovers")&&<Panel id="nurse-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handovers} t={t}/>}>
     {!(hasRows(loaded.handovers)&&filteredHandovers.length)?<StateMessage {...stateOf(loaded.handovers?.phase,t)}/>
      :<div className="list-rows-wrap"><table className="list-rows" aria-label={t.handoverCaption}>
-      <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.received}</th><th scope="col">{t.outstanding}</th><th scope="col">{lang==="fr"?"Actions":"Actions"}</th></tr></thead>
+      <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.received}/>{t.received}</th><th scope="col"><WordIcon words={t.outstanding}/>{t.outstanding}</th><th scope="col"><WordIcon words={lang==="fr"?"Actions":"Actions"}/>{lang==="fr"?"Actions":"Actions"}</th></tr></thead>
       <tbody>{filteredHandovers.slice(0,rowLimit("handovers")).map(h=>{
        const encId=h.encounterId??(h.patientId?encounterByPatient.get(h.patientId):undefined);
        const bedLabel=h.patientId?bedByPatient.get(h.patientId):undefined;
        return <tr key={h.handoverId}>
-        <td data-primary="" data-label={t.patient}><span className={styles.cellStack}><Ref id={h.patientId} nameOf={nameOf}/>{bedLabel&&<span className={styles.muted}>{t.bed} {bedLabel}</span>}{h.situation&&<span className={styles.handoverSituation}>{h.situation}</span>}</span></td>
+        <td data-primary="" data-label={t.patient}><span className={styles.cellStack}><Ref id={h.patientId} nameOf={nameOf}/>{bedLabel&&<span className={styles.muted}><BedMark/>{t.bed} {bedLabel}</span>}{h.situation&&<span className={styles.handoverSituation}>{h.situation}</span>}</span></td>
         <td data-time="" data-label={t.received}>{clock(h.submittedAt)}</td>
         <td data-label={t.outstanding}>{h.outstanding>0?<Badge tone="warning">{h.outstanding}</Badge>:<span className={styles.muted}>0</span>}</td>
         <td data-label={lang==="fr"?"Actions":"Actions"}><div className={styles.handoverActions}>
@@ -1802,7 +1804,7 @@ function PatientWorkRow({patientId,encounterId,bed,tags,triageCase,onWard,onAtte
   <td data-primary="" data-label={fr?"Patient":"Patient"}>{onWard?<button type="button" className={styles.bedPatient} data-patient-select onClick={()=>onAttend(patientId)}
      aria-label={(fr?"Prendre en charge ":"Attend to ")+nameOf(patientId)+(bed?(fr?", lit ":", bed ")+bed:"")}><Ref id={patientId} nameOf={nameOf}/></button>
      :<Ref id={patientId} nameOf={nameOf}/>}</td>
-  <td data-label={t.bed}>{bed??"—"}</td>
+  <td data-label={t.bed}>{bed?<BedMark/>:null}{bed??"—"}</td>
   <td data-label={fr?"Motif":"Why listed"}><span className={styles.cellStack}>{tags.map(x=><Badge key={x.key} tone={x.urgent?"urgent":"info"}>{x.label}</Badge>)}</span></td>
   <td data-label={fr?"Actions":"Actions"}><div className={styles.handoverActions}>
    {onWard&&<button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>onAttend(patientId)}><FolderOpen aria-hidden="true"/>{t.open}</button>}
@@ -1819,7 +1821,7 @@ function PatientWorkRow({patientId,encounterId,bed,tags,triageCase,onWard,onAtte
 function PatientWorkTable({label,t,lang,children,...data}:{label:string;t:T;lang:Lang;children:ReactNode;[attr:`data-${string}`]:string}){
  const fr=lang==="fr";
  return <div className="list-rows-wrap"><table className="list-rows" aria-label={label} {...data}>
-  <thead><tr><th scope="col">{fr?"Patient":"Patient"}</th><th scope="col">{t.bed}</th><th scope="col">{fr?"Motif":"Why listed"}</th><th scope="col">{fr?"Actions":"Actions"}</th></tr></thead>
+  <thead><tr><th scope="col"><WordIcon words={fr?"Patient":"Patient"}/>{fr?"Patient":"Patient"}</th><th scope="col"><WordIcon words={t.bed}/>{t.bed}</th><th scope="col"><WordIcon words={fr?"Motif":"Why listed"}/>{fr?"Motif":"Why listed"}</th><th scope="col"><WordIcon words={fr?"Actions":"Actions"}/>{fr?"Actions":"Actions"}</th></tr></thead>
   <tbody>{children}</tbody></table></div>;
 }
 
@@ -1846,7 +1848,7 @@ function SelectedPatient({panelRef,beds,chosen,critical,doses,tasks,alerts,nameO
    <h2 id="nurse-selected-title" tabIndex={-1}><BedDouble aria-hidden="true"/>{fr?"Patient pris en charge":"Patient you are attending"}</h2>
    {wardLabel&&<span className={styles.muted}>{wardLabel}</span>}
   </div>
-  <PatientBanner name={nameOf(pid)} location={`${t.bed} ${chosen.bed}${chosen.room?" · "+chosen.room:""}`} allergy={allergyOf(chosen,lang)} lang={lang}/>
+  <PatientBanner name={nameOf(pid)} location={<><BedMark/>{`${t.bed} ${chosen.bed}${chosen.room?" · "+chosen.room:""}`}</>} allergy={allergyOf(chosen,lang)} lang={lang}/>
   <div className={styles.selActions} aria-label={fr?"Ouvrir pour ce patient":"Open for this patient"}>
    <Go screen={SCREENS.doses} patientId={pid} encounterId={enc} className={`${styles.quickChip} ${styles.quickChipPrimary}`} showArrow={false}><Pill aria-hidden="true"/>MAR</Go>
    <Go screen={SCREENS.capture} patientId={pid} encounterId={enc} className={styles.quickChip} showArrow={false}><Activity aria-hidden="true"/>{fr?"Constantes":"Vitals"}</Go>
@@ -1919,7 +1921,7 @@ function boardColumns(t:T,lang:Lang,nameOf:(id:string|null|undefined)=>string,on
  const count=(n:number|null,late:number|null,unit:{late:string;open:string})=>n===null?<span className={styles.muted}>—</span>
   :late?<span className={styles.nowrap}><Badge tone="urgent">{unit.late.replace("{n}",String(late))}</Badge></span>:n?unit.open.replace("{n}",String(n)):<span className={styles.muted}>0</span>;
  return [
-  {key:"bed",label:t.bed,render:r=><span className={styles.cellStack}><strong>{r.bed}</strong>{!r.occupied&&<Badge tone={r.status==="IN_SERVICE"?"good":"warning"}>{r.status==="IN_SERVICE"?t.free:t.outOfService}</Badge>}</span>},
+  {key:"bed",label:t.bed,render:r=><span className={styles.cellStack}><strong><BedMark/>{r.bed}</strong>{!r.occupied&&<Badge tone={r.status==="IN_SERVICE"?"good":"warning"}>{r.status==="IN_SERVICE"?t.free:t.outOfService}</Badge>}</span>},
   {key:"patient",label:t.patient,render:r=>r.occupied?<PatientSelect r={r} chosen={chosen} onSelect={onSelect} nameOf={nameOf} lang={lang}/>:<span className={styles.muted}>—</span>},
   {key:"since",label:t.since,render:r=>r.occupied?clock(r.assignedAt):"—"},
   {key:"allergy",label:t.allergies,render:r=>renderAllergyBadge(r,t)},
@@ -2051,12 +2053,12 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
    <span>{targetAllergy.high?t.allergyHigh:t.allergyHas}: {targetAllergy.substances.slice(0,4).join(", ")}</span>
   </p>}
   <fieldset className={styles.news2Grid} disabled={!target||saving||!!attempt.current}>
-   <label className={styles.news2Field}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" inputMode="decimal" value={rr} onChange={e=>setRr(e.target.value)} placeholder="12–20"/></label>
-   <label className={styles.news2Field}><span>SpO₂ %</span><input type="number" inputMode="decimal" value={spo2} onChange={e=>setSpo2(e.target.value)} placeholder={spo2Scale2?"88–92":"96–100"}/></label>
-   <label className={styles.news2Field}><span>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" inputMode="decimal" value={sbp} onChange={e=>setSbp(e.target.value)} placeholder="115"/></label>
-   <label className={styles.news2Field}><span>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" inputMode="decimal" value={hr} onChange={e=>setHr(e.target.value)} placeholder="72"/></label>
-   <label className={styles.news2Field}><span>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" inputMode="decimal" value={temp} onChange={e=>setTemp(e.target.value)} placeholder="36.8"/></label>
-   <label className={styles.news2Field}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as typeof avpu)}><option value="">{lang==="fr"?"Choisir":"Select"}</option><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
+   <label className={styles.news2Field}><span><WordIcon words={lang==="fr"?"FR /min":"RR /min"}/>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" inputMode="decimal" value={rr} onChange={e=>setRr(e.target.value)} placeholder="12–20"/></label>
+   <label className={styles.news2Field}><span><WordIcon words="SpO₂ %"/>SpO₂ %</span><input type="number" inputMode="decimal" value={spo2} onChange={e=>setSpo2(e.target.value)} placeholder={spo2Scale2?"88–92":"96–100"}/></label>
+   <label className={styles.news2Field}><span><WordIcon words={lang==="fr"?"PAS mmHg":"SBP mmHg"}/>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" inputMode="decimal" value={sbp} onChange={e=>setSbp(e.target.value)} placeholder="115"/></label>
+   <label className={styles.news2Field}><span><WordIcon words={lang==="fr"?"FC bpm":"HR bpm"}/>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" inputMode="decimal" value={hr} onChange={e=>setHr(e.target.value)} placeholder="72"/></label>
+   <label className={styles.news2Field}><span><WordIcon words={lang==="fr"?"Temp °C":"Temp °C"}/>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" inputMode="decimal" value={temp} onChange={e=>setTemp(e.target.value)} placeholder="36.8"/></label>
+   <label className={styles.news2Field}><span><WordIcon words="AVPU"/>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as typeof avpu)}><option value="">{lang==="fr"?"Choisir":"Select"}</option><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
   </fieldset>
   <fieldset className={styles.news2ChecksRow} disabled={!target||saving||!!attempt.current}>
    <label className={styles.news2Check}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous oxygène supplémentaire (+2)":"On supplemental O₂ (+2)"}</span></label>

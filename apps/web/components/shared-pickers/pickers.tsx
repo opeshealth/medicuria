@@ -1,5 +1,6 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
+import {BedMark} from "../ui/BedMark";
 import {ChevronDown,Search as SearchIcon} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -362,7 +363,7 @@ export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:str
  const current=result.ward===ward;
  const rows=current?result.rows:[];
  const note=current?result.note:(ward?"":copy.pick);
- return <div className={css.picker}><label htmlFor={id} className={css.label}>{copy.label}<select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
+ return <div className={css.picker}><label htmlFor={id} className={css.label}><span><BedMark/>{copy.label}</span><select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
 }
 
 type NoteRow={id:string;status:string;title:string;confidential:boolean};

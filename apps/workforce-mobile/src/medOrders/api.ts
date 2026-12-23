@@ -5,6 +5,7 @@
  * Actions: HOLD (AUTHORIZED only), CANCEL (DRAFT/AUTHORIZED/HELD), DISCONTINUE (AUTHORIZED/HELD). The service has no resume action:
  * a held order is replaced by a new prescription. A stale ifVersion is refused (stale_version) and the list is reloaded.
  */
+import { withIntent } from '../api/intents';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 
 export interface MedOrder { orderId: string; patientId: string; status: string; version: number; medication: string | null; priority: string | null; updatedAt: string; reviewRequired: boolean; openStop: boolean }
@@ -18,7 +19,10 @@ export async function patientOrders(patientId: string): Promise<MedOrder[]> {
 export const allowed = (o: MedOrder): Action[] =>
   o.status === 'AUTHORIZED' ? ['HOLD', 'DISCONTINUE', 'CANCEL'] : o.status === 'HELD' ? ['DISCONTINUE', 'CANCEL'] : o.status === 'DRAFT' ? ['CANCEL'] : [];
 
-export function transition(o: MedOrder, action: Action, reasonCode: string, commandId = idempotencyKey()) {
-  return mx.command<{ orderId: string; version: number; status: string }>('clinical', 'POST', `medication/orders/${seg(o.orderId)}/transition`,
-    { commandId, ifVersion: o.version, action, reasonCode, effectiveAt: new Date().toISOString() }, commandId);
+/** While a change has no answer, pressing again sends the same id, version and time: the service refuses the same id with anything else. */
+export function transition(o: MedOrder, action: Action, reasonCode: string) {
+  return withIntent(`medicine|${o.orderId}|${action}|${reasonCode}`, () => {
+    const id = idempotencyKey();
+    return { id, body: { commandId: id, ifVersion: o.version, action, reasonCode, effectiveAt: new Date().toISOString() } };
+  }, (id, body) => mx.command<{ orderId: string; version: number; status: string }>('clinical', 'POST', `medication/orders/${seg(o.orderId)}/transition`, body, id));
 }

@@ -414,8 +414,8 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
   </FormDialog>
  </>;
 }
-function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;subject:string}}){
- const {t,x}=c;const [f,setF]=useState({team:"",subject:preset?.subject||"",body:"",attach:""});const [errors,setErrors]=useState<Errors>({});
+function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;subject:string;body?:string}}){
+ const {t,x}=c;const [f,setF]=useState({team:"",subject:preset?.subject||"",body:preset?.body||"",attach:""});const [errors,setErrors]=useState<Errors>({});
  const teams=useLoad<string[]>("threads/teams",c.subject);
  // "Ask about this bill" (drawing 20, bills): the question goes to the cashier team as a portal message; the team list is the hospital's own.
  useEffect(()=>{if(!preset||f.team||!Array.isArray(teams.data))return;const hit=teams.data.find(code=>preset.teamHint.test(code));if(hit)setF(y=>({...y,team:hit}));// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -513,7 +513,7 @@ function S09({c}:{c:Ctx}){
  const rec=useLoad<RecordView>("record",c.subject);
  const items=rec.data?.items??[];
  const itemTitle=(ref:string)=>{const i=items.find(y=>y.resourceRef===ref);return i?(i.title||humanize(i.category||"")||x.recordItem)+" · "+portalTime(i.releasedAt,lang,c.zone):x.recordItem;};
- const [open,setOpen]=useState(()=>!!c.correctionTarget);
+ const [open,setOpen]=useState(()=>!!c.correctionTarget),[copy,setCopy]=useState(false);
  const [kind,setKind]=useState<PrefKind|"">(()=>c.correctionTarget?"CORRECT":"");
  const [prefLang,setPrefLang]=useState("");const [channels,setChannels]=useState<string[]>([]);const [privacyFlags,setPrivacyFlags]=useState<string[]>([]);
  const [g,setG]=useState({target:c.correctionTarget,statement:""});const [errors,setErrors]=useState<Errors>({});const [sel,setSel]=useState(()=>c.takeKey("S09"));
@@ -562,13 +562,17 @@ function S09({c}:{c:Ctx}){
    history={<Timeline empty={x.nothingRecorded} events={row.correction?[{key:row.correction.id,what:x.reqCorrect,small:row.state,note:row.correction.resolutionCode?humanize(row.correction.resolutionCode):undefined}]:[]}/>}/>;
  }
  return <>
-  <Head icon="settings" title={screenName("S09",lang)} sub={screenSub("S09",lang)} actions={<Btn primary icon="plus" label={x.askChange} onClick={()=>setOpen(true)}/>}/>
+  <Head icon="settings" title={screenName("S09",lang)} sub={screenSub("S09",lang)} actions={<><Btn icon="messages" label={x.askCopy} disabled={c.offline} onClick={()=>setCopy(true)}/><Btn primary icon="plus" label={x.askChange} onClick={()=>setOpen(true)}/></>}/>
   <StateView phase={p.phase} code={p.code} t={t} onRetry={()=>void p.reload()}/>
   <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
   {(p.phase==="ready"||cl.phase==="ready")&&<ListCard rows={rows} rowKey={r=>r.id} text={r=>r.request+" "+r.value} chipOf={r=>({key:r.state,label:r.state})}
    tableLabel={screenName("S09",lang)} exportName="preferences" emptyText={w.correctionsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
    plain={r=>[r.request,r.value,r.state]} onPrint={(columns,rs)=>c.print({title:screenName("S09",lang),table:{columns,rows:rs}})}
    columns={[{label:x.request,render:r=><b>{r.request}</b>},{label:x.newValue,render:r=>r.value},{label:x.state,render:r=><Pill tone={r.tone}>{r.state}</Pill>},{label:"",render:r=><Btn label={x.open} icon="eye" onClick={()=>setSel(r.id)}/>}]}/>}
+  {/* A copy of the record: the request reaches the records team as a portal message, answered in the same conversation. */}
+  <FormDialog c={c} open={copy} onClose={()=>setCopy(false)} title={x.askCopy} icon={MailOpen}>
+   {copy&&<S06 c={c} preset={{teamHint:/RECORD|ARCHIV|DOSSIER|PRIVACY/i,subject:x.askCopySubject,body:x.askCopyBody}} onSent={()=>setCopy(false)}/>}
+  </FormDialog>
   <FormDialog c={c} open={open} onClose={close} title={x.askChange} icon={Settings} dirty={dirty}>
    <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline||(kind==="CORRECT"&&(rec.phase!=="ready"||items.length===0))} onSubmit={()=>void submit()}>
     <FormField label={x.request} required error={errors.kind}><select value={kind} onChange={e=>setKind(e.target.value as PrefKind|"")}>

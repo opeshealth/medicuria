@@ -3,12 +3,13 @@ import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } f
 import { AppText, Button, Screen, StateView, Watermark } from '../../src/components';
 import { useA11y, HapticKind } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { getAlerts, markRead, StaffAlert } from '../../src/g9/api';
+import { getAlerts, isUrgentAlert, markRead, StaffAlert } from '../../src/g9/api';
 import { useT, G9Strings } from '../../src/i18n/g9';
 import { router } from 'expo-router';
 import { G9_ICONS, StrokeIcon, useConsole } from '../../src/g9/ui';
 import { useStatusText } from '../../src/g8/console';
 import { errorText } from '../../src/consult/text';
+import { errMsg } from '../../src/g4/ui';
 
 function kindWord(t: G9Strings, kind: string | null) {
   if (kind === 'called') return t.kind_called;
@@ -63,7 +64,7 @@ export default function StaffAlerts() {
       seen.current = new Set(list.map((a) => a.id));
       setAlerts(list);
     } catch (e) {
-      setError(errorText(e, t.loadError.startsWith('Chargement') ? 'fr' : 'en'));
+      setError(errMsg({ message: errorText(e, t.loadError.startsWith('Chargement') ? 'fr' : 'en') }, t.loadError));
     }
   }, [t, readAloud, speak, haptic]);
 
@@ -85,7 +86,6 @@ export default function StaffAlerts() {
   }
 
   const unread = alerts?.filter((a) => !a.read_at).length ?? 0;
-  const urgent = (a: StaffAlert) => a.priority === 'emergency' || a.priority === 'high';
 
   return (
     <Screen night style={{ paddingHorizontal: space(4), gap: space(2) }}>
@@ -108,7 +108,7 @@ export default function StaffAlerts() {
         {!alerts && !error ? <StateView kind="loading" /> : null}
         {alerts && alerts.length === 0 ? <StateView kind="empty" message={t.noAlerts} /> : null}
         {alerts?.map((a) => {
-          const red = urgent(a);
+          const red = isUrgentAlert(a);
           const title = a.title ?? kindWord(t, a.kind);
           const status = a.read_at ? t.read : t.unread;
           const prio = a.priority ? `${t.priority}: ${t.priorityWord[a.priority] ?? a.priority}` : '';

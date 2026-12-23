@@ -27,4 +27,3 @@ export async function readAll<P,R>(first:string,rows:(p:P)=>R[],next:(p:P,read:n
  return all;
 }
 export const DASH="–";
-export const orDash=(v:unknown):string=>v===null||v===undefined||String(v).trim()===""?DASH:String(v).trim();

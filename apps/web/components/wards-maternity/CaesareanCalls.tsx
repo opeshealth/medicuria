@@ -6,6 +6,7 @@
  * or where maternity is switched off.
  */
 import {useEffect,useState} from "react";
+import {BedMark} from "../ui/BedMark";
 import {showTime} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
@@ -34,7 +35,7 @@ export function CaesareanCalls({l,canBook}:{l:L;canBook?:boolean}){
  if(list.length===0)return null;
  const book=screenPath("M14-S02");
  return <><CriticalAlerts label={label}>{list.map(x=><CriticalAlert key={x.callId} id={"caesarean-"+x.callId} title={label+": "+patientLabel(who[x.patientId],l)}
-  detail={pick(l,"Bed","Lit")+" "+x.bed+" · "+pick(l,"Indication","Indication")+": "+x.indication+" · "+showTime(x.calledAt)}
+  detail={<><BedMark/>{pick(l,"Bed","Lit")+" "+x.bed+" · "+pick(l,"Indication","Indication")+": "+x.indication+" · "+showTime(x.calledAt)}</>}
   href={canBook?book:undefined} actionLabel={canBook?pick(l,"Book a procedure","Programmer une intervention"):undefined}
   onNavigate={()=>handOffActivePatient({patient:x.patientId,encounter:"",target:"M14-S02"})}/>)}</CriticalAlerts>
   {more&&<p className="fnote">{pick(l,"More calls are waiting than are shown here.","D’autres demandes attendent, en plus de celles affichées ici.")}</p>}</>;

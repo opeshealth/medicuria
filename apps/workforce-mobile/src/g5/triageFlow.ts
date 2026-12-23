@@ -7,6 +7,8 @@
  * never bypassed. Every command carries its commandId as the Idempotency-Key; a retry of the same step reuses the same commandId.
  */
 import { ApiError, currentRequestLanguage } from '../api/client';
+import { unanswered } from '../api/intents';
+import { refusalWords, serviceCode } from '../drawn/wire/util';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 
 type Lang = 'en' | 'fr';
@@ -22,21 +24,28 @@ const CODES: Record<string, { en: string; fr: string }> = {
   permission_denied: { en: 'You do not have permission to do this.', fr: 'Vous n’avez pas l’autorisation de faire ceci.' },
   search_not_configured: { en: 'Patient search is not set up at this hospital yet.', fr: 'La recherche de patients n’est pas encore configurée dans cet établissement.' },
   point_inactive: { en: 'This consultation point is closed.', fr: 'Ce point de consultation est fermé.' },
+  point_required: { en: 'Choose a consultation point first.', fr: 'Choisissez d’abord un point de consultation.' },
+  already_arrived: { en: 'This person is already in today’s arrivals.', fr: 'Cette personne est déjà dans les arrivées du jour.' },
+  case_closed: { en: 'This triage is already closed.', fr: 'Ce triage est déjà clôturé.' },
   rate_limited: { en: 'Too many requests. Wait a minute and try again.', fr: 'Trop de demandes. Attendez une minute et réessayez.' },
   service_unavailable: { en: 'The service is unavailable. Try again shortly.', fr: 'Le service est indisponible. Réessayez dans un instant.' },
+  first_look_required: { en: 'Record the first look before anything else: emergency signs, or none.', fr: 'Notez d’abord le premier regard : signes d’urgence ou aucun.' },
+  payment_not_cleared: { en: 'The visit is not paid yet. Send the patient to the cashier. An emergency is treated first: mark it as an emergency.', fr: 'La visite n’est pas encore payée. Envoyez le patient à la caisse. Une urgence est soignée d’abord : signalez l’urgence.' },
+  payment_clearance_unavailable: { en: 'The payment could not be checked. Try again in a moment.', fr: 'Le paiement n’a pas pu être vérifié. Réessayez dans un instant.' },
+  payment_policy_not_configured: { en: 'The hospital has not set its payment rule yet. Tell the administrator.', fr: 'L’hôpital n’a pas encore réglé sa règle de paiement. Prévenez l’administrateur.' },
+  consultation_fee_not_configured: { en: 'The hospital has not set the consultation fee yet. Tell the administrator.', fr: 'L’hôpital n’a pas encore fixé le tarif de consultation. Prévenez l’administrateur.' },
   authentication_required: { en: 'Your session has ended. Sign in again.', fr: 'Votre session a expiré. Reconnectez-vous.' },
 };
 
-/** The server's refusal as one clear sentence (the gateway already rewrites 403/503). Unknown codes keep the code visible. */
+/** The server's refusal as one clear sentence: the words of its code, else the general words for its status. Never a raw code. */
 export function refusal(e: unknown, lang: Lang = currentRequestLanguage()): string {
   if (e instanceof ApiError) {
-    if (e.status === 403 || e.status === 503 || e.status === 0) return e.message;
-    const code = (e.data as { code?: unknown } | null)?.code;
-    if (typeof code === 'string' && CODES[code]) return CODES[code][lang];
-    if (typeof code === 'string') return `${lang === 'fr' ? 'Refusé par le service' : 'Refused by the service'}: ${code}`;
-    return e.message;
+    if (e.status === 403 || e.status === 0) return e.message;
+    const own = CODES[serviceCode(e)];
+    if (own) return own[lang];
+    return refusalWords(e.status, e.message, lang === 'fr');
   }
-  return e instanceof Error ? e.message : String(e);
+  return lang === 'fr' ? 'Une erreur est survenue sur l’appareil. Réessayez.' : 'Something went wrong on this device. Try again.';
 }
 
 // ---------------------------------------------------------------- patient search (M01 keyed exact search)
@@ -111,7 +120,7 @@ export async function emergencyIntake(
 // ---------------------------------------------------------------- triage case commands (TriageCommandHttpHandler)
 
 export interface Observation { id: string; code: string; value: string; unit: string; takenAt: string }
-export interface Step { action: string; text?: string; observation?: Observation; rationale?: string }
+export interface Step { action: string; text?: string; observation?: Observation; rationale?: string; reference?: string }
 export interface CaseRef { patientId: string; caseId: string; revision: number }
 
 /** Work item id `<patientId>|<caseId>` (see api.ts caseToWork). */
@@ -127,28 +136,35 @@ export class PartialSave extends Error {
 
 /**
  * Sends steps in order to POST triage/patients/{p}/cases/{c}/commands {commandId, expectedRevision, action, text?, observation?, rationale?};
- * each uses the revision the previous one returned. `ids` keeps one commandId per step until it succeeds, so a retry replays.
+ * each uses the revision the previous one returned. `ids` keeps the commandId and revision of a step whose answer was lost, so a retry sends the
+ * same command and the service replays it; a refusal ends that command. A sign or first look already recorded is not sent again.
  */
-export async function runSteps(ref: CaseRef, steps: Step[], ids: Map<string, string>): Promise<number> {
+export type StepIds = Map<string, { id: string; rev: number } | 'done'>;
+const ONCE = ['OBSERVATION_RECORD', 'FIRST_LOOK'];
+export async function runSteps(ref: CaseRef, steps: Step[], ids: StepIds): Promise<number> {
   let rev = ref.revision;
   let sent = 0;
   for (const s of steps) {
-    const key = JSON.stringify([ref.caseId, s.action, s.text ?? null, s.observation ?? null]);
-    const commandId = ids.get(key) ?? idempotencyKey();
-    ids.set(key, commandId);
+    const key = JSON.stringify([ref.caseId, s.action, s.text ?? null, s.observation ?? null, s.rationale ?? null]);
+    const kept = ids.get(key);
+    if (kept === 'done') continue;
+    const { id: commandId, rev: expectedRevision } = kept ?? { id: idempotencyKey(), rev };
+    ids.set(key, { id: commandId, rev: expectedRevision });
     const body = {
-      commandId, expectedRevision: rev, action: s.action,
+      commandId, expectedRevision, action: s.action,
       ...(s.text !== undefined ? { text: s.text } : {}),
       ...(s.observation ? { observation: s.observation } : {}),
       ...(s.rationale ? { rationale: s.rationale } : {}),
+      ...(s.reference ? { reference: s.reference } : {}),
     };
     try {
       const r = await mx.command<{ revision: number; replay: boolean }>('clinical', 'POST',
         `triage/patients/${seg(ref.patientId)}/cases/${seg(ref.caseId)}/commands`, body, commandId);
-      rev = r.revision;
-      ids.delete(key);
+      rev = Math.max(rev, r.revision);
+      if (ONCE.includes(s.action)) ids.set(key, 'done'); else ids.delete(key);
       sent++;
     } catch (e) {
+      if (!unanswered(e)) ids.delete(key);
       if (sent) throw new PartialSave(e, sent, rev);
       throw e;
     }
@@ -169,15 +185,24 @@ export const OBS = {
 export type Oxygen = 'ROOM_AIR' | 'SUPPLEMENTAL_OXYGEN';
 export const AVPU_CODE = { alert: 'A', voice: 'V', pain: 'P', unresponsive: 'U' } as const;
 
-/** Stages the nurse may start from. FIRST_LOOK is accepted at ARRIVED, WAITING and CALLED; ASSESSMENT_BEGIN needs CALLED. */
-export function openingSteps(stage: string, emergency: boolean, reason: string): Step[] {
+/** The station the web uses when the hospital has not named its own. */
+export const FIRST_STATION = '7a3e0c10-0000-4e00-8a00-000000000000';
+/** Before the assessment begins the nurse must say what they saw at first look. */
+export const needsFirstLook = (stage: string) => ['ARRIVED', 'WAITING', 'CALLED'].includes(stage.toUpperCase());
+
+/**
+ * Stages the nurse may start from. FIRST_LOOK is accepted at ARRIVED, WAITING and CALLED; ASSESSMENT_BEGIN needs CALLED, so an arrival is
+ * queued and called first. The first look is what the nurse said on the form, never assumed.
+ */
+export function openingSteps(stage: string, emergency: boolean, reason: string, station: string = FIRST_STATION): Step[] {
   const s = stage.toUpperCase();
   if (s === 'ASSESSING') return [];
   const steps: Step[] = [];
-  if (['ARRIVED', 'WAITING', 'CALLED'].includes(s)) {
+  if (needsFirstLook(s)) {
     steps.push(emergency ? { action: 'FIRST_LOOK', text: 'EMERGENCY', rationale: reason } : { action: 'FIRST_LOOK', text: 'NO_EMERGENCY_SIGNS' });
   }
-  if (s === 'WAITING') steps.push({ action: 'QUEUE_CALL' });
+  if (s === 'ARRIVED') steps.push({ action: 'QUEUE_ENQUEUE', reference: station });
+  if (s === 'ARRIVED' || s === 'WAITING') steps.push({ action: 'QUEUE_CALL' });
   steps.push({ action: 'ASSESSMENT_BEGIN' });
   return steps;
 }

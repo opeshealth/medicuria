@@ -9,7 +9,7 @@
  * back to role defaults below (same approach as gate-attendance.tsx). If the issuer later includes the service grants, they are used as-is.
  */
 import { useEffect, useState } from 'react';
-import { readClaims } from '../../../../packages/mobile-runtime/src/oidc.ts';
+import { hospitalClaims } from './claims';
 import { getToken } from '../api/client';
 import { MEDICURIA } from './config';
 import { useSession, type StaffRole } from '../shell/session';
@@ -244,10 +244,34 @@ export function roleDefaults(role: StaffRole | null): readonly string[] {
   return role ? ROLE_DEFAULTS[role] : [];
 }
 
+/** The same fallback for the drawn desks that are not one of the app's twelve older roles. */
+const DESK_DEFAULTS: Record<string, readonly string[]> = {
+  reception: [P.apptRead, P.apptReadPatient, P.apptBook, P.triageIntake, P.emergencyIntake, P.patientSearch, P.visitorRead, P.patientMergeRequest],
+  stock: [P.storesRead, P.procReceive, P.storesCount],
+  buyer: [P.storesRead, P.procReceive, P.procApprove],
+  emergency: ROLE_DEFAULTS.nurse,
+  theatre: [P.theatreRead, P.theatreAnaesthesia, P.theatreIntraop, P.bedRead, P.allergyRead, P.bloodRead],
+  maternity: [...ROLE_DEFAULTS.ward_nurse, P.patientSearch, P.apptRead],
+  bloodbank: [P.bloodRead, P.bloodIntake, P.bloodScreenReview, P.bloodReserve, P.bloodIssue, P.bloodReturn, P.bloodReturnReview],
+  records: [P.patientSearch, P.patientMergeRequest, P.apptRead, P.apptReadPatient],
+  insurance: [P.claimsRead, P.referralRead],
+  billing: [P.billingRead, P.billingPrint, P.claimsRead],
+  finance: [P.billingRead, P.claimsRead],
+  hr: [P.staffRead, P.staffManage, P.leaveRead, P.rosterRead],
+  payroll: [P.staffRead],
+  director: [P.clinicalStatRead, P.opsStatRead, P.reportRead, P.bedRead, P.casualtyRead, P.emergencyDeclare],
+  biomedical: [P.maintRead],
+  kitchen: [P.nutritionWorklistRead, P.nutritionDeliveryRead],
+  programmes: [P.patientSearch, P.apptRead],
+};
+export function deskDefaults(desk: string | null | undefined): readonly string[] {
+  return (desk && DESK_DEFAULTS[desk]) || [];
+}
+
 /** Grants from a gateway token, or null when it carries none beyond mobile:gateway (or cannot be read). */
 export function tokenPermissions(token: string | null, now = Date.now()): string[] | null {
   if (!token) return null;
-  const c = readClaims(token, MEDICURIA.issuer, MEDICURIA.gatewayAudience, now);
+  const c = hospitalClaims(token, MEDICURIA.gatewayAudience, now);
   if (!c.ok) return null;
   const own = c.value.permissions.filter((p) => p !== GATEWAY_ONLY);
   return own.length ? own : null;
@@ -258,14 +282,14 @@ export const hasAny = (held: readonly string[], required?: readonly string[]): b
 
 /** Current grants: role defaults immediately, replaced by the token's own grants once read (if it has any). */
 export function usePermissions(): readonly string[] {
-  const { role } = useSession();
+  const { role, desk } = useSession();
   const [fromToken, setFromToken] = useState<string[] | null>(null);
   useEffect(() => {
     let live = true;
     void getToken().then((t) => { if (live) setFromToken(tokenPermissions(t)); }).catch(() => undefined);
     return () => { live = false; };
   }, [role]);
-  return fromToken ?? roleDefaults(role);
+  return fromToken ?? (role ? roleDefaults(role) : deskDefaults(desk));
 }
 
 export function useCan(...required: string[]): boolean {

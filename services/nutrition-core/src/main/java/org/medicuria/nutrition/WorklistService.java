@@ -71,7 +71,7 @@ public class WorklistService {
    List<Object> pageArgs=new ArrayList<>(args);pageArgs.add(t);pageArgs.add((double)staleBefore);pageArgs.add(q.size());pageArgs.add((long)q.page()*q.size());
    // the exception-expression placeholders inside SELECT precede the WHERE ones, so build args in order
    List<Object> ordered=new ArrayList<>();ordered.add(t);ordered.add((double)staleBefore);ordered.addAll(args);ordered.add(q.size());ordered.add((long)q.page()*q.size());
-   List<Map<String,Object>> rows=db.rows("SELECT pc.patient_ref,pc.patient_label,pc.ward_code,pc.bed_code,pc.identity_version,"+
+   List<Map<String,Object>> rows=db.rows("SELECT pc.patient_ref,pc.patient_label,pc.ward_code,pc.bed_code,pc.identity_version,pc.ward_diet,pc.ward_diet_at,"+
     "o.id AS order_id,o.status AS order_status,o.diet_category,o.texture,o.restrictions,o.excluded_allergens,o.meal_timing,o.special_instructions,"+
     "o.version AS order_version,o.approved_at,o.effective_to,o.reconciled_allergy_version,"+
     "al.allergen_codes,al.no_known_allergies,al.source_version AS allergy_version,al.verified_at AS allergy_verified_at,"+
@@ -103,7 +103,7 @@ public class WorklistService {
   a.require(Perm.WORKLIST_READ);
   consent.require(a,patient,"nutrition.patient.read");
   return db.scoped(a,()->{
-   Map<String,Object> pc=db.one("SELECT patient_ref,patient_label,ward_code,bed_code,admitted,identity_version,verified_at FROM medicuria_nutrition.patient_context WHERE patient_ref=?",patient);
+   Map<String,Object> pc=db.one("SELECT patient_ref,patient_label,ward_code,bed_code,admitted,identity_version,verified_at,ward_diet,ward_diet_at FROM medicuria_nutrition.patient_context WHERE patient_ref=?",patient);
    Map<String,Object> out=new LinkedHashMap<>(pc);
    out.put("orders",db.rows("SELECT * FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? ORDER BY created_at DESC,id LIMIT 20",patient));
    out.put("allergies",db.rows("SELECT allergen_codes,no_known_allergies,source_version,verified_at FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL",patient));

@@ -14,7 +14,8 @@ services:
     networks: [backend]
     entrypoint: ["sh", "/init/staff-signin-init.sh"]
     environment:
-      MEDICURIA_SYNTHETIC_DEMO_PERSONAS: ${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-1}
+      # Empty = as this stack already has it; a new stack has the buttons (install-hospital.sh switches them off).
+      MEDICURIA_SYNTHETIC_DEMO_PERSONAS: ${MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-}
       MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: ${MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL:-}
       # After the @ of the job accounts' login names (init/login-names.catalog); empty = staff IDs only.
       MEDICURIA_SYNTHETIC_LOGIN_DOMAIN: ${MEDICURIA_SYNTHETIC_LOGIN_DOMAIN:-}
@@ -72,6 +73,11 @@ services:
     entrypoint: ["cat", "/run/medicuria/demo_accounts.txt"]
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: staff-signin } }
+
+  # The audit relay reads sign-ins, sign-outs and refused sign-ins from this database through a read-only view.
+  audit-links-init:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
 
   oidc-issuer:
     depends_on:

@@ -13,6 +13,41 @@
  *  privacy-core        org/medicuria/privacy/PrivacyApi.java          GET /privacy/cases (m32:read)
  */
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
+import { ApiError } from '../api/client';
+import { afterSend } from '../drawn/wire/util';
+
+/**
+ * Sends one entry at a time. The same entry keeps its key after a lost answer, so a repeat is never recorded twice; a changed entry,
+ * a success or a clear refusal takes a new key. False: a second tap while the first is still on its way, nothing was sent.
+ */
+export function oneSend() {
+  let last: { entry: string; key: string } | null = null, busy = false;
+  return async (entry: string, work: (key: string) => Promise<unknown>): Promise<boolean> => {
+    if (busy) return false;
+    busy = true;
+    if (last?.entry !== entry) last = { entry, key: idempotencyKey() };
+    try { await work(last.key); last = null; return true; } catch (e) {
+      if (e instanceof ApiError && afterSend(e.status) === 'refused') last = null;
+      throw e;
+    } finally { busy = false; }
+  };
+}
+
+/** States and kinds the services send as codes, in words. */
+const CODE_WORDS: Record<string, [string, string]> = {
+  OPEN: ['Open', 'Ouvert'], CLOSED: ['Closed', 'Clos'], ACKNOWLEDGED: ['Taken in charge', 'Pris en charge'], MITIGATING: ['Being repaired', 'En réparation'], MITIGATED: ['Repaired, to confirm', 'Réparé, à confirmer'], RESOLVED: ['Solved', 'Résolu'],
+  DECLARED: ['Declared', 'Déclaré'], STATUS: ['New state', 'Nouvel état'], NOTE: ['Note', 'Note'], ACTION: ['Action', 'Action'], ESCALATION: ['Escalated', 'Escalade'], ACK: ['Taken in charge', 'Pris en charge'], ASSIGN: ['Given to someone', 'Attribution'],
+  RECORDED: ['Made, to check', 'Faite, à vérifier'], VERIFIED: ['Checked', 'Vérifié'], VERIFICATION_FAILED: ['Check failed', 'Vérification échouée'], FULL: ['Full backup', 'Sauvegarde complète'], INCREMENTAL: ['Changes only', 'Changements seulement'], WAL_ARCHIVE: ['Continuous copy', 'Copie continue'],
+  ONBOARDING: ['Not started yet', 'Pas encore en service'], ACTIVE: ['Active', 'Actif'], SUSPENDED: ['Suspended', 'Suspendu'], TERMINATED: ['Left', 'Parti'],
+  REQUESTED: ['Waiting for approval', 'En attente d’approbation'], APPROVED: ['Approved', 'Approuvé'], REJECTED: ['Refused', 'Refusé'], APPLIED: ['In effect', 'En vigueur'], CANCELLED: ['Cancelled', 'Annulé'],
+  ACTIVATE: ['Start work', 'Prise de service'], SUSPEND: ['Suspension', 'Suspension'], REINSTATE: ['Return to work', 'Réintégration'], TRANSFER: ['Move to another department', 'Mutation'], TERMINATE: ['End of employment', 'Fin d’emploi'], REHIRE: ['Hired again', 'Réembauche'],
+  QUEUED: ['Waiting', 'En attente'], RUNNING: ['Under way', 'En cours'], COMPLETED: ['Done', 'Terminé'], SUCCEEDED: ['Done', 'Terminé'], FAILED: ['Failed', 'Échec'], READY: ['Ready', 'Prêt'], EXPIRED: ['Expired', 'Expiré'], DRAFT: ['Being prepared', 'En préparation'], RETIRED: ['No longer used', 'Plus utilisé'],
+  SUCCESS: ['Done', 'Fait'], DENIED: ['Refused', 'Refusé'], ERROR: ['Failed', 'Échec'],
+  SEV1: ['The hospital is stopped', 'L’hôpital est à l’arrêt'], SEV2: ['A department is stopped', 'Un service est à l’arrêt'], SEV3: ['Work is slowed', 'Le travail est ralenti'], SEV4: ['Small problem', 'Petit problème'],
+};
+/** A code not listed above is read as plain words ("BADGE_ISSUED" is "Badge issued"). */
+export const codeWord = (code: string | null | undefined, lang: 'en' | 'fr'): string => (!code ? '—' : CODE_WORDS[code]?.[lang === 'fr' ? 1 : 0]
+  ?? code.replace(/[_.:-]+/g, ' ').trim().toLowerCase().replace(/^./, (c) => c.toUpperCase()));
 
 export interface Page<T> { items: T[]; page: number; size: number; total: number }
 
@@ -20,18 +55,16 @@ export interface Page<T> { items: T[]; page: number; size: number; total: number
 
 export interface StaffRow {
   id: string; staffId?: string | null; staffNumber?: string | null; givenName: string; familyName: string;
-  status: string; classification?: string | null; departmentCode?: string | null; positionTitle?: string | null; hireDate?: string | null; version?: number;
+  status: string; classification?: string | null; departmentCode?: string | null; positionTitle?: string | null; hireDate?: string | null; /** False: the date is a placeholder, never shown. */ hireDateKnown?: boolean; version?: number;
 }
 export interface StaffDetail extends StaffRow {
   terminationDate?: string | null; lastEffectiveDate?: string | null; updatedAt?: string | null; canManageBadge?: boolean; badgeActive?: boolean;
   changes?: { id: string; kind: string; effectiveDate: string; status: string; reason?: string | null }[];
   history?: { eventId: string; action: string; fromStatus?: string | null; toStatus?: string | null; occurredAt: string }[];
 }
-export interface DirectoryRow { id: string; userRef?: string | null; displayName: string; role?: string | null; department?: string | null }
 
 export const staffList = (q?: string, page = 0, size = 25) => mx.get<Page<StaffRow>>('hr', 'hr/staff', { q: q?.trim() || undefined, page, size });
 export const staffGet = (id: string) => mx.get<StaffDetail>('hr', `hr/staff/${seg(id)}`);
-export const staffDirectory = async () => (await mx.get<{ items?: DirectoryRow[] }>('hr', 'hr/staff-directory')).items ?? [];
 
 /** Only offered when GET /hr/staff/{id} answered canManageBadge (m24:staff_manage). */
 export const issueBadge = (id: string, commandId = idempotencyKey()) =>

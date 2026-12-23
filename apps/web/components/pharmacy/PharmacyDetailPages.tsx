@@ -205,7 +205,8 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const mine=list(dispenses||[]),ids=new Set(mine.map(d=>s(d.dispenseId).toLowerCase()));
  // Payment and cover from M19 (pharmacy-cover read, m19:read). Refused or failed: the card says it is not connected.
  const [cover,setCover]=useState<Row|null>(null);
- const coverKey=s(order?.patientRef).toLowerCase()+"|"+[...ids].sort().join(",");
+ // The prescription itself is asked about with its supplies: it is charged when it reaches the pharmacy, or when it is prepared if the hospital chose so.
+ const coverKey=s(order?.patientRef).toLowerCase()+"|"+[orderRef.toLowerCase(),...[...ids].sort()].join(",");
  useEffect(()=>{let live=true;setCover(null);const [pt,ds]=coverKey.split("|");if(!UUID.test(pt))return;
   const q:Record<string,string>={patient:pt};const list2=ds?ds.split(",").filter(d=>UUID.test(d)).slice(0,20):[];
   void billingCall<Row>("GET","pharmacy-cover?"+new URLSearchParams([...Object.entries(q),...list2.map(d=>["dispense",d] as [string,string])]).toString()).then(r=>{if(live&&r.ok)setCover(r.data);});return()=>{live=false;};},[coverKey]);

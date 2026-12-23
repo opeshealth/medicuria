@@ -1,7 +1,7 @@
 import type {Field,FormSpec} from "../../dw/dw";
 
 type Tr=(en:string,fr:string)=>string;
-export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder"|"handoverSend"|"handoverAccept"|"signDeath"|"mortuarySend";
+export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder"|"handoverSend"|"handoverAccept"|"signDeath"|"mortuarySend"|"policeCase";
 export type FormCtx={
  /** Priority levels of the hospital's own policy: code and name. Empty when no policy is active. */
  levels:[string,string][];
@@ -80,6 +80,11 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
     F("cause",tr("Direct cause","Cause directe"),"text",true),F("due",tr("Due to","Due à")),
     F("manner",tr("Manner of death","Circonstances du décès"),"select",true,{options:[["NATURAL",tr("Natural","Naturelle")],["ACCIDENT",tr("Accident","Accident")],["VIOLENCE",tr("Violence","Violence")],["UNKNOWN",tr("Unknown","Inconnue")]]}),
     F("witness",tr("Witness name","Nom du témoin"),"text",true),F("family",tr("Family told","Famille prévenue"),"checkbox"),F("belongings",tr("Belongings listed","Effets personnels listés"),"checkbox")]};
+  // V1310: the mark of a police case, with the reference of the request when the police gave one.
+  case "policeCase":return {title:tr("Police case","Cas de police"),submit:tr("Save","Enregistrer"),off:c.run?.policeCase?undefined:R.record,run:c.run?.policeCase,
+   intro:tr("Attach the police request or the certificate under Attached files.","Joignez la réquisition ou le certificat dans les pièces jointes."),
+   fields:[F("what",tr("What is recorded","Ce qui est enregistré"),"select",true,{options:[[tr("Police request received","Réquisition de police reçue"),tr("Police request received","Réquisition de police reçue")],[tr("Injury certificate given","Certificat de coups et blessures remis"),tr("Injury certificate given","Certificat de coups et blessures remis")],[tr("Police case, no paper yet","Cas de police, sans document"),tr("Police case, no paper yet","Cas de police, sans document")]]}),
+    F("ref",tr("Reference of the request (letters, digits, . / -)","Référence de la réquisition (lettres, chiffres, . / -)")),F("note",tr("Who brought the patient and what happened","Qui a amené le patient et ce qui s’est passé"),"textarea",true)]};
   case "mortuarySend":return {title:tr("Send to mortuary","Envoyer à la morgue"),submit:tr("Send to mortuary","Envoyer à la morgue"),off:c.run?.mortuarySend?undefined:R.record,run:c.run?.mortuarySend,
    fields:[F("seal",tr("Seal number","Numéro de scellé"),"text",true),F("belongings",tr("Belongings","Effets"),"textarea",true),F("receiver",tr("Received by","Reçu par"),"text",true)]};
   case "backToTreatment":return {title:tr("Back to treatment","Retour en soins"),submit:tr("Save","Enregistrer"),off:c.run?.backToTreatment?undefined:R.obs,run:c.run?.backToTreatment,fields:[F("why",tr("Why","Motif"),"textarea",true)]};

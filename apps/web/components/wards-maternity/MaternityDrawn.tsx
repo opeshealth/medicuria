@@ -18,6 +18,7 @@
  * pregnancy, a dilation, a fetal heart or a birth.
  */
 import {Baby,BedDouble,Check,ClipboardCheck,DoorClosed,Download,HeartPulse,PencilLine,Printer,Undo2} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
@@ -44,6 +45,7 @@ import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import type {FieldSpec} from "../drawn-work/DrawnKit";
 import {WARD_ROUTES,type MaternityView} from "./ward-routes";
 import {WardShell} from "./WardShell";
+import {ChildHealth,ChildVaccinesDue} from "./ChildHealth";
 import {ListButtons} from "../drawn-support/ListButtons";
 
 const T={
@@ -463,7 +465,7 @@ const w=(s:string)=>w14(locale,s);
      {activeLabours.length===0&&!matErr&&<Empty>{why("No woman is in labour.","Aucune femme n'est en travail.")}</Empty>}
     </Card>
     <Card id="lab-rec" title={w("Partograph")} actions={<>{formOpener("labstart",BedDouble)}{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}{labourSelected?.theatreCalledAt&&formOpener("withdraw",Undo2)}{labourSelected&&formOpener("closure",DoorClosed)}{labourSelected&&printBtnFor("parto",w("Partograph"))}</>}>
-     {labourSelected&&<Line>{matWho(labourSelected.patientId)+" · "+w("Bed")+" "+labourSelected.bed}</Line>}
+     {labourSelected&&<Line>{matWho(labourSelected.patientId)} · <BedMark/>{w("Bed")+" "+labourSelected.bed}</Line>}
      {labourSelected?.theatreCalledAt&&<Line>{w("Sent to theatre")+" · "+showTime(labourSelected.theatreCalledAt)+(labourSelected.theatreIndication?" · "+w("Indication")+": "+labourSelected.theatreIndication:"")}</Line>}
      {labourSelected?.theatreCalledAt&&<p className="fnote" role="status">{labourSelected.theatreToldAt?why("Theatre was told at ","Le bloc a été prévenu à ")+showTime(labourSelected.theatreToldAt):why("Theatre has not confirmed the request yet. Call theatre by phone too.","Le bloc n’a pas encore confirmé la demande. Appelez aussi le bloc par téléphone.")}</p>}
      {(labourSelected?.babies??0)>0&&<Line>{why("Babies already born in this labour: ","Bébés déjà nés dans ce travail : ")+labourSelected?.babies}</Line>}
@@ -527,6 +529,7 @@ const w=(s:string)=>w14(locale,s);
      {newborns.length===0&&!matErr&&<Empty>{why("No newborn record yet. It opens when a live birth is recorded.","Aucun dossier de nouveau-né. Il s'ouvre lorsqu'une naissance vivante est enregistrée.")}</Empty>}
     </Card>
     {careCard}
+    {birthSelected?.babyPatientId?<ChildHealth key={birthSelected.babyPatientId} patientId={birthSelected.babyPatientId} lang={locale}/>:mayMat&&<ChildVaccinesDue lang={locale}/>}
     <Card id="mat-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{boardLink}</div></Card>
    </>}
    {formDialog}

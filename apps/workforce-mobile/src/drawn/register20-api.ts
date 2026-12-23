@@ -159,7 +159,7 @@ export async function runAction(id: string, action: string, row: Row | null, c: 
       // A renewal is a new credential entry (PENDING) that HR verifies; open the form below with this row's details.
       return { kind: 'unavailable', why: fr ? 'Saisissez la nouvelle attestation avec « Ajouter » : elle part en vérification aux RH.' : 'Enter the renewed certificate with “Add”: it goes to HR for checking.' };
     case 'r20-devsync:Send now':
-      await triggerFlush();
+      await triggerFlush(true);
       return (await countWaiting()).pending === 0 ? { kind: 'sent' } : { kind: 'queued' };
     case 'r20-devsync:Discard': {
       const q = (row ?? need()).raw as QueuedWrite;

@@ -19,6 +19,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {isKnownServerCode,serverMessage} from "../../../lib/clinical/server-message";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {showTime} from "../../../lib/facility-profile";
+import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../../lib/payment-state";
 import {usePreview} from "../DualPreview";
 import type {Lang} from "../support-text";
 import css from "../support.module.css";
@@ -226,6 +227,8 @@ const show=(v:string|undefined,f:Field,lang:Lang)=>{
 function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;onClose:()=>void;onDone:(text:string)=>void}){
  const r=R[lang];
  const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
+ /** The last answer was "not paid": the reason to go on is then offered. */
+ const [unpaid,setUnpaid]=useState(false);
  const sending=useRef(false);
  const step=dialog.kind==="act"?dialog.step:null;
  const row=dialog.kind==="create"?null:dialog.row;
@@ -256,6 +259,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
   try{
    const res=await fn(input);
    if(res.ok){onDone(r.saved);return;}
+   if(PAYMENT_REFUSALS[res.error])setUnpaid(true);
    setErr(res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:r.notSaved+serverMessage(res.error,lang));
   }catch{setErr(r.notSaved);}
   finally{sending.current=false;setBusy(false);}
@@ -270,6 +274,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
    {dialog.kind==="correct"&&<label><span>{r.correctWhy} *</span><textarea name="why" rows={3}/></label>}
    {step?.confirm&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
    {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}
+   {unpaid&&<label><span>{UNPAID_WHY[lang==="fr"?1:0]}</span><textarea name="unpaidWhy" rows={2} maxLength={500}/></label>}
    {dialog.kind==="attach"&&<label><span>{r.file} *</span><input type="file" name="file"/></label>}
    {dialog.kind==="attach"&&fn&&<label><span>{r.reasonNote}</span><textarea name="note" rows={2} maxLength={300}/></label>}
    <p id="ferr" role="alert">{err}</p>

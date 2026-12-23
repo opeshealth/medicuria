@@ -11,14 +11,18 @@ import { featureReady } from '../../../src/medicuria/features';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import {
   administerDose, allergyName, bandTone, checkDose, checkWitness, getInpatient, getPickLists, getStaffDirectory, news2Preview, pickLabel,
-  prepareObservations, previewFromObs, recordNotGiven, SCAN_UNAVAILABLE, sendObservations, submitHandover,
+  escalationRef, prepareObservations, previewFromObs, recordNotGiven, resumeObservations, reviewTime, SCAN_UNAVAILABLE, sendObservations, submitHandover,
   type Avpu, type DoseCheck, type InpatientRecord, type MarDose, type NotGiven, type ObsDraft, type PickLists, type ScanUnavailable, type StaffEntry,
 } from '../../../src/ward/api';
-import { useWardT, wardError } from '../../../src/ward/i18n';
+import { answerCode, maybeRecorded } from '../../../src/ward/answers';
+import { patientLine, useWardT, wardError } from '../../../src/ward/i18n';
+import { people, type People } from '../../../src/drawn/wire/doctor/common';
+import type { Ctx } from '../../../src/drawn/wire/types';
+import { showDateTime } from '../../../src/drawn/wire/util';
+import { readingName, readingValue } from '../../../src/drawn/wire/ward/common';
 import { WardPatientPanels } from '../../../src/medOrders/PatientSafetyPanels';
 
 const num = (v: string) => { const n = Number(v.replace(',', '.')); return v.trim() === '' || !Number.isFinite(n) ? undefined : n; };
-const time = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 
 /** Ward patient for nurses: allergies, latest observations with a NEWS2 preview, observation entry, MAR with bedside check / witness / give / not given, care plans and handover. */
 export default function WardPatient() {
@@ -26,6 +30,10 @@ export default function WardPatient() {
   const t = useWardT();
   const { palette, speak, haptic, language } = useA11y();
   const lang = language === 'fr' ? 'fr' : 'en';
+  const time = (iso: string | null | undefined) => showDateTime(iso, lang);
+  const ctx: Ctx = { desk: 'ward_nurse', lang, userId: '' };
+  /** Kept with the id it was read for, so another patient's name can never stand over this record. */
+  const [named, setNamed] = useState<{ id: string; who: People | null } | null>(null);
   const [rec, setRec] = useState<InpatientRecord | null>(null);
   const [pick, setPick] = useState<{ data: PickLists | null; error: unknown }>({ data: null, error: null });
   const [error, setError] = useState<string | null>(null);
@@ -35,14 +43,17 @@ export default function WardPatient() {
   const [o2, setO2] = useState(false);
   const [avpu, setAvpu] = useState<Avpu[]>([]);
   const draft = useRef<ObsDraft | null>(null);
-  const [pendingObs, setPendingObs] = useState(false);
+  const sending = useRef(false);
+  const [obsProblem, setObsProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id || !patient) { setError(t.loadError); return; }
     try { setRec(await getInpatient(String(id).toLowerCase(), String(patient).toLowerCase())); setError(null); } catch (e) { setError(wardError(t, e)); }
+    const pid = String(patient).toLowerCase();
+    people([pid], { desk: 'ward_nurse', lang, userId: '' }).then((who) => setNamed({ id: pid, who }), () => setNamed({ id: pid, who: null }));
     getPickLists().then((data) => setPick({ data, error: null }), (e) => setPick({ data: null, error: e }));
-  }, [id, patient, t]);
+  }, [id, patient, t, lang]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
@@ -53,35 +64,39 @@ export default function WardPatient() {
   const anyVital = [vitals.rr, vitals.spo2, vitals.sbp, vitals.hr, vitals.temp, vitals.avpu].some((x) => x != null);
 
   async function saveObs() {
-    if (!rec) return;
-    setBusy(true);
+    if (!rec || sending.current) return;
+    sending.current = true; setBusy(true); setObsProblem(null);
     try {
-      if (!draft.current) draft.current = prepareObservations(rec.patientId, rec.encounterId, vitals);
+      draft.current = draft.current ? resumeObservations(draft.current, vitals) : prepareObservations(rec.patientId, rec.encounterId, vitals);
       await sendObservations(draft.current);
-      draft.current = null; setPendingObs(false);
+      draft.current = null;
       haptic('tap');
       announce(t.saved);
       setF({ rr: '', hr: '', sbp: '', temp: '', spo2: '' }); setO2(false); setAvpu([]);
       load();
     } catch (e) {
-      setPendingObs(!!draft.current && draft.current.next < draft.current.commands.length);
+      setObsProblem(maybeRecorded(e) ? `${wardError(t, e)} ${t.resume}` : wardError(t, e));
       announce(wardError(t, e));
-    } finally { setBusy(false); }
+    } finally { sending.current = false; setBusy(false); }
   }
 
   if (error) return <Screen><AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText><Button label={t.retry} onPress={load} /></Screen>;
   if (!rec) return <Screen><AppText>{t.loading}</AppText></Screen>;
 
   const failed = (e: unknown) => <AppText accessibilityRole="alert" color={palette.danger}>{wardError(t, e)}</AppText>;
+  const allergies = rec.allergies.ok ? rec.allergies.data.entries.filter((e) => e.status !== 'ENTERED_IN_ERROR' && e.status !== 'INACTIVE') : [];
   const latest = rec.vitals.ok ? previewFromObs(rec.vitals.data) : null;
   const doses = rec.mar.ok ? rec.mar.data.doses : [];
   const pending = doses.filter((d) => d.status === 'DUE' || d.status === 'CHECKED');
   const done = doses.filter((d) => d.status !== 'DUE' && d.status !== 'CHECKED').slice(-10);
 
+  const mine = named?.id === rec.patientId.toLowerCase() ? named : null;
+  const name = mine ? patientLine(mine.who, rec.patientId, ctx) : t.loading;
+
   return (
     <Screen scroll={false}>
       <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
-        <AppText variant="title" accessibilityRole="header">{t.patientRef}</AppText>
+        <AppText variant="title" accessibilityRole="header">{name}</AppText>
         {msg ? <AppText accessibilityLiveRegion="polite" weight="semibold">{msg}</AppText> : null}
 
         <Card>
@@ -90,8 +105,8 @@ export default function WardPatient() {
             ? <Badge tone="warning" label={t.allergiesNotAssessed} />
             : rec.allergies.data.assessmentState === 'UNKNOWN' ? <Badge tone="warning" label={t.allergiesUnknown} />
               : rec.allergies.data.entries.length === 0 ? <AppText>{t.allergiesNone}</AppText>
-                : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-                  {rec.allergies.data.entries.filter((e) => e.status !== 'ENTERED_IN_ERROR' && e.status !== 'INACTIVE').map((e, i) => <Badge key={i} tone="danger" label={allergyName(e)} />)}
+                : allergies.length === 0 ? <AppText>{t.allergiesNoActive}</AppText> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                  {allergies.map((e, i) => <Badge key={i} tone="danger" label={allergyName(e)} />)}
                 </View>}
         </Card>
 
@@ -99,7 +114,7 @@ export default function WardPatient() {
           <AppText variant="headline" accessibilityRole="header">{t.latestVitals}</AppText>
           {!rec.vitals.ok ? failed(rec.vitals.error) : rec.vitals.data.length === 0 ? <AppText>{t.noObs}</AppText> : (
             <>
-              {rec.vitals.data.map((o) => <AppText key={o.id} variant="secondary">{o.code.replaceAll('_', ' ')}: {o.value} {o.unit === '{AVPU}' ? '' : o.unit} · {time(o.measuredAt)} · {o.status}</AppText>)}
+              {rec.vitals.data.map((o) => <AppText key={o.id} variant="secondary">{readingName(o.code).split('|')[lang === 'fr' ? 1 : 0]}: {readingValue({ ...o }, ctx)} · {time(o.measuredAt)} · {t.states[o.status] ?? o.status}</AppText>)}
               {latest ? <Badge tone={bandTone(latest.band)} label={`${t.ewsPreview} ${latest.total} · ${t.bands[latest.band]}${latest.complete ? '' : ` (${t.ewsIncomplete})`}`} /> : null}
               <AppText variant="secondary">{t.ewsPreviewNote}</AppText>
             </>
@@ -119,8 +134,8 @@ export default function WardPatient() {
             <Choices<Avpu> label={t.avpu} value={avpu} onChange={setAvpu}
               options={(Object.keys(t.avpuWords) as Avpu[]).map((k) => ({ value: k, label: t.avpuWords[k] }))} />
             {anyVital ? <Badge tone={bandTone(preview.band)} label={`${t.ewsPreview} ${preview.total} · ${t.bands[preview.band]}${preview.complete ? '' : ` (${t.ewsIncomplete})`}`} /> : null}
-            {pendingObs ? <AppText color={palette.danger}>{t.resume}</AppText> : null}
-            <Button label={t.save} onPress={saveObs} loading={busy} disabled={busy || (!anyVital && !pendingObs)} />
+            {obsProblem ? <AppText accessibilityRole="alert" color={palette.danger}>{obsProblem}</AppText> : null}
+            <Button label={t.save} onPress={saveObs} loading={busy} disabled={busy || !anyVital} />
           </Card>
         ) : null}
 
@@ -140,7 +155,7 @@ export default function WardPatient() {
                   </View>
                   {featureReady('wardMar') && open !== d.doseId ? <Button label={`${t.give} / ${t.notGiven}`} onPress={() => setOpen(d.doseId)} accessibilityLabel={`${t.give}: ${d.medicationDisplay ?? ''}`} /> : null}
                   {featureReady('wardMar') && open === d.doseId
-                    ? <DoseAction dose={d} patientId={rec.patientId} pick={pick.data} lang={lang} onClose={() => setOpen(null)} onDone={(text) => { setOpen(null); haptic('tap'); announce(text); load(); }} onError={(e) => announce(wardError(t, e))} />
+                    ? <DoseAction dose={d} name={name} patientId={rec.patientId} pick={pick.data} lang={lang} onClose={() => setOpen(null)} onDone={(text) => { setOpen(null); haptic('tap'); announce(text); load(); }} onError={(e) => announce(wardError(t, e))} />
                     : null}
                 </View>
               ))}
@@ -154,7 +169,7 @@ export default function WardPatient() {
         <Card>
           <AppText variant="headline" accessibilityRole="header">{t.carePlans}</AppText>
           {!rec.carePlans.ok ? failed(rec.carePlans.error) : rec.carePlans.data.length === 0 ? <AppText>{t.noCarePlans}</AppText>
-            : rec.carePlans.data.map((p) => <AppText key={p.planId}>{p.status} · {t.revision} {p.approvedRevision ?? p.latestRevision} · {time(p.createdAt)}</AppText>)}
+            : rec.carePlans.data.map((p) => <AppText key={p.planId}>{t.states[p.status] ?? p.status} · {t.revision} {p.approvedRevision ?? p.latestRevision} · {time(p.createdAt)}</AppText>)}
         </Card>
 
         {featureReady('wardHandoverSubmit') ? <HandoverForm encounterId={rec.encounterId} patientId={rec.patientId} dueDoseIds={pending.map((d) => d.doseId)} onDone={(text) => { haptic('tap'); announce(text); }} onError={(e) => announce(wardError(t, e))} /> : null}
@@ -166,8 +181,8 @@ export default function WardPatient() {
 }
 
 /** One dose: bedside check -> (witness by a second nurse on their phone) -> record given; or record not given with a policy reason. */
-function DoseAction({ dose, patientId, pick, lang, onClose, onDone, onError }: {
-  dose: MarDose; patientId: string; pick: PickLists | null; lang: 'en' | 'fr'; onClose: () => void; onDone: (text: string) => void; onError: (e: unknown) => void;
+function DoseAction({ dose, name, patientId, pick, lang, onClose, onDone, onError }: {
+  dose: MarDose; name: string; patientId: string; pick: PickLists | null; lang: 'en' | 'fr'; onClose: () => void; onDone: (text: string) => void; onError: (e: unknown) => void;
 }) {
   const t = useWardT();
   const [busy, setBusy] = useState(false);
@@ -179,20 +194,34 @@ function DoseAction({ dose, patientId, pick, lang, onClose, onDone, onError }: {
   const [lateReason, setLateReason] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<NotGiven[]>([]);
   const [reason, setReason] = useState<string[]>([]);
-  const [escalation, setEscalation] = useState('');
+  const [told, setTold] = useState('');
+  const [lookAgain, setLookAgain] = useState('');
   const [note, setNote] = useState<string | null>(null);
   // One command id per pending command so a retry after a lost reply is replayed, not recorded twice.
   const keys = useRef({ check: idempotencyKey(), give: idempotencyKey(), outcome: idempotencyKey() });
+  const sending = useRef(false);
 
   if (!pick) return <AppText>{t.noPolicy}</AppText>;
   const manual = pick.identityMethods.find((m) => m.code === method[0])?.manual === true;
-  const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { onError(e); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<void>, which?: 'check' | 'give' | 'outcome') => {
+    if (sending.current) return;
+    sending.current = true; setBusy(true);
+    try { await fn(); } catch (e) {
+      // Refused: nothing was recorded, so the corrected entry is a new one. No answer: the same key goes again.
+      if (which && !maybeRecorded(e)) keys.current[which] = idempotencyKey();
+      if (['check_expired', 'check_required', 'stale_revision'].includes(answerCode(e) ?? '')) { setCheck(null); setAttestation(null); }
+      setNote(wardError(t, e)); onError(e);
+    } finally { sending.current = false; setBusy(false); }
+  };
+
+  const needEscalation = !!outcome[0] && pick.escalationRequiredOutcomes.includes(outcome[0]);
+  const reviewAt = reviewTime(lookAgain);
 
   const doCheck = () => run(async () => {
     const c = await checkDose(patientId, dose, method[0], manual ? { scanUnavailableReason: why[0] } : { scanRef: scanRef.trim() }, keys.current.check);
     keys.current.check = idempotencyKey();
-    setCheck(c); setNote(`${t.checkDone} ${t.checkValid} ${time(c.validUntil)}${c.witnessRequired ? ` — ${t.witnessNeeded}` : ''}`);
-  });
+    setCheck(c); setNote(`${t.checkDone} ${t.checkValid} ${showDateTime(c.validUntil, lang)}${c.witnessRequired ? ` — ${t.witnessNeeded}` : ''}`);
+  }, 'check');
   const doWitnessCheck = () => run(async () => {
     if (!check) return;
     const w = await checkWitness(check.checkId);
@@ -203,16 +232,16 @@ function DoseAction({ dose, patientId, pick, lang, onClose, onDone, onError }: {
     await administerDose(patientId, dose, check, { witnessAttestationId: attestation ?? undefined, lateReasonCode: dose.late ? lateReason[0] : undefined }, keys.current.give);
     keys.current.give = idempotencyKey();
     onDone(t.charted);
-  });
+  }, 'give');
   const doNotGiven = () => run(async () => {
-    await recordNotGiven(patientId, dose, outcome[0], reason[0], escalation, keys.current.outcome);
+    await recordNotGiven(patientId, dose, outcome[0], reason[0], needEscalation && reviewAt ? { told, reviewAt } : undefined, keys.current.outcome);
     keys.current.outcome = idempotencyKey();
     onDone(t.charted);
-  });
-  const needEscalation = !!outcome[0] && pick.escalationRequiredOutcomes.includes(outcome[0]);
+  }, 'outcome');
 
   return (
     <View style={{ gap: space(2) }}>
+      <AppText weight="bold">{name}</AppText>
       {note ? <AppText accessibilityLiveRegion="polite">{note}</AppText> : null}
       {!check ? (
         <>
@@ -232,8 +261,8 @@ function DoseAction({ dose, patientId, pick, lang, onClose, onDone, onError }: {
       <Choices<NotGiven> label={t.notGiven} value={outcome} onChange={(v) => { setOutcome(v); setReason([]); }}
         options={[{ value: 'HELD', label: t.hold }, { value: 'REFUSED', label: t.refuse }, { value: 'OMITTED', label: t.omit }]} />
       {outcome[0] ? <Choices<string> label={t.reason} value={reason} onChange={setReason} options={(pick.reasonCodes[outcome[0]] ?? []).map((c) => ({ value: c, label: pickLabel(pick, c, lang) }))} /> : null}
-      {needEscalation ? <Field label={t.escalationRef} value={escalation} onChange={setEscalation} /> : null}
-      {outcome[0] ? <Button label={t.recordNotGiven} variant="secondary" onPress={doNotGiven} disabled={busy || !reason[0] || (needEscalation && !escalation.trim())} /> : null}
+      {needEscalation ? <><Field label={t.escalationRef} value={told} onChange={setTold} /><Field label={t.reviewAt} value={lookAgain} onChange={setLookAgain} /></> : null}
+      {outcome[0] ? <Button label={t.recordNotGiven} variant="secondary" onPress={doNotGiven} disabled={busy || !reason[0] || (needEscalation && (escalationRef(told).length < 6 || !reviewAt))} /> : null}
       <Button label={t.cancel} variant="ghost" onPress={onClose} disabled={busy} />
     </View>
   );
@@ -249,19 +278,20 @@ function HandoverForm({ encounterId, patientId, dueDoseIds, onDone, onError }: {
   const [s, setS] = useState({ situation: '', background: '', assessment: '', recommendation: '' });
   const [carry, setCarry] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const key = useRef(idempotencyKey());
 
   const openForm = () => { setShow(true); getStaffDirectory().then((list) => setStaff({ list, error: null }), (error) => setStaff({ list: null, error })); };
   const ready = !!receiver[0] && Object.values(s).every((v) => v.trim());
   async function send() {
     if (!ready) { onError(new Error(t.sbarNeeded)); return; }
-    setBusy(true);
+    setBusy(true); setProblem(null);
     try {
       await submitHandover(encounterId, patientId, receiver[0], s, { doseIds: carry[0] === 'yes' ? dueDoseIds : [] }, key.current);
       key.current = idempotencyKey();
       setS({ situation: '', background: '', assessment: '', recommendation: '' }); setReceiver([]); setShow(false);
       onDone(t.sent);
-    } catch (e) { onError(e); } finally { setBusy(false); }
+    } catch (e) { if (!maybeRecorded(e)) key.current = idempotencyKey(); setProblem(wardError(t, e)); onError(e); } finally { setBusy(false); }
   }
   if (!show) return <Button label={t.handoverPatient} variant="secondary" onPress={openForm} />;
   return (
@@ -276,6 +306,7 @@ function HandoverForm({ encounterId, patientId, dueDoseIds, onDone, onError }: {
       <Field label={t.assessment} value={s.assessment} onChange={(v) => setS({ ...s, assessment: v })} multiline />
       <Field label={t.recommendation} value={s.recommendation} onChange={(v) => setS({ ...s, recommendation: v })} multiline />
       {dueDoseIds.length ? <Choices<string> label={`${t.carryDoses} (${dueDoseIds.length})`} value={carry} onChange={setCarry} options={[{ value: 'yes', label: t.carryDoses }]} multi /> : null}
+      {problem ? <AppText accessibilityRole="alert" color={palette.danger}>{problem}</AppText> : null}
       <Button label={t.send} onPress={send} loading={busy} disabled={busy || !ready} />
       <Button label={t.cancel} variant="ghost" onPress={() => setShow(false)} disabled={busy} />
     </Card>

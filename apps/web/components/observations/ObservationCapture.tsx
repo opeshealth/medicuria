@@ -14,11 +14,14 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "reac
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,useInFrontClose,useInFrontConfirm,type AvpuLevel} from "../dashboards/kit";
 import {NoCriticalLimits} from "./NoCriticalLimits";
 import {usePatientIdentities} from "../shared-pickers/pickers";
-import {NEWS_NOT_FOR,newsApplies} from "../../lib/triage-news.mjs";
+import {NEWS_NOT_FOR,newsApplies,pregnancyAsked} from "../../lib/triage-news.mjs";
+import {GLUCOSE_UNITS,glucoseToMmol,type GlucoseUnit} from "../../lib/triage/vital-range.mjs";
+import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address";
 import {handoffText,interpretationText,observationReason} from "../../lib/observations/source-reasons.mjs";
 
 /** M06-S01 Vital signs and observations. The record service decides admission, quarantine and escalation.
@@ -86,6 +89,13 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  const [mode,setMode]=useState<"single"|"vitals">("vitals");
  const [vitals,setVitals]=useState(BLANK_VITALS);
  const [code,setCode]=useState(""),[kind,setKind]=useState<Kind>("numeric"),[value,setValue]=useState(""),[unit,setUnit]=useState(""),[at,setAt]=useState("");
+ // NEWS2 is not made for pregnancy: the answer belongs to this patient only.
+ const [pregnantFor,setPregnantFor]=useState<{patient:string;value:string}>({patient:"",value:""}),pregnant=pregnantFor.patient===patient?pregnantFor.value:"";
+ const askPregnant=pregnancyAsked(known),newsCounts=newsApplies({age:known?.age??null,pregnant:askPregnant&&pregnant==="yes"});
+ // TRI-22: the meter's own unit (setting glucoseUnit); the record keeps mmol/L, shown beside what was typed.
+ const glucoseUnit=useTriageOptions().glucoseUnit,meter=GLUCOSE_UNITS[glucoseUnit],glucoseMax=Math.floor(50*meter.per*100)/100,glucoseMin=Math.ceil(0.5*meter.per*100)/100;
+ const mmolBeside=(typed:string,u:GlucoseUnit)=>u!=="MMOL_L"&&typed.trim()?" = "+glucoseToMmol(typed,u).replace(".",lang==="fr"?",":".")+" mmol/L":"";
+ const typedUnit=(code.trim()==="BLOOD_GLUCOSE"?(Object.keys(GLUCOSE_UNITS) as GlucoseUnit[]).find(u=>GLUCOSE_UNITS[u].word.toLowerCase()===unit.trim().toLowerCase()):undefined)??"MMOL_L";
  const [method,setMethod]=useState(""),[source,setSource]=useState<(typeof SOURCES)[number]>("MANUAL_ENTRY"),[detail,setDetail]=useState(""),[device,setDevice]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
  const [listCode,setListCode]=useState(""),[listed,setListed]=useState<Listed[]>([]),[listPhase,setListPhase]=useState<ListPhase>("idle"),[listMore,setListMore]=useState(false);
@@ -131,8 +141,8 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    const anchor=event.target instanceof Element?event.target.closest<HTMLAnchorElement>("a[href]"):null;
    if(!anchor||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;
    if(anchor===accepted){accepted=null;return;}
-   const next=new URL(anchor.href,location.href);
-   if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;
+   const next=linkAddress(anchor);
+   if(next.origin===location.origin&&next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash)return;
    if(!dirty&&!pending.current)return;
    event.preventDefault();event.stopImmediatePropagation();
    if(pending.current)return;
@@ -198,7 +208,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    // Same codes, units and typing-error ranges as the triage form (lib/triage-vitals.mjs) and the single-observation presets.
    [vitals.o2flow,"OXYGEN_FLOW_RATE",0.1,70,"L/min",lang==="fr"?"Débit d’oxygène (0,1–70 L/min)":"Oxygen flow rate (0.1–70 L/min)"],
    [vitals.pain,"PAIN_SCORE",0,10,"/10",lang==="fr"?"Score de douleur (0–10)":"Pain score (0–10)"],
-   [vitals.glucose,"BLOOD_GLUCOSE",0.5,50,"mmol/L",lang==="fr"?"Glycémie (0,5–50 mmol/L)":"Blood glucose (0.5–50 mmol/L)"],
+   [glucoseToMmol(vitals.glucose,glucoseUnit),"BLOOD_GLUCOSE",0.5,50,"mmol/L",(lang==="fr"?"Glycémie":"Blood glucose")+" ("+String(glucoseMin).replace(".",lang==="fr"?",":".")+"–"+String(glucoseMax).replace(".",lang==="fr"?",":".")+" "+meter.word+")"],
    [vitals.weight,"BODY_WEIGHT",0.3,400,"kg",lang==="fr"?"Poids (0,3–400 kg)":"Weight (0.3–400 kg)"],
    [vitals.height,"BODY_HEIGHT",20,250,"cm",lang==="fr"?"Taille (20–250 cm)":"Height (20–250 cm)"],
   ];
@@ -257,7 +267,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    inFront.markSaved();embedded?.onRecorded?.();
   }catch{setPhase("uncertain");}
   finally{pending.current=false;}
- },[at,base,deny,detail,lang,loadedFor,revision,scope,source,vitals,x,inFront,embedded]);
+ },[at,base,deny,detail,lang,loadedFor,revision,scope,source,vitals,x,inFront,embedded,glucoseUnit,glucoseMin,glucoseMax,meter.word]);
  const submit=useCallback(async()=>{
   if(pending.current)return;
   if(!complete||revision===null||loadedFor!==scope||activeScope.current!==scope){setPhase("invalid");return;}
@@ -267,7 +277,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    const observationId=uuidV4();
    const op=kind==="numeric"?"observation.capture_numeric":kind==="text"?"observation.capture_text":"observation.capture_categorical";
    // A device reading names its device on the capture itself, so the facility rule "Device readings must be verified" can hold it at once (V1061).
-   const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measuredIso,...(source==="DEVICE_VERIFIED"?{device:device.trim()}:{})}}];
+   const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:typedUnit==="MMOL_L"?unit.trim():"mmol/L",value:typedUnit==="MMOL_L"?value.trim():glucoseToMmol(value.trim(),typedUnit),measuredAt:measuredIso,...(source==="DEVICE_VERIFIED"?{device:device.trim()}:{})}}];
    steps.push({operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}});
    if(method.trim())steps.push({operation:"observation.record_context",inputs:{observationId,context:method.trim()}});
    steps.push({operation:"observation.request_verification",inputs:{observationId}});
@@ -359,11 +369,12 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   {ids&&<TabList tabs={[{key:"vitals",label:x.modeVitals},{key:"single",label:x.modeSingle}]} active={mode} onChange={k=>setMode(k as "single"|"vitals")} label={x.modeLabel} idPrefix="obs-mode"/>}
   {ids&&<TabPanel idPrefix="obs-mode" tabKey="vitals" active={mode==="vitals"}>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void confirmed(submitVitalsBatch);}} aria-label={x.modeVitals}>
-   <div className="syn-m06-score" data-band={liveScore.band}>
+   <div className="syn-m06-score" data-band={vitals.scale==="NEWS2"&&!newsCounts?undefined:liveScore.band}>
     <div className="syn-m06-score-head">
-     <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</strong>
-      <p className="text-helper">{vitals.scale==="NEWS2"&&!newsApplies(known)?NEWS_NOT_FOR[lang]:liveScore.clinicalResponse[lang]}</p></div>
+     <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{vitals.scale==="NEWS2"&&!newsCounts?"—":<>{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</>}</strong>
+      <p className="text-helper">{vitals.scale==="NEWS2"&&!newsCounts?NEWS_NOT_FOR[lang]:liveScore.clinicalResponse[lang]}</p></div>
      <Field label={x.scale} lang={lang}><select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({x.adult})</option><option value="PEWS">PEWS ({x.child})</option></select></Field>
+     {askPregnant&&<Field label={lang==="fr"?"Enceinte ?":"Pregnant?"} lang={lang}><select value={pregnant} onChange={e=>setPregnantFor({patient,value:e.target.value})}><option value="">{lang==="fr"?"Choisir":"Choose"}</option><option value="no">{lang==="fr"?"Non":"No"}</option><option value="yes">{lang==="fr"?"Oui":"Yes"}</option><option value="unknown">{lang==="fr"?"Ne sait pas":"Not known"}</option></select></Field>}
     </div>
     {liveScore.breakdown.some(b=>b.score>0)&&<ul className="syn-m06-chips" aria-label={x.scoreParts}>
      {liveScore.breakdown.filter(b=>b.score>0).map(b=><li key={b.parameter} data-high={b.score>=3||undefined}>{b.parameter}{lang==="fr"?" : ":": "}{b.value} (+{b.score})</li>)}
@@ -387,7 +398,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    </FormSection>
    <FormSection legend={x.secOther} columns={3}>
     <Field label={x.pain} lang={lang}><input type="number" min={0} max={10} step={1} inputMode="numeric" value={vitals.pain} onChange={e=>setVitals(v=>({...v,pain:e.target.value}))}/></Field>
-    <Field label={x.glucose} lang={lang}><input type="number" min={0.5} max={50} step="0.1" inputMode="decimal" value={vitals.glucose} onChange={e=>setVitals(v=>({...v,glucose:e.target.value}))}/></Field>
+    <Field label={(lang==="fr"?"Glycémie (":"Blood glucose (")+meter.word+")"+mmolBeside(vitals.glucose,glucoseUnit)} lang={lang}><input type="number" min={glucoseMin} max={glucoseMax} step={glucoseUnit==="G_L"?"0.01":glucoseUnit==="MG_DL"?"1":"0.1"} inputMode="decimal" value={vitals.glucose} onChange={e=>setVitals(v=>({...v,glucose:e.target.value}))}/></Field>
     <Field label={x.weight} lang={lang}><input type="number" min={0.3} max={400} step="0.1" inputMode="decimal" value={vitals.weight} onChange={e=>setVitals(v=>({...v,weight:e.target.value}))}/></Field>
     <Field label={x.height} lang={lang}><input type="number" min={20} max={250} step="0.1" inputMode="decimal" value={vitals.height} onChange={e=>setVitals(v=>({...v,height:e.target.value}))}/></Field>
    </FormSection>
@@ -407,13 +418,13 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    <RequiredNote lang={lang}/>
    <fieldset className="syn-m06-plain" disabled={attempt.current!==null}>
    <FormSection legend={x.secMeasure} columns={2}>
-    <Field label={x.preset} lang={lang}><select value={PRESETS.some(p=>p[0]===code)?code:""} onChange={e=>{const p=PRESETS.find(q=>q[0]===e.target.value);setCode(p?p[0]:"");setUnit(p?p[1]:"");if(p)setKind("numeric");}}>
-     <option value="">{x.presetNone}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]} ({p[1]})</option>)}</select></Field>
+    <Field label={x.preset} lang={lang}><select value={PRESETS.some(p=>p[0]===code)?code:""} onChange={e=>{const p=PRESETS.find(q=>q[0]===e.target.value);setCode(p?p[0]:"");setUnit(p?p[0]==="BLOOD_GLUCOSE"?meter.word:p[1]:"");if(p)setKind("numeric");}}>
+     <option value="">{x.presetNone}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]} ({p[0]==="BLOOD_GLUCOSE"?meter.word:p[1]})</option>)}</select></Field>
     <Field label={x.code} lang={lang} required><input value={code} maxLength={128} onChange={e=>setCode(e.target.value)} autoComplete="off"/></Field>
     <Field label={x.kind} lang={lang}><select value={kind} onChange={e=>setKind(e.target.value as Kind)}>
      <option value="numeric">{x.numeric}</option><option value="text">{x.text}</option><option value="categorical">{x.categorical}</option></select></Field>
     <Field label={x.value} lang={lang} required><input value={value} maxLength={256} inputMode={kind==="numeric"?"decimal":"text"} onChange={e=>setValue(e.target.value)} autoComplete="off"/></Field>
-    <Field label={x.unit} lang={lang} required><input value={unit} maxLength={64} onChange={e=>setUnit(e.target.value)} autoComplete="off"/></Field>
+    <Field label={x.unit+mmolBeside(value,typedUnit)} lang={lang} required><input value={unit} maxLength={64} onChange={e=>setUnit(e.target.value)} autoComplete="off"/></Field>
     <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
    </FormSection>
    <FormSection legend={x.secSource} columns={2}>

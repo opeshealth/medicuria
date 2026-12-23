@@ -217,7 +217,7 @@ function Inner(){
       <dt>{t("or.field.approver")}</dt><dd>{staff(order.approverId)}</dd>
       <dt>{t("or.field.allergyVersion")}</dt><dd>{order.reconciledAllergyVersion??"—"}</dd>
       {order.supersedesId&&<><dt>{t("or.field.supersedes")}</dt><dd>{lang==="fr"?"Oui":"Yes"}</dd></>}
-      {order.statusReason&&<><dt>{t("common.reason")}</dt><dd>{order.statusReason}</dd></>}
+      {order.statusReason&&<><dt>{t("common.reason")}</dt><dd>{order.statusReason==="STAY_ENDED"?t("or.stayEnded"):order.statusReason}</dd></>}
       <dt>{t("common.version")}</dt><dd>{order.version}</dd>
      </dl>
      <div className={styles.actions}>

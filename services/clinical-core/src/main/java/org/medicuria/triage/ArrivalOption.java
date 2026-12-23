@@ -19,10 +19,12 @@ public enum ArrivalOption {
  HOLD_EXPIRY_HOURS("holdExpiryHours",1,720,null),
  /** Whether an emergency arrival sends the escalation message at once. */
  EMERGENCY_ARRIVAL_ALERT("emergencyArrivalAlert",true),
+ /** Whether the triage nurses are told when the reassessment time of the hospital's own acuity policy has passed. */
+ REASSESSMENT_ALERT("reassessmentAlert",true),
  /** The unit the blood glucose meters of the hospital show; the value is always stored in mmol/L. */
  GLUCOSE_UNIT("glucoseUnit",List.of("MMOL_L","G_L","MG_DL")),
- /** The hospital's own usual ranges by age, "SIGN:fromMonths:toMonths:low:high"; empty: the ranges the screen names. */
- VITAL_RANGES("vitalRanges",Pattern.compile("^(BPS|BPD|HR|TEMP|RR|SPO2):(0|[1-9][0-9]{0,3}):([1-9][0-9]{0,3}):[0-9]{1,3}(\\.[0-9])?:[0-9]{1,3}(\\.[0-9])?$"));
+ /** The hospital's own usual ranges by age, "SIGN:fromMonths:toMonths:low:high", and in pregnancy, "SIGN:PREGNANT:low:high"; empty: the ranges the screen names. */
+ VITAL_RANGES("vitalRanges",Pattern.compile("^(BPS|BPD|HR|TEMP|RR|SPO2):(PREGNANT|(0|[1-9][0-9]{0,3}):([1-9][0-9]{0,3})):[0-9]{1,3}(\\.[0-9])?:[0-9]{1,3}(\\.[0-9])?$"));
 
  /** Most lines of one list: a bound on the stored value, not a hospital choice. */
  private static final int MAX_LINES=100;
@@ -45,7 +47,8 @@ public enum ArrivalOption {
    for(Object o:l){
     if(!(o instanceof String s)||!line.matcher(s.strip()).matches())throw new IllegalArgumentException(field);
     String[] p=s.strip().split(":");
-    if(Integer.parseInt(p[1])>=Integer.parseInt(p[2])||new BigDecimal(p[3]).compareTo(new BigDecimal(p[4]))>=0)throw new IllegalArgumentException(field);
+    boolean pregnant="PREGNANT".equals(p[1]);int low=pregnant?2:3;
+    if(!pregnant&&Integer.parseInt(p[1])>=Integer.parseInt(p[2])||new BigDecimal(p[low]).compareTo(new BigDecimal(p[low+1]))>=0)throw new IllegalArgumentException(field);
     out.add(s.strip());
    }
    return List.copyOf(out);

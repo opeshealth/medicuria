@@ -7,6 +7,7 @@
  * waiting for a bed come from M04 adt/admission-requests (V1163): approval first (Open), then Give a bed. A list that cannot be read says so.
  */
 import {Baby,Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
@@ -148,7 +149,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const m=role==="midwife",c=role==="clerk";
  // Open goes to the patient's ward record, as drawn; the record needs the patient and the stay to read and save.
  const patientRows=occupied.map(b=>({key:b.bedId,urgent:Boolean(b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now),cells:[
-  b.bed,<b key="n">{who(b.patientId)}</b>,
+  <span key="b"><BedMark/>{b.bed}</span>,<b key="n">{who(b.patientId)}</b>,
   b.encounterId&&stayWhy[b.encounterId]?.reason?<span key="r">{stayWhy[b.encounterId].reason}{stayWhy[b.encounterId].doctor&&<><br/><small>{staff(stayWhy[b.encounterId].doctor!)}</small></>}</span>:"—",
   b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now?<Pill key="a" tone="waiting">{pick(l,"Round overdue","Tournée en retard")}</Pill>:b.lastNews2!=null?"NEWS2 "+b.lastNews2:"—",
   <Pill key="s" tone="info">{pick(l,"Admitted","Admis")}</Pill>,

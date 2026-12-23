@@ -224,7 +224,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     </div>
     <Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>
    </div>}
-   {clearanceBlockedOutcome&&<PaymentWait lang={lang} code={clearanceBlockedOutcome.code} busy={busy} patientId={uuid.test(f.patient)?f.patient:null} transfer={!current||current.outcome==="DISCHARGED"}
+   {clearanceBlockedOutcome&&<PaymentWait lang={lang} code={clearanceBlockedOutcome.code} busy={busy} patientId={uuid.test(f.patient)?f.patient:null} transfer={current?.outcome==="TRANSFERRED_OUT"}
     onRetry={()=>{void run(clearanceBlockedOutcome.route,{}).then(ok=>{if(ok)void readOutcome(f.encounter);});}} onGoOn={g=>{void run(clearanceBlockedOutcome.route,{withoutPayment:g}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}/>}
    <FormSection legend={t.propose} columns={2}>
     <Field label={t.outcome} lang={lang} required><select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>

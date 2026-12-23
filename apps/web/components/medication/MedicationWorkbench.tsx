@@ -42,6 +42,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {setEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
+import {fullAddress} from "../../lib/patient-context/plain-address";
 import {PatientContextBar} from "../encounters/PatientContext";
 
 /**
@@ -172,12 +173,12 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [encDx,setEncDx]=useState<{encounter:string;state:"idle"|"loading"|"ok"|"unavailable";rows:EncounterDiagnosis[]}>({encounter:"",state:"idle",rows:[]});
  useEffect(()=>{
   // Older links carried ?order=: honour it once, then scrub it from the address bar and history entry. The patient keys are read and scrubbed by takeActivePatient.
-  const q=new URLSearchParams(location.search);
+  const q=new URLSearchParams(fullAddress().search);
   const rawOrder=q.get("order")?.trim().toLowerCase()??"";
   const m08=takeContext();
   // The shared patient context: a patient handed over from the chart or a list is prescribed for at once, never searched for again.
   const handed=takeActivePatient(m08?.patient?{patient:m08.patient}:null);
-  if(q.has("order")){const rest=new URLSearchParams(location.search);rest.delete("order");history.replaceState(history.state,"",location.pathname+(rest.size?"?"+rest:""));}
+  if(q.has("order")){const rest=new URLSearchParams(fullAddress().search);rest.delete("order");history.replaceState(history.state,"",fullAddress().pathname+(rest.size?"?"+rest:""));}
   const initPatient=handed?.patient||undefined;
   const initEncounter=handed?.encounter||undefined;
   const initOrder=m08?.order??(uuid.test(rawOrder)?rawOrder:undefined);

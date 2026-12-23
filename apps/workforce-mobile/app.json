@@ -16,8 +16,9 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/adaptive-icon.png"
+        "backgroundColor": "#0B5FA5",
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.medicuria.app",
@@ -36,7 +37,7 @@
       ]
     },
     "web": {
-      "favicon": "./assets/app-icon.png",
+      "favicon": "./assets/favicon.png",
       "bundler": "metro",
       "output": "single"
     },
@@ -44,7 +45,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Medicuria uses the camera to scan visitor passes and Health ID codes."
+          "cameraPermission": "Medicuria uses the camera to scan staff badges, visitor passes and patient codes."
         }
       ],
       "expo-router",
@@ -57,7 +58,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#0B5FA5"
         }
       ],
       "expo-sharing",
@@ -65,7 +66,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/app-icon.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#0B5FA5"
         }
       ]

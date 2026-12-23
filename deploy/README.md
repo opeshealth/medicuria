@@ -25,6 +25,7 @@ A service that starts before its issuer is reachable exits and Docker retries it
 
 | Purpose | Entry point |
 | --- | --- |
+| Install a hospital on its own server | [install-hospital.sh](synthetic/install-hospital.sh), step by step in [INSTALL-HOSPITAL.md](../docs/deployment-manager/operations/INSTALL-HOSPITAL.md). Daily work and what to do when something breaks, English and French: [RUNBOOK.md](../docs/deployment-manager/operations/RUNBOOK.md) |
 | Create a disposable synthetic stack | The [synthetic bootstrap](synthetic/up.sh) starts the synthetic Compose project and **keeps a stack that already exists**. It deletes the project's volumes (database, secrets, backups) only when `MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything` is set, and on the live stack only with a second confirmation ([recovery inventory](recovery/RECOVERY_INVENTORY.md), section 6). Use a disposable project with synthetic data. [Synthetic personas](synthetic/PERSONAS.md) |
 | Evaluate the deployment manager | Build the Go CLI and React console and start the local management service. Its URL, bootstrap procedure and testable operations are in the [manager guide](../docs/deployment-manager/README.md). |
 | Prepare a hospital site | Use the [required inputs](production/REQUIRED_INPUTS.md) to plan site infrastructure, identity, key custody, backup and recovery. The [production guide](production/README.md) documents image and chart validation. |

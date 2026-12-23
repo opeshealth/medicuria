@@ -11,6 +11,7 @@ import org.medicuria.medication.api.AcceptedUnknownInputs;
 import org.medicuria.safety.*;
 import org.medicuria.safety.PatientSafetyState.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.ServicePayment;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
 
@@ -592,9 +593,26 @@ public final class MedicationJdbc extends MedicationSupport {
   if(patient!=null&&outside(a,patient))return List.of();
   // Reading one patient's medicines leaves its trace with the read, like the allergies do.
   if(patient!=null)return tx(c->{var rows=SafetySql.query(c,"SELECT "+WORK_COLS+TAKEN_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::patientRow,a.tenantId(),a.facilityId(),patient);
-   if(!rows.isEmpty())SafetyAudit.record(c,a,patient,MedicationModel.MODULE,"medication.read.list",null,auth,"OK",null);
+   if(!rows.isEmpty()){SafetyAudit.record(c,a,patient,MedicationModel.MODULE,"medication.read.list",null,auth,"OK",null);org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"medication:read");}
    return rows;});
   return tx(c->SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
+ }
+ /**
+  * The payment state of the reader's own authorized prescriptions, so a doctor sees whether the medicine was paid: billing's word (UNKNOWN when it did
+  * not answer) and whether the patient pays later. Never an amount. Whether the pharmacy waits for the payment is the pharmacy's own rule.
+  */
+ public List<Map<String,Object>> withPayment(TrustedAccessContext a,List<Map<String,Object>> rows,ServicePayment.Billing billing){
+  var own=rows.stream().filter(r->"AUTHORIZED".equals(r.get("status"))&&a.actorId().toString().equals(r.get("prescriberId"))).toList();
+  if(own.isEmpty())return rows;
+  Set<UUID> patients=new HashSet<>();own.forEach(r->patients.add(UUID.fromString((String)r.get("patientId"))));
+  Set<UUID> later=tx(c->ServicePayment.paysLater(c,a,patients));
+  var answer=billing.read(a,ServicePayment.MEDICINE,own.stream().map(r->UUID.fromString((String)r.get("orderId"))).toList(),patients);
+  for(var r:own){
+   UUID patient=UUID.fromString((String)r.get("patientId"));
+   r.put("paymentState",answer==null?ServicePayment.UNKNOWN:answer.together(List.of(UUID.fromString((String)r.get("orderId")))));
+   r.put("paysLater",later.contains(patient)||answer!=null&&answer.paysLater().contains(patient)||ServicePayment.urgent(((String)r.get("priority")).toUpperCase(Locale.ROOT)));
+  }
+  return rows;
  }
  /** S07. Which inputs changed comes from the revision log, so nothing can be queued without a recorded change. */
  public List<Map<String,Object>> reassessmentQueue(TrustedAccessContext a){

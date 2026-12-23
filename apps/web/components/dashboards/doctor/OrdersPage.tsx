@@ -177,7 +177,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    ...(rx.data??[]).map(o=>({key:"rx"+o.id,kind:"rx" as const,id:o.id,patientId:o.patientId,what:o.medication,status:o.status,at:o.at,version:o.version,by:o.by})),
    ...labData.map(o=>({key:"lab"+o.id,kind:"lab" as const,id:o.id,patientId:o.patientId,what:o.names,status:o.status??"",at:o.at,version:o.version,by:o.by})),
    ...(img.data??[]),
-   ...myBlood.map(b=>({key:"blood"+b.requestId,kind:"blood" as const,id:b.requestId.toLowerCase(),patientId:b.patientRef.toLowerCase(),what:productWords(b.product,lang)+" × "+b.units,status:b.status,at:b.createdAt??null,version:b.version,by:b.requestedBy??null,note:b.refusalReason??null})),
+   ...myBlood.map(b=>({key:"blood"+b.requestId,kind:"blood" as const,id:b.requestId.toLowerCase(),patientId:b.patientRef.toLowerCase(),what:productWords(b.product,lang)+" × "+b.units,status:b.status,at:b.createdAt??null,version:b.version,by:b.requestedBy??null,note:b.refusalReason??null,toSign:b.urgency==="EMERGENCY"&&!b.emergencySignedAt&&["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED"].includes(b.status)})),
   ];
   const seen=new Set<string>();
   return out.filter(o=>!seen.has(o.key)&&seen.add(o.key)).sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));

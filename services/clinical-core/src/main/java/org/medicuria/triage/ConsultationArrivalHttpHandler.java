@@ -503,7 +503,8 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(query!=null){refuse(x,400,"invalid_request",rid);return;}
   if(read){
    // The desk and the nurses work by these settings (the meter's unit, the age ranges), so they may read them; only the administrator changes them.
-   if(!arrivalStaff(a))throw new ConsultationJdbc.Refused("permission_denied");
+   // Whoever records measurements in a stay needs the meter's unit too.
+   if(!arrivalStaff(a)&&!any(a,"note.write"))throw new ConsultationJdbc.Refused("permission_denied");
    send(x,200,settingsJson(store.settings()),rid);return;
   }
   need(a,MANAGE);

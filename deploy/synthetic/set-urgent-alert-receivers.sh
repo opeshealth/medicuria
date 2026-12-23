@@ -9,7 +9,7 @@
 #   1. lets the grant sync read who holds which job (identity database) and write that list for operations-core;
 #   2. adds the texts M37 needs for critical laboratory results (M11_CRITICAL_RESULT, M11_CRITICAL_ESCALATED) and for critical vital signs, imaging
 #      findings and triage escalations (M06_CRITICAL_OBSERVATION), for nursing task reminders (M10_TASK_REMINDER) and for messages another service
-#      did not receive (HAND_OFF_UNDELIVERED), English and French, when a text is missing: without them M37 refuses every such
+#      did not receive (HAND_OFF_UNDELIVERED), and for the laboratory's messages to the ordering doctor (request returned, sample rejected, outside result), English and French, when a text is missing: without them M37 refuses every such
 #      message. An existing text is never replaced;
 #   3. records the decision in the notification settings audit, as made by this script, never by a person who did not act.
 # The receiving jobs themselves are the installed default (m37.urgentAlertJobs); an administrator changes them on the notification settings page.
@@ -44,7 +44,7 @@ echo "hospital: facility $FAC"
 # --- what is missing now
 feed=$(q -d "$IDN" -c "select has_column_privilege('medicuria_identity_grant_feed_reader','medicuria_identity.staff_assignments','profile_code','SELECT')")
 sync=$(q -d "$OPS" -c "select has_function_privilege('medicuria_operations_grant_sync','medicuria_operations.apply_staff_job_holders(uuid,uuid,jsonb)','EXECUTE')")
-texts=$(q -d "$OPS" -c "select r||' '||l from unnest(array['M11_CRITICAL_RESULT','M11_CRITICAL_ESCALATED','M06_CRITICAL_OBSERVATION','M10_TASK_REMINDER','HAND_OFF_UNDELIVERED']) r, unnest(array['en','fr']) l
+texts=$(q -d "$OPS" -c "select r||' '||l from unnest(array['M11_CRITICAL_RESULT','M11_CRITICAL_ESCALATED','M06_CRITICAL_OBSERVATION','M10_TASK_REMINDER','HAND_OFF_UNDELIVERED','M11_ORDER_RETURNED','M11_SPECIMEN_REJECTED','M11_OUTSIDE_RESULT']) r, unnest(array['en','fr']) l
  where not exists(select 1 from medicuria_operations.notification_templates t where t.cell_id='$CELL' and t.facility_id='$FAC' and t.template_ref=r and t.locale=l and t.active)")
 noted=$(q -d "$OPS" -c "select count(*) from medicuria_operations.notification_settings_audit where cell_id='$CELL' and facility_id='$FAC' and settings->>'setup'='urgent-alert-receivers'")
 [ "$feed" = t ] && echo "ok      the sync may read who holds which job" || echo "CHANGE  let the sync read who holds which job ($IDN)"
@@ -82,6 +82,12 @@ SELECT '$CELL','$FAC',x.r,COALESCE((SELECT max(version) FROM medicuria_operation
 FROM (VALUES
  ('M10_TASK_REMINDER','en','A nursing task is due soon ({{reference}}). Open your task list.'),
  ('M10_TASK_REMINDER','fr','Une tâche infirmière arrive à échéance ({{reference}}). Ouvrez votre liste de tâches.'),
+ ('M11_ORDER_RETURNED','en','The laboratory returned a request to you ({{reference}}). Open Orders.'),
+ ('M11_ORDER_RETURNED','fr','Le laboratoire vous a renvoyé une demande ({{reference}}). Ouvrez les demandes.'),
+ ('M11_SPECIMEN_REJECTED','en','The laboratory rejected a sample; a new one is needed ({{reference}}). Open Orders.'),
+ ('M11_SPECIMEN_REJECTED','fr','Le laboratoire a rejeté un échantillon ; il en faut un nouveau ({{reference}}). Ouvrez les demandes.'),
+ ('M11_OUTSIDE_RESULT','en','An outside laboratory result is attached to an order ({{reference}}). Open the order.'),
+ ('M11_OUTSIDE_RESULT','fr','Un résultat de laboratoire extérieur est joint à une demande ({{reference}}). Ouvrez la demande.'),
  ('HAND_OFF_UNDELIVERED','en','A message between two services was not received or waits too long ({{reference}}). Open System health, Links between services.'),
  ('HAND_OFF_UNDELIVERED','fr','Un message entre deux services n’a pas été reçu ou attend trop longtemps ({{reference}}). Ouvrez la santé du système, Liaisons entre les services.'),
  ('M06_CRITICAL_OBSERVATION','en','An urgent clinical alert awaits your acknowledgement ({{reference}}). Open the alert list.'),

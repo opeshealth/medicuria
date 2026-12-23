@@ -18,6 +18,7 @@
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Bed,Clock,FilePen,LayoutGrid,NotebookText,Pencil,Save,Send,User,UserRound,X} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -128,7 +129,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   }finally{setBusy(false);}
  }
  const area=(i:number,k:"s"|"b"|"a"|"r"|"td"|"pd",cls:string,label:string)=>{const n=notes[i],id=cls+"-"+n.patientId;
-  return <label className={c.hoArea} htmlFor={id}>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
+  return <label className={c.hoArea} htmlFor={id}><WordIcon words={label}/>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
  const wardWhy=!isId(ward)?t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
   <div className={c.hoBar}>

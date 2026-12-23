@@ -12,6 +12,9 @@
       "channel": "preview",
       "distribution": "internal",
       "environment": "preview",
+      "env": {
+        "APP_OUTSIDE_UPDATES": "1"
+      },
       "android": {
         "buildType": "apk"
       }

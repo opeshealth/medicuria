@@ -76,10 +76,12 @@ final class DoctorResultReviews {
    Entry e=entry(r);
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("reviewId",r.getString(1));m.put("source",e.source());m.put("sourceId",e.sourceId().toString());m.put("versionRef",e.versionRef()==null?null:e.versionRef().toString());
-   m.put("patientId",e.patient().toString());m.put("recordNumber",PatientRecordNumbers.of(e.patient()));m.put("resultName",e.resultName());
+   m.put("patientId",e.patient().toString());m.put("recordNumber",null);m.put("resultName",e.resultName());
    m.put("critical",e.critical());m.put("actionCode",e.actionCode());m.put("reviewedAt",r.getTimestamp(9).toInstant().toString());
    return m;
   },a.tenantId(),a.facilityId(),a.actorId(),c.createArrayOf("uuid",a.permittedPatientIds().toArray()));
+  var numbers=PatientRecordNumbers.of(c,rows.stream().map(m->UUID.fromString((String)m.get("patientId"))).toList());
+  for(var m:rows)m.put("recordNumber",numbers.get(UUID.fromString((String)m.get("patientId"))));
   boolean more=rows.size()>MAX_ROWS;
   Map<String,Object> out=new LinkedHashMap<>();
   out.put("items",more?rows.subList(0,MAX_ROWS):rows);out.put("truncated",more);

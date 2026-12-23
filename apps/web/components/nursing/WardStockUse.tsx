@@ -6,6 +6,7 @@
  */
 import {useEffect,useId,useRef,useState} from "react";
 import {PackageMinus} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {bff} from "../../lib/clinical-bff";
 import {intentIds} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -48,9 +49,9 @@ export function WardStockUse({doseId,orderId,lang}:{doseId:string;orderId:string
   <p className={css.line}><b>{t.title}</b></p>
   {words||stock==="failed"?<p className={css.line} role="status">{words}</p>:<>
    <div className={css.row}>
-    <div className={css.field}><label className={css.label} htmlFor={id+"-p"}>{t.place}</label><select className={css.in} id={id+"-p"} value={place} onChange={e=>{setPlace(e.target.value);setErr("");}}><option value="">{t.choose}</option>
+    <div className={css.field}><label className={css.label} htmlFor={id+"-p"}><WordIcon words={t.place}/>{t.place}</label><select className={css.in} id={id+"-p"} value={place} onChange={e=>{setPlace(e.target.value);setErr("");}}><option value="">{t.choose}</option>
      {stock.places.map(p=><option key={p.locationCode} value={p.locationCode}>{p.locationCode.replace(/_/g," ")} · {Number(p.available)} {t.left}</option>)}</select></div>
-    <div className={css.field}><label className={css.label} htmlFor={id+"-q"}>{t.qty}{stock.unit?` (${stock.unit.toLowerCase()})`:""}</label><input className={css.in} id={id+"-q"} inputMode="decimal" autoComplete="off" maxLength={11} value={qty} aria-invalid={err?true:undefined} aria-describedby={err?id+"-e":undefined} onChange={e=>{setQty(e.target.value);setErr("");}}/></div>
+    <div className={css.field}><label className={css.label} htmlFor={id+"-q"}><WordIcon words={t.qty}/>{t.qty}{stock.unit?` (${stock.unit.toLowerCase()})`:""}</label><input className={css.in} id={id+"-q"} inputMode="decimal" autoComplete="off" maxLength={11} value={qty} aria-invalid={err?true:undefined} aria-describedby={err?id+"-e":undefined} onChange={e=>{setQty(e.target.value);setErr("");}}/></div>
     <button type="button" className={"button-secondary "+css.btn} disabled={busy} onClick={()=>void save()}><PackageMinus aria-hidden="true"/>{t.save}</button>
    </div>
    {err&&<p id={id+"-e"} role="alert">{err}</p>}</>}

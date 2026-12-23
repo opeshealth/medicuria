@@ -277,8 +277,8 @@
     ],
     "properties": {
      "recordNumber": {
-      "type": "string",
-      "description": "The short record number reception prints (M01)."
+      "type": ["string", "null"],
+      "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
      },
      "ward": {
       "type": [
@@ -425,8 +425,8 @@
            "format": "uuid"
           },
           "recordNumber": {
-           "type": "string",
-           "description": "The short record number reception prints (M01)."
+           "type": ["string", "null"],
+           "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
           },
           "ward": {
            "type": [
@@ -1809,8 +1809,8 @@
               "description": "system | code"
              },
              "recordNumber": {
-              "type": "string",
-              "description": "The short record number reception prints (M01)."
+              "type": ["string", "null"],
+              "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
              },
              "ward": {
               "type": [

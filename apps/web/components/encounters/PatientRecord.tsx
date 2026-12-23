@@ -1,6 +1,6 @@
 "use client";
 /**
- * One record per patient (2-doctor.html, 17 Dec 2026): twelve tabs (Summary, Triage, Consultations, Vitals, Results, Orders & prescriptions,
+ * One record per patient (2-doctor.html, 17 Dec 2026): thirteen tabs (Summary, Timeline, Triage, Consultations, Vitals, Results, Orders & prescriptions,
  * Problems & allergies, Notes, Visits, Documents & referrals, Admission, Bills & payments) and "Print summary", the complete record.
  * Read only, on endpoints that exist: the patient's visits, the latest visit's diagnoses, notes, vitals and bed, allergies, prescriptions,
  * laboratory and imaging, referrals. The consultations' screens that only make sense for one patient (notes, diagnoses, vital signs, allergies,
@@ -10,7 +10,8 @@
  * laboratory results, the dose of each medicine, the date and author of each note, a Preview that can be printed, and every stored code in words.
  */
 import {Fragment,useEffect,useMemo,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
-import {Activity,BedDouble,CircleDashed,ClipboardList,FileText,FlaskConical,HeartPulse,History,LayoutDashboard,Pill,Printer,Receipt,ShieldAlert,Stethoscope,StickyNote,Eye,ArrowRightLeft,ClipboardCheck,Plus,Send,FilePen,FileBadge,ScanLine,Droplet,AlertTriangle,ShieldCheck} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
+import {Activity,BedDouble,CalendarDays,CircleDashed,ClipboardList,FileText,FlaskConical,HeartPulse,History,LayoutDashboard,Pill,Printer,Receipt,ShieldAlert,Stethoscope,StickyNote,Eye,ArrowRightLeft,ClipboardCheck,Plus,Send,FilePen,FileBadge,ScanLine,Droplet,AlertTriangle,ShieldCheck} from "lucide-react";
 import qrcode from "qrcode-generator";
 import {Dw2} from "../drawn/Dw2";
 import {Acts,Btn,Detail,Drawer,Pill as Tag,cx} from "../dashboards/doctor/drawn/Kit";
@@ -29,10 +30,13 @@ import {printElement} from "../consultation/print-document";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "./PatientTaskLink";
 import {ConsultationRecord} from "./ConsultationRecord";
+import {RecordTimeline} from "./RecordTimeline";
 import {
  UUID,codeWords,listOf,moreNotes,parseDiagnoses,parseDosage,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,parseVisits,str,timeOf,useParsed,useReads,VISIT_VITALS,vitalRows,type NoteRef,type Row
 } from "./record-data";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
+import {ChildHealth} from "../wards-maternity/ChildHealth";
+import {FollowUpRefused,PatientFollowUp} from "../programmes/LongFollowUp";
 import {packageName} from "../../lib/specialty/package-screens";
 import r from "./record.module.css";
 import m from "../dashboards/doctor/drawn-more.module.css";
@@ -43,15 +47,15 @@ import {CONSULTATION_GROUPS} from "./ConsultationsPage";
 
 type Lang="en"|"fr";
 type Icon=ComponentType<SVGProps<SVGSVGElement>>;
-type TabKey="summary"|"triage"|"consultations"|"vitals"|"results"|"orders"|"problems"|"notes"|"visits"|"documents"|"admission"|"bills";
+type TabKey="summary"|"timeline"|"triage"|"consultations"|"vitals"|"results"|"orders"|"problems"|"notes"|"visits"|"documents"|"admission"|"bills";
 const TABS:{key:TabKey;icon:Icon}[]=[
- {key:"summary",icon:LayoutDashboard},{key:"triage",icon:ClipboardList},{key:"consultations",icon:Stethoscope},{key:"vitals",icon:HeartPulse},{key:"results",icon:FlaskConical},
- {key:"orders",icon:Pill},{key:"problems",icon:ShieldAlert},{key:"notes",icon:StickyNote},{key:"visits",icon:History},{key:"documents",icon:FileText},{key:"admission",icon:BedDouble},{key:"bills",icon:Receipt},
+ {key:"summary",icon:LayoutDashboard},{key:"timeline",icon:History},{key:"triage",icon:ClipboardList},{key:"consultations",icon:Stethoscope},{key:"vitals",icon:HeartPulse},{key:"results",icon:FlaskConical},
+ {key:"orders",icon:Pill},{key:"problems",icon:ShieldAlert},{key:"notes",icon:StickyNote},{key:"visits",icon:CalendarDays},{key:"documents",icon:FileText},{key:"admission",icon:BedDouble},{key:"bills",icon:Receipt},
 ];
 const T={
- en:{tabs:{summary:"Summary",triage:"Triage",consultations:"Consultations",vitals:"Vitals",results:"Results",orders:"Orders & prescriptions",problems:"Problems & allergies",notes:"Notes",
+ en:{tabs:{summary:"Summary",timeline:"Timeline",triage:"Triage",consultations:"Consultations",vitals:"Vitals",results:"Results",orders:"Orders & prescriptions",problems:"Problems & allergies",notes:"Notes",
    visits:"Visits",documents:"Documents & referrals",admission:"Admission",bills:"Bills & payments"},
-  record:"Patient record",tablist:"Patient record sections",print:"Print summary",view:"View",consult:"Consult",wardRound:"Ward round",transfer:"Transfer",
+  visitStarted:"Visit started",record:"Patient record",tablist:"Patient record sections",print:"Print summary",view:"View",consult:"Consult",wardRound:"Ward round",transfer:"Transfer",
   reading:"Reading…",denied:"Your role cannot read this.",failed:"Could not be read. This does not mean there is nothing.",none:"Nothing recorded.",nc:"Not connected: {r}",
   date:"Date",stage:"State",time:"Time",temp:"Temp °C",bp:"Blood pressure",pulse:"Pulse",spo2:"SpO₂",weight:"Weight",test:"Test",status:"State",requested:"Requested",study:"Study",
   medicine:"Medicine",prescribedAt:"Ordered",problem:"Problem",allergy:"Allergy",reaction:"Reaction",title:"Title",urgency:"Urgency",side:"Side",updated:"Updated",ward:"Ward",bed:"Bed",
@@ -66,9 +70,9 @@ const T={
   order:"Order",labTest:"Laboratory test",imaging:"Imaging",blood:"Blood",rxOrder:"Prescribe / order",issueDoc:"Issue document",allergyPill:"Allergy",urgent:"Urgent",qr:"Patient QR code (wristband and card)",
   allergyUnnamed:"Allergies recorded: open the allergy record",critical:"Critical finding",reportReady:"Report ready",openReport:"Open report",openResult:"Open result",
   valueUnread:"Not read",readMore:"Read {n} more",moreNotes:"This visit has more notes than are listed here. Open the notes to see them all.",noteHidden:"This note could not be read, or your role cannot read it.",noResult:"No result yet",mrn:"MRN {m}",printOne:"Print",flag:"Flag",text:"Text"},
- fr:{tabs:{summary:"Résumé",triage:"Triage",consultations:"Consultations",vitals:"Constantes",results:"Résultats",orders:"Demandes et ordonnances",problems:"Problèmes et allergies",notes:"Notes",
+ fr:{tabs:{summary:"Résumé",timeline:"Chronologie",triage:"Triage",consultations:"Consultations",vitals:"Constantes",results:"Résultats",orders:"Demandes et ordonnances",problems:"Problèmes et allergies",notes:"Notes",
    visits:"Visites",documents:"Documents et orientations",admission:"Admission",bills:"Factures et paiements"},
-  record:"Dossier du patient",tablist:"Sections du dossier du patient",print:"Imprimer le dossier",view:"Voir",consult:"Consulter",wardRound:"Tour de salle",transfer:"Transfert",
+  visitStarted:"Début de la visite",record:"Dossier du patient",tablist:"Sections du dossier du patient",print:"Imprimer le dossier",view:"Voir",consult:"Consulter",wardRound:"Tour de salle",transfer:"Transfert",
   reading:"Lecture…",denied:"Votre rôle ne peut pas lire ceci.",failed:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien.",none:"Rien d’enregistré.",nc:"Pas encore relié : {r}",
   date:"Date",stage:"État",time:"Heure",temp:"Temp °C",bp:"Tension artérielle",pulse:"Pouls",spo2:"SpO₂",weight:"Poids",test:"Analyse",status:"État",requested:"Demandé",study:"Examen",
   medicine:"Médicament",prescribedAt:"Prescrit",problem:"Problème",allergy:"Allergie",reaction:"Réaction",title:"Titre",urgency:"Urgence",side:"Sens",updated:"Mis à jour",ward:"Service",bed:"Lit",
@@ -110,6 +114,8 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const IR=`/api/imaging/proxy/patients/${p}/requests`,IS=`/api/imaging/proxy/patients/${p}/results`;
  // The specialty clinics this patient is followed in (obstetrics, heart, dental ...), for staff who may read them.
  const SPE=useMayRead("specialty")?`/api/specialty/proxy/list?limit=100&patient=${p}`:null;
+ const mayChild=useMayRead("maternity");
+ const mayFollowUp=useMayRead("programmeFollowUp"),mayRestricted=useMayRead("restrictedSpecialty");
  const base1=useReads([VIS,MED,LAB,REF,IR,IS,PDX,SPE]);
  const clinics=useParsed(base1,SPE,b=>Array.isArray(b)?(b as Row[]).filter(x=>str(x.patient_ref).toLowerCase()===p):null);
  const visits=useParsed(base1,VIS,b=>parseVisits(b,p));
@@ -206,6 +212,14 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
     <div className={m.moreGrid}>{moreCols.map(({g,ids})=><div key={g.en}><h3>{lang==="fr"?g.fr:g.en}</h3>
      <ul>{ids.map(id=><li key={id}><PatientTaskLink {...go(id)} className={m.otherLink}><ChevronRight aria-hidden="true"/>{DRAWN_LABEL[id]?.[lang]??screenLabel(id,lang)}</PatientTaskLink></li>)}</ul></div>)}</div>
    </details>}</>,
+  // What the record has read already; the doses, the nursing care and the transfusions are read by the tab itself.
+  timeline:()=><RecordTimeline patientId={p} lang={lang} visits={visitsList.map(v=>v.encounterId)} known={[
+   {name:t.tabs.visits,phase:visits.phase,entries:visitsList.map(v=>({key:v.encounterId,at:v.startedAt,what:t.visitStarted,state:v.stage?words(v.stage):undefined}))},
+   {name:t.activeDx,phase:dx.phase,entries:(dx.data??[]).map(d=>({key:d.id,at:d.recordedAt,what:(d.code?d.code+" ":"")+d.display,state:[d.status,d.certainty].filter(Boolean).map(words).join(" · "),by:d.recordedBy}))},
+   {name:t.medicine,phase:meds.phase,entries:medRows.map(o=>({key:o.orderId,at:o.at,what:o.medication,state:o.status?words(o.status):undefined,by:o.prescriber}))},
+   {name:t.labTest,phase:labs.phase,entries:labRows.map(o=>({key:o.orderId,at:o.at,what:o.tests,state:o.status?words(o.status):undefined,by:o.by}))},
+   {name:t.imaging,phase:base1[IR]?.phase??"reading",entries:(imaging??[]).map(i=>({key:i.requestId,at:i.at??i.requestedAt,what:i.study,state:i.state?words(i.state):undefined,by:i.by??i.requestedBy}))},
+   {name:t.tabs.notes,phase:e?notes.phase:"ready",entries:noteRows.map(n=>({key:n.id,at:n.signedAt,what:n.title||t.note,state:words(n.status),by:n.author}))}]}/>,
   triage:()=><><h2>{t.triageAnswers}</h2><div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.question}</th><th>{t.answer}</th></tr></thead><tbody>{triage.phase==="ready"&&triage.data?.length?triage.data.map(([q,a],i)=><tr key={i}><td>{q}</td><td>{a}</td></tr>):<tr><td colSpan={2}>—</td></tr>}</tbody></table></div>{triage.phase==="ready"?(triage.data?.length?null:<p className={r.state}>{t.none}</p>):triage.phase==="off"?<p className={r.state}>{t.noVisit}</p>:triage.phase==="denied"?nc(t.triageWhy):<p className={r.state}>{ph(triage.phase)}</p>}</>,
   consultations:()=>visitsTable(true),
   vitals:()=>e?guard(vitalsPhase,()=>table([t.time,t.temp,t.bp,t.pulse,t.spo2,t.weight],vitals.map((v:Record<string,string>)=><tr key={v.at}><td>{showTime(v.at)}</td><td>{v.temp||"—"}</td>
@@ -251,13 +265,18 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
    <div className={r.acts}><PatientTaskLink {...go("M05-S05")} className="sm"><FilePen size={14} aria-hidden="true"/>{t.addAmend}</PatientTaskLink></div></>,
   visits:()=><>{visitsTable(false)}
    {SPE&&<><h2>{lang==="fr"?"Suivi en spécialité":"Specialty follow-up"}</h2>
-    {guard(clinics.phase,()=>table([lang==="fr"?"Spécialité":"Specialty",t.status,t.date,lang==="fr"?"Prochain contrôle":"Next follow-up"],(clinics.data??[]).map(x=><tr key={str(x.id)}><td>{packageName(str(x.package_code),lang)}</td><td>{words(str(x.status))}</td><td>{str(x.episode_start)?showDate(Date.parse(str(x.episode_start)),lang):"—"}</td><td>{str(x.next_followup_due)||"—"}</td></tr>),!(clinics.data??[]).length))}</>}</>,
+    {guard(clinics.phase,()=>table([lang==="fr"?"Spécialité":"Specialty",t.status,t.date,lang==="fr"?"Dernière entrée":"Last entry",lang==="fr"?"Prochain contrôle":"Next follow-up"],(clinics.data??[]).map(x=><tr key={str(x.id)}><td>{packageName(str(x.package_code),lang)}</td><td>{words(str(x.status))}</td><td>{str(x.episode_start)?showDate(Date.parse(str(x.episode_start)),lang):"—"}</td>
+     <td>{str(x.last_entry_at)?showDate(Date.parse(str(x.last_entry_at)),lang)+(str(x.last_entry_kind)?" · "+words(str(x.last_entry_kind)):""):"—"}</td><td>{str(x.next_followup_due)||"—"}</td></tr>),!(clinics.data??[]).length))}</>}
+   {/* The same words for every patient: they say what the reader may not see, never that something exists. */}
+   {SPE&&!mayRestricted&&<p className={r.state}>{lang==="fr"?"Les spécialités que l’hôpital garde à part (la santé mentale, par défaut) ne sont pas affichées : votre poste n’a pas le droit de les lire (m17:restricted_specialty). Un administrateur peut donner ce droit à un poste, dans les profils de rôle de l’hôpital."
+     :"The specialties the hospital keeps apart (mental health, by default) are not shown: your job does not have the right to read them (m17:restricted_specialty). An administrator can give this right to a job, in the role profiles of the hospital."}</p>}
+   {mayFollowUp?<PatientFollowUp patientId={p} lang={lang}/>:<FollowUpRefused lang={lang}/>}</>,
   documents:()=><>
    {guard(referrals.phase,()=>table([t.urgency,t.side,t.status,t.updated],(referrals.data??[]).map((x,i)=><tr key={i}><td>{str(x.urgency)?plainCode(str(x.urgency).toUpperCase(),lang):"—"}</td><td>{(str(x.owner_side)||str(x.ownerSide))?words(str(x.owner_side)||str(x.ownerSide)):"—"}</td><td>{str(x.status)?words(str(x.status)):"—"}</td>
     <td>{when(timeOf(x,["updated_at","updatedAt","created_at","createdAt"]))}</td></tr>),!(referrals.data??[]).length))}
    {nc(t.docsWhy)}</>,
   admission:()=><>
-   {!e?<p className={r.state}>{t.noVisit}</p>:place.phase==="ready"&&place.data&&(str(place.data.ward)||str(place.data.bed))?<dl className={r.dl}><dt>{t.ward}</dt><dd>{str(place.data.ward)||"—"}</dd><dt>{t.bed}</dt><dd>{str(place.data.bed)||"—"}</dd></dl>
+   {!e?<p className={r.state}>{t.noVisit}</p>:place.phase==="ready"&&place.data&&(str(place.data.ward)||str(place.data.bed))?<dl className={r.dl}><dt>{t.ward}</dt><dd>{str(place.data.ward)||"—"}</dd><dt>{t.bed}</dt><dd>{str(place.data.bed)?<BedMark/>:null}{str(place.data.bed)||"—"}</dd></dl>
     :place.phase==="failed"?<p className={r.state}>{t.noPlacement}</p>:place.phase==="reading"?<p className={r.state}>{t.reading}</p>:<p className={r.state}>{t.notAdmitted}</p>}
    <div className={r.acts}>
     <PatientTaskLink {...go("M04-S08")} className="sm"><BedDouble size={14} aria-hidden="true"/>{t.wardRound}</PatientTaskLink>
@@ -291,7 +310,9 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
   </div>
   <div role="tablist" aria-label={t.tablist} className={r.tabs}>{TABS.map(({key,icon:I},i)=><button key={key} id={"pr-tab-"+key} type="button" role="tab" aria-selected={tab===key} aria-controls="pr-panel"
    tabIndex={tab===key?0:-1} className={r.tab} onClick={()=>setTab(key)} onKeyDown={ev=>{if(ev.key==="ArrowRight"){ev.preventDefault();move(i+1);}else if(ev.key==="ArrowLeft"){ev.preventDefault();move(i-1);}}}><I aria-hidden="true"/>{t.tabs[key]}</button>)}</div>
-  <section id="pr-panel" role="tabpanel" aria-labelledby={"pr-tab-"+tab} className={r.box}>{content[tab]()}</section>
+  <section id="pr-panel" role="tabpanel" aria-labelledby={"pr-tab-"+tab} className={r.box}>{content[tab]()}
+   {/* Vaccines and growth of a child, with the right of the maternity records; on the screen only, it has its own printout. */}
+   {tab==="vitals"&&mayChild&&<details className={m.more}><summary>{lang==="fr"?"Vaccins et croissance de l’enfant":"Child vaccines and growth"}</summary><ChildHealth patientId={p} lang={lang}/></details>}</section>
   <div ref={sheet} className={r.sheet+" "+r.off} aria-hidden="true">
    <h2>{t.completeRecord}</h2><p>{name}{facts?" · "+facts:""} · {showDate(Date.now(),lang)}</p>
    {/* Problems, orders, results, visits and referrals are the patient's; vital signs and notes are those of one visit, and the paper says which. */}

@@ -68,6 +68,23 @@ class SpecialtyPgIntegrationTest{
   admin.update("INSERT INTO medicuria_specialty.correlation_issuers VALUES(?::regrole,?,?,?, ?,true)",role,role,CELL,FAC,module);
   return new JdbcTemplate(ds(role,password));
  }
+ @Test void aRestrictedSpecialtyNeedsItsOwnRightAndTheListNamesTheLastEntry(){
+  UUID path=configure("CARDIOLOGY"),ep=enrol(path,"CARDIOLOGY");
+  store.assess(actor(CLIN,"m17:assess"),key(),ep,new AssessRequest("FIRST_VISIT",Map.of("note","x"),null));
+  var reader=actor(CLIN,"m17:read");
+  var row=store.worklist(reader,25,null,null,null,PATIENT).get(0);
+  assertEquals("FIRST_VISIT",row.get("last_entry_kind"));assertNotNull(row.get("last_entry_at"));
+  try{
+   store.restrictedPackages("CARDIOLOGY, PSYCHIATRY");
+   assertTrue(store.worklist(reader,25,null,null,null,PATIENT).isEmpty());
+   assertEquals("permission_denied",err(()->store.detail(reader,ep)));
+   assertEquals("permission_denied",err(()->store.transitions(reader,ep,5)));
+   assertEquals("permission_denied",err(()->store.startTreatment(actor(CLIN,"m17:advance"),key(),ep,new Action(2))));
+   var trusted=actor(CLIN,"m17:read",SpecialtyApplication.RESTRICTED);
+   assertEquals(1,store.worklist(trusted,25,null,null,null,PATIENT).size());
+   assertEquals("CARDIOLOGY",store.detail(trusted,ep).get("package_code"));
+  }finally{store.restrictedPackages("PSYCHIATRY");}
+ }
  long nextRevision=0;
  void issue(JdbcTemplate owner,UUID cell,UUID facility,UUID patient,UUID episode,String module,String kind,UUID ref){
   owner.update("INSERT INTO medicuria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at) VALUES(?,?,?,?,?,?,?,?,clock_timestamp()+interval '3 minutes')",

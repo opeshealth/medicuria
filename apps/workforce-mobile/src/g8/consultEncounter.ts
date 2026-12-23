@@ -10,6 +10,7 @@
  * - ICD search: content/concepts?q= (clinical-content-core terminology, m30:terminology_read).
  */
 import { ApiError, currentRequestLanguage } from '../api/client';
+import { withIntent } from '../api/intents';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 import { getSession } from '../shell/session';
 import { mxFindEntry, mxQueueAction, type MxQueueRow } from '../staff/api';
@@ -46,10 +47,12 @@ export const noteIndex = (p: string, e: string) => mx.get<{ notes: NoteIndexRow[
 export const readNote = (p: string, e: string, n: string) => mx.get<NoteRead>('clinical', `${base(p, e)}/notes/${seg(n)}`);
 export const diagnosesOf = (e: string) => mx.get<{ diagnoses: DiagnosisRow[] }>('clinical', `clinical/encounters/${seg(e)}/diagnoses`).then((r) => r.diagnoses ?? []);
 
-/** One encounter command; returns the new encounter revision. The command id doubles as the Idempotency-Key. */
+/** One encounter command; returns the new encounter revision. The command id doubles as the Idempotency-Key and stays the same until the server answers. */
 export async function encounterCommand(p: string, e: string, expectedRevision: number, operation: string, inputs: Record<string, string> = {}): Promise<number> {
-  const commandId = idempotencyKey();
-  const r = await mx.command<{ revision: number; replay?: boolean }>('clinical', 'POST', `${base(p, e)}/commands`, { commandId, expectedRevision, operation, inputs }, commandId);
+  const r = await withIntent(`encounter|${p}|${e}|${operation}|${JSON.stringify(inputs)}`, () => {
+    const id = idempotencyKey();
+    return { id, body: { commandId: id, expectedRevision, operation, inputs } };
+  }, (id, body) => mx.command<{ revision: number; replay?: boolean }>('clinical', 'POST', `${base(p, e)}/commands`, body, id));
   return r.revision;
 }
 
@@ -73,13 +76,28 @@ async function activate(p: string, e: string): Promise<number> {
   return rev;
 }
 
+/** Visits being opened for a queue entry whose opening has not finished yet: entry -> encounter. */
+const opening = new Map<string, string>();
+
 /** The visit behind a queue entry. With create, a missing encounter is provisioned, linked to the entry and activated; without, null. */
 export async function visitFor(entryId: string, create: boolean): Promise<Visit | null> {
   const row = await mxFindEntry(entryId);
   if (row.encounterId) return { row, patientId: row.patientId, encounterId: row.encounterId };
   if (!create) return null;
-  const encounterId = idempotencyKey().toLowerCase();
-  await mx.command('clinical', 'POST', `${base(row.patientId, encounterId)}/provision`);
+  // The same visit is opened again after a lost answer, never a second one.
+  const encounterId = opening.get(entryId) ?? idempotencyKey().toLowerCase();
+  const again = opening.has(entryId);
+  opening.set(entryId, encounterId);
+  try {
+    await mx.command('clinical', 'POST', `${base(row.patientId, encounterId)}/provision`);
+  } catch (err) {
+    // 409 on a second try: the first one did open it. Anything the server refuses outright ends the attempt.
+    const opened = again && err instanceof ApiError && err.status === 409 && await summary(row.patientId, encounterId).then(() => true, () => false);
+    if (!opened) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) opening.delete(entryId);
+      throw err;
+    }
+  }
   const source = ['SCAN', 'TRIAGE', 'REGISTRATION'].includes(row.source) ? row.source : 'REGISTRATION';
   try {
     await mx.command('clinical', 'POST', 'triage/consultation-queue', { patientId: row.patientId, source, pointId: row.pointId, encounterId });
@@ -87,6 +105,7 @@ export async function visitFor(entryId: string, create: boolean): Promise<Visit 
     throw new ApiError(err instanceof ApiError ? err.status : 409, w().noLink, err instanceof ApiError ? err.data : undefined);
   }
   await activate(row.patientId, encounterId);
+  opening.delete(entryId);
   const fresh = await mxFindEntry(entryId);
   return { row: fresh, patientId: fresh.patientId, encounterId: fresh.encounterId ?? encounterId };
 }
@@ -122,10 +141,11 @@ export async function recordDiagnoses(v: Visit, list: { code: string; title: str
   for (const d of list) {
     const codeSystem = d.system ?? 'ICD-10';
     if (active.has(`${codeSystem}|${d.code}`)) continue;
-    const commandId = idempotencyKey();
-    await mx.command('clinical', 'POST', `clinical/encounters/${seg(v.encounterId)}/diagnoses`, {
-      commandId, patientId: v.patientId, codeSystem, code: d.code, display: d.title, certainty: 'CONFIRMED', role: d.primary ? 'PRIMARY' : 'SECONDARY',
-    }, commandId);
+    const role = d.primary ? 'PRIMARY' : 'SECONDARY';
+    await withIntent(`diagnosis|${v.encounterId}|${codeSystem}|${d.code}|${role}`, () => {
+      const id = idempotencyKey();
+      return { id, body: { commandId: id, patientId: v.patientId, codeSystem, code: d.code, display: d.title, certainty: 'CONFIRMED', role } };
+    }, (id, body) => mx.command('clinical', 'POST', `clinical/encounters/${seg(v.encounterId)}/diagnoses`, body, id));
   }
 }
 
@@ -135,15 +155,24 @@ export async function requestAdmission(v: Visit, revision: number, reason: strin
   return encounterCommand(v.patientId, v.encounterId, revision, 'encounter.request_admission', { reason: text.slice(0, 4096) });
 }
 
+/** Discharges under way: the revision after each step the server answered. */
+const discharging = new Map<string, { plan?: number; authorized?: number }>();
+
 /** Discharge: discharge plan → authorize (stage DISCHARGED) → ADT outcome DISCHARGED (PROPOSED; a second person confirms it). */
 export async function discharge(v: Visit, revision: number, plan: string): Promise<void> {
   if (!plan.trim()) throw new ApiError(422, w().needPlan);
-  let rev = await encounterCommand(v.patientId, v.encounterId, revision, 'encounter.submit_discharge_plan', { plan: plan.trim().slice(0, 4096) });
+  // A step that was answered is not sent again when a later one is retried: the server would refuse it, and the discharge would never finish.
+  const flowKey = `${v.encounterId}|${plan.trim()}`;
+  const done = discharging.get(flowKey) ?? {};
+  discharging.set(flowKey, done);
+  done.plan ??= await encounterCommand(v.patientId, v.encounterId, revision, 'encounter.submit_discharge_plan', { plan: plan.trim().slice(0, 4096) });
   const authority = (getSession().name ?? w().authority).slice(0, 256);
-  rev = await encounterCommand(v.patientId, v.encounterId, rev, 'encounter.authorize_discharge', { authority });
-  const commandId = idempotencyKey();
-  await mx.command('clinical', 'POST', `clinical/adt/encounters/${seg(v.encounterId)}/outcome`,
-    { commandId, patientId: v.patientId, outcome: 'DISCHARGED', reason: w().dischargeReason }, commandId);
+  done.authorized ??= await encounterCommand(v.patientId, v.encounterId, Math.max(done.plan, revision), 'encounter.authorize_discharge', { authority });
+  await withIntent(`outcome|${v.encounterId}`, () => {
+    const id = idempotencyKey();
+    return { id, body: { commandId: id, patientId: v.patientId, outcome: 'DISCHARGED', reason: w().dischargeReason } };
+  }, (id, body) => mx.command('clinical', 'POST', `clinical/adt/encounters/${seg(v.encounterId)}/outcome`, body, id));
+  discharging.delete(flowKey);
 }
 
 /** Ends the queue entry (COMPLETE) so the patient leaves the doctor's queue. */

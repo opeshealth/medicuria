@@ -18,7 +18,8 @@ import org.medicuria.security.TrustedAccessContext;
  * M01 patient attributes and governed codes on PostgreSQL. Identifiers, contacts, addresses and aliases are AES-256-GCM envelopes bound to tenant, facility, patient and attribute;
  * the only other derived value is a keyed HMAC token for identifiers. Identifier systems and contact uses are empty maker-checker configuration: an unknown, proposed or retired code is refused.
  * Name and birth-date search reads the keyed index written by {@link PatientLookupIndexer}; every attempt, including refusals, is written to the append-only search audit.
- * Nothing here formats, validates or issues an identifier (no MRN scheme, no check digit).
+ * The hospital patient number (SPH-0000123) is issued by the database with the registration (V1380; owner decision, 23 December 2026), not here: this class
+ * only finds a patient by it. The identifiers kept here are the ones a person presents. The national Health ID comes only from OHN and is never made here.
  */
 public final class PatientAttributeService {
  public static final String READ="patient:attribute-read",WRITE="patient:attribute-write",SEARCH="patient:search",CODE_PROPOSE="patient:attribute-code-propose",CODE_DECIDE="patient:attribute-code-decide";
@@ -380,7 +381,7 @@ public final class PatientAttributeService {
  public List<Map<String,Object>> search(TrustedAccessContext a,String legalName,LocalDate dob,Instant now){
   if(a==null)throw no("permission_denied");
   boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&searchesPerMinute>0;
-  List<byte[]> token=cap&&ready&&legalName!=null&&legalName.length()<=200?new PatientLookupIndexer(()->null,keys.hmacKey()).tokens(legalName,dob):List.of();
+  List<byte[]> token=cap&&ready&&legalName!=null&&legalName.length()<=200?new PatientLookupIndexer(()->null,keys.hmacKey()).searchTokens(legalName,dob):List.of();
   String[] refusal={null};
   List<Map<String,Object>> out=tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,a.tenantId()+"|"+a.facilityId()+"|"+a.actorId());s.execute();}
@@ -415,7 +416,7 @@ public final class PatientAttributeService {
    if(recent>=searchesPerMinute){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
    List<Map<String,Object>> items=body.run(c,ids);
    audit(c,a,"EXECUTED",ids,now);
-   return items;
+   return PatientIdentityJdbc.numbered(c,items,"patientId","patientNumber");
   });
   if(refusal[0]!=null)throw no(refusal[0]);
   return out;
@@ -519,7 +520,7 @@ public final class PatientAttributeService {
      m.put("patientId",p.toString());m.put("candidateRevision",o.revision());m.put("identityStatus",o.status());m.put("basis","SAME_PHONE");return m;});
    }
    if(!own.isEmpty())event(c,a,null,patient,null,"READ",null,null,now);
-   return new ArrayList<>(found.values());
+   return PatientIdentityJdbc.numbered(c,new ArrayList<>(found.values()),"patientId","patientNumber");
   });
  }
  /** The same number, also when one of the two carries the country code (9 digits or more in common at the end). */
@@ -619,8 +620,31 @@ public final class PatientAttributeService {
   });
  }
  /**
-  * Search by the short record reference printed at reception (the first block of the patient
-  * reference, upper case on paper). The prefix is matched against the reference inside the actor's
+  * Search by the hospital patient number, typed or scanned (see {@link PatientNumberQuery}). The number of a merged record finds the record that was
+  * kept, with basis MERGED_PATIENT_NUMBER. Same capability, rate limit and audit as the other modes.
+  */
+ public List<Map<String,Object>> searchByPatientNumber(TrustedAccessContext a,String typed,Instant now){
+  PatientNumberQuery q=PatientNumberQuery.parse(typed);
+  if(q==null)throw no("invalid_lookup");
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("WITH RECURSIVE kept AS (SELECT m.patient_id,m.identity_status,m.revision,m.merged_into_patient_id,0 AS depth,n.sequence_value "+
+    "FROM patient_hospital_numbers n JOIN patient_master_index m ON m.tenant_id=n.tenant_id AND m.patient_id=n.patient_id "+
+    "WHERE n.tenant_id=? AND n.facility_id=? AND n.sequence_value=ANY(?) AND (? OR split_part(n.patient_number,'-',1)||'|'||n.sequence_value=ANY(?)) "+
+    "UNION ALL SELECT t.patient_id,t.identity_status,t.revision,t.merged_into_patient_id,k.depth+1,k.sequence_value FROM kept k "+
+    "JOIN patient_master_index t ON t.tenant_id=? AND t.home_facility_id=? AND t.patient_id=k.merged_into_patient_id WHERE k.identity_status='MERGED' AND k.depth<20) "+
+    "SELECT patient_id,identity_status,revision,min(depth) FROM kept WHERE identity_status<>'MERGED' GROUP BY patient_id,identity_status,revision ORDER BY min(depth),min(sequence_value) LIMIT "+MAX_SEARCH_RESULTS)){
+    s.setQueryTimeout(5);
+    s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("int8",q.counts().toArray(Long[]::new)));s.setBoolean(4,q.anyPrefix());
+    s.setArray(5,c.createArrayOf("text",q.keys().toArray()));s.setObject(6,a.tenantId());s.setObject(7,a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next())items.add(hit(r,ids,r.getInt(4)==0?"PATIENT_NUMBER":"MERGED_PATIENT_NUMBER"));}
+   }
+   return items;
+  });
+ }
+ /**
+  * Search by the short record reference older papers carry (the first block of the patient
+  * reference, upper case on paper; replaced by the patient number on 23 December 2026). The prefix is matched against the reference inside the actor's
   * tenant and home facility; at most MAX_SEARCH_RESULTS rows, audited like every other search.
   */
  public List<Map<String,Object>> searchByRecordPrefix(TrustedAccessContext a,String prefix,Instant now){

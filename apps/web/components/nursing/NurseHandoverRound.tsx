@@ -13,6 +13,7 @@
  * on-screen draft the same way), and nothing is handed over until the receiver accepts.
  */
 import {useEffect,useRef,useState} from "react";
+import {BedMark} from "../ui/BedMark";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
@@ -110,7 +111,7 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
   <h2 id="ho-round-title">{t.title}</h2>
   {phase==="loading"?<p className={d2.quiet} role="status">{t.loading}</p>:phase==="failed"?<p className={d2.quiet} role="status">{t.failed}</p>:phase==="none"?<p className={d2.quiet} role="status">{t.noBeds}</p>
    :<ul className={d2.roundList}>{beds.map(b=>{const id=(b.patientId as string).toLowerCase(),n=who[id];
-    return <li key={b.bedId}><b>{n?.loading?"…":n?.name??"—"}</b> · {[wardName,t.bed+" "+b.bed].filter(Boolean).join(" · ")}<br/>{line(b)}</li>;})}</ul>}
+    return <li key={b.bedId}><b>{n?.loading?"…":n?.name??"—"}</b> · <BedMark/>{[wardName,t.bed+" "+b.bed].filter(Boolean).join(" · ")}<br/>{line(b)}</li>;})}</ul>}
   <div className={d2.roundForm}>
    <label htmlFor="ho-round-to"><span><Pencil aria-hidden="true"/>{t.handTo}</span>
     <select id="ho-round-to" value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>

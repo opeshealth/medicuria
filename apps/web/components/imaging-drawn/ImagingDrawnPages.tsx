@@ -20,7 +20,9 @@ import {Archive,TriangleAlert,BookOpen,Banknote,CalendarDays,CalendarPlus,ChartC
  History,IdCard,Image as ImageIcon,Inbox,MessageSquare,Monitor,Phone,Play,Printer,Radiation,Repeat,RotateCcw,ScanLine,Search,Send,Settings,ShieldCheck,ShieldHalf,Signature,Tag,Users,Wrench} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {facilityCurrencyCode,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityCurrencyCode,useFacilityProfile} from "../../lib/facility-profile";
+import {adoptImagingSettings,imagingTime as showTime,useImagingSettings} from "../../lib/imaging/department-settings";
+import {wordsLocale} from "../../lib/imaging/date-format";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {imaging} from "../../lib/imaging/client";
 import {api as scheduling,serviceName,type Row as SchedulingRow} from "../../lib/scheduling/client";
@@ -41,6 +43,7 @@ import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
 import {ChartExtras,HomeExtras,JumpBtn,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
+import {paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../lib/payment-state";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
@@ -55,7 +58,9 @@ type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:
  cancelledAt:string|null;indication?:string;requestedAt?:string;createdAt?:string;version?:number;vettingState?:string;vettingProtocol?:string|null;arrivedAt?:string|null;noShowAt?:string|null;noShowCount?:number;
  releasedAt?:string|null;releasedToCode?:string|null;releaseCollectorName?:string|null;requesterId?:string;
  /** The latest report version of the request, and whether the scan room may take the patient (V1170). */
- reportKind?:string|null;reportStatus?:string|null;reportByMe?:boolean;reportReturnReasonCode?:string|null;readyToScan?:boolean};
+ reportKind?:string|null;reportStatus?:string|null;reportByMe?:boolean;reportReturnReasonCode?:string|null;readyToScan?:boolean;
+ /** Billing's word whether the examination is paid, while it is still to do (V1249). */
+ paymentState?:string;paysLater?:boolean;paymentHolds?:boolean};
 type VerifyRow={versionId:string;requestId:string;accessionNumber:string;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;patientId?:string};
 type Attempt={attemptId?:string;methodCode:string;outcomeCode:string;attemptedBy?:string|null;attemptedAt?:string;reachedStaffId?:string|null};
 type AlertRow={alertId:string;requestId:string;patientId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;status:string;raisedAt:string;attempts:Attempt[];
@@ -115,7 +120,7 @@ function GateMessage({gate,lang,onRetry}:{gate:Gate;lang:Lang;onRetry:()=>void})
 type Crit="Not communicated"|"Communicated"|"Acknowledged";
 type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"|"US"|"OTHER";pri:Pri;st:Drawn;question:string;screening:string;at:string|null;
  kind?:string;crit?:Crit;alertId?:string;critFlag?:boolean;version:number;vettingState:string;vettingProtocol:string|null;arrivedAt:string|null;noShowCount?:number;
- releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null};
+ releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean};
 const modOf=(code:string):Ord["mod"]=>/^(CT)$/i.test(code)?"CT":/^(US)$/i.test(code)?"US":/^(CR|DX|RF|MG|XA|DR|XR|PX|IO)$/i.test(code)?"XR":"OTHER";
 const priOf=(p:string):Pri=>p==="STAT"?"Emergency":p==="ASAP"||p==="URGENT"?"Urgent":"Routine";
 /** The latest report version waits for its author: not submitted yet, or returned for correction. */
@@ -143,7 +148,8 @@ const fromRow=(r:Row):Ord=>({id:r.requestId,acc:r.accessionNumber,patientId:r.pa
  st:drawnState(r),question:r.indication??"",screening:r.screeningState,at:r.requestedAt??r.createdAt??null,
  version:typeof r.version==="number"?r.version:0,vettingState:r.vettingState??"",vettingProtocol:r.vettingProtocol??null,arrivedAt:r.arrivedAt??null,noShowCount:r.noShowCount??0,
  releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",encounterId:r.encounterId??"",
- reportOpen:!r.cancelledAt&&reportIsOpen(r),reportByMe:r.reportByMe===true,returnReason:r.reportStatus==="RETURNED"?r.reportReturnReasonCode??null:null});
+ reportOpen:!r.cancelledAt&&reportIsOpen(r),reportByMe:r.reportByMe===true,returnReason:r.reportStatus==="RETURNED"?r.reportReturnReasonCode??null:null,
+ paymentState:r.paymentState,paysLater:r.paysLater,paymentHolds:r.paymentHolds});
 const critOf=(a:AlertRow):Crit=>a.status==="ACKNOWLEDGED"?"Acknowledged":(a.attempts??[]).some(x=>x.outcomeCode==="REACHED")?"Communicated":"Not communicated";
 const PRI_ORDER:Record<Pri,number>={Emergency:0,Urgent:1,Routine:2};
 const byPriority=(a:Ord[])=>a.map((o,i)=>[o,i] as const).sort((x,y)=>PRI_ORDER[x[0].pri]-PRI_ORDER[y[0].pri]||x[1]-y[1]).map(x=>x[0]);
@@ -177,7 +183,7 @@ function StepButton({step,o,primary,row}:{step:Step;o:Ord;primary?:boolean;row?:
 const openHref=(o:Ord)=>recordPath("imagingRequest",o.id)??screenPath("M12-S01");
 
 function useWords(){
- const [raw]=useShellLanguage();useFacilityProfile();
+ const [raw]=useShellLanguage();useFacilityProfile();useImagingSettings();
  const lang:Lang=raw==="fr"?"fr":"en";
  return {lang,t:T[lang]};
 }
@@ -191,6 +197,7 @@ function Who({o,who,lang}:{o:Ord;who:PatientIdentity|undefined;lang:Lang}){
   <small className={css.sub}>{recordNumber(o.patientId)} · {sex}{who?.age!=null?" · "+who.age+" "+t.years:""}</small></span>;
 }
 const when=(v:string|null|undefined)=>v?showTime(v):"-";
+const payTone=(o:Ord)=>{const k=paymentKind(o);return k==="paid"?"ok":k==="later"?"info":"warn";};
 
 // ---------------- the order queues ----------------
 type QueueDef={source:Source[];rows:(l:Lists)=>Ord[]|null;tabs:(t:ImagingText)=>{key:string;label:string;test?:(o:Ord)=>boolean;unknown?:string}[];
@@ -223,7 +230,9 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const identities=usePatientIdentities([...new Set((rows??[]).map(o=>o.patientId))]);
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[sel,setSel]=useState<string|null>(null);
  if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
- const tabs=def.tabs(t);const current=tabs.find(x=>x.key===tab);
+ // Paid and not paid, on the two lists where the examination is still to do.
+ const pays=page==="arrival-queue"||page==="scanning-queue";
+ const tabs=[...def.tabs(t),...(pays?paymentFilters("imaging",lang==="fr").map(x=>({key:x.key as string,label:x.text,test:(o:Ord)=>paymentFilterOf(o)===x.key})):[])] as ReturnType<QueueDef["tabs"]>;const current=tabs.find(x=>x.key===tab);
  const notYet=(k:keyof (typeof MISSING)["en"])=>t.notYet+(MISSING[lang][k]??"");
  const all=rows??[];
  const n=q.trim().toLowerCase();
@@ -246,8 +255,8 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="request-queue"&&o.st==="New"&&(role==="radiologist"||role==="head"))return <VetForm requestId={o.id} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="request-queue"&&o.st==="Returned")return <ResendForm requestId={o.id} lang={lang} t={t} onDone={()=>void load()}/>;
    // A walk-in without a booking is checked in here too; the service refuses it when the hospital does not take walk-ins.
-   if(page==="arrival-queue"&&o.st==="To schedule")return <CheckInForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
-   if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
+   if(page==="arrival-queue"&&o.st==="To schedule")return <CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
+   if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
    if(page==="results-to-release"&&o.st==="Verified")return <ReleaseForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="critical-findings"&&o.alertId){const a=(lists.alerts??[]).find(x=>x.alertId===o.alertId);return a?<CriticalActions alert={{...a,canAcknowledge:a.status==="OPEN"&&a.canAcknowledge!==false}} lang={lang} t={t} onDone={()=>void load()}/>:null;}
    return null;
@@ -259,7 +268,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
   <span key="e">{o.exam}<small className={css.sub}>{MODALITY[lang][o.mod]}</small></span>,
   ...(def.cols==="crit"?[<Pill key="c" tone={o.crit==="Acknowledged"?"ok":o.crit==="Communicated"?"warn":"crit"}>{CRIT[lang][o.crit!]}</Pill>]
    :def.cols==="images"?["—"]:[<Pill key="r" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,"—"]),
-  <Pill key="s" tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>,
+  <span key="s"><Pill tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>{pays&&paymentKind(o)&&<> <Pill tone={payTone(o)}>{paymentWords(o,"imaging",lang==="fr")}</Pill></>}</span>,
   <span key="a" className={css.actions}>{pick??(s&&<StepButton row step={s} o={o}/>)}<GoButton row href={openHref(o)} icon={Eye} label={t.open}/></span>];};
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/>
@@ -302,7 +311,7 @@ function OrderSide({o,who,lang,step,onPick,options,form}:{o:Ord;who:PatientIdent
     {o.vettingProtocol&&<div><dt>{t.protocol}</dt><dd>{o.vettingProtocol}</dd></div>}
     {o.releasedAt&&<div><dt>{t.releasedTab}</dt><dd>{when(o.releasedAt)}{o.releaseCollectorName?" · "+o.releaseCollectorName:""}</dd></div>}
    <div><dt>{t.safety}</dt><dd>{o.screening==="PENDING_REVIEW"?t.needsReview:o.screening==="CLEARED"||o.screening==="REVIEW_APPROVED"?t.cleared:o.screening?t.notScreened:"—"}</dd></div>
-   <div><dt>{t.payment}</dt><dd>{t.notRead}</dd></div>
+   <div><dt>{t.payment}</dt><dd>{paymentKind(o)?paymentWords(o,"imaging",lang==="fr"):t.notRead}</dd></div>
   </dl>
   {form}
    {(!form||o.st==="To schedule")&&step&&<StepButton step={step} o={o} primary/>}
@@ -863,7 +872,7 @@ function AuditPage(){
   </div>
  </ImagingShell>;
 }
-type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean};
+type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;dateLocale?:string};
 function SettingsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].settings;
  const staff=useStaffNames();
@@ -871,7 +880,7 @@ function SettingsPage(){
   [counts,setCounts]=useState<Record<string,number|null>>({});
  const load=useCallback(async()=>{
   const r=await imaging<SettingsView>("GET","settings");
-  if(r.ok){setSettings(r.data);setDark(false);}else{setSettings(null);setDark(r.error==="module_not_authorized");}
+  if(r.ok){setSettings(r.data);adoptImagingSettings(r.data);setDark(false);}else{setSettings(null);setDark(r.error==="module_not_authorized");}
   const kinds:Record<string,string>={"pacs-connections":"pacs","scheduling-resources":"rooms","screening-protocols":"screening"};
   const found=await Promise.all(Object.keys(kinds).map(k=>imaging<{items:unknown[]}>("GET","config/"+k)));
   const next:Record<string,number|null>={};Object.keys(kinds).forEach((k,i)=>{next[kinds[k]]=found[i].ok&&Array.isArray(found[i].data?.items)?(found[i].data!.items as {status?:string}[]).filter(x=>x.status==="ACTIVE").length:null;});
@@ -1178,8 +1187,8 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
   if(!orders&&lists.requests===undefined)return t.loading;
   if(!orders)return lang==="fr"?"La liste des demandes n'a pas pu être lue.":"The order list could not be read.";
   setFound({q:q.trim(),hits:orders.filter(o=>[o.acc,o.exam,recordNumber(o.patientId),identities[o.patientId]?.name??""].join(" ").toLowerCase().includes(n))});setFindOpen(false);return null;};
- const facilityZone=useFacilityProfile().timeZone;
- const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
+ const facilityZone=useFacilityProfile().timeZone,{dateLocale}=useImagingSettings();
+ const today=useMemo(()=>new Intl.DateTimeFormat(wordsLocale(dateLocale,lang),{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone,dateLocale]);
  if(gate!=="open")return <ImagingShell><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const counts:Partial<Record<ImagingPage,number|null>>={
   "request-queue":orders?orders.filter(o=>o.st==="New"||o.st==="Returned").length:null,"screening-review":lists.screening?.length??null,"arrival-queue":orders?orders.filter(o=>o.st==="To schedule"||o.st==="Scheduled"||o.st==="No show").length:null,

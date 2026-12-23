@@ -28,8 +28,9 @@ import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
 import {call as privacyCall} from "../../../lib/privacy/client";
-import {careConsentText,consentFailure,consentRequest,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
+import {ageFrom,careConsentText,consentFailure,consentRequest,guardianProblem,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
 import {CareConsentNotice} from "../../privacy/CareConsentNotice";
+import {RecordedCover} from "../../encounters/PatientDemographicsCard";
 import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
 import {INCIDENT_CATEGORIES,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
@@ -82,7 +83,7 @@ const P={
   identify:"Confirm identity",arrivedBy:"arrived",by:"by",back:"Arrivals",step1:"1. Is this person already registered?",
   askId:"Ask for name, date of birth and an identity document. Never pick a record on the name alone.",same:"Same person",linked:"Linked",
   noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",other:"Search by other details",
-  newPatient:"Register as a new patient",step2:"2. Visit and payment",visitType:"Visit type",visitTypes:["New problem","Follow-up","Emergency"],
+  newPatient:"Register as a new patient",step2:"2. Visit and payment",visitType:"Visit type",visitTypes:["New problem","Follow-up","Emergency"],seenBefore:"Already seen at this consultation on {d} ({p}). A return within {n} days is a follow-up.",useFollowUp:"Set visit type to Follow-up",payUnknown:"payment not recorded",
   payments:["Send to cashier","Insurance card checked","Emergency: pay later"],payLater:"Reason for payment later (emergency only)",
   patientLeft:"Patient left",sendQueue:"Send to triage queue",gone:"This ticket is not waiting for an identity check any more.",joined:"Joined the triage queue.",
   register:"Register patient",registerSub:"One record for one person. Fields marked * are needed.",who:"Who is the patient?",family:"Family name *",given:"Given names *",aka:"Also known as",
@@ -149,7 +150,7 @@ const P={
   identify:"Confirmer l’identité",arrivedBy:"arrivé(e) à",by:"par",back:"Arrivées",step1:"1. Cette personne est-elle déjà enregistrée ?",
   askId:"Demandez le nom, la date de naissance et une pièce d’identité. Ne choisissez jamais un dossier sur le nom seul.",same:"Même personne",linked:"Lié",
   noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",other:"Chercher par d’autres informations",
-  newPatient:"Enregistrer comme nouveau patient",step2:"2. Visite et paiement",visitType:"Type de visite",visitTypes:["Nouveau problème","Suivi","Urgence"],
+  newPatient:"Enregistrer comme nouveau patient",step2:"2. Visite et paiement",visitType:"Type de visite",visitTypes:["Nouveau problème","Suivi","Urgence"],seenBefore:"Déjà vu à cette consultation le {d} ({p}). Un retour dans les {n} jours est un suivi.",useFollowUp:"Choisir le type Suivi",payUnknown:"paiement non enregistré",
   payments:["Envoyer à la caisse","Carte d’assurance vérifiée","Urgence : payer plus tard"],payLater:"Motif du paiement différé (urgence seulement)",
   patientLeft:"Patient parti",sendQueue:"Envoyer dans la file du triage",gone:"Ce ticket n’attend plus de contrôle d’identité.",joined:"Dans la file du triage.",
   register:"Enregistrer un patient",registerSub:"Un dossier par personne. Les champs * sont requis.",who:"Qui est le patient ?",family:"Nom de famille *",given:"Prénoms *",aka:"Aussi connu sous",
@@ -637,6 +638,16 @@ async function searchPatients(raw:string):Promise<Match[]|null>{
  if(q.kind==="short"&&/\d/.test(words)&&words.length>=2&&words.length<=60)return postSearch({fileNumber:words});
  return [];
 }
+/** The patient's finished consultations recent enough for a follow-up (V1340). Not read: nothing is proposed and the desk chooses as before. */
+type Earlier={followUpDays:number;visits:{pointId:string;endedAt:string;paymentState:string|null}[]};
+function useEarlierVisits(patient:string|null):Earlier|null{
+ const [read,setRead]=useState<{patient:string;data:Earlier}|null>(null);
+ useEffect(()=>{if(!patient)return;let live=true;
+  void fetch("/api/clinical/triage/consultation/queue/earlier-visits/"+patient.toLowerCase(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+   .then(r=>r.ok?r.json():null).catch(()=>null).then((v:Earlier|null)=>{if(live&&v&&Array.isArray(v.visits))setRead({patient,data:v});});
+  return()=>{live=false;};},[patient]);
+ return read&&read.patient===patient?read.data:null;
+}
 const dmy=(iso:string|null)=>iso&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.split("-").reverse().join("/"):iso||"—";
 function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrivalId=ctx.params.get("arrival");
@@ -646,6 +657,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
   // Step 2 as drawn (V521): the visit type defaults to the drawing's first choice; the payment intent is chosen at the desk.
   const [visitType,setVisitType]=useState(VISIT_CODES[0]),[paymentIntent,setPaymentIntent]=useState(""),[payLater,setPayLater]=useState("");
   const [pointPick,setPointPick]=useState<string|null>(null);   // null: the ticket's own point; "" is the drawn Choose
+ const earlier=useEarlierVisits(linked),seen=earlier?.visits.find(v=>v.pointId===(pointPick??a?.pointId))??null;
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(false);
  const name=a?.declaredName?.trim()??"",phone=a?.declaredPhone?.trim()??"";
  // As drawn: records with the same name or the same phone number, each once, never a merged record.
@@ -722,7 +734,11 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
      <Field label={t.payment}><select className="in" value={paymentIntent} onChange={e=>setPaymentIntent(e.target.value)} data-reception-payment-intent><option value="">{t.choose}</option>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
      <Field label={t.payLater}><input className="in" value={payLater} onChange={e=>setPayLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>
     </div>
-    {paymentIntent==="INSURANCE_CHECKED"&&<p className="cx-note" role="note" data-reception-insurance-desk>{lang==="fr"?"L’assureur, le numéro de carte et la date d’expiration sont enregistrés par le bureau des assurances. Envoyez-y le patient avec sa carte.":"The insurance desk records the insurer, the card number and the expiry date. Send the patient there with the card."}</p>}
+    {seen&&earlier&&visitType!=="EMERGENCY"&&<div data-reception-seen-before=""><Note icon={Clock}>{fill(t.seenBefore,{d:showTime(seen.endedAt),p:seen.paymentState?payWords(seen.paymentState,lang):t.payUnknown,n:String(earlier.followUpDays)})}
+     {visitType!=="FOLLOW_UP"&&<> <button type="button" className="button-secondary" onClick={()=>setVisitType("FOLLOW_UP")} data-reception-use-follow-up><Check aria-hidden="true"/><span>{t.useFollowUp}</span></button></>}</Note></div>}
+    {/* REG-11: the recorded insurer, card number and dates, to compare with the card in hand. */}
+    {paymentIntent==="INSURANCE_CHECKED"&&<><RecordedCover patientId={linked} lang={lang}/>
+     <p className="cx-note" role="note" data-reception-insurance-desk>{lang==="fr"?"L’assureur, le numéro de carte et la date d’expiration sont enregistrés par le bureau des assurances. Envoyez-y le patient avec sa carte.":"The insurance desk records the insurer, the card number and the expiry date. Send the patient there with the card."}</p></>}
     <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>void left()}><X aria-hidden="true"/><span>{t.patientLeft}</span></button>
      <button type="button" className="button-primary" disabled={busy} onClick={()=>void send()} data-reception-send-queue><Send aria-hidden="true"/><span>{t.sendQueue}</span></button></Row></>}
   </Card>}
@@ -754,16 +770,17 @@ function isoOf(dmyText:string):string|null{
 }
 /** The identifier kept for the number of the hospital's earlier paper file; it is not an identity document. */
 const OLD_FILE="OLD_FILE_NUMBER";
-/** Two names that differ by one letter in a word ("Mbarga" and "Mbargo"): shown as a possible match, never decided by the screen. */
+/** Two names that differ by one letter in a word ("Mbarga" and "Mbargo"), or where one leaves out a middle name (two words at least agree): shown as a possible match, never decided by the screen. */
 function nearName(a:string,b:string):boolean{
  const x=nameWords(a).split(" "),y=nameWords(b).split(" ");
- if(x.length!==y.length)return false;
+ const [few,many]=x.length<=y.length?[x,y]:[y,x];
+ if(few.length<2&&many.length>1)return false;
  const one=(p:string,q:string)=>{if(p===q)return true;if(Math.min(p.length,q.length)<4||Math.abs(p.length-q.length)>1)return false;
   let i=0;while(i<p.length&&p[i]===q[i])i++;return p.slice(i+1)===q.slice(i+1)||p.slice(i+1)===q.slice(i)||p.slice(i)===q.slice(i+1);};
- const left=[...y];
- return x.every(w=>{const i=left.findIndex(z=>one(w,z));if(i<0)return false;left.splice(i,1);return true;});
+ const left=[...many];
+ return few.every(w=>{const i=left.findIndex(z=>one(w,z));if(i<0)return false;left.splice(i,1);return true;});
 }
-type ConsentDue={id:string;key:string;request:{route:string;body:Record<string,string>};missed:string[]};
+type ConsentDue={id:string;key:string;request:{route:string;body:Record<string,string|number>};missed:string[]};
 function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrival=ctx.params.get("arrival");
  // The form's first language is the hospital setting m01.reception.defaultRegistrationLanguage (default French).
@@ -787,8 +804,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // An emergency is never held up by papers: the document is completed later.
  const docLater=from?.visitType==="EMERGENCY"||v.cs==="notpossible"?"EMERGENCY" as const:null;
  // Consent is asked but only required where the hospital says so (privacy.careConsentRequired, off by default). Unread: not required, so the desk never stops.
- const [consentRequired,setConsentRequired]=useState(false);
- useEffect(()=>{let live=true;void privacyCall<{required?:boolean}>("GET","care-consents/settings").then(r=>{if(live&&r.ok)setConsentRequired(r.data?.required===true);});return()=>{live=false;};},[]);
+ const [consentRequired,setConsentRequired]=useState(false),[guardianUnderAge,setGuardianUnderAge]=useState(0);
+ useEffect(()=>{let live=true;void privacyCall<{required?:boolean;guardianUnderAge?:number}>("GET","care-consents/settings").then(r=>{if(live&&r.ok){setConsentRequired(r.data?.required===true);setGuardianUnderAge(r.data?.guardianUnderAge??0);}});return()=>{live=false;};},[]);
  const docForm={type:v.idt,number:v.idn,issuer:v.iss},docRequired=regSettings.identityDocumentRequired&&!docLater;
  const own=useCodes.find(c=>PHONE.test(c.code+" "+c.labelEn)&&!KIN.test(c.code+" "+c.labelEn))??useCodes.find(c=>!KIN.test(c.code+" "+c.labelEn));
  const kinCode=useCodes.find(c=>KIN.test(c.code+" "+c.labelEn));
@@ -824,6 +841,10 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(v.bk==="ESTIMATED_AGE"&&!(/^\d{1,3}$/.test(v.age.trim())&&Number(v.age)<=130)){setError(t.badAge);return;}
   if(!v.bk){setError(t.needBk);return;}
   if(!v.cs&&consentRequired){setError(t.consentNeeded);return;}
+  // A child's consent names the parent or guardian (next of kin above). "Not possible now" or no answer is always accepted, so the desk never stops.
+  const giver={ageYears:dob?ageFrom(dob):v.bk==="ESTIMATED_AGE"?Number(v.age):null,relativeName:v.kin,relationship:v.rel};
+  const guardian=guardianProblem(v.cs,{...giver,underAge:guardianUnderAge},lang);
+  if(guardian){setError(guardian);return;}
   const missing=documentProblem(docForm,{required:docRequired,later:docLater,issuerRequired:!!idCodes.find(c=>c.code===v.idt)?.issuerRequired});
   if(missing){setError(problemText(missing,lang));document.getElementById(missing==="type"?"rx-reg-idt":missing==="number"?"rx-reg-idn":"rx-reg-iss")?.focus();return;}
   setBusy(true);
@@ -834,7 +855,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
     // age-only or unknown-birth registration is checked and saved too. The phone search reads six digits or more.
     const words=nameWords(full).split(" "),named=await searchRegistry(full);
     // A letter typed otherwise ("Mbarga", "Mbargo"): the records that share one of the two names are read too, and only near names are kept.
-    const near=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?(await Promise.all([v.fn.trim(),v.gn.trim()].filter(w=>w.length>1).map(w=>searchRegistry(w)))).flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full)):[];
+    const near=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?(await Promise.all([...new Set([v.fn.trim(),v.gn.trim(),...words])].filter(w=>w.length>1).slice(0,6).map(w=>searchRegistry(w)))).flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full)):[];
     const byName=named&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&v.ph.replace(/\D/g,"").length>=6?await postSearch({phone:v.ph.trim()}):[];
     const found=byName&&byPhone?[...byName,...byPhone].filter((m,i,all)=>m.status!=="MERGED"&&all.findIndex(x=>x.patientId===m.patientId)===i):null;
     if(found===null){setError(t.searchFailed);return;}
@@ -862,7 +883,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    // The drawn consent choice is recorded for the care team (M32 care-consents), or as the follow-up of "Not possible now", which allows care for a
    // limited time. One Idempotency-Key per registered patient. A failure never undoes the registration, but the patient cannot be treated without
    // it: the page stays, says so, and offers Try again.
-   const request=consentRequest(v.cs,id,{emergency:from?.visitType==="EMERGENCY",relativeName:v.kin});
+   const request=consentRequest(v.cs,id,{emergency:from?.visitType==="EMERGENCY",...giver});
    const due:ConsentDue|null=request?{id,key:uuidV4(),request,missed}:null;
    setV(reg0);setMsg("");
    forgetHalfDone();
@@ -1315,7 +1336,7 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
   <h2>{detail?.legalName??p.name??"—"}</h2><Pill tone={statusTone(status)}>{STATUS_WORD(t,status)}</Pill>
   <Kv rows={[[t.record,recordNumber(p.patientId)],[t.born,bornText(t,person)],[t.sex.replace(/\s*\*$/,""),sexShort(detail?.administrativeSex??p.sex,lang)||"—"],[t.phone,p.phone||t.none],[t.town2,addr?.fields.locality||addr?.fields.line1||"—"],
    [t.languageShort,detail?.language==="en"?t.english:detail?.language==="fr"?"Français":"—"],[t.kinShort,kin?.fields.value||"—"],[t.idDocument,idText(lang)||"—"],[t.healthIdOhn,healthId?<Pill key="h" tone={healthId==="LINKED"?"ok":"warn"}>{healthIdWord(t,healthId)}</Pill>:<span key="h" className="g">—</span>],[t.consentShort,consentWord(t,consent)||"—"]]}/>
-  <CareConsentNotice patientId={p.patientId} lang={lang} onSaved={()=>setConsentTick(n=>n+1)}/>
+  <CareConsentNotice patientId={p.patientId} lang={lang} ageYears={ageFrom(person.dob)??person.age??null} onSaved={()=>setConsentTick(n=>n+1)}/>
   <Row><Go href={checkIn} icon={UserCheck} primary>{t.checkIn}</Go>
    <Go href={deskHref("appointments","book="+encodeURIComponent(p.patientId))} icon={Calendar}>{t.bookFor}</Go>
    {toggle("correct",t.correct,Pencil)}

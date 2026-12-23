@@ -6,6 +6,7 @@
  * Paths go through the mobile gateway: mx(service, rest) -> <service>/api/v1/<rest>.
  */
 import { ApiError } from '../api/client';
+import { serviceCode as codeOf, unclearNumber } from '../drawn/wire/util';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 import { mxFindEntry } from '../staff/api';
 
@@ -106,6 +107,10 @@ export async function allergies(patientId: string): Promise<AllergySummary> {
   const r = await mx.get<AllergySummary>('clinical', `clinical/patients/${seg(patientId)}/allergies`);
   return { ...r, entries: Array.isArray(r.entries) ? r.entries : [] };
 }
+const OVER = ['inactive', 'resolved', 'refuted', 'entered-in-error'];
+/** Entries that still count. The service writes its states in small letters; a state that is not recorded counts as live. */
+export const liveAllergies = (entries: AllergyEntry[]) =>
+  entries.filter((e) => ![e.clinicalStatus, e.verificationStatus].some((s) => OVER.includes((s ?? '').toLowerCase().replace(/_/g, '-'))));
 export const allergyName = (e: AllergyEntry) => e.substance?.display || e.substance?.text || e.substance?.code || '?';
 /**
  * What the prescriber reads before signing (medication service, medication:read). `allergyListDigest` names exactly the list shown: it is sent back only
@@ -146,6 +151,8 @@ export async function concepts(systemId: string): Promise<Concept[]> {
 
 // ---------------------------------------------------------------- medication orders (clinical-core MedicationHttpHandler)
 
+/** A typed quantity as the service takes it: "2,5" and "2.5" are the same number. Null when it is not one. */
+export const decimal = (typed: string): string | null => { if (unclearNumber(typed)) return null; const v = typed.trim().replace(',', '.'); return /^[0-9]{1,6}([.][0-9]{1,4})?$/.test(v) ? v : null; };
 export interface Coding { system: string; code: string }
 export interface Quantity { value: string; unitSystem: string; unitCode: string }
 export interface MedicationOrderInput {
@@ -221,11 +228,4 @@ export function missingWords(ids: string[], fr: boolean): string {
   return ids.map((id) => MISSING_WORDS[id]?.[fr ? 1 : 0] ?? (id.startsWith('rule:') ? (fr ? 'contrôle impossible : ' : 'check not possible: ') + plain(id.slice(5)) : plain(id))).join(', ');
 }
 
-/** The service's refusal code ({status, code}) from an ApiError, else 'unavailable'. */
-export function codeOf(e: unknown): string {
-  if (e instanceof ApiError && e.data && typeof e.data === 'object') {
-    const c = (e.data as { code?: unknown }).code;
-    if (typeof c === 'string') return c;
-  }
-  return 'unavailable';
-}
+export { codeOf };

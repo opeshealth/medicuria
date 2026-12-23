@@ -27,8 +27,7 @@ async function one(page,who,id,lang){
   const state=await box.getAttribute("data-state");
   if(state!=="ready")return {id,who,lang,result:state==="forbidden"||state==="off"?"REFUSED":"FAILED",why:state,refused};
   const lines=await page.locator(".pl-paper tbody tr").count();
-  // The print dialog is replaced: the paper stays on the page until it is kept.
-  await page.evaluate(()=>{window.print=()=>{document.documentElement.dataset.printed="1";};});
+  // The print dialog is replaced (person, below): the paper stays on the page until it is kept.
   await page.locator("button.pl-main").click();
   await page.locator("html[data-printed]").waitFor({state:"attached",timeout:20000});
   const paper=await page.evaluate(()=>{const p=document.querySelector(".pl-root");return {seal:!!p?.querySelector("img"),text:(p?.textContent||"").slice(0,400),qr:[...(p?.querySelectorAll("img,svg")||[])].some(x=>/qr/i.test((x.getAttribute("alt")||"")+(x.getAttribute("class")||"")+(x.getAttribute("aria-label")||"")+(x.getAttribute("src")||"").slice(0,0)))||/Scan to verify|Scannez/i.test(p?.textContent||"")};});
@@ -43,7 +42,11 @@ async function one(page,who,id,lang){
 }
 /** A person prints what nobody before them could print: the first good paper of each list is enough. */
 async function person(browser,who,lang,only){
- const ctx=await browser.newContext({ignoreHTTPSErrors:true,locale:lang==="fr"?"fr-FR":"en-CA",viewport:{width:1280,height:900}}),page=await ctx.newPage();
+ const ctx=await browser.newContext({ignoreHTTPSErrors:true,locale:lang==="fr"?"fr-FR":"en-CA",viewport:{width:1280,height:900}});
+ // The print dialog is replaced before the page's own scripts run: the platform keeps the browser's print function from its first moment, so replacing it
+ // later changed nothing and every list waited for a print that was never seen (run of 23 December, 02:12).
+ await ctx.addInitScript(()=>{window.print=()=>{document.documentElement.dataset.printed="1";};});
+ const page=await ctx.newPage();
  try{
   await personaSignIn(page,WEB,who,Blocked);
   await page.goto(WEB+"/workforce/print-lists",{waitUntil:"domcontentloaded"});await setShellLanguage(page,lang);

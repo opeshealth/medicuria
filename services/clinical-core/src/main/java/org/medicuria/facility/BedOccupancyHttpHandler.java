@@ -97,7 +97,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","ward_privilege_required","second_person_required"->403;case "proposal_open","already_decided"->409;case "not_found","patient_not_found"->404;
-   case DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.DEATH_MISSING,"discharge_not_authorized","bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","patient_deceased","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
+   case BedOccupancyJdbc.NOT_A_RELEASE,DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.DEATH_MISSING,"discharge_not_authorized","bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","patient_deceased","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation","note_required"->422;
    default->503;
   };

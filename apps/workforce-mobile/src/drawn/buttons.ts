@@ -1,0 +1,51 @@
+/** What each drawn button does: a form, a document, another page, a filter of the list, or nothing on the phone yet (with the reason). */
+import { screenOf, type DrawnButton, type DrawnScreen } from './spec';
+import { isDoc, isForm, isMissing, isOpen, wireOf } from './wire';
+import type { DocWire, FormWire, OpenWire, Wire, WireRow } from './wire/types';
+
+export type Target =
+  | { kind: 'form'; wire: FormWire } | { kind: 'open'; wire: OpenWire } | { kind: 'doc'; wire: DocWire | null } | { kind: 'page'; screen: string }
+  | { kind: 'filter' } | { kind: 'missing'; why: string };
+export type Button = { label: string; key: string; drawn: DrawnButton | null; target: Target };
+
+export const NOT_ON_PHONE = 'This is done on the hospital computer for now.|Ceci se fait sur l’ordinateur de l’hôpital pour l’instant.';
+export const en = (s: string) => s.split('|')[0];
+/** "Preview and print this list" and "… this record" are the same on every page and print what is on the screen. */
+export const isPrintList = (b: DrawnButton | null) => !!b && b.doc === 'gp' && /list/i.test(en(b.label));
+export const isPrintRecord = (b: DrawnButton | null) => !!b && b.doc === 'gp' && !isPrintList(b);
+
+function target(desk: string, b: DrawnButton | null, w: Wire | undefined): Target {
+  if (isForm(w)) return { kind: 'form', wire: w };
+  if (isOpen(w)) return { kind: 'open', wire: w };
+  if (isDoc(w)) return { kind: 'doc', wire: w };
+  if (isMissing(w)) return { kind: 'missing', why: w.why };
+  if (isPrintList(b) || isPrintRecord(b)) return { kind: 'doc', wire: null };
+  if (b?.form || b?.doc || b?.docTitle) return { kind: 'missing', why: NOT_ON_PHONE };
+  if (b?.screen) return screenOf(desk, b.screen) ? { kind: 'page', screen: b.screen } : { kind: 'missing', why: NOT_ON_PHONE };
+  return { kind: 'filter' };
+}
+
+export function buttonsOf(desk: string, screen: string, s: DrawnScreen, of: 'page' | 'record', row?: WireRow | null): Button[] {
+  const wire = wireOf(desk, screen);
+  const map: Record<string, Wire & { when?: (r: WireRow) => boolean }> = (of === 'record' ? wire?.rowActions : wire?.actions) ?? {};
+  const byEn = new Map(Object.entries(map).map(([k, w]) => [en(k), [k, w] as const]));
+  const fits = (w?: { when?: (r: WireRow) => boolean }) => !w?.when || !row || w.when(row);
+  const out: Button[] = [];
+  const seen = new Set<string>();
+  for (const b of of === 'record' ? s.rowButtons : s.buttons) {
+    const key = en(b.label);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const w = byEn.get(key)?.[1];
+    if (fits(w)) out.push({ label: b.label, key, drawn: b, target: target(desk, b, w) });
+  }
+  // Steps the service needs that the drawing has no button for.
+  for (const [key, [k, w]] of byEn) if (!seen.has(key) && !isMissing(w) && fits(w)) out.push({ label: k, key, drawn: null, target: target(desk, null, w) });
+  return out;
+}
+/** The main (solid navy) button: the one drawn so, else the first page action, unless it is a danger. */
+export function mainButton(list: Button[]): Button | null {
+  const first = list.find((b) => b.drawn?.act != null);
+  return first && !first.drawn?.danger ? first : null;
+}
+export const buttonOf = (desk: string, screen: string, s: DrawnScreen, of: 'page' | 'record', key: string) => buttonsOf(desk, screen, s, of).find((b) => b.key === key) ?? null;

@@ -159,11 +159,16 @@ public class InsuranceStore{
   a.require("m20:read");
   return scoped(a,()->rows("SELECT * FROM medicuria_insurance.payer_rules WHERE cell_id=? AND facility_id=? AND payer_id=? ORDER BY rule_kind,code_system,code",a.cell(),a.facility(),payer));
  }
+ /** The covers, or those of one patient with the insurer's name. The narrow right m20:cover_read (reception) reads one named patient, card facts only. */
  public List<Map<String,Object>> coverages(Actor a,UUID patient,int lim){
-  a.require("m20:read");
+  boolean desk=!a.permissions().contains("m20:read");
+  if(!a.permissions().contains("m20:read"))a.require("m20:cover_read");
+  if(desk&&patient==null)throw new Problem("permission_denied");
   return scoped(a,()->patient==null
    ?rows("SELECT * FROM medicuria_insurance.coverages WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC LIMIT ?",a.cell(),a.facility(),limit(lim))
-   :rows("SELECT * FROM medicuria_insurance.coverages WHERE cell_id=? AND facility_id=? AND patient_ref=? ORDER BY created_at DESC LIMIT ?",a.cell(),a.facility(),patient,limit(lim)));
+   :rows("SELECT "+(desk?"c.id,c.patient_ref,c.payer_id,c.policy_ref,c.member_ref,c.coverage_from,c.coverage_to,c.status":"c.*")+",p.name AS payer_name FROM medicuria_insurance.coverages c "+
+     "JOIN medicuria_insurance.payers p ON p.cell_id=c.cell_id AND p.facility_id=c.facility_id AND p.id=c.payer_id "+
+     "WHERE c.cell_id=? AND c.facility_id=? AND c.patient_ref=? ORDER BY c.created_at DESC LIMIT ?",a.cell(),a.facility(),patient,limit(lim)));
  }
  public List<Map<String,Object>> eligibility(Actor a,UUID coverage,int lim){
   a.require("m20:read");
@@ -662,7 +667,7 @@ public class InsuranceStore{
   if(insurer<=0)return;
   try{ledger.shareClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),insurer,((String)c.get("currency")).trim(),
     UUID.nameUUIDFromBytes(("m20.share|"+a.cell()+"|"+a.facility()+"|"+claimId+"|"+insurer).getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
-  catch(Problem e){org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, left to its settlement: {}",e.code());}
+  catch(Problem e){org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, left to its settlement: {}",e.code);}
  }
  public Reply submitClaim(Actor a,UUID key,UUID claimId,long expected){
   a.require("m20:claim_submit");

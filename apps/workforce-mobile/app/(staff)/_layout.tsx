@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 import { Stack } from 'expo-router';
-import { Watermark } from '../../src/components';
-import { fonts, type } from '../../src/theme';
+import { fonts } from '../../src/theme';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { IdleLock, StaffMenuButton, useSession } from '../../src/shell';
+import { HeaderLeft, HeaderRight, IdleLock, useSession } from '../../src/shell';
 import SyncBanner from '../../src/offline/SyncBanner';
 import { usePushRegistration } from '../../src/push';
 import EmergencyMonitor from '../../src/emergency/EmergencyMonitor';
+import { DeskNav } from '../../src/drawn/DeskNav';
+import { followHospitalZone } from '../../src/hospital/zone';
+import { IOS } from '../../src/drawn/look';
+import { DarkTopBar } from '../../src/components/Screen';
 
 const TITLES: Record<string, [string, string]> = {
   'sign-in': ['Staff sign in', 'Connexion du personnel'],
@@ -107,19 +110,20 @@ const TITLES: Record<string, [string, string]> = {
 };
 
 export default function StaffLayout() {
-  const { language, palette, mood } = useA11y();
+  const { language, palette } = useA11y();
   const fr = language === 'fr';
-  const midnight = mood !== 'daylight';
   const session = useSession();
+  // Every page, also one opened from a notification, shows the hospital's own time.
+  useEffect(() => { if (session.kind === 'staff') void followHospitalZone(); }, [session.kind]);
   // Push alerts once a staff member is signed in (asks permission with a short explanation first).
   usePushRegistration('staff', session.hydrated && session.kind === 'staff', language);
   return (
     <IdleLock>
-      <Watermark />
+      <DarkTopBar.Provider value={session.desk !== 'kiosk'}>
       <EmergencyMonitor />
       <SyncBanner />
       <Stack
-        screenOptions={({ route }) => {
+        screenOptions={({ route, navigation }) => {
           const title = TITLES[route.name];
           let resolvedTitle = title;
           if (route.name === 'lab' && (session.role === 'radiologist' || session.role === 'sonographer')) {
@@ -131,20 +135,25 @@ export default function StaffLayout() {
             resolvedTitle = session.role === 'radiologist' ? ['Imaging exam', 'Examen imagerie'] : ['Ultrasound exam', 'Examen échographie'];
           }
           return {
-            headerShown: true,
-            // Mood-aware header: midnight navy with glacier ink (the ~25 screens without
-            // their own Stack.Screen used the light default, making the header buttons invisible).
-            headerStyle: { backgroundColor: midnight ? palette.nightNavy : palette.glacier },
+            // A kiosk faces the public: no header, so no staff menu.
+            headerShown: route.name !== 'sign-in' && (session.desk !== 'kiosk' || route.name === 'desk/workspace'),
+            // The drawing's top bar: dark blue with white words, the same on every page.
+            headerStyle: { backgroundColor: palette.clinicalNavy },
             headerShadowVisible: false,
-            headerTitleStyle: { fontSize: type.headline, fontFamily: fonts.semibold },
-            headerTintColor: midnight ? palette.glacier : palette.techBlue,
+            headerTitleStyle: { fontSize: IOS ? 17 : 20, fontFamily: IOS ? fonts.semibold : fonts.medium },
+            headerTitleAlign: IOS ? 'center' : 'left',
+            headerTintColor: palette.white,
+            headerBackVisible: false,
+            headerLeft: route.name === 'sign-in' || route.name === 'desk/workspace' ? undefined : () => <HeaderLeft canGoBack={route.name !== 'desk/index' && navigation.canGoBack()} onBack={navigation.goBack} />,
             contentStyle: { backgroundColor: 'transparent' },
             // No raw route-name fallback: an unlisted screen gets a blank title.
             title: resolvedTitle ? resolvedTitle[fr ? 1 : 0] : '',
-            headerRight: route.name === 'sign-in' ? undefined : () => <StaffMenuButton />,
+            headerRight: route.name === 'sign-in' || route.name === 'desk/workspace' ? undefined : () => <HeaderRight />,
           };
         }}
       />
+      <DeskNav />
+      </DarkTopBar.Provider>
     </IdleLock>
   );
 }

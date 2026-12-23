@@ -2,7 +2,7 @@
  * Lab board in the doctor console layout (LabTablet / LabResultEntry): rail on tablet, bottom home
  * buttons on phone, search, status columns, and the verify&release hero card — same shell as the nurse/doctor.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,13 +11,13 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { useSession } from '../../src/shell/session';
 import { minTarget, space, type, colors } from '../../src/theme';
 import { useT } from '../../src/i18n/g6';
-import { listLabOrders, releaseResult, verifyResult, errorMessage, type LabItem, type LabOrder } from '../../src/g6/api';
-import { ApiError } from '../../src/api/client';
+import { listLabOrders, verifyAndReleaseResult, type LabItem, type LabOrder } from '../../src/g6/api';
 import { useAnnounce } from '../../src/g6/LabOrderPanel';
 import { P, usePermissions } from '../../src/medicuria/permissions';
 import { hhmm, Pill } from '../../src/g6/ui';
 import { BenchSection } from '../../src/lab/BenchLists';
-import { ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, useStatusText, type Tab } from '../../src/g8/console';
+import { labError, useLabT } from '../../src/lab/i18n';
+import { ICON, Icon, T, useConsole, useStatusText } from '../../src/g8/console';
 
 type Col = 'ordered' | 'sample' | 'resulted' | 'verified';
 const COLS: Col[] = ['ordered', 'sample', 'resulted', 'verified'];
@@ -32,6 +32,8 @@ type BoardCard = { order: LabOrder; item: LabItem };
 
 export default function LabBoard() {
   const t = useT();
+  const lt = useLabT();
+  const sending = useRef(false); // a second tap before the first answer sends nothing
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
   const c = useConsole();
@@ -130,22 +132,21 @@ export default function LabBoard() {
   // Verification bar: the oldest result waiting for a second technician (hero card, doctor `ready` style).
   const pending = cards.resulted[0];
   async function verifyAndRelease() {
-    if (!pending) return;
+    if (!pending || sending.current) return;
+    sending.current = true;
     const name = `${pending.item.test?.name ?? ''} · ${pending.order.patient?.full_name ?? ''}`;
     setBusy(true);
     try {
-      await verifyResult(pending.item.id);
-      await releaseResult(pending.item.id);
+      await verifyAndReleaseResult(pending.item.id);
       haptic('tap');
       announce(`${t.released} ${name}`);
       await load();
     } catch (e) {
-      // Server enforces the second-technician rule: show its message as-is.
-      const msg = e instanceof ApiError ? errorMessage(e.data) ?? e.message : String(e);
-      setError(`${t.error}: ${msg}`);
+      const msg = labError(lt, e); // the service's refusal, in words
       announce(`${t.error}: ${msg}`);
-      await load();
-    } finally { setBusy(false); }
+      await load(); // before the message: a good reload clears it
+      setError(`${t.error}: ${msg}`);
+    } finally { sending.current = false; setBusy(false); }
   }
 
   const bar = pending && canVerifyRelease ? (
@@ -176,20 +177,12 @@ export default function LabBoard() {
     </View>
   );
 
-  const tabs: Tab[] = [
-    { label: L.railLab, icon: ICON.lab, on: true, go: () => undefined },
-    { label: t.rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-    { label: t.rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-  ];
-  const headerScreen = <Stack.Screen options={{
-    headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitle: '',
-  }} />;
+  const headerScreen = <Stack.Screen options={{ title: '' }} />;
 
   if (tablet) {
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? colors.white : palette.glacier }}>
         {headerScreen}
-        <ConsoleRail items={tabs} label={L.title} />
         <View style={[styles.listCol, { backgroundColor: c.bg }]}>
           <View style={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: 14, gap: 4 }}>
             <T size={13} weight="semibold" color={c.accent}>{L.title}</T>
@@ -246,7 +239,6 @@ export default function LabBoard() {
           {cards[col].length ? cards[col].map(renderCard) : <T size={15} color={c.sub}>{term ? t.noMatch : t.none}</T>}
         </View>
       </ScrollView>
-      <StaffTabBar items={tabs} label={L.title} />
     </SafeAreaView>
   );
 }
@@ -254,8 +246,6 @@ export default function LabBoard() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(2) },
-  col: { borderRadius: 20, padding: 14, gap: 10 },
-  count: { minWidth: 28, height: 24, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   card: { minHeight: minTarget, borderRadius: 18, padding: 14, gap: 6 },
   search: { minHeight: minTarget, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   bar: { marginHorizontal: 16, marginVertical: 6, borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },

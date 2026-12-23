@@ -60,7 +60,7 @@ final class PatientAttributePgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM pg_class WHERE relname=? AND relrowsecurity AND relforcerowsecurity AND pg_get_userbyid(relowner)<>?",t,env("MEDICURIA_CC_TEST_DB_USER")),t);
   assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname=? AND (rolsuper OR rolbypassrls)",env("MEDICURIA_CC_TEST_DB_USER")));
   fixtures();var a=who(fac,ALL);
-  assertEquals(8,svc(a).codes(a).size(),"the standard list is usable from installation");
+  assertEquals(9,svc(a).codes(a).size(),"the standard list is usable from installation");
   assertEquals(List.of(),svc(a).codes(a).stream().filter(m->!Boolean.TRUE.equals(m.get("installed"))).toList(),"nothing else is pre-configured");
   try(Connection c=runtime()){c.setAutoCommit(false);try(ResultSet r=c.createStatement().executeQuery("SELECT count(*) FROM patient_identity_attributes")){r.next();assertEquals(0,r.getLong(1),"no scope, no rows");}}
  }
@@ -104,10 +104,10 @@ final class PatientAttributePgIntegrationTest {
   ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Default Codes");UUID command=UUID.randomUUID();
   var none=who(fac,Set.of(PatientAttributeService.READ));
   assertEquals("permission_denied",refused(()->svc(none).proposeDefaults(none,UUID.randomUUID(),"HOSPITAL_SETUP",now)));
-  var made=svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now);assertEquals(8,made.size());
+  var made=svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now);assertEquals(9,made.size());
   assertEquals(made,svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now),"a retry after a lost reply answers the same proposals");
   assertEquals(List.of(),svc(a).proposeDefaults(a,UUID.randomUUID(),"HOSPITAL_SETUP",now),"a second press proposes nothing twice");
-  assertEquals(8L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
+  assertEquals(9L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
   assertFalse(svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now).replayed(),"usable before anyone decides");
   UUID phone=UUID.fromString((String)made.stream().filter(m->"PHONE".equals(m.get("code"))).findFirst().orElseThrow().get("codeId"));
   assertEquals("maker_checker_same_person",refused(()->svc(a).decide(a,UUID.randomUUID(),phone,false,"TEST_REJECTED",now)));

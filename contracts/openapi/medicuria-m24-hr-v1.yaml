@@ -3187,7 +3187,7 @@ paths:
     get:
       operationId: attendance
       summary: Attendance
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_read` (reading only), `m24:attendance_review` (review).
       parameters:
       - name: staffId
         in: query
@@ -3238,6 +3238,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+      x-permission-by:
+        reading only: m24:attendance_read
+        review: m24:attendance_review
     post:
       operationId: capture
       summary: Capture
@@ -9296,6 +9299,7 @@ components:
 x-permissions:
   vocabulary:
   - m24:attendance_capture
+  - m24:attendance_read
   - m24:attendance_review
   - m24:comp_read
   - m24:confidential_read

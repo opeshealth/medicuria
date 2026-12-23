@@ -12,6 +12,12 @@ test("the eight exchange pages exist with their own route and EN/FR text",()=>{
  for(const k of WORD_KEYS)assert.ok(word("en",k).length>0&&word("fr",k).length>0,k);
  for(const k of ERROR_KEYS)assert.notEqual(errorText("en",k),errorText("fr",k),k);
 });
+test("the weekly report day and the zero report are settings the surveillance service reads",()=>{
+ const J="services/programmes-core/src/main/java/org/medicuria/programmes/",specs=readFileSync(J+"FacilitySettings.java","utf8"),svc=readFileSync(J+"Surveillance.java","utf8"),
+  ui=readFileSync("apps/web/components/programmes/SurveillanceWorkspace.tsx","utf8");
+ for(const k of ["surveillance_weekly_report_day","surveillance_zero_report_required"]){assert.ok(specs.includes('"'+k+'"'),k);assert.ok(svc.includes('get("'+k+'")'),k);}
+ assert.match(ui,/disabled=\{cmd\.busy\|\|!f\.due&&!oneWeek\(f\.start,f\.end\)\}/,"a week may leave its due time to the hospital setting");
+});
 test("reads and commands are allowlisted; anything else is refused",()=>{
  assert.ok(allowed("GET","connection"));assert.ok(allowed("GET","outbox/"+id));
  assert.ok(allowed("POST","connection/"+id+"/handshake"));assert.ok(allowed("POST","datasets/surveillance.case.revised.v1/switch"));

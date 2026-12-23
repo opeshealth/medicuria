@@ -117,8 +117,8 @@ test("the platform administrator's menu lists only screens its grants open (L-12
  const p=personas.get("itadmin");
  const held=Object.values(p.ents).flat().filter(x=>/^m3[5689]:/.test(x));
  assert.deepEqual([...new Set(held)].sort(),["m35:app_review","m35:read","m35:replay_request","m35:replay_review","m36:gateway","m36:read","m38:history_read","m38:sync_read","m39:fleet_read","m39:route_read"]);
- // Audit stays independent of the administrators it audits: no audit grant, so no audit entry in the menu.
- assert.ok(!Object.values(p.ents).flat().some(x=>x.startsWith("m34:")),"itadmin holds no audit permission");
+ // IT reads the activity log (owner, 23 December 2026) and nothing else of the audit service, so the menu has no audit screen: the log is in the name menu.
+ assert.deepEqual([...new Set(Object.values(p.ents).flat().filter(x=>x.startsWith("m34:")))],["m34:activity_all"]);
  assert.ok(!menuScreens("R47").some(id=>id.startsWith("M34-")),"R47 lists no audit screen");
 });
 
@@ -152,8 +152,8 @@ test("the grants that open those entries keep every two-person step on two peopl
   integrationengineer:["m36:enrol","m38:sync_submit"],notificationcomposer:["m35:replay_dispatch"],fleetoperator:["m40:recovery_authorize"]
  };
  for(const [k,list] of Object.entries(never))for(const x of list)assert.ok(!has(k,x),k+" must not hold "+x);
- // Audit stays apart from every administrator.
- for(const k of ["itadmin","reliabilityoperator","reliabilityapprover","fleetoperator","fleetapprover","integrationengineer","identityreviewer"])
+ // The audit archive stays apart from every administrator; IT only reads the activity log (checked above).
+ for(const k of ["reliabilityoperator","reliabilityapprover","fleetoperator","fleetapprover","integrationengineer","identityreviewer"])
   assert.ok(!Object.values(personas.get(k).ents).flat().some(x=>x.startsWith("m34:")),k+" holds no audit permission");
 });
 

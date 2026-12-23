@@ -16,14 +16,17 @@ import { useT as useG9T } from '../../src/i18n/g9';
 import { useT } from '../../src/i18n/g5';
 import { useT as useT8 } from '../../src/i18n/g8';
 import { useSession } from '../../src/shell';
-import { getVisit, type ConsultVisit } from '../../src/g8/api';
+import { triageVisit } from '../../src/staff/api';
 import {
-  AcuityChip, ConsoleRail, ICON, StaffTabBar, T, useConsole, type Tab,
+  AcuityChip, ICON, T, useConsole,
 } from '../../src/g8/console';
 import { PatientHeaderDark, PreConsultDark } from '../../src/g8/patientView';
 
-const RANK = { emergency: 0, very_urgent: 1, urgent: 2, normal: 3 } as const;
-const ACUITY_OF: Record<WorkItem['priority'], 'red' | 'orange' | 'yellow' | 'green'> = {
+/** A patient without a priority is seen before one known to be routine. */
+const RANK = { emergency: 0, very_urgent: 1, urgent: 2, normal: 4 } as const;
+const rankOf = (w: WorkItem) => (w.priority ? RANK[w.priority] : 3);
+const NOT_SET = { en: 'Not set yet', fr: 'Pas encore fixée' };
+const ACUITY_OF: Record<NonNullable<WorkItem['priority']>, 'red' | 'orange' | 'yellow' | 'green'> = {
   emergency: 'red', very_urgent: 'orange', urgent: 'yellow', normal: 'green',
 };
 const mins = (iso: string | null) => (iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000)) : 0);
@@ -34,13 +37,12 @@ export default function TriageWorklist() {
   const t9 = useG9T();
   const rail = t.rail;
   const c = useConsole();
-  const { highContrast, palette } = useA11y();
+  const { highContrast, palette, language } = useA11y();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
   const session = useSession();
   const [items, setItems] = useState<WorkItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [visit, setVisit] = useState<ConsultVisit | null>(null);
   const [duty, setDutyState] = useState<Duty | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export default function TriageWorklist() {
   const load = useCallback(async () => {
     try {
       const list = await getWorklist();
-      list.sort((a, b) => RANK[a.priority] - RANK[b.priority] || mins(b.joined_at) - mins(a.joined_at));
+      list.sort((a, b) => rankOf(a) - rankOf(b) || mins(b.joined_at) - mins(a.joined_at));
       setItems(list);
       setError(null);
     } catch {
@@ -69,14 +71,9 @@ export default function TriageWorklist() {
     if (tablet && !selected && items?.length) setSelected(items[0].id);
   }, [tablet, selected, items]);
 
-  // Full visit (sex, age, pre-consult context) for the selected patient: existing GET /queue/{id}.
-  useEffect(() => {
-    let live = true;
-// eslint-disable-next-line react-hooks/set-state-in-effect
-    setVisit(null);
-    if (selected) getVisit(selected).then((v) => { if (live) setVisit(v); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [selected]);
+  // Name, sex, age and reason of the selected patient, from their line in the list.
+  const chosen = items?.find((w) => w.id === selected);
+  const visit = chosen ? triageVisit(chosen) : null;
 
   async function toggleDuty() {
     if (!duty) return;
@@ -98,14 +95,15 @@ export default function TriageWorklist() {
   }
 
   const list = items ?? [];
-  const rowLabel = (w: WorkItem) => `${t.openVitals}: ${w.ticket}, ${w.patient_name}, ${t.priority[w.priority]}, ${mins(w.joined_at)} ${t.min} ${t.waiting}`;
+  const priorityWord = (w: WorkItem) => (w.priority ? t.priority[w.priority] : NOT_SET[language === 'fr' ? 'fr' : 'en']);
+  const rowLabel = (w: WorkItem) => `${t.openVitals}: ${[w.ticket, w.patient_name].filter(Boolean).join(', ')}, ${priorityWord(w)}, ${mins(w.joined_at)} ${t.min} ${t.waiting}`;
 
   // One strip per patient (shared ListRow): priority, name, ticket, department, complaint and wait as labelled values.
   const triageRow = (w: WorkItem, onOpen: () => void, action?: React.ReactNode) => (
     <ListRow key={w.id} onPress={onOpen} accessibilityLabel={rowLabel(w)} title={w.patient_name}
-      leading={<AcuityChip acuity={ACUITY_OF[w.priority]} word={t.priority[w.priority]} size={12} minWidth={54} />}
+      leading={<AcuityChip acuity={w.priority ? ACUITY_OF[w.priority] : null} word={priorityWord(w)} size={12} minWidth={54} />}
       values={[
-        { label: t8.ticket, value: w.ticket },
+        ...(w.ticket ? [{ label: t8.ticket, value: w.ticket }] : []),
         ...(w.department ?? w.visit_type ? [{ label: t.department, value: String(w.department ?? w.visit_type) }] : []),
         ...(w.chief_complaint ? [{ label: t.complaint, value: w.chief_complaint }] : []),
         { label: t.waiting, value: `${mins(w.joined_at)} ${t.min}` },
@@ -120,11 +118,11 @@ export default function TriageWorklist() {
   const onDuty = duty?.on_duty ?? false;
   const statusRow = (
     <View style={styles.statusRow}>
-      <View accessibilityRole="switch" accessibilityState={{ checked: onDuty }} style={[styles.dutyPill, { backgroundColor: c.panel, borderColor: c.border }]}>
+      {duty ? <View accessible accessibilityLabel={onDuty ? t9.onDuty : t9.offDuty} style={[styles.dutyPill, { backgroundColor: c.panel, borderColor: c.border }]}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: onDuty ? c.accent : c.sub, opacity: onDuty ? 1 : 0.4 }} />
         <T size={14} weight="semibold" color={c.text}>{onDuty ? t9.onDuty : t9.offDuty}</T>
-      </View>
+      </View> : null}
       {/* Hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
       {FEATURE_READY.dutyToggle ? (
       <Pressable onPress={toggleDuty} disabled={busy || !duty} accessibilityRole="button"
@@ -137,21 +135,13 @@ export default function TriageWorklist() {
     </View>
   );
 
-  const header = <Stack.Screen options={{
-    headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitle: '',
-  }} />;
+  const header = <Stack.Screen options={{ title: '' }} />;
 
   // ---------------- tablet: rail + worklist column + vitals detail ----------------
   if (tablet) {
-    const nav: Tab[] = [
-      { label: rail.triage, icon: ICON.pulse, on: true, go: () => undefined },
-      { label: rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-      { label: rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-    ];
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? palette.white : palette.glacier }}>
         {header}
-        <ConsoleRail items={nav} label={t.nurseNav} />
         <View accessibilityLabel={t.nurseNav} style={[styles.queueCol, { width: Math.min(340, Math.round(width * 0.3)), backgroundColor: c.panel }]}>
           <View style={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: 14, gap: 4 }}>
             <T size={13} weight="semibold" color={c.accent}>{t.station}</T>
@@ -175,7 +165,8 @@ export default function TriageWorklist() {
             {selected ? (
               <>
                 {visit ? <PatientHeaderDark visit={visit} t={t8} onBack={() => setSelected(null)} backLabel={t8.dq.backList} /> : null}
-                <VitalsForm id={selected} onSaved={() => { setTimeout(() => setSelected(null), 1500); load(); }} />
+                {/* One form per patient (key): figures typed for one never stay on screen for the next. */}
+                <VitalsForm key={selected} id={selected} onSaved={() => { setTimeout(() => setSelected((now) => (now === selected ? null : now)), 1500); load(); }} />
               </>
             ) : <T size={16} color={c.sub}>{t.pickPatient}</T>}
           </ScrollView>
@@ -185,11 +176,6 @@ export default function TriageWorklist() {
   }
 
   // ---------------- phone: doctor console shell ----------------
-  const tabs: Tab[] = [
-    { label: rail.triage, icon: ICON.pulse, on: true, go: () => setSelected(null) },
-    { label: rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-    { label: rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-  ];
 
   if (selected) {
     return (
@@ -204,7 +190,7 @@ export default function TriageWorklist() {
               <PreConsultDark visit={visit} t={t8} editable />
             </>
           ) : null}
-          <VitalsForm id={selected} onSaved={() => { setSelected(null); load(); }} />
+          <VitalsForm key={selected} id={selected} onSaved={() => { setSelected(null); load(); }} />
         </ScrollView>
       </SafeAreaView>
     );
@@ -227,11 +213,10 @@ export default function TriageWorklist() {
           {items && !list.length ? <StateView kind="empty" message={t.empty} /> : null}
           {list.map((w, i) => triageRow(w, () => open(w), i === 0
             ? <RowAction label={t.openVitals} icon="pulse" tone="primary" disabled={busy}
-                accessibilityLabel={`${t.openVitals}, ${w.patient_name}, ${w.ticket}`} onPress={() => open(w)} />
+                accessibilityLabel={rowLabel(w)} onPress={() => open(w)} />
             : undefined))}
         </View>
       </ScrollView>
-      <StaffTabBar items={tabs} label={t.nurseNav} />
     </SafeAreaView>
   );
 }

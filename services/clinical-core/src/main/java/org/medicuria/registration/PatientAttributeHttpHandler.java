@@ -95,12 +95,13 @@ public final class PatientAttributeHttpHandler implements HttpHandler {
     var svc=services.apply(a);
     if(m.group(1)!=null){
      var index=autoIndex;if(index!=null)index.request(a,false);
-     allow(b,"legalName","dateOfBirth","phone","recordPrefix","fileNumber");String dob=text(b,"dateOfBirth");
-     String phone=text(b,"phone"),prefix=text(b,"recordPrefix"),name=text(b,"legalName"),file=text(b,"fileNumber");
+     allow(b,"legalName","dateOfBirth","phone","recordPrefix","fileNumber","patientNumber");String dob=text(b,"dateOfBirth");
+     String phone=text(b,"phone"),prefix=text(b,"recordPrefix"),name=text(b,"legalName"),file=text(b,"fileNumber"),number=text(b,"patientNumber");
+     if(number!=null&&(file!=null||phone!=null||prefix!=null||name!=null||dob!=null))throw new IllegalArgumentException("search_mode");
      if(file!=null&&(phone!=null||prefix!=null||name!=null||dob!=null))throw new IllegalArgumentException("search_mode");
      if((phone!=null&&prefix!=null)||(name!=null&&(phone!=null||prefix!=null)))throw new IllegalArgumentException("search_mode");
      // A name alone and a date of birth alone are searches too (the drawn Patients page and duplicate check); both together stay the exact keyed match.
-     var items=file!=null?svc.searchByFileNumber(a,file,now):phone!=null?svc.searchByPhone(a,phone,now):prefix!=null?svc.searchByRecordPrefix(a,prefix,now)
+     var items=number!=null?svc.searchByPatientNumber(a,number,now):file!=null?svc.searchByFileNumber(a,file,now):phone!=null?svc.searchByPhone(a,phone,now):prefix!=null?svc.searchByRecordPrefix(a,prefix,now)
       :name!=null&&dob==null?svc.searchByName(a,name,now):name==null&&dob!=null?svc.searchByBirthDate(a,LocalDate.parse(dob),now)
       :svc.search(a,name,dob==null?null:LocalDate.parse(dob),now);
      ClinicalResponse.send(x,200,json(Map.of("items",items)),rid);return;

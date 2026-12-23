@@ -1140,4 +1140,51 @@ final class LabPgIntegrationTest {
    assertTrue(duel.stream().allMatch(x -> Set.of("OK", "result_state", "already_decided").contains(x)), round + duel);
   }
  }
+
+ // ------------------------------------------------------------------ payment before the sample (V1249)
+ @Test void anOutpatientsSampleWaitsForThePaymentAndAnUrgentOrderNever() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var state = new java.util.concurrent.atomic.AtomicReference<>("NOT_PAID");
+  org.medicuria.workflowrules.ServicePayment.Billing billing = (a, kind, refs, patients) -> {
+   if (state.get() == null) return null; // billing does not answer
+   Map<UUID, String> said = new HashMap<>();
+   refs.forEach(r -> said.put(r, state.get()));
+   return new org.medicuria.workflowrules.ServicePayment.Answer(said, Set.of());
+  };
+  var ta = fx.ctx(tech);
+  var svc = new LabOrderService(fx.kernel(ta), billing);
+  String[] unpaid = awaiting("ROUTINE");
+  assertEquals("payment_required", refusal(() -> take(svc, ta, unpaid, null)));
+  state.set("NOT_CHARGED");
+  assertEquals("payment_price_missing", refusal(() -> take(svc, ta, unpaid, null)));
+  // the database refuses the same change without the recorded ground
+  assertTrue(attempt(ta, "UPDATE lab_specimens SET status='COLLECTED', version=version+1 WHERE specimen_id=?", UUID.fromString(unpaid[0])).startsWith("23514"));
+  state.set("PAID");
+  take(svc, ta, unpaid, null);
+  assertEquals("SETTLED", ground(unpaid));
+  state.set("NOT_PAID");
+  String[] urgent = awaiting("STAT"), excused = awaiting("ROUTINE"), silent = awaiting("ROUTINE");
+  take(svc, ta, urgent, null);
+  assertEquals("PAYS_LATER", ground(urgent));
+  take(svc, ta, excused, "Synthetic reason of the laboratory");
+  assertEquals("OVERRIDE", ground(excused));
+  state.set(null);
+  take(svc, ta, silent, null);
+  assertEquals("BILLING_SILENT", ground(silent));
+  assertTrue(attempt(ta, "DELETE FROM service_payment_checks WHERE subject_id=?", UUID.randomUUID()).startsWith("42501"), "what was decided is only added to");
+ }
+ private String[] awaiting(String priority) throws Exception {
+  var ca = fx.ctx(clinician);
+  UUID order = orders(clinician).createOrder(ca, UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), priority, List.of("SYN-T1"), null, null), Instant.now()).id();
+  orders(tech).accept(fx.ctx(tech), UUID.randomUUID(), order, Instant.now());
+  String[] sp = specimenOf(order);
+  return new String[]{sp[0], sp[1], order.toString()};
+ }
+ private static void take(LabOrderService svc, TrustedAccessContext a, String[] sample, String reason) {
+  svc.collect(a, UUID.randomUUID(), UUID.fromString(sample[0]), new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), sample[1], "SYN-CONTAINER", Instant.now()), null, reason, Instant.now());
+ }
+ private static String ground(String[] sample) throws Exception {
+  return scalar("SELECT basis FROM service_payment_checks WHERE service='LAB_TEST' AND subject_id=?", UUID.fromString(sample[2]));
+ }
 }

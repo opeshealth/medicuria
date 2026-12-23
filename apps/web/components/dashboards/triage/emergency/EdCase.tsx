@@ -7,7 +7,8 @@
  * still have no service. What has no service yet (identity details, readings, orders, care notes) is drawn with a "Not connected" line saying so,
  * and its forms open read only. Printed documents carry only what is known.
  */
-import {Activity,ArrowUpCircle,BedDouble,Check,ClipboardList,DoorOpen,FileText,HeartPulse,IdCard,Link2,LockOpen,MessageSquarePlus,Paperclip,Pencil,Pill as PillIcon,Plus,Printer,Stethoscope,Users,type LucideIcon,RefreshCw,ArrowLeft,Package,Send} from "lucide-react";
+import {Activity,ArrowUpCircle,BedDouble,Check,ClipboardList,DoorOpen,FileText,HeartPulse,IdCard,Link2,LockOpen,MessageSquarePlus,Paperclip,Pencil,Pill as PillIcon,Plus,Printer,Stethoscope,Users,type LucideIcon,RefreshCw,ArrowLeft,Package,Send,Siren} from "lucide-react";
+import {BedMark} from "../../../ui/BedMark";
 import {useRouter} from "next/navigation";
 import {CriticalAlert,StateMessage} from "../../kit";
 import {Alerts,Btn,Card,Crumb,Empty,Fnote,Kv,NcTable,NotConnected,Pill,Row,Stack,Table,Timeline,useDw,type FormSpec} from "../../dw/dw";
@@ -134,6 +135,10 @@ export function CaseView({caseId}:{caseId:string}){
   handoverAccept:async(v:Record<string,string>)=>{const e=await record(row.caseId,row.patientId,"HANDOVER_ACCEPTED",null,null,{party:(v.name??"").trim().slice(0,160)});if(e)return refusalText(e,fr);},
   signDeath:async(v:Record<string,string>)=>{const e=await signDeath(row.patientId,v,tr,L);if(e)return e;setNotice(tr("Death confirmation signed. The mortuary sees the body in its list.","Constat de décès signé. La morgue voit le corps dans sa liste."));},
   mortuarySend:async(v:Record<string,string>)=>{const e=await record(row.caseId,row.patientId,"MORTUARY_SENT",null,(v.belongings??"").trim().slice(0,2000)||null,{party:(v.receiver??"").trim().slice(0,160),sealNumber:(v.seal??"").trim().slice(0,60)});if(e)return refusalText(e,fr);},
+  policeCase:async(v:Record<string,string>)=>{
+   const ref=(v.ref??"").trim();
+   if(ref&&!/^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$/.test(ref))return tr("The reference has letters, digits, spaces and . / - only, 40 at most.","La référence ne contient que des lettres sans accent, des chiffres, des espaces et . / -, 40 au plus.");
+   const e=await record(row.caseId,row.patientId,"POLICE_CASE",ref||null,[(v.what??"").trim(),(v.note??"").trim()].filter(Boolean).join(" · ").slice(0,2000)||null);if(e)return refusalText(e,fr);},
   outcomeDecide:runEv("OUTCOME",v=>v.kind||null,v=>[(v.destination??"").trim(),(v.summary??"").trim()].filter(Boolean).join(" · ").slice(0,2000)||null),
  };
  const idRefusal=(e:"stale"|"forbidden"|"unavailable")=>e==="stale"?tr("The record changed meanwhile. Open it again.","Le dossier a changé entre-temps. Rouvrez-le."):e==="forbidden"?tr("Your role may not change this record.","Votre rôle ne peut pas modifier ce dossier."):tr("The registry could not be reached. Try again.","Le registre est injoignable. Réessayez.");
@@ -202,6 +207,7 @@ export function CaseView({caseId}:{caseId:string}){
  const sent=after("HANDOVER_SENT"),accepted=after("HANDOVER_ACCEPTED"),mortuary=after("MORTUARY_SENT");
  const leaves=state?.outcome==="ADMITTED"||state?.outcome==="TRANSFERRED";
  const mayHand=clinical||role==="director";
+ const policeEv=(evs??[]).filter(e=>e.kind==="POLICE_CASE");
  const docsEv=(evs??[]).filter(e=>e.kind==="DOCUMENT");
  const rec=typeof resus.rec==="object"&&resus.rec!==null?resus.rec:null;
  const staff=(id:string)=>tr("Staff ","Personnel ")+id.slice(0,8);
@@ -244,7 +250,7 @@ export function CaseView({caseId}:{caseId:string}){
    :<><Empty>{tr("No resuscitation for this visit.","Aucune réanimation.")}</Empty>{nc(NO.resus)}</>}
    <Fnote>{tr("Entries are only added. A correction is a new entry.","Les entrées s’ajoutent. Une correction est une nouvelle entrée.")}</Fnote></Card>,
   obs:<Card title={tr("Observation","Observation")} id="cs-obs" extra={clinical?doneBtn("obsReview",Check,tr("Record review","Enregistrer la revue"),true):undefined}>
-   {state?.stage==="OBSERVATION"&&!state.outcome?<Kv rows={[[tr("Bed","Lit"),state.observationBed??"—"],[tr("Since","Depuis"),showTime([...(evs??[])].reverse().find(e=>e.kind==="OBS_BED"||(e.kind==="STAGE"&&e.code==="OBSERVATION"))?.recordedAt??state.lastAt)],
+   {state?.stage==="OBSERVATION"&&!state.outcome?<Kv rows={[[tr("Bed","Lit"),state.observationBed?<span key="bed"><BedMark/>{state.observationBed}</span>:"—"],[tr("Since","Depuis"),showTime([...(evs??[])].reverse().find(e=>e.kind==="OBS_BED"||(e.kind==="STAGE"&&e.code==="OBSERVATION"))?.recordedAt??state.lastAt)],
      [tr("Next review","Prochaine revue"),state.reviewDueAt?<span key="due">{showTime(state.reviewDueAt)}{overdue&&<> <Pill tone="crit">{tr("Overdue","En retard")}</Pill></>}</span>:"—"]]}/>:<Empty>{tr("Not in observation.","Pas en observation.")}</Empty>}
    {reviews.length>0&&<Timeline empty="" items={[...reviews].reverse().map(e=>({key:e.eventId,what:evWord(EV_WORDS,e.kind,fr),meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined}))}/>}
    {evDown&&nc(NO.obs)}</Card>,
@@ -270,6 +276,8 @@ export function CaseView({caseId}:{caseId:string}){
   documents:<Stack>
    {more.length>0&&<Card title={tr("More documents","Autres documents")} id="cs-more-docs"><Row>{more.map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>}
    <Card title={tr("Print for this patient","Imprimer pour ce patient")} id="cs-print"><Row>{[...docs,slip].map(d=><Btn key={d.id} icon={Printer} label={d.label} onClick={d.run}/>)}</Row></Card>
+   <Card title={tr("Police case","Cas de police")} id="cs-police" extra={clinical||role==="triage"?<Btn icon={Siren} label={tr("Record police case","Enregistrer un cas de police")} onClick={()=>f.open("policeCase",{run:{policeCase:runs.policeCase}})}/>:undefined}>
+    {evs?<Timeline empty={tr("Not a police case.","Pas de cas de police.")} items={[...policeEv].reverse().map(e=>({key:e.eventId,what:e.code?tr("Reference ","Référence ")+e.code:tr("No reference","Sans référence"),meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined}))}/>:evDown?nc(t.unavailable):<Empty>{t.loading}</Empty>}</Card>
    <Card title={tr("Attached files","Pièces jointes")} id="cs-files" extra={doneBtn("attach",Paperclip,tr("Attach file","Joindre"))}>
     {/* Files are kept in the document store on the hospital backup server or drive (operations V1140); recorded document steps stay listed. */}
     <StoredDocuments owner="ed-case" subject={row.caseId} lang={fr?"fr":"en"} label={tr("Attach file","Joindre un fichier")}/>
@@ -284,7 +292,7 @@ export function CaseView({caseId}:{caseId:string}){
   <Crumb items={[{label:t.v_patients,go:back}]} current={label}/>
   {(row.manualEscalation||row.safetyHold)&&<Alerts label={t.attention}>{row.manualEscalation&&<CriticalAlert id="esc" title={t.escalated}/>}{row.safetyHold&&<CriticalAlert id="hold" title={t.hold}/>}</Alerts>}
   <div className="cx-card profile"><span className="photo" aria-hidden="true">{initials}</span>
-   <div className="who360"><h1>{name}</h1><p>{label} · {sexWord} · {ageWord} · {wait}</p><PriorityPill r={row}/> <StagePill r={row}/></div>
+   <div className="who360"><h1>{name}</h1><p>{label} · {sexWord} · {ageWord} · {wait}</p><PriorityPill r={row}/> <StagePill r={row}/>{policeEv.length>0&&role!=="clerk"&&<> <Pill tone="warn">{tr("Police case","Cas de police")}</Pill></>}</div>
    <div className="cx-row">{role==="clerk"?<Btn icon={Printer} label={tr("Print record","Imprimer")} onClick={slip.run}/>:<Btn icon={Printer} label={tr("Print record","Imprimer")} onClick={docs[0].run}/>}</div></div>
   {notice&&<p className="note" role="status">{notice}</p>}
   {overdue&&<Alerts label={t.attention}><CriticalAlert id="obs-due" title={tr("Observation review overdue","Revue d’observation en retard")} detail={state?.reviewDueAt?tr("Due ","Prévue ")+showTime(state.reviewDueAt):undefined}/></Alerts>}

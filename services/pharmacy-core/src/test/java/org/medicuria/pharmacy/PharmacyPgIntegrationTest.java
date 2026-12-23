@@ -71,6 +71,11 @@ class PharmacyPgIntegrationTest {
   @Bean PharmacyModuleGate gate(){return new PharmacyModuleGate(ENV);}
   @Bean FakeM08 fakeM08(){return new FakeM08();}
   @Bean WitnessPin witnessPin(){return WitnessPin.withKey(WITNESS_KEY);}
+  /** Billing as the test decides; {@code null}: it does not answer, as in every other test here. */
+  static volatile String paid=null;
+  @Bean MedicinePayments medicinePayments(){return (actor,refs,patients)->{
+   String state=paid;if(state==null)return null;
+   java.util.Map<UUID,String> said=new java.util.HashMap<>();refs.forEach(r->said.put(r,state));return new MedicinePayments.Answer(said,Set.of());};}
  }
 
  @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired SupplyService supply;@Autowired FakeM08 m08;@Autowired Db db;
@@ -832,5 +837,30 @@ class PharmacyPgIntegrationTest {
   assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname='medicuria_pharmacy_runtime' AND (rolsuper OR rolbypassrls OR rolinherit OR rolcreaterole OR rolcreatedb OR rolreplication)"));
   assertEquals(0L,count("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='medicuria_pharmacy_runtime' AND table_schema='medicuria_pharmacy' AND privilege_type IN ('DELETE','TRUNCATE')"));
   assertEquals("42501",attempt(new Actor(UUID.randomUUID(),cell,fac,ALL),"DELETE FROM medicuria_pharmacy.dispenses"));
+ }
+
+ /** V571: an outpatient pays before the hand-over; preparing goes on unpaid, and the reason of the person who gives it anyway is kept. */
+ @Test void aMedicineWaitsForThePaymentAtTheHandOver(){
+  configure();batch(PROD,"PAY-1",days(90),"10");Actor who=technician();
+  try{
+   Cfg.paid="NOT_PAID";
+   UUID d=released(who),other=released(who);
+   assertEquals("payment_required",refused(()->dispense.handover(who,k(),d,hand("1",null))));
+   Cfg.paid="NOT_CHARGED";
+   assertEquals("payment_price_missing",refused(()->dispense.handover(who,k(),d,hand("1",null))));
+   assertEquals("AUTHORIZED",scalar("SELECT status FROM medicuria_pharmacy.dispenses WHERE dispense_id=?",d));
+   dispense.handover(who,k(),other,new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK","1",true,null,Instant.now().toString(),null,null,null,null,"Synthetic reason of the pharmacist"));
+   assertEquals("OVERRIDDEN",scalar("SELECT payment_basis FROM medicuria_pharmacy.handovers WHERE dispense_id=?",other));
+   Cfg.paid="PAID";
+   dispense.handover(who,k(),d,hand("1",null));
+   assertEquals("SETTLED",scalar("SELECT payment_basis FROM medicuria_pharmacy.handovers WHERE dispense_id=?",d));
+  }finally{Cfg.paid=null;}
+ }
+ private UUID released(Actor who){
+  UUID d=id(dispense.reserve(who,k(),res(order("1"),"1")),"dispenseId");
+  dispense.requestRelease(who,k(),d);
+  dispense.prepare(who,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A","SYN_CHECK_B")));
+  assertEquals("AUTHORIZED",body(dispense.consume(who,k(),d)).get("outcome"));
+  return d;
  }
 }

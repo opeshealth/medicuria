@@ -80,8 +80,8 @@ final class DischargePaymentPgIntegrationTest {
   assertEquals(charge.actorId().toString(),str("SELECT decided_by::text FROM discharge_payment_checks WHERE encounter_id=?",s.encounter()));
  }
  @Test void aDeathAnUrgentTransferAndAMoveNeverWait()throws Exception{
-  ready();Stay dead=admitted(Stage.ACTIVE,false),urgent=admitted(Stage.DISCHARGED,true),moved=admitted(Stage.ACTIVE,false);
-  UUID d=signed(dead,"DECEASED"),u=signed(urgent,"DISCHARGED");
+  ready();Stay dead=admitted(Stage.ACTIVE,false),urgent=admitted(Stage.ACTIVE,false),moved=admitted(Stage.ACTIVE,false);
+  UUID d=signed(dead,"DECEASED"),u=adt(nurse).proposeOutcome(nurse,UUID.randomUUID(),urgent.encounter(),urgent.patient(),"TRANSFERRED_OUT","synthetic reason",new AdtWorkflowJdbc.OutcomeDetails(null,null,"Synthetic referral hospital"),now).outcomeId();
   adt(charge).confirmOutcome(charge,UUID.randomUUID(),d,now);assertEquals(0L,inBed(dead));
   adt(charge).confirmOutcome(charge,UUID.randomUUID(),u,without("URGENT_TRANSFER"),now);assertEquals(0L,inBed(urgent));assertEquals("URGENT_TRANSFER",basis(urgent));
   UUID other=beds().addBed(manager,ward,"M1",now);
@@ -89,17 +89,16 @@ final class DischargePaymentPgIntegrationTest {
   assertEquals(0,asked.get(),"nobody asked billing");
  }
  @Test void aBedReleasedByHandWaitsToo()throws Exception{
-  ready();Stay s=admitted(Stage.ACTIVE,false),t=admitted(Stage.ACTIVE,false),wrong=admitted(Stage.ACTIVE,false);
-  for(String reason:List.of("DISCHARGED","TRANSFERRED"))refused("waiting_for_cashier",()->beds().release(manager,UUID.randomUUID(),s.assignment(),reason,now));
+  ready();Stay s=admitted(Stage.ACTIVE,false),wrong=admitted(Stage.ACTIVE,false);
+  refused("waiting_for_cashier",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"DISCHARGED",now));
   billing.set(PAID);UUID command=UUID.randomUUID();
   assertFalse(beds().release(manager,command,s.assignment(),"DISCHARGED",now));assertTrue(beds().release(manager,command,s.assignment(),"DISCHARGED",now));
   billing.set(UNPAID);
-  assertFalse(beds().release(manager,UUID.randomUUID(),t.assignment(),"TRANSFERRED",without("URGENT_TRANSFER"),now));
   assertFalse(beds().release(manager,UUID.randomUUID(),wrong.assignment(),"ASSIGNED_IN_ERROR",now));
  }
  @Test void noOtherReasonFreesTheBedOfAnUnpaidPatient()throws Exception{
   ready();Stay s=admitted(Stage.ACTIVE,false),cancelled=admitted(Stage.ACTIVE,false);
-  refused("invalid_reason",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"BED_CHANGE",now)); // a move, not a release
+  for(String move:List.of("BED_CHANGE","TRANSFERRED"))refused("transfer_is_not_a_release",()->beds().release(manager,UUID.randomUUID(),s.assignment(),move,without("URGENT_TRANSFER"),now));
   refused("death_not_recorded",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"DECEASED",now));
   refused("not_an_urgent_transfer",()->beds().release(manager,UUID.randomUUID(),s.assignment(),"DISCHARGED",without("URGENT_TRANSFER"),now));
   try(Connection c=admin()){for(Stay x:List.of(s,cancelled))
@@ -111,6 +110,31 @@ final class DischargePaymentPgIntegrationTest {
   signed(s,"DECEASED");
   assertFalse(beds().release(manager,UUID.randomUUID(),s.assignment(),"DECEASED",now)); // recorded: never waits
   assertEquals(0L,inBed(s));assertEquals(1L,inBed(cancelled));
+ }
+ @Test void aPlainDischargeIsNoUrgentTransfer()throws Exception{
+  ready();Stay s=admitted(Stage.DISCHARGED,true);UUID o=signed(s,"DISCHARGED");
+  refused("not_an_urgent_transfer",()->adt(charge).confirmOutcome(charge,UUID.randomUUID(),o,without("URGENT_TRANSFER"),now));
+  assertEquals(1L,inBed(s));
+ }
+ @Test void vitalSignsAndNotesOfTheStayAreCareToo()throws Exception{
+  ready();Stay measured=admitted(Stage.ACTIVE,false),before=admitted(Stage.ACTIVE,false);
+  visitEvent(measured,"observation.capture_numeric",now.plusSeconds(60));visitEvent(before,"observation.capture_numeric",now.minusSeconds(3600)); // measured before the bed was given
+  refused("waiting_for_cashier",()->beds().release(manager,UUID.randomUUID(),measured.assignment(),"ASSIGNED_IN_ERROR",now.plusSeconds(120)));
+  assertFalse(beds().release(manager,UUID.randomUUID(),before.assignment(),"ASSIGNED_IN_ERROR",now.plusSeconds(120)));
+ }
+ private void visitEvent(Stay s,String action,Instant at)throws SQLException{
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO medicuria_longitudinal_cases_quarantine(tenant_id,facility_id,patient_id,encounter_id,revision,key_id,encrypted_snapshot,audit_head) VALUES(?,?,?,?,1,'test',decode(repeat('00',29),'hex'),repeat('0',64))",tenant,fac,s.patient(),s.encounter());
+   exec(c,"INSERT INTO medicuria_longitudinal_events_quarantine(tenant_id,facility_id,patient_id,encounter_id,revision,command_id,actor_id,action,occurred_at,previous_hash,state_digest,event_hash) VALUES(?,?,?,?,1,gen_random_uuid(),gen_random_uuid(),?,?,repeat('0',64),repeat('0',64),repeat('1',64))",tenant,fac,s.patient(),s.encounter(),action,Timestamp.from(at));
+  }
+ }
+ @Test void aTransferWithoutANewBedIsRefusedByTheDatabaseEvenWhenTheRuleIsOff()throws Exception{
+  ready();rule(false);Stay s=admitted(Stage.ACTIVE,false);
+  try(Connection c=scoped(manager).open()){
+   exec(c,"UPDATE bed_assignments SET release_command_id=gen_random_uuid(),released_at=clock_timestamp(),released_by=?,release_reason='TRANSFERRED' WHERE assignment_id=?",manager.actorId(),s.assignment());
+   assertEquals("23514",assertThrows(SQLException.class,c::commit).getSQLState());
+  }
+  assertEquals(1L,inBed(s));
  }
  @Test void aHospitalThatSwitchesTheRuleOffNeverWaits()throws Exception{
   ready();rule(false);Stay s=admitted(Stage.DISCHARGED,true);UUID o=signed(s,"DISCHARGED");

@@ -159,7 +159,7 @@ final class MortalityAreaPgTest {
   value(rows,0,"mortality.deaths_on_emergency_visits");
 
   assertEquals(0L,quality(json,"mortality.deaths_without_primary_diagnosis"));
-  for(String k:List.of("certified_underlying_cause_of_death","deaths_pending_cause_coding","dead_on_arrival","classification_version"))assertEquals("NO_SOURCE_FIELD",gap(json,"mortality."+k),k);
+  for(String k:List.of("certified_underlying_cause_of_death","dead_on_arrival","classification_version"))assertEquals("NO_SOURCE_FIELD",gap(json,"mortality."+k),k);
   assertEquals("NEEDS_HOSPITAL_DEFINITION",gap(json,"mortality.leading_causes_by_service"));
   for(UUID secret:List.of(o1,i2,p1,dead,tenant))assertFalse(json.contains(secret.toString()),"aggregates only: no identifier leaves the service");
  }
@@ -184,6 +184,11 @@ final class MortalityAreaPgTest {
   var rows=rows(run(new MortalityArea()));
   value(rows,2,"mortality.deaths");value(rows,1,"mortality.deaths","category","INPATIENT");value(rows,1,"mortality.deaths","category","OTHER");
   assertTrue(assertThrows(SQLException.class,()->signed(UUID.randomUUID(),onlySigned)).getMessage().contains("death_already_recorded"));
+  // V1330: nothing written after the signature yet, then one of the two declared and coded.
+  value(rows,2,"mortality.deaths_pending_cause_coding");value(rows,0,"mortality.deaths_declared_to_civil_registry","status","DECLARED");value(rows,2,"mortality.deaths_declared_to_civil_registry","status","NOT_DECLARED");
+  sql("INSERT INTO death_civil_registrations(tenant_id,facility_id,confirmation_id,revision,command_id,declared_on,code_underlying,recorded_by,recorded_at) SELECT tenant_id,facility_id,confirmation_id,1,gen_random_uuid(),(confirmed_at AT TIME ZONE 'UTC')::date,'J18.9',confirmed_by,now() FROM death_confirmations WHERE encounter_id=?",v1);
+  rows=rows(run(new MortalityArea()));
+  value(rows,1,"mortality.deaths_pending_cause_coding");value(rows,1,"mortality.deaths_declared_to_civil_registry","status","DECLARED");
  }
  @Test void aDeathOnAnEmergencyVisitIsCountedOnlyWhenThePatientWasNeverAdmitted()throws Exception{
   ready();fixtures();

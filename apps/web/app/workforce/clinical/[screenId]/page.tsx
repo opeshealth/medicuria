@@ -177,8 +177,12 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // <total-pharmacy-lab> Pharmacist (R11) and laboratory (R15): only the drawn pages are reachable (owner, 13 Dec 2026: "a TOTAL REPLACEMENT of UI";
  // "if the drawing doesn't have it, the dashboard shouldn't have it"). A screen the drawing does not have is not reachable for these roles.
  const drawnRole=dashboardProfile(shellState.roleProfile);
-  // Drawn Notifications (the shared layer of drawings 1 to 8: bell page, preview, settings) for every role, before the total-replacement branches below refuse it: the pharmacist's and laboratory's drawn menus refuse M37 on their own routes, and the bell must open the drawn page. The older inbox workbench stays for M37-S03/S04 and detail links.
-  if(screenId==="M37-S01"||screenId==="M37-S02"){const m37=shellState.statuses.M37;if(m37==="role"||m37==="off")redirect("/workforce?refused=1");return <DoctorNotifications/>;}
+  // Drawn Notifications (the shared layer of drawings 1 to 8: bell page, preview, settings) for every role, before the total-replacement branches below refuse it: the pharmacist's and laboratory's drawn menus refuse M37 on their own routes, and the bell must open the drawn page. The older inbox workbench stays for M37-S03/S04; one notification (?notification=, see lib/notification-links.ts) opens on its own page.
+  if(screenId==="M37-S01"||screenId==="M37-S02"){const m37=shellState.statuses.M37;if(m37==="role"||m37==="off")redirect("/workforce?refused=1");
+   const notification=screenId==="M37-S02"?(await searchParams)?.notification:undefined;
+   if(notification===undefined)return <DoctorNotifications/>;
+   if(typeof notification!=="string"||!validRecordId.test(notification))notFound();
+   return <InboxNotificationDetail key={notification} id={notification}/>;}
  // A pharmacy technician who dispenses (their menu is R12) works on the pharmacist's drawn pages. Their stores and
  // procurement pages (M21, M22-S01) stay the ones they had, stock requests open the department page, and a page the drawing does not have (Help) opens below.
  const pharmacyTechnician=drawnRole==="R12"&&shellState.pharmacyDispenser==="technician";
@@ -385,15 +389,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  if(screen.module==="M33")return <M33Workstation screen={screenId} profile={adminItProfile(shellState.roleProfile)}/>;
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
- // M37: live delivery inbox, detail/ack, templates and consent, failures and escalation through the allow-listed operations proxy.
- if(screen.module==="M37"){
-  const notification=screenId==="M37-S02"?(await searchParams)?.notification:undefined;
-  if(notification!==undefined){
-   if(typeof notification!=="string"||!validRecordId.test(notification))notFound();
-   return <InboxNotificationDetail key={notification} id={notification}/>;
-  }
-  return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
- }
+ // M37: templates and consent, failures and escalation (the inbox and one notification are answered above) through the allow-listed operations proxy.
+ if(screen.module==="M37")return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){

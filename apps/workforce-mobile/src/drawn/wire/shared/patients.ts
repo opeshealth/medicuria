@@ -1,0 +1,119 @@
+/** Finding a patient, the card and the blank registration form, a visit today, and the care consent. */
+import { mx, seg } from '../../../medicuria/gateway';
+import type { Bi } from '../../spec';
+import type { Ctx, DocWire, Lang, MissingWire, OpenWire, ScreenWire, Tone, WireRow } from '../types';
+import { hospitalToday, join, showDate, showDateTime, showSex } from '../util';
+import { patientNames, rawOf, ref, say, tooLong, words, type PatientName } from './common';
+import { registrySearch } from './registry';
+export { searchBody } from './registry';
+
+type Patient = PatientName & { identityStatus?: string | null; revision?: number };
+const STATE: Record<string, { label: Bi; tone: Tone; tag: string }> = {
+  VERIFIED: { label: 'Active|Actif', tone: 'ok', tag: 'Active' }, PROVISIONAL: { label: 'Provisional|Provisoire', tone: 'warn', tag: 'Provisional' }, MERGED: { label: 'Merged|Fusionné', tone: 'plain', tag: 'Merged' },
+};
+function patientRow(p: Patient, lang: Lang): WireRow {
+  const s = p.identityStatus ? STATE[p.identityStatus] : undefined;
+  const age = p.estimatedAgeYears !== null && p.estimatedAgeYears !== undefined ? `${p.estimatedAgeYears} ${say('years (estimated)|ans (estimé)', lang)}` : '';
+  return {
+    id: p.patientId, title: p.legalName || `${say('Record|Dossier', lang)} ${ref(p.patientId)}`, sub: join(ref(p.patientId), showDate(p.dateOfBirth, lang) || age, showSex(p.administrativeSex, lang)),
+    status: s ?? (p.identityStatus ? { label: words(p.identityStatus), tone: 'plain' } : undefined), tags: s ? [s.tag] : [],
+    facts: [['Record number|N° de dossier', ref(p.patientId)], ['Date of birth|Date de naissance', showDate(p.dateOfBirth, lang) || age], ['Sex|Sexe', showSex(p.administrativeSex, lang)]], raw: p,
+  };
+}
+const list: NonNullable<ScreenWire['list']> = {
+  load: async (ctx) => ((await mx.get<{ items?: Patient[] }>('clinical', 'clinical/patients', { order: 'recent', limit: 50 })).items ?? []).map((p) => patientRow(p, ctx.lang)),
+  search: {
+    label: 'Name, record number, phone or date of birth|Nom, n° de dossier, téléphone ou date de naissance', min: 2,
+    async load(ctx, text) {
+      return (await registrySearch(ctx, text)).map((p) => patientRow(p, ctx.lang));
+    },
+  },
+  empty: 'No patient found.|Aucun patient trouvé.',
+};
+
+const card: DocWire = {
+  kind: 'doc',
+  async load(ctx, row) {
+    const p = rawOf<Patient>(row);
+    return { number: ref(p.patientId), facts: [['Name|Nom', row!.title], ...(row!.facts ?? []), ['Printed on|Imprimé le', showDate(hospitalToday(), ctx.lang)]] };
+  },
+};
+/** A blank form to fill by hand. */
+const regform: DocWire = {
+  kind: 'doc',
+  load: async (ctx) => {
+    const line = '……………………………………………………';
+    const f: Bi[] = ['Surname|Nom', 'First names|Prénoms', 'Date of birth|Date de naissance', 'Phone|Téléphone', 'Address or district|Adresse ou quartier', 'Person to contact|Personne à prévenir', 'Phone of this person|Téléphone de cette personne', 'Date and signature|Date et signature'];
+    return { facts: [...f.slice(0, 3).map((l): [Bi, string] => [l, line]), ['Sex|Sexe', `☐ ${showSex('MALE', ctx.lang)}   ☐ ${showSex('FEMALE', ctx.lang)}`], ...f.slice(3).map((l): [Bi, string] => [l, line])] };
+  },
+};
+
+type Point = { pointId: string; nameEn: string; nameFr: string; department?: string | null; active: boolean };
+const notYet = (why: Bi): MissingWire => ({ kind: 'missing', why });
+const CHART: OpenWire = { kind: 'open', href: (row) => `/(staff)/chart/${seg(rawOf<Patient>(row).patientId)}` };
+const patients: ScreenWire = {
+  list,
+  actions: { 'Print registration form': regform },
+  rowActions: {
+    'Patient card': card, 'Print patient card': card,
+    'Start a visit today': {
+      fields: [{
+        l: 'Service|Service', ty: 'select', req: true,
+        options: async (ctx) => ((await mx.get<{ points?: Point[] }>('clinical', 'triage/consultation-points')).points ?? []).filter((p) => p.active).map((p) => ({ value: p.pointId, label: join(ctx.lang === 'fr' ? p.nameFr : p.nameEn, p.department) })),
+      }],
+      async submit({ values, row, key }) {
+        const r = await mx.command<{ queueNumber?: string | number | null }>('clinical', 'POST', 'triage/consultation-arrivals', { commandId: key, pointId: values[0], patientId: rawOf<Patient>(row).patientId }, key);
+        return { kind: 'sent', message: r?.queueNumber ? `The visit is started. Number in the line: ${r.queueNumber}.|La visite est commencée. Numéro dans la file : ${r.queueNumber}.` : undefined };
+      },
+    },
+    'Book an appointment': { kind: 'open', href: () => '/(staff)/reception-book' },
+    'Open the record': notYet('This job opens a patient’s record from its own work list, not from here.|Ce poste ouvre le dossier d’un patient depuis sa propre liste de travail, pas d’ici.'),
+    'Release a copy': notYet('The hospital’s system cannot take this from a phone yet. Record the copy on the hospital computer.|Le système de l’hôpital ne peut pas encore recevoir ceci d’un téléphone. Enregistrez la copie sur l’ordinateur de l’hôpital.'),
+    'Vaccination card': notYet('The vaccination card is printed on the hospital computer for now.|La carte de vaccination s’imprime sur l’ordinateur de l’hôpital pour l’instant.'),
+  },
+};
+const clinical: ScreenWire = { ...patients, rowActions: { ...patients.rowActions, 'Open the record': CHART } };
+
+// ---------------------------------------------------------------- consent to care
+
+type Consent = { state: string; givenBy?: string | null; recordedAt?: string | null; expiresAt?: string | null };
+const CONSENT: Record<string, Bi> = {
+  RECORDED: 'Consent given|Consentement donné', REFUSED: 'Refused|Refusé', WAITING_APPROVAL: 'Recorded, waiting for approval|Enregistré, en attente d’approbation', EMERGENCY: 'Emergency care|Soins d’urgence',
+  EMERGENCY_ENDED: 'Emergency care ended|Soins d’urgence terminés', NOT_RECORDED: 'Nothing recorded|Rien d’enregistré',
+};
+const BY: Record<string, Bi> = { PATIENT: 'The patient|Le patient', RELATIVE: 'A relative|Un proche' };
+const byRelative = (v: Record<string, string>) => v[1] === 'A relative';
+const consent: ScreenWire = {
+  list,
+  rowActions: {
+    'Patient consent': {
+      title: 'Patient consent|Consentement du patient',
+      note: 'Record what the patient or the relative told you. Care in an emergency never waits for this.|Enregistrez ce que le patient ou le proche vous a dit. Les soins d’urgence n’attendent jamais ceci.',
+      fields: [
+        { l: 'Decision|Décision', ty: 'select', req: true, o: ['Agrees to care|Accepte les soins', 'Refuses care|Refuse les soins'] }, { l: 'Who decides|Qui décide', ty: 'select', req: true, o: Object.values(BY) },
+        { l: 'Name of the relative|Nom du proche', ty: 'text', req: true, when: byRelative }, { l: 'Relationship to the patient|Lien avec le patient', ty: 'text', req: true, when: byRelative },
+      ],
+      check: (v) => [...tooLong(v[2] ?? '', 160, 'Name of the relative|Nom du proche'), ...tooLong(v[3] ?? '', 80, 'Relationship to the patient|Lien avec le patient')],
+      async submit({ values: v, row, key, ctx }) {
+        await mx.command('privacy', 'POST', 'privacy/care-consents', {
+          subjectRef: rawOf<Patient>(row).patientId, decision: v[0] === 'Agrees to care' ? 'GIVEN' : 'REFUSED', givenBy: byRelative(v) ? 'RELATIVE' : 'PATIENT',
+          ...(byRelative(v) ? { giverName: v[2].trim(), giverRelationship: v[3].trim() } : {}), language: ctx.lang,
+        }, key);
+        return { kind: 'sent' };
+      },
+    },
+    'See the consent on record|Voir le consentement enregistré': {
+      kind: 'doc',
+      async load(ctx: Ctx, row) {
+        const p = rawOf<Patient>(row), c = await mx.get<Consent>('privacy', 'privacy/care-consents', { subjectRef: p.patientId });
+        return { number: ref(p.patientId), facts: [['Name|Nom', row!.title], ['Consent to care|Consentement aux soins', say(CONSENT[c.state] ?? words(c.state), ctx.lang)], ['Given by|Donné par', c.givenBy && say(BY[c.givenBy] ?? words(c.givenBy), ctx.lang)], ['Recorded|Enregistré', showDateTime(c.recordedAt, ctx.lang)], ['Valid until|Valable jusqu’au', showDateTime(c.expiresAt, ctx.lang)]] };
+      },
+    },
+  },
+};
+
+const CLINICAL = ['nurse', 'doctor', 'ward_nurse', 'pediatrician', 'obstetrician', 'maternity'];
+export const PATIENT_SCREENS = {
+  'w-patients': patients, ...Object.fromEntries(CLINICAL.map((d) => [`${d}:w-patients`, clinical])), 'px-consent': consent,
+  'w-patient360': { list } as ScreenWire,
+};

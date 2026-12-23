@@ -462,7 +462,8 @@
     "2026-12-22 engineering only, no requirement status changed: on hospitals set up earlier the dietitian and the kitchen were refused on every nutrition page, because their accounts still carried two consent purposes written as rights; the set-up step now withdraws them (retired-grants.catalog). Not yet repeated in a browser.",
     "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and the touched files type-checked; no build, browser or print run): an allergy status reads as no known allergy only for an explicit, complete assessment; not assessed, incomplete, unread or refused is said in words with a warning (diet worklist).",
     "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and touched components partly type-checked; no build, browser or PostgreSQL run): Waiting for me on the dietitian and kitchen homes opens the work it counts.",
-    "Engineering only, 22 December 2026: the dietitian and kitchen homes (Meal substitutions and Kitchen incidents tiles, icons, French names) follow the approved drawing. No requirement status changed; not proven: no type check, build or browser. Tests: tests/drawn_home_areas.test.mjs, tests/unified_workspace_home.test.mjs."
+    "Engineering only, 22 December 2026: the dietitian and kitchen homes (Meal substitutions and Kitchen incidents tiles, icons, French names) follow the approved drawing. No requirement status changed; not proven: no type check, build or browser. Tests: tests/drawn_home_areas.test.mjs, tests/unified_workspace_home.test.mjs.",
+    "Engineering only, 23 December 2026 (nutrition V010, clinical V1320): the worklist shows the diet the ward wrote as a request; diet orders and ward fasting end with the stay. No requirement status changed; Java not compiled, PostgreSQL tests not run, no browser."
   ],
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/catering-and-diets.json",

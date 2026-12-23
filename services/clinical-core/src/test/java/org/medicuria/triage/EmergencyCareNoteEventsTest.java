@@ -20,6 +20,9 @@ public final class EmergencyCareNoteEventsTest {
   ok(EmergencyCaseEvents.validate("SECOND_OPINION","2","Chest pain, under-triaged")[0].equals("2"),"second opinion keeps the level");
   refused(()->EmergencyCaseEvents.validate("SECOND_OPINION",null,"x"),"second opinion needs a level");
   refused(()->EmergencyCaseEvents.validate("SECOND_OPINION","2",null),"second opinion needs a reason");
+  ok(EmergencyCaseEvents.validate("POLICE_CASE","PV 12/2026","Police request received")[0].equals("PV 12/2026"),"police case keeps the reference");
+  ok(EmergencyCaseEvents.validate("POLICE_CASE",null,"Road accident")[0]==null,"police case without a reference");
+  refused(()->EmergencyCaseEvents.validate("POLICE_CASE","PV 12/2026",null),"police case says what was brought");
   refused(()->EmergencyCaseEvents.validate("ORDER",null,"x"),"orders are not case events");
   System.out.println("EmergencyCareNoteEventsTest: "+assertions+" assertions passed");
  }

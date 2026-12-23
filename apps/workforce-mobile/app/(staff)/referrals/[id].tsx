@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { AppText, Badge, Card, ListRow, RowAction, StateView, Watermark } from '../../../src/components';
+import { currentRequestLanguage } from '../../../src/api/client';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
 import { Chip, Field, SectionTitle, useAnnounce } from '../../../src/g8/ui';
@@ -20,7 +21,7 @@ import {
 import { referralError, serviceCode, useReferralText } from '../../../src/referrals/text';
 
 const short = (id: string) => id.slice(0, 8).toUpperCase();
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(currentRequestLanguage() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const PROOF: Partial<Record<ReferralAction, ProofKind>> = { accept: 'RECEIVING_DECISION', reject: 'RECEIVING_DECISION', attend: 'FOLLOWUP_VERIFICATION' };
 const NEEDS_REASON: ReferralAction[] = ['reject', 'withdraw', 'reopen'];
 const DANGER: ReferralAction[] = ['cancel', 'withdraw', 'reject'];

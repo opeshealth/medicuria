@@ -4,7 +4,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { AppText, Badge, CriticalAlert, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, radius, space, type } from '../../src/theme';
-import { ApiError } from '../../src/api/client';
+import { maybeRecorded } from '../../src/ward/answers';
+import { showDateTime, showTime } from '../../src/drawn/wire/util';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { getWardPatients, type WardAdmission } from '../../src/ward/api';
@@ -25,7 +26,7 @@ const clockMs = (): number => Date.now();
 export default function TransfusionUnit() {
   const t = useTxT();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { palette, haptic, highContrast, textScale } = useA11y();
+  const { palette, haptic, highContrast, textScale, language } = useA11y();
   const canCheck = useCan(P.bloodBedsideVerify);
   const canStart = useCan(P.bloodAdminister);
   const canMonitor = useCan(P.bloodMonitor);
@@ -34,6 +35,7 @@ export default function TransfusionUnit() {
   const [unit, setUnit] = useState<Unit | null>(null);
   const [events, setEvents] = useState<TxEvent[]>([]);
   const [beds, setBeds] = useState<WardAdmission[]>([]);
+  const [bedsProblem, setBedsProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'problem'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,29 +71,30 @@ export default function TransfusionUnit() {
       setUnit(u); setEvents(ev); setError(null);
     } catch (e) { setError(txError(t, e)); }
   }, [id, t]);
+  const loadBeds = useCallback(() => { getWardPatients().then((b) => { setBeds(b); setBedsProblem(null); }, (e) => setBedsProblem(txError(t, e))); }, [t]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-    getWardPatients().then(setBeds, () => setBeds([]));
+    loadBeds();
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, loadBeds]);
 
-  /** The same command keeps its key until the service answers, so a resend after a lost reply cannot duplicate it. */
-  const pending = useRef<{ sig: string; key: string } | null>(null);
+  /** The same command keeps its key and first body (the onset is worked out from the clock) until the service answers, so a resend after a lost reply cannot duplicate it. */
+  const pending = useRef<{ sig: string; key: string; body: Action } | null>(null);
   const send = async (body: Action, ok: string, after?: () => void) => {
     if (!unit) return;
-    const sig = JSON.stringify([unit.unitId, unit.version, body]);
-    if (pending.current?.sig !== sig) pending.current = { sig, key: idempotencyKey() };
+    const sig = JSON.stringify([unit.unitId, unit.version, body], (k, v) => (k === 'onsetAt' ? onsetMin : v));
+    if (pending.current?.sig !== sig) pending.current = { sig, key: idempotencyKey(), body };
     setBusy(true); setNotice(null);
     try {
-      const next = await act(unit, body, pending.current.key);
+      const next = await act(unit, pending.current.body, pending.current.key);
       pending.current = null;
       haptic('next');
       setUnit(next); setNotice({ kind: 'ok', text: ok }); after?.();
       getEvents(next.unitId).then(setEvents, () => undefined);
     } catch (e) {
-      if (e instanceof ApiError && e.status > 0) {
+      if (!maybeRecorded(e)) {
         pending.current = null;
         haptic('called');
         if (txErrorCode(e) === 'bedside_identity_mismatch') setStop(true);
@@ -130,7 +133,7 @@ export default function TransfusionUnit() {
   const obs = events.filter((e) => e.kind === 'OBSERVATION');
   const lastObs = obs.length ? obs[obs.length - 1] : null;
   const due15 = minutes != null && minutes >= 15 && !obs.some((o) => Number.isFinite(startedAt) && Date.parse(o.recordedAt) > startedAt);
-  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => showTime(iso, language);
 
   const input = {
     minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? palette.ink : palette.silverMist, borderRadius: radius.sm,
@@ -204,7 +207,7 @@ export default function TransfusionUnit() {
         <AppText variant="title" accessibilityRole="header">{unitWords}</AppText>
         <ListRow title={patient ? `${t.reservedFor}: ${who(patient)}` : t.patientUnknown}
           values={[
-            { label: t.expires, value: new Date(unit.expiresAt).toLocaleString(), tone: unit.expired ? 'danger' : 'normal' },
+            { label: t.expires, value: showDateTime(unit.expiresAt, language), tone: unit.expired ? 'danger' : 'normal' },
             ...(unit.state === 'ISSUED' ? [{ label: t.checks, value: `${passed}/2`, tone: passed >= 2 ? 'success' as const : 'normal' as const }] : []),
             ...(minutes != null && unit.state === 'ADMINISTERED' ? [{ label: t.sinceStart, value: String(minutes) }] : []),
           ]} />
@@ -229,6 +232,7 @@ export default function TransfusionUnit() {
             {unitMatch !== 'unknown' ? <Badge tone={unitMatch === 'match' ? 'success' : 'danger'} label={unitMatch === 'match' ? t.unitSame : t.unitDifferent} /> : null}
             {pick ? field(t.choosePatient, (
               <View style={{ gap: space(2) }}>
+                {bedsProblem ? <StateView kind="error" message={bedsProblem} onRetry={loadBeds} retryLabel={t.retry} /> : null}
                 {beds.map((b) => (
                   <RowAction key={b.id} label={`${shortRecord(b.patientId)} · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}`}
                     icon={picked === b.patientId ? 'tick' : 'profile'} tone={picked === b.patientId ? 'primary' : 'secondary'} onPress={() => setPicked(b.patientId)} />

@@ -9,6 +9,7 @@
   "/api/v1/medication/worklists/orders": {
    "get": {
     "operationId": "get_worklists_orders",
+    "summary": "Prescriptions that are open. An authorized prescription of the reader also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount) and paysLater (admitted, emergency or urgent).",
     "x-capability": "medication:read",
     "security": [
      {
@@ -103,6 +104,7 @@
   "/api/v1/medication/patients/{patientId}/orders": {
    "get": {
     "operationId": "get_patients_patientId_orders",
+    "summary": "Prescriptions of one patient. An authorized prescription of the reader also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount) and paysLater (admitted, emergency or urgent).",
     "x-capability": "medication:read",
     "security": [
      {

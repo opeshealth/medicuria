@@ -124,6 +124,11 @@ public final class BillingApi {
   return consultationFees.collect(cmd(jwt,k),id(id),body);
  }
  @GetMapping("/worklists/unpriced") public Map<String,Object> unpriced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpriced(actor(jwt),offset,limit);}
+ @org.springframework.beans.factory.annotation.Autowired private BillingGaps gaps;
+ /** Before opening: active tests, examinations and medicines that have no price in force. */
+ @GetMapping("/worklists/without-price") public Map<String,Object> withoutPrice(@AuthenticationPrincipal Jwt jwt){return gaps.withoutPrice(actor(jwt));}
+ /** Prescriptions the doctor sent without a quantity: nothing can be charged until it is written. */
+ @GetMapping("/worklists/quantity-missing") public Map<String,Object> quantityMissing(@AuthenticationPrincipal Jwt jwt){return gaps.withoutQuantity(actor(jwt));}
 
  // ---- invoices and disputes
  @PostMapping("/accounts/{id}/invoices") public Map<String,Object> draft(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.draftInvoice(cmd(jwt,k),id(id));}

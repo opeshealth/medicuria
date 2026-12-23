@@ -41,17 +41,20 @@ const P={
  },
  labCritical(body){
   const items=arr(body,"notifications");if(!items)return null;
-  return items.filter(r=>r&&isId(r.notificationId)&&isId(r.patientId)).map(r=>({id:r.notificationId,patientId:r.patientId.toLowerCase(),interpretation:str(r.interpretation),status:str(r.status)??"",at:time(r.createdAt),dueAt:time(r.dueAt),escalated:!!r.escalatedAt,critical:true}));
+  return items.filter(r=>r&&isId(r.notificationId)&&isId(r.patientId)).map(r=>({id:r.notificationId,sourceId:isId(r.orderId)?r.orderId.toLowerCase():null,patientId:r.patientId.toLowerCase(),interpretation:str(r.interpretation),status:str(r.status)??"",at:time(r.createdAt),dueAt:time(r.dueAt),escalated:!!r.escalatedAt,critical:true}));
  },
  labResults(body){
   const items=arr(body,"orders");if(!items)return null;
-  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,patientId:r.patientId.toLowerCase(),priority:str(r.priority),status:str(r.status)??"",at:time(r.acceptedAt)??time(r.requestedAt),critical:false}));
+  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,sourceId:r.orderId.toLowerCase(),versionRef:isId(r.latestReportId)?r.latestReportId.toLowerCase():null,
+   // A colleague confirmed reading the report: it is done for the others, while the doctor who asked keeps it until they read it themselves.
+   readByColleague:r.reportAcknowledged===true&&r.orderedByMe===false,
+   patientId:r.patientId.toLowerCase(),priority:str(r.priority),status:str(r.status)??"",at:time(r.acceptedAt)??time(r.requestedAt),critical:false}));
  },
  imagingResults(body){
   // The imaging service (M12) answers in camelCase (requestId); earlier code read request_id, which dropped every result, critical ones too.
   // Both spellings are read, so a result is never lost to its field names.
   const items=arr(body,"items")?.map(camelKeys);if(!items)return null;
-  return items.filter(r=>r&&isId(r.requestId)&&isId(r.patientId)).map(r=>({id:r.versionId??r.requestId,patientId:r.patientId.toLowerCase(),procedure:str(r.procedureDisplay),modality:str(r.modalityCode),at:time(r.verifiedAt),critical:r.criticalFinding===true}));
+  return items.filter(r=>r&&isId(r.requestId)&&isId(r.patientId)).map(r=>({id:r.versionId??r.requestId,sourceId:r.requestId.toLowerCase(),versionRef:isId(r.versionId)?r.versionId.toLowerCase():null,patientId:r.patientId.toLowerCase(),procedure:str(r.procedureDisplay),modality:str(r.modalityCode),at:time(r.verifiedAt),critical:r.criticalFinding===true}));
  },
  notes(body){
   const items=arr(body,"items");if(!items)return null;
@@ -199,9 +202,16 @@ export function assignedPatients(assigned,placements={},now=new Date()){
  return myPatients((assigned??[]).filter(e=>e.responsibleIsMe||e.onMyCareTeam),placements,now);
 }
 
+/** Laboratory orders this doctor has not reviewed yet in exactly this version (clinical-core V1172, the inbox's own rule): a corrected report comes back. */
+export function notReviewed(labResults,reviewsBody){
+ const kept=arr(reviewsBody,"items");
+ if(!labResults||!kept)return labResults;
+ const done=new Set(kept.filter(v=>v&&v.source==="LAB").map(v=>String(v.sourceId).toLowerCase()+(typeof v.versionRef==="string"?v.versionRef.toLowerCase():"")));
+ return labResults.filter(r=>!done.has(r.sourceId+(r.versionRef??"")));
+}
 /** Results to review, critical first, then oldest first (the longest-waiting result is reviewed first). */
 export function resultsToReview({labCritical,labResults,imagingResults}){
- const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).map(r=>({...r,source:"lab"}))];
+ const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).filter(r=>!r.readByColleague).map(r=>({...r,source:"lab"}))];
  return rows.sort((a,b)=>Number(b.critical)-Number(a.critical)||(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
 
@@ -420,6 +430,11 @@ export const shortRef=id=>typeof id==="string"?id.slice(0,8).toUpperCase():"";
 
 // Workflow codes shown as short words. Unknown codes are shown humanised, never dropped.
 const CODES={
+ // What was read of a record ("Who opened this record").
+ "patient:read":["Identity and contacts","Identité et contacts"],"chart:read":["Visit record","Dossier de la visite"],"chart_history:read":["History of the visit record","Historique du dossier de la visite"],
+ "note:read":["Clinical notes","Notes cliniques"],"observation:read":["Vital signs and measurements","Constantes et mesures"],"diagnosis:read":["Diagnoses","Diagnostics"],
+ "lab_result:read":["Laboratory results","Résultats de laboratoire"],"imaging_report:read":["Imaging reports","Comptes rendus d’imagerie"],
+ "medication:read":["Medicines","Médicaments"],"allergy:read":["Allergies","Allergies"],"nursing:read":["Nursing work","Soins infirmiers"],
  ACTIVE:["Active","Actif"],DISCHARGE_PLANNED:["Discharge planned","Sortie prévue"],
  REQUESTED:["Requested","Demandé"],CONFIRMED:["Confirmed","Confirmé"],ARRIVED:["Arrived","Arrivé"],FULFILLED:["Seen","Vu"],CANCELLED:["Cancelled","Annulé"],NO_SHOW:["Did not attend","Absent"],
  DRAFT:["Draft","Brouillon"],AUTHORIZED:["Authorised","Autorisé"],HELD:["Held","Suspendu"],SENT:["Sent","Envoyé"],ACCEPTED:["Accepted","Accepté"],REJECTED:["Rejected","Refusé"],TRANSFERRED:["Transferred","Transféré"],ATTENDED:["Attended","Pris en charge"],

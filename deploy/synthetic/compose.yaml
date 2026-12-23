@@ -259,6 +259,8 @@ services:
       MEDICURIA_AUDIT_DB_USERNAME: medicuria_audit_runtime
       MEDICURIA_AUDIT_OIDC_ISSUER: *issuer
       MEDICURIA_AUDIT_OIDC_AUDIENCE: medicuria-synthetic-audit
+      # Hours after which an unconfirmed copy of the departments no longer opens the log to a head of department (audit-activity-log.json).
+      MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS: ${MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS:-24}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: audit-core } }
 
@@ -379,6 +381,7 @@ services:
       # whose secrets pre-date this setting must receive them first (they are all required once the first address is set).
       MEDICURIA_M19_CAPTURE_CLINICAL_JDBC_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
       MEDICURIA_M19_CAPTURE_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
+      MEDICURIA_M19_CAPTURE_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
       MEDICURIA_M19_CAPTURE_DB_USERNAME: medicuria_m19_capture_reader
       # Document store (V1140, owner decision 19 Dec 2026): images and attachments are kept on the hospital backup drive or server.
       MEDICURIA_DOCUMENT_STORE_ROOT: /mnt/medicuria-documents
@@ -519,6 +522,7 @@ services:
       MEDICURIA_SPECIALTY_DB_USERNAME: medicuria_specialty_runtime
       MEDICURIA_SPECIALTY_OIDC_ISSUER: *issuer
       MEDICURIA_SPECIALTY_OIDC_AUDIENCE: medicuria-synthetic-specialty
+      MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES: ${MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES:-PSYCHIATRY}
       MEDICURIA_M17_ENABLED: ${MEDICURIA_M17_ENABLED:-}
       MEDICURIA_M17_AUTHORIZATION_REF: ${MEDICURIA_M17_AUTHORIZATION_REF:-}
     volumes:
@@ -533,6 +537,23 @@ services:
     network_mode: none
     entrypoint: ["sh", "/init/gen-authority.sh", "audit-relay"]
     volumes: ["authority:/authority", "./init:/init:ro"]
+
+  # Connects the relay to every source of its registry, also on a stack that already runs (init/audit-links.sh). Safe to run again.
+  audit-links-init:
+    logging: *logs
+    profiles: [workers]
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    user: "0:0"
+    networks: [backend]
+    entrypoint: ["sh", "/init/audit-links.sh"]
+    volumes:
+      - secrets:/secrets
+      - authority:/authority:ro
+      - ./init:/init:ro
+      - ../../services:/services:ro
+    depends_on:
+      audit-relay-authority: { condition: service_completed_successfully }
+      db-init: { condition: service_completed_successfully }
 
   analytics-feed-authority:
     logging: *logs
@@ -551,8 +572,14 @@ services:
     image: medicuria-synthetic/audit-relay
     environment:
       MEDICURIA_AUDIT_RELAY_CONFIG: /run/medicuria/relay.json
+      # Most records sent to the log per second, so a backlog never loads the server (registers/facility-settings.d/audit-activity-log.json).
+      MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND: ${MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND:-25}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: audit-relay } }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      oidc-issuer: { condition: service_healthy }
+      audit-links-init: { condition: service_completed_successfully }
 
   # Counts operational outbox events for M28. Sources stay unverified until M28 maker-checker registers and approves them; no contract or source is invented here.
   analytics-feed:

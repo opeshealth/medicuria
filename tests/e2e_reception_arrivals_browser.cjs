@@ -283,7 +283,9 @@ async function register(page, lang, s) {
   const attrs = sql(CLIN, `SELECT count(*) FROM patient_identity_attributes WHERE patient_id='${s.patientId}'`);
   if (Number(attrs) < 3) throw new Error(`only ${attrs} contact/address/ID attributes were kept`);
   // With ?arrival= the desk returns to Confirm identity with the patient chosen.
-  await page.waitForURL(u => u.searchParams.get("desk") === "identify" && u.searchParams.get("patient") === s.patientId, { timeout: 15000 });
+  // The address names the desk only; the patient travels in the history entry (lib/patient-context/plain-address.ts).
+  await page.waitForURL(u => u.searchParams.get("desk") === "identify" && !u.searchParams.has("patient"), { timeout: 15000 });
+  await page.waitForFunction(id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, { timeout: 15000 });
 }
 async function registerReplay(page, lang, s) {
   const again = await replay(page, s.regCap);

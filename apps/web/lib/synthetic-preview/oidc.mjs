@@ -127,7 +127,7 @@ function grantsForPersona(persona, roleId) {
     ],
     reliability: ["m40:read", "m40:incident_manage", "m40:backup_verify"],
     fleet: ["m39:read", "m39:cell_manage"],
-    audit: ["m34:read", "m34:export_request", "m34:hold_read", "m34:retention_request"],
+    audit: ["m34:read", "m34:export_request", "m34:hold_read", "m34:retention_request", "m34:activity_all"],
     specialty: ["m17:read", "m17:write"],
     nutrition: ["m26:read", "m26:delivery_read", "m26:order_prescribe"],
     portal: ["m18:read", "m18:support", "m18:patient_self"],

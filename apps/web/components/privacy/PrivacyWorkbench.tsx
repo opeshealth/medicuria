@@ -213,6 +213,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   if(!selected){setError(t.noSelection);return;}
   setDecisionTried(true);
   if(action==="verify"&&!uuidValid(form.evidenceId)){setError(t.invalid);return;}
+  const limits=action==="close"&&approve&&(selected.category==="RESTRICTION"||selected.category==="OBJECTION");
   const needsReason=action==="close"||(action==="review"&&!approve);
   if(needsReason&&!wordsOk(form.reason)){setError(t.invalid);return;}
   const body=action==="verify"
@@ -223,7 +224,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   const patientName=name(selected.subject_ref);
   const confirmed=action==="verify"||await ask(
    action==="revoke"?{title:gov[lang].revokeTitle,patientName,message:gov[lang].revokeConfirm,confirmLabel:t.revoke,tone:"danger"}
-   :action==="close"?{title:gov[lang].closeCaseTitle,patientName,message:gov[lang].closeCaseConfirm,confirmLabel:t.closed,tone:"danger"}
+   :action==="close"?{title:gov[lang].closeCaseTitle,patientName,message:limits?gov[lang].limitConfirm:gov[lang].closeCaseConfirm,confirmLabel:approve?t.closed:gov[lang].refuseCase,tone:"danger"}
    :action==="activate"?{title:t.activate,patientName,message:conflicting?t.conflicts:t.activateConfirm,confirmLabel:t.activate,tone:"primary"}
    :approve?{title:t.approveTitle,patientName,message:t.noClinical,confirmLabel:t.review,tone:"primary"}
    :{title:t.denyTitle,patientName,message:t.reasonName+": "+form.reason.trim()+".",confirmLabel:t.deny,tone:"danger"});
@@ -391,7 +392,8 @@ function PrivacyContent({screen}:{screen:Screen}){
    {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
     <div className="form-stack">
      {reasonInput}
-     <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button></div>
+     <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button>
+      {selected.category!=="INCIDENT"&&<Button icon={X} disabled={busy} onClick={()=>void stateAction("close",false)}>{gov[lang].refuseCase}</Button>}</div>
     </div>
    </Panel>}
    {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open}>

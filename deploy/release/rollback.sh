@@ -2,6 +2,8 @@
 # Puts the services back on the images that ran before a deploy. Images only: the database is NEVER rolled back here.
 #   deploy/release/rollback.sh --target demo|live [--state <backup-dir>/release-previous-<stamp>.env]
 # Without --state the newest release-previous-*.env in the backup dir is used. deploy.sh calls this by itself when a swap fails.
+# PREVIOUS_STACK        -> the compose folder those services were started from; used when it is still there, else the folder of this script
+# PAYMENT_RULES_NEW=1   -> the database asks for a payment check the earlier clinical service cannot write: payment-rules.sql switches it off
 # PREVIOUS_MODE=images  -> recreate with compose.images.yaml and MEDICURIA_IMAGE_TAG=<PREVIOUS_TAG> (pulled earlier, still on disk)
 # PREVIOUS_MODE=local   -> recreate without compose.images.yaml, on the locally built medicuria-synthetic/* images
 set -euo pipefail
@@ -10,7 +12,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET=${2:?}; shift 2 ;;
     --state) STATE_FILE=${2:?}; shift 2 ;;
-    *) sed -n '2,6p' "$0"; exit 2 ;;
+    *) sed -n '2,8p' "$0"; exit 2 ;;
   esac
 done
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -36,6 +38,10 @@ fi
 [ -r "$STATE_FILE" ] || { echo "no previous-state file found in $BACKUP_DIR" >&2; exit 1; }
 PREVIOUS_MODE=$(sed -n 's/^PREVIOUS_MODE=//p' "$STATE_FILE")
 PREVIOUS_TAG=$(sed -n 's/^PREVIOUS_TAG=//p' "$STATE_FILE")
+NEW_STACK=$STACK
+PREVIOUS_STACK=$(sed -n 's/^PREVIOUS_STACK=//p' "$STATE_FILE")
+if [ -n "$PREVIOUS_STACK" ] && [ -f "$PREVIOUS_STACK/compose.yaml" ]; then STACK=$PREVIOUS_STACK; fi
+STATE_FILE=$(cd "$(dirname "$STATE_FILE")" && pwd)/$(basename "$STATE_FILE")   # read after the change of folder below
 echo "rollback from $STATE_FILE: mode=$PREVIOUS_MODE ${PREVIOUS_TAG}"
 
 PROJECT=${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}
@@ -46,11 +52,15 @@ case " ${FILES[*]} " in *" compose.ha.yaml "*) ;; *)
   if docker volume inspect "${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}_pgdata" >/dev/null 2>&1; then FILES+=(compose.pgdata.yaml); fi ;;
 esac
 if [ -n "${MEDICURIA_BACKUP_NETWORK_DIR:-}" ]; then FILES+=(compose.backup-share.yaml); fi
+if [ -n "${MEDICURIA_BACKUP_OFFSITE_DIR:-}" ]; then FILES+=(compose.backup-offsite.yaml); fi
+if [ "${MEDICURIA_MEMORY_LIMITS:-0}" = 1 ]; then FILES+=(compose.limits.yaml); fi   # opt-in: the most memory each service may take
+if [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ]; then export MEDICURIA_IMAGE_PULL=never; fi
 DC=(docker compose -p "$PROJECT")
-for f in "${FILES[@]}"; do DC+=(-f "$f"); done
+stackfile() { if [ -f "$STACK/$1" ]; then echo "$1"; else echo "$NEW_STACK/$1"; fi; }   # an optional file the earlier release did not have yet
+for f in "${FILES[@]}"; do DC+=(-f "$(stackfile "$f")"); done
 case "$PREVIOUS_MODE" in
   images) [ -n "$PREVIOUS_TAG" ] || { echo "state has no PREVIOUS_TAG" >&2; exit 1; }
-          export MEDICURIA_IMAGE_TAG=$PREVIOUS_TAG; DC+=(-f compose.images.yaml) ;;
+          export MEDICURIA_IMAGE_TAG=$PREVIOUS_TAG; DC+=(-f "$(stackfile compose.images.yaml)") ;;
   local)  ;;
   *) echo "unknown PREVIOUS_MODE '$PREVIOUS_MODE'" >&2; exit 1 ;;
 esac
@@ -67,11 +77,16 @@ while IFS='=' read -r key value; do
   cur=$([ -n "$id" ] && docker inspect -f '{{.Image}}' "$id" || echo none)
   [ "$cur" = "$want" ] && continue
   echo "-- restore $svc (was ${value%@*})"
-  "${DC[@]}" up -d --no-build --no-deps --force-recreate --pull never "$svc" || { rc=1; continue; }
-  bash ./readiness.sh --wait 600 "$svc" || rc=1
+  "${DC[@]}" up -d --no-build --no-deps --force-recreate --pull never "$svc" </dev/null || { rc=1; continue; }
+  bash ./readiness.sh --wait 600 "$svc" </dev/null || rc=1
   now=$(docker inspect -f '{{.Image}}' "$("${DC[@]}" ps -q "$svc" | head -n1)")
   [ "$now" = "$want" ] || { echo "WARNING: $svc now runs $now, not the recorded $want (tag moved?)" >&2; rc=1; }
 done < "$STATE_FILE"
+if grep -q '^PAYMENT_RULES_NEW=1' "$STATE_FILE"; then
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
+    'PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -X -q -h postgres -U postgres -d clinical_synthetic_test -v mode=off -f -' < "$HERE/payment-rules.sql" \
+    || { echo "WARNING: the payment rules are still on: samples, scans and discharges are refused until they are switched off" >&2; rc=1; }
+fi
 if [ "$PREVIOUS_MODE" = images ]; then
   sed -i "s/^DEPLOYED_TAG=.*/DEPLOYED_TAG=$PREVIOUS_TAG/" "$BACKUP_DIR/release-state-$TARGET.env" 2>/dev/null || true
 else

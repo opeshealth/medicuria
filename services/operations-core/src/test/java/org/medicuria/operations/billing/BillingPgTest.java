@@ -120,9 +120,10 @@ final class BillingPgTest {
    for(int i=0;i+1<extra.length;i+=2)body.put((String)extra[i],extra[i+1]);
    return cashier.pay(c(a),body);
   }
-  /** A hospital setting of M19, as the administrator would save it. */
+  /** A hospital setting of M19, as the administrator would save it: a later value is a new version, never a deletion. */
   void setting(String key,int value){
-   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19',?,?::jsonb,?)",cell,fac,key,String.valueOf(value),UUID.randomUUID());
+   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19',?,?::jsonb,?) "+
+    "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1,updated_by=EXCLUDED.updated_by",cell,fac,key,String.valueOf(value),UUID.randomUUID());
   }
   Map<String,Object> invoice(UUID inv){return billing.invoiceDetail(clerk,inv);}
   long count(String table){return admin().queryForObject("SELECT count(*) FROM medicuria_operations."+table+" WHERE cell_id=? AND facility_id=?",Long.class,cell,fac);}
@@ -565,7 +566,12 @@ final class BillingPgTest {
   var d=f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","APPROVE"));
   assertEquals(800L,((Number)d.get("netMinor")).longValue());assertEquals(80L,((Number)d.get("taxMinor")).longValue());
   assertEquals(0,f.billing.pendingDiscounts(f.discounter).size());
-  code("invalid_state",()->f.billing.reverseCharge(f.c(f.clerk),id,f.m("reason","r")));   // only POSTED charges reverse
+  // a charge that is only calculated can be taken back (V1330): once, for good, and without a journal because it never reached the ledger
+  UUID early=f.id(f.billing.capture(f.c(f.clerk),f.m("accountId",acct.toString(),"chargeCode","CC1","quantity",1,"sourceKind","ORDER","sourceRef","d2")),"chargeId");
+  assertEquals("REVERSED",f.billing.reverseCharge(f.c(f.clerk),early,f.m("reason","entered in error")).get("status"));
+  assertEquals(0,f.count("m19_journals"));
+  code("invalid_state",()->f.billing.reverseCharge(f.c(f.clerk),early,f.m("reason","again")));
+  code("invalid_state",()->f.billing.post(f.c(f.clerk),early,f.m()));
   f.billing.post(f.c(f.clerk),id,f.m());
   assertTrue(chain(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m19_charges SET unit_price_minor=1 WHERE charge_id=?",id))).contains("m19_charge_frozen"));
   f.billing.reverseCharge(f.c(f.clerk),id,f.m("reason","entered in error"));
@@ -666,8 +672,8 @@ final class BillingPgTest {
   assertTrue(f.billing.invoices(spy,null,50).isEmpty());
   assertEquals(1,f.billing.invoices(f.clerk,null,50).size());
   assertEquals(0L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r' AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Long.class));
-  // 54 M19 tables (V1320 added m19_deposit_verifications) since the round-2/3 billing additions (expenses, deposits, folios, prints, ...), V1277 m19_arrival_payment_intents and V1279 m19_patient_arrivals; every one is FORCE RLS (checked above)
-  assertEquals(54L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
+  // 56 M19 tables (V1320 added m19_deposit_verifications, V1325 m19_discharge_releases, V1326 m19_correction_requests) since the round-2/3 billing additions (expenses, deposits, folios, prints, ...), V1277 m19_arrival_payment_intents and V1279 m19_patient_arrivals; every one is FORCE RLS (checked above)
+  assertEquals(56L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
   assertNotNull(other);assertNotNull(inv);
   // the runtime role neither owns objects nor bypasses RLS
   assertEquals(Boolean.FALSE,admin().queryForObject("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname='medicuria_operations_runtime'",Boolean.class));

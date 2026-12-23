@@ -4,7 +4,8 @@ import { AppText, Button } from '../components';
 import type { BadgeTone } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space, type } from '../theme';
-import { ApiError } from '../api/client';
+import { ApiError, currentRequestLanguage } from '../api/client';
+import { errorText, flagText } from '../consult/text';
 import { FEATURE_READY } from '../medicuria/features';
 import { P, useCan } from '../medicuria/permissions';
 import { useT, type G6Strings } from '../i18n/g6';
@@ -23,7 +24,8 @@ export function flagWord(t: G6Strings, f: LabFlag | null | undefined): { word: s
     case 'HH': return { word: t.critHigh, tone: 'danger' };
     case 'A': return { word: t.abnormal, tone: 'warning' };
     case 'AA': return { word: t.critical, tone: 'danger' };
-    default: return { word: t.normal, tone: 'success' };
+    case 'N': return { word: t.normal, tone: 'success' };
+    default: return { word: flagText(f, currentRequestLanguage()), tone: 'neutral' };
   }
 }
 
@@ -232,7 +234,7 @@ function ItemSection({ order, item, test, busy, act, compact }: {
 /** Full lab order in the result-entry layout: collect sample, enter results, verify (second technician), release. */
 export function LabOrderPanel({ number, onChanged }: { number: string; onChanged?: () => void }) {
   const t = useT();
-  const { palette, haptic } = useA11y();
+  const { palette, haptic, language } = useA11y();
   const { width } = useWindowDimensions();
   const compact = width < 768;
   const announce = useAnnounce();
@@ -267,7 +269,7 @@ export function LabOrderPanel({ number, onChanged }: { number: string; onChanged
       onChanged?.();
     } catch (e) {
       // Server enforces the second-technician rule: show its message as-is.
-      const msg = e instanceof ApiError ? errorMessage(e.data) ?? e.message : String(e);
+      const msg = (e instanceof ApiError ? errorMessage(e.data) : null) ?? errorText(e, language);
       setError(msg);
       announce(`${t.error}: ${msg}`);
     } finally {
@@ -304,9 +306,9 @@ export function LabOrderPanel({ number, onChanged }: { number: string; onChanged
           {order.clinical_notes ? ` · ${t.notes}: ${order.clinical_notes}` : ''}
         </AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (order.payment_status === 'paid') ? '#dcfce7' : '#fee2e2' }}>
-            <AppText variant="caption" weight="bold" color={(order.payment_status === 'paid') ? '#15803d' : '#b91c1c'}>{order.payment_status === 'paid' ? t.paid : t.notPaid}</AppText>
-          </View>
+          {order.payment_status ? <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (order.payment_status === 'paid') ? palette.successBg : palette.dangerBg }}>
+            <AppText variant="caption" weight="bold" color={(order.payment_status === 'paid') ? palette.success : palette.danger}>{order.payment_status === 'paid' ? t.paid : t.notPaid}</AppText>
+          </View> : null}
           {/* Print removed: it opened the old OPES /api/v1/lab/orders/{n}/print path, which Medicuria does not serve. */}
         </View>
         {error ? <AppText accessibilityRole="alert" color={palette.danger}>{t.error}: {error}</AppText> : null}

@@ -24,6 +24,7 @@ import {isEncounterNavigation} from "../../../components/encounters/encounter-co
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,listIn,drawnStyles} from "../../../components/nursing/NursePage";
 import {Bars,Ring,type ChartRow} from "../../../components/dashboards/nurse/NurseCharts";
 import {waitText} from "../../../lib/wait-text";
+import {fullAddress} from "../../../lib/patient-context/plain-address";
 import {ArrowDown,RefreshCcw,BedDouble,Check,ClipboardCheck,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RotateCcw,Siren,SlidersHorizontal,Stethoscope,TriangleAlert,UserRoundCheck,UserRoundPlus,Users,X} from "lucide-react";
 /** Drawn "Arrivals" ring: the patients in the queue by their state, in the order the states first appear. */
 function stateRows(labels:string[]):ChartRow[]{const m=new Map<string,number>();for(const l of labels)m.set(l,(m.get(l)??0)+1);return [...m.entries()];}
@@ -170,7 +171,7 @@ export default function TriageQueueWorkspace(){
    setRows(result);setTruncated(raw.truncated===true);setCanSend(raw.canSendToConsultation===true);setPhase("ready");setFailed(false);setLastOk(Date.now());
    if(!deepLinkApplied.current&&typeof window!=="undefined"){
     deepLinkApplied.current=true;
-    const params=new URLSearchParams(window.location.search);
+    const params=new URLSearchParams(fullAddress().search);
     const qCase=(params.get("case")??"").trim().toLowerCase();
     const qPat=(params.get("patient")??params.get("patientId")??takePatientHandoff()??"").trim().toLowerCase();
     const match=(uuid.test(qCase)?result.find(row=>row.caseId.toLowerCase()===qCase):undefined)

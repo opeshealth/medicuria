@@ -108,7 +108,7 @@ test("the Results inbox draws the Blood chip and the department under each resul
 test("a same-address task link on a drawn page opens the existing screen on its hand-over", () => {
   const more = read("apps/web/components/dashboards/doctor/DrawnMore.tsx");
   assert.match(more, /closest\?\.\("a\[data-patient-task\]"\)/);
-  assert.match(more, /if\(path!==window\.location\.pathname\)return;/);
+  assert.match(more, /if\(path!==fullAddress\(\)\.pathname\)return;/);
   assert.match(more, /const taken=takeActivePatient\(\);\n  if\(!taken\)return;\n  handOffActivePatient\(/);
   assert.match(more, /setMode\("task"\);/);
   assert.match(more, /<div onClick=\{sameAddressTask\}>\{drawn\}<\/div>/);
@@ -121,8 +121,8 @@ test("a failed, refused or signed-out laboratory status read is reported, never 
 
 test("total-doctor-pages round 2: My profile, the wired sub-lists and the page buttons",()=>{
  const route=read("apps/web/app/workforce/my-profile/page.tsx");
- assert.match(route,/PHYSICIAN_MENUS\.has\(dashboardProfile\(shellState\.roleProfile\)\?\?""\)\)return <><DoctorProfile\/><PrivacyNoticeLink\/><\/>;/,"doctors open the drawn profile, with the privacy notice under it");
- assert.match(route,/return <><MyProfile\/><PrivacyNoticeLink\/><\/>;/,"everyone else keeps My profile");
+ assert.match(route,/PHYSICIAN_MENUS\.has\(dashboardProfile\(shellState\.roleProfile\)\?\?""\)\)return <><DoctorProfile\/><ReportIncident\/><PrivacyNoticeLink\/><\/>;/,"doctors open the drawn profile, with the privacy notice under it");
+ assert.match(route,/return <><MyProfile\/><ReportIncident\/><PrivacyNoticeLink\/><\/>;/,"everyone else keeps My profile");
  const prof=read(DIR+"/DoctorProfile.tsx");
  for(const k of ["overview","card","schedule","leave","contract","pay","licence","privileges","signature","activity","preferences","security"])assert.match(prof,new RegExp('"'+k+'"'),"profile tab "+k);
  assert.match(prof,/call<Mine>\("GET","me\/profile"/,"the profile reads the staff record");

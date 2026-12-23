@@ -17,6 +17,8 @@ DC=(docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml -f compose.
 # The named database volume (once the database was moved to it) and the second backup place, as in deploy/release/deploy.sh.
 if docker volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then DC+=(-f compose.pgdata.yaml); fi
 if [ -n "${MEDICURIA_BACKUP_NETWORK_DIR:-}" ]; then DC+=(-f compose.backup-share.yaml); fi
+if [ -n "${MEDICURIA_BACKUP_OFFSITE_DIR:-}" ] && [ -f compose.backup-offsite.yaml ]; then DC+=(-f compose.backup-offsite.yaml); fi
+if [ "${MEDICURIA_MEMORY_LIMITS:-0}" = 1 ] && [ -f compose.limits.yaml ]; then DC+=(-f compose.limits.yaml); fi
 rc=0
 for svc in $("${DC[@]}" ps --services --status running); do
   img="ghcr.io/opeshealth/medicuria-$svc:pre-$SHA"
@@ -27,5 +29,12 @@ for svc in $("${DC[@]}" ps --services --status running); do
   "${DC[@]}" up -d --no-build --no-deps --force-recreate --pull never "$svc" || { rc=1; continue; }
   bash ./readiness.sh --wait 600 "$svc" || rc=1
 done
+# Only when that release brought them in (deploy.sh wrote it down): the earlier clinical service cannot write the payment check the database asks for.
+notes=$(grep -lF "before deploying $SHA" "${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}"/release-previous-*.env 2>/dev/null || true)
+if [ -n "$notes" ] && tr '\n' '\0' <<<"$notes" | xargs -0 grep -hq '^PAYMENT_RULES_NEW=1' 2>/dev/null; then
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
+    'PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -X -q -h postgres -U postgres -d clinical_synthetic_test -v mode=off -f -' < "$HERE/../release/payment-rules.sql" \
+    || { echo "WARNING: the payment rules are still on: samples, scans and discharges are refused until they are switched off" >&2; rc=1; }
+fi
 echo "rollback finished rc=$rc. The database was NOT restored; pre-release dumps are in /opt/medicuria/backups."
 exit "$rc"

@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState,type ReactNode} from "react";
+import {BedMark} from "../../ui/BedMark";
 import Link from "next/link";
 import {FilePen,FlaskConical,Pill as Pill2,Scissors,Search,Send,Siren,TriangleAlert,X,BedDouble,CalendarClock,ClipboardList} from "lucide-react";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -98,7 +99,7 @@ export function DoctorWorklistsView({data,state,lang,workArea,only="lists",now=n
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M05-S01"/>},
-    {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"&&!data.settled?t.loading:t.notConnected}</span>},
+    {key:"location",label:t.location,render:p=>p.location==="bed"?<span><BedMark/>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"&&!data.settled?t.loading:t.notConnected}</span>},
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
     {key:"status",label:t.status,render:p=><span className={styles.flags}><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>
      {p.responsibleIsMe?<Badge tone="good">{t.responsible}</Badge>:p.onMyCareTeam?<Badge>{t.careTeam}</Badge>:null}</span>},

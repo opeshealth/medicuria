@@ -28,10 +28,12 @@ GRANT SELECT (baby_number,written_at) ON maternity_births TO medicuria_m19_captu
 GRANT SELECT (tenant_id,facility_id,visit_id,pregnancy_id,visited_at) ON maternity_antenatal_visits TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,pregnancy_id,patient_id) ON maternity_pregnancies TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,patient_id,confirmed_at,sent_to_mortuary) ON death_confirmations TO medicuria_m19_capture_reader;
+-- The active tests of the laboratory, for the list of services without a price: code, name and state only.
+GRANT SELECT (tenant_id,facility_id,config_kind,test_code,display,status) ON lab_config_versions TO medicuria_m19_capture_reader;
 DO $p$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','death_confirmations'] LOOP
+ FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','death_confirmations','lab_config_versions'] LOOP
   EXECUTE format('DROP POLICY IF EXISTS m19_capture_read ON %I',t);
   EXECUTE format($q$CREATE POLICY m19_capture_read ON %I FOR SELECT TO medicuria_m19_capture_reader
    USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid)$q$,t);

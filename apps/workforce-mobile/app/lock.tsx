@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Image, Pressable, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Pressable, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { AppText, Button, Screen } from '../src/components';
@@ -10,6 +10,7 @@ import { G9_ICONS, Keypad, StrokeIcon, useConsole } from '../src/g9/ui';
 import { useT } from '../src/i18n/g1';
 import { useBT } from '../src/i18n/blockers';
 import { setLocked, signOut } from '../src/shell';
+import { HospitalSeal } from '../src/hospital/HospitalSeal';
 import { checkLockPin, getLockPin, isValidPin, setLockPin } from '../src/security/pin';
 
 function useClock() {
@@ -137,13 +138,7 @@ export default function LockScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.clinical }}>
       <Screen dark style={{ alignItems: 'center', justifyContent: 'center', gap: 0 }}>
-        <Image
-          source={require('../assets/medicuria-seal-white.png')}
-          style={{ width: seal, height: seal, marginTop: compact ? space(1) : tablet ? 0 : space(4) }}
-          resizeMode="contain"
-          accessible
-          accessibilityLabel="Medicuria"
-        />
+        <View style={{ marginTop: compact ? space(1) : tablet ? 0 : space(4) }}><HospitalSeal size={seal} white /></View>
         {slim ? null : (
           <>
             <AppText color={c.text} center accessibilityLabel={`${time}, ${date}`}

@@ -8,6 +8,7 @@
 import {useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {ChevronLeft,ChevronRight,Eye,type LucideIcon} from "lucide-react";
+import {WordIcon} from "../../ui/WordIcon";
 import {call,type Result} from "../../../lib/hr/client";
 import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {showTime} from "../../../lib/facility-profile";
@@ -115,7 +116,7 @@ export function NurseDocuments({lang}:{lang:Lang}){
  return <>
   <small>{w.docsLead}</small>
   <p className="cx-row end"><span className="cx-count">{ofText(lang,list.length,list.length)}</span></p>
-  <table className={listClass}><thead><tr><th scope="col">{w.document}</th><th scope="col">{w.paper}</th><th scope="col">{w.inPlatform}</th><th scope="col">{w.action}</th></tr></thead>
+  <table className={listClass}><thead><tr><th scope="col"><WordIcon words={w.document}/>{w.document}</th><th scope="col"><WordIcon words={w.paper}/>{w.paper}</th><th scope="col"><WordIcon words={w.inPlatform}/>{w.inPlatform}</th><th scope="col"><WordIcon words={w.action}/>{w.action}</th></tr></thead>
    <tbody>{list.slice(now*PAGE,now*PAGE+PAGE).map(x=><tr key={x.id}>
     <td data-label={w.document}><b>{lang==="fr"?x.fr:x.en}</b><small lang={lang==="fr"?"en":"fr"}>{lang==="fr"?x.en:x.fr}</small></td>
     <td data-label={w.paper}>{paper(x)}</td>

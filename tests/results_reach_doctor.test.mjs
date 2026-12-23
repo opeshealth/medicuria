@@ -1,0 +1,67 @@
+// A released result reaches the doctor who asked: the rules of the lists, the hand-over of one result, and the names both services must agree on.
+// The journey itself is tests/e2e_results_reach_doctor_browser.cjs.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
+import {handOffResult,resultId,takeResult} from "../apps/web/lib/dashboards/open-result.ts";
+
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8"),CORE="services/clinical-core/src/main/java/org/medicuria/";
+const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",V="33333333-3333-4333-8333-333333333333";
+const lab=(id,more={})=>({id,sourceId:id,versionRef:null,patientId:A,at:"2026-12-23T08:00:00Z",critical:false,...more});
+
+test("a reviewed order leaves My work, and a corrected report brings it back",()=>{
+ const seen={items:[{source:"LAB",sourceId:A,versionRef:V}]};
+ assert.deepEqual(notReviewed([lab(A,{versionRef:V}),lab(B)],seen).map(r=>r.id),[B]);
+ assert.deepEqual(notReviewed([lab(A,{versionRef:B})],seen).map(r=>r.id),[A],"another version is a new result");
+});
+test("when the reviews cannot be read nothing is hidden",()=>{
+ assert.equal(notReviewed([lab(A)],null).length,1);
+ assert.equal(notReviewed([lab(A)],{error:"unavailable"}).length,1);
+});
+test("a report a colleague has read is done for the covering doctor, not for the doctor who asked",()=>{
+ const rows=resultsToReview({labResults:[lab(A,{readByColleague:true}),lab(B,{readByColleague:false})]});
+ assert.deepEqual(rows.map(r=>r.id),[B]);
+});
+test("critical results stand first",()=>{
+ const rows=resultsToReview({labCritical:[lab(B,{critical:true,at:"2026-12-23T09:00:00Z"})],labResults:[lab(A)]});
+ assert.deepEqual(rows.map(r=>r.id),[B,A]);
+});
+test("one result is handed over once, and only an identifier is accepted",()=>{
+ handOffResult(A.toUpperCase());
+ assert.equal(takeResult(),A);
+ assert.equal(takeResult(),null,"read once");
+ handOffResult("../admin");
+ assert.equal(takeResult(),null);
+ assert.equal(resultId(A+"&x=1"),null);
+});
+test("the link of a message is a page and form the notification service accepts",()=>{
+ const relay=read(CORE+"laboratory/LabNotificationRelay.java"),imaging=read(CORE+"imaging/ImagingAlertRelay.java");
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java").match(/STAFF_PAGE\s*=\s*(?:java\.util\.regex\.)?Pattern\.compile\("((?:[^"\\]|\\.)*)"/);
+ assert.ok(java,"STAFF_PAGE is found");
+ const accepted=new RegExp("^(?:"+java[1].replace(/\\\\/g,"\\")+")$");
+ const page="/workforce/laboratory/critical-result-acknowledgement?result=",nurse="/workforce/laboratory/results?order=";
+ for(const [source,link] of [[relay,page],[relay,nurse],[imaging,page]]){
+  assert.ok(source.includes('"'+link+'"'),link);
+  assert.match(link+A,accepted);
+  assert.doesNotMatch(link+"x",accepted);
+ }
+ assert.doesNotMatch(imaging,/"NORMAL"/,"M37 has no severity NORMAL: such a message is refused");
+});
+test("the database admits exactly the events the laboratory writes, and each has words in both languages",()=>{
+ const notices=read(CORE+"laboratory/LabReadyNotices.java"),policy=read("services/clinical-core/db/runtime-authority/R1260__m11_results_ready_notices_runtime_scope.sql"),words=read("apps/web/lib/service-links.mjs");
+ const events=[...new Set([...notices.matchAll(/"(lab\.notice\.[a-z_]+)"/g)].map(m=>m[1]))].sort();
+ assert.equal(events.length,3);
+ assert.deepEqual([...new Set([...policy.matchAll(/'(lab\.notice\.[a-z_]+)'/g)].map(m=>m[1]))].sort(),events);
+ for(const e of events)assert.match(words,new RegExp('"'+e.replaceAll(".","\\.")+'":\\["[^"]+","[^"]+"\\]'));
+});
+test("validation tells the doctor; the release waits for that message and is then no second one",()=>{
+ assert.match(read(CORE+"laboratory/LabOrderService.java"),/LabReadyNotices\.validated\(/);
+ assert.match(read(CORE+"laboratory/LabNotificationRelay.java"),/"lab\.report\.released"\.equals\(e\.eventType\(\)\)&&backlog\.toldReady\([^;]+\)return;/);
+ assert.match(read(CORE+"laboratory/LabAlertBacklog.java"),/if\(found&&!told\)throw new ClinicalOutboxDispatcher\.Unavailable/);
+});
+test("the inbox reads again by itself and says when the result of a message is not in the lists",()=>{
+ const inbox=read("apps/web/components/dashboards/doctor/ResultsInbox.tsx");
+ assert.match(inbox,/useAutoRefresh\(/);
+ assert.equal(inbox.match(/notListed:"/g)?.length,2,"English and French");
+});

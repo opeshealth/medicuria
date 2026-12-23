@@ -25,5 +25,12 @@ function withReleaseTargets(config) {
   });
 }
 
-module.exports = ({ config }) => withReleaseTargets(config);
+// App updates over the internet come from Expo's servers, outside the country. A hospital's own build has them off and never contacts those servers: a new
+// version is installed as a new app. APP_OUTSIDE_UPDATES=1 at build time switches them on (test phones with invented data; or the hospital's choice,
+// then named in its privacy notice). registers/facility-settings.d/mobile-outside-services.json
+function outsideUpdates(config) {
+  return process.env.APP_OUTSIDE_UPDATES === '1' ? config : { ...config, updates: { enabled: false, checkAutomatically: 'NEVER' } };
+}
+
+module.exports = ({ config }) => withReleaseTargets(outsideUpdates(config));
 module.exports.RELEASE_TARGETS = RELEASE_TARGETS;

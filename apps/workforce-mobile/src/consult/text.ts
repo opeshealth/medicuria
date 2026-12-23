@@ -1,6 +1,8 @@
 /** EN/FR copy for the order panels and the results inbox, and plain words for service refusal codes. */
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
+import { NotInMedicuria } from '../medicuria/gateway';
+import { refusalWords } from '../drawn/wire/util';
 import { codeOf } from './orders';
 
 const en = {
@@ -30,6 +32,8 @@ const en = {
   tickInteractions: 'I checked the interactions with the patient’s other medicines (the system checked nothing)', tickUnknown: 'Cannot be known now: {what}. I prescribe knowing this.',
   noEncounter: 'This visit has no encounter yet. Start the consultation first.',
   // results inbox
+  noteFail: 'The note of this visit could not be read. Writing is blocked so that nothing already written is erased.', wardsFail: 'The wards could not be loaded.',
+  notLoaded: 'Could not be loaded.', high: 'high severity', low: 'low severity', 'unable-to-assess': 'severity cannot be assessed',
   myResults: 'My results', critical: 'Critical results', criticalNone: 'No open critical result.', ack: 'Acknowledge',
   readBack: 'I read the value back to the reporter and confirm it', note: 'Note (optional)', acked: 'Acknowledged.',
   expected: 'Results I am waiting for', expectedNone: 'No result is assigned to you.', due: 'Due', overdue: 'Overdue',
@@ -64,6 +68,8 @@ const fr: Strings = {
   recordAllergies: 'Cet hôpital demande d’abord le statut allergique. Enregistrez-le dans Allergies, puis revenez ici.',
   tickInteractions: 'J’ai vérifié les interactions avec les autres médicaments du patient (le système n’a rien vérifié)', tickUnknown: 'Ne peut pas être connu maintenant : {what}. Je prescris en le sachant.',
   noEncounter: 'Cette visite n’a pas encore de consultation. Démarrez d’abord la consultation.',
+  noteFail: 'La note de cette visite n’a pas pu être lue. L’écriture est bloquée pour ne pas effacer ce qui est déjà noté.', wardsFail: 'Les services n’ont pas pu être chargés.',
+  notLoaded: 'N’a pas pu être chargé.', high: 'gravité élevée', low: 'gravité faible', 'unable-to-assess': 'gravité non évaluable',
   myResults: 'Mes résultats', critical: 'Résultats critiques', criticalNone: 'Aucun résultat critique ouvert.', ack: 'Accuser réception',
   readBack: 'J’ai relu la valeur à l’émetteur et je la confirme', note: 'Note (facultatif)', acked: 'Réception enregistrée.',
   expected: 'Résultats attendus', expectedNone: 'Aucun résultat ne vous est attribué.', due: 'Échéance', overdue: 'En retard',
@@ -78,7 +84,7 @@ export function useConsultText(): ConsultText {
   return { ...(lang === 'fr' ? fr : en), lang };
 }
 
-/** Plain words for the codes the services return; an unknown code is shown as itself next to the generic message. */
+/** Plain words for the codes the services return; an unknown code gets the general words for a refusal. */
 const CODES: Record<string, [string, string]> = {
   no_encounter: [en.noEncounter, fr.noEncounter],
   not_permitted: ['Saved as a draft. Your account can prescribe but not authorise; someone who can authorise must send it to the pharmacy.', 'Enregistrée comme brouillon. Votre compte peut prescrire mais pas autoriser ; une personne habilitée doit l’envoyer à la pharmacie.'],
@@ -100,20 +106,44 @@ const CODES: Record<string, [string, string]> = {
   not_recipient: ['This result is addressed to another clinician.', 'Ce résultat est adressé à un autre clinicien.'],
   stale_version: ['Someone else changed this first. Reload and try again.', 'Quelqu’un d’autre l’a modifié avant vous. Rechargez et réessayez.'],
   invalid_request: ['The service refused the request as incomplete.', 'Le service a refusé la demande comme incomplète.'],
+  unavailable: ['No clear answer from the hospital. Send it again: it is not recorded twice.', 'Pas de réponse claire de l’hôpital. Envoyez de nouveau : rien n’est enregistré deux fois.'],
+  duplicate_active_entry: ['This allergy is already on the list.', 'Cette allergie est déjà sur la liste.'],
+  active_entries_exist: ['The list has active allergies. Correct them first.', 'La liste contient des allergies actives. Corrigez-les d’abord.'],
+  declared_state_conflict: ['The status chosen does not match the allergies on the list.', 'Le statut choisi ne correspond pas aux allergies de la liste.'],
+  uncoded_substance_not_allowed: ['This hospital only accepts substances from its own list. Record this allergy on the computer.', 'Cet hôpital n’accepte que les substances de sa liste. Enregistrez cette allergie sur l’ordinateur.'],
+  no_change: ['Nothing was changed.', 'Rien n’a été modifié.'],
+  stale_basis: ['The allergy list changed in the meantime. Close, read it again, then decide.', 'La liste d’allergies a changé entre-temps. Fermez, relisez-la, puis décidez.'],
+  entry_closed: ['This entry is closed and can no longer be changed.', 'Cette entrée est close et ne peut plus être modifiée.'],
+  separation_of_duties: ['At this hospital another person must do this step.', 'Dans cet hôpital, une autre personne doit faire cette étape.'],
+  results_incomplete: ['Some results of this order are not verified yet.', 'Des résultats de cette demande ne sont pas encore validés.'],
+  already_decided: ['A colleague has already decided this. Reload the list.', 'Un collègue a déjà pris cette décision. Rechargez la liste.'],
+  state_conflict: ['This step is not possible now. Reload the record. Some hospitals want a colleague to read a note before it is signed.', 'Cette étape n’est pas possible maintenant. Rechargez le dossier. Certains hôpitaux demandent qu’un collègue relise une note avant la signature.'],
+  order_state: ['This order can no longer be changed at this stage.', 'Cette demande ne peut plus être modifiée à ce stade.'],
 };
 
 export function codeText(code: string, lang: 'en' | 'fr'): string {
   const t = CODES[code];
   if (t) return t[lang === 'fr' ? 1 : 0];
-  return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
+  return lang === 'fr' ? 'L’hôpital a refusé cette demande. Vérifiez la saisie, puis réessayez.' : 'The hospital refused this. Check the entry, then try again.';
 }
 
-/** Message for any error: 403/503 keep the gateway's clear wording (permission / module not enabled); service codes get plain words. */
+/** Message for any error: a known service code gets its own words, everything else the general words for its status. Never a raw code or a technical message. */
 export function errorText(e: unknown, lang: 'en' | 'fr'): string {
   if (e instanceof ApiError) {
-    if (e.status === 403 || e.status === 503 || e.status === 0) return e.message;
-    const code = codeOf(e);
-    return code === 'unavailable' ? e.message : codeText(code, lang);
+    const code = codeOf(e), own = code === 'unavailable' ? undefined : CODES[code];
+    return own && e.status >= 400 && e.status < 500 ? own[lang === 'fr' ? 1 : 0] : refusalWords(e.status, e.message, lang === 'fr');
   }
-  return e instanceof Error ? e.message : String(e);
+  if (e instanceof NotInMedicuria) return lang === 'fr' ? 'Ceci n’est pas encore disponible sur le téléphone.' : 'This is not available on the phone yet.';
+  return lang === 'fr' ? 'Une erreur est survenue. Réessayez.' : 'Something went wrong. Try again.';
+}
+
+/** How the laboratory judged a result against the reference values. Only a value the service found within them is called normal. */
+export function flagText(flag: unknown, lang: 'en' | 'fr'): string {
+  const s = String(flag ?? '').toLowerCase(), pick = (e: string, f: string) => (lang === 'fr' ? f : e);
+  if (s.includes('crit') || s === 'hh' || s === 'll' || s === 'aa') return pick('CRITICAL', 'CRITIQUE');
+  if (s.startsWith('outside') || s === 'a') return pick('OUTSIDE NORMAL VALUES', 'HORS DES VALEURS NORMALES');
+  if (s === 'h' || s === 'high') return pick('HIGH', 'ÉLEVÉ');
+  if (s === 'l' || s === 'low') return pick('LOW', 'BAS');
+  if (s.startsWith('within') || s === 'n' || s === 'normal') return 'Normal';
+  return pick('Not compared with normal values', 'Non comparé aux valeurs normales');
 }

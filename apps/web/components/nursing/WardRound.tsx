@@ -15,6 +15,8 @@
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {BedMark} from "../ui/BedMark";
+import {WordIcon} from "../ui/WordIcon";
 import {CloudOff,ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowLeftRight,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,LogOut,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
 import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -235,10 +237,10 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
     <thead><tr>
      {([["bed",t.wardAndBed],["patient",t.patient],["inFor",t.inFor],["toCheck",t.toCheck],["last",t.lastEntry]] as [SortKey,string][]).map(([k,label])=>
       <th scope="col" key={k} aria-sort={sort.key===k?(sort.dir===1?"ascending":"descending"):undefined}><button type="button" className={styles.sortBtn} onClick={()=>setSort(s=>({key:k,dir:s.key===k?-s.dir as 1|-1:1}))}>{label}<ArrowUpDown aria-hidden="true"/></button></th>)}
-     <th scope="col">{t.action}</th>
+     <th scope="col"><WordIcon words={t.action}/>{t.action}</th>
     </tr></thead>
     <tbody>{shown.map(b=>{const p=plans.get(b.encounterId);return <tr key={b.bedId} data-ward-round-bed={b.bed}>
-     <td data-label={t.wardAndBed}><b className={styles.n}>{where(b)}</b></td>
+     <td data-label={t.wardAndBed}><b className={styles.n}><BedMark/>{where(b)}</b></td>
      <td data-label={t.patient}><b className={styles.n}>{nameOf(b.patientId)}</b></td>
      <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason?p.admissionReason+(dayOf(b.assignedAt)?" · "+fill(t.dayN,{n:String(dayOf(b.assignedAt))}):""):<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
      <td data-label={t.toCheck}>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>

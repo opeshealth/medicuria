@@ -30,6 +30,7 @@ import {LabScanDialog} from "./SidePanel";
 import {useKeepFocus} from "./use-keep-focus";
 import {pages,f,drawnOverrides} from "../lab-classes";
 import {Dw6} from "../../drawn/Dw6";
+import {fullAddress} from "../../../lib/patient-context/plain-address";
 import {SHELL_SCAN_EVENT} from "../../app-shell/AppShell";
 
 type Blocked=""|"off"|"setup"|"signin"|"denied";
@@ -103,11 +104,11 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  // An order, a critical result or a patient handed over by the dashboard or another page, or an order named in the address, opens once.
  useEffect(()=>{
   if(!isFlow(page))return;
-  const query=new URLSearchParams(window.location.search),asked=(query.get("order")??"").trim();
+  const query=new URLSearchParams(fullAddress().search),asked=(query.get("order")??"").trim();
   // The dashboard's quick actions: ?register=1 opens the register panel and ?scan=1 the scan panel. These words and an order reference are
   // then taken out of the address, so reloading does not open the panel again and no reference stays in the history or in a shared link.
   const wanted=start==="register"||query.get("register")==="1",scan=query.get("scan")==="1";
-  if(["register","scan","order"].some(k=>query.has(k))){for(const k of ["register","scan","order"])query.delete(k);const rest=query.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:""));}
+  if(["register","scan","order"].some(k=>query.has(k))){for(const k of ["register","scan","order"])query.delete(k);const rest=query.toString();window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:""));}
   const task=ENTRY[page].map(x=>takeLabTask(x)).find(Boolean);
   const critical=page==="results"?takeCriticalNotification():null;
   // Read last in the address and once in memory; the request panel then gets the same patient and visit.

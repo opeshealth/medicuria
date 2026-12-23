@@ -24,6 +24,7 @@
       "clinical_read_audit",
       "clinical_workflow_rules",
       "clinical_order_flow_settings",
+      "service_payment_checks",
       "clinical_safety_settings",
       "hospital_*",
       "m39_*",
@@ -87,6 +88,7 @@
         "admission_*",
         "encounter_outcomes",
         "death_confirmations",
+        "death_civil_registrations",
         "discharge_payment_checks",
         "encounter_worklist_index",
         "practitioner_*",
@@ -235,7 +237,7 @@
         "imaging_*"
       ],
       "dependsOn": [
-        "M01"
+        "M01", "M04"
       ]
     },
     {

@@ -49,6 +49,12 @@
                     "type": "boolean",
                     "description": "Only while theatre_readiness_check is 0. The other fields are then not needed."
                   },
+                  "paymentOverrideReason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "V1336. While M19 procedures_wait_for_payment is 1, an elective case of a patient who is neither admitted nor an emergency becomes ready only once billing calls it settled; otherwise 409 payment_required or payment_price_missing. With this reason it goes on unpaid, stored on the case and audited (READY_WITHOUT_PAYMENT)."
+                  },
                   "identityConfirmed": {
                     "type": "boolean"
                   },

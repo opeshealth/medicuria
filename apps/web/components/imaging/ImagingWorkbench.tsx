@@ -12,7 +12,8 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {useFacilityProfile} from "../../lib/facility-profile";
+import {imagingTime as showTime,useImagingSettings} from "../../lib/imaging/department-settings";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
@@ -39,10 +40,12 @@ import {imagingPrintPath} from "../../lib/imaging/print";
 import {asksPregnancy,needsPregnancyReason,PREGNANCY_ANSWERS,protocolQuestions} from "../../lib/imaging/screening";
 import styles from "./imaging.module.css";
 import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
+import {PAYMENT_REFUSALS,paymentKind} from "../../lib/payment-state";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
 import {ImagingShell} from "../imaging-drawn/ImagingShell";
 import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup,StudyRecordParts,type StoredMeasurement} from "../imaging-drawn/ReportKit";
 import {NcField,NO_STORE_WHY,OrderExtras} from "../imaging-drawn/DrawnExtras";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address";
 import {Card as DwCard,Head as DwHead} from "../drawn-work/DrawnWork";
 /** FINAL-doctor.html (13 Dec): the drawn column icons of the imaging lists, by column key. */
 const COL_ICON:Record<string,LucideIcon>={patient:User,exam:ScanLine,number:Hash,modality:LayoutDashboard,priority:CircleAlert,screening:ShieldCheck,state:ListChecks,action:MousePointerClick,time:Clock};
@@ -55,7 +58,7 @@ const I={size:20,"aria-hidden":true};
  * Every list loads when its screen opens and refreshes itself; a row opened on one screen is carried to the next step with its patient. */
 export type Screen="M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S05"|"M12-S06"|"M12-S07";
 type Locale="en"|"fr";
-type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string;/** Safety questions at arrival: null when they were not asked. */arrivalScreening?:string|null;screeningConfirmReason?:string|null};
+type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string;/** Safety questions at arrival: null when they were not asked. */arrivalScreening?:string|null;/** Not paid yet and not checked in (V1249). */paymentHolds?:boolean;paymentState?:string;arrivedAt?:string|null;screeningConfirmReason?:string|null};
 type Acquisition={studyInstanceUid:string;outcome:string;numberOfSeries:number;numberOfInstances:number;contrastGiven?:boolean|null;contrastAgent?:string|null;contrastVolumeMl?:string|null;ctdiVolMgy?:string|null;dlpMgyCm?:string|null;dapGyCm2?:string|null;fluoroSeconds?:number|null};
 type Report={versionId:string;versionNo:number;kind:string;status:string;findings:string;impression:string;comparison:string;criticalFinding:boolean;authorId:string;rowVersion:number;verifiedBy:string|null;amendmentReasonCode:string|null;amendsVersionId?:string|null;criticalDefinitionId?:string|null;returnReasonCode?:string|null};
 type Detail=Row&{screeningAnswers?:Record<string,unknown>;bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:Acquisition|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
@@ -167,8 +170,9 @@ const dict={
 } as const;
 type Text={[K in keyof typeof dict["en"]]:string};
 const initialForm=()=>({request:"",patient:"",encounter:"",procSystem:"LOCAL",procCode:"",procDisplay:"",modality:"",priority:"ROUTINE",indication:"",contrast:false,screenOutcome:"",screenWhy:"",answers:{} as Record<string,string>,
-  appointment:"",day:"",reasonText:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
+  appointment:"",day:"",reasonText:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",machine:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",unpaidWhy:"",findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
 type FormState=ReturnType<typeof initialForm>;
+type MachineChoice={machineId:string;name:string;room:string;modalityCode:string;stateCode:string};
 const reportKey=(f:Pick<FormState,"findings"|"impression"|"comparison"|"critical"|"criticalDef"|"amends"|"amendReason">)=>JSON.stringify([f.findings,f.impression,f.comparison,f.critical,f.criticalDef,f.amends,f.amendReason]);
 const EMPTY_REPORT=reportKey(initialForm());
 const blankReport={findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""};
@@ -205,7 +209,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  // The menu opens the imaging settings at ?view=settings on the study screen (audit W5-10); there is no settings tab, so the page never repeats the sidebar.
  const address=useSearchParams();
  const settingsView=screen==="M12-S05"&&address?.get("view")==="settings";
- useFacilityProfile();
+ useFacilityProfile();const rules=useImagingSettings();
  const [lang,setLang]=useShellLanguage();const t:Text=dict[lang];
  // Questions asked while a record is open use that dialog's own bar (no stacked modal).
  const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
@@ -219,6 +223,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const [failures,setFailures]=useState<Record<string,ReadFailure|null>>({});
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null);
  const [slots,setSlots]=useState<Slot[]|null>(null),[slotsFailure,setSlotsFailure]=useState<ReadFailure|null>(null);
+ const [machines,setMachines]=useState<MachineChoice[]|null>(null);
  const [target,setTarget]=useState<{id:string;mode:"book"|"acquire"}|null>(null),[tried,setTried]=useState("");
  const [tab,setTab]=useState("all"),[search,setSearch]=useState(""),[modalityFilter,setModalityFilter]=useState("");
  const [state,setState]=useState<"open"|"signin"|"forbidden"|"dark"|"cell">("open");
@@ -243,7 +248,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(handed)setF(previous=>({...previous,patient:handed.patient,encounter:handed.encounter}));
   setSeeded(true);
  },[screen]);
- useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(!dirty.current&&!pending.current)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;event.preventDefault();event.stopImmediatePropagation();void confirmDiscard().then(ok=>{if(ok){dirty.current=false;location.assign(anchor.href);}});};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(!dirty.current&&!pending.current)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=linkAddress(anchor);if(next.origin===location.origin&&next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash)return;event.preventDefault();event.stopImmediatePropagation();void confirmDiscard().then(ok=>{if(ok){dirty.current=false;location.assign(anchor.href);}});};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
  const set=<K extends keyof FormState>(k:K)=>(v:FormState[K])=>{if(pending.current)return;if(k==="request")detailEpoch.current++;setF(previous=>({...previous,[k]:v}));};
  /** A refusal that concerns the whole screen (no session, no permission, imaging switched off) replaces its content. */
  const gate=useCallback((status:number,error:string,wholeScreen=false)=>{
@@ -270,6 +275,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(screen==="M12-S01")jobs.push(read<ResultRow>("results","worklists/results",setResults,quiet));
   // Open critical findings: a refusal of this list (for example a role without imaging:read) never closes the screen.
   if(screen==="M12-S01")jobs.push(read<AlertRow>("alerts","critical-alerts?state=open",setAlerts,quiet,false));
+  // The machine register, to name the machine used; a refusal of it never closes the screen.
+  if(screen==="M12-S04")jobs.push(read<MachineChoice>("machines","worklists/machines",setMachines,quiet,false));
   if(screen==="M12-S02"&&!quiet)jobs.push(read<ConfigRow>("protocols","config/screening-protocols",active(setProtocols),false));
   if(screen==="M12-S06"&&!quiet)jobs.push(read<ConfigRow>("definitions","config/critical-finding-definitions",active(setDefinitions),false,false),read<ConfigRow>("templates","config/report-templates",active(setTemplates),false,false));
   await Promise.all(jobs);
@@ -325,7 +332,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };
  const invalid=(form:string)=>{setTried(form);setNotice(t.invalid);};
- const resetTarget=()=>{slotTicket.current++;arrival.current=null;setTarget(null);setSlots(null);setSlotsFailure(null);setTried("");setF(previous=>({...previous,appointment:"",day:"",modality:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",reasonText:""}));};
+ const resetTarget=()=>{slotTicket.current++;arrival.current=null;setTarget(null);setSlots(null);setSlotsFailure(null);setTried("");setF(previous=>({...previous,appointment:"",day:"",modality:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",machine:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",reasonText:""}));};
  const choose=(r:Row,mode:"book"|"acquire")=>{resetTarget();setNotice("");setTarget({id:r.requestId,mode});};
  const chosen=rows?.find(r=>r.requestId===target?.id)??null;
  const acquiredModality=chosen?.modalityCode||"";
@@ -394,12 +401,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const acquire=(r:Row)=>{
   const series=Number(f.series),instances=Number(f.instances),at=new Date(f.performed),fluoro=f.fluoro.trim()?Number(f.fluoro):null;
   const given=f.contrastGiven==="yes"?true:f.contrastGiven==="no"?false:null;
-  if(!Number.isInteger(series)||series<0||!Number.isInteger(instances)||instances<0||Number.isNaN(at.getTime())||!f.identity
+  if(!Number.isInteger(series)||series<0||!Number.isInteger(instances)||instances<0||Number.isNaN(at.getTime())||!f.identity||rules.machineRequired&&!f.machine
    ||r.contrastRequired&&given===null||given===true&&!f.contrastAgent.trim()||![f.contrastVolume,f.ctdi,f.dlp,f.dap].every(decimalOk)||fluoro!==null&&(!Number.isInteger(fluoro)||fluoro<0||fluoro>86400)){invalid("acquire");return;}
   // The study reference and modality come from the request and its worklist entry on the server; nothing is typed.
   void run("requests/"+r.requestId+"/acquire",{outcome:f.outcome,numberOfSeries:series,numberOfInstances:instances,performedAt:at.toISOString(),identityConfirmed:true,expectedVersion:r.version,
-   ...(given!==null?{contrastGiven:given}:{}),...(given&&f.contrastAgent.trim()?{contrastAgent:f.contrastAgent.trim()}:{}),...(given&&f.contrastVolume.trim()?{contrastVolumeMl:decimal(f.contrastVolume)}:{}),
-   ...(f.ctdi.trim()?{ctdiVolMgy:decimal(f.ctdi)}:{}),...(f.dlp.trim()?{dlpMgyCm:decimal(f.dlp)}:{}),...(f.dap.trim()?{dapGyCm2:decimal(f.dap)}:{}),...(fluoro!==null?{fluoroSeconds:fluoro}:{})},resetTarget);
+   ...(f.machine?{machineId:f.machine}:{}),...(given!==null?{contrastGiven:given}:{}),...(given&&f.contrastAgent.trim()?{contrastAgent:f.contrastAgent.trim()}:{}),...(given&&f.contrastVolume.trim()?{contrastVolumeMl:decimal(f.contrastVolume)}:{}),
+   ...(f.ctdi.trim()?{ctdiVolMgy:decimal(f.ctdi)}:{}),...(f.dlp.trim()?{dlpMgyCm:decimal(f.dlp)}:{}),...(f.dap.trim()?{dapGyCm2:decimal(f.dap)}:{}),...(fluoro!==null?{fluoroSeconds:fluoro}:{}),...(f.unpaidWhy.trim().length>2?{paymentOverrideReason:f.unpaidWhy.trim()}:{})},resetTarget);
  };
  const launch=async()=>{
   if(!detail||pending.current)return;pending.current=true;const generation=scopeEpoch.current,requested=detail.requestId;setBusy(true);setNotice("");
@@ -624,9 +631,15 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field label={t.series} lang={lang} required><input id="im-ser" type="number" min={0} max={10000} step={1} inputMode="numeric" value={f.series} onChange={e=>set("series")(e.target.value)}/></Field>
      <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} step={1} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
      <FacilityDateTimeInput id="im-at" label={t.performed} lang={lang} required value={f.performed} onChange={set("performed")}/>
+     {/* A walk-in who was not checked in meets the payment check here. */}
+     {chosen.paymentHolds===true&&!chosen.arrivedAt&&<><p className="form-note" role="note"><strong>{PAYMENT_REFUSALS[paymentKind(chosen)==="price"?"payment_price_missing":"payment_required"][lang==="fr"?1:0]}</strong></p>
+      <Field label={lang==="fr"?"Examiner sans paiement : écrivez le motif":"Scan unpaid: write the reason"} lang={lang}><input id="im-unpaid" value={f.unpaidWhy} maxLength={500} autoComplete="off" onChange={e=>set("unpaidWhy")(e.target.value)}/></Field></>}
      {chosen.arrivalScreening===null&&<p className="form-note" role="note"><strong>{lang==="fr"?"Les questions de sécurité n’ont pas été posées à l’arrivée.":"The safety questions were not asked at arrival."}</strong> {lang==="fr"?"Posez-les avant l’examen (Arrivées, Dépistage de sécurité).":"Ask them before the scan (Arrivals, Safety screening)."}</p>}
      <CheckField id="im-id" label={t.identity} lang={lang} required checked={f.identity} onChange={set("identity")} error={need("acquire",f.identity)}/>
-     <NcField lang={lang} label={["Machine used","Appareil utilisé"]} why={NO_STORE_WHY}/>
+     <Field label={lang==="fr"?"Appareil utilisé":"Machine used"} lang={lang} required={rules.machineRequired} error={need("acquire",!rules.machineRequired||!!f.machine)}
+      hint={machines?.length===0?(lang==="fr"?"Aucun appareil enregistré. Ajoutez-les dans Salles et appareils.":"No machine is registered. Add them on Rooms and machines."):failures.machines?(lang==="fr"?"La liste des appareils n’a pas pu être lue.":"The machine list could not be read."):undefined}>
+      <select id="im-mc" value={f.machine} onChange={e=>set("machine")(e.target.value)}><option value="">{t.notAnswered}</option>
+       {(machines??[]).filter(m=>m.stateCode!=="OUT_OF_SERVICE"&&(!acquiredModality||m.modalityCode===acquiredModality)).map(m=><option key={m.machineId} value={m.machineId}>{m.name} ({m.room})</option>)}</select></Field>
      <NcField lang={lang} label={["Consumable used","Consommable utilisé"]} why={["record it on Contrast and consumables","enregistrez-le dans Contraste et consommables"]}/>
     </FormSection>
     <FormSection legend={t.contrastGiven} columns={2} note={chosen.contrastRequired?t.contrastRequiredNote:undefined}>

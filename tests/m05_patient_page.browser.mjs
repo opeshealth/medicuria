@@ -118,6 +118,23 @@ try{
    // The drawn band (owner's final drawings, 13 Dec) keeps the name and the allergy in sight; every other fact opens under it with "Full record".
    await card.getByRole("heading",{name:"Hervé Fotsing"}).waitFor({timeout:15000});
    await card.getByText(/Penicillin/).first().waitFor();
+   // The consultation opens on the drawn page (2-doctor.html): its cards, no page heading, one finish button in the bar at the foot.
+   assert.deepEqual(await page.locator("[data-consult-card]").evaluateAll(l=>l.map(x=>x.getAttribute("data-consult-card"))),["triage","vitals","safety","note","dx","rx","lab","img","blood"],lang+" "+width+": the drawn cards in the drawn order");
+   assert.equal(await page.getByRole("tab").count(),0,"the tabs are in the full record");
+   const sideways=()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+   assert.ok(await sideways()<=0,lang+" "+width+": the consultation page does not scroll sideways");
+   if(shots)await page.screenshot({path:path.join(shots,`consultation-one-page-${lang}-${width}.png`),fullPage:true});
+   const finishName=lang==="fr"?"Signer et terminer":"Sign and finish";
+   assert.equal(await page.getByRole("button",{name:finishName,exact:true}).count(),1,"one finish button");
+   assert.equal(await page.locator(".cvw-actions").getByRole("button",{name:finishName,exact:true}).count(),1,"finish sits in the action row");
+   // Step view: six real steps with Next and Back, then back to one page.
+   await page.locator("[data-step-view]").click();
+   assert.equal(await page.locator("[data-step]").count(),6);
+   await page.locator("[data-step-next]").click();
+   assert.equal(await page.locator('[data-step="1"]').getAttribute("aria-current"),"step");
+   assert.equal(await page.locator('[data-consult-card="note"]').count(),1);assert.equal(await page.locator('[data-consult-card="triage"]').count(),0);
+   assert.ok(await sideways()<=0,lang+" "+width+": the step view does not scroll sideways");
+   await page.locator("[data-step-view]").click();
    const more=card.getByRole("button",{name:lang==="fr"?"Dossier complet":"Full record",exact:true});
    assert.equal(await more.getAttribute("aria-expanded"),"false","the other facts start folded");
    await more.click();
@@ -131,8 +148,6 @@ try{
    assert.match(t,lang==="fr"?/il y a 1 h \d+ min/:/1 h \d+ min ago/,"arrival reads how long ago");
    assert.equal(await page.locator("[data-patient-context]").getByText("Hervé Fotsing").count(),0,"no second patient banner above the card");
    assert.equal(await page.getByRole("button",{name:lang==="fr"?"Changer de patient":"Change patient"}).count(),1,"change patient stays");
-   assert.equal(await page.getByRole("button",{name:lang==="fr"?"Terminer la consultation":"Finish consultation",exact:true}).count(),1,"one finish button");
-   assert.ok(await page.locator(".cvw-actions").getByRole("button",{name:lang==="fr"?"Terminer la consultation":"Finish consultation",exact:true}).count()===1,"finish sits in the action row");
    await page.locator(".cvw-reason").getByText(lang==="fr"?/Fever|Fièvre/:/Fever and headache/).first().waitFor();
    assert.match(await page.locator(".cvw-vitals").innerText(),lang==="fr"?/en hausse depuis 37.2/:/up from 37.2/,"temperature trend");
    assert.equal(await card.locator('img[alt]').count(),1,"QR code with alt text");

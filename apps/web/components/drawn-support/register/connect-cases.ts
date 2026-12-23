@@ -50,7 +50,7 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
  for(const id of stepIds){
   const own=conn.act?.[id];
   act[id]=async(row,input,ctx)=>{
-   if(isCase(row))return done(await io.step(row.key,{expectedVersion:row.version,step:id,note:str(input.why).trim()||null}));
+   if(isCase(row))return done(await io.step(row.key,{expectedVersion:row.version,step:id,note:str(input.why).trim()||null,...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{})}));
    if(own)return own(row,input,ctx);
    return {ok:false,error:"use_working_screen",status:409};
   };

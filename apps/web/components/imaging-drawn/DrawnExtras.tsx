@@ -119,15 +119,16 @@ export {BookOpen,ClipboardCheck,FilePen,Pencil,Printer,Settings,Users};
 export const WORKFLOW_RULES:{key:string;label:W;def:boolean}[]=[
  {key:"m12.workflow.riskyScreeningSecondPerson",label:["A risky screening is reviewed by someone other than the requester","Un dépistage à risque est revu par une autre personne que le demandeur"],def:false},
  {key:"m12.workflow.onlyOrderingDoctorAcknowledges",label:["Only the ordering doctor may acknowledge","Seul le médecin demandeur peut accuser réception"],def:false},
- {key:"m12.workflow.paymentBeforeScan",label:["Payment before the scan (never for emergencies)","Paiement avant l’examen (jamais pour les urgences)"],def:false},
+ {key:"m12.workflow.paymentBeforeScan",label:["An outpatient pays before the scan (never an emergency or an admitted patient)","Un patient externe paie avant l’examen (jamais une urgence ni un patient hospitalisé)"],def:true},
  {key:"m12.workflow.sonographerPreliminaryReports",label:["Sonographer writes preliminary echography reports","Le sonographe rédige les comptes rendus échographiques préliminaires"],def:true},
  {key:"m12.workflow.scanAfterArrival",label:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"],def:true},
  {key:"m12.workflow.arrivalQuestionsRequired",label:["No scan before the safety questions are asked at arrival","Pas d’examen avant les questions de sécurité à l’arrivée"],def:false},
+ {key:"m12.acquisition.machineRequired",label:["The machine used is named when a scan is recorded","L’appareil utilisé est indiqué lors de l’enregistrement d’un examen"],def:false},
 ];
 export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unknown}}){
  const [edit,setEdit]=useState(false);
  // V870: the rules are stored on the imaging settings version and changed in the settings form below; shown here as read.
- const short=(k:string)=>k.replace("m12.workflow.","");
+ const short=(k:string)=>k.replace(/^m12\.\w+\./,"");
  const live=values&&WORKFLOW_RULES.every(r=>typeof values[short(r.key)]==="boolean");
  const why:W=["the imaging service in use does not return these rules yet; installation default shown","le service d’imagerie en service ne renvoie pas encore ces règles ; valeur d’installation affichée"];
  return <>

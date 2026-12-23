@@ -116,11 +116,11 @@ public final class ImagingHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied","forbidden","separation_of_duties","not_recipient"->403;
    case "not_found"->404;
-   case "payment_required"->409;
+   case "payment_required","payment_price_missing"->409;
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","patient_deceased","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
         "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired","vetting_required","critical_unacknowledged","alert_closed","already_arrived","already_released","insufficient_stock","arrival_screening_not_cleared","arrival_screening_required","machine_out_of_service"->409;
    case "invalid_request","invalid_review","invalid_screening","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
-        "configuration_not_active","screening_protocol_not_configured","screening_incomplete","screening_reason_required","contrast_answer_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured","read_back_required","receiver_required","invalid_attempt","invalid_vetting","invalid_check_in","invalid_release","invalid_repeat_reject","invalid_measurement","invalid_price_request","invalid_settings","invalid_filter","invalid_machine","invalid_maintenance","invalid_badge","invalid_stock"->422;
+        "configuration_not_active","screening_protocol_not_configured","screening_incomplete","screening_reason_required","contrast_answer_required","machine_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured","read_back_required","receiver_required","invalid_attempt","invalid_vetting","invalid_check_in","invalid_release","invalid_repeat_reject","invalid_measurement","invalid_price_request","invalid_settings","invalid_filter","invalid_machine","invalid_maintenance","invalid_badge","invalid_stock"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable
   };
  }
@@ -222,10 +222,11 @@ public final class ImagingHttpHandler implements HttpHandler {
       reply(x,svc.recordCriticalAttempt(a,uuid(body.get("commandId")),UUID.fromString(m.group(1)),text(body,"methodCode"),text(body,"outcomeCode"),optUuid(body,"reachedStaffId"),now),"attemptId",rid);
      }
     }else if(isSettingsCmd){
-     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode","riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired"));
-     ImagingJdbc.WorkflowRules rules=body.containsKey("riskyScreeningSecondPerson")||body.containsKey("onlyOrderingDoctorAcknowledges")||body.containsKey("paymentBeforeScan")||body.containsKey("sonographerPreliminaryReports")||body.containsKey("scanAfterArrival")||body.containsKey("arrivalQuestionsRequired")
+     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode","riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired","dateLocale"));
+     ImagingJdbc.WorkflowRules rules=body.containsKey("riskyScreeningSecondPerson")||body.containsKey("onlyOrderingDoctorAcknowledges")||body.containsKey("paymentBeforeScan")||body.containsKey("sonographerPreliminaryReports")||body.containsKey("scanAfterArrival")||body.containsKey("arrivalQuestionsRequired")||body.containsKey("machineRequired")||body.containsKey("dateLocale")
       ?new ImagingJdbc.WorkflowRules(bool(body,"riskyScreeningSecondPerson"),bool(body,"onlyOrderingDoctorAcknowledges"),bool(body,"paymentBeforeScan"),bool(body,"sonographerPreliminaryReports"),
-       body.containsKey("scanAfterArrival")?(Boolean)bool(body,"scanAfterArrival"):null,body.containsKey("arrivalQuestionsRequired")?(Boolean)bool(body,"arrivalQuestionsRequired"):null):null;
+       body.containsKey("scanAfterArrival")?(Boolean)bool(body,"scanAfterArrival"):null,body.containsKey("arrivalQuestionsRequired")?(Boolean)bool(body,"arrivalQuestionsRequired"):null,
+       body.containsKey("machineRequired")?(Boolean)bool(body,"machineRequired"):null,optText(body,"dateLocale")):null;
      send(x,201,ImagingJson.render(svc.changeImagingSettings(a,uuid(body.get("commandId")),integer(body,"ackMinutes"),optText(body,"escalateToRoleCode"),bool(body,"vettingRequired"),text(body,"reasonCode"),rules,now)),rid);
     }else if(isMachines){
      allow(body,Set.of("commandId","code","name","room","modalityCode"),Set.of("model","serialNumber","aeTitle","nextServiceDate"));
@@ -286,10 +287,10 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "acquire"->{
     // The study reference and modality default to the ones on the scanner worklist; contrast and dose are what the technologist records (W5-07).
     // Item 119: machineId (optional) names the machine used, from the department's machine register.
-    allow(b,Set.of("commandId","outcome","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of("studyInstanceUid","modalityCode","contrastGiven","contrastAgent","contrastVolumeMl","ctdiVolMgy","dlpMgyCm","dapGyCm2","fluoroSeconds","rejectedCount","rejectReasonCode","machineId"));
+    allow(b,Set.of("commandId","outcome","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of("studyInstanceUid","modalityCode","contrastGiven","contrastAgent","contrastVolumeMl","ctdiVolMgy","dlpMgyCm","dapGyCm2","fluoroSeconds","rejectedCount","rejectReasonCode","machineId","paymentOverrideReason"));
     var acquired=svc.acquire(a,uuid(b.get("commandId")),id,new ImagingJdbc.AcquisitionInput(optText(b,"studyInstanceUid"),text(b,"outcome"),optText(b,"modalityCode"),integer(b,"numberOfSeries"),
       integer(b,"numberOfInstances"),instant(b,"performedAt"),bool(b,"identityConfirmed"),b.get("contrastGiven")==null?null:bool(b,"contrastGiven"),optText(b,"contrastAgent"),
-      decimal(b,"contrastVolumeMl"),decimal(b,"ctdiVolMgy"),decimal(b,"dlpMgyCm"),decimal(b,"dapGyCm2"),b.get("fluoroSeconds")==null?null:integer(b,"fluoroSeconds"),b.get("rejectedCount")==null?null:integer(b,"rejectedCount"),optText(b,"rejectReasonCode")),integer(b,"expectedVersion"),optUuid(b,"machineId"),now);
+      decimal(b,"contrastVolumeMl"),decimal(b,"ctdiVolMgy"),decimal(b,"dlpMgyCm"),decimal(b,"dapGyCm2"),b.get("fluoroSeconds")==null?null:integer(b,"fluoroSeconds"),b.get("rejectedCount")==null?null:integer(b,"rejectedCount"),optText(b,"rejectReasonCode")),integer(b,"expectedVersion"),optUuid(b,"machineId"),optText(b,"paymentOverrideReason"),now);
     svc.afterScheduleChange(a,id);reply(x,acquired,"acquisitionId",rid);}
    // Item 118: the safety screening asked again when the patient arrives, and the reviewer's decision on one sent for review.
    case "arrival-screening"->{
@@ -312,8 +313,8 @@ public final class ImagingHttpHandler implements HttpHandler {
     allow(b,Set.of("commandId"),Set.of("note"));
     reply(x,svc.resend(a,uuid(b.get("commandId")),id,optText(b,"note"),now),"requestId",rid);}
    case "check-in"->{
-    allow(b,Set.of("commandId","expectedVersion","nameConfirmed","dobConfirmed","examConfirmed","preparation"),Set.of("paymentReceiptRef"));
-    reply(x,svc.checkIn(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.CheckInInput(bool(b,"nameConfirmed"),bool(b,"dobConfirmed"),bool(b,"examConfirmed"),text(b,"preparation"),optText(b,"paymentReceiptRef")),now),"requestId",rid);}
+    allow(b,Set.of("commandId","expectedVersion","nameConfirmed","dobConfirmed","examConfirmed","preparation"),Set.of("paymentReceiptRef","paymentOverrideReason"));
+    reply(x,svc.checkIn(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.CheckInInput(bool(b,"nameConfirmed"),bool(b,"dobConfirmed"),bool(b,"examConfirmed"),text(b,"preparation"),optText(b,"paymentReceiptRef"),optText(b,"paymentOverrideReason")),now),"requestId",rid);}
    case "no-show"->{
     allow(b,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
     var missed=svc.noShow(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),text(b,"reasonCode"),now);

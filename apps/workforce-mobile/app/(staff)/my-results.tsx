@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { AppText, Badge, Card, CriticalAlert, ListRow, RowAction, StateView, Watermark } from '../../src/components';
+import { currentRequestLanguage } from '../../src/api/client';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
@@ -19,7 +20,7 @@ import { errorText, useConsultText, type ConsultText } from '../../src/consult/t
 
 type Part<T> = { kind: 'loading' } | { kind: 'ok'; items: T[] } | { kind: 'fail'; message: string };
 const short = (id: string) => id.slice(0, 8).toUpperCase();
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(currentRequestLanguage() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 function PartState<T>({ p, empty, loading, onRetry }: { p: Part<T>; empty: string; loading: string; onRetry: () => void }) {
   if (p.kind === 'loading') return <StateView kind="loading" message={loading} />;

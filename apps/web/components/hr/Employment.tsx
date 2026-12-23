@@ -17,6 +17,7 @@ import {useEffect,useRef,useState} from "react";
 import {call,newKey,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Staff={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean;terminationDate:string|null;
@@ -68,7 +69,7 @@ function Inner(){
   leaveTitle:"Leave this page?",leaveHelp:"Save your changes or discard them before leaving.",leaveDiscard:"Discard and leave",
   keep:"Keep editing",discard:"Discard and switch"
  };
- useEffect(()=>{const id=new URLSearchParams(window.location.search).get("staffId")??"";if(UUID_RE.test(id))setStaffId(id);},[]);
+ useEffect(()=>{const id=new URLSearchParams(fullAddress().search).get("staffId")??"";if(UUID_RE.test(id))setStaffId(id);},[]);
  const org=useLoad<any>(s=>call("GET","organisation",{signal:s}),[]);
  const found=useLoad<Page<any>>(s=>q.trim().length>=2?call("GET","staff",{signal:s,query:{q:q.trim(),size:8}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:8,total:0}}),[q]);
  const rec=useLoad<Staff>(s=>staffId?call("GET",`staff/${staffId}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[staffId,done]);
@@ -118,8 +119,8 @@ function Inner(){
    if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
    const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;
    if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||(anchor.target&&anchor.target!=="_self"))return;
-   const next=new URL(anchor.href,window.location.href);
-   if(next.href===window.location.href||(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash))return;
+   const next=linkAddress(anchor);
+   if(next.href===fullAddress().href||(next.origin===location.origin&&next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash))return;
    if(!pending.current&&!dirty)return;
    event.preventDefault();event.stopImmediatePropagation();
    if(!pending.current)setLeaveTo(next.href);

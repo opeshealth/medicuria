@@ -27,7 +27,11 @@ final class CancelledServicesPgTest {
   UUID account(){return host.admin().queryForObject("SELECT account_id FROM medicuria_operations.m19_accounts WHERE facility_id=? AND patient_ref=?",UUID.class,f.fac,patient);}
   String item(String column){return host.admin().queryForObject("SELECT "+column+" FROM medicuria_operations.m19_billable_items WHERE facility_id=? AND source_ref=?",String.class,f.fac,test);}
   String charge(){return host.admin().queryForObject("SELECT status FROM medicuria_operations.m19_charges WHERE facility_id=? AND source_ref=?",String.class,f.fac,test.toString());}
-  UUID bill(OperationWorkflow.Actor cashier){return f.id(f.billing.payableInvoice(f.c(cashier),account(),f.m("expectedMinor",2200)),"invoiceId");}
+  /** Making the bill payable also issues it: the cashier's job holds m19:issue as well. */
+  UUID bill(OperationWorkflow.Actor cashier){
+   var desk=new OperationWorkflow.Actor(cashier.actor(),f.cell,f.fac,Set.of("m19:cashier","m19:issue","m19:read"));
+   return f.id(f.billing.payableInvoice(f.c(desk),account(),f.m("expectedMinor",2200)),"invoiceId");
+  }
   @SuppressWarnings("unchecked") List<Map<String,Object>> toCorrect(){return (List<Map<String,Object>>)cancelled.toCorrect(f.cashierA,0,50).get("items");}
  }
 
@@ -73,10 +77,12 @@ final class CancelledServicesPgTest {
  @Test void whoPostsAChargeMayCollectItUnlessTheHospitalSaysNo(){
   ready();var f=host.new Fx(false).configured();UUID account=f.account();f.postedCharge(account,"CC1",2);
   var one=new OperationWorkflow.Actor(f.clerk.actor(),f.cell,f.fac,Set.of("m19:cashier","m19:issue","m19:read"));
+  assertEquals("ISSUED",f.billing.payableInvoice(f.c(one),account,f.m()).get("status"),"as shipped");
+  UUID next=f.account();f.postedCharge(next,"CC1",2);
   f.setting("cashier_collects_own_posted_charges",0);
-  code("maker_checker_violation",()->f.billing.payableInvoice(f.c(one),account,f.m()));
-  host.admin().update("DELETE FROM medicuria_operations.facility_settings WHERE facility_id=? AND setting_key='cashier_collects_own_posted_charges'",f.fac);
-  assertEquals("ISSUED",f.billing.payableInvoice(f.c(one),account,f.m()).get("status"));
+  code("maker_checker_violation",()->f.billing.payableInvoice(f.c(one),next,f.m()));
+  f.setting("cashier_collects_own_posted_charges",1);
+  assertEquals("ISSUED",f.billing.payableInvoice(f.c(one),next,f.m()).get("status"));
  }
  @Test void theRefusedPartOfAClaimReturnsToThePatientOrIsWrittenOff(){
   ready();

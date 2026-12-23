@@ -21,7 +21,7 @@ for (const [desk, d] of Object.entries(acts.desks)) {
       if (a.only && !a.only.includes(desk)) continue;
       if (a.not && a.not.includes && a.not.includes(desk)) continue;
       const form = { title: a.label, submit: a.label, fields: a.fields.map((f) => ({ l: f.l, ty: f.ty, req: f.req || undefined, o: f.o })) };
-      (a.top || !s.hasRows ? page.buttons : page.rowButtons).push({ label: a.label, form, ...(a.danger ? { danger: true } : {}) });
+      (a.top || !s.hasRows ? page.buttons : page.rowButtons).push({ label: a.label, act: -1, form, ...(a.danger ? { danger: true } : {}) });
       have.add(en(a.label)); added++;
     }
   }
@@ -43,7 +43,7 @@ for (const [key, page] of Object.entries(spec.screens)) {
   const have = new Set([...page.buttons, ...page.rowButtons].map((b) => en(b.label)));
   for (const a of extra.buttons) {
     if (have.has(en(a.label))) continue;
-    page.buttons.unshift({ label: a.label, form: { title: a.label, submit: a.label, fields: a.fields } });
+    page.buttons.unshift({ label: a.label, act: -1, form: { title: a.label, submit: a.label, fields: a.fields } });
     added++;
   }
 }

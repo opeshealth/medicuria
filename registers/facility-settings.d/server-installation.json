@@ -1,0 +1,74 @@
+[
+ {
+  "key": "m40.server.secondBackupPlace",
+  "module": "M40",
+  "labelEn": "Second place for the nightly backup",
+  "labelFr": "Second emplacement de la sauvegarde de nuit",
+  "type": "string",
+  "default": "",
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "after_restart",
+  "basis": "Common practice: three copies, two kinds of storage, one away from the building. The installation asks for it or for a written choice to start without.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_BACKUP_NETWORK_DIR or MEDICURIA_BACKUP_OFFSITE_DIR. No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_BACKUP_NETWORK_DIR or MEDICURIA_BACKUP_OFFSITE_DIR. Pas d'écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m40.server.restartHungPerHour",
+  "module": "M40",
+  "labelEn": "Restarts an hour of a service that no longer answers (0 = never)",
+  "labelFr": "Redémarrages par heure d'un service qui ne répond plus (0 = jamais)",
+  "type": "integer",
+  "default": 3,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "after_restart",
+  "basis": "A service that hangs comes back without a person at night; the limit keeps a broken one from restarting all day.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_RESTART_HUNG_MAX (restart-unhealthy.sh --install). No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_RESTART_HUNG_MAX (restart-unhealthy.sh --install). Pas d'écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m40.server.memoryLimits",
+  "module": "M40",
+  "labelEn": "Memory limit for each service (1 = on, 0 = off)",
+  "labelFr": "Limite de mémoire pour chaque service (1 = activé, 0 = désactivé)",
+  "type": "integer",
+  "default": 0,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "after_restart",
+  "basis": "On for a new hospital, so one faulty service cannot stop the server. Off on an installation made before, until its real use was measured. The values are MEDICURIA_MEM_LIMIT_HOT, _PRIORITY, _WORKER, _SMALL and _WEB.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_MEMORY_LIMITS. No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_MEMORY_LIMITS. Pas d'écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  }
+ }
+]

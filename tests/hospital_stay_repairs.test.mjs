@@ -1,5 +1,6 @@
 // The hospital stay repairs (V1240, V1241), read from the source: what a signed order, a death, a discharge taken back and a handover must do.
 import test from "node:test";
+import {wardDietRequest} from "../apps/web/lib/nutrition/client.ts";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
@@ -39,4 +40,11 @@ test("new visits, arrivals and orders are refused for a deceased patient",()=>{
  assert.match(read("services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java"),/cancelForDeath\(a,key,req\.patientRef\(\)\)/);
  // Brought in dead is a death too: the backfill and the trigger of V1241 mark both outcomes.
  assert.equal(read("services/clinical-core/db/migration/V1241__m01_patient_death_mark.sql").match(/code IN \('DECEASED','DEAD_ON_ARRIVAL'\)/g)?.length,2);
+});
+test("the kitchen sees the diet the ward wrote until a newer order answers it",()=>{
+ const at="2026-12-23T08:00:00Z",later="2026-12-23T09:00:00Z";
+ assert.equal(wardDietRequest({wardDiet:" ",wardDietAt:at}),null);
+ assert.deepEqual(wardDietRequest({orderId:null,wardDiet:"No salt",wardDietAt:at}),{text:"No salt",ordered:false});
+ assert.deepEqual(wardDietRequest({orderId:"x",approvedAt:at,wardDiet:"No salt",wardDietAt:later}),{text:"No salt",ordered:true});
+ assert.equal(wardDietRequest({orderId:"x",approvedAt:later,wardDiet:"No salt",wardDietAt:at}),null);
 });

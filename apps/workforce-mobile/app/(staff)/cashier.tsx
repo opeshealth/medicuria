@@ -1,8 +1,9 @@
 /** CashierTablet design: navy header with shift KPIs, "Waiting to pay" list, invoice detail with method tiles. */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
+import { toMinor } from '../../src/money/units';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, radius, space, colors, type as typeScale } from '../../src/theme';
 import { ApiError } from '../../src/api/client';
@@ -12,12 +13,13 @@ import {
 } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
 import { amount, KButton, KField, KI, KIcon, KMessage, KPanel, KPill, KScreen, Seal, Tone, useKit , usePoll } from '../../src/g7/kit';
-import { ICON, StaffTabBar, type Tab } from '../../src/g8/console';
+import { ICON } from '../../src/g8/console';
 import { useT } from '../../src/i18n/g7';
 
 import { FEATURE_READY } from '../../src/medicuria/features';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { CoverageView, DailyReportButton, DiscountPanel, FindBill, ReceiptPanel, ShiftPanel } from '../../src/cashier/panels';
+import { plain, tenderName } from '../../src/drawn/wire/money/kit';
 import { useCashierT } from '../../src/cashier/i18n';
 
 type Method = 'mobile_money' | 'cash' | 'insurance';
@@ -58,9 +60,9 @@ export default function Cashier() {
       setList(l);
       setReport(r);
     } catch (e) {
-      setMsg({ text: e instanceof Error ? e.message : t.error, error: true });
+      setMsg({ text: plain(e, cs.lang), error: true });
     }
-  }, [t.error]);
+  }, [cs.lang]);
   usePoll(load);
 
   const first = list?.[0]?.number;
@@ -71,16 +73,19 @@ export default function Cashier() {
   }, [tablet, inv, first]);
 
   const say = (text: string, error = false) => { setMsg({ text, error }); announce(text); };
-  const fail = (e: unknown) => {
-    if (e instanceof ApiError && e.status === 403) return say(t.waiveAdmin, true);
-    say(e instanceof Error ? e.message : t.error, true);
+  const fail = (e: unknown, sending = false) => {
+    if (pending === 'waive' && e instanceof ApiError && e.status === 403) return say(t.waiveAdmin, true);
+    say(plain(e, cs.lang, sending), true);
   };
 
   const open = async (number: string) => {
     setBusy(true); setMsg(null); setIntent(null); setReason(''); setAmountIn(''); setReference(''); setPending(null); setDiscounting(false); setReceiptId(null);
     try { setInv(await getInvoice(number)); } catch (e) { fail(e); } finally { setBusy(false); }
   };
+  const running = useRef(false);
   const run = async (fn: () => Promise<string>) => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     try {
       const text = await fn();
@@ -88,28 +93,32 @@ export default function Cashier() {
       say(text);
       if (inv) setInv(await getInvoice(inv.number).catch(() => inv));
       load();
-    } catch (e) { fail(e); } finally { setBusy(false); }
+    } catch (e) { fail(e, true); } finally { running.current = false; setBusy(false); }
   };
 
   const pay = () => run(async () => {
     if (method === 'insurance' && !reference.trim()) throw new Error(t.needRef);
-    const minor = amountIn.trim() ? Math.round(Number(amountIn.replace(/[\s  ]/g, '')) * 100) : undefined;
+    const minor = amountIn.trim() ? toMinor(amountIn, false, inv!.currency) : undefined;
     // Never fall back to "full amount" when the cashier typed something unreadable (e.g. "1,500").
-    if (minor !== undefined && !(Number.isFinite(minor) && minor > 0)) throw new Error(t.badAmount);
-    const p = await recordPayment(inv!.number, method === 'insurance' ? 'insurance' : 'cash', minor, reference.trim() || undefined);
+    if (minor === null) throw new Error(t.badAmount);
+    const p = await recordPayment(inv!.number, method === 'insurance' ? 'insurance' : 'cash', minor, method === 'insurance' ? reference.trim() : undefined);
     if (FEATURE_READY.cashierReceipt && p.payment_id) setReceiptId(p.payment_id);
     return `${t.paid} ${p.receipt_number} · ${p.display}`;
   });
   const momo = () => run(async () => {
-    if (!phone.trim()) throw new Error(t.needPhone);
-    setIntent(await requestMobileMoney(inv!.number, phone.trim(), provider));
-    return t.momoSent;
+    if (!phone.trim() && !reference.trim()) throw new Error(t.needPhone);
+    const i = await requestMobileMoney(inv!.number, phone.trim(), provider, reference);
+    setIntent(i);
+    if (i.status === 'failed') throw new Error(cs.momoFailed);
+    if (i.status !== 'succeeded') return t.momoSent;
+    if (FEATURE_READY.cashierReceipt) setReceiptId(String(i.id));
+    return `${t.paid} ${i.receipt_number ?? ''} · ${i.display}`;
   });
   const poll = () => run(async () => {
     const i = await getIntent(intent!.id);
     setIntent(i);
     if (FEATURE_READY.cashierReceipt && i.status === 'succeeded') setReceiptId(String(i.id));
-    return `${t.intentStatus}: ${i.status}${i.receipt_number ? ` · ${i.receipt_number}` : ''}${i.failure_reason ? ` · ${i.failure_reason}` : ''}`;
+    return `${t.intentStatus}: ${cs.momoStatus[i.status] ?? i.status}${i.receipt_number ? ` · ${i.receipt_number}` : ''}`;
   });
   const settle = () => run(async () => {
     if (!reason.trim()) throw new Error(t.needReason);
@@ -131,11 +140,6 @@ export default function Cashier() {
   const nav = language === 'fr'
     ? { home: 'Caisse', claims: 'Réclamations', alerts: 'Alertes', me: 'Profil' }
     : { home: 'Cashier', claims: 'Claims', alerts: 'Alerts', me: 'Me' };
-  const tabs: Tab[] = [
-    { label: nav.home, icon: KI.cash, on: true, go: () => undefined },
-    { label: nav.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-    { label: nav.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-  ];
 
   const header = (
     <View style={{ backgroundColor: k.hc ? colors.white : k.p.clinicalNavy, borderWidth: k.hc ? 2 : 0, borderColor: colors.ink, borderRadius: tablet ? radius.hero : radius.card, paddingHorizontal: space(6), paddingVertical: space(5), flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(5) }}>
@@ -188,7 +192,7 @@ export default function Cashier() {
                 </View>
               ) : null}
             </View>
-            <AppText weight="bold" color={k.hc ? k.text : k.p.clinicalNavy}>{amount(i.outstanding)}</AppText>
+            <AppText weight="bold" color={k.hc ? k.text : k.p.clinicalNavy}>{amount(i.outstanding, i.currency)}</AppText>
           </Pressable>
         );
       })}
@@ -203,7 +207,7 @@ export default function Cashier() {
     // Insurance settlement ends in notYet(): offered only once FEATURE_READY.cashierInsurance is on.
     ...(FEATURE_READY.cashierInsurance ? [{ key: 'insurance' as Method, label: t.insurance, icon: KI.shield }] : []),
   ];
-  const cashLabel = `${c.recordCash} ${amountIn.trim() ? money(Number(amountIn) * 100) : inv?.display.outstanding ?? ''} ${c.inCash}`;
+  const cashLabel = `${c.recordCash} ${amountIn.trim() ? money(toMinor(amountIn, false, inv?.currency) ?? 0, inv?.currency) : inv?.display.outstanding ?? ''} ${c.inCash}`;
 
   const detail = inv ? (
     <KPanel k={k} style={{ flex: tablet ? 1 : undefined, gap: space(4) }}>
@@ -225,14 +229,14 @@ export default function Cashier() {
           <View key={i} accessible accessibilityLabel={`${l.description}, ${t.qty} ${l.qty}, ${money(l.amount, inv.currency)}`}
             style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space(2), paddingVertical: space(3), borderBottomWidth: 1, borderColor: k.border }}>
             <AppText style={{ flex: 1, fontSize: typeScale.body }}>{l.description}{l.qty > 1 ? ` × ${l.qty}` : ''}</AppText>
-            <AppText weight="semibold" style={{ fontSize: typeScale.body }}>{amount(l.amount)}</AppText>
+            <AppText weight="semibold" style={{ fontSize: typeScale.body }}>{amount(l.amount, inv.currency)}</AppText>
           </View>
         ))}
         {inv.payments?.filter((p) => !p.voided).map((p) => (
           <Pressable key={p.receipt_number || p.payment_id} disabled={!FEATURE_READY.cashierReceipt || !p.payment_id} onPress={() => setReceiptId(p.payment_id!)}
             accessibilityRole={FEATURE_READY.cashierReceipt && p.payment_id ? 'button' : undefined} accessibilityLabel={`${cs.viewReceipt} ${p.receipt_number}, ${p.display}`}
             style={{ minHeight: minTarget, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space(2), borderBottomWidth: 1, borderColor: k.border }}>
-            <AppText variant="secondary" color={k.muted}>{p.receipt_number} · {p.method}</AppText>
+            <AppText variant="secondary" color={k.muted}>{p.receipt_number} · {tenderName(p.method, cs.lang)}</AppText>
             <AppText variant="secondary" color={k.muted}>− {p.display}</AppText>
           </Pressable>
         ))}
@@ -270,9 +274,10 @@ export default function Cashier() {
                 })}
               </View>
               <KField k={k} label={t.phone} keyboardType="phone-pad" value={phone} onChangeText={setPhone} autoComplete="tel" />
+              <KField k={k} label={cs.momoNumber} value={reference} onChangeText={setReference} autoCapitalize="characters" />
               {intent && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space(3) }}>
-                  <AppText weight="semibold">{t.intentStatus}: {intent.status}{intent.msisdn_last4 ? ` · ****${intent.msisdn_last4}` : ''}</AppText>
+                  <AppText weight="semibold">{t.intentStatus}: {cs.momoStatus[intent.status] ?? intent.status}{intent.msisdn_last4 ? ` · ****${intent.msisdn_last4}` : ''}</AppText>
                   <KButton k={k} kind="ghost" label={t.checkStatus} height={48} onPress={poll} disabled={busy} />
                 </View>
               )}
@@ -309,7 +314,7 @@ export default function Cashier() {
               </>
             )}
             <View style={{ flexGrow: 1 }} />
-            {method === 'mobile_money' && <KButton k={k} label={`${c.requestBy} ${inv.display.outstanding} ${c.byMomo}`} onPress={momo} loading={busy} disabled={busy} />}
+            {method === 'mobile_money' && <KButton k={k} label={reference.trim() ? `${cs.momoRecord} · ${inv.display.outstanding}` : `${c.requestBy} ${inv.display.outstanding} ${c.byMomo}`} onPress={momo} loading={busy} disabled={busy || intent?.status === 'pending'} />}
             {method === 'cash' && <KButton k={k} label={cashLabel} onPress={pay} loading={busy} disabled={busy} />}
             {method === 'insurance' && <KButton k={k} label={c.recordInsurance} onPress={pay} loading={busy} disabled={busy} />}
           </View>
@@ -323,7 +328,7 @@ export default function Cashier() {
   ) : null;
 
   return (
-    <KScreen dark={false} label={t.cashierTitle} footer={<StaffTabBar items={tabs} label={t.cashierTitle} />}>
+    <KScreen dark={false} label={t.cashierTitle}>
       {header}
       {msg && <KMessage k={k} text={msg.text} error={msg.error} />}
       {tablet ? (

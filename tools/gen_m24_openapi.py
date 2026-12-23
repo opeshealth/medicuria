@@ -81,6 +81,8 @@ PERM_OVERRIDES = {
     ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "balances"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "review"): (PERM_CONST["DEPARTMENT_HEAD_MANAGE"], None),
+    # The checker's right, or the reading right alone (hospital director).
+    ("TimeService", "listAttendance"): (PERM_CONST["ATTENDANCE_REVIEW"], {"reading only": PERM_CONST["ATTENDANCE_READ"], "review": PERM_CONST["ATTENDANCE_REVIEW"]}),
     ("TimeService", "decideSwap"): (PERM_CONST["ROSTER_REVIEW"], None),
 }
 for _k, (_p, _) in PERM_OVERRIDES.items():

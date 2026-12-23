@@ -10,7 +10,7 @@ import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {alertOutcome,type AlertOutcome} from "../../../../lib/alert-outcome";
 
-export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL_MODE"|"STAGE"|"OBS_BED"|"OBS_REVIEW"|"OUTCOME"|"DOCUMENT"|"CARE_NOTE"|"ESCALATION"|"SECOND_OPINION"|"OUTCOME_CONFIRMED"|"HANDOVER_SENT"|"HANDOVER_ACCEPTED"|"MORTUARY_SENT";code:string|null;note:string|null;recordedBy:string;recordedAt:string;
+export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL_MODE"|"STAGE"|"OBS_BED"|"OBS_REVIEW"|"OUTCOME"|"DOCUMENT"|"CARE_NOTE"|"ESCALATION"|"SECOND_OPINION"|"OUTCOME_CONFIRMED"|"HANDOVER_SENT"|"HANDOVER_ACCEPTED"|"MORTUARY_SENT"|"POLICE_CASE";code:string|null;note:string|null;recordedBy:string;recordedAt:string;
  /** V1169: the receiver of a hand-off, the mortuary seal, and when the next observation review is due. */
  party?:string|null;sealNumber?:string|null;dueAt?:string|null};
 export type EdCaseState={caseId:string;patientId:string;arrivalMode:string|null;stage:"TREATMENT"|"OBSERVATION"|"LEAVING"|null;observationBed:string|null;outcome:string|null;outcomeAt:string|null;lastAt:string;
@@ -24,7 +24,6 @@ export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;arriv
 export type EdSettings={version:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];changedBy:string|null;changedAt:string|null;preAlertMaxMinutes?:number;twoPerson?:boolean;approvedBy?:string|null;observationReviewMinutes?:number};
 /** V844: a settings change waiting for a second person. */
 export type EdProposal={proposalId:string;expectedVersion:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];preAlertMaxMinutes:number;twoPerson:boolean;observationReviewMinutes?:number;reason:string;proposedBy:string;proposedAt:string;decision:string|null};
-export type Death={confirmationId:string;patientId:string;encounterId:string;confirmedBy:string;confirmedAt:string;causeDirect:string;manner:string};
 export type Loaded<T>=T|"denied"|"unavailable"|undefined;
 
 const base="/api/clinical/triage/emergency/";
@@ -85,10 +84,6 @@ export function useDecideProposal(){
   return r.code;
  },[]);
 }
-export function useDeaths(enabled=true){
- return useRead<{items:Death[];notShown:number}>(enabled?"/api/beds/proxy/death-confirmations":null,d=>Array.isArray(d.items)?d as unknown as {items:Death[];notShown:number}:null,120000);
-}
-
 /** The latest state of each case of the board, by case id (only patients the reader may see). */
 export function caseStates(b:Loaded<EdBoard>):Map<string,EdCaseState>{
  return new Map(b&&typeof b==="object"?b.cases.map(c=>[c.caseId,c]):[]);
@@ -140,7 +135,7 @@ export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","À pied"],AMBULAN
  POLICE:["Police","Police"],REFERRAL:["Referral","Référence"],OTHER:["Other","Autre"]};
 export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode","Mode d’arrivée"],STAGE:["Moved","Déplacé"],OBS_BED:["Observation bed","Lit d’observation"],
  OBS_REVIEW:["Observation review","Revue d’observation"],OUTCOME:["Outcome","Issue"],DOCUMENT:["Document","Document"],CARE_NOTE:["Care note","Note de soins"],ESCALATION:["Escalation","Signalement"],SECOND_OPINION:["Second opinion on priority","Second avis sur la priorité"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],
- HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"]};
+ HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"],POLICE_CASE:["Police case","Cas de police"]};
 export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Homme"]],["FEMALE",["Female","Femme"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
 export const word=(w:Record<string,Bi>,code:string|null|undefined,fr:boolean)=>code?(w[code]?w[code][fr?1:0]:code):"—";
 /** The refusal words of the event service. */
@@ -152,7 +147,7 @@ export function refusalText(code:string,fr:boolean):string{
   already_confirmed:["This outcome is already confirmed.","Cette issue est déjà confirmée."],outcome_changed:["The outcome changed. Read it again.","L’issue a changé. Relisez-la."],no_outcome:["No outcome to confirm yet.","Aucune issue à confirmer."],
   own_proposal:["Somebody else must approve your own change.","Une autre personne doit approuver votre propre modification."],
   already_decided:["This change was already decided.","Cette modification a déjà été décidée."],over_setting:["Longer than the hospital allows for a pre-alert.","Plus long que ce que l’hôpital autorise pour une pré-alerte."],
-  case_closed:["The outcome is recorded: only documents can be added now.","L’issue est enregistrée : seuls des documents peuvent être ajoutés."],
+  case_closed:["The outcome is recorded: only documents and a police case can be added now.","L’issue est enregistrée : seuls des documents et un cas de police peuvent être ajoutés."],
   bed_in_use:["Another patient is in this bed.","Un autre patient occupe ce lit."],not_a_setting:["This value is not in the hospital’s emergency settings.","Cette valeur n’est pas dans les paramètres des urgences."],
   stale_version:["The settings changed meanwhile; reload the page.","Les paramètres ont changé ; rechargez la page."],not_found:["You cannot record this for this patient.","Vous ne pouvez pas enregistrer cela pour ce patient."],
   permission_denied:["Your job may not record this.","Votre poste ne permet pas d’enregistrer cela."],invalid_request:["Check the form and try again.","Vérifiez le formulaire et réessayez."]};

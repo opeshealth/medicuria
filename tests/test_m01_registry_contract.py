@@ -38,7 +38,8 @@ ALLOW = {
     'changeReceptionSettings': {'commandId', 'expectedVersion', 'pointBlocks', 'pointFloors', 'pointDepartments', 'defaultRegistrationLanguage', 'stockRequestsScreen', 'frenchWording', 'unsavedChangesWarning', 'displayLocaleFr', 'displayLocaleEn', 'reasonCode',
                                 'noAnswerButton', 'panelVisitType', 'emergencyMark', 'reviewQuestionRow', 'phonePointPicker', 'teamView', 'consentRemindersOnTasks', 'defaultTaskWard', 'defaultTaskKind',
                                 'recordsOfficeRole', 'appointmentPreparationFr', 'appointmentPreparationEn', 'dayPlan', 'workdayGateScan', 'installationType',  # V1156
-                                'identityDocumentType'},  # V1215
+                                'identityDocumentType',  # V1215
+                                'patientNumberPrefix', 'patientNumberDigits'},  # V1380
     'markReceptionDayStepDone': {'commandId', 'stepTime'},
     'changeDeathMark': {'commandId', 'expectedRevision', 'deceased', 'reason', 'occurredAt'},
 }

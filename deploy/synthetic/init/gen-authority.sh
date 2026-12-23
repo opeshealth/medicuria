@@ -6,7 +6,7 @@ umask 022
 . /init/source-db.sh
 case "$1" in
   audit-relay)
-    sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1 \2/p' /app/config/sources.json | while read -r key service; do
+    audit_sources /app/config/sources.json | while IFS='|' read -r key service; do
       database=$(db_for_service "$service") || exit 1
       java -jar /app/app.jar source-authority "$key" > "/authority/${database}__audit-$key.sql"
     done ;;

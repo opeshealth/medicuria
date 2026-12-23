@@ -12,6 +12,7 @@ import {Button,PatientBanner,RefreshNotice,StateMessage,WorklistTable,useSafeVis
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff} from "../../../components/encounters/patient-handoff";
+import {fullAddress} from "../../../lib/patient-context/plain-address";
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
@@ -75,7 +76,7 @@ export default function TriageReassessmentReview(){
  useEffect(()=>{
   if(hydrated.current||typeof window==="undefined")return;
   hydrated.current=true;
-  const params=new URLSearchParams(window.location.search);
+  const params=new URLSearchParams(fullAddress().search);
   const p=(params.get("patient")??"").trim().toLowerCase();
   const c=(params.get("case")??"").trim().toLowerCase();
   if(uuid.test(p)&&uuid.test(c)){

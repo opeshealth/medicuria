@@ -3,7 +3,8 @@ export const colors = {
   nightNavy: '#051F33',
   clinicalNavy: '#073656',
   imperial: '#104766',
-  techBlue: '#0B5FA5',
+  /** Buttons, links and what is selected: the phone drawing uses the dark blue everywhere (--blue). */
+  techBlue: '#073656',
   signalBlue: '#1664D4',
   cyan: '#12A594',
   iceCyan: '#C3D2E0',
@@ -35,7 +36,7 @@ export const type = { display: 32, title: 24, headline: 20, body: 16, button: 16
 export const lineHeight = { display: 40, title: 32, headline: 28, body: 24, button: 24, secondary: 20, caption: 18 };
 
 /** Corner radii used by the designs. */
-export const radius = { sm: 8, md: 14, lg: 16, card: 18, hero: 22, sheet: 28, pill: 999 };
+export const radius = { sm: 8, md: 10, lg: 8, card: 9, hero: 16, sheet: 16, pill: 999 };
 
 /** No shadows or glows anywhere (product rule). Kept as an empty style so old imports still compile. */
 export const shadow = {} as const;

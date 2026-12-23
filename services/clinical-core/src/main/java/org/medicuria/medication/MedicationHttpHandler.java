@@ -48,6 +48,9 @@ public final class MedicationHttpHandler implements HttpHandler {
  public MedicationHttpHandler(BearerAdmission bearer,ScopedConnections connections,Services services,ModuleGate gate,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.services=Objects.requireNonNull(services);this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
  }
+ private volatile org.medicuria.workflowrules.ServicePayment.Billing billing=org.medicuria.workflowrules.ServicePayment.UNCONFIGURED;
+ /** Billing's answer whether a prescription is paid, shown to the doctor who wrote it. Set once, by the composition root. */
+ public MedicationHttpHandler withServicePayment(org.medicuria.workflowrules.ServicePayment.Billing source){billing=Objects.requireNonNull(source);return this;}
  private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
   if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
   Set<String> all=new HashSet<>(required);all.addAll(optional);
@@ -140,10 +143,10 @@ public final class MedicationHttpHandler implements HttpHandler {
    var conn=connections.forActor(a);var svc=services.orders(conn);var rel=services.release(conn);var doses=services.doses(conn);
    try{
     if(read){
-     if(isWork)send(x,200,items(work.group(1).equals("orders")?svc.worklist(a,null):work.group(1).equals("review-due")?svc.reviewDue(a,now):svc.reassessmentQueue(a)),rid);
+     if(isWork)send(x,200,items(work.group(1).equals("orders")?svc.withPayment(a,svc.worklist(a,null),billing):work.group(1).equals("review-due")?svc.reviewDue(a,now):svc.reassessmentQueue(a)),rid);
      else if(isRt)replyOk(x,new MedicationRoundTimes(new MedicationDoses(conn,gate)).settings(a),rid);
      else if(isRs)replyOk(x,svc.reviewSettings(a),rid);
-     else if(isPo)send(x,200,items(svc.worklist(a,UUID.fromString(po.group(1)))),rid);
+     else if(isPo)send(x,200,items(svc.withPayment(a,svc.worklist(a,UUID.fromString(po.group(1))),billing)),rid);
      else if(isPr)send(x,200,items(svc.reconciliations(a,UUID.fromString(pr.group(1)))),rid);
      else if(isOne)send(x,200,SafetyJson.render(svc.detail(a,UUID.fromString(one.group(1)))),rid);
      else if(isBd)replyOk(x,rel.byDispense(a,UUID.fromString(bd.group(1))),rid);
